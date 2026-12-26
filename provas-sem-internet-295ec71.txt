@@ -1,0 +1,24 @@
+provas/sem-internet-295ec71 (af8122187f1faf237276616a110c680bf6b18ca5): VERMELHO
+minutos: 35
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 26 s
+roteiro-1de4: failure, 414 s (preparo 59 s), 226 passaram, 1 falharam, 180 pulados
+  [next] conta-e-painel.spec.ts › captura o caminho completo em light
+roteiro-2de4: failure, 359 s (preparo 68 s), 187 passaram, 1 falharam, 74 pulados
+  [next-safari] historico-de-janela.spec.ts › tema light › recarregar uma janela aberta não acrescenta uma volta vazia
+roteiro-3de4: failure, 584 s (preparo 78 s), 286 passaram, 2 falharam, 100 pulados
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas
+roteiro-4de4: failure, 241 s (preparo 57 s), 98 passaram, 1 falharam, 81 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador
+testes-1de2: failure, 106 s (preparo 17 s), 1486 passaram, 1 falharam, 100 pulados
+  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro
+testes-2de2: failure, 152 s (preparo 12 s), 986 passaram, 7 falharam, 78 pulados
+  infra/recuperacao/tests/banco.banco.test.ts › a cópia mantém o último ponto quando o papel perde BYPASSRLS antes da cópia
+  infra/recuperacao/tests/banco.banco.test.ts › a cópia mantém o último ponto quando o papel perde BYPASSRLS durante a leitura
+  infra/recuperacao/tests/banco.banco.test.ts › a cópia preserva o diagnóstico de falta de permissão em trecho
+  infra/recuperacao/tests/banco.banco.test.ts › a cópia preserva o diagnóstico de falta de permissão em resumo da completa
+  infra/recuperacao/tests/banco.banco.test.ts › a cópia preserva o diagnóstico de falta de permissão em lista de arquivos
+  infra/recuperacao/tests/banco.banco.test.ts › a cópia preserva o diagnóstico de falta de permissão em pg_dump
+  infra/recuperacao/tests/banco.banco.test.ts › cada tabela de dados do catálogo leva uma linha pelo trecho
+tipos: success, 32 s
