@@ -1,0 +1,427 @@
+/** Transporte do ensaio. A cifra, a montagem e a reposição continuam a cargo do PR-05. */
+import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import {
+  caminhoDoObjeto,
+  cifrarObjeto,
+  criarArmazem,
+  decifrarObjeto,
+  gravarCifrado,
+  ObjetoIlegivel,
+} from "../../../infra/recuperacao/armazem.ts";
+import {
+  completarExclusoes,
+  identidadeDoEvento,
+  lerExclusoes,
+  prepararExclusoes,
+  type EventoDeExclusao,
+} from "../../../infra/recuperacao/exclusoes.ts";
+import {
+  conferirPonto,
+  lerPonto,
+  nomeDoPonto,
+  numeroDoUltimoPonto,
+  type Ponto,
+  recusaDaCabecaAtrasada,
+} from "../../../infra/recuperacao/ponto.ts";
+import {
+  abrirAcervo,
+  type Acervo,
+  type Captura,
+  type MapaDeObjetos,
+  ParteIlegivel,
+  resumo,
+} from "./acervo-simulado.ts";
+
+const CABECA_EXCLUSOES = "cabecas/exclusoes";
+const CABECA_PONTOS = "cabecas/pontos";
+const mapaDoPonto = (numero: number) => `indices/ponto-${numero}`;
+
+export interface Operacao {
+  acervo: Acervo;
+  pasta: string;
+  origem: string;
+  cifra: Buffer;
+  numero?: number;
+  agora?: () => Date;
+  aceitarIndiceAusente?: boolean;
+  somenteExclusoes?: boolean;
+}
+
+function conferirPrefixo(antes: string[], depois: string[]) {
+  const comuns = Math.min(antes.length, depois.length);
+  if (antes.slice(0, comuns).some((digest, i) => digest !== depois[i])) {
+    throw new Error("A lista de exclusões diverge da que já está no acervo.");
+  }
+}
+
+type AcervoAberto = Awaited<ReturnType<typeof abrirAcervo>>;
+type Diagnostico = AcervoAberto["avisos"];
+
+function resultado(
+  numero: number | null,
+  faltas: string[],
+  avisos: Diagnostico,
+  precisaCompleta: boolean,
+) {
+  return {
+    numero,
+    faltas,
+    completo: numero !== null && faltas.length === 0 && !precisaCompleta,
+    precisaCompleta,
+    auditoria: avisos,
+    avisos: [
+      ...avisos.map(({ codigo, contagem }) => `${codigo} (${contagem})`),
+      ...(faltas.length
+        ? [`Ponto incompleto: ${faltas.length} arquivo(s) sem bytes íntegros.`]
+        : []),
+    ],
+  };
+}
+
+async function exclusoesDoAcervo(aberto: AcervoAberto, op: Operacao) {
+  const remoto = await aberto.ultimoRegistroDeExclusoes();
+  if (remoto || !aberto.indice.exclusoes) return remoto;
+  const { nomes } = aberto.indice.exclusoes;
+  const conteudos = new Map<string, Buffer>();
+  for (const [nome, id] of Object.entries(nomes)) {
+    conteudos.set(nome, decifrarObjeto(nome, await aberto.repor(id), op.cifra, op.origem));
+  }
+  const armazem = criarArmazem({ pasta: op.pasta, origem: op.origem, chave: op.cifra });
+  const { eventos } = lerExclusoes({
+    ...armazem,
+    listar: (prefixo) => [...conteudos.keys()].filter((nome) => nome.startsWith(prefixo)).sort(),
+    ler(nome) {
+      const conteudo = conteudos.get(nome);
+      if (!conteudo) throw new ObjetoIlegivel(nome, "ausente");
+      return conteudo;
+    },
+  });
+  return { rodada: 0, expurgadoAte: null, eventos, degradada: false };
+}
+
+async function publicarLista(
+  aberto: AcervoAberto,
+  op: Operacao,
+  armazem: ReturnType<typeof criarArmazem>,
+) {
+  const anterior = await exclusoesDoAcervo(aberto, op);
+  const { eventos } = await prepararExclusoes(armazem, true);
+  const corte = anterior?.expurgadoAte ?? null;
+  const unicos = new Map<string, EventoDeExclusao>();
+  for (const evento of [...(anterior?.eventos ?? []), ...eventos]) {
+    if (corte !== null && Date.parse(evento.occurred_at) <= corte) continue;
+    unicos.set(identidadeDoEvento(evento), evento);
+  }
+  const lista = [...unicos.values()];
+  if (anterior?.rodada && !anterior.degradada && anterior.eventos.length === lista.length)
+    return anterior;
+  return aberto.publicarExclusoes(lista, corte);
+}
+
+/** Registra as exclusões antes de auditar ou transportar o ponto. */
+export async function publicarCopia(op: Operacao) {
+  const { pasta, origem, cifra } = op;
+  const armazem = criarArmazem({ pasta, origem, chave: cifra });
+  const aberto = await abrirAcervo({ ...op, escritor: true });
+  const { indice, auditar, avisos, estragados, conhecer, levar, publicar } = aberto;
+  if (!armazem.listar("").length) await reabrirPreparo(op, aberto);
+  const exclusoes = await publicarLista(aberto, op, armazem);
+  const auditou = await auditar(op.agora?.() ?? new Date());
+
+  function capturar(nome: string): Captura {
+    let cifrado: Buffer;
+    try {
+      cifrado = readFileSync(caminhoDoObjeto(pasta, nome));
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code !== "ENOENT") throw erro;
+      throw new ObjetoIlegivel(nome, "ausente");
+    }
+    return { cifrado, conteudo: decifrarObjeto(nome, cifrado, cifra, origem) };
+  }
+
+  function gerar(nome: string, valor: unknown): Captura {
+    const conteudo = Buffer.from(JSON.stringify(valor));
+    const cache = `transporte/${resumo(`${nome}/${resumo(conteudo)}`)}`;
+    const caminho = caminhoDoObjeto(pasta, cache);
+    try {
+      const cifrado = readFileSync(caminho);
+      if (!decifrarObjeto(nome, cifrado, cifra, origem).equals(conteudo)) {
+        throw new Error("O preparo do manifesto diverge.");
+      }
+      return { conteudo, cifrado };
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code !== "ENOENT") throw erro;
+    }
+    const cifrado = cifrarObjeto(nome, conteudo, cifra, origem);
+    gravarCifrado(pasta, cache, cifrado);
+    return { conteudo, cifrado };
+  }
+
+  let reparou = false;
+  for (const id of [...estragados]) {
+    const objeto = indice.objetos[id];
+    if (!objeto?.nome || !objeto.conteudo) continue;
+    try {
+      let captura: Captura;
+      try {
+        captura = capturar(objeto.nome);
+      } catch (erro) {
+        if (!(erro instanceof ObjetoIlegivel)) throw erro;
+        const cifrado = readFileSync(caminhoDoObjeto(pasta, `transporte/${id}`));
+        captura = { cifrado, conteudo: decifrarObjeto(objeto.nome, cifrado, cifra, origem) };
+      }
+      if (resumo(captura.conteudo) === objeto.conteudo) {
+        await levar(objeto.nome, captura);
+        reparou = true;
+      }
+    } catch {
+      // A auditoria já declarou o dano. A rodada continua com o que tem íntegro.
+    }
+  }
+
+  const ultimo = numeroDoUltimoPonto(armazem);
+  const numero = op.somenteExclusoes ? null : (op.numero ?? ultimo);
+  if (numero === null) {
+    if ((auditou || reparou) && !aberto.indiceRecuperado) await publicar();
+    const corrente = indice.cabeca ? indice.pontos[indice.cabeca.numero] : undefined;
+    const incompleto =
+      corrente?.estavel === false ||
+      (corrente?.dependencias?.some((id) => estragados.has(id)) ?? estragados.size > 0);
+    return resultado(null, [], avisos, incompleto || aberto.indiceRecuperado);
+  }
+  const nome = nomeDoPonto(numero);
+  const publicado = indice.pontos[numero];
+  if (publicado) {
+    const fonte = numero === ultimo ? resumo(capturar(nome).conteudo) : publicado.fonte;
+    if (fonte !== publicado.fonte && conhecer(nome, fonte) === null) {
+      throw new Error("O ponto diverge do que já está no acervo.");
+    }
+    if ((auditou || reparou) && !aberto.indiceRecuperado) await publicar();
+    else if (!aberto.indiceRecuperado) await aberto.atestar();
+    const incompleto =
+      publicado.estavel === false ||
+      (publicado.dependencias?.some((id) => estragados.has(id)) ?? estragados.size > 0);
+    return resultado(numero, publicado.faltas, avisos, incompleto || aberto.indiceRecuperado);
+  }
+  if (numero !== ultimo || numero <= aberto.maiorPonto) {
+    throw new Error("O ponto deve avançar a cabeceira do acervo.");
+  }
+  const recusa = recusaDaCabecaAtrasada(armazem, numero);
+  if (recusa) throw new Error(recusa);
+
+  const cabeca = capturar(CABECA_PONTOS);
+  const referencia = JSON.parse(cabeca.conteudo.toString("utf8")) as {
+    number: number;
+    origin: string;
+  };
+  if (referencia.number !== numero || referencia.origin !== origem) {
+    throw new Error("A cabeceira mudou durante a cópia.");
+  }
+  const manifesto = capturar(nome);
+  const ponto = lerPonto({ ...armazem, ler: () => manifesto.conteudo }, numero);
+  const nomes: MapaDeObjetos = {};
+  let incompleto = false;
+  for (const objeto of new Set([ponto.full, ...ponto.segments])) {
+    try {
+      nomes[objeto] = await levar(objeto, capturar(objeto));
+    } catch (erro) {
+      if (!(erro instanceof ObjetoIlegivel)) throw erro;
+      const registrado = Object.entries(indice.objetos).find(([, v]) => v.nome === objeto)?.[0];
+      if (registrado) nomes[objeto] = registrado;
+      incompleto ||= !registrado;
+    }
+  }
+  const faltas: string[] = [];
+  const files: Ponto["files"] = [];
+  for (const arquivo of ponto.files) {
+    const objeto = arquivo.object;
+    if (objeto) {
+      const conhecido = conhecer(objeto, arquivo.sha256);
+      if (conhecido) {
+        nomes[objeto] = conhecido;
+        files.push(arquivo);
+        continue;
+      }
+      const captura = (() => {
+        try {
+          return capturar(objeto);
+        } catch (erro) {
+          if (!(erro instanceof ObjetoIlegivel)) throw erro;
+          return null;
+        }
+      })();
+      if (
+        captura?.conteudo.length === arquivo.size &&
+        resumo(captura.conteudo) === arquivo.sha256
+      ) {
+        nomes[objeto] = await levar(objeto, captura);
+        files.push(arquivo);
+        continue;
+      }
+    }
+    files.push({ ...arquivo, object: null });
+    faltas.push(arquivo.key);
+  }
+  // O ponto que chega expõe as faltas no manifesto, além do aviso da rodada.
+  const fiel = gerar(nome, {
+    ...ponto,
+    exclusions: [],
+    files,
+    ...(faltas.length && { files_missing: faltas }),
+  });
+  nomes[nome] = await levar(nome, fiel);
+  const referenciaDaCabeca = await levar(CABECA_PONTOS, cabeca);
+  const mapa = mapaDoPonto(numero);
+  const idMapa = await levar(mapa, gerar(mapa, nomes));
+  const data = Date.parse(ponto.covered_until);
+  const base = nomes[ponto.full];
+  const pontoAnterior = Object.values(indice.pontos).find((p) => p.base === base);
+  indice.pontos[numero] = {
+    mapa: idMapa,
+    fonte: resumo(manifesto.conteudo),
+    faltas,
+    dependencias: [...new Set([idMapa, referenciaDaCabeca, ...Object.values(nomes)])],
+    data,
+    desde: pontoAnterior?.desde ?? data,
+    exclusoes: exclusoes.rodada,
+    cabeca: referenciaDaCabeca,
+    estavel: !incompleto,
+    ...(base && { base }),
+  };
+  indice.ultimoPonto = numero;
+  indice.cabeca = { numero, objeto: referenciaDaCabeca };
+  await publicar();
+  return resultado(
+    numero,
+    faltas,
+    avisos,
+    incompleto || Object.values(nomes).some((id) => estragados.has(id)),
+  );
+}
+
+/** Abre a oficina pelo acervo, sem depender da pasta que preparou a cópia. */
+export async function abrirCopia(op: Operacao) {
+  const { pasta, origem, cifra } = op;
+  const armazem = criarArmazem({ pasta, origem, chave: cifra });
+  const { indice, repor, estragados, avisos } = await abrirAcervo(op);
+  const numero = op.numero ?? indice.cabeca?.numero;
+  const guardado = numero === undefined ? undefined : indice.pontos[numero];
+  if (!guardado || numero === undefined || !indice.cabeca) throw new Error("Ausente no acervo.");
+  if (guardado.estavel === false || guardado.dependencias?.some((id) => estragados.has(id))) {
+    throw new ParteIlegivel(`O ponto ${numero} está incompleto por dano no acervo.`);
+  }
+
+  function gravar(nome: string, bytes: Buffer, substituir = false) {
+    const conteudo = decifrarObjeto(nome, bytes, cifra, origem);
+    gravarCifrado(pasta, nome, bytes, substituir);
+    return conteudo;
+  }
+
+  const mapa = decifrarObjeto(mapaDoPonto(numero), await repor(guardado.mapa), cifra, origem);
+  const nomes = JSON.parse(mapa.toString("utf8")) as MapaDeObjetos;
+  for (const [nome, id] of Object.entries(nomes)) gravar(nome, await repor(id));
+  gravar(CABECA_PONTOS, await repor(indice.cabeca.objeto));
+  const ponto = lerPonto(armazem, numero);
+  conferirPonto(armazem, ponto);
+  for (const arquivo of ponto.files) {
+    if (!arquivo.object) continue;
+    const bytes = armazem.ler(arquivo.object);
+    if (bytes.length !== arquivo.size || resumo(bytes) !== arquivo.sha256) {
+      throw new Error("Um arquivo da cópia diverge do ponto.");
+    }
+  }
+
+  async function atualizarExclusoes() {
+    const recente = await abrirAcervo(op);
+    const snapshot = await recente.ultimoRegistroDeExclusoes();
+    const semConfirmacao = recente.avisos
+      .filter(({ codigo }) => codigo === "EXCLUSOES_SEM_CONFIRMACAO")
+      .reduce((total, aviso) => total + aviso.contagem, 0);
+    if (semConfirmacao && !avisos.some(({ codigo }) => codigo === "EXCLUSOES_SEM_CONFIRMACAO")) {
+      avisos.push({ codigo: "EXCLUSOES_SEM_CONFIRMACAO", contagem: semConfirmacao });
+    }
+    const temCabeca = armazem.listar("cabecas/").includes(CABECA_EXCLUSOES);
+    const itensLegados = !temCabeca && armazem.listar("exclusoes/").length > 0;
+    if (!snapshot || itensLegados) {
+      const remotas = recente.indice.exclusoes ?? indice.exclusoes;
+      if (!remotas) throw new Error("Ausente no acervo: cabeceira de exclusões.");
+      const locais = temCabeca ? lerExclusoes(armazem) : null;
+      const resumos = locais?.resumos ?? [];
+      conferirPrefixo(resumos, remotas.resumos);
+      if (resumos.length > remotas.resumos.length && !snapshot) {
+        throw new Error("A lista de exclusões no acervo está atrasada.");
+      }
+      if (!locais || resumos.length < remotas.resumos.length) {
+        const referencia = remotas.nomes[CABECA_EXCLUSOES];
+        if (!referencia) throw new Error("Ausente no acervo: cabeceira de exclusões.");
+        const presentes = new Set(armazem.listar("exclusoes/"));
+        const fonte = recente.indice.exclusoes ? recente : { repor };
+        for (const [nome, id] of Object.entries(remotas.nomes)) {
+          if (nome === CABECA_EXCLUSOES || presentes.has(nome)) continue;
+          gravar(nome, await fonte.repor(id));
+        }
+        gravar(CABECA_EXCLUSOES, await fonte.repor(referencia), true);
+        lerExclusoes(armazem);
+      }
+    }
+    if (!snapshot) {
+      if (guardado?.exclusoes) throw new Error("Ausente no acervo: lista de exclusões.");
+      return;
+    }
+    if (snapshot.rodada < (guardado?.exclusoes ?? 0)) {
+      throw new Error("A lista de exclusões no acervo está atrasada.");
+    }
+    completarExclusoes(armazem, snapshot.eventos);
+  }
+
+  await armazem.sobTrava("exclusoes", atualizarExclusoes);
+  return {
+    ponto,
+    avisos: avisos.map(
+      ({ codigo, contagem }) => `${codigo} (${contagem}). Aberto pelo índice ${indice.rodada}.`,
+    ),
+    armazem: {
+      ...armazem,
+      sobTrava<T>(lista: "pontos" | "exclusoes", acao: () => T | Promise<T>) {
+        return armazem.sobTrava(lista, async () => {
+          if (lista === "exclusoes") await atualizarExclusoes();
+          return acao();
+        });
+      },
+    },
+  };
+}
+
+/** Recompõe um preparo vazio a partir do acervo, ou só a lista para uma completa nova. */
+export async function reabrirPreparo(op: Operacao, aberto?: AcervoAberto) {
+  const remoto = aberto ?? (await abrirAcervo({ ...op, escritor: true }));
+  const armazem = criarArmazem({ pasta: op.pasta, origem: op.origem, chave: op.cifra });
+  if (armazem.listar("").length) {
+    const local = numeroDoUltimoPonto(armazem);
+    const expurgado = local !== null && local <= remoto.maiorPonto && !remoto.indice.pontos[local];
+    return {
+      armazem,
+      numeroMinimo: remoto.maiorPonto + 1,
+      completa: remoto.indiceRecuperado || expurgado,
+    };
+  }
+  if (remoto.indice.cabeca) {
+    const pai = dirname(op.pasta);
+    await mkdir(pai, { recursive: true });
+    const oficina = await mkdtemp(join(pai, "preparo-op06-"));
+    try {
+      await abrirCopia({ ...op, pasta: oficina, aceitarIndiceAusente: true });
+      await rename(oficina, op.pasta);
+      return { armazem, numeroMinimo: remoto.maiorPonto + 1, completa: remoto.indiceRecuperado };
+    } catch (erro) {
+      if (!(erro instanceof ParteIlegivel || erro instanceof ObjetoIlegivel)) throw erro;
+    } finally {
+      await rm(oficina, { recursive: true, force: true });
+    }
+  }
+  const lista = await exclusoesDoAcervo(remoto, op);
+  await armazem.sobTrava("exclusoes", () => completarExclusoes(armazem, lista?.eventos ?? []));
+  return { armazem, numeroMinimo: remoto.maiorPonto + 1, completa: true };
+}
