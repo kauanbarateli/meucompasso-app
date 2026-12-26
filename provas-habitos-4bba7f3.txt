@@ -1,0 +1,17 @@
+provas/habitos-4bba7f3 (32463d160f3e5d2370242fe57cac05965b1084c3): VERMELHO
+minutos: 40
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 30 s
+roteiro-1de4: failure, 287 s, 208 passaram, 3 falharam, 107 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas
+roteiro-2de4: success, 223 s, 226 passaram, 0 falharam, 110 pulados
+roteiro-3de4: failure, 775 s, 208 passaram, 1 falharam, 102 pulados
+  [next-safari] historico-de-janela.spec.ts › tema light › recarregar uma janela aberta não acrescenta uma volta vazia
+roteiro-4de4: success, 600 s, 203 passaram, 0 falharam, 107 pulados
+testes-1de2: failure, 112 s, 1141 passaram, 1 falharam, 64 pulados
+  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro
+testes-2de2: failure, 211 s, 1169 passaram, 1 falharam, 97 pulados
+  infra/recuperacao/tests/banco.banco.test.ts › cada tabela de dados do catálogo leva uma linha pelo trecho
+tipos: success, 16 s
