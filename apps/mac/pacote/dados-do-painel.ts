@@ -1,5 +1,6 @@
 import { identificador } from "@app/base/identificadores";
 import { diaCivil, fuso, type Instante, instante } from "@app/base/tempo";
+import type { PortaDeDados } from "@app/cliente/dados";
 import { type CanalDaPonte, canalDoApp, recusaDoPedido } from "@app/cliente/mac";
 import { filtroDeTarefas, respostaTarefasDeHoje, tarefaPedida } from "@app/tarefas/contrato";
 import type { TarefaDoDia } from "@app/tarefas/dominio";
@@ -187,22 +188,49 @@ function lerSituacao(valor: unknown): SituacaoDaCopia {
   return { situacao: "ao_vivo" };
 }
 
-export function useSituacaoDaCopia(ativa: boolean) {
+/** A consulta de sessão só chega ao serviço. A cópia pode estar indisponível por outro motivo. */
+export function sondarVoltaDaRede(consultar: () => Promise<unknown>, revalidar: () => void) {
+  let parada = false;
+  let espera = 2_000;
+  let relogio = setTimeout(conferir, espera);
+
+  async function conferir() {
+    try {
+      await consultar();
+    } catch {
+      if (!parada) {
+        espera = Math.min(espera * 2, 30_000);
+        relogio = setTimeout(conferir, espera);
+      }
+      return;
+    }
+    if (!parada) revalidar();
+  }
+
+  return () => {
+    parada = true;
+    clearTimeout(relogio);
+  };
+}
+
+export function useSituacaoDaCopia(ativa: boolean, dadosSemRede?: PortaDeDados) {
+  useEffect(() => {
+    if (ativa && dadosSemRede) {
+      return sondarVoltaDaRede(
+        () => dadosSemRede.consultar("minhaConta"),
+        () => window.dispatchEvent(new Event("focus")),
+      );
+    }
+  }, [ativa, dadosSemRede]);
   const [situacao, guardar] = useState<SituacaoDaCopia>({ situacao: "ao_vivo" });
   useEffect(() => {
     if (!ativa) return;
     let montado = true;
     let relogio: ReturnType<typeof setTimeout>;
-    let anterior: SituacaoDaCopia["situacao"] | undefined;
     const conferir = async () => {
       try {
         const lida = lerSituacao(await pedir(canalDoApp(), "situacao"));
-        if (montado) {
-          const voltou = anterior && anterior !== "ao_vivo" && lida.situacao === "ao_vivo";
-          anterior = lida.situacao;
-          guardar(lida);
-          if (voltou) window.dispatchEvent(new Event("focus"));
-        }
+        if (montado) guardar(lida);
       } catch {
         // A casca ainda pode mostrar o aviso da rede, mesmo sem resposta sobre a cópia.
       }

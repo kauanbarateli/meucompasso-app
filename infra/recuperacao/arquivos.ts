@@ -87,6 +87,7 @@ async function lerDoArmazenamento(armazenamento: ArmazenamentoDaCopia, chave: st
 
 /** As versões confirmadas do retrato, ainda sem dizer onde está o conteúdo de cada uma. */
 export async function listarVersoes(conexao: pg.Client): Promise<VersaoDeArquivo[]> {
+  // Pontos anteriores ao Drive ainda não têm removed_at no banco restaurado.
   const { rows } = await conexao.query(`
     SELECT v.owner_id, v.object_id, o.version::text AS object_version,
            v.id AS version_id, v.final_key AS key,
@@ -94,7 +95,9 @@ export async function listarVersoes(conexao: pg.Client): Promise<VersaoDeArquivo
            coalesce(o.current_version_id = v.id, false) AS current
       FROM stored_versions v
       JOIN stored_objects o ON o.owner_id = v.owner_id AND o.id = v.object_id
-     WHERE v.status = 'ready' ORDER BY v.final_key`);
+      JOIN stored_keys k ON k.owner_id = v.owner_id AND k.storage_key = v.final_key
+     WHERE v.status = 'ready' AND (to_jsonb(k)->>'removed_at') IS NULL
+     ORDER BY v.final_key`);
   return rows.map((linha) => ({ ...linha, object: null }));
 }
 

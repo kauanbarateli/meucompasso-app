@@ -132,6 +132,10 @@ button.conexoes-linha:hover {
   margin: var(--mc-space-8) 0;
 }
 
+.dialogo-corpo.conexoes-seletor {
+  padding-bottom: var(--mc-space-20);
+}
+
 @media (width < 720px) {
   .conexoes-linha {
     grid-template-columns: 45px minmax(0, 1fr) 18px;

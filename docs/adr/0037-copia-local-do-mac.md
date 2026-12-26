@@ -14,7 +14,10 @@ filtro e na ordenação depois de decifrar. A pasta e os arquivos ficam excluíd
 
 O arquivo de pendências fica separado da cópia. Uma chave ausente ou ilegível não autoriza
 substituir a geração. A recuperação cria uma geração com outra chave e conserva o arquivo
-anterior. A pessoa consegue saber a contagem de pendências mesmo se a chave anterior sumir.
+anterior quando ela contém pendências ou a contagem não pode ser lida. A pessoa consegue
+saber a contagem mesmo se a chave anterior sumir. Depois de conferir e publicar a geração
+nova, o app remove a pasta e a chave da anterior se a própria geração mostrar zero pendências.
+Um marcador local mantém a limpeza pendente se o app fechar entre a publicação e a remoção.
 
 O app usa o Chaveiro comum já adotado para a sessão, com o serviço próprio
 `<identificador do app>.dados`. O item não sincroniza com o iCloud. Uma cópia do Chaveiro

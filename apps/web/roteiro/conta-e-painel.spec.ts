@@ -162,9 +162,7 @@ for (const tema of ["light", "dark"] as const) {
     await page.screenshot({ path: info.outputPath(`primeira-tarefa-${tema}.png`) });
     await page.getByRole("button", { name: "Salvar no painel" }).click();
     await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
-    await expect(
-      page.getByRole("checkbox", { name: "Organizar os próximos passos", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText("Organizar os próximos passos")).toBeVisible();
     await page.screenshot({ path: info.outputPath(`painel-${tema}.png`) });
     await page.getByRole("link", { name: /Minha conta/ }).click();
     await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeVisible();

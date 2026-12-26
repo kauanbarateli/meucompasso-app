@@ -197,6 +197,75 @@ describe("arquivos no ponto", () => {
     });
   });
 
+  it("não repõe a versão substituída depois de confirmar a remoção da chave", async () => {
+    const m = await montagem();
+    const { objeto } = await m.enviar(pdf("original"));
+    const antiga = await m.chaveAtual(objeto);
+    await m.copiar();
+    await m.enviar(pdf("versão atual"), { objeto });
+    const atual = await m.chaveAtual(objeto);
+    m.arquivos.perder(antiga);
+    await cenario.sql(
+      m.origem.base,
+      "DELETE FROM storage_private.removal_queue WHERE storage_key = $1",
+      [antiga],
+    );
+    await cenario.sql(
+      m.origem.base,
+      "UPDATE stored_keys SET removed_at = now() WHERE storage_key = $1",
+      [antiga],
+    );
+
+    await m.copiar(30);
+    const { armazenamento, volta } = await m.voltar();
+
+    expect(await armazenamento.listar()).toEqual([atual]);
+    expect(await conteudoDe(armazenamento, atual)).toBe(pdf("versão atual").toString());
+    expect(volta.arquivos).toMatchObject({ restaurados: 1, versoesAntigasSemArquivo: 0 });
+  });
+
+  it("reaplica a exclusão do arquivo e da entrada que o referencia no Drive", async () => {
+    const m = await montagem();
+    const [titular] = await titulares(m.origem.servidor);
+    const { objeto } = await m.enviar(pdf("a excluir"));
+    const { objeto: outro } = await m.enviar(pdf("a preservar"), { email: B });
+    const chavePreservada = await m.chaveAtual(outro);
+    await cenario.sql(
+      m.origem.base,
+      `INSERT INTO drive_entries (owner_id, id, object_id, name, origin, modified_at, channel)
+        VALUES ($1, $2, $2, 'sintetico.pdf', 'envio', now(), 'web')`,
+      [titular, objeto],
+    );
+    await m.copiar();
+    const [linha] = await cenario.sql<{ version: string }>(
+      m.origem.base,
+      "SELECT version::text FROM stored_objects WHERE owner_id = $1 AND id = $2",
+      [titular, objeto],
+    );
+    await registrarExclusao(
+      m.armazem,
+      {
+        kind: "record",
+        table: "stored_objects",
+        owner_id: titular as string,
+        id: objeto,
+        version: linha?.version as string,
+      },
+      DEPOIS(5),
+    );
+
+    const { base, armazenamento, volta } = await m.voltar();
+
+    expect(volta.exclusoesReaplicadas).toBe(1);
+    expect(await armazenamento.listar()).toEqual([chavePreservada]);
+    expect(await cenario.sql(base, "SELECT id FROM drive_entries WHERE id = $1", [objeto])).toEqual(
+      [],
+    );
+    expect(
+      await cenario.sql(base, "SELECT id FROM stored_objects WHERE id = $1", [objeto]),
+    ).toEqual([]);
+  });
+
   it("recusa o arquivo alterado no destino, e a cópia completa seguinte o repõe", async () => {
     const m = await montagem();
     const nota = await m.enviar(pdf("íntegra"));

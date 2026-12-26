@@ -103,6 +103,51 @@ final class CopiaPorTitularTests: XCTestCase {
         XCTAssertEqual(itens, ["fuso.conta-b": fuso])
     }
 
+    func testPublicacaoRecolheSoAGeracaoSemPendencias() throws {
+        for caso in ["vazia", "pendente", "ilegível", "interrompida"] {
+            let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: pasta) }
+            var itens: [String: Data] = [:]
+            var falhaDaChave = false
+            let chaves = ChavesDaCopia(
+                ler: { itens[$0] }, abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
+                apagar: { nome in
+                    if falhaDaChave { throw Recusa.chaveiro }
+                    itens.removeValue(forKey: nome)
+                }, nomes: { Array(itens.keys) }
+            )
+            let copia = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: chaves)
+            let anterior = try copia.preparar()
+            try escreverCopia(anterior, titular: copia.titular, titulo: "anterior")
+            try copia.publicar(anterior)
+            let chave = try XCTUnwrap(itens.keys.first)
+            let geracao = String(chave.dropFirst("conta-a.".count))
+            let diretorio = pasta.appendingPathComponent("conta-a").appendingPathComponent(geracao)
+            let arquivo = diretorio.appendingPathComponent("pendencias.sqlite")
+            if caso == "pendente" {
+                try anterior.abrirPendencias().gravar(Data("pendência".utf8), id: "local")
+            } else if caso == "ilegível" {
+                try Data("arquivo sintético danificado".utf8).write(to: arquivo)
+            }
+            let nova = try copia.preparar(recuperando: true)
+            try escreverCopia(nova, titular: copia.titular, titulo: "nova")
+            falhaDaChave = caso == "interrompida"
+            try copia.publicar(nova)
+
+            let guardaAnterior = caso == "pendente" || caso == "ilegível"
+            XCTAssertEqual(FileManager.default.fileExists(atPath: diretorio.path), guardaAnterior, caso)
+            XCTAssertEqual(itens[chave] != nil, guardaAnterior || falhaDaChave, caso)
+            falhaDaChave = false
+            let reaberta = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: chaves)
+            let ativa = try XCTUnwrap(reaberta.abrir())
+            XCTAssertEqual(try ArmazemDaCopia(banco: ativa.abrirCopia()).ler().tarefas.first?.fields?.title, "nova")
+            XCTAssertEqual(itens[chave] != nil, guardaAnterior, caso)
+            if caso == "pendente" {
+                XCTAssertEqual(try anterior.abrirPendencias().ler().registros.count, 1)
+            }
+        }
+    }
+
     private func escreverCopia(_ geracao: GeracaoDaCopia, titular: String, titulo: String) throws {
         let pagina = try JSONDecoder().decode(PaginaDaCopia.self, from: Data("""
             {"contract":"sync/v1","request_id":"teste","status":"ok","server_time":"2026-03-16T14:00:00.000Z",

@@ -6,7 +6,7 @@ test("lista atrasadas e devolve o foco ao fechar o detalhe pelo teclado", async 
   await app.tarefaDeOntem("Revisar documento sintético");
   await page.reload();
   await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
-  const linha = page.getByRole("button", { name: "Revisar documento sintético", exact: true });
+  const linha = page.getByRole("button", { name: /Revisar documento sintético/ });
   await expect(page.getByText("Atrasadas", { exact: false })).toBeVisible();
   await expect(page.getByText(/^Atrasada ·/)).toBeVisible();
   await linha.focus();

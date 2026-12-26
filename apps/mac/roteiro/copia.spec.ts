@@ -89,3 +89,73 @@ test("o Mac não lê a cópia nem descobre a sessão com recibo de envio anterio
   await page.getByRole("button", { name: "Entrar de novo" }).click();
   await expect(sessao).toBeHidden();
 });
+
+for (const caso of [
+  { nome: "cópia pronta", situacao: null, titulo: "Disponível sem internet" },
+  {
+    nome: "recarga recusada",
+    situacao: { situacao: "carregando", aviso: "copia_perdida" },
+    titulo: "A cópia deste Mac foi perdida",
+  },
+  {
+    nome: "chave bloqueada",
+    situacao: { situacao: "chave_bloqueada" },
+    titulo: "O macOS bloqueou a chave da cópia",
+  },
+  {
+    nome: "disco cheio",
+    situacao: { situacao: "sem_espaco" },
+    titulo: "Sem espaço no Mac",
+  },
+]) {
+  test(`o Mac lê a cópia e percebe a rede voltar sozinho com ${caso.nome}`, async ({ page }) => {
+    await page.clock.install();
+    if (caso.situacao) {
+      await page.addInitScript((situacao) => {
+        let instalada: unknown;
+        Object.defineProperty(window, "webkit", {
+          configurable: true,
+          get: () => instalada,
+          set: (valor: {
+            messageHandlers: { ponte: { postMessage: (pedido: unknown) => Promise<unknown> } };
+          }) => {
+            instalada = valor;
+            const ponte = valor.messageHandlers.ponte;
+            const original = ponte.postMessage;
+            ponte.postMessage = (pedido: unknown) => {
+              const mensagem = pedido as { type: string; action: string };
+              if (mensagem.type === "copia" && window.ponteSimulada.semInternet) {
+                if (mensagem.action === "situacao") {
+                  return Promise.resolve({ contract: "ponte-mac/v1", ok: true, data: situacao });
+                }
+                return Promise.resolve({
+                  contract: "ponte-mac/v1",
+                  ok: false,
+                  error: { code: "sem_internet", message: "Sem internet." },
+                });
+              }
+              return original(pedido);
+            };
+          },
+        });
+      }, caso.situacao);
+    }
+    await page.goto("/?semInternet=sim&hora=2026-03-16T14:00:00.000Z");
+    await expect(page.getByText(caso.titulo, { exact: true })).toBeVisible();
+    await page.evaluate(() => {
+      window.ponteSimulada.semInternet = false;
+    });
+
+    await page.clock.runFor(4_000);
+
+    await expect(page.getByText(caso.titulo, { exact: true })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Adicionar tarefa" }).first()).toBeEnabled();
+    const consultas = () =>
+      page.evaluate(
+        () => window.ponteSimulada.pedidos.filter((tipo) => tipo === "consultar").length,
+      );
+    const aoVoltar = await consultas();
+    await page.clock.runFor(35_000);
+    expect(await consultas()).toBe(aoVoltar);
+  });
+}

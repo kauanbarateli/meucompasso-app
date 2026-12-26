@@ -184,6 +184,7 @@ async function apagarArquivos(
   conexao: pg.Client,
   titular: string,
   objeto: { id: string; version: string } | null,
+  temDrive = false,
 ) {
   const onde = (coluna: string) => `owner_id = $1 AND ($2::uuid IS NULL OR ${coluna} = $2)`;
   const valores = [titular, objeto?.id ?? null];
@@ -193,6 +194,9 @@ async function apagarArquivos(
       [titular, objeto.id, objeto.version],
     );
     if (!atual.rowCount) return false;
+    if (temDrive) {
+      await conexao.query(`DELETE FROM drive_entries WHERE ${onde("object_id")}`, valores);
+    }
   }
   await conexao.query(
     `UPDATE stored_objects SET current_version_id = NULL, current_key = NULL,
@@ -294,7 +298,9 @@ export async function reaplicar(conexao: pg.Client, exclusoes: Exclusao[]) {
       );
       mudou = Boolean(rowCount);
     } else if (e.table === "stored_objects") {
-      mudou = await emTransacaoDeExclusao(conexao, () => apagarArquivos(conexao, e.owner_id, e));
+      mudou = await emTransacaoDeExclusao(conexao, () =>
+        apagarArquivos(conexao, e.owner_id, e, doTitular.includes("drive_entries")),
+      );
     } else {
       if (!doTitular.includes(e.table)) {
         throw new Error(`Exclusão de uma tabela que o ponto não tem: ${e.table}.`);

@@ -122,7 +122,11 @@ test("a nova tentativa relê só o bloco defeituoso antes de remontá-lo", async
     window.memoria.atrasoDasConsultas = 1200;
     window.repararBloco();
   });
-  const botao = page.getByRole("button", { name: "Tentar novamente" });
+  const botao = page
+    .locator("section", {
+      has: page.getByRole("heading", { name: "Bloco defeituoso", exact: true }),
+    })
+    .getByRole("button", { name: "Tentar novamente", exact: true });
   await botao.click();
   await expect(botao).toBeDisabled();
   await expect
@@ -154,13 +158,15 @@ test("bloco lento oferece nova tentativa sem atrasar o outro e aceita resposta t
   test.skip(casca !== "memoria", "A leitura lenta é sintética e só existe no teste.");
   await page.goto("/lenta?blocosDeProva=1");
   await expect(page.getByRole("heading", { name: "Bloco saudável" })).toBeVisible();
-  await expect(page.getByText("Carregando bloco lento")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Ainda carregando." })).toBeVisible({
-    timeout: 4500,
+  const bloco = page.locator(".bloco-registrado").filter({
+    has: page.getByRole("heading", { name: "Bloco lento", exact: true }),
   });
-  await expect(page.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
-  await expect(page.getByText("Chegou depois")).toBeVisible({ timeout: 5000 });
-  await expect(page.getByText(/^Atualizado às \d{2}:\d{2}$/)).toBeVisible();
+  const aviso = bloco.getByRole("status").filter({ hasText: "Ainda carregando." });
+  await expect(bloco.getByText("Carregando bloco lento")).toBeVisible();
+  await expect(aviso).toBeVisible({ timeout: 4500 });
+  await expect(aviso.getByRole("button", { name: "Tentar novamente", exact: true })).toBeVisible();
+  await expect(bloco.getByText("Chegou depois")).toBeVisible({ timeout: 5000 });
+  await expect(bloco.getByText(/^Atualizado às \d{2}:\d{2}$/)).toBeVisible();
 });
 
 test("dois blocos provocam uma única releitura na virada do dia", async ({ page, casca }) => {
@@ -168,10 +174,14 @@ test("dois blocos provocam uma única releitura na virada do dia", async ({ page
   await page.clock.install({ time: new Date("2027-03-17T02:59:50Z") });
   await page.goto("/virada?blocosDeProva=1");
   await expect(page.getByText("2027-03-16")).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => window.memoria.consultas)).toBe(1);
+  await expect
+    .poll(() => page.evaluate(() => window.memoria.consultasPorNome.tarefasDeHoje))
+    .toBe(1);
   await page.clock.fastForward(11_000);
   await expect(page.getByText("2027-03-17")).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => window.memoria.consultas)).toBe(2);
+  await expect
+    .poll(() => page.evaluate(() => window.memoria.consultasPorNome.tarefasDeHoje))
+    .toBe(2);
 });
 
 test("acesso direto autenticado entrega o título correto na primeira resposta", async ({
@@ -320,16 +330,18 @@ test("contador e bloco voltam juntos após resposta inválida e nova tentativa",
     window.memoria.tarefasInvalidas = "vazia";
     window.dispatchEvent(new Event("focus"));
   });
-  await expect(page.getByText("Não foi possível atualizar.")).toBeVisible();
+  const tarefas = page.locator("section", {
+    has: page.getByRole("heading", { name: "Tarefas de hoje", exact: true }),
+  });
+  const aviso = tarefas.getByRole("status").filter({ hasText: "Não foi possível atualizar." });
+  await expect(aviso).toBeVisible();
   await expect(contador).toHaveCount(0);
   await page.evaluate(() => {
     window.memoria.tarefasInvalidas = null;
   });
-  await page.getByRole("button", { name: "Tentar de novo" }).click();
-  await expect(page.getByText("Não foi possível atualizar.")).toHaveCount(0);
-  await expect(
-    page.getByRole("checkbox", { name: "Tarefa sintética atrasada", exact: true }),
-  ).toBeVisible();
+  await aviso.getByRole("button", { name: "Tentar de novo", exact: true }).click();
+  await expect(aviso).toHaveCount(0);
+  await expect(tarefas.getByText("Tarefa sintética atrasada")).toBeVisible();
   await expect(contador).toHaveText("1");
 });
 

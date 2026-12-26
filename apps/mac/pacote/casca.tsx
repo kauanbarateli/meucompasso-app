@@ -460,6 +460,7 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
       ),
       aoSaberAHora: relogio.acertar,
       aoResponder: (nova, { pedido, ultimoPedidoIniciado }) => {
+        if (!montado) return;
         // A recusa invalida também os pedidos que já estavam em voo quando ela chegou.
         const posteriorARecusa = pedido > ultimoPedidoAntesDaRecusa.current;
         if (!nova) {
@@ -509,9 +510,12 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
     };
   }, [pelaEntrada, janelas]);
   const aviso = situacao(falha);
-  const estadoDaCopia = useSituacaoDaCopia(cliente !== null && !motivos.sessao && !motivos.aceite);
   // A cópia só limita a tela quando o serviço ficou fora de alcance.
   const somenteLeitura = falha?.codigo === "sem_internet";
+  const estadoDaCopia = useSituacaoDaCopia(
+    cliente !== null && !motivos.sessao && !motivos.aceite,
+    somenteLeitura ? cliente?.dados : undefined,
+  );
   // Depois de entrar de novo, uma leitura que passa descobre a tela, e as que falharam releem.
   const conferirSessao = useCallback(async () => {
     await cliente?.dados.consultar("minhaConta");

@@ -116,7 +116,9 @@ public struct CopiaPorTitular {
     public func abrir(perguntando: Bool = false) throws -> GeracaoDaCopia? {
         if FileManager.default.fileExists(atPath: emExclusao.path) { throw FalhaDaCopia.exclusaoEmAndamento }
         guard let id = try lerGeracao(ativa) else { return nil }
-        return try abrirGeracao(id, perguntando: perguntando)
+        let geracao = try abrirGeracao(id, perguntando: perguntando)
+        recolherSubstituidas(publicada: id)
+        return geracao
     }
 
     struct IdentidadeDoPreparo: Equatable {
@@ -184,8 +186,15 @@ public struct CopiaPorTitular {
 
     private func contarPendencias(_ id: UUID) -> Int? {
         let arquivo = pastaDaGeracao(id).appendingPathComponent("pendencias.sqlite")
-        if !FileManager.default.fileExists(atPath: arquivo.path) { return 0 }
-        return try? BancoLocal.contar(arquivo: arquivo)
+        do {
+            let atributos = try FileManager.default.attributesOfItem(atPath: arquivo.path)
+            guard atributos[.type] as? FileAttributeType == .typeRegular else { return nil }
+            return try BancoLocal.contar(arquivo: arquivo)
+        } catch let falha as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(falha.code) {
+            return 0
+        } catch {
+            return nil
+        }
     }
 
     /// Só o chamador que obteve a escolha explícita da pessoa pode pedir uma chave de recuperação.
@@ -329,10 +338,45 @@ public struct CopiaPorTitular {
               try ArmazemDaCopia(banco: geracao.abrirCopia()).ler().conferida
         else { throw FalhaDaCopia.recargaIncompleta }
         // Só um preparo conferido e apontado em `em-preparo` pode preencher o ponteiro vazio.
-        if try lerGeracao(ativa, aceitarVazio: true) == geracao.id { return }
-        let esperada = try lerGeracao(emPreparo)
-        guard geracao.id == esperada else { throw FalhaDaCopia.geracaoInvalida }
-        try Data(geracao.id.uuidString.utf8).write(to: ativa, options: .atomic)
+        let anterior = try lerGeracao(ativa, aceitarVazio: true)
+        if anterior != geracao.id {
+            let esperada = try lerGeracao(emPreparo)
+            guard geracao.id == esperada else { throw FalhaDaCopia.geracaoInvalida }
+            // O marcador sobrevive à troca do apontador. Até a troca, a geração anterior
+            // continua protegida como a publicada.
+            if let anterior {
+                let marcador = pasta.appendingPathComponent(Self.prefixoDaLimpeza + anterior.uuidString)
+                try Data().write(to: marcador, options: .atomic)
+            }
+            try Data(geracao.id.uuidString.utf8).write(to: ativa, options: .atomic)
+        }
+        recolherSubstituidas(publicada: geracao.id)
+    }
+
+    private static let prefixoDaLimpeza = "substituida."
+
+    private func recolherSubstituidas(publicada: UUID) {
+        let arquivos = FileManager.default
+        guard let conteudo = try? arquivos.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil)
+        else { return }
+        let reservada: UUID?
+        do { reservada = try lerGeracao(emPreparo) }
+        catch { return }
+        for marcador in conteudo {
+            let nomeDoMarcador = marcador.lastPathComponent
+            guard nomeDoMarcador.hasPrefix(Self.prefixoDaLimpeza),
+                let id = UUID(uuidString: String(nomeDoMarcador.dropFirst(Self.prefixoDaLimpeza.count))),
+                id != publicada, id != reservada, contarPendencias(id) == 0
+            else { continue }
+            do {
+                do { try arquivos.removeItem(at: pastaDaGeracao(id)) }
+                catch let falha as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(falha.code) {}
+                try chaves.apagar(nome(id))
+                try arquivos.removeItem(at: marcador)
+            } catch {
+                // Continua na próxima abertura, inclusive se apenas a chave ficou para trás.
+            }
+        }
     }
 
     /// Recebe a escolha da pessoa antes de destruir itens ou arquivos.

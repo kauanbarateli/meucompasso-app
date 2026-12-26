@@ -1,6 +1,6 @@
 import { abrirDadosDoMac, type CanalDaPonte } from "@app/cliente/mac";
-import { describe, expect, it } from "vitest";
-import { canalComCopia } from "../pacote/dados-do-painel.ts";
+import { describe, expect, it, vi } from "vitest";
+import { canalComCopia, sondarVoltaDaRede } from "../pacote/dados-do-painel.ts";
 
 const id = "01990000-0000-7000-8000-000000000001";
 const hora = "2026-03-16T14:00:00.000Z";
@@ -91,5 +91,30 @@ describe("dados do Painel do Mac", () => {
     definaFalha("");
     await expect(dados.consultar("tarefasDeHoje")).resolves.toEqual([]);
     expect(pedidos.filter((pedido) => pedido.type === "copia")).toHaveLength(0);
+  });
+});
+
+describe("retomada do serviço sem depender da cópia", () => {
+  it("aumenta a espera e encerra as sondas após o serviço responder", async () => {
+    vi.useFakeTimers();
+    const consultar = vi.fn().mockRejectedValueOnce("sem internet").mockResolvedValue({});
+    const revalidar = vi.fn();
+    try {
+      const parar = sondarVoltaDaRede(consultar, revalidar);
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(consultar).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(consultar).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(3_999);
+      expect(consultar).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(consultar).toHaveBeenCalledTimes(2);
+      expect(revalidar).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(consultar).toHaveBeenCalledTimes(2);
+      parar();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
