@@ -1,0 +1,93 @@
+provas/construcao-84e225a (1aee76f32f6f1cc3147643cbbd524763417a6ce1): VERMELHO
+minutos: 87
+compilacao: success, 29 s
+roteiro-1de4: failure, 303 s, 210 passaram, 3 falharam, 89 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas
+roteiro-2de4: success, 195 s, 184 passaram, 0 falharam, 108 pulados
+roteiro-3de4: success, 588 s, 194 passaram, 0 falharam, 101 pulados
+roteiro-4de4: failure, 515 s, 182 passaram, 1 falharam, 108 pulados
+  [safari] contraste-tema.spec.ts › auditoria acusa texto e ícone com as cores ruins da captura
+roteiro-mac-casca: success, 66 s, 4 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: failure, 1050 s, 144 passaram, 36 falharam, 146 pulados
+  [mac-chromium] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia
+  [mac-chromium] biblioteca-revisao.spec.ts › resposta perdida: relê antes de repetir e alerta ao fechar com o valor mudado
+  [mac-chromium] biblioteca-revisao.spec.ts › exclusão em conflito mostra a versão atual e relê o histórico ao cancelar
+  [mac-chromium] biblioteca-revisao.spec.ts › informa falta de conexão e de permissão ao abrir a Biblioteca
+  [mac-chromium] biblioteca-revisao.spec.ts › volta fecha só a janela e devolve o foco ao acionador
+  [mac-chromium] biblioteca-revisao.spec.ts › Corrigir protege alterações ao voltar, usar Escape e fechar
+  [mac-chromium] biblioteca-revisao.spec.ts › Esc repetido durante o envio mantém a janela de leitura aberta
+  [mac-chromium] biblioteca-revisao.spec.ts › aceite pendente oferece o link na janela de leitura
+  [mac-chromium] biblioteca-revisao.spec.ts › Corrigir protege a edição seguinte quando a casca barrou o fechamento
+  [mac-chromium] biblioteca-revisao.spec.ts › falha na releitura conserva o livro, o histórico e o acionador
+  [mac-chromium] biblioteca-revisao.spec.ts › registro salvo com a janela coberta deixa um formulário novo e vazio
+  [mac-chromium] biblioteca.spec.ts › mostra 35%, guarda minutos sem mover a página e preserva a entrada inválida
+  [mac-chromium] biblioteca.spec.ts › sem total mostra só a página e pode excluir e desfazer um registro
+  [mac-chromium] biblioteca.spec.ts › confirma a volta de páginas na mesma janela e conta o dia só com página
+  [mac-chromium] navegacao.spec.ts › trocar de tela relê as tarefas compartilhadas
+  [mac-chromium] tarefas-acoes.spec.ts › mostra as ações registradas ao abrir pelo lista
+  [mac-chromium] tarefas-acoes.spec.ts › mostra as ações registradas ao abrir pelo painel
+  [mac-chromium] tarefas-acoes.spec.ts › a captura do detalhe é idêntica com registro ausente ou vazio
+  [mac-chromium] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço
+  [mac-chromium] tarefas-edicao.spec.ts › Voltar protege o rascunho durante o envio e depois devolve o foco
+  [mac-chromium] tarefas-edicao.spec.ts › Esc, Voltar e Fechar conservam o rascunho até confirmar o descarte
+  [mac-chromium] tarefas-edicao.spec.ts › a confirmação de exclusão fica aberta na folha e devolve o foco
+  [mac-chromium] tarefas-edicao.spec.ts › exclusão sem recibo é confirmada e restaurada pelo filtro
+  [mac-chromium] tarefas-edicao.spec.ts › editar depois que concluir não chegou permite concluir novamente
+  [mac-chromium] tarefas-edicao.spec.ts › concluir, mudar prazo e desfazer devolvem o foco pelo teclado
+  [mac-chromium] tarefas-edicao.spec.ts › o clique devolve o foco ao botão que abriu a folha
+  [mac-chromium] tarefas.spec.ts › lista atrasadas e devolve o foco ao fechar o detalhe pelo teclado
+  [mac-chromium] tarefas.spec.ts › o filtro de situação fica no endereço
+  [mac-chromium] tarefas.spec.ts › a tarefa criada pela lista aparece sem recarregar a página
+  [mac-chromium] tarefas.spec.ts › Lista e Painel contam a mesma leitura com e sem atrasada
+  [mac-chromium] tarefas.spec.ts › confirma o envio sem recibo mesmo depois de reler outra versão
+  [mac-chromium] tarefas.spec.ts › Lista e Painel viram o dia juntos sem rede
+  [mac-chromium] tarefas.spec.ts › falha na primeira leitura do dia não mostra lista vazia
+  [mac-chromium] tarefas.spec.ts › a Lista relê ao recuperar o foco
+  [mac-chromium] tarefas.spec.ts › dois cliques em concluir enquanto envia gravam uma vez sem alerta
+  [mac-chromium] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado
+roteiro-mac-webkit: failure, 1107 s, 143 passaram, 37 falharam, 146 pulados
+  [mac-webkit] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia
+  [mac-webkit] biblioteca-revisao.spec.ts › resposta perdida: relê antes de repetir e alerta ao fechar com o valor mudado
+  [mac-webkit] biblioteca-revisao.spec.ts › exclusão em conflito mostra a versão atual e relê o histórico ao cancelar
+  [mac-webkit] biblioteca-revisao.spec.ts › informa falta de conexão e de permissão ao abrir a Biblioteca
+  [mac-webkit] biblioteca-revisao.spec.ts › volta fecha só a janela e devolve o foco ao acionador
+  [mac-webkit] biblioteca-revisao.spec.ts › Corrigir protege alterações ao voltar, usar Escape e fechar
+  [mac-webkit] biblioteca-revisao.spec.ts › Esc repetido durante o envio mantém a janela de leitura aberta
+  [mac-webkit] biblioteca-revisao.spec.ts › aceite pendente oferece o link na janela de leitura
+  [mac-webkit] biblioteca-revisao.spec.ts › Corrigir protege a edição seguinte quando a casca barrou o fechamento
+  [mac-webkit] biblioteca-revisao.spec.ts › falha na releitura conserva o livro, o histórico e o acionador
+  [mac-webkit] biblioteca-revisao.spec.ts › registro salvo com a janela coberta deixa um formulário novo e vazio
+  [mac-webkit] biblioteca.spec.ts › mostra 35%, guarda minutos sem mover a página e preserva a entrada inválida
+  [mac-webkit] biblioteca.spec.ts › sem total mostra só a página e pode excluir e desfazer um registro
+  [mac-webkit] biblioteca.spec.ts › confirma a volta de páginas na mesma janela e conta o dia só com página
+  [mac-webkit] contraste-tema.spec.ts › auditoria acusa texto e ícone com as cores ruins da captura
+  [mac-webkit] navegacao.spec.ts › trocar de tela relê as tarefas compartilhadas
+  [mac-webkit] tarefas-acoes.spec.ts › mostra as ações registradas ao abrir pelo lista
+  [mac-webkit] tarefas-acoes.spec.ts › mostra as ações registradas ao abrir pelo painel
+  [mac-webkit] tarefas-acoes.spec.ts › a captura do detalhe é idêntica com registro ausente ou vazio
+  [mac-webkit] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço
+  [mac-webkit] tarefas-edicao.spec.ts › Voltar protege o rascunho durante o envio e depois devolve o foco
+  [mac-webkit] tarefas-edicao.spec.ts › Esc, Voltar e Fechar conservam o rascunho até confirmar o descarte
+  [mac-webkit] tarefas-edicao.spec.ts › a confirmação de exclusão fica aberta na folha e devolve o foco
+  [mac-webkit] tarefas-edicao.spec.ts › exclusão sem recibo é confirmada e restaurada pelo filtro
+  [mac-webkit] tarefas-edicao.spec.ts › editar depois que concluir não chegou permite concluir novamente
+  [mac-webkit] tarefas-edicao.spec.ts › concluir, mudar prazo e desfazer devolvem o foco pelo teclado
+  [mac-webkit] tarefas-edicao.spec.ts › o clique devolve o foco ao botão que abriu a folha
+  [mac-webkit] tarefas.spec.ts › lista atrasadas e devolve o foco ao fechar o detalhe pelo teclado
+  [mac-webkit] tarefas.spec.ts › o filtro de situação fica no endereço
+  [mac-webkit] tarefas.spec.ts › a tarefa criada pela lista aparece sem recarregar a página
+  [mac-webkit] tarefas.spec.ts › Lista e Painel contam a mesma leitura com e sem atrasada
+  [mac-webkit] tarefas.spec.ts › confirma o envio sem recibo mesmo depois de reler outra versão
+  [mac-webkit] tarefas.spec.ts › Lista e Painel viram o dia juntos sem rede
+  [mac-webkit] tarefas.spec.ts › falha na primeira leitura do dia não mostra lista vazia
+  [mac-webkit] tarefas.spec.ts › a Lista relê ao recuperar o foco
+  [mac-webkit] tarefas.spec.ts › dois cliques em concluir enquanto envia gravam uma vez sem alerta
+  [mac-webkit] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado
+testes-1de2: failure, 114 s, 1103 passaram, 1 falharam, 64 pulados
+  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro
+testes-2de2: success, 228 s, 1135 passaram, 0 falharam, 97 pulados
+testes-mac: success, 619 s, 133 passaram, 0 falharam, 38 pulados
+tipos: success, 20 s
+sem relatório: swift
