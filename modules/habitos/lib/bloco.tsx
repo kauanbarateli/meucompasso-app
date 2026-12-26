@@ -1,0 +1,140 @@
+/** O bloco "Hábitos" do Painel: só o dia de hoje muda nele. */
+import { useCliente } from "@app/cliente/interface";
+import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
+import { NovoHabito, useAbertura } from "./janelas.tsx";
+import { Avisos, CaixaDoDia, ENDERECO, SemLeitura, TITULO } from "./pecas.tsx";
+import { comecaEm, DIAS, INICIAIS } from "./textos.ts";
+import { CONSULTA, useRotina } from "./usar-rotina.ts";
+
+export function HabitosDoPainel() {
+  const {
+    aberta: criando,
+    abrir: criar,
+    encerrar: encerrarCriacao,
+  } = useAbertura<{ acionador: HTMLElement }>();
+  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar } = useRotina();
+  const { navegacao } = useCliente();
+  if (!rotina) {
+    return erro ? (
+      <SemLeitura titulo={TITULO} semPermissao={semPermissao} tentarDeNovo={tentarDeNovo} />
+    ) : (
+      <Bloco titulo={TITULO} icone="alvo" className="habitos-do-painel">
+        <Esqueleto rotulo="Carregando hábitos…" />
+      </Bloco>
+    );
+  }
+  const dias = rotina.habitos[0]?.dias ?? [];
+  return (
+    <>
+      <Bloco
+        titulo={TITULO}
+        icone="alvo"
+        className="habitos-do-painel"
+        acao={
+          <a
+            href={ENDERECO}
+            className="botao botao--suave botao-icone"
+            aria-label="Ver hábitos"
+            onClick={(evento) => {
+              // Com tecla de abrir em outra aba, quem decide é o navegador.
+              if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+              evento.preventDefault();
+              navegacao.irPara(ENDERECO);
+            }}
+          >
+            <Icone nome="seta-diagonal" tamanho={17} />
+          </a>
+        }
+      >
+        <Avisos falha={falha} desatualizado={Boolean(erro)} tentarDeNovo={tentarDeNovo} />
+        {rotina.habitos.length === 0 ? (
+          <div className="habitos-vazio">
+            <p>Nenhum hábito ainda.</p>
+            <Botao
+              variante="suave"
+              onClick={(evento) => criar({ acionador: evento.currentTarget })}
+            >
+              Novo hábito
+            </Botao>
+          </div>
+        ) : (
+          <table className="habitos-lista" aria-label={TITULO}>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="leitor">Hábito</span>
+                </th>
+                {dias.map(({ dia }, posicao) => (
+                  <th
+                    key={dia}
+                    scope="col"
+                    className={`habitos-lista-dia${dia === rotina.hoje ? " habitos-coluna--hoje" : ""}`}
+                  >
+                    <span aria-hidden="true">{INICIAIS[posicao]}</span>
+                    <span className="leitor">{DIAS[posicao]}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rotina.habitos.map((habito) => (
+                <tr key={habito.id} className="habitos-lista-linha">
+                  <th scope="row" className="habitos-lista-habito">
+                    {habito.nome}
+                    {habito.pausado ? (
+                      <span className="habito-frequencia">Pausado</span>
+                    ) : (
+                      habito.comecaEm && (
+                        <span className="habito-frequencia">{comecaEm(habito.comecaEm)}</span>
+                      )
+                    )}
+                  </th>
+                  {habito.dias.map((dia) => (
+                    <td key={dia.dia} className="habitos-lista-celula">
+                      <CaixaDoDia
+                        habito={habito}
+                        dia={dia}
+                        hoje={rotina.hoje}
+                        // No Painel, só o dia de hoje muda.
+                        podeMudar={dia.dia === rotina.hoje}
+                        marcar={marcar}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Bloco>
+      {criando && (
+        <NovoHabito
+          key={criando.abertura}
+          acionador={criando.acionador}
+          aoMudar={() => void revalidar()}
+          aoFechar={() => encerrarCriacao(criando.abertura)}
+        />
+      )}
+    </>
+  );
+}
+
+/** O registro leva a leitura que o Painel acompanha sem conhecer hábitos. */
+function useLeituraDoBloco() {
+  const { rotina, demorado, tentarDeNovo, atualizadoEm } = useRotina();
+  return {
+    disponivel: Boolean(rotina),
+    fuso: rotina?.fuso ?? null,
+    demorado,
+    tentarDeNovo,
+    atualizadoEm,
+  };
+}
+
+export const blocoDeHabitos = {
+  id: "habitos",
+  titulo: TITULO,
+  Bloco: HabitosDoPainel,
+  lugar: { coluna: "estreita" as const, ordem: 3 },
+  acompanhamento: { consulta: CONSULTA, useLeitura: useLeituraDoBloco },
+};

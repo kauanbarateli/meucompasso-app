@@ -1,0 +1,46 @@
+{
+  "name": "@app/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -H localhost",
+    "build": "next build && node verificar-producao.mjs",
+    "start": "next start -H localhost",
+    "conheca:imagens": "node telas/conheca/gerar-imagens.ts",
+    "conheca:testar": "playwright test --config playwright.conheca.config.ts",
+    "vitrine": "vite --config vite.config.ts",
+    "vitrine:build": "vite build --config vite.config.ts",
+    "vitrine:testar": "playwright test --config playwright.vitrine.config.ts",
+    "legal:testar": "playwright test --config playwright.legal.config.ts",
+    "autorizacao:testar": "playwright test --config playwright.autorizacao.config.ts",
+    "vitrine:next:build": "FN03_VITRINE=1 next build",
+    "verificar:producao": "node verificar-producao.mjs",
+    "roteiro:compilar": "next build && vite build --config vite.roteiro.config.ts",
+    "roteiro": "node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.roteiro.config.ts"
+  },
+  "dependencies": {
+    "@app/arquivos": "workspace:*",
+    "@app/base": "workspace:*",
+    "@app/biblioteca": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/conectores": "workspace:*",
+    "@app/conta": "workspace:*",
+    "@app/habitos": "workspace:*",
+    "@app/painel": "workspace:*",
+    "@app/servidor": "workspace:*",
+    "@app/tarefas": "workspace:*",
+    "@app/ui": "workspace:*",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@app/testes": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "kysely": "0.29.10",
+    "vite": "8.4.6"
+  }
+}
