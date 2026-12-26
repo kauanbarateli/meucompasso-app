@@ -1,0 +1,42 @@
+# `@app/conta`
+
+Promete a conta mínima (titular e fuso), o cadastro por e-mail e senha e a consulta `minhaConta`. É apoio: qualquer módulo pode usar, menos o Cofre.
+
+| Porta | Promete |
+|---|---|
+| `interface.tsx` | perfil, saudação e acesso à conta pela consulta `minhaConta` |
+| `dominio.ts` | os tipos `Conta` e `MinhaConta` e a regra da senha |
+| `contrato.ts` | o que o cadastro e a consulta aceitam, e os limites |
+| `servidor.ts` | `cadastrar`, que exige o aceite; `aceitar`; `contaNoServidor`: a consulta `minhaConta`, ler e criar a conta, exportar e excluir os dados |
+
+## Invariantes
+
+- `minhaConta` devolve `{ nome, email, fuso }` de quem está na sessão, sem parâmetro. Pede a capacidade `conta.ler`, que cliente autorizado nenhum recebe por padrão. Nome e e-mail não entram em sessão, diagnóstico nem recibo ([ADR 0024](../../docs/adr/0024-login-dentro-do-servico.md)).
+- Não existe conta sem fuso, e o banco recusa região que não conhece. A interface valida a resposta; se o navegador não reconhecer a região, preserva a navegação e mostra a falha no perfil.
+- Conta criada pelo cadastro nasce com o aceite da versão atual de cada texto, na mesma transação, com o instante do banco. Quem monta diz quais são as versões. A linha não muda, e repetir não cria outra. Não se guarda endereço de rede nem navegador (LG-03).
+- A conta nasce com o e-mail por confirmar e já entra. Confirmar chega com o MC03-03. Só um e-mail confirmado pode receber recuperação.
+- A senha tem de 8 a 128 caracteres, não é só de espaços, não é o e-mail nem a parte antes do `@`, e não está nas listas de senhas fracas. A comparação não distingue maiúsculas. Tudo se mede na forma NFKC, a que a biblioteca de login guarda, e a identidade a entrega assim no cadastro e na entrada: acento composto ou decomposto é a mesma senha. O mínimo conta o que a pessoa vê (uma bandeira vale um); o máximo conta unidades do JavaScript, como a biblioteca, então 128 emojis não cabem. A regra é conferida antes de o e-mail ser procurado, então a recusa não diz se ele existe.
+- Cadastro repetido com o mesmo e-mail e a mesma senha entra na conta que já existe: resposta perdida não duplica nada. Com outra senha, responde só que o e-mail já tem cadastro, sem nome, data nem situação.
+
+## Ameaça, motivo e limite
+
+- **Descobrir quem tem cadastro.** A resposta de e-mail em uso diz que ele existe: é a escolha do produto, para a pessoa saber que deve entrar. Os dois caminhos têm tempos diferentes.
+- **Testar senhas pelo cadastro.** O caminho do e-mail em uso confere a senha como a entrada. Não há limite de tentativas nos dois. **O MC03-04 conta os dois caminhos juntos.** Até lá, o cadastro só abre em endereço local (`apps/web`).
+- **Senha fraca.** Uma regra de padrão (`lib/padroes.ts`): um caractere ou um bloco de até 6 repetido até o fim, ou a senha inteira em sequência de números, letras ou teclas de uma fileira, nos dois sentidos; um padrão no meio de uma frase não conta. E duas listas: cerca de 18 mil senhas comuns do pacote `@zxcvbn-ts/language-common` (MIT), refeita por `pnpm senhas:gerar`, e a nossa (`lib/senhas-comuns-br.ts`), uma regra sobre palavras, nomes, times e meses em português seguidos de 123 a 123456, dois dígitos ou um ano de 1950 a 2035, ou a mesma palavra repetida. Só nela, e só para comparar, `@`, `0`, `1`, `!`, `3` e `$` na palavra valem como a, o, i, i, e, s, e sinais no começo, entre a palavra e o número e no fim são ignorados; a senha guardada é a digitada. A senha inteira precisa ter essa forma, e os sinais não podem ser mais da metade dela: uma frase ou um punhado de sinais que contém uma palavra comum é aceito. Nenhuma das duas é um catálogo de vazamentos: outra combinação passa. Ficam só no servidor, e a compilação recusa se a do pacote entrar no que vai ao navegador.
+- **Senha.** Vai da rota à biblioteca de login, que guarda só o derivado. Não entra em diagnóstico.
+- **Queda no meio do cadastro.** Usuário, credencial e sessão entram numa transação só: pela metade, o e-mail ficaria sem saída, com "já tem cadastro" e senha recusada. O derivado é calculado antes dela, para nenhuma conexão ficar presa; com o e-mail em uso, são dois cálculos por tentativa. A linha da conta vem depois (abaixo).
+- **Acesso sem conta.** Se a gravação da conta falhar depois de criado o acesso, a sessão dele só serve para a tela "Antes de continuar" e para sair ([ADR 0026](../../docs/adr/0026-aceite-no-caminho-unico.md)). Aceitar ali, ou repetir o cadastro, cria a conta e grava os aceites juntos. O acesso que passa de um dia sem conta sai na limpeza diária; quem cria a conta segura a linha antes (`hold_current_access`). Vale também para uma conta apagada cujo acesso ficou: a exclusão com prazo (LG-02) precisa tratar.
+
+## Recuperação de acesso
+
+O link dura uma hora e vale uma vez. A senha nova obedece à regra do cadastro. A troca em Meu perfil pede a senha atual e uma sessão web da própria conta.
+
+- **Enumeração.** Pedir recuperação tem a mesma resposta com ou sem conta. O serviço faz uma única operação parametrizada para emitir o link, e o envio local é em memória. O limite de tentativas chega com MC03-04.
+- **Vazamento e reuso do link.** O banco guarda só o resumo de um valor aleatório, com vínculo à conta e prazo. O endereço é da origem configurada pelo serviço, e o segredo fica no fragmento, que o navegador não manda no pedido da página. A troca consome o link, muda a senha e cancela os outros links da conta em uma transação. Um link de uma conta excluída sai pela cascata.
+- **Limite do e-mail.** A caixa de desenvolvimento usa só memória e não tem rota de leitura. A produção depende do provedor do OP-03. Quem perdeu acesso ao endereço precisa do atendimento previsto no OP-04.
+
+Na troca autenticada, a sessão usada na ação continua. Recuperação encerra todas. O gatilho de aparelhos do ADR 0029 revoga os tokens do Mac e os códigos em trânsito. O aviso segue para o e-mail confirmado depois da transação. As sessões expiradas são removidas pela limpeza do executor, com um dia de folga.
+
+- **Resposta atrasada de outra conta.** Renovar muda o prazo no banco e não envia cookie. O identificador HttpOnly emitido na entrada pode ficar até 400 dias no navegador. O banco recusa após 30 dias sem uso. Em uso contínuo por 400 dias, o navegador exige uma nova entrada. Cookies emitidos por versões anteriores conservam seu vencimento original.
+
+Preferências e exclusão com prazo chegam em tickets próprios. Testar: `pnpm vitest run modules/conta apps/web`.
