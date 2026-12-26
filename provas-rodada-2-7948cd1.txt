@@ -1,0 +1,19 @@
+provas/rodada-2-7948cd1 (06226b6e7b179e98dbc50df455e0952af9a4d6fa): VERMELHO
+minutos: 40
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 27 s
+roteiro-1de4: failure, 617 s (preparo 55 s), 242 passaram, 2 falharam, 133 pulados
+  [next] conta-e-painel.spec.ts › captura o caminho completo em dark
+  [next-safari] historico-de-janela.spec.ts › tema light › recarregar uma janela aberta não acrescenta uma volta vazia
+roteiro-2de4: failure, 707 s (preparo 58 s), 295 passaram, 2 falharam, 125 pulados
+  [next-safari] cadastro.spec.ts › recarregar depois de o envio chegar leva ao Painel com uma tarefa
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas
+roteiro-3de4: failure, 286 s (preparo 54 s), 110 passaram, 2 falharam, 65 pulados
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark
+  [next] sessao.spec.ts › abrir o Painel dois dias depois renova o cookie
+roteiro-4de4: failure, 226 s (preparo 54 s), 122 passaram, 1 falharam, 84 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador
+testes-1de2: success, 187 s (preparo 14 s), 1107 passaram, 0 falharam, 99 pulados
+testes-2de2: failure, 118 s (preparo 11 s), 1352 passaram, 1 falharam, 78 pulados
+  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro
+tipos: success, 20 s
