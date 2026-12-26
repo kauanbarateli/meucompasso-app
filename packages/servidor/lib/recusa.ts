@@ -17,8 +17,10 @@ const RECUSAS = {
   conflito_de_recibo: [409, "Esta operação já foi enviada com outro conteúdo."],
   em_andamento: [409, "A conferência está em andamento. Tente de novo."],
   envio_vencido: [409, "O prazo deste envio venceu. Peça outro envio."],
+  envio_cancelado: [409, "Este envio foi cancelado."],
   versao_preterida: [409, "Uma versão mais recente já foi salva."],
   operacao_anterior_desconhecida: [409, "Envie antes a alteração anterior e tente de novo."],
+  app_desatualizado: [426, "Atualize o app para continuar."],
   limite_envios: [
     429,
     `Você já tem ${LIMITES.arquivos.enviosAbertos} envios abertos. Conclua um deles ou espere vencer.`,

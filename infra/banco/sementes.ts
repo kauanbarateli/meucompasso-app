@@ -3,11 +3,13 @@ import { randomBytes, randomFillSync } from "node:crypto";
 import { aceitar, contaNoServidor } from "../../modules/conta/servidor.ts";
 import { tarefasNoServidor } from "../../modules/tarefas/servidor.ts";
 import { criarGeradorDeIds } from "../../packages/base/gerador-de-ids.ts";
+import type { Id } from "../../packages/base/identificadores.ts";
 import { fuso, instante } from "../../packages/base/tempo.ts";
 import { criarApi } from "../../packages/servidor/api.ts";
 import { criarBanco } from "../../packages/servidor/banco.ts";
 import { criarIdentidade } from "../../packages/servidor/identidade.ts";
 import type { BancoLocal } from "../../packages/testes/banco-local.ts";
+import { conectar } from "./local.ts";
 
 /** Só existe no ambiente local, com dado inventado. */
 export const SENHA_SINTETICA = "senha-sintetica-local";
@@ -26,6 +28,37 @@ const PESSOAS = [
     tarefas: ["Separar documentos"],
   },
 ];
+
+/** O que as contas sintéticas aceitam: sem o aceite, parariam na tela dele antes do Painel. */
+const ACEITES = { privacidade: 1, termos: 1 };
+
+/** Num banco que já existia, as contas sintéticas, e só elas, aceitam o que passou a ser pedido. */
+export async function aceitarPelasSinteticas(admin: BancoLocal) {
+  const { host, porta, senha, banco: base } = admin;
+  const conexao = await conectar(admin, admin.usuario, base);
+  let contas: { owner_id: string }[];
+  try {
+    ({ rows: contas } = await conexao.query(
+      `SELECT a.owner_id FROM accounts a JOIN identity."user" u ON u.id = a.owner_id
+        WHERE u.email = ANY($1)`,
+      [PESSOAS.map((pessoa) => pessoa.email)],
+    ));
+  } finally {
+    await conexao.end();
+  }
+  const banco = criarBanco({
+    host,
+    port: porta,
+    user: "app_service",
+    password: senha,
+    database: base,
+  });
+  try {
+    for (const conta of contas) await aceitar(banco, conta.owner_id as Id, ACEITES);
+  } finally {
+    await banco.fechar();
+  }
+}
 
 export async function semear({ host, porta, usuario, senha, banco: base }: BancoLocal) {
   const banco = criarBanco({ host, port: porta, user: usuario, password: senha, database: base });
@@ -55,7 +88,7 @@ export async function semear({ host, porta, usuario, senha, banco: base }: Banco
         contaNoServidor.criar(transacao, { titular, fuso: fuso(pessoa.fuso) }, relogio.agora()),
       );
       // Sem o aceite, as contas sintéticas parariam na tela dele antes do Painel.
-      await aceitar(banco, titular, { privacidade: 1, termos: 1 });
+      await aceitar(banco, titular, ACEITES);
       const cookie = await identidade.entrar(acesso);
       for (const title of pessoa.tarefas) {
         const resposta = await api.tratar(

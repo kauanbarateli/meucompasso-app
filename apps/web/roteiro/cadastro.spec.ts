@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { type Casca, capturasDoMotor, expect, test } from "./casca.ts";
 import { COMANDOS, envios, guardado } from "./envios.ts";
 
@@ -62,7 +63,7 @@ test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ 
   await expect(previa(page)).toContainText("Prévia da tarefa");
   await salvar(page);
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(ENDERECOS.painel);
   await expect(linhas(page)).toHaveCount(1);
   await expect(linhas(page)).toContainText(TITULO);
   await expect(linhas(page)).toContainText("Hoje");
@@ -73,7 +74,7 @@ test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ 
 });
 
 test("a página pública leva ao cadastro, e no celular segue sem botão", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(ENDERECOS.painel);
   const cabecalho = page.getByRole("banner");
   await expect(cabecalho.getByRole("link")).toHaveText(["Entrar"]);
   const principal = page.getByRole("main").getByRole("link", { name: "Criar conta" });
@@ -122,7 +123,7 @@ test("recarregar depois de o envio chegar leva ao Painel com uma tarefa", async 
   await expect(page.locator("main").getByRole("alert")).toContainText("Sem resposta.");
   await page.reload();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(ENDERECOS.painel);
   await expect(linhas(page)).toHaveCount(1);
   expect(await guardado(page)).toBeNull();
 });
@@ -174,7 +175,7 @@ test.describe("primeiro acesso: escrever antes de a tela saber do envio antigo",
 
     await titulo(page).fill(TITULO);
     await salvar(page);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(ENDERECOS.painel);
     await expect(linhas(page)).toHaveCount(1);
   });
 
@@ -189,7 +190,7 @@ test.describe("primeiro acesso: escrever antes de a tela saber do envio antigo",
     await expect(aviso(page)).toHaveText(AVISO);
     await expect(titulo(page)).toHaveAccessibleDescription(AVISO);
     await salvar(page);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(ENDERECOS.painel);
     await expect(linhas(page)).toHaveCount(2);
     await expect(linhas(page)).toContainText([TITULO, "Ligar para o Davi"]);
   });
@@ -206,7 +207,7 @@ test.describe("primeiro acesso: escrever antes de a tela saber do envio antigo",
     await titulo(page).fill(TITULO);
     await salvar(page);
 
-    await expect(page).toHaveURL(/\/$/, { timeout: 12_000 });
+    await expect(page).toHaveURL(ENDERECOS.painel, { timeout: 12_000 });
     await expect(linhas(page)).toHaveCount(1);
     expect(new Set(enviados.map((envio) => envio.entity_id)).size).toBe(1);
   });

@@ -1,12 +1,12 @@
 /** Reserva uma chegada em transação curta; a assinatura acontece depois do commit. */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { type Id, identificador } from "@app/base/identificadores";
+import { limparNomeDeArquivo } from "@app/base/nome-de-arquivo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import { sql } from "kysely";
 import type { FontesDaApi } from "../api.ts";
 import type { Sessao } from "../identidade.ts";
 import { contaComAceite } from "./aceite.ts";
-import { limparNomeDeArquivo } from "./arquivos-nome.ts";
 import { canonico } from "./canonico.ts";
 import { LIMITES } from "./limites.ts";
 import { Recusa } from "./recusa.ts";

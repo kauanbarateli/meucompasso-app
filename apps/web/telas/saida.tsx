@@ -15,6 +15,15 @@ import "./saida.css";
 
 const CANAL = "saida";
 
+const ouvintesDaCobertura = new Set<() => void>();
+/** A casca avisa o registro de janelas quando a proteção muda. */
+export function observarCobertura(ouvinte: () => void) {
+  ouvintesDaCobertura.add(ouvinte);
+  return () => {
+    ouvintesDaCobertura.delete(ouvinte);
+  };
+}
+
 /** Coberta, a página não mostra nada, nem a janela aberta por cima dela. */
 const cobrir = (coberta: boolean) => {
   const telas = document.querySelectorAll("[data-com-conta]");
@@ -22,8 +31,9 @@ const cobrir = (coberta: boolean) => {
   for (const tela of telas.length ? telas : [document.documentElement]) {
     tela.toggleAttribute("data-sessao-por-conferir", coberta);
   }
+  for (const ouvinte of ouvintesDaCobertura) ouvinte();
 };
-const estaCoberta = () =>
+export const estaCoberta = () =>
   document.querySelector("[data-com-conta][data-sessao-por-conferir]") !== null;
 
 /**
@@ -153,22 +163,27 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
       if (descartada) return;
       guardar();
       const desta = vez;
+      const devolver = () => {
+        if (!descobrir(desta, vez)) return;
+        // Fechado antes de devolver o foco: atrás de uma janela modal nada o recebe.
+        aviso.current?.close();
+        setMostrado(null);
+        if (foco instanceof HTMLElement && foco.isConnected) foco.focus();
+        foco = null;
+      };
       try {
         await dados.consultar("minhaConta");
       } catch (erro) {
         if (!(erro instanceof FalhaDeDados)) throw erro;
         // Sem sessão a porta já pausou. Pausada, o aviso da sessão é o que fica.
         if (desta !== vez || descartada || pausada) return;
-        // Com texto novo, quem consulta já leva ao aceite.
-        if (erro.codigo !== "aceite_pendente") setMostrado("sem_resposta");
+        if (erro.codigo === "aceite_pendente") {
+          // A recusa confirma a mesma sessão; o registro decide quando abrir o aceite.
+          devolver();
+        } else setMostrado("sem_resposta");
         return;
       }
-      if (!descobrir(desta, vez)) return;
-      // Fechado antes de devolver o foco: atrás de uma janela modal nada o recebe.
-      aviso.current?.close();
-      setMostrado(null);
-      if (foco instanceof HTMLElement && foco.isConnected) foco.focus();
-      foco = null;
+      devolver();
     };
     const aoMudar = () => {
       if (document.visibilityState === "visible") void conferir.current();

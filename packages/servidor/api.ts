@@ -11,10 +11,19 @@ import { executarComando } from "./lib/comando.ts";
 import { type Diagnostico, descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
 import { lerEnvelope } from "./lib/envelope.ts";
 import { Recusa } from "./lib/recusa.ts";
-import type { Contexto, LeitorDeConta, ModuloNoServidor, Transacao } from "./modulo.ts";
+import { codigoPorVersao, type VersoesMinimas } from "./lib/versao.ts";
+import type {
+  AcessoDaOperacao,
+  Contexto,
+  LeitorDeConta,
+  ModuloNoServidor,
+  Transacao,
+} from "./modulo.ts";
 
 export type { Recibo } from "./lib/comando.ts";
 export type { Diagnostico } from "./lib/diagnostico.ts";
+export type { VersoesMinimas } from "./lib/versao.ts";
+export { contaComAceite, Recusa };
 
 export interface FontesDaApi {
   banco: Banco;
@@ -38,6 +47,8 @@ export interface FontesDaApi {
    * pessoa. Quem monta decide como adiar.
    */
   gatilho?: () => void;
+  /** Abaixo delas, o app instalado recebe `app_desatualizado`. */
+  versoesMinimas?: VersoesMinimas;
 }
 
 export interface Api {
@@ -85,18 +96,39 @@ async function lerCorpo(pedido: Request): Promise<unknown> {
   }
 }
 
-/** Nomes vêm do cliente: só o que o próprio objeto declara é comando ou consulta. */
-function procurar<T>(registros: Record<string, T>[], nome: string): T | undefined {
-  return registros.find((registro) => Object.hasOwn(registro, nome))?.[nome];
+/** A conferência de versão para as rotas fora de `/api/v1`. Nulo quando o pedido segue. */
+export function recusarPorVersao(pedido: Request, minimas: VersoesMinimas): Response | null {
+  const codigo = codigoPorVersao(pedido, minimas);
+  if (!codigo) return null;
+  const { status, message } = new Recusa(codigo);
+  return Response.json(
+    { error: { code: codigo, message } },
+    { status, headers: { "cache-control": "no-store" } },
+  );
 }
 
 export function criarApi(fontes: FontesDaApi): Api {
   const { banco, sessoes, modulos, relogio } = fontes;
-  const comandos = modulos.map((modulo) => modulo.comandos);
-  const consultas = modulos.map((modulo) => modulo.consultas);
+  /**
+   * O nome vem do cliente. Um módulo fechado é invisível, inclusive nos diagnósticos, e a
+   * operação só do aplicativo também é, para quem não é dele: a mesma resposta do que não existe.
+   */
+  function procurar<T extends AcessoDaOperacao>(
+    registro: (modulo: ModuloNoServidor) => Record<string, T>,
+    nome: string,
+    sessao: Sessao,
+  ): T | undefined {
+    const modulo = modulos.find((candidato) => Object.hasOwn(registro(candidato), nome));
+    if (!modulo || modulo.liberado?.(sessao.titular) === false) return undefined;
+    const operacao = registro(modulo)[nome];
+    return operacao?.soNoAplicativo && !sessao.doAplicativo ? undefined : operacao;
+  }
 
-  function autorizar(sessao: Sessao, capacidade: string) {
-    if (sessao.capacidades !== "todas" && !sessao.capacidades.has(capacidade)) {
+  /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
+  function autorizar(sessao: Sessao, acesso: AcessoDaOperacao) {
+    if (acesso.soNoAplicativo) {
+      if (!sessao.doAplicativo) throw new Recusa("sem_permissao");
+    } else if (sessao.capacidades !== "todas" && !sessao.capacidades.has(acesso.capacidade)) {
       throw new Recusa("sem_permissao");
     }
   }
@@ -120,10 +152,10 @@ export function criarApi(fontes: FontesDaApi): Api {
       throw new Recusa("sem_permissao");
     const envelope = lerEnvelope(await lerCorpo(pedido));
     if (!envelope) throw new Recusa("invalido");
-    const comando = procurar(comandos, envelope.command);
+    const comando = procurar((modulo) => modulo.comandos, envelope.command, sessao);
     if (!comando) throw new Recusa("invalido");
     nota.nome = envelope.command;
-    autorizar(sessao, comando.capacidade);
+    autorizar(sessao, comando);
 
     const recibo = await comConta(sessao, (contexto) =>
       executarComando(
@@ -142,20 +174,23 @@ export function criarApi(fontes: FontesDaApi): Api {
     nota: Diagnostico,
     adicionais: readonly string[],
   ) {
-    const preparar = (nomeDaConsulta: string, parametros: object) => {
-      const consulta = procurar(consultas, nomeDaConsulta);
+    const encontrar = (nomeDaConsulta: string) => {
+      const consulta = procurar((modulo) => modulo.consultas, nomeDaConsulta, sessao);
       if (!consulta) throw new Recusa("nao_encontrado");
-      autorizar(sessao, consulta.capacidade);
+      return consulta;
+    };
+    const consultaPrincipal = encontrar(nome);
+    nota.nome = nome;
+    const preparar = (consulta: typeof consultaPrincipal, parametros: object) => {
+      autorizar(sessao, consulta);
       const entrada = consulta.entrada.safeParse(parametros);
       if (!entrada.success) throw new Recusa("invalido");
       return { consulta, entrada: entrada.data };
     };
-    if (!procurar(consultas, nome)) throw new Recusa("nao_encontrado");
-    nota.nome = nome;
-    const principal = preparar(nome, Object.fromEntries(url.searchParams));
+    const principal = preparar(consultaPrincipal, Object.fromEntries(url.searchParams));
     const outras = adicionais.map((nomeAdicional) => ({
       nome: nomeAdicional,
-      ...preparar(nomeAdicional, {}),
+      ...preparar(encontrar(nomeAdicional), {}),
     }));
     const resultado = await comConta(sessao, async (contexto) => {
       const ler = async ({ consulta, entrada }: typeof principal) =>
@@ -207,6 +242,9 @@ export function criarApi(fontes: FontesDaApi): Api {
       let corpo: object;
 
       try {
+        // Antes da sessão: a recusa não chega ao banco.
+        const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
+        if (antigo) throw new Recusa(antigo);
         const rota = escrita ? "POST" : consulta ? "GET" : null;
         if (pedido.method !== rota) throw new Recusa("nao_encontrado");
         const sessao = await sessoes.sessaoDe(pedido, relogio.agora());

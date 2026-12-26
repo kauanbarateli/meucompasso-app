@@ -1,10 +1,19 @@
 import { fuso } from "@app/base/tempo";
+import { blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import { Painel, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel/interface";
-import { ContadorDeTarefas } from "@app/tarefas/interface";
+import { blocoDeTarefasDeHoje, ContadorDeTarefas } from "@app/tarefas/interface";
+import { Bloco } from "@app/ui";
 import { useState } from "react";
 import { SECOES, TELAS } from "../../telas/painel.ts";
 
+const leituraDeProva = () => ({
+  disponivel: false,
+  fuso: null,
+  demorado: false,
+  atualizadoEm: null,
+  tentarDeNovo: () => {},
+});
 let quebrado = true;
 declare global {
   interface Window {
@@ -39,8 +48,20 @@ function TelaDeProva() {
       <h1>Exemplo</h1>
       <Painel
         blocos={[
-          { id: "bom", titulo: "Bloco saudável", Bloco: Saudavel },
-          { id: "ruim", titulo: "Bloco defeituoso", Bloco: Defeituoso },
+          {
+            id: "bom",
+            titulo: "Bloco saudável",
+            Bloco: Saudavel,
+            lugar: { coluna: "larga", ordem: 1 },
+            acompanhamento: { consulta: "exemploOutra", useLeitura: leituraDeProva },
+          },
+          {
+            id: "ruim",
+            titulo: "Bloco defeituoso",
+            Bloco: Defeituoso,
+            lugar: { coluna: "larga", ordem: 2 },
+            acompanhamento: { consulta: "tarefasDeHoje", useLeitura: leituraDeProva },
+          },
         ]}
       />
     </>
@@ -71,11 +92,18 @@ function TelaLenta() {
       <h1>Tela lenta</h1>
       <Painel
         blocos={[
-          { id: "bom", titulo: "Bloco saudável", Bloco: Saudavel },
+          {
+            id: "bom",
+            titulo: "Bloco saudável",
+            Bloco: Saudavel,
+            lugar: { coluna: "larga", ordem: 1 },
+            acompanhamento: { consulta: "exemploOutra", useLeitura: leituraDeProva },
+          },
           {
             id: "lento",
             titulo: "Bloco lento",
             Bloco: Lento,
+            lugar: { coluna: "larga", ordem: 2 },
             acompanhamento: { consulta: "exemploLento", useLeitura: useLeituraLenta },
           },
         ]}
@@ -135,6 +163,13 @@ export const TELAS_DE_PROVA: readonly TelaRegistrada[] = [
   { id: "lenta", titulo: "Lenta", endereco: "/lenta", icone: "lista", Tela: TelaLenta },
   { id: "virada", titulo: "Virada", endereco: "/virada", icone: "lista", Tela: TelaDaVirada },
   {
+    id: "disposicao",
+    titulo: "Disposição",
+    endereco: "/disposicao",
+    icone: "lista",
+    Tela: TelaDeDisposicao,
+  },
+  {
     id: "quebrada",
     titulo: "Tela de exemplo",
     endereco: "/quebrada",
@@ -160,7 +195,135 @@ function SecaoDefeituosa() {
     </section>
   );
 }
+function DadosDeProva() {
+  return (
+    <section className="bloco">
+      <h2>Dados de prova</h2>
+    </section>
+  );
+}
+
 export const SECOES_DE_PROVA: readonly SecaoDeAjustes[] = [
-  ...SECOES,
-  { id: "defeituosa", titulo: "Seção defeituosa", Secao: SecaoDefeituosa },
+  {
+    id: "dados-de-prova",
+    modulo: "prova",
+    titulo: "Dados de prova",
+    icone: "lista",
+    endereco: "/ajustes/dados-de-prova",
+    lugar: { coluna: "larga", ordem: 2 },
+    precisaDeInternet: false,
+    Secao: DadosDeProva,
+  },
+  ...SECOES.filter(({ id }) => id !== "conexoes"),
+  {
+    id: "defeituosa",
+    modulo: "prova",
+    titulo: "Seção defeituosa",
+    icone: "erro",
+    endereco: "/ajustes/defeituosa",
+    lugar: { coluna: "larga", ordem: 1 },
+    precisaDeInternet: true,
+    Secao: SecaoDefeituosa,
+  },
 ];
+
+function useLeituraDeDisposicao() {
+  const leitura = useConsulta("exemploOutra");
+  return {
+    disponivel: Boolean(leitura.dados),
+    fuso: fuso("America/Sao_Paulo"),
+    demorado: leitura.demorado,
+    atualizadoEm: leitura.atualizadoEm,
+    tentarDeNovo: leitura.tentarDeNovo,
+  };
+}
+function BlocoLargo() {
+  return (
+    <section>
+      <h2>Bloco largo</h2>
+    </section>
+  );
+}
+function BlocoLeitura() {
+  return (
+    <section>
+      <h2>Bloco leitura</h2>
+    </section>
+  );
+}
+function BlocoHabitos() {
+  return (
+    <section>
+      <h2>Bloco hábitos</h2>
+    </section>
+  );
+}
+const acompanhamentoDeProva = { consulta: "exemploOutra", useLeitura: useLeituraDeDisposicao };
+function BlocoHabitosParaBiblioteca() {
+  return (
+    <Bloco titulo="Hábitos" icone="tarefas">
+      <p>Composição de prova</p>
+    </Bloco>
+  );
+}
+
+function TelaDeDisposicao() {
+  const parametros = new URLSearchParams(location.search);
+  const estreitaSozinha = parametros.has("estreitaSozinha");
+  if (parametros.has("bibliotecaComHabitos")) {
+    return (
+      <>
+        <h1>Painel</h1>
+        <Painel
+          blocos={[
+            blocoDeTarefasDeHoje,
+            blocoDeLeituraAtual,
+            {
+              id: "habitos-de-prova",
+              titulo: "Hábitos",
+              Bloco: BlocoHabitosParaBiblioteca,
+              acompanhamento: acompanhamentoDeProva,
+              lugar: { coluna: "estreita", ordem: 3 },
+            },
+          ]}
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      <h1>Disposição</h1>
+      <Painel
+        blocos={
+          [
+            ...(estreitaSozinha
+              ? []
+              : [
+                  {
+                    id: "largo",
+                    titulo: "Largo",
+                    Bloco: BlocoLargo,
+                    acompanhamento: acompanhamentoDeProva,
+                    lugar: { coluna: "larga", ordem: 1 },
+                  },
+                ]),
+            {
+              id: "habitos",
+              titulo: "Hábitos",
+              Bloco: BlocoHabitos,
+              acompanhamento: acompanhamentoDeProva,
+              lugar: { coluna: "estreita", ordem: 3 },
+            },
+            {
+              id: "leitura",
+              titulo: "Leitura",
+              Bloco: BlocoLeitura,
+              acompanhamento: acompanhamentoDeProva,
+              lugar: { coluna: "estreita", ordem: 2 },
+            },
+          ] as unknown as import("@app/painel/interface").BlocoDoPainel[]
+        }
+      />
+    </>
+  );
+}

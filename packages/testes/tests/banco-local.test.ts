@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exigirBancoLocal } from "../banco-local.ts";
+import { exigirBancoLocal, prepararBancoDoRoteiro } from "../banco-local.ts";
 
 describe("endereço de banco nas suítes", () => {
   it.each([
@@ -35,4 +35,17 @@ describe("endereço de banco nas suítes", () => {
       expect.objectContaining({ message: expect.not.stringContaining("senha-falsa") }),
     );
   });
+});
+
+it("a preparação do roteiro recusa base que não é descartável", async () => {
+  await expect(
+    prepararBancoDoRoteiro("postgresql://postgres@127.0.0.1:5432/conta", "SELECT 1", []),
+  ).rejects.toThrow(/base descartável/);
+  await expect(
+    prepararBancoDoRoteiro(
+      "postgresql://postgres@exemplo.invalid:5432/roteiro_123456789abc",
+      "SELECT 1",
+      [],
+    ),
+  ).rejects.toThrow(/não é local/);
 });

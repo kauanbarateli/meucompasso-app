@@ -7,10 +7,12 @@ import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import { type Id, identificador } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import type { Instante } from "@app/base/tempo";
+import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
+import { sql } from "kysely";
 import type { Banco } from "./banco.ts";
 import { horaDaLimpeza, recusaDoAgendador } from "./lib/agendador.ts";
 import { executarComando } from "./lib/comando.ts";
-import type { TrabalhoComDesistencia } from "./lib/desistencia.ts";
+import type { TrabalhoComCompensacao, TrabalhoComDesistencia } from "./lib/desistencia.ts";
 import { descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
 import { concluir, falhar, limitarDuracao, type Posse, tomar, travar } from "./lib/fila.ts";
 import { LIMITES } from "./lib/limites.ts";
@@ -54,6 +56,7 @@ export interface FontesDoExecutor {
   /** A mesma chave dos recibos da API. */
   chave: string;
   registrar: RegistrarDiagnostico;
+  armazenamento?: Pick<ArmazenamentoDeArquivos, "remover">;
   /** Falso cancela o trabalho, sem efeito. */
   moduloAtivo?: (contexto: Contexto, modulo: string) => Promise<boolean>;
 }
@@ -210,16 +213,28 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     if (contexto) await trabalho.desistir?.(contexto, alvoDe(posse));
   }
 
+  async function compensarPreparacao(posse: Posse, preparado: unknown) {
+    if (preparado === CANCELADO || preparado === undefined) return;
+    const trabalho = trabalhoDe(posse) as TrabalhoComCompensacao;
+    await trabalho.compensarPreparacao?.(
+      { banco, conta, titular: posse.titular, agora: relogio.agora() },
+      preparado,
+    );
+  }
+
   /** Nunca rejeita: cada desfecho fica no trabalho e no diagnóstico. */
   async function rodar(posse: Posse): Promise<void> {
     const inicio = performance.now();
+    let preparado: unknown;
     try {
-      const preparado = await preparar(posse);
+      preparado = await preparar(posse);
       const codigo = await banco.comoPessoa(posse.titular, (transacao) =>
         efetivar(transacao, posse, preparado, inicio),
       );
+      if (codigo === "cancelado") await compensarPreparacao(posse, preparado).catch(() => {});
       anotar(posse.modulo, codigo, posse.tentativas, inicio);
     } catch (erro) {
+      await compensarPreparacao(posse, preparado).catch(() => {});
       if (erro instanceof PossePerdida) {
         anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio);
         return;
@@ -317,6 +332,70 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     }
   }
 
+  async function apagarLoteDeChavesSemTitular(
+    armazenamento: Pick<ArmazenamentoDeArquivos, "remover">,
+    ate: number,
+  ) {
+    const tamanhoDoLote = 50;
+    const inicio = performance.now();
+    let contagem = 0;
+    let tomadas = 0;
+    let falha: ReturnType<typeof descreverFalha> | undefined;
+    try {
+      while (tomadas < tamanhoDoLote && performance.now() < ate) {
+        const candidata = await banco.comoExecutor(
+          async (transacao) =>
+            (
+              await sql<{ storage_key: string; posse: string }>`
+            SELECT * FROM storage_private.reclamar_remocao_sem_titular()
+          `.execute(transacao)
+            ).rows[0],
+        );
+        if (!candidata) break;
+        tomadas++;
+        try {
+          await armazenamento.remover(candidata.storage_key);
+        } catch (erro) {
+          falha = descreverFalha(erro);
+          await banco.comoExecutor((transacao) =>
+            sql`
+              SELECT storage_private.adiar_remocao_sem_titular(
+                ${candidata.storage_key}::uuid, ${candidata.posse}::timestamptz
+              )
+            `.execute(transacao),
+          );
+          continue;
+        }
+        await banco.comoExecutor((transacao) =>
+          sql`
+          SELECT storage_private.confirmar_remocao_sem_titular(
+            ${candidata.storage_key}::uuid, ${candidata.posse}::timestamptz
+          )
+        `.execute(transacao),
+        );
+        contagem++;
+      }
+    } catch (erro) {
+      falha = descreverFalha(erro);
+      tomadas = 0;
+    }
+    if (tomadas || falha) {
+      anotarLimpeza("arquivos_sem_titular", falha ? "indisponivel" : "ok", inicio, {
+        contagem,
+        ...(falha && { falha }),
+      });
+    }
+    return tomadas === tamanhoDoLote;
+  }
+
+  async function apagarChavesSemTitular() {
+    const armazenamento = fontes.armazenamento;
+    if (!armazenamento) return;
+    const ate = performance.now() + 15_000;
+    // O lote cheio dá lugar ao seguinte. Se o passo acabar, o agendador retoma na próxima chamada.
+    while (performance.now() < ate && (await apagarLoteDeChavesSemTitular(armazenamento, ate))) {}
+  }
+
   async function limpar() {
     await apagarDaIdentidade();
     const inicio = performance.now();
@@ -324,6 +403,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       apagarVencidos(transacao, relogio.agora()),
     );
     await apagarExcluidos();
+    await apagarChavesSemTitular();
     anotarLimpeza(null, "ok", inicio, { contagem: apagadas });
   }
 
@@ -386,6 +466,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         try {
           await executar();
           if (horaDaLimpeza(relogio.agora())) await limpar();
+          else await apagarChavesSemTitular();
         } catch (erro) {
           anotarFila(erro, inicio);
           status = 503;

@@ -1,4 +1,5 @@
 import { lerProduto } from "@app/base/produto";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { expect, test } from "./casca.ts";
 
 test("menu anuncia a página ativa e abre Tarefas sem recarregar", async ({ page, app }) => {
@@ -11,7 +12,7 @@ test("menu anuncia a página ativa e abre Tarefas sem recarregar", async ({ page
   });
   await tarefas.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/tarefas$/);
+  await expect(page).toHaveURL(ENDERECOS.tarefas);
   await expect(tarefas).toHaveAttribute("aria-current", "page");
   expect(
     await page.evaluate(() => (window as Window & { provaNavegacao?: boolean }).provaNavegacao),
@@ -35,10 +36,10 @@ test("janela estreita avisa sem impedir o uso", async ({ page, app }) => {
 test("conta sintética aparece na saudação, no rodapé e em Meu perfil", async ({ page, casca }) => {
   test.skip(casca !== "memoria", "A consulta real será ligada na parte 2.");
   await page.clock.install({ time: new Date("2027-03-16T12:00:00Z") });
-  await page.goto("/");
+  await page.goto(ENDERECOS.painel);
   await expect(page.getByText("Bom dia, Clara.")).toBeVisible();
   await page.getByRole("link", { name: /minha conta/i }).click();
-  await expect(page).toHaveURL(/\/ajustes$/);
+  await expect(page).toHaveURL(ENDERECOS.ajustes);
   await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeVisible();
   const perfil = page
     .locator("section")
@@ -51,7 +52,7 @@ test("conta sintética aparece na saudação, no rodapé e em Meu perfil", async
 test("sem a conta, navegação e saudação continuam disponíveis", async ({ page, casca }) => {
   test.skip(casca !== "memoria", "A falha sintética existe na casca em memória.");
   await page.clock.install({ time: new Date("2027-03-16T12:00:00Z") });
-  await page.goto("/?semConta=1");
+  await page.goto(`${ENDERECOS.painel}?semConta=1`);
   await expect(page.getByText("Olá.")).toBeVisible();
   await expect(page.getByRole("link", { name: /minha conta/i })).toBeVisible();
   await expect(page.getByRole("link", { name: "Tarefas", exact: true })).toBeVisible();
@@ -61,14 +62,14 @@ test("cabeçalho continua legível sem a fotografia", async ({ page, casca }) =>
   test.skip(casca !== "memoria", "A conta sintética existe na casca em memória.");
   await page.clock.install({ time: new Date("2027-03-16T12:00:00Z") });
   await page.route("**/*.webp", (rota) => rota.abort());
-  await page.goto("/");
+  await page.goto(ENDERECOS.painel);
   await expect(page.getByRole("heading", { name: "Bom dia, Clara." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 });
 
 for (const [endereco, titulo] of [
-  ["/tarefas", "Tarefas"],
-  ["/ajustes", "Ajustes"],
+  [ENDERECOS.tarefas, "Tarefas"],
+  [ENDERECOS.ajustes, "Ajustes"],
 ] as const) {
   test(`abre ${endereco} diretamente já na primeira pintura`, async ({ page, casca }) => {
     test.skip(
@@ -121,7 +122,11 @@ test("a nova tentativa relê só o bloco defeituoso antes de remontá-lo", async
     window.memoria.atrasoDasConsultas = 1200;
     window.repararBloco();
   });
-  const botao = page.getByRole("button", { name: "Tentar novamente" });
+  const botao = page
+    .locator("section", {
+      has: page.getByRole("heading", { name: "Bloco defeituoso", exact: true }),
+    })
+    .getByRole("button", { name: "Tentar novamente", exact: true });
   await botao.click();
   await expect(botao).toBeDisabled();
   await expect
@@ -143,7 +148,7 @@ test("erro na tela registrada mantém o menu e oferece retorno ao Painel", async
   await expect(page.getByRole("link", { name: "Tarefas", exact: true })).toBeVisible();
   await expect(page.getByText("Não foi possível abrir esta tela.")).toBeVisible();
   await page.getByRole("button", { name: "Voltar ao painel" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL(ENDERECOS.painel);
 });
 
 test("bloco lento oferece nova tentativa sem atrasar o outro e aceita resposta tardia", async ({
@@ -153,13 +158,15 @@ test("bloco lento oferece nova tentativa sem atrasar o outro e aceita resposta t
   test.skip(casca !== "memoria", "A leitura lenta é sintética e só existe no teste.");
   await page.goto("/lenta?blocosDeProva=1");
   await expect(page.getByRole("heading", { name: "Bloco saudável" })).toBeVisible();
-  await expect(page.getByText("Carregando bloco lento")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Ainda carregando." })).toBeVisible({
-    timeout: 4500,
+  const bloco = page.locator(".bloco-registrado").filter({
+    has: page.getByRole("heading", { name: "Bloco lento", exact: true }),
   });
-  await expect(page.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
-  await expect(page.getByText("Chegou depois")).toBeVisible({ timeout: 5000 });
-  await expect(page.getByText(/^Atualizado às \d{2}:\d{2}$/)).toBeVisible();
+  const aviso = bloco.getByRole("status").filter({ hasText: "Ainda carregando." });
+  await expect(bloco.getByText("Carregando bloco lento")).toBeVisible();
+  await expect(aviso).toBeVisible({ timeout: 4500 });
+  await expect(aviso.getByRole("button", { name: "Tentar novamente", exact: true })).toBeVisible();
+  await expect(bloco.getByText("Chegou depois")).toBeVisible({ timeout: 5000 });
+  await expect(bloco.getByText(/^Atualizado às \d{2}:\d{2}$/)).toBeVisible();
 });
 
 test("dois blocos provocam uma única releitura na virada do dia", async ({ page, casca }) => {
@@ -167,10 +174,14 @@ test("dois blocos provocam uma única releitura na virada do dia", async ({ page
   await page.clock.install({ time: new Date("2027-03-17T02:59:50Z") });
   await page.goto("/virada?blocosDeProva=1");
   await expect(page.getByText("2027-03-16")).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => window.memoria.consultas)).toBe(1);
+  await expect
+    .poll(() => page.evaluate(() => window.memoria.consultasPorNome.tarefasDeHoje))
+    .toBe(1);
   await page.clock.fastForward(11_000);
   await expect(page.getByText("2027-03-17")).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => window.memoria.consultas)).toBe(2);
+  await expect
+    .poll(() => page.evaluate(() => window.memoria.consultasPorNome.tarefasDeHoje))
+    .toBe(2);
 });
 
 test("acesso direto autenticado entrega o título correto na primeira resposta", async ({
@@ -181,8 +192,8 @@ test("acesso direto autenticado entrega o título correto na primeira resposta",
   test.skip(casca !== "next", "A primeira resposta do servidor existe na casca Next.");
   await app.abrir();
   for (const [endereco, titulo] of [
-    ["/tarefas", "Tarefas"],
-    ["/ajustes", "Ajustes"],
+    [ENDERECOS.tarefas, "Tarefas"],
+    [ENDERECOS.ajustes, "Ajustes"],
   ] as const) {
     const resposta = await page.goto(endereco);
     expect(resposta?.ok()).toBe(true);
@@ -235,7 +246,7 @@ test("erro de uma seção de Ajustes preserva as demais e permite nova tentativa
   casca,
 }) => {
   test.skip(casca !== "memoria", "A seção defeituosa existe apenas na casca sintética.");
-  await page.goto("/ajustes?secoesDeProva=1");
+  await page.goto(`${ENDERECOS.ajustes}?secoesDeProva=1`);
   await expect(page.getByRole("heading", { name: "Ajustes", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meu perfil", exact: true })).toBeVisible();
   await expect(
@@ -251,7 +262,7 @@ test("erro de uma seção de Ajustes preserva as demais e permite nova tentativa
 for (const resposta of ["nula", "ausente", "vazia"] as const) {
   test(`conta ${resposta} preserva navegação e isola erro de perfil`, async ({ page, casca }) => {
     test.skip(casca !== "memoria", "A resposta malformada é sintética.");
-    await page.goto(`/?contaInvalida=${resposta}`);
+    await page.goto(`${ENDERECOS.painel}?contaInvalida=${resposta}`);
     await expect(page.getByRole("heading", { name: "Olá.", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Minha conta", exact: true })).toBeVisible();
     await expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
@@ -267,7 +278,7 @@ test("fuso desconhecido da conta preserva nome e tarefas e isola o perfil", asyn
   casca,
 }) => {
   test.skip(casca !== "memoria", "A resposta malformada é sintética.");
-  await page.goto("/?contaInvalida=fuso");
+  await page.goto(`${ENDERECOS.painel}?contaInvalida=fuso`);
   await expect(page.getByRole("heading", { name: "Olá.", exact: true })).toBeVisible();
   await expect(page.locator(".painel-cabecalho")).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("link", { name: "Clara Sintética — Minha conta" })).toBeVisible();
@@ -282,7 +293,7 @@ for (const resposta of ["vazia", "fuso"] as const) {
     casca,
   }) => {
     test.skip(casca !== "memoria", "A resposta malformada é sintética.");
-    await page.goto(`/?tarefasInvalidas=${resposta}`);
+    await page.goto(`${ENDERECOS.painel}?tarefasInvalidas=${resposta}`);
     await expect(page.getByText("Não foi possível carregar as tarefas.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Clara Sintética — Minha conta" })).toBeVisible();
     await page.getByRole("link", { name: "Clara Sintética — Minha conta" }).click();
@@ -293,7 +304,9 @@ for (const resposta of ["vazia", "fuso"] as const) {
 
 test("respostas iniciais malformadas não derrubam navegação", async ({ page, casca }) => {
   test.skip(casca !== "memoria", "A primeira pintura é sintética.");
-  await page.goto("/?iniciaisInvalidos=1&contaInvalida=ausente&tarefasInvalidas=vazia");
+  await page.goto(
+    `${ENDERECOS.painel}?iniciaisInvalidos=1&contaInvalida=ausente&tarefasInvalidas=vazia`,
+  );
   await expect(page.getByRole("heading", { name: "Olá.", exact: true })).toBeVisible();
   await expect(page.getByText("Não foi possível carregar as tarefas.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Minha conta", exact: true })).toBeVisible();
@@ -305,7 +318,7 @@ test("contador e bloco voltam juntos após resposta inválida e nova tentativa",
   casca,
 }) => {
   test.skip(casca !== "memoria", "A resposta malformada é sintética.");
-  await page.goto("/");
+  await page.goto(ENDERECOS.painel);
   await page.evaluate(() => window.memoria.tarefaDeOntem("Tarefa sintética atrasada"));
   await page.reload();
   const contador = page
@@ -317,14 +330,18 @@ test("contador e bloco voltam juntos após resposta inválida e nova tentativa",
     window.memoria.tarefasInvalidas = "vazia";
     window.dispatchEvent(new Event("focus"));
   });
-  await expect(page.getByText("Não foi possível atualizar.")).toBeVisible();
+  const tarefas = page.locator("section", {
+    has: page.getByRole("heading", { name: "Tarefas de hoje", exact: true }),
+  });
+  const aviso = tarefas.getByRole("status").filter({ hasText: "Não foi possível atualizar." });
+  await expect(aviso).toBeVisible();
   await expect(contador).toHaveCount(0);
   await page.evaluate(() => {
     window.memoria.tarefasInvalidas = null;
   });
-  await page.getByRole("button", { name: "Tentar de novo" }).click();
-  await expect(page.getByText("Não foi possível atualizar.")).toHaveCount(0);
-  await expect(page.getByText("Tarefa sintética atrasada")).toBeVisible();
+  await aviso.getByRole("button", { name: "Tentar de novo", exact: true }).click();
+  await expect(aviso).toHaveCount(0);
+  await expect(tarefas.getByText("Tarefa sintética atrasada")).toBeVisible();
   await expect(contador).toHaveText("1");
 });
 
@@ -342,7 +359,7 @@ test("o título da aba acompanha a tela aberta e o histórico", async ({ page, a
 
 test("fronteira do contador preserva o menu original e o conteúdo", async ({ page, casca }) => {
   test.skip(casca !== "memoria", "O contador que falha é sintético.");
-  await page.goto("/?blocosDeProva=1&contadorQuebrado=1");
+  await page.goto(`${ENDERECOS.painel}?blocosDeProva=1&contadorQuebrado=1`);
   const menu = page.locator("aside.menu");
   await expect(menu).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
@@ -358,5 +375,41 @@ test("trocar de tela relê as tarefas compartilhadas", async ({ page, app, casca
   await page.evaluate(() => window.memoria.tarefaDeOntem("Tarefa sintética externa"));
   await page.getByRole("link", { name: "Tarefas", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
-  await expect(page.getByText("Tarefa sintética externa")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Tarefa sintética externa", exact: true }),
+  ).toBeVisible();
+});
+
+test("registra as seções de Ajustes em duas colunas e empilha na ordem de leitura", async ({
+  page,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "O registro usa seções sintéticas na casca em memória.");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ajustes?secoesDeProva=1");
+  await expect(page.getByRole("heading", { name: "Ajustes", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState(null, "", "/ajustes/dados-de-prova");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const perfil = page.getByRole("heading", { name: "Meu perfil", exact: true });
+  const falha = page.getByRole("heading", { name: "Seção defeituosa", exact: true });
+  const dados = page.getByRole("heading", { name: "Dados de prova", exact: true });
+  await expect(dados).toBeFocused();
+  const [estreita, larga, inferior] = await Promise.all([
+    page.locator(".conta-perfil").boundingBox(),
+    page.locator("#ajustes-defeituosa").boundingBox(),
+    page.locator("#ajustes-dados-de-prova").boundingBox(),
+  ]);
+  expect(estreita).toMatchObject({ x: 250, y: 113, width: 442 });
+  expect(larga).toMatchObject({ x: 710, y: 113, width: 696 });
+  expect(inferior?.y).toBeCloseTo((larga?.y ?? 0) + (larga?.height ?? 0) + 18, 0);
+
+  await page.setViewportSize({ width: 1099, height: 900 });
+  const primeira = await perfil.boundingBox();
+  const segunda = await falha.boundingBox();
+  const terceira = await dados.boundingBox();
+  expect(segunda?.y).toBeGreaterThan(primeira?.y ?? Infinity);
+  expect(terceira?.y).toBeGreaterThan(segunda?.y ?? Infinity);
+  await expect(dados).toBeFocused();
 });

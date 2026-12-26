@@ -4,6 +4,7 @@
  */
 import { criarBanco } from "@app/servidor/banco";
 import { exigirBancoLocal } from "@app/testes/banco-local";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { criarConta, entrar, expect, test } from "./casca.ts";
 
 const DIA = 60 * 60 * 24;
@@ -34,7 +35,7 @@ test("abrir o Painel dois dias depois renova o cookie", async ({ page, context }
   await page.goto("about:blank");
   await context.addCookies([{ ...(await daSessao()), expires: Date.now() / 1000 + 28 * DIA }]);
 
-  await page.goto("/");
+  await page.goto(ENDERECOS.painel);
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 
   expect((await daSessao()).expires).toBeGreaterThan(Date.now() / 1000 + 29 * DIA);

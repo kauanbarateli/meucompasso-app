@@ -57,6 +57,7 @@ describe("criar, editar e excluir", () => {
       title: "Enviar proposta",
       description: "",
       due_on: "2026-03-20",
+      due_time: null,
       status: "open",
     });
   });
@@ -436,7 +437,12 @@ describe("identificador usado não volta", () => {
       change_number: null,
     });
     expect(depois.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
-    expect(await gravado(a)).toMatchObject({ tarefas: 0, mudancas: 2 });
+    expect(await gravado(a)).toMatchObject({ tarefas: 1, mudancas: 2 });
+    const [guardada] = await ambiente.comoAdmin<{ deleted_at: Date | null; version: number }>(
+      "SELECT deleted_at, version FROM tasks WHERE owner_id = $1 AND id = $2",
+      [a.titular, id],
+    );
+    expect(guardada).toEqual({ deleted_at: expect.any(Date), version: 2 });
   });
 
   it("não gasta o identificador com uma criação recusada", async () => {

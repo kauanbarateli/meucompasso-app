@@ -18,3 +18,6 @@ next-env.d.ts
 coverage/
 dist/
 test-results/
+
+# Compilação do Swift fora do caminho dos scripts
+.build/

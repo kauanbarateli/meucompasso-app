@@ -5,7 +5,12 @@ import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { instante } from "@app/base/tempo";
 import { FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
 import { criarDadosHttp } from "@app/cliente/http";
-import { type Cliente, ProvedorDoCliente } from "@app/cliente/interface";
+import {
+  type Cliente,
+  criarRegistroDeJanelas,
+  ProvedorDoCliente,
+  type RegistroDeJanelas,
+} from "@app/cliente/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useState } from "react";
@@ -14,7 +19,7 @@ import { Entrada } from "./entrada.tsx";
 import { EstruturaDaCasca } from "./estrutura.tsx";
 import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
 import { observarRetomada } from "./retomada-da-pagina.ts";
-import { pausandoSemSessao, VigiaDaSessao } from "./saida.tsx";
+import { estaCoberta, observarCobertura, pausandoSemSessao, VigiaDaSessao } from "./saida.tsx";
 
 /** Carrega a página inteira: nada de uma conta fica em memória para a seguinte. */
 const irPara: Cliente["navegacao"]["irPara"] = (destino) => {
@@ -41,20 +46,54 @@ const preencherComAleatorios = (bytes: Uint8Array) => {
  */
 const RECUO_TOLERADO_MS = 5_000;
 
-/**
- * Leitura recusada por texto novo leva à tela do aceite. A gravação não: a mensagem aparece
- * junto do que a pessoa escreveu, que continua na tela para enviar depois de aceitar.
- */
-function levandoAoAceite(dados: PortaDeDados): PortaDeDados {
+/** A recusa da leitura espera pelo texto; o serviço continua recusando comandos. */
+function levandoAoAceite(dados: PortaDeDados, janelas: RegistroDeJanelas): PortaDeDados {
+  let pendente = false;
+  let sequencia = 0;
+  let ultimaRecusa = 0;
+  let ultimaConfirmacao = 0;
+  const desviar = () => {
+    if (!pendente || janelas.temTexto() || estaCoberta()) return;
+    pendente = false;
+    window.location.assign("/aceite");
+  };
+  const confirmado = (ordem: number) => {
+    ultimaConfirmacao = Math.max(ultimaConfirmacao, ordem);
+    if (ordem > ultimaRecusa) pendente = false;
+  };
+  const recusado = (erro: unknown, ordem: number) => {
+    if (
+      erro instanceof FalhaDeDados &&
+      erro.codigo === "aceite_pendente" &&
+      ordem > ultimaConfirmacao
+    ) {
+      ultimaRecusa = Math.max(ultimaRecusa, ordem);
+      pendente = true;
+      desviar();
+    }
+  };
+  janelas.observar(desviar);
   return {
     ...dados,
     async consultar(nome, parametros) {
+      const ordem = ++sequencia;
       try {
-        return await dados.consultar(nome, parametros);
+        const resposta = await dados.consultar(nome, parametros);
+        confirmado(ordem);
+        return resposta;
       } catch (erro) {
-        if (erro instanceof FalhaDeDados && erro.codigo === "aceite_pendente") {
-          window.location.assign("/aceite");
-        }
+        recusado(erro, ordem);
+        throw erro;
+      }
+    },
+    async enviar(operacao) {
+      const ordem = ++sequencia;
+      try {
+        const resposta = await dados.enviar(operacao);
+        confirmado(ordem);
+        return resposta;
+      } catch (erro) {
+        recusado(erro, ordem);
         throw erro;
       }
     },
@@ -68,6 +107,7 @@ function levandoAoAceite(dados: PortaDeDados): PortaDeDados {
 function criarCliente(conta: string, agoraDoServico: string, endereco: string): Cliente {
   let desvio = Date.parse(agoraDoServico) - Date.now();
   const relogio = { agora: () => instante(new Date(Date.now() + desvio).toISOString()) };
+  const janelas = criarRegistroDeJanelas();
   const dadosHttp = criarDadosHttp(conta, {
     aoSaberAHora: (doServico) => {
       const medido = Date.parse(doServico) - Date.now();
@@ -76,7 +116,9 @@ function criarCliente(conta: string, agoraDoServico: string, endereco: string): 
     },
   });
   return {
-    dados: pausandoSemSessao(levandoAoAceite(dadosHttp)),
+    segurarJanelas: estaCoberta,
+    registroDeJanelas: janelas,
+    dados: pausandoSemSessao(levandoAoAceite(dadosHttp, janelas)),
     navegacao: { endereco, irPara, observar: observarEndereco, observarRetomada },
     relogio,
     ids: criarGeradorDeIds({ relogio, preencherComAleatorios }),
@@ -102,6 +144,7 @@ function ComConta({
 }: DaPintura & { children: ReactNode }) {
   // Fica a conta com que a tela nasceu, mesmo que outra entre depois.
   const [cliente] = useState(() => criarCliente(conta, agora, enderecoInicial));
+  useEffect(() => observarCobertura(() => cliente.registroDeJanelas?.notificar()), [cliente]);
   return (
     <ProvedorDoCliente {...cliente} iniciais={{ tarefasDeHoje, minhaConta }}>
       {children}

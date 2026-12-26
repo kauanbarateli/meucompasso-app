@@ -7,10 +7,12 @@ As duas portas por onde uma tela fala com quem a monta: dados e navegação. A m
 | `dados.ts` | `PortaDeDados` (a conta da tela, comandos e consultas), o envelope do comando (`criarOperacao`), o recibo e `FalhaDeDados` |
 | `http.ts` | o adaptador do navegador: `/api/v1` na mesma origem |
 | `interface.tsx` | `ProvedorDoCliente`, `useCliente`, `useConsulta` e `PortaDeNavegacao` |
+| `mac.ts` | o adaptador do app de Mac, pela ponte de [`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md): os dados e a entrada |
 
 ## Invariantes
 
 - **Cada pedido diz a conta da tela.** O adaptador do navegador nasce com a conta e a manda em `x-app-account`. Se outra entrou no mesmo navegador, o serviço responde `sem_sessao` sem gravar nem mostrar nada dela.
+- **No Mac, a conta vem do app.** `abrirDadosDoMac` a pergunta antes de a tela ser montada, e o app prende a tela a ela. Sem resposta, como na abertura sem rede, `conta` é um valor que não é de ninguém e o envio não sai: guardado com esse valor, ele seria esquecido ao recarregar.
 - **O relógio das telas é o do serviço.** O adaptador do navegador entrega a hora de cada resposta (cabeçalho `Date`, com precisão de um segundo), e a casca corrige o relógio que passa às telas.
 - **A tela relê quando a página volta a ter o foco.** A casca informa recarga ou retorno de página preservada; sem essa informação, a tela relê por segurança.
 - **O dia vira sozinho**, com a página aberta. O provedor mantém um temporizador para todas as telas; `useDiaDeHoje(fuso)` compartilha esse dia, que compara datas pelo relógio corrigido e nunca marca mais que um minuto adiante, porque o temporizador não conta o repouso do computador. Na virada ele redesenha e relê; antes dela não consulta nada.
@@ -20,7 +22,12 @@ As duas portas por onde uma tela fala com quem a monta: dados e navegação. A m
 - **Salvar manda o que a tela mostrava.** Cada campo vai com o valor visto e o novo, junto da versão vista.
 - **Uma operação nasce uma vez.** Sem recibo, reenvia-se a mesma, com o mesmo `operation_id`.
 - `FalhaDeDados` é a falta de resposta que valha. Recibo, mesmo de recusa, não é falha.
-- Sessão vencida ou de outra conta não tira a pessoa da tela, nem na consulta nem no envio. Quem decide é a casca, na porta de dados que ela entrega: a do navegador cobre a tela inteira, texto inclusive, e a devolve quando a mesma conta volta a ter sessão. Casca nova precisa fazer o mesmo.
+- Perder a sessão cobre a tela inteira e preserva o texto. A tela volta quando a mesma conta recupera a sessão. Nenhum módulo leva a pessoa à entrada por conta própria: quem decide é a casca. A do Mac cobre quando o registro de janelas diz que há texto por salvar, e abre a entrada quando não há.
+- No Mac, o que o JSON trocaria de valor, como `NaN` ou data, não é enviado. A casca é avisada de cada resposta, para dizer quando falta internet.
 - As consultas em memória morrem com a página: trocar de conta recarrega.
 
-O segundo adaptador existe só em teste, em memória, em `apps/web/roteiro/memoria`. Testar: o roteiro de navegador de `@app/web`.
+Há um terceiro adaptador só de teste, em memória, em `apps/web/roteiro/memoria`. Testar: `pnpm vitest run packages/cliente` e o roteiro de navegador de `@app/web`.
+
+Uma janela pode usar `useHistoricoDaJanela({ segurar, aoFechar })`: ela ocupa uma entrada, Voltar a encerra e o callback limpa o estado inclusive ao sair da tela. `segurar()` bloqueia a volta durante um envio; a casca pode passar `segurarJanelas` ao provedor para pausá-la por fora. O mesmo registro informa apenas se há rascunho, sem receber o texto, para adiar o desvio ao aceite enquanto a pessoa escreve. O retorno do gancho pede o fechamento pelo histórico. Ao recarregar, a entrada da janela anterior é retirada.
+
+Com o `Dialogo`, use `useHistoricoDoDialogo({ dialogoRef, segurar, aoFechar })` para obter `fechar` e `finalizar`. Ligue `finalizar` ao `onClose` para limpar o estado depois da devolução do foco. Se a tela sair antes do evento, o gancho finaliza na desmontagem real. Cada janela executa `aoFechar` uma vez. `aoImpedirVolta` é opcional e pode pedir confirmação quando a própria janela segura Voltar ou Escape. Enquanto a casca segurar a janela, a confirmação não aparece.

@@ -40,7 +40,13 @@ export function nomeDoProjeto(raiz: string): string {
   return ["banco", pasta, resumo].filter(Boolean).join("-");
 }
 
-export function conteiner({ raiz = RAIZ, ambiente = process.env, docker = dockerDaMaquina } = {}) {
+export function conteiner({
+  raiz = RAIZ,
+  ambiente = process.env,
+  docker = dockerDaMaquina,
+  /** Arquivos do Compose que acrescentam ao de sempre, como um volume com nome. */
+  composicoes = [] as string[],
+} = {}) {
   const copia = resolve(raiz);
   const projeto = ambiente.BANCO_PROJETO || nomeDoProjeto(copia);
   const portaPedida = ambiente.BANCO_PORTA ?? "";
@@ -67,8 +73,7 @@ export function conteiner({ raiz = RAIZ, ambiente = process.env, docker = docker
       "/dev/null",
       "--project-name",
       projeto,
-      "-f",
-      COMPOSICAO,
+      ...[COMPOSICAO, ...composicoes].flatMap((arquivo) => ["-f", arquivo]),
       ...argumentos,
     ]);
 
@@ -121,6 +126,13 @@ export function conteiner({ raiz = RAIZ, ambiente = process.env, docker = docker
     return banco;
   }
 
+  /** Se há contêiner deste projeto, no ar ou parado. */
+  const existe = () => listar("--all");
+  /** Se ficou volume deste projeto: os dados sobrevivem a um contêiner apagado. */
+  const temVolume = () => {
+    const filtro = `label=com.docker.compose.project=${projeto}`;
+    return rodar(["volume", "ls", "--quiet", "--filter", filtro]).trim() !== "";
+  };
   const parar = () => void composicao("stop");
   /** Remove o contêiner, a rede e os dados. */
   const apagar = () => void composicao("down", "--volumes");
@@ -149,5 +161,5 @@ export function conteiner({ raiz = RAIZ, ambiente = process.env, docker = docker
     return { banco: ligar(), desligar };
   }
 
-  return { projeto, composicao, endereco, ligar, usar, parar, apagar, recriar };
+  return { projeto, composicao, endereco, existe, temVolume, ligar, usar, parar, apagar, recriar };
 }

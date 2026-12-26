@@ -9,7 +9,54 @@ import {
   somarDias,
 } from "@app/base/tempo";
 
-export type Situacao = "open" | "done";
+export type Situacao = "open" | "in_progress" | "paused" | "done" | "cancelled";
+export type AcaoDaTarefa = "iniciar" | "pausar" | "cancelar" | "concluir" | "reabrir";
+
+/** As mudanças de situação são explícitas; uma passagem inválida não muda o registro. */
+export function transicaoDaTarefa(situacao: Situacao, acao: AcaoDaTarefa): Situacao | null {
+  const ativa = situacao === "open" || situacao === "in_progress" || situacao === "paused";
+  if (acao === "iniciar" && (situacao === "open" || situacao === "paused")) return "in_progress";
+  if (acao === "pausar" && situacao === "in_progress") return "paused";
+  if (acao === "cancelar" && ativa) return "cancelled";
+  if (acao === "concluir" && ativa) return "done";
+  if (acao === "reabrir" && (situacao === "done" || situacao === "cancelled")) return "open";
+  return null;
+}
+
+const GRUPOS = ["atrasadas", "hoje", "proximas", "sem_data", "concluidas_antes"] as const;
+export type GrupoDeTarefas = (typeof GRUPOS)[number];
+
+function grupoDaTarefa(tarefa: Tarefa, hoje: DiaCivil, fuso: Fuso): GrupoDeTarefas | null {
+  if (tarefa.status === "cancelled" || tarefa.deleted_at) return null;
+  if (!tarefa.due_on) return "sem_data";
+  if (tarefa.due_on === hoje) return "hoje";
+  if (tarefa.due_on > hoje) return "proximas";
+  if (tarefa.status !== "done") return "atrasadas";
+  return tarefa.completed_at && diaCivilDe(tarefa.completed_at, fuso) === hoje
+    ? "hoje"
+    : "concluidas_antes";
+}
+
+/** O prazo é comparado com o dia da conta; os grupos vazios não aparecem. */
+export function agruparTarefas(linhas: readonly Tarefa[], hoje: DiaCivil, fuso: Fuso) {
+  const grupos = new Map(GRUPOS.map((grupo) => [grupo, [] as Tarefa[]]));
+  for (const tarefa of montarListaDeTarefas(linhas).tarefas) {
+    const grupo = grupoDaTarefa(tarefa, hoje, fuso);
+    if (grupo) grupos.get(grupo)?.push(tarefa);
+  }
+  return [...grupos].flatMap(([grupo, tarefas]) => (tarefas.length ? [{ grupo, tarefas }] : []));
+}
+
+export function podeExcluirTarefa(excluidaEm: Instante | null): boolean {
+  return excluidaEm === null;
+}
+
+/** O prazo é contado a partir do instante da exclusão, com o relógio recebido da casca. */
+export function podeRestaurarTarefa(excluidaEm: Instante | null, agora: Instante): boolean {
+  if (!excluidaEm) return false;
+  const idade = Date.parse(agora) - Date.parse(excluidaEm);
+  return idade >= 0 && idade < 30 * 24 * 60 * 60 * 1000;
+}
 
 export interface Tarefa {
   id: Id;
@@ -17,6 +64,9 @@ export interface Tarefa {
   title: string;
   description: string;
   due_on: DiaCivil | null;
+  due_time?: string | null;
+  deleted_at?: Instante | null;
+  completed_at?: Instante | null;
   status: Situacao;
 }
 
@@ -77,9 +127,10 @@ export function recusaDaTarefa(campos: {
   return null;
 }
 
-/** Por prazo, sem prazo no fim. O identificador nasce em ordem de criação e desempata. */
-export function montarListaDeTarefas(linhas: readonly Tarefa[]): ListaDeTarefas {
-  const chave = (tarefa: Tarefa) => `${tarefa.due_on ?? "9999-99-99"} ${tarefa.id}`;
+/** Por dia e hora, sem prazo ou hora no fim. O identificador desempata. */
+export function montarListaDeTarefas<T extends Tarefa>(linhas: readonly T[]): { tarefas: T[] } {
+  const chave = (tarefa: Tarefa) =>
+    `${tarefa.due_on ?? "9999-99-99"} ${tarefa.due_time ?? "99:99"} ${tarefa.id}`;
   return { tarefas: [...linhas].sort((a, b) => (chave(a) < chave(b) ? -1 : 1)) };
 }
 
@@ -89,18 +140,16 @@ export function montarListaDeTarefas(linhas: readonly Tarefa[]): ListaDeTarefas 
  */
 export function montarTarefasDeHoje({ hoje, fuso, tarefas }: LinhasDeHoje): TarefasDeHoje {
   const doBloco = tarefas.flatMap((tarefa) => {
-    const deAntes = tarefa.due_on !== null && tarefa.due_on < hoje;
-    const atrasada = deAntes && tarefa.status === "open";
-    const feitaHoje =
-      deAntes && tarefa.completed_at !== null && diaCivilDe(tarefa.completed_at, fuso) === hoje;
-    return atrasada || feitaHoje || tarefa.due_on === hoje ? [{ ...tarefa, atrasada }] : [];
+    const grupo = grupoDaTarefa(tarefa, hoje, fuso);
+    if (grupo !== "hoje" && grupo !== "atrasadas") return [];
+    return [{ ...tarefa, atrasada: grupo === "atrasadas" }];
   });
-  const abertas = doBloco.filter((tarefa) => tarefa.status === "open").length;
+  const abertas = doBloco.filter((tarefa) => tarefa.status !== "done").length;
   return {
     hoje,
     fuso,
     // O prazo das de antes é anterior a hoje, então a ordem por prazo já as põe na frente.
-    tarefas: montarListaDeTarefas(doBloco).tarefas as TarefaDeHoje[],
+    tarefas: montarListaDeTarefas(doBloco).tarefas,
     abertas,
     concluidas: doBloco.length - abertas,
   };

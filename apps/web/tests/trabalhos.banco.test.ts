@@ -105,8 +105,7 @@ describe("agendamento da hospedagem", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     const contagem = contarBanco();
 
-    // A hora inteira, das 12h01 às 13h01: a reserva cai às 12h30 e 13h00; na janela fechada
-    // cabe mais uma, a das 13h30 não.
+    // Simula as visitas no início, no meio e no fim da janela de uma hora.
     const visitas: ReturnType<typeof contagem>[] = [];
     let antes = contagem();
     for (let visita = 0; visita < 3; visita += 1) {
@@ -124,9 +123,9 @@ describe("agendamento da hospedagem", () => {
 
     expect(contagem()).toEqual(antes);
     expect(depois).toEqual([]);
-    // Uma conexão nova e sete comandos por visita: conferência do papel, begin, papel do
-    // executor, trava, vencidas, tomada e commit.
-    expect(visitas).toEqual(Array.from({ length: 3 }, () => ({ conexoes: 1, consultas: 7 })));
+    // Uma conexão por visita. Aos sete comandos da tomada somam-se os quatro da transação
+    // que procura chaves de arquivos sem titular: begin, papel do executor, busca e commit.
+    expect(visitas).toEqual(Array.from({ length: 3 }, () => ({ conexoes: 1, consultas: 11 })));
   });
 
   it("pedido sem o segredo não chega ao banco", async () => {

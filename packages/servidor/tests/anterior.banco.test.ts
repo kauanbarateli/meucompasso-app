@@ -18,7 +18,13 @@ const comoMac = (cliente: string) =>
   criarApi({
     ...ambiente.fontes,
     sessoes: {
-      sessaoDe: async () => ({ titular: a.titular, canal: "mac", cliente, capacidades: "todas" }),
+      sessaoDe: async () => ({
+        titular: a.titular,
+        canal: "mac",
+        cliente,
+        doAplicativo: false,
+        capacidades: "todas",
+      }),
     },
   });
 

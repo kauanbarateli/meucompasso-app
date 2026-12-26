@@ -33,3 +33,28 @@ export function exigirBancoLocal(endereco: string): BancoLocal {
     banco: decodeURIComponent(url.pathname.slice(1)) || "postgres",
   };
 }
+
+/** Preparação sintética no banco descartável do roteiro; nunca alcança outra base local. */
+export async function prepararBancoDoRoteiro(
+  endereco: string,
+  comando: string,
+  parametros: unknown[],
+): Promise<void> {
+  const local = exigirBancoLocal(endereco);
+  if (!/^roteiro_[a-f0-9]{12}$/.test(local.banco))
+    throw new Error("Recusado: a preparação exige a base descartável do roteiro.");
+  const { default: pg } = await import("pg");
+  const conexao = new pg.Client({
+    host: local.host,
+    port: local.porta,
+    user: "postgres",
+    password: local.senha,
+    database: local.banco,
+  });
+  await conexao.connect();
+  try {
+    await conexao.query(comando, parametros);
+  } finally {
+    await conexao.end();
+  }
+}

@@ -15,6 +15,16 @@ Teste do projeto antigo não comprova o novo. Os testes daqui foram reescritos e
 | `packages/base/relogio.ts`, `gerador-de-ids.ts` | formatos `Relogio` e `GeradorDeIds` de `src/core/contracts/base.ts` | o relógio devolve `Instante`; a implementação é nova |
 | `packages/base/tests/tempo.test.ts`, `dinheiro.test.ts` | `tests/core/tempo.test.ts`, `dinheiro.test.ts` | casos adaptados ao fuso por parâmetro e casos novos |
 
+## App de Mac
+
+Origem: aplicativo de Mac do projeto anterior, revisão `1749ba0`. Mesma condição de licença do trecho acima. Nenhum arquivo foi copiado: as ideias foram reescritas, e os testes são daqui.
+
+| Aqui | Na origem | O que mudou |
+|---|---|---|
+| `apps/mac/App/Sources/Casca/MenuPrincipal.swift` | `MainMenu.swift` | só os itens que o app executa; o nome vem de `produto.json` |
+| `apps/mac/Packages/ShellKit/Sources/Navegacao.swift` | `NavigationPolicy.swift`, `WebOrigin.swift` | a origem permitida é o pacote instalado, e não um endereço na rede |
+| `apps/mac/App/Sources/Casca/Casca.swift` | `MainWindowController.swift` | mantidos: nunca há segunda janela e o conteúdo que cai não recarrega sozinho |
+
 ## Fotografia do cabeçalho
 
 A fotografia em `modules/painel/lib/ceu.webp` veio de `Painel.html` da v05, campo `images.sky`, convertida de JPEG para WebP. A licença e a autoria não foram localizadas. A imagem não vai ao ar antes da confirmação da licença ou da substituição por outra licenciada. Ela não aparece na página pública.

@@ -24,6 +24,23 @@ afterAll(async () => {
 });
 
 describe("rotas /api/v1", () => {
+  it("a entrada diz qual é a conta, que os pedidos com cookie levam no cabeçalho", async () => {
+    const { entrar } = await import("../servidor/entrada.ts");
+    const acesso = { email: "entrada@exemplo.invalid", senha: "senha-sintetica-de-teste" };
+    const titular = await ambiente.identidade.criarAcesso({ ...acesso, nome: "Entrada Sintética" });
+
+    const resposta = await entrar(
+      new Request(`${ORIGEM}/api/entrar`, {
+        method: "POST",
+        headers: { origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(acesso),
+      }),
+    );
+
+    expect(resposta.status).toBe(200);
+    expect(await resposta.json()).toEqual({ data: { ok: true, conta: titular } });
+  });
+
   it("publicam o tratador, com o ambiente do processo", async () => {
     const { POST } = await import("../app/api/v1/comandos/route.ts");
     const { GET } = await import("../app/api/v1/consultas/[nome]/route.ts");

@@ -5,6 +5,7 @@ import { ProvedorDoCliente } from "@app/cliente/interface";
 import { createRoot } from "react-dom/client";
 import { EstruturaDaCasca } from "../../telas/estrutura.tsx";
 import { observarRetomada } from "../../telas/retomada-da-pagina.ts";
+import { AcoesDeTarefasDeProva } from "./acoes-de-tarefas.tsx";
 import { SECOES_DE_PROVA, TELAS_DE_PROVA } from "./blocos-de-prova.tsx";
 import { comContaSintetica } from "./conta.ts";
 import { criarDadosEmMemoria } from "./dados.ts";
@@ -21,6 +22,7 @@ const ids = criarGeradorDeIds({
   },
 });
 
+const acoesDeTarefas = new URLSearchParams(location.search).get("acoesDeTarefas");
 const raiz = document.getElementById("raiz");
 if (raiz) {
   createRoot(raiz).render(
@@ -36,6 +38,7 @@ if (raiz) {
         : {})}
       relogio={relogio}
       ids={ids}
+      segurarJanelas={() => sessionStorage.getItem("segurarJanelasDeProva") === "sim"}
       // Não há tela de entrada aqui: o pacote do Mac entra pelo navegador do sistema.
       navegacao={{
         endereco: location.pathname,
@@ -51,14 +54,18 @@ if (raiz) {
         },
       }}
     >
-      <EstruturaDaCasca
-        {...(new URLSearchParams(location.search).has("secoesDeProva")
-          ? { secoes: SECOES_DE_PROVA }
-          : {})}
-        {...(new URLSearchParams(location.search).has("blocosDeProva")
-          ? { telas: TELAS_DE_PROVA }
-          : {})}
-      />
+      {acoesDeTarefas ? (
+        <AcoesDeTarefasDeProva modo={acoesDeTarefas} />
+      ) : (
+        <EstruturaDaCasca
+          {...(new URLSearchParams(location.search).has("secoesDeProva")
+            ? { secoes: SECOES_DE_PROVA }
+            : {})}
+          {...(new URLSearchParams(location.search).has("blocosDeProva")
+            ? { telas: TELAS_DE_PROVA }
+            : {})}
+        />
+      )}
     </ProvedorDoCliente>,
   );
 }

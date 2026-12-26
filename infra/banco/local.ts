@@ -4,13 +4,19 @@ import pg from "pg";
 import type { BancoLocal } from "../../packages/testes/banco-local.ts";
 import { migrar } from "./migrar.ts";
 
-export async function conectar(banco: BancoLocal, usuario = banco.usuario, base = banco.banco) {
+export async function conectar(
+  banco: BancoLocal,
+  usuario = banco.usuario,
+  base = banco.banco,
+  options?: string,
+) {
   const conexao = new pg.Client({
     host: banco.host,
     port: banco.porta,
     user: usuario,
     password: banco.senha,
     database: base,
+    options,
   });
   await conexao.connect();
   return conexao;

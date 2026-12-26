@@ -11,6 +11,7 @@ for (const tema of ["light", "dark"] as const) {
     await page.getByLabel("Nome").fill(NOME);
     await page.getByLabel("E-mail").fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
     await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
+    await page.getByLabel("Fuso horário").selectOption("America/Sao_Paulo");
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole("checkbox", { name: /li e aceito/i }).check();
     await page.getByRole("button", { name: "Criar conta" }).click();
@@ -41,27 +42,47 @@ for (const tema of ["light", "dark"] as const) {
     await expect(page.locator(".menu-contador")).toHaveText("12");
     const cabecalho = page.locator(".painel-cabecalho");
     await page.evaluate(() => document.fonts.ready);
-    for (const largura of [1280, 1440]) {
-      await page.setViewportSize({ width: largura, height: 900 });
-      expect(
-        await cabecalho.locator("h1").evaluate((el) => getComputedStyle(el, "::before").width),
-      ).toBe("0px");
-      expect(
-        await cabecalho.locator("p").evaluate((el) => getComputedStyle(el, "::before").width),
-      ).toBe("0px");
-      const atual = await cabecalho.screenshot();
-      // Regras do cabeçalho em 04f2ddc, antes da proteção por linha.
-      const anterior = await page.addStyleTag({
-        content: `.painel-cabecalho h1 { width: auto; max-width: none; overflow: visible; text-overflow: clip; white-space: normal; } .painel-cabecalho p { width: auto; max-width: none; } .painel-cabecalho h1, .painel-cabecalho p { z-index: 2; } .painel-cabecalho h1::before, .painel-cabecalho p::before { content: none; } .painel-cabecalho h1 span, .painel-cabecalho p span { display: contents; }`,
+    // O relógio do cliente é corrigido pela hora do serviço; a porta sintética fixa os dois.
+    let horaDoServico = new Date("2027-05-01T12:00:00Z").toUTCString();
+    await page.route("**/api/v1/consultas/**", async (rota) => {
+      const resposta = await rota.fetch();
+      await rota.fulfill({
+        response: resposta,
+        headers: { ...resposta.headers(), date: horaDoServico },
       });
-      const referencia = await cabecalho.screenshot();
-      await anterior.evaluate((el) => {
-        el.parentNode?.removeChild(el);
-      });
-      expect(
-        atual.equals(referencia),
-        `Cabeçalho curto deve ser igual a 04f2ddc em ${largura}`,
-      ).toBe(true);
+    });
+    for (const [hora, saudacao] of [
+      ["2027-05-01T12:00:00Z", "Bom dia, Pessoa."],
+      ["2027-05-01T18:00:00Z", "Boa tarde, Pessoa."],
+      ["2027-05-01T23:00:00Z", "Boa noite, Pessoa."],
+    ] as const) {
+      horaDoServico = new Date(hora).toUTCString();
+      await page.clock.setFixedTime(new Date(hora));
+      await page.getByRole("link", { name: /^Tarefas/ }).click();
+      await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("link", { name: "Painel", exact: true }).click();
+      await expect(cabecalho.locator("h1")).toHaveText(saudacao);
+      await page.waitForLoadState("networkidle");
+      for (const largura of [1280, 1440]) {
+        await page.setViewportSize({ width: largura, height: 900 });
+        expect(
+          await cabecalho.locator("h1").evaluate((el) => getComputedStyle(el, "::before").width),
+        ).toBe("0px");
+        expect(
+          await cabecalho.locator("p").evaluate((el) => getComputedStyle(el, "::before").width),
+        ).toBe("0px");
+        const atual = await cabecalho.screenshot();
+        // Referência de 04f2ddc, anterior à proteção por linha; a data curta não a aciona.
+        const anterior = await page.addStyleTag({
+          content: `.painel-cabecalho h1 { width: auto; max-width: none; overflow: visible; text-overflow: clip; white-space: normal; } .painel-cabecalho p { width: auto; max-width: none; } .painel-cabecalho h1, .painel-cabecalho p { z-index: 2; } .painel-cabecalho h1::before, .painel-cabecalho p::before { content: none; } .painel-cabecalho h1 span, .painel-cabecalho p span { display: contents; }`,
+        });
+        const referencia = await cabecalho.screenshot();
+        await anterior.evaluate((el) => el.parentNode?.removeChild(el));
+        expect(atual.equals(referencia), `${saudacao} deve ser igual a 04f2ddc em ${largura}`).toBe(
+          true,
+        );
+      }
     }
     await page.screenshot({ path: info.outputPath(`painel-${tema}.png`) });
   });
@@ -118,6 +139,13 @@ for (const tema of ["light", "dark"] as const) {
       if (medidas.truncado) {
         expect(medidas.overflow).toBe("ellipsis");
         expect(medidas.nowrap).toBe("nowrap");
+        const comProtecao = await titulo.screenshot();
+        const semProtecao = await page.addStyleTag({
+          content: ".painel-cabecalho h1 span { padding-inline-end: 0; margin-inline-end: 0; }",
+        });
+        const anterior = await titulo.screenshot();
+        await semProtecao.evaluate((el) => el.parentNode?.removeChild(el));
+        expect(comProtecao.equals(anterior), `Reticência mudou em ${largura}`).toBe(true);
       }
       const blocoComNomeCurto = await titulo.evaluate((el) => {
         const conteudo = el.querySelector("span") ?? el;

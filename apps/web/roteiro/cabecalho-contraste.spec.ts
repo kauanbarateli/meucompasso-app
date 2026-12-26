@@ -87,6 +87,9 @@ test("tabela de contraste do título e da data longa em todas as larguras", asyn
   test.setTimeout(120_000);
   await page.clock.install({ time: new Date("2027-03-16T18:00:00Z") });
   await app.abrir();
+  // A saudação e a data só aparecem depois da primeira leitura da conta.
+  await expect(page.locator(".painel-cabecalho h1 span").first()).toBeVisible();
+  await expect(page.locator(".painel-cabecalho p").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const falhas: object[] = [];
   const nomes = ["Marta", "Fernanda", "Maximilianoo", "Maximilianosupercomprido"];

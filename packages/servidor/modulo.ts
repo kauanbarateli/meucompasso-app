@@ -47,26 +47,39 @@ export interface Entidade {
   remover(contexto: Contexto, id: Id): Promise<void>;
 }
 
-export interface Comando {
+/** A operação aceita uma capacidade delegável ou exige sessão completa do aplicativo. */
+export type AcessoDaOperacao =
+  { capacidade: string; soNoAplicativo?: never } | { capacidade?: never; soNoAplicativo: true };
+
+export type Comando = AcessoDaOperacao & {
   operacao: "criar" | "editar" | "excluir";
   entidade: Entidade;
-  capacidade: string;
   /** Na criação, o registro inteiro. Na edição, só os campos enviados. */
   campos?: ZodType<Campos>;
   /** Regra pura do módulo. Devolve o motivo, sem repetir o que a pessoa escreveu. */
   regra?: (campos: Campos) => string | null;
   /** Campos que nunca entram em recibo, diário, valor atual de conflito ou diagnóstico. */
   sigilosos?: readonly string[];
+};
+
+/** Recusa decidida na mesma transação contra o que está gravado, com recibo. */
+export interface Impedimento {
+  code: string;
+  message: string;
 }
 
-export interface Consulta<Entrada = unknown, Linhas = unknown> {
-  capacidade: string;
+export type ComandoComImpedimento = Comando & {
+  /** Na mesma transação, após validar os campos e verificar conflitos. Na exclusão, campos é vazio. */
+  impedimento?(contexto: Contexto, id: Id, campos: Campos): Promise<Impedimento | null>;
+};
+
+export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
   entrada: ZodType<Entrada>;
   /** Onde estão as linhas. */
   carregar(contexto: Contexto, entrada: Entrada): Promise<Linhas>;
   /** O que aparece. Nulo quer dizer que o registro pedido não existe para este titular. */
   montar(linhas: Linhas, entrada: Entrada): unknown;
-}
+};
 
 export interface DadosDaConta {
   exportar(contexto: Contexto): Promise<unknown>;
@@ -190,10 +203,18 @@ export interface FinalidadeDeArquivo {
   tipos: readonly string[];
   imagem: boolean;
   ladoMaximo?: number;
+  /** A entrada que o módulo mantém para este objeto, quando a finalidade exige uma. */
+  lerEntrada?(
+    banco: Transacao,
+    titular: Id,
+    objeto: Id,
+  ): Promise<{ nome: string; cancelada: boolean } | null>;
 }
 
 export interface ModuloNoServidor {
   id: string;
+  /** Se faltar, segue o acesso usual. Se recusar o titular, suas operações ficam invisíveis. */
+  liberado?(titular: Id): boolean;
   finalidadesDeArquivo?: Readonly<Record<string, FinalidadeDeArquivo>>;
   comandos: Record<string, Comando>;
   // biome-ignore lint/suspicious/noExplicitAny: cada consulta tem os próprios tipos.

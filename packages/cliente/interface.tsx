@@ -3,7 +3,17 @@
 /** O que a casca entrega às telas, e os ganchos com que elas leem e escrevem. */
 import { type DiaCivil, diaCivilDe, type Fuso, intervaloDoDia } from "@app/base/tempo";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { FontesDaOperacao, PortaDeDados } from "./dados.ts";
 
 export interface PortaDeNavegacao {
@@ -15,11 +25,206 @@ export interface PortaDeNavegacao {
 }
 
 export interface Cliente extends FontesDaOperacao {
+  /** A casca pode pausar o fechamento das janelas enquanto a tela está suspensa. */
+  segurarJanelas?: boolean | (() => boolean);
+  /** A casca compartilha o mesmo registro com a porta que trata o aceite. */
+  registroDeJanelas?: RegistroDeJanelas;
   dados: PortaDeDados;
   navegacao: PortaDeNavegacao;
 }
 
+interface SinalDaJanela {
+  segurada(): boolean;
+  temTexto(): boolean;
+}
+
+export interface RegistroDeJanelas {
+  registrar(sinal: SinalDaJanela): () => void;
+  algumaSegurada(): boolean;
+  temTexto(): boolean;
+  observar(ouvinte: () => void): () => void;
+  notificar(): void;
+}
+
+/** Um único registro informa bloqueios e presença de texto, sem guardar o conteúdo. */
+export function criarRegistroDeJanelas(): RegistroDeJanelas {
+  const sinais = new Set<SinalDaJanela>();
+  const ouvintes = new Set<() => void>();
+  let agendado = false;
+  const registro: RegistroDeJanelas = {
+    registrar(sinal) {
+      sinais.add(sinal);
+      registro.notificar();
+      return () => {
+        sinais.delete(sinal);
+        registro.notificar();
+      };
+    },
+    algumaSegurada: () => [...sinais].some((sinal) => sinal.segurada()),
+    temTexto: () => [...sinais].some((sinal) => sinal.temTexto()),
+    observar(ouvinte) {
+      ouvintes.add(ouvinte);
+      return () => {
+        ouvintes.delete(ouvinte);
+      };
+    },
+    notificar() {
+      if (agendado) return;
+      agendado = true;
+      queueMicrotask(() => {
+        agendado = false;
+        for (const ouvinte of ouvintes) ouvinte();
+      });
+    },
+  };
+  return registro;
+}
+
 const Contexto = createContext<Cliente | null>(null);
+const ContextoDeJanelas = createContext<RegistroDeJanelas | null>(null);
+
+const MARCA_DA_JANELA = "__appJanela";
+
+interface OpcoesDoHistoricoDaJanela {
+  segurar?: () => boolean;
+  aoImpedirVolta?: () => void;
+  aoFechar: () => void;
+}
+
+/** Uma janela ocupa uma entrada; a casca pode impedir a volta enquanto está pausada. */
+export function useHistoricoDaJanela(opcoes: OpcoesDoHistoricoDaJanela) {
+  return useFechamentoDaJanela(opcoes).fechar;
+}
+
+/** Ligue finalizar ao onClose para o diálogo devolver o foco antes de limpar o estado. */
+export function useHistoricoDoDialogo({
+  dialogoRef,
+  ...opcoes
+}: OpcoesDoHistoricoDaJanela & { dialogoRef: RefObject<HTMLDialogElement | null> }) {
+  return useFechamentoDaJanela({
+    ...opcoes,
+    solicitarFechamento: () => {
+      const dialogo = dialogoRef.current;
+      if (!dialogo?.open) return false;
+      dialogo.close();
+      return true;
+    },
+  });
+}
+
+function useFechamentoDaJanela({
+  segurar,
+  aoImpedirVolta,
+  aoFechar,
+  solicitarFechamento,
+}: OpcoesDoHistoricoDaJanela & {
+  /** Retorna true quando o diálogo ainda vai emitir close. */
+  solicitarFechamento?: () => boolean;
+}) {
+  const { segurarJanelas } = useCliente();
+  const janelas = useContext(ContextoDeJanelas);
+  if (!janelas) throw new Error("Falta o ProvedorDoCliente em volta da janela.");
+  const atual = useRef({ segurar, segurarJanelas, aoImpedirVolta, aoFechar, solicitarFechamento });
+  atual.current = { segurar, segurarJanelas, aoImpedirVolta, aoFechar, solicitarFechamento };
+  const fechar = useRef<() => void>(() => {});
+  const finalizar = useRef<() => void>(() => {});
+  const montagem = useRef(0);
+
+  useLayoutEffect(() => {
+    const estaMontagem = ++montagem.current;
+    const marca = crypto.randomUUID();
+    const endereco = location.href;
+    const estadoAnterior = history.state;
+    const estado = { ...estadoAnterior, [MARCA_DA_JANELA]: marca };
+    history.pushState(estado, "", endereco);
+    let voltaSolicitada = false;
+    let fechamentoSolicitado = false;
+    let finalizada = false;
+    const seguradaPelaCasca = () => {
+      const sinal = atual.current.segurarJanelas;
+      return typeof sinal === "function" ? sinal() : Boolean(sinal);
+    };
+    const segurada = () => seguradaPelaCasca() || Boolean(atual.current.segurar?.());
+    const avisarDaVoltaImpedida = () => {
+      const avisar = atual.current.aoImpedirVolta;
+      if (avisar && !seguradaPelaCasca()) avisar();
+    };
+    const retirarSinal = janelas.registrar({ segurada, temTexto: () => false });
+    const concluir = () => {
+      if (finalizada) return;
+      finalizada = true;
+      atual.current.aoFechar();
+    };
+    finalizar.current = concluir;
+    const solicitar = () => {
+      if (fechamentoSolicitado || finalizada) return;
+      fechamentoSolicitado = true;
+      if (!atual.current.solicitarFechamento?.()) concluir();
+    };
+    const aoVoltar = (evento: PopStateEvent) => {
+      if (history.state?.[MARCA_DA_JANELA] === marca) return;
+      if (!voltaSolicitada && segurada()) {
+        evento.stopImmediatePropagation();
+        // Um salto pode ter atravessado a própria tela: restaura-a antes da janela.
+        if (location.href !== endereco) history.pushState(estadoAnterior, "", endereco);
+        history.pushState(estado, "", endereco);
+        avisarDaVoltaImpedida();
+        return;
+      }
+      solicitar();
+    };
+    fechar.current = () => {
+      if (fechamentoSolicitado || finalizada || voltaSolicitada || segurada()) return;
+      if (history.state?.[MARCA_DA_JANELA] !== marca) solicitar();
+      else {
+        voltaSolicitada = true;
+        history.back();
+      }
+    };
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape" && segurada()) {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        avisarDaVoltaImpedida();
+      }
+    };
+    window.addEventListener("popstate", aoVoltar, true);
+    window.addEventListener("keydown", aoTeclar, true);
+    return () => {
+      window.removeEventListener("popstate", aoVoltar, true);
+      window.removeEventListener("keydown", aoTeclar, true);
+      retirarSinal();
+      fechar.current = () => {};
+      if (history.state?.[MARCA_DA_JANELA] === marca) {
+        const estadoSemJanela = { ...history.state };
+        delete estadoSemJanela[MARCA_DA_JANELA];
+        history.replaceState(estadoSemJanela, "", location.href);
+      }
+      // A remontagem de StrictMode ocorre antes da microtarefa. Uma saída real
+      // pode interromper o evento close e também precisa concluir o fechamento.
+      queueMicrotask(() => {
+        if (montagem.current === estaMontagem) concluir();
+      });
+    };
+  }, [janelas]);
+  return { fechar: () => fechar.current(), finalizar: () => finalizar.current() };
+}
+
+/** O sinal só informa se há texto; o conteúdo fica exclusivamente na tela. */
+export function useProtegerRascunho(ativo: boolean) {
+  const janelas = useContext(ContextoDeJanelas);
+  if (!janelas) throw new Error("Falta o ProvedorDoCliente em volta da tela.");
+  const atual = useRef(ativo);
+  atual.current = ativo;
+  useLayoutEffect(
+    () => janelas.registrar({ segurada: () => false, temTexto: () => atual.current }),
+    [janelas],
+  );
+  useLayoutEffect(() => {
+    atual.current = ativo;
+    janelas.notificar();
+  }, [janelas, ativo]);
+}
 
 export function useCliente(): Cliente {
   const cliente = useContext(Contexto);
@@ -37,7 +242,33 @@ export function ProvedorDoCliente({
   iniciais?: Record<string, unknown>;
 }) {
   const [endereco, setEndereco] = useState(cliente.navegacao.endereco);
-  useEffect(() => cliente.navegacao.observar?.(setEndereco), [cliente.navegacao]);
+  const [janelaDaPaginaAnterior] = useState(
+    () => typeof window !== "undefined" && Boolean(history.state?.[MARCA_DA_JANELA]),
+  );
+  const [aguardandoHistorico, setAguardandoHistorico] = useState(false);
+  const [janelas] = useState(() => cliente.registroDeJanelas ?? criarRegistroDeJanelas());
+  const voltaDaPaginaPedida = useRef(false);
+  useLayoutEffect(() => {
+    if (!janelaDaPaginaAnterior || !history.state?.[MARCA_DA_JANELA]) return;
+    setAguardandoHistorico(true);
+    const aoVoltar = () => {
+      setEndereco(location.pathname);
+      setAguardandoHistorico(false);
+    };
+    window.addEventListener("popstate", aoVoltar, { once: true });
+    if (!voltaDaPaginaPedida.current) {
+      voltaDaPaginaPedida.current = true;
+      history.back();
+    }
+    return () => window.removeEventListener("popstate", aoVoltar);
+  }, [janelaDaPaginaAnterior]);
+  useEffect(
+    () =>
+      cliente.navegacao.observar?.((destino) => {
+        if (!janelas.algumaSegurada()) setEndereco(destino);
+      }),
+    [cliente.navegacao, janelas],
+  );
   const navegacao = {
     ...cliente.navegacao,
     endereco,
@@ -64,10 +295,13 @@ export function ProvedorDoCliente({
     window.addEventListener("focus", reler);
     return () => window.removeEventListener("focus", reler);
   }, [consultas]);
+  if (aguardandoHistorico) return null;
   return (
     <Contexto.Provider value={{ ...cliente, navegacao }}>
       <QueryClientProvider client={consultas}>
-        <GerenteDoDia>{children}</GerenteDoDia>
+        <ContextoDeJanelas.Provider value={janelas}>
+          <GerenteDoDia>{children}</GerenteDoDia>
+        </ContextoDeJanelas.Provider>
       </QueryClientProvider>
     </Contexto.Provider>
   );

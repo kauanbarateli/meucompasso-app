@@ -11,6 +11,9 @@ _Evitar_: usuário, perfil
 **Conta conectada**:
 Uma identidade externa que a pessoa autorizou para fins determinados. Uma pessoa pode conectar várias contas Google sem criar outra **Conta do Meu Compasso**.
 
+**Conexão de serviço**:
+A autorização que liga uma **Conta conectada** à conta do produto, com permissões escolhidas pela pessoa. Reconectar recupera o acesso à mesma conta de origem. Desconectar retira a autorização e apaga a cópia local do conteúdo de origem.
+
 **Aceite**:
 O registro de que a **Conta do Meu Compasso** marcou que leu uma versão dos termos ou da política de privacidade, com o **Instante**.
 _Evitar_: consentimento
@@ -34,7 +37,10 @@ Uma **Conta do Meu Compasso** com pelo menos uma ação útil nos últimos 30 di
 ## Registros
 
 **Tarefa**:
-Algo que a pessoa anota para fazer, com título, descrição e prazo opcional. Está em aberto até ser concluída, e pode ser reaberta.
+Algo que a pessoa anota para fazer, com título, descrição e prazo opcional. A hora só existe junto de um dia. A tarefa pode estar **a fazer**, **em andamento**, **pausada**, **concluída** ou **cancelada**. Concluídas e canceladas podem ser reabertas.
+
+**Tarefa excluída**:
+Tarefa retirada da lista e das contagens. Durante 30 dias, pode ser restaurada com o mesmo identificador. Depois do prazo, a limpeza do serviço pode removê-la definitivamente.
 
 **Tarefa atrasada**:
 Tarefa em aberto cujo prazo é anterior ao dia de hoje da pessoa.
@@ -96,3 +102,19 @@ O registro de que uma conta a pagar foi quitada. Registrar a baixa não moviment
 
 **Cofre**:
 O espaço individual de credenciais com desbloqueio próprio, fora da busca geral, dos vínculos e do alcance do **Assistente**.
+
+## Leitura
+
+**Biblioteca**:
+Área para cadastrar livros e registrar página, tempo ou ambos. Leitura atual é o livro do último registro ativo.
+
+**Registro de leitura**:
+Página em que a pessoa parou, minutos que leu ou as duas medidas, em um dia civil. A página inicial informada no cadastro vira um registro. Corrigir ou excluir recalcula a posição e o tempo.
+
+## Arquivos
+
+**Drive**:
+O espaço privado da conta para guardar arquivos em pastas e consultar o espaço usado.
+
+**Lixeira**:
+Os arquivos e pastas excluídos que a conta ainda pode restaurar. Seus bytes continuam no uso do Drive enquanto estiverem guardados.

@@ -37,8 +37,22 @@ export default {
         {
           nome: "Suas tarefas",
           paraQue:
-            "Mostrar e organizar o que você anotou: título, descrição, prazo e se estão concluídas.",
-          prazo: "Até você excluir a tarefa ou a conta.",
+            "Mostrar e organizar o que você anotou: título, descrição, dia e hora do prazo, situação e quando foram concluídas.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Seus livros e seu histórico de leitura",
+          paraQue: "Retomar o livro e acompanhar a página, o tempo e o ritmo de leitura.",
+          prazo:
+            "Enquanto a conta existir. Registros que você exclui saem na limpeza diária em até 93 dias.",
+        },
+        {
+          nome: "Seus arquivos e pastas no Drive",
+          paraQue:
+            "Guardar e organizar os arquivos que você envia e permitir que você recupere itens da lixeira.",
+          prazo:
+            "Os itens apagados ficam na lixeira. A limpeza é programada quando completam trinta dias nela ou quando você a esvazia.",
         },
         {
           nome: "Seu fuso horário e o dia em que a conta foi criada",
@@ -76,6 +90,13 @@ export default {
       ],
     },
     {
+      titulo: "Contas que você conectar em outros serviços",
+      paragrafos: [
+        "A conexão guarda qual conta você autorizou e as permissões que recebeu. Os códigos usados para autorizar e manter o acesso ficam cifrados.",
+        "Quando você desconecta, o aplicativo corta o acesso e tenta obter a confirmação do outro serviço. Os códigos de acesso ficam guardados enquanto essa confirmação estiver pendente.",
+      ],
+    },
+    {
       titulo: "Ações em outros serviços",
       paragrafos: [
         "Hoje nenhum serviço está ligado ao {produto}: nada disto é guardado.",
@@ -110,11 +131,12 @@ export default {
     {
       titulo: "Quem recebe os seus dados",
       paragrafos: [
-        "O {produto} não chama outros serviços. Só estes guardam ou processam os dados:",
+        "Estes são os fornecedores previstos para guardar ou processar os dados na publicação:",
       ],
       itens: [
         "Vercel: hospedagem do site e do serviço. País do processamento: Ainda será definido na publicação. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento. Previsto para a publicação.",
         "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
+        "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
       ],
     },
     {
@@ -146,9 +168,21 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "As suas tarefas: título, descrição, prazo e se estão concluídas.",
+          nome: "As suas tarefas: título, descrição, dia e hora do prazo, situação e quando foram concluídas.",
           paraQue: "Mostrar e organizar o que você anotou.",
-          prazo: "Até você excluir a tarefa ou a conta.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os livros que você cadastrou: título, autor, edição e total de páginas.",
+          paraQue: "Organizar a Biblioteca e mostrar a sua leitura atual.",
+          prazo: "Até você excluir a conta.",
+        },
+        {
+          nome: "A página em que você parou, os minutos lidos e o dia que ficou no histórico.",
+          paraQue: "Retomar o livro e mostrar a posição, o tempo e o ritmo de leitura.",
+          prazo:
+            "Até você excluir a conta ou o registro. Quando você exclui um registro, ele sai do banco na limpeza diária em até 93 dias.",
         },
         {
           nome: "O seu nome e o seu e-mail.",
@@ -209,6 +243,11 @@ export default {
           prazo: "Apagado na limpeza diária, até 3 dias depois de nenhum acesso depender dele.",
         },
         {
+          nome: "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
+          paraQue: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "A contagem de mudanças feitas na sua conta.",
           paraQue: "Manter as telas em dia.",
           prazo: "Enquanto a conta existir.",
@@ -243,19 +282,67 @@ export default {
           nome: "O nome e a finalidade de cada arquivo que você envia.",
           paraQue: "Mostrar e entregar o arquivo certo, só a você.",
           prazo:
-            "Enquanto a conta existir. Ainda não há limpeza automática de arquivo, nem do envio que não terminou.",
+            "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. O envio sem uso pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.",
         },
         {
           nome: "De cada envio: o nome, o tipo, o tamanho, uma impressão do conteúdo e se ele foi aceito.",
           paraQue: "Conferir que o arquivo guardado é o que você enviou.",
           prazo:
-            "Enquanto a conta existir. Ainda não há limpeza automática de arquivo, nem do envio que não terminou.",
+            "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. O envio sem uso pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.",
         },
         {
           nome: "O endereço interno, sem nome nem sentido, de cada arquivo seu.",
           paraQue: "Saber o que é seu quando for preciso entregar ou apagar.",
           prazo:
-            "Enquanto a conta existir. Ainda não há limpeza automática de arquivo, nem do envio que não terminou.",
+            "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. O envio sem uso pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.",
+        },
+        {
+          nome: "A chave interna do arquivo, os prazos e as tentativas de remoção e, enquanto existir, o titular da conta.",
+          paraQue:
+            "Remover os bytes no armazenamento quando a chave puder ser apagada com segurança.",
+          prazo:
+            "O titular sai da fila na remoção da chave ou na exclusão da conta. A chave sem titular fica até o armazenamento confirmar a remoção.",
+        },
+        {
+          nome: "Os nomes dos seus arquivos e pastas, a organização no Drive e as datas de alteração e exclusão.",
+          paraQue: "Organizar seus arquivos e permitir que você recupere itens da lixeira.",
+          prazo:
+            "Enquanto o item ficar no Drive. Na lixeira, a limpeza pode começar após trinta dias ou quando você a esvazia.",
+        },
+        {
+          nome: "O serviço que você conectou, a identificação da conta nesse serviço e o estado da conexão.",
+          paraQue:
+            "Mostrar a conta certa, o estado da conexão e se você precisa autorizar de novo.",
+          prazo: "Até o serviço confirmar que o acesso foi encerrado ou a conta ser excluída.",
+        },
+        {
+          nome: "As permissões que o serviço concedeu para a conexão.",
+          paraQue: "Limitar o acesso ao que foi autorizado.",
+          prazo: "Até a conexão ser removida ou o serviço informar uma mudança nas permissões.",
+        },
+        {
+          nome: "Pedidos de conexão e os códigos que os vinculam à sessão que abriu o pedido.",
+          paraQue:
+            "Conferir o retorno do serviço uma única vez e respeitar uma desconexão feita enquanto o pedido estava aberto.",
+          prazo:
+            "O pedido vale por 10 minutos. Sai ao terminar ou na limpeza diária depois de vencer.",
+        },
+        {
+          nome: "O serviço e a conta de origem de cada acesso que o aplicativo ainda precisa revogar.",
+          paraQue:
+            "Encerrar o acesso que não está sendo usado, preservando uma conexão que ainda vale.",
+          prazo: "Até o serviço confirmar o encerramento ou a conta ser excluída.",
+        },
+        {
+          nome: "Quando começou a etapa de desconectar serviços na exclusão da conta.",
+          paraQue: "Impedir novas conexões e controlar o prazo de encerramento dos acessos.",
+          prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "Em forma cifrada, os códigos de autorização e de acesso à conta no outro serviço.",
+          paraQue: "Concluir a autorização, usar e renovar o acesso e confirmar seu encerramento.",
+          prazo:
+            "O código do pedido sai ao terminar ou na limpeza diária depois de vencer. Os de acesso saem com a confirmação do encerramento ou na exclusão da conta.",
         },
       ],
     },

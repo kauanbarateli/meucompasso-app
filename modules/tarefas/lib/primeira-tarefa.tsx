@@ -1,6 +1,7 @@
 /** A primeira tarefa, no primeiro acesso: só o título, para hoje, e a saída sem escrever. */
 import type { Fuso } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
+import { useProtegerRascunho } from "@app/cliente/interface";
 import { Botao, Campo } from "@app/ui";
 import { type FormEvent, useId, useRef, useState } from "react";
 import type { Tarefa } from "../dominio.ts";
@@ -28,7 +29,9 @@ export function PrimeiraTarefa({
   const [titulo, setTitulo] = useState("");
   const [erroDoTitulo, setErroDoTitulo] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
+  const [aceitePendente, setAceitePendente] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  useProtegerRascunho(titulo.length > 0);
   const { salvar, aviso } = useSalvamento(aoSalvar, () => campo.current?.value ?? "");
 
   async function enviar(evento: FormEvent) {
@@ -43,6 +46,7 @@ export function PrimeiraTarefa({
     emAndamento.current = true;
     setEnviando(true);
     setFalha(null);
+    setAceitePendente(false);
     // Só volta a liberar quando não salva: depois de salvar, a tela troca.
     const liberar = () => {
       emAndamento.current = false;
@@ -53,6 +57,7 @@ export function PrimeiraTarefa({
       if (tarefa) aoSalvar(tarefa);
       else liberar();
     } catch (erro) {
+      setAceitePendente(erro instanceof FalhaDeDados && erro.codigo === "aceite_pendente");
       setFalha(
         erro instanceof FalhaDeDados || erro instanceof SalvamentoRecusado
           ? erro.message
@@ -87,6 +92,14 @@ export function PrimeiraTarefa({
       {falha && (
         <span role="alert" className="erro">
           {falha}
+          {aceitePendente && (
+            <>
+              {" "}
+              <a href="/aceite" target="_blank" rel="noopener noreferrer">
+                Ler e aceitar os textos
+              </a>
+            </>
+          )}
         </span>
       )}
       <div className="primeira-tarefa-acoes">

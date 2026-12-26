@@ -38,6 +38,7 @@ describe("portas dos roteiros", () => {
       "apps/web/playwright.vitrine.config.ts",
       "apps/web/playwright.conheca.config.ts",
       "apps/web/e2e/conheca.spec.ts",
+      "apps/mac/playwright.roteiro.config.ts",
       "infra/banco/com-base.ts",
     ]) {
       const codigo = readFileSync(new URL(`../../../${arquivo}`, import.meta.url), "utf8");

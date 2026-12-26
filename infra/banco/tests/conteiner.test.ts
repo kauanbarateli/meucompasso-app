@@ -8,10 +8,21 @@ function dockerFalso({
   noAr = false,
   porta = 54_321,
   dono = "/tmp/andar-um",
+  volumes = [] as string[],
 } = {}) {
-  const pedidos: { comando: string; projeto: string; variaveis: NodeJS.ProcessEnv }[] = [];
+  const pedidos: {
+    comando: string;
+    projeto: string;
+    variaveis: NodeJS.ProcessEnv;
+    composicoes: string[];
+  }[] = [];
   const estado = { existe: existe || noAr, noAr };
   const docker: Docker = (argumentos, variaveis) => {
+    if (argumentos[0] === "volume") {
+      const filtro = argumentos.at(-1)?.split("=").at(-1);
+      const meus = volumes.filter((projeto) => projeto === filtro);
+      return { status: 0, stdout: meus.map(() => "volume\n").join(""), stderr: "" };
+    }
     if (argumentos[0] === "ps") {
       return { status: 0, stdout: estado.existe ? "abc\n" : "", stderr: "" };
     }
@@ -19,9 +30,10 @@ function dockerFalso({
     if (argumentos[0] === "inspect") {
       return { status: 0, stdout: `/nome-do-conteiner\t${dono}\n`, stderr: "" };
     }
-    const comando = argumentos.slice(argumentos.indexOf("-f") + 2).join(" ");
+    const comando = argumentos.slice(argumentos.lastIndexOf("-f") + 2).join(" ");
+    const composicoes = argumentos.filter((_, i) => argumentos[i - 1] === "-f");
     const projeto = argumentos[argumentos.indexOf("--project-name") + 1] ?? "";
-    pedidos.push({ comando, projeto, variaveis });
+    pedidos.push({ comando, projeto, variaveis, composicoes });
     let saida = "";
     if (comando === "ps --all --quiet") saida = estado.existe ? "abc\n" : "";
     if (comando === "ps --status running --quiet") saida = estado.noAr ? "abc\n" : "";
@@ -76,6 +88,34 @@ describe("contêiner desta cópia", () => {
 
     expect(falso.pedidos[0]?.projeto).toBe("mc-fn-02");
     expect(falso.pedidos[0]?.variaveis.BANCO_PORTA).toBe("55402");
+  });
+
+  it("composição a mais entra depois da de sempre, também na hora de apagar", () => {
+    const falso = dockerFalso();
+    const opcoes = { raiz, ambiente: {}, docker: falso.docker, composicoes: ["/tmp/volume.yaml"] };
+
+    conteiner(opcoes).apagar();
+
+    expect(falso.pedidos[0]?.composicoes).toEqual([
+      expect.stringMatching(/infra\/banco\/compose\.yaml$/),
+      "/tmp/volume.yaml",
+    ]);
+  });
+
+  it("diz se há contêiner, no ar ou parado", () => {
+    const com = (estado: Parameters<typeof dockerFalso>[0]) =>
+      conteiner({ raiz, ambiente: {}, docker: dockerFalso(estado).docker }).existe();
+
+    expect([com({}), com({ existe: true }), com({ noAr: true })]).toEqual([false, true, true]);
+  });
+
+  it("diz se o volume deste projeto ficou, mesmo sem contêiner", () => {
+    const falso = dockerFalso({ volumes: ["um-projeto"] });
+    const com = (projeto: string) =>
+      conteiner({ raiz, ambiente: { BANCO_PROJETO: projeto }, docker: falso.docker });
+
+    expect(com("um-projeto").temVolume()).toBe(true);
+    expect(com("outro-projeto").temVolume()).toBe(false);
   });
 
   it("descobre no Docker a porta que foi escolhida", () => {

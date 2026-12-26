@@ -7,6 +7,9 @@ const { roteiroNext, roteiroMemoria } = portas();
 const NEXT = origemDoRoteiro();
 const MEMORIA = `http://127.0.0.1:${roteiroMemoria}`;
 const TELA = { width: 1440, height: 900 };
+const CHROMIUM_EM_PORTUGUES = { launchOptions: { args: ["--lang=pt-BR"] } };
+const capturasDoDrive = process.env.MC21_CAPTURAS === "1";
+const janelasDoDrive = "**/drive-janelas.spec.ts";
 
 // Antes de o Playwright subir os servidores; os trabalhadores releem este arquivo com eles no ar.
 if (process.env.TEST_WORKER_INDEX === undefined) {
@@ -21,9 +24,39 @@ export default defineConfig<OpcoesDoRoteiro>({
   outputDir: "../../test-results/roteiro",
   use: { locale: "pt-BR", viewport: TELA },
   projects: [
-    { name: "next", use: { baseURL: NEXT, casca: "next" } },
-    { name: "memoria", use: { baseURL: MEMORIA, casca: "memoria" } },
-    // A sessão da web também no motor do Safari: cobrir e conferir dependem do motor.
+    {
+      name: "next",
+      // A comparação visual deve existir mesmo se uma prova de janela reprovar.
+      ...(capturasDoDrive && { teardown: "drive-janelas-chromium" }),
+      use: { ...CHROMIUM_EM_PORTUGUES, baseURL: NEXT, casca: "next" },
+    },
+    ...(capturasDoDrive
+      ? [
+          {
+            name: "drive-janelas-chromium",
+            testMatch: janelasDoDrive,
+            teardown: "drive-janelas-webkit",
+            use: { ...CHROMIUM_EM_PORTUGUES, baseURL: NEXT, casca: "next" as const },
+          },
+          {
+            name: "drive-janelas-webkit",
+            testMatch: janelasDoDrive,
+            use: {
+              ...devices["Desktop Safari"],
+              viewport: TELA,
+              baseURL: NEXT,
+              casca: "next" as const,
+            },
+          },
+        ]
+      : []),
+    {
+      name: "drive-webkit",
+      testMatch: ["**/drive.spec.ts", janelasDoDrive],
+      use: { ...devices["Desktop Safari"], viewport: TELA, baseURL: NEXT, casca: "next" },
+    },
+    { name: "memoria", use: { ...CHROMIUM_EM_PORTUGUES, baseURL: MEMORIA, casca: "memoria" } },
+    // O WebKit também confere a sessão, o Painel e as janelas na casca web.
     {
       name: "next-safari",
       testMatch: [
@@ -31,6 +64,10 @@ export default defineConfig<OpcoesDoRoteiro>({
         "cadastro.spec.ts",
         "sessao-rascunho.spec.ts",
         "cobertura.spec.ts",
+        "historico-de-janela.spec.ts",
+        "painel.spec.ts",
+        "tela-estreita.spec.ts",
+        "tarefas*.spec.ts",
       ],
       use: { ...devices["Desktop Safari"], viewport: TELA, baseURL: NEXT, casca: "next" },
     },

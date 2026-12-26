@@ -1,5 +1,6 @@
 /** Sessão recusada na casca do Painel: uma regra só, pausar sem sair e sem perder o texto. */
 import type { Page } from "@playwright/test";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
 
 const RASCUNHO = "Rascunho sintético ainda não enviado";
@@ -30,16 +31,17 @@ async function noPainel(page: Page) {
 async function comRascunhoDeTarefa(page: Page) {
   const pessoa = await noPainel(page);
   await page.getByRole("link", { name: "Tarefas" }).first().click();
-  await expect(page).toHaveURL(/\/tarefas$/);
+  await expect(page).toHaveURL(ENDERECOS.tarefas);
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
   await page.getByLabel("O que você precisa fazer?").fill(RASCUNHO);
+  await page.getByLabel("Prazo").selectOption("sem_data");
   return pessoa;
 }
 
 /** Ajustes não tem campo para escrever: o que há da conta ali é o perfil. */
 async function nosAjustes(page: Page) {
   const pessoa = await noPainel(page);
-  await page.goto("/ajustes");
+  await page.goto(ENDERECOS.ajustes);
   await expect(page.locator("html[data-vigia]")).toBeAttached();
   await expect(page.getByText(pessoa.email)).toBeVisible();
   return pessoa;
@@ -50,8 +52,11 @@ const TELAS = [
     tela: "Nova tarefa",
     abrir: comRascunhoDeTarefa,
     oQueE: (page: Page) => page.getByLabel("O que você precisa fazer?"),
-    deVolta: (page: Page) =>
-      expect(page.getByLabel("O que você precisa fazer?")).toHaveValue(RASCUNHO),
+    deVolta: async (page: Page) => {
+      await expect(page).toHaveURL(/\/tarefas$/);
+      await expect(page.getByLabel("O que você precisa fazer?")).toHaveValue(RASCUNHO);
+      await expect(page.getByLabel("Prazo")).toHaveValue("sem_data");
+    },
   },
   {
     tela: "Ajustes",

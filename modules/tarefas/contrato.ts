@@ -10,27 +10,47 @@ const texto = (maximo: number) =>
 
 const titulo = texto(LIMITES.titulo);
 const descricao = texto(LIMITES.descricao);
+const hora = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+  .nullable();
 const prazo = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .nullable();
 
 /** Sem valor padrão: quem cria manda tudo, e criação incompleta é recusada. */
-export const novaTarefa = z.object({
-  title: titulo,
-  description: descricao,
-  due_on: prazo,
-});
+export const novaTarefa = z
+  .object({
+    title: titulo,
+    description: descricao,
+    due_on: prazo,
+    due_time: hora.optional(),
+  })
+  .refine((campos) => !campos.due_time || campos.due_on !== null);
 
 export const edicaoDeTarefa = z
-  .object({ title: titulo, description: descricao, due_on: prazo })
-  .partial();
+  .object({ title: titulo, description: descricao, due_on: prazo, due_time: hora })
+  .partial()
+  .refine(
+    (campos) =>
+      campos.due_time === undefined ||
+      (campos.due_on !== undefined && (!campos.due_time || campos.due_on !== null)),
+  );
 
 /** A situação não se edita: cada mudança tem o próprio comando e um só destino. */
+export const inicioDeTarefa = z.object({ status: z.literal("in_progress") });
+export const pausaDeTarefa = z.object({ status: z.literal("paused") });
+export const cancelamentoDeTarefa = z.object({ status: z.literal("cancelled") });
+export const exclusaoDeTarefa = z.strictObject({});
+export const restauracaoDeTarefa = z.object({ deleted: z.literal(false) });
 export const conclusaoDeTarefa = z.object({ status: z.literal("done") });
 export const reaberturaDeTarefa = z.object({ status: z.literal("open") });
 
 export const semEntrada = z.object({});
+export const filtroDeTarefas = z.object({
+  status: z.enum(["open", "in_progress", "paused", "done", "cancelled", "deleted"]).optional(),
+});
 
 export const tarefaPedida = z.object({ id: z.uuid().toLowerCase() });
 
@@ -57,7 +77,8 @@ export const respostaTarefasDeHoje = z.object({
       title: titulo,
       description: descricao,
       due_on: diaLido.nullable(),
-      status: z.enum(["open", "done"]),
+      due_time: hora.optional(),
+      status: z.enum(["open", "in_progress", "paused", "done", "cancelled"]),
       completed_at: instanteLido.nullable(),
       atrasada: z.boolean(),
     }),

@@ -1,6 +1,8 @@
 /** Texto novo a aceitar: quem entra para na tela dele, aceita ou sai. Só na casca web. */
+import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { BrowserContext, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { type Acesso, capturasDoMotor, criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O aceite é da casca web.");
@@ -20,7 +22,7 @@ test("para na tela do aceite, exige a marca e depois leva ao Painel", async ({ p
   const pessoa = await criarConta(undefined, { semAceite: true });
   await entrarSemAceite(page, pessoa);
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toHaveCount(0);
-  for (const endereco of ["/", "/primeiro-acesso"]) {
+  for (const endereco of [ENDERECOS.painel, "/primeiro-acesso"]) {
     await page.goto(endereco);
     await expect(page).toHaveURL(/\/aceite$/);
   }
@@ -43,7 +45,7 @@ test("sair encerra a sessão", async ({ page }) => {
 
   await page.getByRole("button", { name: "Sair" }).click();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(ENDERECOS.painel);
   await page.goto("/aceite");
   await expect(page).toHaveURL(/\/entrar$/);
 });
@@ -65,7 +67,7 @@ test("aceita sem JavaScript", async ({ browser, baseURL }) => {
   await marcar(page).check();
   await aceitar(page);
 
-  await expect(page).toHaveURL(new RegExp(`^${baseURL}/$`));
+  await expect(page).toHaveURL(ENDERECOS.painel);
   await contexto.close();
 });
 
@@ -135,7 +137,7 @@ test("sair limpa os envios desta aba e avisa as outras", async ({ page, context 
 
   await page.getByRole("button", { name: "Sair" }).click();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(ENDERECOS.painel);
   await expect(outra).toHaveTitle(`saiu:${pessoa.titular}`);
   expect(await page.evaluate(() => sessionStorage.getItem("tarefas.envio"))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("tema"))).toBe("grafite");
@@ -452,7 +454,7 @@ for (const gatilho of ["o aviso de outra aba", "Sair desta página"] as const) {
 test("a aba que sai é coberta, vai para / e só para lá", async ({ page }) => {
   await entrarSemAceite(page, await criarConta(undefined, { semAceite: true }));
   const entradas = await reter(page, "/entrar");
-  const inicio = await reter(page, "/");
+  const inicio = await reter(page, ENDERECOS.painel);
 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect.poll(() => inicio.length).toBeGreaterThan(0);
@@ -689,4 +691,149 @@ test.describe("sessão vencida com um rascunho aberto", () => {
     await irEVoltar(page);
     await expect(campo(page)).toHaveValue("Rascunho de A");
   });
+});
+
+/** Só a conta sintética desta prova perde os aceites, no banco local descartável. */
+async function pedirNovoAceite(pessoa: Acesso) {
+  await prepararBancoDoRoteiro(
+    process.env.BANCO_SERVICO_URL ?? "",
+    "DELETE FROM policy_acceptances WHERE owner_id = $1",
+    [pessoa.titular],
+  );
+}
+
+async function leituraRecusada(page: Page) {
+  const resposta = page.waitForResponse(
+    (r) => r.url().includes("/api/v1/consultas/") && r.status() === 403,
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await resposta;
+}
+
+test("leitura com texto espera, descarte leva ao aceite", async ({ page }) => {
+  const pessoa = await noPainel(page);
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  await campo(page).fill("Texto que precisa continuar");
+  await pedirNovoAceite(pessoa);
+  await leituraRecusada(page);
+  await expect(campo(page)).toHaveValue("Texto que precisa continuar");
+  await expect(page).not.toHaveURL(/\/aceite/);
+  await page
+    .getByRole("dialog", { name: "Nova tarefa" })
+    .getByRole("button", { name: "Cancelar" })
+    .click();
+  await expect(page).toHaveURL(/\/aceite$/);
+});
+
+test("sem texto a leitura leva imediatamente ao aceite", async ({ page }) => {
+  const pessoa = await noPainel(page);
+  await pedirNovoAceite(pessoa);
+  await leituraRecusada(page);
+  await expect(page).toHaveURL(/\/aceite$/);
+});
+
+test("aceitar em outra aba conserva o texto e repete a mesma operação", async ({
+  page,
+  context,
+}) => {
+  const pessoa = await noPainel(page);
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  await campo(page).fill("Texto sintético para aceitar");
+  await pedirNovoAceite(pessoa);
+  await leituraRecusada(page);
+  const enviados: string[] = [];
+  page.on("request", (pedido) => {
+    if (pedido.url().endsWith("/api/v1/comandos") && pedido.method() === "POST")
+      enviados.push(pedido.postDataJSON().operation_id);
+  });
+  const recusado = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/comandos") && r.status() === 403,
+  );
+  await page
+    .getByRole("dialog", { name: "Nova tarefa" })
+    .getByRole("button", { name: "Salvar tarefa" })
+    .click();
+  await recusado;
+  const abrir = context.waitForEvent("page");
+  await page.getByRole("link", { name: "Ler e aceitar os textos" }).click();
+  const outra = await abrir;
+  await expect(outra).toHaveURL(/\/aceite$/);
+  await marcar(outra).check();
+  await aceitar(outra);
+  await expect(painel(outra)).toBeVisible();
+  await irEVoltar(page);
+  await expect(campo(page)).toHaveValue("Texto sintético para aceitar");
+  await page
+    .getByRole("dialog", { name: "Nova tarefa" })
+    .getByRole("button", { name: "Salvar tarefa" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Tarefa salva" })).toBeVisible();
+  expect(enviados).toHaveLength(2);
+  expect(enviados[1]).toBe(enviados[0]);
+  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await expect(page.getByRole("checkbox", { name: "Texto sintético para aceitar" })).toHaveCount(1);
+});
+
+for (const mesma of [true, false]) {
+  test(`sessão pausada: Voltar preserva o rascunho e ${mesma ? "a mesma conta o retoma" : "outra conta não o vê"}`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const pessoa = await rascunhoComSessaoVencida(page, baseURL as string);
+    await page.goBack();
+    await expect(aviso(page)).toBeVisible();
+    await expect(campo(page)).toHaveValue("Rascunho de A");
+    const outra = await context.newPage();
+    await entrar(outra, mesma ? pessoa : await criarConta());
+    await irEVoltar(page);
+    if (mesma) {
+      await expect(campo(page)).toHaveValue("Rascunho de A");
+      await expect(campo(page)).toBeVisible();
+    } else {
+      await expect(aviso(page)).toBeVisible();
+      await nadaLegivel(page);
+    }
+  });
+}
+
+test("primeiro acesso mantém o texto quando a leitura pede aceite", async ({ page }) => {
+  const pessoa = await noPainel(page);
+  await page.goto("/primeiro-acesso");
+  await expect(page.locator("html[data-vigia]")).toBeAttached();
+  const titulo = page.getByLabel("Título da tarefa");
+  await titulo.fill("Primeiro texto sintético");
+  await pedirNovoAceite(pessoa);
+  await leituraRecusada(page);
+  await expect(titulo).toHaveValue("Primeiro texto sintético");
+  await expect(page).not.toHaveURL(/\/aceite/);
+  await page.getByRole("button", { name: "Fazer depois" }).click();
+  await expect(page).toHaveURL(/\/aceite$/);
+});
+
+test("sessão vencida tem prioridade sobre aceite pendente com texto", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const pessoa = await noPainel(page);
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  await campo(page).fill("Texto preservado nas duas recusas");
+  await pedirNovoAceite(pessoa);
+  await leituraRecusada(page);
+  await sairPorFora(page, pessoa, baseURL as string);
+  await irEVoltar(page);
+  await expect(aviso(page)).toBeVisible();
+  await expect(campo(page)).toBeHidden();
+  await page.goBack();
+  await expect(aviso(page)).toBeVisible();
+  await expect(campo(page)).toHaveValue("Texto preservado nas duas recusas");
+  const outra = await context.newPage();
+  await entrarSemAceite(outra, pessoa);
+  await marcar(outra).check();
+  await aceitar(outra);
+  await expect(painel(outra)).toBeVisible();
+  await irEVoltar(page);
+  await expect(campo(page)).toHaveValue("Texto preservado nas duas recusas");
+  await expect(campo(page)).toBeVisible();
 });

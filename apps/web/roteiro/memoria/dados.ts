@@ -6,9 +6,12 @@
 import type { Relogio } from "@app/base/relogio";
 import { diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao, type PortaDeDados, type Recibo } from "@app/cliente/dados";
-import { montarTarefasDeHoje, type TarefaDoDia } from "@app/tarefas/dominio";
+import { montarListaDeTarefas, montarTarefasDeHoje, type TarefaDoDia } from "@app/tarefas/dominio";
+
+import { consultaBiblioteca, type EstadoDaBiblioteca, enviarBiblioteca } from "./biblioteca.ts";
 
 interface Estado {
+  biblioteca?: EstadoDaBiblioteca;
   fuso: Fuso;
   tarefas: TarefaDoDia[];
   recibos: Record<string, { conteudo: string; recibo: Recibo }>;
@@ -21,6 +24,9 @@ export interface Controle {
   segurar: boolean;
   soltar(fim?: "sem_chegar" | "sem_resposta"): void;
   derrubarConsultas: boolean;
+  falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
+  proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
+  corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
   semSessaoDeProva: boolean;
   tarefasInvalidas: string | null;
   atrasoDasConsultas: number;
@@ -47,6 +53,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const estado: Estado = guardado
     ? JSON.parse(guardado)
     : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], recibos: {} };
+  estado.biblioteca ??= { livros: [], registros: [] };
+  const biblioteca = estado.biblioteca;
   const guardar = () => sessionStorage.setItem(CHAVE, JSON.stringify(estado));
   guardar();
   const hoje = () => diaCivilDe(relogio.agora(), estado.fuso);
@@ -62,6 +70,14 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       for (const responder of perguntas.splice(0)) responder();
     },
     perderRespostas: 0,
+    corrigirPrimeiraLeitura(pagina, minutos) {
+      const registro = biblioteca.registros.find((item) => !item.deleted);
+      if (!registro) throw new Error("Falta um registro sintético para corrigir.");
+      registro.page = pagina;
+      registro.minutes = minutos;
+      registro.version++;
+      guardar();
+    },
     segurar: false,
     soltar() {},
     consultas: 0,
@@ -77,6 +93,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         title,
         description: "",
         due_on: somarDias(hoje(), -1),
+        due_time: null,
         status: "open",
         completed_at: null,
       });
@@ -84,7 +101,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     },
   };
 
-  function aplicar({ command, entity_id, observed_version, changes }: Operacao) {
+  function aplicar({ command, entity_id, observed_version, changes, after }: Operacao) {
     const atual = estado.tarefas.find((tarefa) => tarefa.id === entity_id);
     const novos = Object.fromEntries(
       Object.entries(changes).map(([campo, { next }]) => [campo, next]),
@@ -92,6 +109,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     if (command === "criarTarefa") {
       if (atual) return null;
       const criada = {
+        due_time: null,
         ...novos,
         id: entity_id,
         version: 1,
@@ -101,13 +119,31 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       estado.tarefas.push(criada);
       return criada.version;
     }
-    if (!atual || observed_version === null) return null;
-    const mudou = Object.entries(changes).some(
-      ([campo, { seen, next }]) =>
-        atual[campo as keyof TarefaDoDia] !== seen && atual[campo as keyof TarefaDoDia] !== next,
-    );
+    if (!atual) return null;
+    const vista = after ? estado.recibos[after]?.recibo.version : observed_version;
+    if (vista == null) return null;
+    if (command === "excluirTarefa") {
+      if (atual.deleted_at || vista !== atual.version) return null;
+      atual.deleted_at = relogio.agora();
+      return ++atual.version;
+    }
+    if (command === "restaurarTarefa") {
+      if (
+        atual.deleted_at &&
+        Date.parse(relogio.agora()) - Date.parse(atual.deleted_at) >= 30 * 86400000
+      )
+        return null;
+      atual.deleted_at = null;
+      return ++atual.version;
+    }
+    if (atual.deleted_at) return null;
+    const mudou = Object.entries(changes).some(([campo, { seen, next }]) => {
+      const valor = atual[campo as keyof TarefaDoDia] ?? null;
+      return valor !== seen && valor !== next;
+    });
     if (mudou) return null;
     Object.assign(atual, novos, { version: atual.version + 1 });
+    if (novos.due_on === null && novos.due_time === undefined) atual.due_time = null;
     if (novos.status) atual.completed_at = novos.status === "done" ? relogio.agora() : null;
     return atual.version;
   }
@@ -118,6 +154,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
       if (nome === "exemploOutra") return { pronto: true };
       if (nome === "exemploExpiracao") {
         if (controle.semSessaoDeProva) throw new FalhaDeDados("sem_sessao", "Entre de novo.");
@@ -126,11 +163,31 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (nome === "detalheDaTarefa" && segurarPergunta) {
         await new Promise<void>((pronto) => perguntas.push(pronto));
       }
+      if (
+        controle.falhaDaBiblioteca &&
+        ["resumoDaBiblioteca", "historicoDeLeitura", "leituraAtual"].includes(nome)
+      ) {
+        throw new FalhaDeDados(controle.falhaDaBiblioteca, "Falha sintética da Biblioteca.");
+      }
       if (controle.derrubarConsultas) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
       if (nome === "detalheDaTarefa") {
         const tarefa = estado.tarefas.find(({ id }) => id === parametros?.id);
-        if (tarefa) return tarefa;
+        if (tarefa && !tarefa.deleted_at) return tarefa;
       }
+      if (nome === "listaDeTarefas") {
+        const filtro = parametros?.status;
+        const tarefas = estado.tarefas.filter((tarefa) =>
+          filtro === "deleted"
+            ? Boolean(tarefa.deleted_at) &&
+              Date.parse(relogio.agora()) - Date.parse(tarefa.deleted_at as string) < 30 * 86400000
+            : !tarefa.deleted_at && (!filtro || tarefa.status === filtro),
+        );
+        return montarListaDeTarefas(tarefas);
+      }
+      const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
+      if (leitura !== undefined) return leitura;
+      if (nome === "drive")
+        return { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false };
       if (nome !== "tarefasDeHoje") throw new FalhaDeDados("nao_encontrado", "Sem consulta.");
       if (controle.tarefasInvalidas === "vazia") return {};
       const resposta = montarTarefasDeHoje({
@@ -143,6 +200,10 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         : resposta;
     },
     async enviar(operacao) {
+      const falha = controle.proximaFalhaDeEnvio;
+      delete controle.proximaFalhaDeEnvio;
+      if (falha === "aceite_pendente")
+        throw new FalhaDeDados(falha, "Leia e aceite os textos para continuar.");
       if (controle.segurar) {
         controle.segurar = false;
         const fim = await new Promise<"sem_chegar" | "sem_resposta" | undefined>((pronto) => {
@@ -157,10 +218,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         throw new FalhaDeDados("conflito_de_recibo", "Operação repetida com outro conteúdo.");
       }
       if (!feito) {
-        const version = aplicar(operacao);
+        const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
+        const version = leitura ? null : aplicar(operacao);
         feito = {
           conteudo,
-          recibo: {
+          recibo: leitura ?? {
             operation_id: operacao.operation_id,
             entity_id: operacao.entity_id,
             result: version === null ? "rejected" : "applied",
@@ -172,6 +234,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         estado.recibos[operacao.operation_id] = feito;
         guardar();
       }
+      if (falha === "indisponivel") throw new FalhaDeDados(falha, SEM_RESPOSTA);
       if (controle.perderRespostas > 0) {
         controle.perderRespostas--;
         throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);

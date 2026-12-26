@@ -11,15 +11,19 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       title: "texto",
       description: "texto",
       due_on: "texto",
+      due_time: "texto",
       status: "texto",
       completed_at: "tecnico",
+      deleted_at: "tecnico",
       created_at: "tecnico",
       changed_at: "tecnico",
       changed_channel: "tecnico",
     },
-    guarda: "As suas tarefas: título, descrição, prazo e se estão concluídas.",
+    guarda:
+      "As suas tarefas: título, descrição, dia e hora do prazo, situação e quando foram concluídas.",
     para: "Mostrar e organizar o que você anotou.",
-    prazo: "Até você excluir a tarefa ou a conta.",
+    prazo:
+      "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
     recebe: ["hospedagem", "banco"],
   },
 ];

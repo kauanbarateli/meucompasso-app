@@ -7,11 +7,19 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `api.ts` | `criarApi`: recebe `Request` e devolve `Response` em `/api/v1/comandos` e `/api/v1/consultas/{nome}` |
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
+| `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
+| `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
 | `banco.ts` | `criarBanco` e `comoPessoa`, a única forma de chegar a dado de pessoa, e `lerComoPessoa`, sem escrita; `comoExecutor`, o papel da fila |
 | `identidade.ts` | sessão a partir do pedido, por cookie ou `Bearer`, com a biblioteca de login por trás; a pergunta se há cookie de sessão, sem banco; as telas e a troca de código de `/oauth` para Mac, Timbro e agentes |
+
+## Versão mínima do app instalado
+
+O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`). Abaixo de `versoesMinimas`, a resposta é 426 `app_desatualizado`, sem recibo e antes do banco. Só um dos dois cabeçalhos, ou um ilegível, é 400 `invalido`. Sem os dois, como no navegador, nada muda. As rotas fora de `/api/v1` usam `recusarPorVersao`.
+
+**É compatibilidade, não segurança:** quem quiser omite os cabeçalhos. A mínima que vale fica só em `apps/web/servidor/montagem.ts`.
 
 ## Invariantes
 
@@ -81,6 +89,14 @@ Consultas: `detalheDaOperacao` (com o conteúdo, enquanto existe) e `historicoDe
 
 **Limites conhecidos.** O estado que a fila muda não entra no diário de sincronização.
 
+## Credenciais de serviços de fora
+
+A tabela fica no esquema `connection_private`, com o papel próprio `app_secrets`, que o serviço assume dentro da transação da pessoa só para ler e gravar. O papel da pessoa e o da fila não a alcançam, e a política dele filtra o titular. A cifra é AES-256-GCM, presa à chave, ao titular e ao identificador: copiada para outra linha, não abre.
+
+`lerChaves` recebe `número:base64,número:base64`, com chaves de 32 bytes; a primeira é a atual. **Trocar de chave são dois passos:** primeiro a nova entra atrás da atual em todos os processos (`1:antiga,2:nova`), depois passa à frente (`2:nova,1:antiga`), e só então `trocarChave` roda. A antiga sai quando ela devolve zero trocadas e zero ilegíveis.
+
+**Ameaça.** Quem lê o ambiente do serviço e o banco abre tudo; quem lê só o banco, ou uma cópia dele, não. **Limite.** A chave fica na memória do processo, e o papel `app_service` pode assumir `app_secrets`: a separação protege de consulta errada e de exportação, não de quem executa código no serviço.
+
 ## Para um módulo entrar
 
 1. `entidade`: `ler`, `inserir`, `atualizar` e `remover`, sempre filtrando pelo titular.
@@ -98,9 +114,13 @@ Cada módulo escreve `lib/inventario.ts`, com uma entrada por tabela (`esquema.t
 Tabela com dado pessoal diz `guarda`, `para`, `prazo` (o que o código faz) e `recebe`; sem dado pessoal, diz `semDadoPessoal` com o motivo. A entrada vai, igual, para a "Lista completa" da política de privacidade (`apps/web/legal/privacidade-1.ts`, enquanto for rascunho): escreva para quem usa.
 `pnpm vitest run apps/web/tests/inventario.banco.test.ts` acusa tabela ou coluna sem declaração, repetida ou que não existe.
 
+## Aplicativos instalados
+
+A lista de aplicativos atendidos é fechada, em `lib/aplicativos.ts`; quem monta entrega as capacidades deles, com o texto da tela de aceite. Cada um é um aparelho (`identity.device`), com vida própria sem a sessão do navegador ([ADR 0029](../../docs/adr/0029-aparelho-com-vida-propria.md)). `identidade.aparelhos.encerrar` derruba um; `encerrarTodos` derruba os da conta e serve à operação.
+
 ## Ainda não existe
 
-Lote, recebimento e cursor (sincronização); conector de verdade e registro das operações no aplicativo (MC13-01 em diante); desligar módulo pela pessoa (hoje o executor aceita a função `moduloAtivo`, e ninguém a fornece); cadastro de clientes autorizados, telas finais de aceite (ADR 0019); limpeza das sessões vencidas (MC03-02); limite de pedidos; rotas de cadastro e entrada.
+Lote, recebimento e cursor (sincronização); conector de verdade e registro das operações no aplicativo (MC13-01 em diante); desligar módulo pela pessoa (hoje o executor aceita a função `moduloAtivo`, e ninguém a fornece); página Dispositivos, telas finais de aceite e cadastro de outros aplicativos além do Mac (ADR 0029); limpeza das sessões vencidas (MC03-02); limite de pedidos; rotas de cadastro e entrada.
 
 Testar: `pnpm vitest run packages/servidor` (precisa do Docker no ar).
 
@@ -121,3 +141,7 @@ Para imagens, `sharp` 0.35.6 (Apache-2.0) usa libvips como biblioteca separada e
 O serviço confere até 10 MB, 50 milhões de pixels e 16.384 pixels por lado no cabeçalho, admite um processamento de imagem por processo e reduz a cópia ao lado maior de 4096 pixels, ou menos se a finalidade assim declarar. Uma leitura que não termina é interrompida; outras imagens recebem indisponível enquanto a vaga estiver ocupada. Metadados PNG têm limite acumulado de 1 MiB após descompressão, antes do decodificador. O reprocessamento não detecta informação escondida nos próprios pixels.
 
 Medição isolada no macOS arm64 com PNGs sintéticos de 50 milhões de pixels e saída limitada a 4096: pico de 174.192 KiB (aprox. 178 MB) com transparência e 135.776 KiB (aprox. 139 MB) sem transparência. A medição não garante o pico de outros arquivos ou ambientes.
+
+### Validação contra o que está gravado
+
+A regra pura confere apenas os campos validados enviados. Para uma decisão que depende do banco, o comando pode declarar `impedimento`: recebe o contexto transacional, o identificador e os campos validados (vazios na exclusão), e devolve código e mensagem ou nulo. Ele roda antes de gravar, depois da validação e da conferência de conflito. A recusa guarda recibo, sem registrar mudança nem consumir identificador. Veja o [ADR 0035](../../docs/adr/0035-validacao-contra-registros.md).

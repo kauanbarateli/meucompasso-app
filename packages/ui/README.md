@@ -6,6 +6,8 @@ Os tokens, a fonte DM Sans e as licenças foram adaptados de Horizonte 05, `Toke
 
 Os tokens `--mc-type-apresentacao*` (título e frase de abertura) não vêm do Figma e são só da página pública; no celular ela usa `--mc-type-painel`.
 
+`Icone` é o único lugar dos desenhos: o nome é em português e diz o que o desenho é (`alvo`, `capelo`, `circulo-tracejado`). Desenho novo entra no mapa dele, sem importar `lucide-react` fora daqui.
+
 Testes rápidos: `pnpm vitest run packages/ui/tests`. O roteiro de navegador roda à parte, após `pnpm --filter @app/web vitrine:next:build` e `pnpm --filter @app/web vitrine:build`: `pnpm --filter @app/web vitrine:testar`. Execute as etapas pesadas pela fila da máquina, com um navegador e um trabalhador.
 
 
@@ -20,12 +22,14 @@ Exemplo de lista controlada:
 Exemplo de janela nomeada, com retorno alternativo se a origem desaparecer:
 
 ```tsx
-<Dialogo aria-label="Nova tarefa" ref={dialogo} focoAlternativoRef={retorno}>
+<Dialogo aria-label="Nova tarefa" ref={dialogo} acionador={acionador} focoAlternativoRef={retorno}>
   <DialogoCabecalho><h2>Nova tarefa</h2></DialogoCabecalho>
   <DialogoCorpo><Campo id="titulo" rotulo="Título" /></DialogoCorpo>
   <DialogoRodape><Botao onClick={salvar}>Salvar</Botao></DialogoRodape>
 </Dialogo>
 ```
+
+Se o gesto monta a janela, passe o `currentTarget` do evento como `acionador`. Passe `null` para devolver o foco diretamente ao alternativo. Para fechar, chame `close()` e desmonte em `onClose`, depois de o diálogo devolver o foco.
 
 `focoInicialRef` permite escolher outro foco inicial. Para seleção diretamente sobre Janela, use `superficie="janela"`; sobre Painel, o padrão.
 

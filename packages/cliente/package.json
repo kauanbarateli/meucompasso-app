@@ -5,7 +5,8 @@
   "exports": {
     "./dados": "./dados.ts",
     "./http": "./http.ts",
-    "./interface": "./interface.tsx"
+    "./interface": "./interface.tsx",
+    "./mac": "./mac.ts"
   },
   "dependencies": {
     "@app/base": "workspace:*",

@@ -11,7 +11,7 @@ import { sql } from "kysely";
 import type { Campos, Canal, Comando, Contexto, ModuloNoServidor, Registro } from "../modulo.ts";
 import { canonico, iguais } from "./canonico.ts";
 import type { Envelope } from "./envelope.ts";
-import type { ComandoComImpedimento } from "./impedimento.ts";
+import { recusarPorImpedimento } from "./impedimento.ts";
 import { Recusa } from "./recusa.ts";
 
 export interface Recibo {
@@ -142,6 +142,8 @@ async function decidir(
     }
     const lido = conferir(comando, valores);
     if (!("campos" in lido)) return recusado("invalido", lido.motivo);
+    const impedido = await recusarPorImpedimento(comando, contexto, id, lido.campos);
+    if (impedido) return impedido;
     return aplicado(1, () => entidade.inserir(contexto, id, alteracao(1, lido.campos)));
   }
 
@@ -154,6 +156,8 @@ async function decidir(
     if (nomes.length) return recusado("invalido");
     // A versão pode ser a da operação citada e mesmo assim conter o que a pessoa não viu.
     if (!partiuDoVisto) return emConflito(atual, []);
+    const impedido = await recusarPorImpedimento(comando, contexto, id, {});
+    if (impedido) return impedido;
     return aplicado(versao, () => entidade.remover(contexto, id));
   }
 
@@ -175,8 +179,8 @@ async function decidir(
     );
   if (conflitos.length) return emConflito(atual, conflitos);
 
-  const impedido = await (comando as ComandoComImpedimento).impedimento?.(contexto, id);
-  if (impedido) return { result: "rejected", ...impedido, version: null };
+  const impedido = await recusarPorImpedimento(comando, contexto, id, lido.campos);
+  if (impedido) return impedido;
 
   return aplicado(versao, () => entidade.atualizar(contexto, id, alteracao(versao, lido.campos)));
 }

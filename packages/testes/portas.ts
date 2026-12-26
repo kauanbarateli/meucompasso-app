@@ -22,6 +22,7 @@ export function portas(raiz = RAIZ) {
     vitrinePacote: bloco + 3,
     vitrineIsolada: bloco + 4,
     pagina: bloco + 5,
+    roteiroMac: bloco + 6,
   };
 }
 

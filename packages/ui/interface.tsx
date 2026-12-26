@@ -3,22 +3,47 @@
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowUpRight,
+  BookOpen,
+  CalendarCheck,
+  CalendarDays,
+  ChartColumn,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  CircleDashed,
+  CircleDot,
   CircleHelp,
   ClipboardList,
+  Clock3,
   CloudOff,
+  Ellipsis,
+  FileSpreadsheet,
+  Files,
+  FileText,
+  Flame,
+  FolderClosed,
+  Folders,
+  Footprints,
+  GraduationCap,
+  HardDrive,
   LayoutDashboard,
   Link2,
+  List,
   LoaderCircle,
   LockKeyhole,
+  Mail,
   Minus,
+  Pause,
+  Plug,
   Plus,
   Search,
   Settings2,
+  Sprout,
   SquareCheckBig,
+  Target,
+  Timer,
   UserRound,
   X,
 } from "lucide-react";
@@ -39,24 +64,53 @@ declare module "react" {
 }
 
 const icones = {
+  abrir: ArrowUpRight,
+  acoes: Ellipsis,
+  arquivo: FileText,
+  arquivoPlanilha: FileSpreadsheet,
+  arquivos: Files,
+  drive: HardDrive,
+  pasta: FolderClosed,
+  pastas: Folders,
   ajustes: Settings2,
+  alvo: Target,
   avancar: ChevronRight,
   aviso: AlertTriangle,
+  broto: Sprout,
   busca: Search,
+  "calendar-days": CalendarDays,
+  biblioteca: BookOpen,
+  calendario: CalendarDays,
+  "calendario-marcado": CalendarCheck,
+  capelo: GraduationCap,
+  chama: Flame,
+  "circulo-ponto": CircleDot,
+  "circulo-tracejado": CircleDashed,
   concluido: CheckCircle2,
   detalhe: ChevronDown,
   erro: AlertCircle,
   fechar: X,
   informacao: CircleHelp,
   lista: ClipboardList,
+  mail: Mail,
+  "lista-simples": List,
+  livro: BookOpen,
   mais: Plus,
   marcado: Check,
+  menos: Minus,
   offline: CloudOff,
   painel: LayoutDashboard,
+  pausa: Pause,
+  pegadas: Footprints,
   perfil: UserRound,
+  "relogio-leitura": Clock3,
+  "ritmo-leitura": ChartColumn,
   permissao: LockKeyhole,
+  plug: Plug,
+  "seta-diagonal": ArrowUpRight,
   sincronizando: LoaderCircle,
   tarefas: SquareCheckBig,
+  "tempo-leitura": Timer,
   vinculo: Link2,
 };
 export type NomeIcone = keyof typeof icones;
@@ -287,6 +341,7 @@ type NomeDialogo =
 export function Dialogo({
   className = "",
   ref,
+  acionador,
   focoInicialRef,
   focoAlternativoRef,
   onFocusCapture,
@@ -294,6 +349,8 @@ export function Dialogo({
   ...props
 }: ComponentProps<"dialog"> &
   NomeDialogo & {
+    /** Passe o currentTarget quando o gesto de abertura também monta o diálogo. */
+    acionador?: HTMLElement | null;
     focoInicialRef?: RefObject<HTMLElement | null>;
     focoAlternativoRef?: RefObject<HTMLElement | null>;
   }) {
@@ -320,6 +377,8 @@ export function Dialogo({
   function podeFocar(alvo: HTMLElement | null | undefined): alvo is HTMLElement {
     if (
       !alvo?.isConnected ||
+      alvo === document.body ||
+      alvo === document.documentElement ||
       alvo.matches(":disabled") ||
       alvo.closest('[inert], [hidden], [aria-hidden="true"]') ||
       !alvo.getClientRects().length
@@ -365,9 +424,10 @@ export function Dialogo({
       onClose={(evento) => {
         acabouDeAbrir.current = true;
         let voltou = false;
-        if (podeFocar(origem.current)) {
-          origem.current.focus();
-          voltou = document.activeElement === origem.current;
+        const alvo = acionador === undefined ? origem.current : acionador;
+        if (podeFocar(alvo)) {
+          alvo.focus();
+          voltou = document.activeElement === alvo;
         }
         if (!voltou && podeFocar(focoAlternativoRef?.current)) focoAlternativoRef.current.focus();
         onClose?.(evento);

@@ -1,19 +1,26 @@
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
+import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
 import {
   type BlocoDoPainel,
-  BlocoRegistrado,
   CabecalhoDoPainel,
   Painel,
+  type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
-import { blocoDeTarefasDeHoje, ContadorDeTarefas } from "@app/tarefas/interface";
+import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/tarefas/interface";
 import { createElement } from "react";
+import { ConexoesWeb } from "./conexoes.tsx";
+import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
 
-export const BLOCOS: readonly BlocoDoPainel[] = [blocoDeTarefasDeHoje];
+export const BLOCOS: readonly BlocoDoPainel[] = [
+  blocoDeTarefasDeHoje,
+  blocoDoDrive,
+  blocoDeLeituraAtual,
+];
 const TelaPainel = () => {
   const { dados, erro } = useMinhaConta();
   const { relogio } = useCliente();
@@ -28,14 +35,29 @@ const TelaPainel = () => {
     createElement(Painel, { blocos: BLOCOS }),
   );
 };
-const TelaTarefas = () =>
-  createElement(
-    "div",
-    { className: "painel" },
-    createElement("h1", { tabIndex: -1 }, "Tarefas"),
-    createElement(BlocoRegistrado, { registro: blocoDeTarefasDeHoje }),
-  );
-export const SECOES = [{ id: "perfil", titulo: "Meu perfil", Secao: MeuPerfil }];
+const TelaTarefas = () => createElement(ListaDeTarefas);
+export const SECOES: readonly SecaoDeAjustes[] = [
+  {
+    id: "perfil",
+    modulo: "conta",
+    titulo: "Meu perfil",
+    icone: "perfil",
+    endereco: "/ajustes/perfil",
+    lugar: { coluna: "estreita", ordem: 1 },
+    precisaDeInternet: false,
+    Secao: MeuPerfil,
+  },
+  {
+    id: "conexoes",
+    modulo: "conexoes",
+    titulo: "Contas e conexões",
+    icone: "plug",
+    endereco: "/ajustes/conexoes",
+    lugar: { coluna: "larga", ordem: 1 },
+    precisaDeInternet: true,
+    Secao: ConexoesWeb,
+  },
+];
 export const TELAS: readonly TelaRegistrada[] = [
   { id: "painel", titulo: "Painel", endereco: ENDERECOS.painel, icone: "painel", Tela: TelaPainel },
   {
@@ -46,4 +68,12 @@ export const TELAS: readonly TelaRegistrada[] = [
     Tela: TelaTarefas,
     Contador: ContadorDeTarefas,
   },
+  {
+    id: "biblioteca",
+    titulo: "Biblioteca",
+    endereco: ENDERECOS.biblioteca,
+    icone: "biblioteca",
+    Tela: Biblioteca,
+  },
+  { id: "drive", titulo: "Drive", endereco: ENDERECOS.drive, icone: "drive", Tela: DriveWeb },
 ];

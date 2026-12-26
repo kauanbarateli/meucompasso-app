@@ -10,6 +10,8 @@ interface Tabelas {
     title: string;
     description: string;
     due_on: string | null;
+    due_time: string | null;
+    deleted_at: Date | string | null;
     /** O banco preenche na criação: a tarefa nasce em aberto. */
     status: Generated<Situacao>;
     completed_at: Date | string | null;

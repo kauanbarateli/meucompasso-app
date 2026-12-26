@@ -3,7 +3,8 @@
  * identidade, os mesmos do cadastro e da renovação.
  */
 import { LIMITES } from "@app/conta/contrato";
-import { montagem } from "./montagem.ts";
+import { recusarPorVersao } from "@app/servidor/api";
+import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 
 const RECUSA = "Não foi possível entrar. Confira o e-mail e a senha e tente de novo.";
 
@@ -31,6 +32,8 @@ async function credenciais(pedido: Request) {
 }
 
 export async function entrar(pedido: Request): Promise<Response> {
+  const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
+  if (antigo) return antigo;
   const { identidade, origem } = montagem();
   // Sem isto, outro site poderia pôr o navegador da pessoa numa conta que não é a dela.
   if (pedido.headers.get("origin") !== origem) return recusar(403, "sem_permissao");
@@ -41,5 +44,6 @@ export async function entrar(pedido: Request): Promise<Response> {
   if (!sessao) return recusar(401, "sem_sessao");
   const cabecalhos = new Headers();
   for (const cookie of sessao.cookies) cabecalhos.append("set-cookie", cookie);
-  return responder(200, { data: { ok: true } }, cabecalhos);
+  // Quem não é o navegador, como o app de Mac, não tem a primeira pintura para saber a conta.
+  return responder(200, { data: { ok: true, conta: sessao.titular } }, cabecalhos);
 }

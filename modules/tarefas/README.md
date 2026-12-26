@@ -1,24 +1,32 @@
 # `@app/tarefas`
 
-Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. Editar e excluir ainda não têm tela.
+Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A lista e a folha de detalhe abrem pela rota Tarefas.
 
 | Porta | Promete |
 |---|---|
 | `dominio.ts` | o tipo `Tarefa`, o que se recusa, a ordem da lista, o bloco de hoje e as escolhas de prazo |
 | `contrato.ts` | campos aceitos por comando e consulta, e os limites |
-| `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
-| `interface.tsx` | `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
+| `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`, `iniciarTarefa`, `pausarTarefa`, `cancelarTarefa`, `restaurarTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
+| `interface.tsx` | `ListaDeTarefas`, com filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
 
 Capacidades: `tarefas.ler` e `tarefas.escrever`.
+
+- `acoesExtras` registra ações na folha na ordem recebida. Cada ação recebe só identificador e título.
+- `lerTitulosDeTarefas` lê até 500 títulos de tarefas visíveis do titular, incluindo concluídas.
 
 ## Invariantes
 
 - Toda leitura e gravação filtra pelo titular, e o banco repete o filtro por política.
 - O identificador vem do cliente e vale dentro do titular.
 - Título com texto e até 200 caracteres; descrição até 10 mil; prazo é dia civil.
-- A lista vem por prazo, com as sem prazo no fim.
+- A lista e o Painel usam a mesma classificação no fuso da conta. Atrasadas ainda estão em aberto. Uma concluída com prazo passado fica em Hoje até virar o dia e depois passa a Concluídas antes. Canceladas e excluídas têm filtros próprios.
+- A lista ordena por prazo, hora e identificador. Hora ausente vem por último no dia. A tela mostra até 100 linhas por grupo e pode mostrar mais sob demanda.
 - A criação manda todos os campos: o serviço não completa o que a tela não mostrou.
-- A tarefa nasce em aberto. Concluir e reabrir são comandos próprios, com recibo.
+- A tarefa nasce em aberto. Iniciar, pausar, cancelar, concluir, reabrir, excluir e restaurar são comandos próprios, com recibo.
+- Hora é opcional e exige dia; ao limpar o dia, a hora também é limpa.
+- Excluir marca a tarefa por 30 dias, preservando identificador e histórico de versão; restaurar retorna a mesma tarefa. Depois do prazo, a limpeza do serviço a remove.
+- A exclusão só é aplicada à versão vista. Nas edições, campos independentes se combinam e o mesmo campo alterado em dois lugares gera conflito. A folha confere a versão antes de salvar e conserva os valores da pessoa até a confirmação.
+- A folha lateral guarda no endereço só o identificador. Usa o histórico compartilhado para voltar, protege o envio em andamento e devolve foco e posição à lista.
 - Vale o último clique: enquanto a resposta não chega, a tela mostra a última vontade e a envia depois, se ainda for diferente. Nunca há dois comandos da mesma tarefa no ar. Se o envio falha, a tela volta ao que o serviço tem e diz.
 - A resposta das tarefas de hoje é validada pelo contrato antes de alimentar a tela e o contador; formato inválido vira falha de leitura.
 - Voltar pelo histórico fecha a janela Nova tarefa; avançar não a reabre. Durante um envio, a janela continua aberta até a resposta.
@@ -44,6 +52,10 @@ A entrega durável de mudanças entre recargas é parte do MC02-04.
 
 ## Banco
 
-A situação da tarefa (`status` e `completed_at`) veio em `infra/banco/migracoes/202612252141_situacao_da_tarefa.sql`: o FN-02 não a tinha, e concluir e reabrir dependem dela. A migração é aditiva, e o banco garante que concluída tem data e em aberto não tem.
+A migração `202612261000_detalhes_de_tarefas.sql` acrescenta hora e marca de exclusão e expande as situações. O banco exige dia para uma hora, e data de conclusão apenas para tarefa concluída. Os detalhes estão no [ADR 0030](../../docs/adr/0030-ciclo-da-tarefa.md).
 
-Testar: `pnpm vitest run modules/tarefas` (os testes com banco precisam do Docker no ar). A tela se testa pelo roteiro de navegador de `@app/web`.
+Testar: `pnpm vitest run modules/tarefas` no Postgres local. Para tela, compile com `pnpm --filter @app/web roteiro:compilar` e rode `pnpm --filter @app/web roteiro tarefas.spec.ts tarefas-edicao.spec.ts tarefas-capturas.spec.ts tarefas-estados.spec.ts` pela fila. As capturas vão para `test-results/capturas-mc06-01`.
+
+Na execução do Chromium no Mac, o controle nativo de data usou mês/dia/ano mesmo com o locale e `--lang=pt-BR`. O controle nativo de hora também manteve o espaço do período. O contrato grava dia civil e hora de 24 horas.
+
+Na amostra local do Chromium a 1440 px, com 2.000 tarefas sintéticas no Postgres, passaram 77 ms do clique até a leitura da resposta e 91 ms até a primeira página ficar visível. A primeira página tinha 100 linhas. “Mostrar mais” levou o total visível a 200.

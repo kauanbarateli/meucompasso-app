@@ -2,7 +2,7 @@ import { aceitar } from "@app/conta/servidor";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
-import { CONTA, MODULOS } from "../servidor/montagem.ts";
+import { CONTA, comConfigurados, MODULOS } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -28,18 +28,24 @@ async function montagemCom(papel: string) {
   // Nas suítes, a sessão e o recibo usam o mesmo segredo sintético.
   vi.stubEnv("SESSAO_SEGREDO", ambiente.fontes.chave);
   vi.stubEnv("RECIBO_CHAVE", ambiente.fontes.chave);
-  const registros: { codigo: string; falha?: { tipo: string } }[] = [];
+  const registros: {
+    evento: string;
+    nome: string | null;
+    codigo: string;
+    falha?: { tipo: string };
+  }[] = [];
   vi.spyOn(console, "log").mockImplementation((linha) => registros.push(JSON.parse(linha)));
   vi.resetModules();
-  const { api } = await import("../servidor/montagem.ts");
+  const criarExecutor = vi.spyOn(await import("@app/servidor/trabalhos"), "criarExecutor");
+  const { montagem } = await import("../servidor/montagem.ts");
   const chamar = (caminho: string, init: RequestInit = {}) =>
-    api().tratar(
+    montagem().api.tratar(
       new Request(`${ORIGEM}${caminho}`, {
         ...init,
         headers: { ...a.cabecalhos, ...init.headers },
       }),
     );
-  return { chamar, registros };
+  return { chamar, registros, criarExecutor };
 }
 
 const LISTA = "/api/v1/consultas/listaDeTarefas";
@@ -49,6 +55,83 @@ describe("montagem do serviço", () => {
     const { chamar } = await montagemCom("app_service");
 
     expect((await chamar(LISTA)).status).toBe(200);
+  });
+
+  it("atende a consulta de conexões pela montagem do site", async () => {
+    const { chamar } = await montagemCom("app_service");
+
+    const resposta = await chamar("/api/v1/consultas/contasConectadas");
+
+    expect(resposta.status).toBe(200);
+    await expect(resposta.json()).resolves.toMatchObject({
+      data: { conexoes: [], conectando: [] },
+    });
+  });
+
+  it("registra as operações de todos os módulos na API do site e no executor", async () => {
+    const { chamar, registros, criarExecutor } = await montagemCom("app_service");
+
+    const leitura = await chamar("/api/v1/consultas/leituraAtual");
+    expect.soft(leitura.status).toBe(200);
+
+    for (const modulo of MODULOS) {
+      for (const nome of Object.keys(modulo.consultas)) {
+        await chamar(`/api/v1/consultas/${nome}`);
+        // Uma consulta registrada pode responder 404 se os dados pedidos não existirem.
+        expect
+          .soft(
+            registros.some((registro) => registro.evento === "consulta" && registro.nome === nome),
+            nome,
+          )
+          .toBe(true);
+      }
+      for (const nome of Object.keys(modulo.comandos)) {
+        await chamar("/api/v1/comandos", {
+          method: "POST",
+          headers: { origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({
+            contract: "sync/v1",
+            command: nome,
+            operation_id: ambiente.novoId(),
+            entity_id: ambiente.novoId(),
+            observed_version: null,
+            after: null,
+            changes: {},
+            created_at: "2026-12-26T12:00:00Z",
+          }),
+        });
+        expect
+          .soft(
+            registros.some((registro) => registro.evento === "comando" && registro.nome === nome),
+            nome,
+          )
+          .toBe(true);
+      }
+    }
+
+    const configurados = criarExecutor.mock.calls[0]?.[0].modulos ?? [];
+    const operacoes = (modulos: typeof configurados) =>
+      modulos.map(({ id, consultas, comandos }) => ({
+        id,
+        consultas: Object.keys(consultas),
+        comandos: Object.keys(comandos),
+      }));
+    expect(operacoes(configurados)).toEqual(operacoes(MODULOS));
+  });
+
+  it("troca os módulos pelos ids e recusa um substituto fora do registro", () => {
+    const [conta, tarefas, biblioteca, arquivos] = MODULOS;
+    const contaConfigurada = { ...conta };
+    const arquivosConfigurados = { ...arquivos };
+    const resultado = comConfigurados(MODULOS, [arquivosConfigurados, contaConfigurada]);
+
+    expect(resultado[0]).toBe(contaConfigurada);
+    expect(resultado[1]).toBe(tarefas);
+    expect(resultado[2]).toBe(biblioteca);
+    expect(resultado[3]).toBe(arquivosConfigurados);
+    expect(() => comConfigurados(MODULOS, [{ ...conta, id: "desconhecido" }])).toThrow(
+      "Módulo configurado fora de MODULOS: desconhecido.",
+    );
   });
 
   it.each(["app_migrator", "postgres"])(

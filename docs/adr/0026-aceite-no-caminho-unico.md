@@ -17,3 +17,5 @@
 - **Ameaça:** usar o produto, ou um cliente antigo dele, sob um texto que a pessoa não viu.
 - **Motivo:** um lugar só, que nenhuma rota nova de comando ou consulta contorna, e sem consulta a mais.
 - **Limite:** rota fora de `/api/v1/comandos`, `/api/v1/consultas` e `/api/v1/arquivos` (sincronização, retorno de conexão) precisa aplicar a mesma regra quando nascer. Aceitar exige a sessão do navegador: um cliente autorizado não aceita pela pessoa. O motor do cliente ainda não conhece o código: guarda a fila e tenta de novo, em vez de pausar.
+
+**Texto por salvar.** Uma leitura com aceite pendente aguarda o fim do rascunho antes de abrir o aceite; ao salvar, a recusa oferece o aceite em outra aba e o reenvio conserva o identificador da operação.

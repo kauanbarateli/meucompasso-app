@@ -1,5 +1,6 @@
 /** Recarregar entre salvar e confirmar, na janela Nova tarefa. Roda nas duas cascas. */
 import type { Page } from "@playwright/test";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { type Casca, criarConta, entrar, expect, test } from "./casca.ts";
 import { atrasarEnvio, COMANDOS, envios, guardado } from "./envios.ts";
 
@@ -297,7 +298,7 @@ test.describe("só no Next: conta, aba duplicada e envio atrasado", () => {
         sessionStorage.setItem("tarefas.envio", valor);
       }
     }, copiado ?? "");
-    await copia.goto("/");
+    await copia.goto(ENDERECOS.painel);
     await expect.poll(() => guardado(copia)).toBeNull();
     await escrever(copia, "Da aba duplicada");
     await salvar(copia);

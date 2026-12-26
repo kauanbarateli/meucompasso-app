@@ -1,9 +1,22 @@
-import { contaNoServidor } from "@app/conta/servidor";
+import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { tarefasNoServidor } from "../servidor.ts";
 
-export const abrirTarefas = () =>
-  abrirAmbiente({ modulos: [contaNoServidor, tarefasNoServidor], conta: contaNoServidor });
+export async function abrirTarefas(): Promise<Ambiente> {
+  const ambiente = await abrirAmbiente({
+    modulos: [contaNoServidor, tarefasNoServidor],
+    conta: contaNoServidor,
+  });
+  return {
+    ...ambiente,
+    async pessoa(dados) {
+      const pessoa = await ambiente.pessoa(dados);
+      // A API isolada usa textos sintéticos. Os testes da casca gravam as versões do produto.
+      await aceitar(ambiente.banco, pessoa.titular, { privacidade: 1, termos: 1 });
+      return pessoa;
+    },
+  };
+}
 
 /** Quem cria manda todos os campos, como a tela. Os que vierem substituem. */
 export function criacao(campos: Record<string, unknown> = {}) {

@@ -15,7 +15,6 @@ import { z } from "zod";
 import type { Banco } from "./banco.ts";
 import { inventarioDasOperacoes } from "./inventario.ts";
 import { canonico } from "./lib/canonico.ts";
-import type { ComandoComImpedimento } from "./lib/impedimento.ts";
 import { criarExecucao } from "./lib/operacoes-execucao.ts";
 import { ausenciaProva, horaParaDizer, LIMITES_DE_OPERACAO } from "./lib/operacoes-regras.ts";
 import {
@@ -40,6 +39,7 @@ import {
   agendar,
   type Canal,
   type Comando,
+  type ComandoComImpedimento,
   type Consulta,
   type Contexto,
   definirServidor,

@@ -3,6 +3,10 @@
   min-height: 332px;
 }
 
+.tarefas-de-hoje .item-lista-origem:empty {
+  display: none;
+}
+
 .tarefas-vazio {
   display: grid;
   justify-items: start;

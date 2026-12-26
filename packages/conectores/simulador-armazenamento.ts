@@ -5,16 +5,21 @@ import { type AcessoS3, LIMITES_DE_ARQUIVOS } from "./armazenamento.ts";
 
 export function criarSimuladorS3({
   acesso,
+  acessoRemocao,
   agora,
   respeitarCondicao = true,
 }: {
   acesso: AcessoS3;
+  acessoRemocao?: AcessoS3;
   agora: () => Date;
   respeitarCondicao?: boolean;
 }) {
   const objetos = new Map<string, ArrayBuffer>();
+  let falhaNaRemocao: "antes" | "depois" | undefined;
 
   async function atender(pedido: Request): Promise<Response> {
+    const credencialDaOperacao = pedido.method === "DELETE" ? acessoRemocao : acesso;
+    if (!credencialDaOperacao) return new Response(null, { status: 403 });
     const url = new URL(pedido.url);
     const parametros = url.searchParams;
     const nomes = [...parametros.keys()];
@@ -32,7 +37,7 @@ export function criarSimuladorS3({
       expira < 1 ||
       expira > LIMITES_DE_ARQUIVOS.envioSegundos ||
       partes.length !== 5 ||
-      partes[0] !== acesso.accessKeyId ||
+      partes[0] !== credencialDaOperacao.accessKeyId ||
       partes[1] !== data.slice(0, 8) ||
       !/^[a-z0-9-]{1,64}$/.test(partes[2] ?? "") ||
       parametros.get("X-Amz-Algorithm") !== "AWS4-HMAC-SHA256" ||
@@ -64,7 +69,7 @@ export function criarSimuladorS3({
       url: url.toString(),
       method: pedido.method,
       headers: cabecalhos,
-      ...acesso,
+      ...credencialDaOperacao,
       service: "s3",
       region: partes[2] ?? "",
       datetime: data,
@@ -123,6 +128,14 @@ export function criarSimuladorS3({
       objetos.set(url.pathname, bytes.buffer);
       return new Response(null, { status: 200 });
     }
+    if (pedido.method === "DELETE") {
+      if (assinados !== "host") return new Response(null, { status: 403 });
+      const falha = falhaNaRemocao;
+      falhaNaRemocao = undefined;
+      if (falha === "antes") return new Response(null, { status: 503 });
+      objetos.delete(url.pathname);
+      return new Response(null, { status: falha === "depois" ? 503 : 204 });
+    }
     if (pedido.method === "GET") {
       const bytes = objetos.get(url.pathname);
       if (!bytes) return new Response(null, { status: 404 });
@@ -138,5 +151,10 @@ export function criarSimuladorS3({
     }
     return new Response(null, { status: 403 });
   }
-  return { atender };
+  return {
+    atender,
+    falharProximaRemocao(etapa: "antes" | "depois") {
+      falhaNaRemocao = etapa;
+    },
+  };
 }

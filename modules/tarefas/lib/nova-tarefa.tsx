@@ -1,7 +1,7 @@
 /** A janela "Nova tarefa" e a confirmação "Tarefa salva", no mesmo diálogo. */
 import { type DiaCivil, diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -40,6 +40,7 @@ function rotuloDoDia(dia: DiaCivil | null, hoje: DiaCivil) {
 export function NovaTarefa({
   fuso,
   recuperada = null,
+  acionador,
   retorno,
   aoSalvar,
   aoMudar,
@@ -48,7 +49,8 @@ export function NovaTarefa({
   fuso: Fuso;
   /** A tarefa de um envio de antes de recarregar: a janela abre confirmando. */
   recuperada?: Tarefa | null;
-  /** Um botão que não sai da tela: recebe o foco depois de salvar. */
+  acionador: HTMLButtonElement | null;
+  /** Um botão que não sai da tela: recebe o foco se o acionador não estiver disponível. */
   retorno: RefObject<HTMLButtonElement | null>;
   /** Entra no bloco já, antes da releitura: quem abriu a janela pode deixar de existir. */
   aoSalvar: (tarefa: Tarefa) => void;
@@ -61,15 +63,16 @@ export function NovaTarefa({
   const campo = useRef<HTMLInputElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
   const emAndamento = useRef(false);
-  const retirarDoHistorico = useRef<() => void>(() => {});
   const nome = useId();
 
   const [titulo, setTitulo] = useState("");
   const [escolha, setEscolha] = useState<EscolhaDePrazo>("hoje");
   const [erroDoTitulo, setErroDoTitulo] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
+  const [aceitePendente, setAceitePendente] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [salva, setSalva] = useState<Tarefa | null>(recuperada);
+  useProtegerRascunho(titulo.length > 0 && !salva);
   const { salvar, aviso } = useSalvamento(setSalva, () => campo.current?.value ?? "");
 
   // Serve para escrever a data na tela. A que vai gravada é resolvida no envio.
@@ -80,43 +83,18 @@ export function NovaTarefa({
     if (!janela.current?.open) janela.current?.showModal();
   }, []);
   useEffect(() => {
-    const marca = crypto.randomUUID();
-    const estado = { ...history.state, janelaTarefa: marca };
-    history.pushState(estado, "", location.href);
-    let fechamentoPedido = false;
-    const aoVoltar = () => {
-      if (history.state?.janelaTarefa === marca) return;
-      if (emAndamento.current && !fechamentoPedido) {
-        history.pushState(estado, "", location.href);
-        return;
-      }
-      janela.current?.close();
-    };
-    retirarDoHistorico.current = () => {
-      if (history.state?.janelaTarefa !== marca) {
-        janela.current?.close();
-      } else if (!fechamentoPedido) {
-        fechamentoPedido = true;
-        history.back();
-      }
-    };
-    window.addEventListener("popstate", aoVoltar);
-    return () => {
-      window.removeEventListener("popstate", aoVoltar);
-      retirarDoHistorico.current = () => {};
-      // Uma desmontagem externa não deve deixar uma volta assíncrona para a próxima tela.
-      if (history.state?.janelaTarefa === marca) {
-        const estadoSemJanela = { ...history.state };
-        delete estadoSemJanela.janelaTarefa;
-        history.replaceState(estadoSemJanela, "", location.href);
-      }
-    };
-  }, []);
-  useEffect(() => {
     if (salva) voltar.current?.focus();
   }, [salva]);
 
-  const fechar = () => retirarDoHistorico.current();
+  const { fechar, finalizar } = useHistoricoDoDialogo({
+    dialogoRef: janela,
+    segurar: () => emAndamento.current,
+    aoFechar: () => {
+      terminarEnvio();
+      aoMudar();
+      aoFechar();
+    },
+  });
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -131,6 +109,7 @@ export function NovaTarefa({
     emAndamento.current = true;
     setEnviando(true);
     setFalha(null);
+    setAceitePendente(false);
     try {
       const tarefa = await salvar({ title: titulo, description: "", escolha }, fuso);
       if (!tarefa) return;
@@ -138,6 +117,7 @@ export function NovaTarefa({
       setSalva(tarefa);
       aoMudar();
     } catch (erro) {
+      setAceitePendente(erro instanceof FalhaDeDados && erro.codigo === "aceite_pendente");
       setFalha(
         erro instanceof FalhaDeDados || erro instanceof SalvamentoRecusado
           ? erro.message
@@ -167,21 +147,15 @@ export function NovaTarefa({
     <Dialogo
       ref={janela}
       aria-labelledby={nome}
+      // Depois de salvar, a atualização da lista pode retirar o botão do estado vazio.
+      acionador={salva ? null : acionador}
       focoAlternativoRef={retorno}
       // Enquanto envia, Esc não fecha: a resposta precisa de onde aparecer.
       onCancel={(evento) => {
         evento.preventDefault();
         if (!emAndamento.current) fechar();
       }}
-      onClose={() => {
-        // Com a tarefa salva, o bloco se redesenha e o botão que abriu a janela pode sumir.
-        if (salva) retorno.current?.focus();
-        // Fechar é desistir do envio: não sobra nada no navegador.
-        terminarEnvio();
-        // Sem recibo, a tarefa pode ter sido criada: a tela confere ao fechar.
-        aoMudar();
-        aoFechar();
-      }}
+      onClose={finalizar}
     >
       {salva ? (
         <>
@@ -245,6 +219,14 @@ export function NovaTarefa({
             {falha && (
               <span role="alert" className="erro">
                 {falha}
+                {aceitePendente && (
+                  <>
+                    {" "}
+                    <a href="/aceite" target="_blank" rel="noopener noreferrer">
+                      Ler e aceitar os textos
+                    </a>
+                  </>
+                )}
               </span>
             )}
           </DialogoCorpo>

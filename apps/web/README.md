@@ -14,7 +14,7 @@ O aplicativo do navegador, em Next.js. Ele monta telas e serviços; regra de pro
 | `app/aceite`, `app/api/aceite`, `app/api/sair` | o novo aceite e o cadastro que parou no meio: ver o que falta, aceitar e sair. Os formulários funcionam sem JavaScript; com ele, sair limpa a aba e avisa as outras (`telas/saida.tsx`) |
 | `app/api/conta` | `POST`: cria a conta e abre a sessão. Só com o cadastro aberto e a origem de `APP_ORIGEM` |
 | `proxy.ts` | renova o cookie da sessão antes de cada página |
-| `app/api/entrar` | `POST`: abre a sessão. Só aceita a origem de `APP_ORIGEM` |
+| `app/api/entrar` | `POST`: abre a sessão e diz a conta (`data.conta`), que os pedidos com cookie levam em `x-app-account`. Só aceita a origem de `APP_ORIGEM` |
 | `app/api/v1/comandos` | `POST`: toda escrita |
 | `app/api/v1/consultas/[nome]` | `GET`: leituras |
 | `app/api/trabalhos` | `POST`: o agendador da hospedagem, com o segredo |

@@ -2,9 +2,10 @@
 import { randomUUID } from "node:crypto";
 import { cadastro } from "@app/conta/contrato";
 import { cadastrar } from "@app/conta/servidor";
+import { recusarPorVersao } from "@app/servidor/api";
 import { TEXTOS, textosAtuais } from "../legal/textos.ts";
 import { responder } from "./entrada.ts";
-import { montagem } from "./montagem.ts";
+import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 import { responsavelPelosDados } from "./responsavel.ts";
 
 /** Nomes que só existem na própria máquina. */
@@ -70,6 +71,8 @@ const recusar = (status: number, code: string, message: string, field?: string) 
   responder(status, { error: { code, message, ...(field && { field }) } });
 
 export async function criarContaPelaRota(pedido: Request): Promise<Response> {
+  const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
+  if (antigo) return antigo;
   if (!cadastroAberto()) return recusar(404, "nao_encontrado", "Registro não encontrado.");
   const { identidade, banco, relogio, origem } = montagem();
   // Sem isto, outro site poderia pôr o navegador da pessoa numa conta que ele criou.
