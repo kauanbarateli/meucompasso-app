@@ -72,6 +72,8 @@ export const contaNoServidor = {
             .orderBy("accepted_at")
             .orderBy("document")
             .execute(),
+          // Os aparelhos ficam no esquema de identidade: a função só mostra os desta pessoa.
+          aparelhos: (await sql`SELECT * FROM current_devices()`.execute(banco)).rows,
         };
       },
       /**

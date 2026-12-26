@@ -9,7 +9,11 @@ import { type RelogioControlado, relogioControlado } from "@app/base/relogio";
 import { type Fuso, fuso, type Instante, instante } from "@app/base/tempo";
 import { type Api, criarApi, type Diagnostico } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
-import { criarIdentidade, type Identidade } from "@app/servidor/identidade";
+import {
+  type CapacidadeDoAplicativo,
+  criarIdentidade,
+  type Identidade,
+} from "@app/servidor/identidade";
 import type { LeitorDeConta, ModuloNoServidor, Transacao } from "@app/servidor/modulo";
 import pg from "pg";
 import { inject } from "vitest";
@@ -94,6 +98,7 @@ export interface Ambiente {
 export async function abrirAmbiente(opcoes: {
   modulos: readonly ModuloNoServidor[];
   conta: ContaNoAmbiente;
+  capacidadesDosAplicativos?: readonly CapacidadeDoAplicativo[];
 }): Promise<Ambiente> {
   const modelo = inject("banco");
   const base = `teste_${randomBytes(6).toString("hex")}`;
@@ -114,7 +119,12 @@ export async function abrirAmbiente(opcoes: {
   });
   const banco = criarBanco({ ...configuracao("app_service"), max: 10 });
   const segredo = randomBytes(32).toString("hex");
-  const identidade = criarIdentidade({ conexoes: banco.conexoes, segredo, origem: ORIGEM });
+  const identidade = criarIdentidade({
+    conexoes: banco.conexoes,
+    segredo,
+    origem: ORIGEM,
+    capacidadesDosAplicativos: opcoes.capacidadesDosAplicativos,
+  });
   const diagnosticos: Diagnostico[] = [];
   const fontes = {
     banco,

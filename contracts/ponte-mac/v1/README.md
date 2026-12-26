@@ -8,6 +8,7 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `resposta.schema.json` | o que volta na promessa do mesmo `postMessage` |
 | `respostas-recusadas.json` | respostas que a tela não aceita, como a de uma versão que ela não conhece; as de `tipo` `conta` são as que o app também não manda |
 | `casos.json` | pedidos aceitos e recusados, que Swift e TypeScript decidem igual |
+| `respostas-do-servico.json` | o que o serviço manda e o que o app deixa chegar à página, caso a caso |
 
 ## Lista fechada
 
@@ -16,6 +17,10 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `consultar` | `name`: nome da consulta, só letras, até 64; `params`: opcional, só o que a lista abaixo tem | `data` ou `error` |
 | `enviar` | `operation`: o envelope de `sync/v1`, com todos os campos | `receipt` ou `error` |
 | `conta` | nenhum: a página não diz conta nenhuma | `account` ou `error` |
+| `acesso` | nenhum | `access` |
+| `entrar` | nenhum: a página não escolhe conta nem endereço | `access` |
+| `cancelarEntrada` | nenhum | `access` |
+| `abrirAceite` | nenhum: o endereço é o do app | `access` |
 
 Não há outra mensagem, e o app não manda nada sem pedido. Link externo não é mensagem: a política de navegação o entrega ao navegador do sistema.
 
@@ -35,6 +40,15 @@ Consulta fora da tabela não leva `params`. Parâmetro desconhecido, `params` va
 - A tela pergunta antes de montar o Painel e fica presa à conta respondida. Se a sessão passar a ser de outra, o pedido dessa tela recebe `sem_sessao` e nada é lido nem gravado na conta nova.
 - Sem sessão, o app entra antes de responder. Sem serviço alcançado, a resposta é a falha, e a tela não envia nada enquanto não souber a conta.
 
+## A entrada
+
+`access.status` diz onde o acesso deste Mac está: `indisponivel` (não há serviço publicado), `automatico` (a conta de ensaio, que entra sozinha), `entrada`, `entrando` (esperando o navegador voltar), `conectado`, `pausado` (o acesso venceu ou foi encerrado; nada é apagado) ou `trancado` (o macOS não entregou o que está guardado no Chaveiro sem perguntar). `access.notice`, quando há, diz por que a última tentativa não deu: `recusada`, `vencida`, `sem_internet` ou `falhou`.
+
+- `entrar` abre o navegador do sistema e responde `entrando` na hora. A página pergunta `acesso` até a resposta mudar.
+- Com `trancado`, `entrar` primeiro lê o Chaveiro deixando o macOS perguntar: é o único pedido que pode abrir o diálogo dele. Se abrir, responde a situação guardada, sem navegador; se não, segue para o navegador.
+- A resposta não traz conta, código, token nem endereço. Nenhuma resposta da ponte traz token (ver "O que passa do serviço").
+- `aceite_pendente` não é uma situação de acesso: chega como `error`, e a página pede `abrirAceite`.
+
 ## Regras
 
 - **Origem.** Só o quadro principal de `pacote://app` é ouvido. Qualquer outro recebe `origem_recusada`.
@@ -49,7 +63,16 @@ A promessa é rejeitada com uma destas classes, sem o conteúdo da mensagem: `me
 
 ## Falhas (`error`)
 
-`code` é `sem_internet` (o app não alcançou o serviço), `sem_resposta`, `grande_demais` ou o código estável do serviço, como `app_desatualizado`. Código desconhecido vale como `sem_resposta`.
+`code` é `sem_internet` (o app não alcançou o serviço), `sem_resposta`, `grande_demais` ou um código conhecido do serviço, como `app_desatualizado`. Código desconhecido vira `sem_resposta`. `message` é sempre uma frase do app.
+
+## O que passa do serviço
+
+Nada do serviço chega à página sem passar pelo formato dela. A lista é fechada, e vive em `RespostaDoContrato.swift`.
+
+- **Erro.** Só o código, se for um de: `invalido`, `sem_sessao`, `sem_permissao`, `aceite_pendente`, `nao_encontrado`, `conflito_de_recibo`, `operacao_anterior_desconhecida`, `app_desatualizado`, `indisponivel`. A frase é a do app. O texto do serviço não é lido.
+- **Consulta.** Só `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas` e `minhaConta` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
+- **Recibo.** Os campos de `sync/v1`, com os mesmos cuidados. `message` é a frase do app para o `code` do recibo, ou nula. Em `conflicts`, `current` é texto, número, sim ou não, ou nulo.
+- **Segunda camada.** A resposta que repetir um segredo do próprio pedido (o token de acesso, o de renovação ou a instalação) é descartada, ainda que o segredo tenha deixado de valer antes de ela chegar.
 
 ## Hora do serviço (`server_time`)
 

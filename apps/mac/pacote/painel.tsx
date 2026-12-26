@@ -3,13 +3,13 @@ import { useCliente } from "@app/cliente/interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
 import {
   type BlocoDoPainel,
-  BlocoRegistrado,
   CabecalhoDoPainel,
   Painel,
   type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
-import { blocoDeTarefasDeHoje, ContadorDeTarefas } from "@app/tarefas/interface";
+import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/tarefas/interface";
+import { Bloco, Botao } from "@app/ui";
 import { createElement } from "react";
 
 export const BLOCOS: readonly BlocoDoPainel[] = [blocoDeTarefasDeHoje];
@@ -29,16 +29,38 @@ const TelaPainel = () => {
   );
 };
 
-const TelaTarefas = () =>
-  createElement(
-    "div",
-    { className: "painel" },
-    createElement("h1", { tabIndex: -1 }, "Tarefas"),
-    createElement(BlocoRegistrado, { registro: blocoDeTarefasDeHoje }),
-  );
+const TelaTarefas = () => createElement(ListaDeTarefas);
+
+const ConexoesNoMac = () => (
+  <Bloco titulo="Contas e conexões" icone="plug">
+    <p id="conexoes-no-navegador">Para conectar um serviço, abra Ajustes no navegador.</p>
+    <Botao variante="contorno" disabled aria-describedby="conexoes-no-navegador">
+      Conectar serviço pelo navegador
+    </Botao>
+  </Bloco>
+);
 
 export const SECOES: readonly SecaoDeAjustes[] = [
-  { id: "perfil", titulo: "Meu perfil", Secao: MeuPerfil },
+  {
+    id: "perfil",
+    modulo: "conta",
+    titulo: "Meu perfil",
+    icone: "perfil",
+    endereco: "/ajustes/perfil",
+    lugar: { coluna: "estreita", ordem: 1 },
+    precisaDeInternet: false,
+    Secao: MeuPerfil,
+  },
+  {
+    id: "conexoes",
+    modulo: "conexoes",
+    titulo: "Contas e conexões",
+    icone: "plug",
+    endereco: "/ajustes/conexoes",
+    lugar: { coluna: "larga", ordem: 1 },
+    precisaDeInternet: false,
+    Secao: ConexoesNoMac,
+  },
 ];
 
 export const TELAS: readonly TelaRegistrada[] = [

@@ -33,8 +33,10 @@ import {
   List,
   LoaderCircle,
   LockKeyhole,
+  Mail,
   Minus,
   Pause,
+  Plug,
   Plus,
   Search,
   Settings2,
@@ -76,6 +78,7 @@ const icones = {
   aviso: AlertTriangle,
   broto: Sprout,
   busca: Search,
+  "calendar-days": CalendarDays,
   biblioteca: BookOpen,
   calendario: CalendarDays,
   "calendario-marcado": CalendarCheck,
@@ -89,6 +92,7 @@ const icones = {
   fechar: X,
   informacao: CircleHelp,
   lista: ClipboardList,
+  mail: Mail,
   "lista-simples": List,
   livro: BookOpen,
   mais: Plus,
@@ -102,6 +106,7 @@ const icones = {
   "relogio-leitura": Clock3,
   "ritmo-leitura": ChartColumn,
   permissao: LockKeyhole,
+  plug: Plug,
   "seta-diagonal": ArrowUpRight,
   sincronizando: LoaderCircle,
   tarefas: SquareCheckBig,
@@ -423,13 +428,16 @@ export function Dialogo({
       onClose={(evento) => {
         if (evento.target !== evento.currentTarget) return;
         acabouDeAbrir.current = true;
-        let voltou = false;
-        const alvo = acionador === undefined ? origem.current : acionador;
-        if (podeFocar(alvo)) {
-          alvo.focus();
-          voltou = document.activeElement === alvo;
+        // O close pode chegar depois que outra janela já recebeu foco.
+        if (!document.querySelector("dialog[open]")) {
+          let voltou = false;
+          const alvo = acionador === undefined ? origem.current : acionador;
+          if (podeFocar(alvo)) {
+            alvo.focus();
+            voltou = document.activeElement === alvo;
+          }
+          if (!voltou && podeFocar(focoAlternativoRef?.current)) focoAlternativoRef.current.focus();
         }
-        if (!voltou && podeFocar(focoAlternativoRef?.current)) focoAlternativoRef.current.focus();
         onClose?.(evento);
       }}
       {...props}

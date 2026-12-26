@@ -121,3 +121,36 @@ for (const tema of ["light", "dark"] as const) {
     });
   });
 }
+
+test("um close atrasado deixa o foco na janela que abriu depois", async ({ page, app }) => {
+  await app.abrir();
+  const abrir = page.getByRole("button", { name: "Adicionar tarefa" }).first();
+  await abrir.click();
+  await expect(janela(page)).toBeVisible();
+
+  await janela(page).evaluate((anterior) => {
+    const abrirAntesDoClose = (evento: Event) => {
+      if (evento.target !== anterior) return;
+      document.removeEventListener("close", abrirAntesDoClose, true);
+      const proxima = document.createElement("dialog");
+      proxima.setAttribute("aria-label", "Janela seguinte");
+      const campo = document.createElement("input");
+      campo.setAttribute("aria-label", "Campo seguinte");
+      proxima.append(campo);
+      document.body.append(proxima);
+      // O navegador já fechou a anterior. A próxima abre antes de o React receber aquele close.
+      proxima.show();
+      campo.focus();
+    };
+    document.addEventListener("close", abrirAntesDoClose, true);
+  });
+  await janela(page).getByRole("button", { name: "Cancelar" }).click();
+  await expect(janela(page)).toHaveCount(0);
+  const proxima = page.getByRole("dialog", { name: "Janela seguinte" });
+  await expect(proxima.getByRole("textbox", { name: "Campo seguinte" })).toBeFocused();
+
+  await proxima.evaluate((elemento) => elemento.remove());
+  await abrir.click();
+  await janela(page).getByRole("button", { name: "Cancelar" }).click();
+  await expect(abrir).toBeFocused();
+});

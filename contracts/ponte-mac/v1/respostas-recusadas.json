@@ -71,5 +71,70 @@
       "ok": true,
       "data": { "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14" }
     }
+  },
+  {
+    "caso": "acesso com token ao lado",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {
+        "status": "conectado"
+      },
+      "token": "token_sintetico"
+    }
+  },
+  {
+    "caso": "acesso com token dentro",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {
+        "status": "conectado",
+        "token": "token_sintetico"
+      }
+    }
+  },
+  {
+    "caso": "acesso com situação desconhecida",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {
+        "status": "administrador"
+      }
+    }
+  },
+  {
+    "caso": "acesso com aviso desconhecido",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {
+        "status": "entrada",
+        "notice": "token_sintetico"
+      }
+    }
+  },
+  {
+    "caso": "acesso sem situação",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": {}
+    }
+  },
+  {
+    "caso": "acesso que é texto",
+    "tipo": "acesso",
+    "resposta": {
+      "contract": "ponte-mac/v1",
+      "ok": true,
+      "access": "conectado"
+    }
   }
 ]

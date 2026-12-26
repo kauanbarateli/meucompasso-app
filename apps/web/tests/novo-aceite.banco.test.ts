@@ -42,6 +42,7 @@ const apiQueExige = (aceitesExigidos: Record<string, number>, canal?: Canal, tit
           titular: titular as Pessoa["titular"],
           canal,
           cliente: "cliente-de-teste",
+          doAplicativo: false,
           capacidades: new Set(["tarefas.ler", "tarefas.escrever"]),
         }),
       },

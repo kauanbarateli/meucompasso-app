@@ -102,6 +102,7 @@ it("cliente autorizado sem a capacidade da conta não lê", async () => {
         titular: a.titular,
         canal: "agente",
         cliente: "cliente-sintetico",
+        doAplicativo: false,
         capacidades: new Set(["tarefas.ler", "tarefas.escrever"]),
       }),
     },

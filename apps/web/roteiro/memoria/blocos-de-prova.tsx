@@ -195,9 +195,36 @@ function SecaoDefeituosa() {
     </section>
   );
 }
+function DadosDeProva() {
+  return (
+    <section className="bloco">
+      <h2>Dados de prova</h2>
+    </section>
+  );
+}
+
 export const SECOES_DE_PROVA: readonly SecaoDeAjustes[] = [
-  ...SECOES,
-  { id: "defeituosa", titulo: "Seção defeituosa", Secao: SecaoDefeituosa },
+  {
+    id: "dados-de-prova",
+    modulo: "prova",
+    titulo: "Dados de prova",
+    icone: "lista",
+    endereco: "/ajustes/dados-de-prova",
+    lugar: { coluna: "larga", ordem: 2 },
+    precisaDeInternet: false,
+    Secao: DadosDeProva,
+  },
+  ...SECOES.filter(({ id }) => id !== "conexoes"),
+  {
+    id: "defeituosa",
+    modulo: "prova",
+    titulo: "Seção defeituosa",
+    icone: "erro",
+    endereco: "/ajustes/defeituosa",
+    lugar: { coluna: "larga", ordem: 1 },
+    precisaDeInternet: true,
+    Secao: SecaoDefeituosa,
+  },
 ];
 
 function useLeituraDeDisposicao() {

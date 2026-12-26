@@ -1409,5 +1409,91 @@
         "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12&conta=1"
       }
     }
+  },
+  {
+    "caso": "pergunta pelo acesso",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "acesso"
+    }
+  },
+  {
+    "caso": "pede para entrar",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "entrar"
+    }
+  },
+  {
+    "caso": "cancela a entrada",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "cancelarEntrada"
+    }
+  },
+  {
+    "caso": "pede o aceite",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirAceite"
+    }
+  },
+  {
+    "caso": "a página diz a conta ao pedir a entrada",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "entrar",
+      "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+    }
+  },
+  {
+    "caso": "a página escolhe o endereço da entrada",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "entrar",
+      "url": "https://exemplo.invalid/entrar"
+    }
+  },
+  {
+    "caso": "a página escolhe o endereço do aceite",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirAceite",
+      "url": "https://exemplo.invalid/aceite"
+    }
+  },
+  {
+    "caso": "a página manda um token",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "acesso",
+      "token": "token_sintetico"
+    }
+  },
+  {
+    "caso": "a página manda uma senha",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "entrar",
+      "password": "sintetica"
+    }
+  },
+  {
+    "caso": "cancelar com nome de consulta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "cancelarEntrada",
+      "name": "tarefasDeHoje"
+    }
   }
 ]

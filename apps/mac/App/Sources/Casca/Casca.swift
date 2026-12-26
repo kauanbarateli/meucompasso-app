@@ -3,12 +3,21 @@ import ShellKit
 import WebKit
 
 /// A janela web do app: serve o pacote pelo esquema próprio, ouve a ponte e decide para onde
-/// cada navegação vai. Quem monta entrega de onde vêm os dados e como abrir o que é de fora.
+/// cada navegação vai. Quem monta entrega de onde vêm os dados, a entrada e como abrir o que é
+/// de fora.
 @MainActor
 public final class Casca: NSObject {
-    public let webView: WKWebView
+    /// Troca quando a conta muda: quem precisa da janela web a pede aqui a cada vez.
+    public private(set) var webView: WKWebView
+    private let pacote: Pacote
+    private let dados: WKWebsiteDataStore
+    /// A conta da última página que a perguntou.
+    private var conta: String?
     private let servico: any Servico
-    private let abrirExterno: (URL) -> Void
+    private let entrada: any PortaDeEntrada
+    /// A tela de aceite do serviço. Nulo sem serviço.
+    private let aceite: URL?
+    private let abrirExterno: @MainActor (URL) -> Void
     /// Só a classe e a contagem: o conteúdo nunca vai para o registro.
     private var recusas = 0
     /// Quantos documentos já foram carregados na janela.
@@ -16,20 +25,49 @@ public final class Casca: NSObject {
     private let registro = Logger(subsystem: Identidade.identificador, category: "ponte")
 
     public init(
-        pacote: Pacote, servico: any Servico, dados: WKWebsiteDataStore = .default(),
-        abrirExterno: @escaping (URL) -> Void
+        pacote: Pacote, servico: any Servico, entrada: any PortaDeEntrada, aceite: URL? = nil,
+        dados: WKWebsiteDataStore = .default(),
+        abrirExterno: @escaping @MainActor (URL) -> Void
     ) {
+        (self.pacote, self.dados) = (pacote, dados)
+        webView = Self.janelaWeb(pacote, dados)
+        self.servico = servico
+        self.entrada = entrada
+        self.aceite = aceite
+        self.abrirExterno = abrirExterno
+        super.init()
+        ligar()
+    }
+
+    private static func janelaWeb(_ pacote: Pacote, _ dados: WKWebsiteDataStore) -> WKWebView {
         let configuracao = WKWebViewConfiguration()
         configuracao.websiteDataStore = dados
         configuracao.setURLSchemeHandler(ServidorDoPacote(pacote: pacote), forURLScheme: Identidade.esquemaDoPacote)
         configuracao.preferences.javaScriptCanOpenWindowsAutomatically = false
-        webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820), configuration: configuracao)
-        self.servico = servico
-        self.abrirExterno = abrirExterno
-        super.init()
-        configuracao.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ponte")
+        return WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820), configuration: configuracao)
+    }
+
+    private func ligar() {
+        webView.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ponte")
         webView.navigationDelegate = self
         webView.uiDelegate = self
+    }
+
+    /// A conta mudou: a página e o histórico dela saem junto com a janela web que os guardava.
+    /// Esconder não bastaria, porque o que sobrasse poderia ser gravado na conta nova.
+    private func descartarAPagina() {
+        let antiga = webView
+        antiga.configuration.userContentController.removeAllScriptMessageHandlers()
+        (antiga.navigationDelegate, antiga.uiDelegate) = (nil, nil)
+        webView = Self.janelaWeb(pacote, dados)
+        ligar()
+        webView.pageZoom = antiga.pageZoom
+        webView.frame = antiga.frame
+        if let janela = antiga.window, janela.contentView === antiga {
+            janela.contentView = webView
+            janela.makeFirstResponder(webView)
+        }
+        abrir()
     }
 
     public func abrir(_ caminho: String = "") {
@@ -57,15 +95,52 @@ extension Casca: WKScriptMessageHandlerWithReply {
                 esquema: origem.protocol, host: origem.host, porta: origem.port,
                 quadroPrincipal: mensagem.frameInfo.isMainFrame)
         else { return recusar(.origemRecusada) }
-        switch Ponte.ler(mensagem.body) {
+        // Quem perguntou. Trocada a janela enquanto a resposta vinha, nada chega a ela.
+        let quemPediu = mensagem.webView
+        let resposta = await atender(mensagem.body, de: quemPediu)
+        return quemPediu === webView ? resposta : (nil, "janela_descartada")
+    }
+
+    private func atender(_ corpo: Any, de quemPediu: WKWebView?) async -> (Any?, String?) {
+        switch Ponte.ler(corpo) {
         case .failure(let recusa): return recusar(recusa)
         case .success(.consultar(let nome, let parametros)):
             return (responder(await servico.consultar(nome, parametros: parametros, tela: tela)), nil)
         case .success(.conta):
-            return (responder(await servico.conta(tela: tela)), nil)
+            let resposta = await servico.conta(tela: tela)
+            if case .conta(let atual) = resposta.resultado { seguir(atual, de: quemPediu) }
+            return (responder(resposta), nil)
         case .success(.enviar(let operacao)):
             return (responder(await servico.enviar(operacao, tela: tela)), nil)
+        case .success(.acesso):
+            return await responder(await entrada.situacao(), a: quemPediu)
+        case .success(.entrar):
+            return await responder(await entrada.entrar(), a: quemPediu)
+        case .success(.cancelarEntrada):
+            return await responder(await entrada.cancelar(), a: quemPediu)
+        case .success(.abrirAceite):
+            // O endereço é o do app: a página não diz para onde o navegador vai.
+            if let aceite { abrirExterno(aceite) }
+            return await responder(await entrada.situacao(), a: quemPediu)
         }
+    }
+
+    /// Toda resposta sobre a entrada passa por aqui. Entrando de novo sem recarregar, qualquer uma
+    /// delas pode ser a primeira a contar que o acesso agora é de outra conta.
+    private func responder(_ situacao: SituacaoDoAcesso, a quemPediu: WKWebView?) async -> (Any?, String?) {
+        if situacao.estado == .conectado, let atual = await entrada.conta() {
+            seguir(atual, de: quemPediu)
+        }
+        return (Ponte.resposta(situacao), nil)
+    }
+
+    /// Com outra conta, a janela antiga é invalidada antes de qualquer resposta sair.
+    private func seguir(_ atual: String, de quemPediu: WKWebView?) {
+        // A resposta atrasada de uma janela já trocada não diz mais de quem é a tela.
+        guard quemPediu === webView else { return }
+        let anterior = conta
+        conta = atual
+        if let anterior, anterior != atual { descartarAPagina() }
     }
 
     private func responder(_ resposta: RespostaDoServico) -> [String: Any] {
@@ -86,7 +161,12 @@ extension Casca: WKNavigationDelegate, WKUIDelegate {
         guard let url = acao.request.url else { return .cancel }
         // Sem quadro de destino é pedido de janela nova: decide `createWebViewWith`.
         guard let destino = acao.targetFrame else { return .allow }
-        let tipo: TipoDeNavegacao = acao.navigationType == .linkActivated ? .clique : .outra
+        let tipo: TipoDeNavegacao =
+            switch acao.navigationType {
+            case .linkActivated: .clique
+            case .backForward: .historico
+            default: .outra
+            }
         return decidir(url, tipo, quadroPrincipal: destino.isMainFrame) ? .allow : .cancel
     }
 

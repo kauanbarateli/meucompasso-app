@@ -57,6 +57,17 @@ describe("montagem do serviço", () => {
     expect((await chamar(LISTA)).status).toBe(200);
   });
 
+  it("atende a consulta de conexões pela montagem do site", async () => {
+    const { chamar } = await montagemCom("app_service");
+
+    const resposta = await chamar("/api/v1/consultas/contasConectadas");
+
+    expect(resposta.status).toBe(200);
+    await expect(resposta.json()).resolves.toMatchObject({
+      data: { conexoes: [], conectando: [] },
+    });
+  });
+
   it("registra as operações de todos os módulos na API do site e no executor", async () => {
     const { chamar, registros, criarExecutor } = await montagemCom("app_service");
 

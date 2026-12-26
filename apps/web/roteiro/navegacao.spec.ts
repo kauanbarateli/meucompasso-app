@@ -379,3 +379,37 @@ test("trocar de tela relê as tarefas compartilhadas", async ({ page, app, casca
     page.getByRole("button", { name: "Tarefa sintética externa", exact: true }),
   ).toBeVisible();
 });
+
+test("registra as seções de Ajustes em duas colunas e empilha na ordem de leitura", async ({
+  page,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "O registro usa seções sintéticas na casca em memória.");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ajustes?secoesDeProva=1");
+  await expect(page.getByRole("heading", { name: "Ajustes", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState(null, "", "/ajustes/dados-de-prova");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const perfil = page.getByRole("heading", { name: "Meu perfil", exact: true });
+  const falha = page.getByRole("heading", { name: "Seção defeituosa", exact: true });
+  const dados = page.getByRole("heading", { name: "Dados de prova", exact: true });
+  await expect(dados).toBeFocused();
+  const [estreita, larga, inferior] = await Promise.all([
+    page.locator(".conta-perfil").boundingBox(),
+    page.locator("#ajustes-defeituosa").boundingBox(),
+    page.locator("#ajustes-dados-de-prova").boundingBox(),
+  ]);
+  expect(estreita).toMatchObject({ x: 250, y: 113, width: 442 });
+  expect(larga).toMatchObject({ x: 710, y: 113, width: 696 });
+  expect(inferior?.y).toBeCloseTo((larga?.y ?? 0) + (larga?.height ?? 0) + 18, 0);
+
+  await page.setViewportSize({ width: 1099, height: 900 });
+  const primeira = await perfil.boundingBox();
+  const segunda = await falha.boundingBox();
+  const terceira = await dados.boundingBox();
+  expect(segunda?.y).toBeGreaterThan(primeira?.y ?? Infinity);
+  expect(terceira?.y).toBeGreaterThan(segunda?.y ?? Infinity);
+  await expect(dados).toBeFocused();
+});

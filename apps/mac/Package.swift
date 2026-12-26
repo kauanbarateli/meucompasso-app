@@ -1,17 +1,19 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// ShellKit são as regras puras; DadosLocais fala com o serviço; Casca é a janela e o WebKit;
-// Principal só liga as três. O alvo 13.3 é o candidato medido em PR-01.
+// ShellKit são as regras puras; Acesso cuida da entrada e do Chaveiro; DadosLocais fala com o
+// serviço; Casca é a janela e o WebKit; Principal só liga. O alvo 13.3 é o candidato medido em PR-01.
 let package = Package(
     name: "AppDeMac",
     platforms: [.macOS("13.3")],
     targets: [
         .target(name: "ShellKit", path: "Packages/ShellKit/Sources"),
+        .target(name: "Acesso", dependencies: ["ShellKit"], path: "Packages/Acesso/Sources"),
         .target(name: "DadosLocais", dependencies: ["ShellKit"], path: "Packages/DadosLocais/Sources"),
-        .target(name: "Casca", dependencies: ["ShellKit", "DadosLocais"], path: "App/Sources/Casca"),
+        .target(name: "Casca", dependencies: ["ShellKit", "Acesso", "DadosLocais"], path: "App/Sources/Casca"),
         .executableTarget(name: "Principal", dependencies: ["Casca"], path: "App/Sources/Principal"),
         .testTarget(name: "ShellKitTests", dependencies: ["ShellKit"], path: "Packages/ShellKit/Tests"),
+        .testTarget(name: "AcessoTests", dependencies: ["Acesso"], path: "Packages/Acesso/Tests"),
         .testTarget(
             name: "DadosLocaisTests", dependencies: ["DadosLocais"], path: "Packages/DadosLocais/Tests"),
         .testTarget(name: "CascaTests", dependencies: ["Casca"], path: "App/Tests/CascaTests"),
