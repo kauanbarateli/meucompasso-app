@@ -1,0 +1,466 @@
+/**
+ * A fila: executa o que as mudanças deixaram em `jobs` e apaga o que passou do prazo. Quem
+ * dispara é o aplicativo, depois de cada resposta, e o agendador da hospedagem.
+ */
+import { createHash } from "node:crypto";
+import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import { type Id, identificador } from "@app/base/identificadores";
+import type { Relogio } from "@app/base/relogio";
+import type { Instante } from "@app/base/tempo";
+import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
+import { sql } from "kysely";
+import type { Banco } from "./banco.ts";
+import { horaDaLimpeza, recusaDoAgendador } from "./lib/agendador.ts";
+import { executarComando } from "./lib/comando.ts";
+import type { TrabalhoComDesistencia } from "./lib/desistencia.ts";
+import { descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
+import { concluir, falhar, limitarDuracao, type Posse, tomar, travar } from "./lib/fila.ts";
+import { LIMITES } from "./lib/limites.ts";
+import {
+  apagarVencidos,
+  cortes,
+  DA_IDENTIDADE,
+  listarFalhas,
+  reabrirFalha,
+  titulares,
+} from "./lib/limpeza.ts";
+import type { RecebeAPosse } from "./lib/posse.ts";
+import { Recusa } from "./lib/recusa.ts";
+import {
+  type Acoes,
+  type Alvo,
+  type Contexto,
+  EsperarAntes,
+  type Excluidos,
+  type LeitorDeConta,
+  type Ler,
+  type ModuloNoServidor,
+  type Trabalho,
+  type Transacao,
+} from "./modulo.ts";
+
+export type { Falha } from "./lib/limpeza.ts";
+
+/**
+ * Depois disso, contado do início do passo, nenhum trabalho novo é tomado. A rota que atende
+ * o agendador vive 15 s além (`maxDuration`): os dois mudam juntos.
+ */
+export const TETO_DA_TOMADA_MS = LIMITES.reposicaoMs;
+
+export interface FontesDoExecutor {
+  banco: Banco;
+  conta: LeitorDeConta;
+  modulos: readonly ModuloNoServidor[];
+  relogio: Relogio;
+  ids: GeradorDeIds;
+  /** A mesma chave dos recibos da API. */
+  chave: string;
+  registrar: RegistrarDiagnostico;
+  armazenamento?: Pick<ArmazenamentoDeArquivos, "remover">;
+  /** Falso cancela o trabalho, sem efeito. */
+  moduloAtivo?: (contexto: Contexto, modulo: string) => Promise<boolean>;
+}
+
+export interface Executor {
+  /** Um passo: cuida de tudo o que venceu e couber nele. Só lança se a fila não responder. */
+  executar(): Promise<void>;
+  /** O passo de depois de uma resposta: nunca rejeita, para não atrapalhar quem o chamou. */
+  disparar(): Promise<void>;
+  /** A chamada do agendador: confere o segredo, executa e, uma vez por dia, limpa. */
+  atender(pedido: Request, segredo: string | undefined): Promise<Response>;
+  /** Apaga o que passou do prazo. Repetir não faz mal. */
+  limpar(): Promise<void>;
+}
+
+/** Falhas definitivas, para quem opera. Sem conteúdo e sem titular. */
+export const falhas = (banco: Banco) => banco.comoExecutor(listarFalhas);
+
+/** Devolve à fila com as tentativas zeradas. Falso: não há falha definitiva com esse número. */
+export const reprocessar = (banco: Banco, numero: string) =>
+  banco.comoExecutor((transacao) => reabrirFalha(transacao, numero));
+
+type Desfecho = "ok" | "cancelado" | "repetir" | "falha_definitiva" | "posse_perdida";
+
+class PossePerdida extends Error {}
+
+/** Antes de preparar, o trabalho já não era permitido: não há o que gravar. */
+const CANCELADO = Symbol();
+
+/** O mesmo trabalho produz sempre as mesmas operações: é o recibo dele. */
+function operacaoDoTrabalho(trabalho: Id, ordem: number): Id {
+  const bytes = createHash("sha256").update(`trabalho:${trabalho}:${ordem}`).digest();
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x80;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = bytes.toString("hex").slice(0, 32);
+  return identificador(hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-"));
+}
+
+export function criarExecutor(fontes: FontesDoExecutor): Executor {
+  const { banco, conta, relogio, registrar } = fontes;
+  const modulos = new Map(
+    fontes.modulos.filter((modulo) => modulo.trabalho).map((modulo) => [modulo.id, modulo]),
+  );
+
+  function anotar(
+    nome: string,
+    codigo: Desfecho,
+    tentativa: number,
+    inicio: number,
+    falha?: ReturnType<typeof descreverFalha>,
+  ) {
+    registrar({
+      evento: "trabalho",
+      nome,
+      canal: "trabalho",
+      codigo,
+      duracao_ms: Math.round(performance.now() - inicio),
+      contagem: tentativa,
+      request_id: fontes.ids.novo(),
+      ...(falha && { falha }),
+    });
+  }
+
+  function acoes(modulo: ModuloNoServidor, posse: Posse, contexto: Contexto): Acoes {
+    let ordem = 0;
+    return {
+      async comandar(nome, { entityId, observedVersion = null, changes = {} }) {
+        const comando = Object.hasOwn(modulo.comandos, nome) ? modulo.comandos[nome] : undefined;
+        if (!comando) throw new Recusa("invalido");
+        const envelope = {
+          contract: "sync/v1" as const,
+          command: nome,
+          operation_id: operacaoDoTrabalho(posse.id, ordem++),
+          entity_id: identificador(entityId),
+          observed_version: observedVersion,
+          after: null,
+          changes,
+          created_at: posse.criadoEm.toISOString(),
+        };
+        return executarComando(
+          { envelope, comando, contexto, canal: "trabalho", cliente: "trabalho" },
+          fontes,
+        );
+      },
+    };
+  }
+
+  const trabalhoDe = (posse: Posse) => modulos.get(posse.modulo)?.trabalho as Trabalho;
+  const alvoDe = (posse: Posse): Alvo => ({ tipo: posse.tipo, id: posse.entidade });
+
+  async function contextoDe(transacao: Transacao, titular: Id): Promise<Contexto | null> {
+    const dados = await conta.ler(transacao, titular);
+    return dados && { banco: transacao, titular, fuso: dados.fuso, agora: relogio.agora() };
+  }
+
+  /** O contexto, se a conta existe, o módulo está ligado e o trabalho ainda é permitido. */
+  async function liberado(transacao: Transacao, posse: Posse): Promise<Contexto | null> {
+    const contexto = await contextoDe(transacao, posse.titular);
+    const pode =
+      contexto !== null &&
+      (await (fontes.moduloAtivo?.(contexto, posse.modulo) ?? true)) &&
+      (await (trabalhoDe(posse).permitido?.(contexto, alvoDe(posse)) ?? true));
+    return pode ? contexto : null;
+  }
+
+  /** A parte demorada, sem transação aberta. O que ela lê pode mudar antes de gravar. */
+  async function preparar(posse: Posse): Promise<unknown> {
+    const trabalho = trabalhoDe(posse) as Omit<Trabalho, "preparar"> & RecebeAPosse<unknown>;
+    if (!trabalho.preparar) return undefined;
+    const ler: Ler = (consulta) =>
+      banco.lerComoPessoa(posse.titular, async (transacao) => {
+        const contexto = await contextoDe(transacao, posse.titular);
+        if (!contexto) throw new Recusa("nao_encontrado");
+        return consulta(contexto);
+      });
+    const antes = await banco.lerComoPessoa(posse.titular, (transacao) =>
+      liberado(transacao, posse),
+    );
+    const { titular, id, versao, venceEm } = posse;
+    const minha = { titular, id, versao, venceEm: venceEm.toISOString() as Instante };
+    return antes ? trabalho.preparar(alvoDe(posse), ler, minha) : CANCELADO;
+  }
+
+  /** Efeito e conclusão na mesma transação, curta: os dois valem, ou nenhum. */
+  async function efetivar(
+    transacao: Transacao,
+    posse: Posse,
+    preparado: unknown,
+    inicio: number,
+  ): Promise<Desfecho> {
+    await limitarDuracao(transacao);
+    if (!(await travar(transacao, posse, relogio.agora()))) throw new PossePerdida();
+    const contexto = preparado === CANCELADO ? null : await liberado(transacao, posse);
+    if (contexto) {
+      const modulo = modulos.get(posse.modulo) as ModuloNoServidor;
+      const comandos = acoes(modulo, posse, contexto);
+      await trabalhoDe(posse).gravar(contexto, alvoDe(posse), comandos, preparado);
+    }
+
+    const noPrazo = await concluir(transacao, posse, {
+      status: contexto ? "done" : "canceled",
+      agora: relogio.agora(),
+      duracaoMs: Math.round(performance.now() - inicio),
+    });
+    // O efeito passou do prazo da posse: desfazer tudo, para outro refazer.
+    if (!noPrazo) throw new PossePerdida();
+    return contexto ? "ok" : "cancelado";
+  }
+
+  /** O que o módulo tem de deixar certo quando não haverá outra tentativa. */
+  async function desistir(transacao: Transacao, posse: Posse) {
+    const trabalho = trabalhoDe(posse) as TrabalhoComDesistencia;
+    const contexto = trabalho.desistir && (await contextoDe(transacao, posse.titular));
+    if (contexto) await trabalho.desistir?.(contexto, alvoDe(posse));
+  }
+
+  /** Nunca rejeita: cada desfecho fica no trabalho e no diagnóstico. */
+  async function rodar(posse: Posse): Promise<void> {
+    const inicio = performance.now();
+    try {
+      const preparado = await preparar(posse);
+      const codigo = await banco.comoPessoa(posse.titular, (transacao) =>
+        efetivar(transacao, posse, preparado, inicio),
+      );
+      anotar(posse.modulo, codigo, posse.tentativas, inicio);
+    } catch (erro) {
+      if (erro instanceof PossePerdida) {
+        anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio);
+        return;
+      }
+      const falha = descreverFalha(erro);
+      let codigo: Desfecho = "repetir";
+      try {
+        codigo = await banco.comoPessoa(posse.titular, async (transacao) => {
+          const desfecho = await falhar(transacao, posse, {
+            agora: relogio.agora(),
+            esperaMs: erro instanceof EsperarAntes ? erro.segundos * 1000 : 0,
+            tipo: falha.tipo,
+            codigo: erro instanceof Recusa ? erro.codigo : falha.sqlstate,
+            duracaoMs: Math.round(performance.now() - inicio),
+          });
+          if (desfecho === "falha_definitiva") await desistir(transacao, posse);
+          return desfecho;
+        });
+      } catch {
+        // Sem registrar a falha, a posse vence e o trabalho volta sozinho.
+      }
+      anotar(posse.modulo, codigo, posse.tentativas, inicio, falha);
+    }
+  }
+
+  async function reivindicar(): Promise<Posse[]> {
+    const { recuperadas, posses } = await banco.comoExecutor((transacao) =>
+      tomar(transacao, [...modulos.keys()], relogio.agora()),
+    );
+    for (const { modulo, status, tentativas } of recuperadas) {
+      if (status === "failed") anotar(modulo, "falha_definitiva", tentativas, performance.now());
+    }
+    return posses;
+  }
+
+  /** Cada titular na própria transação: a falha de um não prende os outros. */
+  async function apagarExcluidos() {
+    const comExcluidos = fontes.modulos.filter((modulo) => modulo.excluidos);
+    if (!comExcluidos.length) return;
+    for (const titular of await banco.comoExecutor(titulares)) {
+      for (const modulo of comExcluidos) {
+        const inicio = performance.now();
+        const { prazoEmDias, apagarAnteriores } = modulo.excluidos as Excluidos;
+        try {
+          await banco.comoPessoa(titular, async (transacao) => {
+            const dados = await conta.ler(transacao, titular);
+            if (!dados) return;
+            const agora = relogio.agora();
+            const contexto = { banco: transacao, titular, fuso: dados.fuso, agora };
+            const corte = await cortes(transacao, agora);
+            await apagarAnteriores(contexto, corte(prazoEmDias));
+          });
+        } catch (erro) {
+          anotarLimpeza(modulo.id, "indisponivel", inicio, { falha: descreverFalha(erro) });
+        }
+      }
+    }
+  }
+
+  function anotarLimpeza(
+    nome: string | null,
+    codigo: string,
+    inicio: number,
+    resto: { contagem?: number; falha?: ReturnType<typeof descreverFalha> },
+  ) {
+    registrar({
+      evento: "limpeza",
+      nome,
+      canal: "trabalho",
+      codigo,
+      duracao_ms: Math.round(performance.now() - inicio),
+      request_id: fontes.ids.novo(),
+      ...resto,
+    });
+  }
+
+  /** Cada lote na própria transação, e a falha de uma tabela não prende as outras. */
+  async function apagarDaIdentidade() {
+    for (const { tabela, apagar } of DA_IDENTIDADE) {
+      const inicio = performance.now();
+      let contagem = 0;
+      try {
+        let apagadas: number;
+        do {
+          apagadas = await banco.comoExecutor(async (transacao) => {
+            const corte = await cortes(transacao, relogio.agora());
+            return apagar(transacao, corte(0), LIMITES.loteDaLimpeza);
+          });
+          contagem += apagadas;
+        } while (apagadas === LIMITES.loteDaLimpeza);
+        anotarLimpeza(tabela, "ok", inicio, { contagem });
+      } catch (erro) {
+        anotarLimpeza(tabela, "indisponivel", inicio, { contagem, falha: descreverFalha(erro) });
+      }
+    }
+  }
+
+  async function apagarLoteDeChavesSemTitular(
+    armazenamento: Pick<ArmazenamentoDeArquivos, "remover">,
+    ate: number,
+  ) {
+    const tamanhoDoLote = 50;
+    const inicio = performance.now();
+    let contagem = 0;
+    let tomadas = 0;
+    let falha: ReturnType<typeof descreverFalha> | undefined;
+    try {
+      while (tomadas < tamanhoDoLote && performance.now() < ate) {
+        const candidata = await banco.comoExecutor(
+          async (transacao) =>
+            (
+              await sql<{ storage_key: string; posse: string }>`
+            SELECT * FROM storage_private.reclamar_remocao_sem_titular()
+          `.execute(transacao)
+            ).rows[0],
+        );
+        if (!candidata) break;
+        tomadas++;
+        try {
+          await armazenamento.remover(candidata.storage_key);
+        } catch (erro) {
+          falha = descreverFalha(erro);
+          await banco.comoExecutor((transacao) =>
+            sql`
+              SELECT storage_private.adiar_remocao_sem_titular(
+                ${candidata.storage_key}::uuid, ${candidata.posse}::timestamptz
+              )
+            `.execute(transacao),
+          );
+          continue;
+        }
+        await banco.comoExecutor((transacao) =>
+          sql`
+          SELECT storage_private.confirmar_remocao_sem_titular(
+            ${candidata.storage_key}::uuid, ${candidata.posse}::timestamptz
+          )
+        `.execute(transacao),
+        );
+        contagem++;
+      }
+    } catch (erro) {
+      falha = descreverFalha(erro);
+      tomadas = 0;
+    }
+    if (tomadas || falha) {
+      anotarLimpeza("arquivos_sem_titular", falha ? "indisponivel" : "ok", inicio, {
+        contagem,
+        ...(falha && { falha }),
+      });
+    }
+    return tomadas === tamanhoDoLote;
+  }
+
+  async function apagarChavesSemTitular() {
+    const armazenamento = fontes.armazenamento;
+    if (!armazenamento) return;
+    const ate = performance.now() + 15_000;
+    // O lote cheio dá lugar ao seguinte. Se o passo acabar, o agendador retoma na próxima chamada.
+    while (performance.now() < ate && (await apagarLoteDeChavesSemTitular(armazenamento, ate))) {}
+  }
+
+  async function limpar() {
+    await apagarDaIdentidade();
+    const inicio = performance.now();
+    const apagadas = await banco.comoExecutor((transacao) =>
+      apagarVencidos(transacao, relogio.agora()),
+    );
+    await apagarExcluidos();
+    await apagarChavesSemTitular();
+    anotarLimpeza(null, "ok", inicio, { contagem: apagadas });
+  }
+
+  async function executar() {
+    const inicio = Date.parse(relogio.agora());
+    const emCurso = new Set<Promise<void>>();
+    // Uma vaga que este passo abriu e nenhuma tomada ainda olhou.
+    let vagaAberta = false;
+    try {
+      for (;;) {
+        // Toma de novo a cada trabalho que termina: um módulo lento não segura os outros.
+        vagaAberta = false;
+        const noTeto = Date.parse(relogio.agora()) - inicio < LIMITES.reposicaoMs;
+        const novas = noTeto ? await reivindicar() : [];
+        for (const posse of novas) {
+          const execucao: Promise<void> = rodar(posse).then(() => {
+            emCurso.delete(execucao);
+            vagaAberta = true;
+          });
+          emCurso.add(execucao);
+        }
+        // A vaga que abriu durante a tomada não espera o próximo trabalho terminar.
+        if (vagaAberta) continue;
+        if (!emCurso.size) return;
+        await Promise.race(emCurso);
+      }
+    } finally {
+      await Promise.all(emCurso);
+    }
+  }
+
+  const anotarFila = (erro: unknown, inicio: number) =>
+    registrar({
+      evento: "fila",
+      nome: null,
+      canal: "trabalho",
+      codigo: "indisponivel",
+      duracao_ms: Math.round(performance.now() - inicio),
+      request_id: fontes.ids.novo(),
+      falha: descreverFalha(erro),
+    });
+
+  return {
+    executar,
+    limpar,
+    async disparar() {
+      const inicio = performance.now();
+      try {
+        await executar();
+      } catch (erro) {
+        anotarFila(erro, inicio);
+      }
+    },
+    async atender(pedido, segredo) {
+      const inicio = performance.now();
+      const cabecalhos = { "cache-control": "no-store" };
+      // A resposta não diz nada sobre contas nem trabalhos: só o código.
+      let status: number = recusaDoAgendador(pedido, segredo) ?? 204;
+      if (status === 204) {
+        try {
+          await executar();
+          if (horaDaLimpeza(relogio.agora())) await limpar();
+          else await apagarChavesSemTitular();
+        } catch (erro) {
+          anotarFila(erro, inicio);
+          status = 503;
+        }
+      }
+      return new Response(null, { status, headers: cabecalhos });
+    },
+  };
+}
