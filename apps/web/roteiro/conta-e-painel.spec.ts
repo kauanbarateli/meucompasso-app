@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { expect, test } from "./casca.ts";
+import { criarConta, entrar, expect, test } from "./casca.ts";
 
 test("contador mostra atrasadas e muda antes da confirmação", async ({ page, app }) => {
   await app.abrir();
@@ -146,7 +146,7 @@ test("troca de conta na mesma aba descarta resposta atrasada e contador anterior
 });
 
 for (const tema of ["light", "dark"] as const) {
-  test(`captura o caminho completo em ${tema}`, async ({ page, casca }, info) => {
+  test(`captura o cadastro e a primeira tarefa em ${tema}`, async ({ page, casca }, info) => {
     test.skip(casca !== "next", "O cadastro é da casca web.");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
@@ -159,13 +159,32 @@ for (const tema of ["light", "dark"] as const) {
     await page.getByRole("checkbox", { name: /li e aceito/i }).check();
     await page.getByRole("button", { name: "Criar conta" }).click();
     await page.getByLabel("Título da tarefa").fill("Organizar os próximos passos");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.screenshot({ path: info.outputPath(`primeira-tarefa-${tema}.png`) });
     await page.getByRole("button", { name: "Salvar no painel" }).click();
     await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
     await expect(page.getByText("Organizar os próximos passos")).toBeVisible();
+  });
+
+  test(`captura o Painel e os Ajustes em ${tema}`, async ({ page, casca }, info) => {
+    test.skip(casca !== "next", "O perfil é da casca web.");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
+    const acesso = await criarConta("America/Sao_Paulo", { nome: "Pessoa Sintética" });
+    await entrar(page, acesso);
+    await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+    const janela = page.getByRole("dialog", { name: "Nova tarefa" });
+    await janela.getByLabel("O que você precisa fazer?").fill("Organizar os próximos passos");
+    await janela.getByRole("button", { name: "Salvar tarefa" }).click();
+    await expect(page.getByRole("dialog", { name: "Tarefa salva" })).toBeVisible();
+    await page.getByRole("button", { name: "Voltar ao painel" }).click();
+    await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
+    await expect(page.getByText("Organizar os próximos passos")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.screenshot({ path: info.outputPath(`painel-${tema}.png`) });
     await page.getByRole("link", { name: /Minha conta/ }).click();
     await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.screenshot({ path: info.outputPath(`ajustes-${tema}.png`) });
   });
 }
