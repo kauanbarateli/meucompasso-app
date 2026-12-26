@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pedido da página ao app",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/consultar"
+    },
+    {
+      "$ref": "#/$defs/enviar"
+    },
+    {
+      "$ref": "#/$defs/conta"
+    }
+  ],
+  "$defs": {
+    "consultar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "name"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "consultar"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{1,64}$"
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "if": {
+        "properties": { "name": { "const": "detalheDaTarefa" } }
+      },
+      "then": {
+        "properties": {
+          "params": {
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": { "id": { "$ref": "#/$defs/id" } }
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "properties": { "name": { "const": "listaDeTarefas" } }
+        },
+        "then": {
+          "properties": {
+            "params": {
+              "additionalProperties": false,
+              "required": ["status"],
+              "properties": {
+                "status": {
+                  "enum": ["open", "in_progress", "paused", "done", "cancelled", "deleted"]
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "if": {
+            "properties": { "name": { "const": "historicoDeLeitura" } }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "additionalProperties": false,
+                "required": ["id"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/id" },
+                  "registro": { "$ref": "#/$defs/id" },
+                  "offset": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,15})$" }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": { "params": false }
+          }
+        }
+      }
+    },
+    "conta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "conta"
+        }
+      }
+    },
+    "enviar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "operation"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "enviar"
+        },
+        "operation": {
+          "$ref": "#/$defs/operacao"
+        }
+      }
+    },
+    "operacao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "command",
+        "operation_id",
+        "entity_id",
+        "observed_version",
+        "after",
+        "changes",
+        "created_at"
+      ],
+      "properties": {
+        "contract": {
+          "const": "sync/v1"
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z]{0,63}$"
+        },
+        "operation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "entity_id": {
+          "$ref": "#/$defs/id"
+        },
+        "observed_version": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changes": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["next"],
+            "properties": {
+              "seen": true,
+              "next": true
+            }
+          }
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+        }
+      }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "autorizacao/v1/token",
+  "type": "object",
+  "required": ["access_token", "token_type", "expires_in"],
+  "properties": {
+    "access_token": { "type": "string", "minLength": 1 },
+    "token_type": { "const": "Bearer" },
+    "expires_in": { "type": "integer", "minimum": 1 },
+    "refresh_token": { "type": "string", "minLength": 1 },
+    "scope": { "type": "string" }
+  }
+}
