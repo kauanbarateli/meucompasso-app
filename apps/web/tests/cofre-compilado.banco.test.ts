@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { aceitar } from "@app/conta/servidor";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
-import { chromium, expect as tela } from "@playwright/test";
+import { chromium, type Page, expect as tela } from "@playwright/test";
 import { expect, it } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -71,18 +71,20 @@ async function fotografia(origem: string, caminho: string, headers: Record<strin
   return { status: resposta.status, cabecalhos, corpo, bruto };
 }
 
+async function usarSessaoSintetica(pagina: Page, origem: string, pessoa: Pessoa) {
+  const [par] = pessoa.cookie.split(";");
+  if (!par?.includes("=")) throw new Error("Cookie sintético inválido.");
+  const separador = par.indexOf("=");
+  await pagina
+    .context()
+    .addCookies([{ name: par.slice(0, separador), value: par.slice(separador + 1), url: origem }]);
+}
+
 async function provarTrabalhador(origem: string, dentro: Pessoa) {
   const navegador = await chromium.launch();
   try {
     const pagina = await navegador.newPage();
-    const [par] = dentro.cookie.split(";");
-    if (!par?.includes("=")) throw new Error("Cookie sintético inválido.");
-    const separador = par.indexOf("=");
-    await pagina
-      .context()
-      .addCookies([
-        { name: par.slice(0, separador), value: par.slice(separador + 1), url: origem },
-      ]);
+    await usarSessaoSintetica(pagina, origem, dentro);
     const paginaDoCofre = await pagina.goto(`${origem}/cofre`);
     const politica = paginaDoCofre?.headers()["content-security-policy"] ?? "";
     expect(paginaDoCofre?.status()).toBe(200);
@@ -160,6 +162,76 @@ it.skipIf(!process.env.COFRE_NEXT_ANTES || !process.env.COFRE_NEXT_DEPOIS)(
           if (fase === "DEPOIS") await provarTrabalhador(origem, dentro);
         });
       }
+    } finally {
+      await ambiente.fechar();
+    }
+  },
+);
+
+it.skipIf(!process.env.COFRE_NEXT_DEPOIS)(
+  "abre documentos inteiros no menu do Cofre, ao voltar, avançar e recarregar",
+  { timeout: 30_000 },
+  async () => {
+    const pasta = process.env.COFRE_NEXT_DEPOIS;
+    if (!pasta) throw new Error("Informe a pasta da web compilada.");
+    const ambiente = await abrirAmbiente({ modulos: MODULOS, conta: CONTA });
+    try {
+      ambiente.relogio.avancar(Date.now() - Date.parse(ambiente.relogio.agora()));
+      const dentro = await ambiente.pessoa();
+      await aceitar(ambiente.banco, dentro.titular, textosAtuais());
+      await noNext(pasta, ambiente, dentro, async (origem) => {
+        const navegador = await chromium.launch();
+        try {
+          const pagina = await navegador.newPage();
+          await usarSessaoSintetica(pagina, origem, dentro);
+          await pagina.addInitScript(() => {
+            document.addEventListener(
+              "DOMContentLoaded",
+              () => {
+                document.documentElement.dataset.documentoDeEnsaio = crypto.randomUUID();
+              },
+              { once: true },
+            );
+          });
+          let anterior: string | null = null;
+          async function conferir(caminho: "/cofre" | "/tarefas") {
+            const cofre = caminho === "/cofre";
+            await tela(pagina).toHaveURL(origem + caminho);
+            await tela(
+              pagina.getByRole("heading", {
+                name: cofre ? "Cofre bloqueado" : "Tarefas",
+                exact: true,
+              }),
+            ).toBeVisible();
+            const novo = await pagina.locator("html").getAttribute("data-documento-de-ensaio");
+            expect(novo).toMatch(/^[a-f0-9-]{36}$/i);
+            // Voltar e avançar podem restaurar um documento que o navegador preservou.
+            expect(novo).not.toBe(anterior);
+            anterior = novo;
+            const nonce = await pagina.evaluate(
+              () => document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce ?? "",
+            );
+            if (cofre) expect(nonce).toHaveLength(24);
+            else expect(nonce).toBe("");
+          }
+
+          await pagina.goto(`${origem}/tarefas`);
+          await conferir("/tarefas");
+          await pagina
+            .getByRole("navigation", { name: "Navegação principal" })
+            .getByRole("link", { name: "Cofre", exact: true })
+            .click();
+          await conferir("/cofre");
+          await pagina.goBack();
+          await conferir("/tarefas");
+          await pagina.goForward();
+          await conferir("/cofre");
+          await pagina.reload();
+          await conferir("/cofre");
+        } finally {
+          await navegador.close();
+        }
+      });
     } finally {
       await ambiente.fechar();
     }
