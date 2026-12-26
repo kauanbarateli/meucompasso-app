@@ -1,0 +1,79 @@
+provas/mac-livros-add9b8f (4a3cfa07f1223e17bf0ed4d7fcbce433156eaf24): VERMELHO
+minutos: 57
+compilacao: success, 19 s
+roteiro-1de4: failure, 365 s, 192 passaram, 11 falharam, 88 pulados
+  [next] biblioteca-revisao.spec.ts › Corrigir protege a edição seguinte quando a casca barrou o fechamento
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark
+  [next] painel.spec.ts › abre e fecha pelo teclado, com o foco no campo e de volta em quem abriu
+  [next] painel.spec.ts › confirmação fechada no mesmo instante ainda devolve o foco a um botão na tela
+  [next] painel.spec.ts › cancelar uma janela aberta por clique deixa o foco num botão de adicionar
+  [next] painel.spec.ts › Cancelar devolve o foco ao botão que abriu a janela
+  [next] painel.spec.ts › Esc devolve o foco ao botão que abriu a janela
+  [next] painel.spec.ts › Voltar do navegador devolve o foco ao botão que abriu a janela
+  [next] painel.spec.ts › só no Next: conta, sessão e serviço › a primeira pintura chega pronta, e a releitura que falha avisa sem apagar
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas
+roteiro-2de4: failure, 238 s, 182 passaram, 10 falharam, 107 pulados
+  [next] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado
+  [memoria] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia
+  [memoria] painel.spec.ts › abre e fecha pelo teclado, com o foco no campo e de volta em quem abriu
+  [memoria] painel.spec.ts › confirmação fechada no mesmo instante ainda devolve o foco a um botão na tela
+  [memoria] painel.spec.ts › cancelar uma janela aberta por clique deixa o foco num botão de adicionar
+  [memoria] painel.spec.ts › Cancelar devolve o foco ao botão que abriu a janela
+  [memoria] painel.spec.ts › Esc devolve o foco ao botão que abriu a janela
+  [memoria] painel.spec.ts › Voltar do navegador devolve o foco ao botão que abriu a janela
+  [memoria] painel.spec.ts › o Painel aberto vira o dia sozinho › não consulta nada até o dia virar, e na virada consulta uma vez
+  [memoria] painel.spec.ts › só em memória: relógio e estados de carga › mostra o erro e carrega na nova tentativa
+roteiro-3de4: failure, 531 s, 176 passaram, 9 falharam, 101 pulados
+  [memoria] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado
+  [next-safari] painel.spec.ts › abre e fecha pelo teclado, com o foco no campo e de volta em quem abriu
+  [next-safari] painel.spec.ts › confirmação fechada no mesmo instante ainda devolve o foco a um botão na tela
+  [next-safari] painel.spec.ts › cancelar uma janela aberta por clique deixa o foco num botão de adicionar
+  [next-safari] painel.spec.ts › Cancelar devolve o foco ao botão que abriu a janela
+  [next-safari] painel.spec.ts › Esc devolve o foco ao botão que abriu a janela
+  [next-safari] painel.spec.ts › Voltar do navegador devolve o foco ao botão que abriu a janela
+  [next-safari] painel.spec.ts › cliques enquanto a resposta não chega › intenção que voltou ao que já foi enviado não manda outro comando
+  [next-safari] painel.spec.ts › só no Next: conta, sessão e serviço › a primeira pintura chega pronta, e a releitura que falha avisa sem apagar
+roteiro-4de4: failure, 381 s, 174 passaram, 10 falharam, 105 pulados
+  [safari] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia
+  [safari] painel.spec.ts › abre e fecha pelo teclado, com o foco no campo e de volta em quem abriu
+  [safari] painel.spec.ts › confirmação fechada no mesmo instante ainda devolve o foco a um botão na tela
+  [safari] painel.spec.ts › cancelar uma janela aberta por clique deixa o foco num botão de adicionar
+  [safari] painel.spec.ts › Cancelar devolve o foco ao botão que abriu a janela
+  [safari] painel.spec.ts › Esc devolve o foco ao botão que abriu a janela
+  [safari] painel.spec.ts › Voltar do navegador devolve o foco ao botão que abriu a janela
+  [safari] painel.spec.ts › o Painel aberto vira o dia sozinho › não consulta nada até o dia virar, e na virada consulta uma vez
+  [safari] painel.spec.ts › só em memória: relógio e estados de carga › mostra o erro e carrega na nova tentativa
+  [safari] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado
+roteiro-mac-chromium: failure, 240 s, 171 passaram, 10 falharam, 143 pulados
+  [mac-chromium] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia
+  [mac-chromium] painel.spec.ts › abre e fecha pelo teclado, com o foco no campo e de volta em quem abriu
+  [mac-chromium] painel.spec.ts › confirmação fechada no mesmo instante ainda devolve o foco a um botão na tela
+  [mac-chromium] painel.spec.ts › cancelar uma janela aberta por clique deixa o foco num botão de adicionar
+  [mac-chromium] painel.spec.ts › Cancelar devolve o foco ao botão que abriu a janela
+  [mac-chromium] painel.spec.ts › Esc devolve o foco ao botão que abriu a janela
+  [mac-chromium] painel.spec.ts › Voltar do navegador devolve o foco ao botão que abriu a janela
+  [mac-chromium] painel.spec.ts › o Painel aberto vira o dia sozinho › não consulta nada até o dia virar, e na virada consulta uma vez
+  [mac-chromium] painel.spec.ts › só em memória: relógio e estados de carga › mostra o erro e carrega na nova tentativa
+  [mac-chromium] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado
+roteiro-mac-webkit: failure, 276 s, 170 passaram, 11 falharam, 143 pulados
+  [mac-webkit] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia
+  [mac-webkit] biblioteca-revisao.spec.ts › Corrigir protege alterações ao voltar, usar Escape e fechar
+  [mac-webkit] painel.spec.ts › abre e fecha pelo teclado, com o foco no campo e de volta em quem abriu
+  [mac-webkit] painel.spec.ts › confirmação fechada no mesmo instante ainda devolve o foco a um botão na tela
+  [mac-webkit] painel.spec.ts › cancelar uma janela aberta por clique deixa o foco num botão de adicionar
+  [mac-webkit] painel.spec.ts › Cancelar devolve o foco ao botão que abriu a janela
+  [mac-webkit] painel.spec.ts › Esc devolve o foco ao botão que abriu a janela
+  [mac-webkit] painel.spec.ts › Voltar do navegador devolve o foco ao botão que abriu a janela
+  [mac-webkit] painel.spec.ts › o Painel aberto vira o dia sozinho › não consulta nada até o dia virar, e na virada consulta uma vez
+  [mac-webkit] painel.spec.ts › só em memória: relógio e estados de carga › mostra o erro e carrega na nova tentativa
+  [mac-webkit] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado
+swift: success, 87 s, 129 passaram, 0 falharam, 0 pulados
+testes-1de2: failure, 134 s, 1213 passaram, 1 falharam, 64 pulados
+  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro
+testes-2de2: failure, 249 s, 1244 passaram, 2 falharam, 113 pulados
+  infra/recuperacao/tests/banco.banco.test.ts › cada tabela de dados do catálogo leva uma linha pelo trecho
+  apps/web/tests/cadastro.banco.test.ts › o aceite dos textos apagar uma linha não leva outras junto onde a pessoa pode apagar
+testes-mac: success, 499 s, 134 passaram, 0 falharam, 54 pulados
+tipos: success, 19 s
+sem relatório: roteiro-mac-casca
