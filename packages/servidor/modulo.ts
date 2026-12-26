@@ -203,6 +203,12 @@ export interface FinalidadeDeArquivo {
   tipos: readonly string[];
   imagem: boolean;
   ladoMaximo?: number;
+  /** A entrada que o módulo mantém para este objeto, quando a finalidade exige uma. */
+  lerEntrada?(
+    banco: Transacao,
+    titular: Id,
+    objeto: Id,
+  ): Promise<{ nome: string; cancelada: boolean } | null>;
 }
 
 export interface ModuloNoServidor {

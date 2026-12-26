@@ -11,6 +11,9 @@ Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titu
 
 Capacidades: `tarefas.ler` e `tarefas.escrever`.
 
+- `acoesExtras` registra ações na folha na ordem recebida. Cada ação recebe só identificador e título.
+- `lerTitulosDeTarefas` lê até 500 títulos de tarefas visíveis do titular, incluindo concluídas.
+
 ## Invariantes
 
 - Toda leitura e gravação filtra pelo titular, e o banco repete o filtro por política.

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { expect, test } from "./casca.ts";
 
 test("contador mostra atrasadas e muda antes da confirmação", async ({ page, app }) => {
@@ -40,7 +41,7 @@ test("cadastro leva ao primeiro acesso com menu e depois ao perfil real", async 
 
 test("sem resposta da conta, mostra saudação e acesso genéricos", async ({ page, casca }) => {
   test.skip(casca !== "memoria", "A casca em memória retém a resposta da conta.");
-  await page.goto("/?contaLenta=1");
+  await page.goto(`${ENDERECOS.painel}?contaLenta=1`);
   await expect(page.getByRole("heading", { name: "Olá.", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Minha conta", exact: true })).toBeVisible();
 });
@@ -58,7 +59,10 @@ test("a primeira pintura inclui a conta sem segundo pedido e não é compartilha
       consultas.push(pedido.url());
   });
   page.on("response", (resposta) => {
-    if (resposta.request().isNavigationRequest() && new URL(resposta.url()).pathname === "/") {
+    if (
+      resposta.request().isNavigationRequest() &&
+      new URL(resposta.url()).pathname === ENDERECOS.painel
+    ) {
       cache = resposta.headers()["cache-control"] ?? "";
     }
   });
@@ -104,11 +108,11 @@ test("troca de conta na mesma aba descarta resposta atrasada e contador anterior
   await page.clock.fastForward(61_000);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await chegou;
-  await page.addInitScript(() => {
+  await page.addInitScript((tarefas) => {
     const vigiar = () => {
       const texto = document.body?.textContent ?? "";
       const menu = document.querySelector(
-        'nav[aria-label="Navegação principal"] a[href="/tarefas"]',
+        `nav[aria-label="Navegação principal"] a[href="${tarefas}"]`,
       );
       if (texto.includes("Clara Sintética") || /\b1\b/.test(menu?.textContent ?? "")) {
         (window as typeof window & { vazouAnterior?: boolean }).vazouAnterior = true;
@@ -120,7 +124,7 @@ test("troca de conta na mesma aba descarta resposta atrasada e contador anterior
       characterData: true,
     });
     document.addEventListener("DOMContentLoaded", vigiar);
-  });
+  }, ENDERECOS.tarefas);
   await page.context().clearCookies();
   await page.goto("/criar-conta");
   await page.getByLabel("Nome").fill("Bruno Sintético");

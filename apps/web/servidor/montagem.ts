@@ -1,19 +1,31 @@
 /** Junta os módulos, o banco e a identidade na API e na fila. Regra não mora aqui. */
 import { randomFillSync } from "node:crypto";
+import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Relogio } from "@app/base/relogio";
 import { instante } from "@app/base/tempo";
+import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
+import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
 import { type Api, criarApi, type FontesDaApi, recusarPorVersao } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
+import type { ModuloNoServidor } from "@app/servidor/modulo";
+import { criarSegredos, lerChaves } from "@app/servidor/segredos";
 import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
 // Com a extensão, o Node sem o Next também resolve: o roteiro da autorização monta a rota.
 import { after } from "next/server.js";
 import { exigidos } from "../legal/textos.ts";
 import { CAPACIDADES_DOS_APLICATIVOS } from "./aplicativos.ts";
+import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
+import { provedoresDeDesenvolvimento } from "./registro-provedores.ts";
+import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
+
+const relogio = { agora: () => instante(new Date().toISOString()) };
+const ids = criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync });
+const registrar = (registro: object) => console.log(JSON.stringify(registro));
 
 export const CONTA = contaNoServidor;
 export function cofreLiberado(titular: string): boolean {
@@ -25,10 +37,27 @@ export function cofreLiberado(titular: string): boolean {
 export const MODULOS = [
   contaNoServidor,
   tarefasNoServidor,
+  bibliotecaNoServidor,
+  arquivosNoServidor,
+  moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
   criarCofreNoServidor(cofreLiberado),
 ] as const;
 /** O app instalado mais antigo que o serviço ainda atende. Só muda aqui. */
 export const VERSOES_MINIMAS = { app: "0.1.0", contrato: 1 } as const;
+
+/** Configura os módulos que precisam do ambiente e preserva a ordem do registro. */
+export function comConfigurados(
+  modulos: readonly ModuloNoServidor[],
+  substitutos: readonly ModuloNoServidor[],
+): ModuloNoServidor[] {
+  for (const { id } of substitutos) {
+    if (!modulos.some((modulo) => modulo.id === id)) {
+      throw new Error(`Módulo configurado fora de MODULOS: ${id}.`);
+    }
+  }
+  const porId = new Map(substitutos.map((modulo) => [modulo.id, modulo]));
+  return modulos.map((modulo) => porId.get(modulo.id) ?? modulo);
+}
 
 function exigirAmbiente(nome: string): string {
   const valor = process.env[nome];
@@ -38,13 +67,16 @@ function exigirAmbiente(nome: string): string {
 
 interface Montagem {
   api: Api;
-  fontes: FontesDaApi;
+  fontes: FontesDaApi & { armazenamento?: ArmazenamentoDaWeb["porta"] };
+  armazenamento: ArmazenamentoDaWeb | undefined;
   /**
    * A mesma API para a primeira pintura, com a sessão que ela já leu: a conta continua
    * conferida, e a sessão não é lida de novo. Só para o pedido de que a sessão saiu.
    */
   apiDaPintura: (sessao: Sessao) => Api;
   executor: Executor;
+  rotasDeConexao: ReturnType<typeof criarRotasDeConexao>;
+  simulados: ReturnType<typeof provedoresDeDesenvolvimento>;
   identidade: Identidade;
   banco: Banco;
   relogio: Relogio;
@@ -56,45 +88,87 @@ function montar(): Montagem {
   const connectionString = exigirAmbiente("BANCO_SERVICO_URL");
   const banco = criarBanco({ connectionString });
   const origem = exigirAmbiente("APP_ORIGEM");
-  const relogio = { agora: () => instante(new Date().toISOString()) };
+  const armazenamento = criarArmazenamentoDaWeb(
+    process.env,
+    origem,
+    () => new Date(relogio.agora()),
+  );
   const identidade = criarIdentidade({
     conexoes: banco.conexoes,
     segredo: exigirAmbiente("SESSAO_SEGREDO"),
     origem,
     capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
   });
-  const ids = criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync });
   const chave = exigirAmbiente("RECIBO_CHAVE");
-  const registrar = (registro: object) => console.log(JSON.stringify(registro));
+  const chaves = process.env.CONEXOES_CHAVES ? lerChaves(process.env.CONEXOES_CHAVES) : null;
+  const simulados =
+    process.env.NODE_ENV !== "production" && chaves ? provedoresDeDesenvolvimento(origem) : [];
+  const conexoes = criarConexoes({
+    banco,
+    conta: CONTA,
+    aceitesExigidos: exigidos(),
+    provedores: simulados,
+    segredos: criarSegredos(chaves),
+    relogio,
+    ids,
+    retorno: (servico) => new URL(`/api/conexoes/${servico}/retorno`, origem).href,
+    registrar,
+  });
+  const bancoDoExecutor = criarBanco({ connectionString, max: MODULOS.length * 5 + 1 });
+  const modulos = comConfigurados(MODULOS, [
+    conexoes.modulo,
+    criarArquivosNoServidor({
+      disponivel: Boolean(armazenamento),
+      ...(armazenamento && {
+        banco: bancoDoExecutor,
+        armazenamento: armazenamento.porta,
+      }),
+    }),
+  ]);
   const executor = criarExecutor({
     // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
     // Cabem os cinco de cada módulo e a tomada.
-    banco: criarBanco({ connectionString, max: MODULOS.length * 5 + 1 }),
+    banco: bancoDoExecutor,
     conta: CONTA,
-    modulos: MODULOS,
+    modulos,
     relogio,
     ids,
     chave,
     registrar,
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
   });
   const fontes = {
     aceitesExigidos: exigidos(),
     banco,
     sessoes: identidade,
     conta: CONTA,
-    modulos: MODULOS,
+    modulos,
     relogio,
     ids,
     origem,
     chave,
     registrar,
     gatilho: () => after(() => executor.disparar()),
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
     versoesMinimas: VERSOES_MINIMAS,
   };
   const api = criarApi(fontes);
   const apiDaPintura = (sessao: Sessao) =>
     criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
-  return { api, fontes, apiDaPintura, executor, identidade, banco, relogio, origem };
+  const rotasDeConexao = criarRotasDeConexao({ ...fontes, conexoes });
+  return {
+    api,
+    fontes,
+    apiDaPintura,
+    executor,
+    identidade,
+    banco,
+    relogio,
+    origem,
+    armazenamento,
+    rotasDeConexao,
+    simulados,
+  };
 }
 
 let montada: Montagem | null = null;

@@ -24,6 +24,7 @@ export interface ArmazenamentoDeArquivos {
     tamanho: number;
     expiraEm?: Date;
   }): Promise<{ url: string; cabecalhos: Record<string, string> }>;
+  remover(chave: string): Promise<void>;
   ler(chave: string): Promise<ReadableStream<Uint8Array> | null>;
   gravar(entrada: {
     chave: string;
@@ -37,6 +38,16 @@ export interface ArmazenamentoDeArquivos {
   }): Promise<string>;
 }
 
+export class ErroDeRemocao extends Error {
+  readonly codigo: "remocao_desativada" | "indisponivel";
+
+  constructor(codigo: "remocao_desativada" | "indisponivel") {
+    super("Não foi possível remover o arquivo.");
+    this.name = "ErroDeRemocao";
+    this.codigo = codigo;
+  }
+}
+
 export interface AcessoS3 {
   accessKeyId: string;
   secretAccessKey: string;
@@ -44,6 +55,7 @@ export interface AcessoS3 {
 
 export interface ConfiguracaoS3 {
   acesso: AcessoS3;
+  acessoRemocao?: AcessoS3;
   origem: string;
   regiao: string;
   bucket: string;
@@ -65,11 +77,12 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
 
   async function assinar(
     chave: string,
-    metodo: "GET" | "PUT",
+    metodo: "GET" | "PUT" | "DELETE",
     segundos: number,
     headers: Record<string, string>,
     consulta: Record<string, string> = {},
     instante: Date = configuracao.agora(),
+    acesso: AcessoS3 = configuracao.acesso,
   ) {
     const url = endereco(chave);
     for (const [nome, valor] of Object.entries(consulta)) url.searchParams.set(nome, valor);
@@ -78,7 +91,7 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
       url: url.toString(),
       method: metodo,
       headers,
-      ...configuracao.acesso,
+      ...acesso,
       service: "s3",
       region: configuracao.regiao,
       datetime: instante.toISOString().replace(/[:-]|\.\d{3}/g, ""),
@@ -184,6 +197,22 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
       const resposta = await configuracao.enviar(pedido);
       if (!resposta.ok) throw new Error("Armazenamento indisponível.");
     },
+    async remover(chave: string): Promise<void> {
+      const acesso = configuracao.acessoRemocao;
+      if (!acesso || acesso.accessKeyId === configuracao.acesso.accessKeyId) {
+        throw new ErroDeRemocao("remocao_desativada");
+      }
+      try {
+        const assinado = await assinar(chave, "DELETE", 60, {}, {}, configuracao.agora(), acesso);
+        const resposta = await configuracao.enviar(
+          new Request(assinado.url, { method: "DELETE", signal: AbortSignal.timeout(15_000) }),
+        );
+        if (resposta.ok || resposta.status === 404) return;
+      } catch {
+        throw new ErroDeRemocao("indisponivel");
+      }
+      throw new ErroDeRemocao("indisponivel");
+    },
     async ler(chave: string): Promise<ReadableStream<Uint8Array> | null> {
       const pedido = await assinar(chave, "GET", LIMITES_DE_ARQUIVOS.leituraSegundos, {});
       const resposta = await configuracao.enviar(new Request(pedido.url));
@@ -208,7 +237,18 @@ export function criarArmazenamentoEmMemoria({ agora }: { agora: () => Date }) {
     for (const [id, registro] of envios) if (instante >= registro.expira) envios.delete(id);
     for (const [id, registro] of leituras) if (instante >= registro.expira) leituras.delete(id);
   }
+  let falhaNaRemocao: "antes" | "depois" | undefined;
   const memoria = {
+    falharProximaRemocao(etapa: "antes" | "depois") {
+      falhaNaRemocao = etapa;
+    },
+    async remover(chave: string): Promise<void> {
+      const falha = falhaNaRemocao;
+      falhaNaRemocao = undefined;
+      if (falha === "antes") throw new ErroDeRemocao("indisponivel");
+      objetos.delete(chave);
+      if (falha === "depois") throw new ErroDeRemocao("indisponivel");
+    },
     async pedirEnvio({
       chave,
       tamanho,

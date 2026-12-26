@@ -50,6 +50,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  */
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
   detalheDaTarefa: { id: ID },
+  historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
 };
 /** O identificador opaco da conta: um e-mail ou um nome não passa. */
@@ -105,6 +106,7 @@ function envelope(operacao: unknown): boolean {
 function parametrosValidos(valor: unknown, consulta: string): boolean {
   if (!objeto(valor) || Object.keys(valor).length === 0) return false;
   if (!Object.hasOwn(PARAMETROS, consulta)) return false;
+  if (consulta === "historicoDeLeitura" && !Object.hasOwn(valor, "id")) return false;
   const lista = PARAMETROS[consulta] as Record<string, RegExp>;
   return Object.entries(valor).every(
     ([nome, escrito]) => Object.hasOwn(lista, nome) && texto(escrito, lista[nome] as RegExp),

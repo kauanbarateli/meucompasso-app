@@ -1145,6 +1145,83 @@
     }
   },
   {
+    "caso": "histórico com página de registros",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "offset": "20"
+      }
+    }
+  },
+  {
+    "caso": "histórico com registro específico",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "registro": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "histórico sem identificador do livro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "offset": "0"
+      }
+    }
+  },
+  {
+    "caso": "histórico com posição negativa",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "offset": "-1"
+      }
+    }
+  },
+  {
+    "caso": "histórico com identificador de outra conta no filtro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "owner_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "histórico com quebra de linha na posição",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "offset": "20\n"
+      }
+    }
+  },
+  {
     "caso": "detalhe sem parâmetros",
     "recusa": null,
     "pedido": {

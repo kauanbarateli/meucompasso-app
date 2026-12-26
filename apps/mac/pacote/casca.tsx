@@ -31,7 +31,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { SECOES, TELAS } from "./painel.ts";
+import { SECOES, TELAS } from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
 import "./casca.css";
 

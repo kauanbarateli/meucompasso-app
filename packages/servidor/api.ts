@@ -23,6 +23,7 @@ import type {
 export type { Recibo } from "./lib/comando.ts";
 export type { Diagnostico } from "./lib/diagnostico.ts";
 export type { VersoesMinimas } from "./lib/versao.ts";
+export { contaComAceite, Recusa };
 
 export interface FontesDaApi {
   banco: Banco;

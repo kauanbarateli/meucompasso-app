@@ -22,7 +22,8 @@ export const PRAZOS_CUMPRIDOS = {
   historico: prazoCumprido(LIMITES_DE_OPERACAO.historicoDias),
 };
 /** Nada apaga arquivo por conta própria ainda: o texto não pode prometer o contrário. */
-const SEM_LIMPEZA_DE_ARQUIVOS = `${COM_A_CONTA} Ainda não há limpeza automática de arquivo, nem do envio que não terminou.`;
+const RETENCAO_DE_ARQUIVOS =
+  "No Drive, até a exclusão da conta, o esvaziamento da lixeira ou a limpeza dos itens que completaram trinta dias nela. O envio sem uso pode ter seus bytes removidos após 24 horas, respeitado o prazo do envio.";
 /** Para o que existe antes da conta: o acesso. */
 const COM_O_ACESSO = () =>
   `${COM_A_CONTA} Um cadastro que não chega a virar conta é apagado em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`;
@@ -277,7 +278,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     }),
     guarda: "O nome e a finalidade de cada arquivo que você envia.",
     para: "Mostrar e entregar o arquivo certo, só a você.",
-    prazo: SEM_LIMPEZA_DE_ARQUIVOS,
+    prazo: RETENCAO_DE_ARQUIVOS,
     recebe: RECEBE,
   },
   {
@@ -291,25 +292,33 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "De cada envio: o nome, o tipo, o tamanho, uma impressão do conteúdo e se ele foi aceito.",
     para: "Conferir que o arquivo guardado é o que você enviou.",
-    prazo: SEM_LIMPEZA_DE_ARQUIVOS,
+    prazo: RETENCAO_DE_ARQUIVOS,
     recebe: RECEBE,
   },
   {
     tabela: "public.stored_keys",
     colunas: colunas({
       identificacao: "owner_id",
-      tecnico: "object_id version_id version storage_key kind created_at cleanup_at not_before",
+      tecnico:
+        "object_id version_id version storage_key kind created_at cleanup_at not_before removed_at",
     }),
     guarda: "O endereço interno, sem nome nem sentido, de cada arquivo seu.",
     para: "Saber o que é seu quando for preciso entregar ou apagar.",
-    prazo: SEM_LIMPEZA_DE_ARQUIVOS,
+    prazo: RETENCAO_DE_ARQUIVOS,
     recebe: RECEBE,
   },
   {
     tabela: "storage_private.removal_queue",
-    colunas: colunas({ tecnico: "storage_key remove_after not_before" }),
-    semDadoPessoal:
-      "Fila de remoção: só chaves opacas, sem titular, nome ou finalidade, e o prazo de cada uma.",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "storage_key remove_after not_before claimed_at retry_at removal_attempts",
+    }),
+    guarda:
+      "A chave interna do arquivo, os prazos e as tentativas de remoção e, enquanto existir, o titular da conta.",
+    para: "Remover os bytes no armazenamento quando a chave puder ser apagada com segurança.",
+    prazo:
+      "O titular sai da fila na remoção da chave ou na exclusão da conta. A chave sem titular fica até o armazenamento confirmar a remoção.",
+    recebe: RECEBE,
   },
 ];
 

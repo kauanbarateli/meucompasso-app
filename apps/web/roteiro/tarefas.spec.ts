@@ -1,10 +1,11 @@
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { expect, test } from "./casca.ts";
 
 test("lista atrasadas e devolve o foco ao fechar o detalhe pelo teclado", async ({ page, app }) => {
   await app.abrir();
   await app.tarefaDeOntem("Revisar documento sintético");
   await page.reload();
-  await page.locator('a[href="/tarefas"]').first().click();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
   const linha = page.getByRole("button", { name: /Revisar documento sintético/ });
   await expect(page.getByText("Atrasadas", { exact: false })).toBeVisible();
   await expect(page.getByText(/^Atrasada ·/)).toBeVisible();
@@ -17,14 +18,14 @@ test("lista atrasadas e devolve o foco ao fechar o detalhe pelo teclado", async 
 
 test("o filtro de situação fica no endereço", async ({ page, app }) => {
   await app.abrir();
-  await page.locator('a[href="/tarefas"]').first().click();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
   await page.getByLabel("Situação").selectOption("cancelled");
   await expect(page).toHaveURL(/situacao=cancelled/);
 });
 
 test("a tarefa criada pela lista aparece sem recarregar a página", async ({ page, app }) => {
   await app.abrir();
-  await page.locator('a[href="/tarefas"]').first().click();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
   for (const [escolha, titulo] of [
     ["hoje", "Nova tarefa sintética"],
     ["amanha", "Tarefa de amanhã"],
@@ -42,16 +43,16 @@ test("a tarefa criada pela lista aparece sem recarregar a página", async ({ pag
     page.getByRole("checkbox", { name: "Concluir Nova tarefa sintética" }).click(),
   );
   await expect(page.getByText("1 de 1 concluídas", { exact: true })).toBeVisible();
-  const menu = page.locator('a[href="/tarefas"]').first();
+  const menu = page.locator(`a[href="${ENDERECOS.tarefas}"]`).first();
   await expect(menu.getByRole("status")).toHaveCount(0);
-  await page.locator('nav a[href="/"]').first().click();
+  await page.locator(`nav a[href="${ENDERECOS.painel}"]`).first().click();
   await expect(page.getByRole("progressbar", { name: "1 de 1 concluídas" })).toBeVisible();
 });
 
 test("Lista e Painel contam a mesma leitura com e sem atrasada", async ({ page, app }) => {
   await app.abrir();
-  const painel = page.locator('nav a[href="/"]').first();
-  const lista = page.locator('a[href="/tarefas"]').first();
+  const painel = page.locator(`nav a[href="${ENDERECOS.painel}"]`).first();
+  const lista = page.locator(`a[href="${ENDERECOS.tarefas}"]`).first();
   await lista.click();
   await page.getByRole("button", { name: "Adicionar tarefa" }).click();
   const janela = page.getByRole("dialog", { name: "Nova tarefa" });
@@ -84,7 +85,7 @@ test("confirma o envio sem recibo mesmo depois de reler outra versão", async ({
   await app.abrir();
   const titulo = "Tarefa que ficou sem recibo";
   await app.tarefaDeOntem(titulo);
-  await page.locator('a[href="/tarefas"]').first().click();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
   const soltar = await app.segurarEnvio();
   const primeiro = casca === "next" ? page.waitForRequest("**/api/v1/comandos") : null;
   await page.getByRole("checkbox", { name: `Concluir ${titulo}` }).click();
@@ -117,7 +118,7 @@ test("Lista e Painel viram o dia juntos sem rede", async ({ page, app, casca }) 
   }
   await page.getByRole("checkbox", { name: /Feita hoje/ }).click();
   await expect(page.getByRole("progressbar", { name: "1 de 2 concluídas" })).toBeVisible();
-  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
   await expect(page.getByRole("progressbar", { name: "1 de 2 concluídas" })).toBeVisible();
   // A virada sem rede precisa da lista que já foi lida, além da contagem que veio do Painel.
   await expect(page.getByRole("button", { name: "Vence hoje", exact: true })).toBeVisible();
@@ -127,7 +128,7 @@ test("Lista e Painel viram o dia juntos sem rede", async ({ page, app, casca }) 
   await page.clock.runFor(6 * 60_000);
   await expect(page.getByRole("progressbar", { name: "0 de 1 concluídas" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Atrasadas · 1" })).toBeVisible();
-  await page.locator('nav a[href="/"]').first().click();
+  await page.locator(`nav a[href="${ENDERECOS.painel}"]`).first().click();
   await expect(page.getByRole("progressbar", { name: "0 de 1 concluídas" })).toBeVisible();
 });
 
@@ -135,7 +136,7 @@ test("falha na primeira leitura do dia não mostra lista vazia", async ({ page, 
   test.skip(casca !== "memoria", "A casca em memória permite invalidar só a leitura do dia.");
   await app.abrir();
   await app.tarefaDeOntem("Uma tarefa existente");
-  await page.goto("/tarefas?tarefasInvalidas=vazia");
+  await page.goto(`${ENDERECOS.tarefas}?tarefasInvalidas=vazia`);
   await expect(page.getByText("Não foi possível carregar as tarefas.")).toBeVisible();
   await expect(page.getByText("Nenhuma tarefa nesta lista.")).toHaveCount(0);
   await page.evaluate(() => {
@@ -147,7 +148,7 @@ test("falha na primeira leitura do dia não mostra lista vazia", async ({ page, 
 
 test("a Lista relê ao recuperar o foco", async ({ page, app, casca }) => {
   await app.abrir();
-  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
   await expect(page.getByText("Nenhuma tarefa nesta lista.")).toBeVisible();
   await app.tarefaDeOntem("Tarefa gravada fora da lista");
   const consulta =
@@ -161,7 +162,7 @@ test("dois cliques em concluir enquanto envia gravam uma vez sem alerta", async 
   await app.abrir();
   const titulo = "Tarefa com dois cliques";
   await app.tarefaDeOntem(titulo);
-  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
   const soltar = await app.segurarEnvio();
   await page.getByRole("checkbox", { name: `Concluir ${titulo}` }).dblclick();
   await soltar();

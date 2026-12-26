@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { expect, test } from "./casca.ts";
 
 const pastaDasCapturas = resolve(
@@ -27,7 +28,7 @@ for (const [tema, cor] of [
         page.screenshot({
           path: resolve(destino, `${estado}-${tema}-${width}.png`),
         });
-      const abrirLista = () => page.locator('a[href="/tarefas"]').first().click();
+      const abrirLista = () => page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
       const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
 
       await app.abrir();
@@ -102,7 +103,7 @@ for (const [tema, cor] of [
       await capturar("lista-excluidas");
       await page.getByRole("button", { name: "Restaurar" }).click();
 
-      await page.locator('nav a[href="/"]').first().click();
+      await page.locator(`nav a[href="${ENDERECOS.painel}"]`).first().click();
       const bloco = page.locator("section", {
         has: page.getByRole("heading", { name: "Tarefas de hoje" }),
       });

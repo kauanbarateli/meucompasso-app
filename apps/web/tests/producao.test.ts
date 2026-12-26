@@ -41,3 +41,54 @@ it("COR7 · build de produção verifica manifesto e recusa rotas de demonstraç
     rmSync(pasta, { recursive: true, force: true });
   }
 });
+
+it("FN-07 · recusa o consentimento simulado e as credenciais sintéticas no compilado", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "producao-fn07-"));
+  try {
+    const servidor = join(pasta, "server");
+    mkdirSync(servidor);
+    const manifesto = join(servidor, "app-paths-manifest.json");
+    const script = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
+    const executar = () =>
+      spawnSync(process.execPath, [script, manifesto, join(pasta, "static"), servidor], {
+        encoding: "utf8",
+      });
+    writeFileSync(
+      manifesto,
+      JSON.stringify({ "/simulacao-conexoes/[servico]/route": "app/exemplo.js" }),
+    );
+    expect(executar().status).not.toBe(0);
+    writeFileSync(manifesto, JSON.stringify({ "/page": "app/page.js" }));
+    writeFileSync(join(servidor, "inclusao.js"), 'const teste = "segredo-simulado-acesso";');
+    expect(executar().status).not.toBe(0);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+it("a verificação de produção aponta credencial ausente somente pelo nome", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "producao-armazenamento-"));
+  try {
+    const manifesto = join(pasta, "manifesto.json");
+    writeFileSync(manifesto, "{}");
+    const script = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
+    const resultado = spawnSync(process.execPath, [script, manifesto], {
+      encoding: "utf8",
+      env: {
+        NODE_ENV: "production",
+        ARMAZENAMENTO_ORIGEM: "https://arquivos.invalid",
+        ARMAZENAMENTO_REGIAO: "sintetica",
+        ARMAZENAMENTO_BUCKET: "sintetico",
+        ARMAZENAMENTO_NOSNIFF: "1",
+        ARMAZENAMENTO_CHAVE: "teste-chave-inofensiva",
+        ARMAZENAMENTO_SEGREDO: "teste-segredo-inofensivo",
+      },
+    });
+    expect(resultado.status).not.toBe(0);
+    expect(resultado.stderr).toContain("ARMAZENAMENTO_REMOCAO_CHAVE");
+    expect(resultado.stderr).toContain("ARMAZENAMENTO_REMOCAO_SEGREDO");
+    expect(resultado.stderr).not.toContain("inofensiv");
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});

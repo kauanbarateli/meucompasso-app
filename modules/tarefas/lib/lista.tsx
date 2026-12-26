@@ -19,6 +19,7 @@ import {
   type TarefasDeHoje,
   transicaoDaTarefa,
 } from "../dominio.ts";
+import type { AcaoRegistradaDaTarefa } from "./acoes-registradas.tsx";
 import { Detalhe } from "./detalhe.tsx";
 import { type Acao, acoes, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 import "./lista.css";
@@ -68,6 +69,7 @@ const alterarEndereco = (nome: string, valor: string | null) => {
 };
 
 export function ListaDeTarefas({
+  acoesExtras,
   hoje,
   erroDoDia,
   relerDia,
@@ -77,6 +79,7 @@ export function ListaDeTarefas({
   criada,
   retorno,
 }: {
+  acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   hoje: TarefasDeHoje | null;
   erroDoDia: Error | null;
   relerDia: () => void;
@@ -171,7 +174,10 @@ export function ListaDeTarefas({
         return false;
       };
       try {
-        const valor = await porta.consultar("listaDeTarefas", filtro ? { status: filtro } : {});
+        const valor = await porta.consultar(
+          "listaDeTarefas",
+          filtro ? { status: filtro } : undefined,
+        );
         if (!aceitarResposta()) return;
         setTarefas((valor as { tarefas: Tarefa[] }).tarefas);
       } catch (falha) {
@@ -592,6 +598,7 @@ export function ListaDeTarefas({
         <Detalhe
           key={id}
           id={id}
+          acoesExtras={acoesExtras}
           acionador={acionador.current?.id === id ? acionador.current.botao : null}
           focoAlternativo={{
             get current() {

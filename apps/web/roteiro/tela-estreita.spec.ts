@@ -1,9 +1,15 @@
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { expect, test } from "./casca.ts";
 
 for (const largura of [320, 390, 719]) {
   test(`faixa superior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await app.abrir();
+    // O nome no rodapé e o aviso são o que se mede, e chegam depois da primeira pintura.
+    await expect(page.locator(".conta-rodape-subtitulo")).toBeAttached();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Esta janela é estreita" }),
+    ).toBeVisible();
     const menu = page.locator("aside.menu");
     const principal = page.locator("main");
     const painel = page.getByRole("link", { name: "Painel", exact: true });
@@ -71,15 +77,15 @@ test("faixa estreita mantém a ordem de navegação por teclado", async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await app.abrir();
-  const painel = page.getByRole("link", { name: "Painel", exact: true });
-  const tarefas = page.getByRole("link", { name: "Tarefas", exact: true });
-  const conta = page.getByRole("link", { name: /minha conta/i });
-  await painel.focus();
+  const menu = page.locator("aside.menu");
+  const link = (endereco: string) => menu.locator(`a[href="${endereco}"]`);
+  await link(ENDERECOS.painel).focus();
+
   const tecla = browserName === "webkit" ? "Alt+Tab" : "Tab";
-  await page.keyboard.press(tecla);
-  await expect(tarefas).toBeFocused();
-  await page.keyboard.press(tecla);
-  await expect(conta).toBeFocused();
+  for (const endereco of Object.values(ENDERECOS).slice(1)) {
+    await page.keyboard.press(tecla);
+    await expect(link(endereco)).toBeFocused();
+  }
 });
 
 test("bloco cheio em 320 mantém título, contador e ação dentro do cartão", async ({

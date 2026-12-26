@@ -4,6 +4,7 @@
  */
 import type { Response } from "@playwright/test";
 import { FORNECEDORES, foraDaLista } from "../servidor/fornecedores.ts";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { criarConta, entrar, expect, test } from "./casca.ts";
 
 const CABECALHOS = ["content-security-policy", "content-security-policy-report-only"];
@@ -19,7 +20,7 @@ function conferir(resposta: Response | null, caminho: string) {
 test("nenhuma página libera endereço de quem não é fornecedor", async ({ page, casca }) => {
   test.skip(casca !== "next", "Só o serviço manda cabeçalho.");
   // Sem sessão: a página pública, a entrada, o cadastro e os textos.
-  for (const caminho of ["/", "/entrar", "/criar-conta", "/privacidade", "/termos"]) {
+  for (const caminho of [ENDERECOS.painel, "/entrar", "/criar-conta", "/privacidade", "/termos"]) {
     conferir(await page.goto(caminho), caminho);
   }
 

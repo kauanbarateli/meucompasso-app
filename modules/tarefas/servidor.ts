@@ -5,6 +5,7 @@ import {
   type Comando,
   type ComandoComImpedimento,
   type Consulta,
+  type Contexto,
   definirServidor,
 } from "@app/servidor/modulo";
 import {
@@ -152,6 +153,25 @@ const detalheDaTarefa: Consulta<{ id: string }, Tarefa | undefined> = {
   },
   montar: (linha) => linha ?? null,
 };
+
+/** Títulos de tarefas visíveis do titular. A ordem de entrada define quais entram no teto. */
+export async function lerTitulosDeTarefas(
+  contexto: Contexto,
+  ids: readonly Id[],
+): Promise<ReadonlyMap<Id, string>> {
+  const unicos = new Set<Id>();
+  for (const id of ids) {
+    unicos.add(id);
+    if (unicos.size === 500) break;
+  }
+  if (!unicos.size) return new Map();
+  const linhas = await tarefasDoTitular(contexto)
+    .clearSelect()
+    .select(["id", "title"])
+    .where("id", "in", [...unicos])
+    .execute();
+  return new Map(linhas.map(({ id, title }) => [id as Id, title]));
+}
 
 export const tarefasNoServidor = definirServidor({
   id: "tarefas",

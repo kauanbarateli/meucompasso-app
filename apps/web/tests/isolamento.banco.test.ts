@@ -32,7 +32,24 @@ const ENTIDADES = [
       { comando: "reabrirTarefa", changes: { status: { seen: "done", next: "open" } } },
     ],
   },
+  {
+    tipo: "itemDoDrive",
+    tabela: "drive_entries",
+    criar: "criarPasta",
+    editar: "editarItemDoDrive",
+    excluir: "excluirItemDoDrive",
+    detalhe: null,
+    lista: "drive",
+    campo: "name",
+    resto: { parent_id: { next: null } },
+    proprios: [
+      { comando: "esvaziarLixeiraDoDrive", changes: {} },
+      { comando: "editarItemDoDrive", changes: { trashed: { seen: true, next: false } } },
+    ],
+  },
 ] as const;
+
+const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -45,6 +62,7 @@ beforeAll(async () => {
   for (const pessoa of [a, b]) {
     await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
   }
+  await semearBiblioteca(a);
 });
 afterAll(() => ambiente?.fechar());
 
@@ -68,8 +86,35 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   const registradas = new Set(comandos().map((comando) => comando.entidade.tipo));
   // A API do Cofre tem testes próprios de A/B para a configuração e a confirmação.
   expect([...registradas].sort()).toEqual(
-    ["cofre", ...ENTIDADES.map((entidade) => entidade.tipo)].sort(),
+    [
+      "cofre",
+      "conexao",
+      ...ENTIDADES.map((entidade) => entidade.tipo),
+      ...ENTIDADES_BIBLIOTECA,
+    ].sort(),
   );
+});
+
+it("B não desconecta a conta conectada de A pelo registro da montagem", async () => {
+  const id = ambiente.novoId();
+  await contexto(a, ({ banco }) =>
+    sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
+        VALUES (${a.titular}, ${id}, 'fora', 'prova', 'Conta de A', now(), now(), 'web')`.execute(
+      banco,
+    ),
+  );
+  const antes = await linhasDe("connections", a.titular);
+  const tentar = (entity_id: string) =>
+    b.comando("desconectarServico", {
+      entity_id,
+      observed_version: 1,
+      changes: { connected: { seen: true, next: false } },
+    });
+  for (const resposta of [await tentar(id), await tentar(ambiente.novoId())]) {
+    expect(resposta.status).toBe(200);
+    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  }
+  expect(await linhasDe("connections", a.titular)).toEqual(antes);
 });
 
 describe.each(ENTIDADES)("$tipo", (entidade) => {
@@ -85,7 +130,7 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
 
   /** A mesma resposta, sem o que só ecoa o pedido. */
   const comoB = async (id: string) => {
-    const consulta = await b.consulta(entidade.detalhe, { id });
+    const consultas = entidade.detalhe ? [await b.consulta(entidade.detalhe, { id })] : [];
     const edicao = await b.comando(entidade.editar, {
       entity_id: id,
       observed_version: 1,
@@ -96,7 +141,7 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
     for (const { comando, changes } of entidade.proprios) {
       proprios.push(await b.comando(comando, { entity_id: id, observed_version: 1, changes }));
     }
-    return [consulta, edicao, exclusao, ...proprios].map(({ status, corpo }) => {
+    return [...consultas, edicao, exclusao, ...proprios].map(({ status, corpo }) => {
       const { request_id: _pedido, receipt, ...resto } = corpo;
       const { operation_id: _operacao, entity_id: _registro, ...recibo } = receipt ?? {};
       return { status, ...resto, recibo };
@@ -110,11 +155,15 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
 
     expect(alheio).toEqual(await comoB(ambiente.novoId()));
     expect(alheio).toEqual([
-      {
-        status: 404,
-        error: { code: "nao_encontrado", message: "Registro não encontrado." },
-        recibo: {},
-      },
+      ...(entidade.detalhe
+        ? [
+            {
+              status: 404,
+              error: { code: "nao_encontrado", message: "Registro não encontrado." },
+              recibo: {},
+            },
+          ]
+        : []),
       ...[entidade.editar, entidade.excluir, ...entidade.proprios].map(() => ({
         status: 200,
         recibo: expect.objectContaining({ result: "rejected", code: "nao_encontrado" }),
@@ -132,12 +181,16 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
       changes: { [entidade.campo]: { next: "De B" }, ...entidade.resto },
     });
 
-    expect((await b.consulta(entidade.detalhe, { id: deA })).corpo.data[entidade.campo]).toBe(
-      "De B",
-    );
-    expect((await a.consulta(entidade.detalhe, { id: deA })).corpo.data[entidade.campo]).toBe(
-      "De A",
-    );
+    async function ler(pessoa: Pessoa) {
+      if (entidade.detalhe)
+        return (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo.data;
+      const lista = (await pessoa.consulta(entidade.lista)).corpo.data as {
+        items: { id: string; name: string }[];
+      };
+      return lista.items.find(({ id }) => id === deA) as Record<string, string>;
+    }
+    expect((await ler(b))[entidade.campo]).toBe("De B");
+    expect((await ler(a))[entidade.campo]).toBe("De A");
     expect(await linhasDe(entidade.tabela, a.titular)).toEqual(antes);
   });
 
@@ -178,7 +231,10 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
         await registro.ler(comFiltroErrado, deA as never),
       ];
     });
-    expect(enganado).toEqual([[], null]);
+    expect(enganado).toEqual([
+      entidade.lista === "drive" ? { items: [], total_bytes: 0, trash_bytes: 0 } : [],
+      null,
+    ]);
 
     // E sem filtro nenhum.
     const donos = await contexto(
@@ -319,6 +375,22 @@ describe("toda tabela com dado de pessoa", () => {
       )`.execute(banco);
       await sql`INSERT INTO vault_retired_ids (owner_id, vault_id)
         VALUES (${a.titular}, ${ambiente.novoId()})`.execute(banco);
+    });
+    const conexao = ambiente.novoId();
+    await contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
+          changed_at, changed_channel)
+        VALUES (${a.titular}, ${conexao}, 'x', 'x', 'x', now(), now(), 'web')`.execute(banco);
+      await sql`INSERT INTO connection_permissions (owner_id, connection_id, permission)
+        VALUES (${a.titular}, ${conexao}, 'x')`.execute(banco);
+      await sql`INSERT INTO connection_requests (owner_id, id, service, state_hash, session_hash,
+          created_at, expires_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'x', ${Buffer.alloc(32, 1)},
+          ${Buffer.alloc(32, 2)}, now(), now() + interval '10 minutes')`.execute(banco);
+      await sql`INSERT INTO connection_revocations (owner_id, id, service, external_id)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x')`.execute(banco);
+      await sql`INSERT INTO connection_account_deletions (owner_id, started_at)
+        VALUES (${a.titular}, now())`.execute(banco);
     });
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
@@ -539,4 +611,56 @@ it("o prazo mínimo da chegada acompanha o vencimento definido pelo banco", asyn
   if (!linha) throw new Error("Prazo ausente.");
   expect(linha.expires_at.getTime()).toBe(linha.created_at.getTime() + 15 * 60_000);
   expect(linha.not_before.getTime()).toBeGreaterThanOrEqual(linha.expires_at.getTime() + 120_000);
+});
+
+async function semearBiblioteca(
+  pessoa: Pessoa,
+  obra = ambiente.novoId(),
+  registro = ambiente.novoId(),
+) {
+  const livro = await pessoa.comando("criarLivro", {
+    entity_id: obra,
+    changes: {
+      title: { next: "Livro sintético" },
+      author: { next: null },
+      edition: { next: null },
+      page_count: { next: 200 },
+      initial_page: { next: null },
+    },
+  });
+  expect(livro.corpo.receipt.result).toBe("applied");
+  const leitura = await pessoa.comando("registrarLeitura", {
+    entity_id: registro,
+    changes: {
+      work_id: { next: obra },
+      page: { next: 20 },
+      minutes: { next: 10 },
+      confirmed_rewind: { next: false },
+    },
+  });
+  expect(leitura.corpo.receipt.result).toBe("applied");
+  return { obra, registro };
+}
+
+it("isola livro e registro, inclusive com os mesmos identificadores nas duas contas", async () => {
+  const { obra, registro } = await semearBiblioteca(a);
+  const editarComoB = () =>
+    b.comando("corrigirRegistroDeLeitura", {
+      entity_id: registro,
+      observed_version: 1,
+      changes: { minutes: { seen: 10, next: 25 } },
+    });
+  expect((await b.consulta("historicoDeLeitura", { id: obra })).status).toBe(404);
+  expect((await editarComoB()).corpo.receipt).toMatchObject({
+    result: "rejected",
+    code: "nao_encontrado",
+  });
+  await semearBiblioteca(b, obra, registro);
+  expect((await editarComoB()).corpo.receipt.result).toBe("applied");
+  expect((await a.consulta("historicoDeLeitura", { id: obra })).corpo.data.registros).toMatchObject(
+    [{ id: registro, minutes: 10, version: 1 }],
+  );
+  expect((await b.consulta("historicoDeLeitura", { id: obra })).corpo.data.registros).toMatchObject(
+    [{ id: registro, minutes: 25, version: 2 }],
+  );
 });

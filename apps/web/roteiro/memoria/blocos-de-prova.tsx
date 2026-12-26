@@ -1,7 +1,9 @@
 import { fuso } from "@app/base/tempo";
+import { blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import { Painel, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel/interface";
-import { ContadorDeTarefas } from "@app/tarefas/interface";
+import { blocoDeTarefasDeHoje, ContadorDeTarefas } from "@app/tarefas/interface";
+import { Bloco } from "@app/ui";
 import { useState } from "react";
 import { SECOES, TELAS } from "../../telas/painel.ts";
 
@@ -193,9 +195,36 @@ function SecaoDefeituosa() {
     </section>
   );
 }
+function DadosDeProva() {
+  return (
+    <section className="bloco">
+      <h2>Dados de prova</h2>
+    </section>
+  );
+}
+
 export const SECOES_DE_PROVA: readonly SecaoDeAjustes[] = [
-  ...SECOES,
-  { id: "defeituosa", titulo: "Seção defeituosa", Secao: SecaoDefeituosa },
+  {
+    id: "dados-de-prova",
+    modulo: "prova",
+    titulo: "Dados de prova",
+    icone: "lista",
+    endereco: "/ajustes/dados-de-prova",
+    lugar: { coluna: "larga", ordem: 2 },
+    precisaDeInternet: false,
+    Secao: DadosDeProva,
+  },
+  ...SECOES.filter(({ id }) => id !== "conexoes"),
+  {
+    id: "defeituosa",
+    modulo: "prova",
+    titulo: "Seção defeituosa",
+    icone: "erro",
+    endereco: "/ajustes/defeituosa",
+    lugar: { coluna: "larga", ordem: 1 },
+    precisaDeInternet: true,
+    Secao: SecaoDefeituosa,
+  },
 ];
 
 function useLeituraDeDisposicao() {
@@ -230,8 +259,37 @@ function BlocoHabitos() {
   );
 }
 const acompanhamentoDeProva = { consulta: "exemploOutra", useLeitura: useLeituraDeDisposicao };
+function BlocoHabitosParaBiblioteca() {
+  return (
+    <Bloco titulo="Hábitos" icone="tarefas">
+      <p>Composição de prova</p>
+    </Bloco>
+  );
+}
+
 function TelaDeDisposicao() {
-  const estreitaSozinha = new URLSearchParams(location.search).has("estreitaSozinha");
+  const parametros = new URLSearchParams(location.search);
+  const estreitaSozinha = parametros.has("estreitaSozinha");
+  if (parametros.has("bibliotecaComHabitos")) {
+    return (
+      <>
+        <h1>Painel</h1>
+        <Painel
+          blocos={[
+            blocoDeTarefasDeHoje,
+            blocoDeLeituraAtual,
+            {
+              id: "habitos-de-prova",
+              titulo: "Hábitos",
+              Bloco: BlocoHabitosParaBiblioteca,
+              acompanhamento: acompanhamentoDeProva,
+              lugar: { coluna: "estreita", ordem: 3 },
+            },
+          ]}
+        />
+      </>
+    );
+  }
   return (
     <>
       <h1>Disposição</h1>

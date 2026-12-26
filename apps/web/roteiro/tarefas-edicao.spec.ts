@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { expect, test } from "./casca.ts";
 
 async function abrirDetalhe(page: Page, titulo: string) {
-  await page.locator('a[href="/tarefas"]').first().click();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
   await page.getByRole("button", { name: titulo, exact: true }).click();
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(titulo);
@@ -224,7 +225,7 @@ test("editar depois que concluir não chegou permite concluir novamente", async 
   await app.abrir();
   const titulo = "Tarefa alterada durante a falha";
   await app.tarefaDeOntem(titulo);
-  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
   const soltar = await app.segurarEnvio();
   const concluir = page.getByRole("checkbox", { name: `Concluir ${titulo}` });
   await concluir.click();
@@ -249,7 +250,7 @@ test("concluir, mudar prazo e desfazer devolvem o foco pelo teclado", async ({ p
   await app.abrir();
   const titulo = "Tarefa que muda de grupo";
   await app.tarefaDeOntem(titulo);
-  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
   const linha = page.getByRole("button", { name: titulo, exact: true });
   await page.getByRole("checkbox", { name: `Concluir ${titulo}` }).focus();
   await page.keyboard.press("Space");
@@ -299,7 +300,7 @@ test("situação recusada relê a folha e permite agir na situação nova", asyn
 test("o clique devolve o foco ao botão que abriu a folha", async ({ page, app }) => {
   await app.abrir();
   await app.tarefaDeOntem("Abriu a folha com o mouse");
-  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
 
   const anterior = page.getByRole("button", { name: "Nova tarefa", exact: true });
   const acionador = page.getByRole("button", { name: "Abriu a folha com o mouse", exact: true });

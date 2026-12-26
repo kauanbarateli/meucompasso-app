@@ -8,7 +8,10 @@ import { diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao, type PortaDeDados, type Recibo } from "@app/cliente/dados";
 import { montarListaDeTarefas, montarTarefasDeHoje, type TarefaDoDia } from "@app/tarefas/dominio";
 
+import { consultaBiblioteca, type EstadoDaBiblioteca, enviarBiblioteca } from "./biblioteca.ts";
+
 interface Estado {
+  biblioteca?: EstadoDaBiblioteca;
   fuso: Fuso;
   tarefas: TarefaDoDia[];
   recibos: Record<string, { conteudo: string; recibo: Recibo }>;
@@ -21,6 +24,9 @@ export interface Controle {
   segurar: boolean;
   soltar(fim?: "sem_chegar" | "sem_resposta"): void;
   derrubarConsultas: boolean;
+  falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
+  proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
+  corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
   semSessaoDeProva: boolean;
   tarefasInvalidas: string | null;
   atrasoDasConsultas: number;
@@ -47,6 +53,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const estado: Estado = guardado
     ? JSON.parse(guardado)
     : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], recibos: {} };
+  estado.biblioteca ??= { livros: [], registros: [] };
+  const biblioteca = estado.biblioteca;
   const guardar = () => sessionStorage.setItem(CHAVE, JSON.stringify(estado));
   guardar();
   const hoje = () => diaCivilDe(relogio.agora(), estado.fuso);
@@ -62,6 +70,14 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       for (const responder of perguntas.splice(0)) responder();
     },
     perderRespostas: 0,
+    corrigirPrimeiraLeitura(pagina, minutos) {
+      const registro = biblioteca.registros.find((item) => !item.deleted);
+      if (!registro) throw new Error("Falta um registro sintético para corrigir.");
+      registro.page = pagina;
+      registro.minutes = minutos;
+      registro.version++;
+      guardar();
+    },
     segurar: false,
     soltar() {},
     consultas: 0,
@@ -138,6 +154,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
       if (nome === "exemploOutra") return { pronto: true };
       if (nome === "exemploExpiracao") {
         if (controle.semSessaoDeProva) throw new FalhaDeDados("sem_sessao", "Entre de novo.");
@@ -145,6 +162,12 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (nome === "detalheDaTarefa" && segurarPergunta) {
         await new Promise<void>((pronto) => perguntas.push(pronto));
+      }
+      if (
+        controle.falhaDaBiblioteca &&
+        ["resumoDaBiblioteca", "historicoDeLeitura", "leituraAtual"].includes(nome)
+      ) {
+        throw new FalhaDeDados(controle.falhaDaBiblioteca, "Falha sintética da Biblioteca.");
       }
       if (controle.derrubarConsultas) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
       if (nome === "detalheDaTarefa") {
@@ -161,6 +184,10 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         );
         return montarListaDeTarefas(tarefas);
       }
+      const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
+      if (leitura !== undefined) return leitura;
+      if (nome === "drive")
+        return { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false };
       if (nome !== "tarefasDeHoje") throw new FalhaDeDados("nao_encontrado", "Sem consulta.");
       if (controle.tarefasInvalidas === "vazia") return {};
       const resposta = montarTarefasDeHoje({
@@ -173,6 +200,10 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         : resposta;
     },
     async enviar(operacao) {
+      const falha = controle.proximaFalhaDeEnvio;
+      delete controle.proximaFalhaDeEnvio;
+      if (falha === "aceite_pendente")
+        throw new FalhaDeDados(falha, "Leia e aceite os textos para continuar.");
       if (controle.segurar) {
         controle.segurar = false;
         const fim = await new Promise<"sem_chegar" | "sem_resposta" | undefined>((pronto) => {
@@ -187,10 +218,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         throw new FalhaDeDados("conflito_de_recibo", "Operação repetida com outro conteúdo.");
       }
       if (!feito) {
-        const version = aplicar(operacao);
+        const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
+        const version = leitura ? null : aplicar(operacao);
         feito = {
           conteudo,
-          recibo: {
+          recibo: leitura ?? {
             operation_id: operacao.operation_id,
             entity_id: operacao.entity_id,
             result: version === null ? "rejected" : "applied",
@@ -202,6 +234,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         estado.recibos[operacao.operation_id] = feito;
         guardar();
       }
+      if (falha === "indisponivel") throw new FalhaDeDados(falha, SEM_RESPOSTA);
       if (controle.perderRespostas > 0) {
         controle.perderRespostas--;
         throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);

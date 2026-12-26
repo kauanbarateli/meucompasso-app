@@ -2,6 +2,7 @@
 import { diaCivilDe, fuso, instante, somarDias } from "@app/base/tempo";
 import type { Locator, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { type Casca, criarConta, entrar, expect, test } from "./casca.ts";
 
 const TITULO = "Enviar a proposta para a Ana";
@@ -253,6 +254,94 @@ test("resposta perdida ao concluir: a tela termina mostrando o que foi gravado",
   await expect(caixa(page)).toBeChecked();
 });
 
+test("concluir e recarregar na hora", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "Confere o envio HTTP que atravessa a recarga da página.");
+  await app.abrir();
+  await criar(page);
+  const soltar = await app.segurarEnvio();
+  const pedido = page.waitForRequest("**/api/v1/comandos");
+  await caixa(page).click();
+  const { entity_id } = (await pedido).postDataJSON();
+
+  const inicio = Date.now();
+  await soltar();
+  await page.reload();
+  await expect
+    .poll(
+      async () => {
+        const resposta = await page.request.get("/api/v1/consultas/tarefasDeHoje", {
+          headers: app.cabecalhos(),
+        });
+        if (!resposta.ok()) return resposta.status();
+        const { data } = await resposta.json();
+        return data.tarefas.find(({ id }: { id: string }) => id === entity_id)?.status;
+      },
+      { timeout: Math.max(1, 3000 - (Date.now() - inicio)) },
+    )
+    .toBe("done");
+});
+
+for (const trocar of [false, true]) {
+  test(`um comando atrasado de A preserva a conta após ${trocar ? "a troca" : "a saída"}`, async ({
+    page,
+    app,
+    casca,
+  }) => {
+    test.skip(casca !== "next", "Exercita o cookie e a conta da tela na API real.");
+    const a = await criarConta();
+    await entrar(page, a);
+    const enviados = envios(page);
+    await criar(page);
+    const criacao = enviados[0];
+    const soltar = await app.segurarEnvio();
+    const pedido = page.waitForRequest("**/api/v1/comandos");
+    await caixa(page).click();
+    const comando = await pedido;
+    expect(comando.headers()["x-app-account"]).toBe(a.titular);
+
+    const origem = new URL(page.url()).origin;
+    const saiu = await page.request.post("/api/sair", {
+      headers: { origin: origem },
+      form: { conta: a.titular },
+      maxRedirects: 0,
+    });
+    expect(saiu.status()).toBe(303);
+
+    const outra = trocar ? await criarConta() : null;
+    if (outra) {
+      const aba = await page.context().newPage();
+      await entrar(aba, outra);
+      const criada = await page.request.post("/api/v1/comandos", {
+        headers: { origin: origem, "x-app-account": outra.titular },
+        data: { ...criacao, operation_id: crypto.randomUUID() },
+      });
+      expect((await criada.json()).receipt.result).toBe("applied");
+    }
+
+    const resposta = page.waitForResponse((recebida) => recebida.request() === comando);
+    await soltar();
+    expect((await resposta).status()).toBe(401);
+    const titular = outra?.titular ?? a.titular;
+    const cabecalhos = { "x-app-account": titular };
+    const sessao = await page.request.get("/api/v1/consultas/minhaConta", { headers: cabecalhos });
+    expect(sessao.status()).toBe(outra ? 200 : 401);
+
+    if (outra) {
+      // Mesmo com o cookie de B e um identificador válido em B, o envelope de A é recusado.
+      const repetida = await page.request.post("/api/v1/comandos", {
+        headers: { origin: origem, "x-app-account": a.titular },
+        data: comando.postDataJSON(),
+      });
+      expect(repetida.status()).toBe(401);
+      const detalhe = await page.request.get(
+        `/api/v1/consultas/detalheDaTarefa?id=${criacao?.entity_id}`,
+        { headers: cabecalhos },
+      );
+      expect((await detalhe.json()).data.status).toBe("open");
+    }
+  });
+}
+
 test.describe("cliques enquanto a resposta não chega", () => {
   test("vale a última intenção, um comando de cada vez", async ({ page, app, casca }) => {
     await app.abrir();
@@ -291,7 +380,8 @@ test.describe("cliques enquanto a resposta não chega", () => {
     const soltar = await app.segurarEnvio();
 
     for (const _clique of ["concluir", "reabrir", "concluir"]) await caixa(page).click();
-    await soltar();
+    if (casca === "next") await app.enviando(soltar);
+    else await soltar();
 
     await expect(caixa(page)).toBeChecked();
     await page.reload();
@@ -760,7 +850,7 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
   test.skip(({ casca }) => casca !== "memoria", "Precisa mandar no relógio.");
   // Dois minutos antes da meia-noite de 16 para 17 de março, em São Paulo.
   const ANTES = new Date("2026-03-17T02:58:00Z");
-  const consultas = (page: Page) => page.evaluate(() => window.memoria.consultas);
+  const consultas = (page: Page) => page.evaluate(() => ({ ...window.memoria.consultasPorNome }));
 
   /** Uma de hoje em aberto e uma de ontem concluída agora. */
   async function painelComFeitaDeOntem(page: Page, app: Casca) {
@@ -793,7 +883,7 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     await expect(caixa(page, "Pagar o condomínio")).toHaveCount(0);
   });
 
-  test("não consulta nada até o dia virar, e na virada consulta uma vez", async ({ page, app }) => {
+  test("na virada relê tarefasDeHoje uma vez; antes dela não consulta", async ({ page, app }) => {
     await page.clock.install({ time: new Date("2026-03-17T02:40:00Z") });
     await app.abrir("America/Sao_Paulo");
     await criar(page);
@@ -802,11 +892,14 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     const antes = await consultas(page);
 
     await page.clock.runFor("15:00");
-    expect(await consultas(page)).toBe(antes);
+    expect(await consultas(page)).toEqual(antes);
 
     await page.clock.runFor("10:00");
     await expect(linhas(page)).toContainText("Atrasada");
-    expect(await consultas(page)).toBe(antes + 1);
+    expect(await consultas(page)).toEqual({
+      ...antes,
+      tarefasDeHoje: (antes.tarefasDeHoje ?? 0) + 1,
+    });
   });
 
   test("computador que dormiu: o relógio saltou e o temporizador não", async ({ page, app }) => {
@@ -834,13 +927,16 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
 
     await expect(linhas(page)).toHaveCount(1);
     await expect(linhas(page)).toContainText("Atrasada");
-    await expect(bloco(page).getByRole("status")).toContainText("Não foi possível atualizar.");
+    const aviso = bloco(page)
+      .getByRole("status")
+      .filter({ hasText: "Não foi possível atualizar." });
+    await expect(aviso).toBeVisible();
 
     await page.evaluate(() => {
       window.memoria.derrubarConsultas = false;
     });
-    await bloco(page).getByRole("button", { name: "Tentar de novo" }).click();
-    await expect(bloco(page).getByRole("status")).toHaveCount(0);
+    await aviso.getByRole("button", { name: "Tentar de novo", exact: true }).click();
+    await expect(aviso).toHaveCount(0);
   });
 
   test("a janela aberta na virada guarda o texto e o foco", async ({ page, app }) => {
@@ -980,7 +1076,7 @@ test.describe("só em memória: relógio e estados de carga", () => {
 
   test("mostra que está carregando", async ({ page }) => {
     await page.addInitScript(() => sessionStorage.setItem("atraso", "1500"));
-    await page.goto("/");
+    await page.goto(ENDERECOS.painel);
 
     await expect(bloco(page).getByRole("status")).toContainText("Carregando tarefas…");
     await expect(bloco(page).getByText("Nenhuma tarefa para hoje.")).toBeVisible();
@@ -988,13 +1084,13 @@ test.describe("só em memória: relógio e estados de carga", () => {
 
   test("mostra o erro e carrega na nova tentativa", async ({ page }) => {
     await page.addInitScript(() => sessionStorage.setItem("derrubar", "sim"));
-    await page.goto("/");
+    await page.goto(ENDERECOS.painel);
 
     await expect(bloco(page)).toContainText("Não foi possível carregar as tarefas.");
     await page.evaluate(() => {
       window.memoria.derrubarConsultas = false;
     });
-    await page.getByRole("button", { name: "Tentar de novo" }).click();
+    await bloco(page).getByRole("button", { name: "Tentar de novo", exact: true }).click();
     await expect(bloco(page).getByText("Nenhuma tarefa para hoje.")).toBeVisible();
   });
 });
@@ -1060,7 +1156,11 @@ test.describe("só no Next: conta, sessão e serviço", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(bloco(page)).toContainText("Não foi possível atualizar.");
     await page.unroute("**/api/v1/consultas/**");
-    await page.getByRole("button", { name: "Tentar de novo" }).click();
+    await bloco(page)
+      .getByRole("status")
+      .filter({ hasText: "Não foi possível atualizar." })
+      .getByRole("button", { name: "Tentar de novo", exact: true })
+      .click();
     await expect(bloco(page)).not.toContainText("Não foi possível atualizar.");
   });
 
@@ -1177,14 +1277,14 @@ test.describe("só no Next: conta, sessão e serviço", () => {
 
   test("com sessão, a raiz é o Painel", async ({ page, app }) => {
     await app.abrir();
-    await page.goto("/");
+    await page.goto(ENDERECOS.painel);
 
     await expect(bloco(page)).toBeVisible();
     await expect(page.getByRole("heading", { name: /Comece o dia/ })).toHaveCount(0);
   });
 
   test("sem sessão, a raiz é a página pública, e senha errada não entra", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(ENDERECOS.painel);
     await expect(page.getByRole("heading", { name: /Comece o dia/ })).toBeVisible();
     await expect(bloco(page)).toHaveCount(0);
     // A descrição para busca só fala do que existe.

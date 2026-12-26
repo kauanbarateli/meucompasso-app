@@ -150,6 +150,32 @@
   font: var(--mc-type-linha);
 }
 
+/* Na largura de referência, o conteúdo útil mede 1156 px. As duas colunas encolhem juntas. */
+.ajustes-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 442fr) minmax(0, 696fr);
+  align-items: start;
+  gap: var(--mc-space-18);
+  max-width: 1156px;
+}
+.ajustes-grade:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ajustes-coluna {
+  display: grid;
+  gap: var(--mc-space-18);
+  min-width: 0;
+}
+.ajustes-coluna :is(h2, h3):focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+@media (width < 1100px) {
+  .ajustes-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .painel-cabecalho {
   overflow-x: clip;
   padding: var(--mc-space-24) var(--mc-space-34) 0;
@@ -285,18 +311,41 @@
   .estrutura .menu-marca {
     display: none;
   }
+  /*
+   * Com mais telas do que cabem, o menu rola de lado por dentro, e a página nunca. A folga em
+   * volta, desfeita pela margem, é onde o anel de foco cabe sem ser cortado.
+   */
   .estrutura .menu nav {
     display: flex;
     flex: 1;
     min-width: 0;
-    gap: var(--mc-space-8);
-    padding: 0;
+    gap: var(--mc-space-4);
+    overflow-x: auto;
+    margin: calc(-1 * var(--mc-space-6));
+    padding: var(--mc-space-6);
+    scroll-padding-inline: var(--mc-space-6);
+    scrollbar-width: none;
   }
+  /* Recuo curto: na borda aparece o começo do item seguinte, e se vê que há mais. */
   .estrutura .menu nav a {
-    min-height: var(--mc-size-40);
-    height: var(--mc-size-40);
+    flex: 0 0 auto;
+    min-height: var(--mc-size-44);
+    height: var(--mc-size-44);
     gap: var(--mc-space-8);
-    padding: 0 var(--mc-space-8);
+    padding: 0 var(--mc-space-6);
+    white-space: nowrap;
+  }
+  /* A tela atual não sai de vista. */
+  .estrutura .menu nav a[aria-current="page"] {
+    position: sticky;
+    left: 0;
+    right: 0;
+    z-index: 1;
+  }
+  .estrutura .menu nav a:focus-visible:not([aria-current="page"]) {
+    position: relative;
+    z-index: 2;
+    background: var(--mc-superficie-menu);
   }
   .estrutura .menu-conta {
     margin: 0;

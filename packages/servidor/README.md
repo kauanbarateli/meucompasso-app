@@ -7,6 +7,8 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `api.ts` | `criarApi`: recebe `Request` e devolve `Response` em `/api/v1/comandos` e `/api/v1/consultas/{nome}` |
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
+| `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
+| `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
@@ -86,6 +88,14 @@ Consultas: `detalheDaOperacao` (com o conteúdo, enquanto existe) e `historicoDe
 - **Ninguém fica "conferindo" para sempre.** Quando a fila desiste do trabalho, a operação sai dali na mesma transação (`desistir`, em `lib/desistencia.ts`). Se o trabalho morre sem registrar (processo morto na última tentativa, trabalho cancelado ou já apagado), a leitura já mostra o estado certo, e o comando da pessoa grava o salto antes de agir. **Confirmada volta a proposta**, com `not_applied`: "em andamento" é gravado antes da chamada, então nada saiu. O resto vai para a conferir à mão.
 
 **Limites conhecidos.** O estado que a fila muda não entra no diário de sincronização.
+
+## Credenciais de serviços de fora
+
+A tabela fica no esquema `connection_private`, com o papel próprio `app_secrets`, que o serviço assume dentro da transação da pessoa só para ler e gravar. O papel da pessoa e o da fila não a alcançam, e a política dele filtra o titular. A cifra é AES-256-GCM, presa à chave, ao titular e ao identificador: copiada para outra linha, não abre.
+
+`lerChaves` recebe `número:base64,número:base64`, com chaves de 32 bytes; a primeira é a atual. **Trocar de chave são dois passos:** primeiro a nova entra atrás da atual em todos os processos (`1:antiga,2:nova`), depois passa à frente (`2:nova,1:antiga`), e só então `trocarChave` roda. A antiga sai quando ela devolve zero trocadas e zero ilegíveis.
+
+**Ameaça.** Quem lê o ambiente do serviço e o banco abre tudo; quem lê só o banco, ou uma cópia dele, não. **Limite.** A chave fica na memória do processo, e o papel `app_service` pode assumir `app_secrets`: a separação protege de consulta errada e de exportação, não de quem executa código no serviço.
 
 ## Para um módulo entrar
 

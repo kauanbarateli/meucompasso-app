@@ -3,6 +3,7 @@
  * HTML falhar ou se não houver JavaScript, nada da conta aparece.
  */
 import type { Page } from "@playwright/test";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "A cobertura é da casca web.");
@@ -35,7 +36,12 @@ const reterScripts = (page: Page) =>
 
 test("toda página com dados sai do serviço coberta, e só ela", async ({ page }) => {
   await noPainel(page);
-  for (const caminho of ["/", "/tarefas", "/ajustes", "/primeiro-acesso"]) {
+  for (const caminho of [
+    ENDERECOS.painel,
+    ENDERECOS.tarefas,
+    ENDERECOS.ajustes,
+    "/primeiro-acesso",
+  ]) {
     const html = await (await page.request.get(caminho)).text();
     expect(html, caminho).toContain('<div data-com-conta="" data-sessao-por-conferir="">');
     expect(html, caminho).toContain("<noscript>");
@@ -69,7 +75,7 @@ for (const [onde, depoisDe] of [
     await noPainel(page);
     let mexidas = 0;
     await page.route(
-      (endereco) => endereco.pathname === "/",
+      (endereco) => endereco.pathname === ENDERECOS.painel,
       async (rota) => {
         const resposta = await rota.fetch();
         const html = await resposta.text();
@@ -95,7 +101,7 @@ test("sem JavaScript, fica coberta e diz o motivo", async ({ page, browser, base
     storageState: await page.context().storageState(),
   });
   const aba = await semJs.newPage();
-  await aba.goto("/");
+  await aba.goto(ENDERECOS.painel);
 
   await expect(escrito(aba)).toBeHidden();
   // O localizador por texto do Playwright pula o que está em `noscript`.

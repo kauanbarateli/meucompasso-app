@@ -41,6 +41,9 @@ public enum Ponte {
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
         "detalheDaTarefa": ["id": formatoDeIdentificador],
+        "historicoDeLeitura": [
+            "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
+        ],
         "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"]
     ]
 
@@ -132,6 +135,7 @@ public enum Ponte {
         guard let pedidos = valor as? [String: Any], !pedidos.isEmpty,
             let lista = parametrosDasConsultas[consulta]
         else { return nil }
+        guard consulta != "historicoDeLeitura" || pedidos["id"] != nil else { return nil }
         var lidos: [String: String] = [:]
         for (nome, valor) in pedidos {
             guard let formato = lista[nome], let escrito = valor as? String, casa(escrito, formato)

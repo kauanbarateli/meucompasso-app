@@ -38,6 +38,7 @@ Não há senha no repositório: o contêiner aceita conexão sem senha, só a pa
 | `app_migrator` | migrações. No serviço publicado, é o dono criado pelo provedor | ignora |
 | `app_service` | conexão do serviço e tabelas de login (`identity`) | obedece |
 | `app_person` | o pedido de uma pessoa e o trabalho dela, assumido dentro da transação; não entra sozinho | obedece |
+| `app_secrets` | as credenciais de serviços de fora (`connection_private`), assumido dentro da transação da pessoa só para ler e gravar; não entra sozinho | obedece, filtrando o titular |
 | `app_worker` | a fila, que atravessa contas: a tabela `jobs`, as datas do que vence e a lista de titulares; nas tabelas de autorização de `identity`, só número da linha, vencimento e vínculo ([ADR 0019](../../docs/adr/0019-autorizacao-unica-de-clientes.md)); só apaga o que passou do prazo | obedece, com políticas próprias |
 
 Papéis do Postgres valem para o servidor inteiro, não para uma base: um atributo trocado, à mão ou por uma migração de outra branch, continua mesmo nas bases novas, até `pnpm banco:apagar`.
@@ -63,6 +64,6 @@ As tabelas de login são o SQL que a biblioteca gera. Ao atualizá-la, o teste `
 
 ## Chaves privadas pendentes de remoção
 
-`storage_private.removal_queue` guarda só chave aleatória e prazo, sem titular. A criação da chave agenda a remoção para 24 horas depois. O campo `not_before` não antecede o fim do endereço de envio mais dois minutos, nem o fim da posse de conferência mais recente; a publicação da vencedora retira sua reserva na mesma transação. A exclusão preserva o prazo anterior para não apagar uma chegada enquanto seu endereço ainda pode ser usado. A consulta de vencidas é apenas uma lista, não uma autorização para apagar.
+`storage_private.removal_queue` guarda uma chave aleatória, o prazo e o titular enquanto a conta existir. A criação da chave agenda a remoção para 24 horas depois. O campo `not_before` preserva o fim do endereço de envio mais dois minutos e o fim da posse de conferência mais recente. A publicação retira a reserva da chave definitiva na mesma transação.
 
-Ameaça: um envio iniciado antes do vencimento pode terminar depois dele, e um finalizador pode estar em curso durante a exclusão da conta. O prazo reduz a chance de corrida, mas não prova que os escritores terminaram. MC21-01 precisa reclamar a chave, impedir publicação simultânea e comprovar a quiescência dos escritores antes de remover definitivamente o marcador; sem essa prova, deve conservá-lo e reconciliar a remoção. A limpeza e a medição da duração máxima dos escritores ainda não existem aqui.
+Quando a conta é excluída, as chaves ficam na fila com o titular nulo e o prazo preservado. A limpeza do executor toma somente chaves sem titular que venceram e já não têm registro de armazenamento. Ela remove por chave exata e confirma no banco depois de o armazenamento responder. Se a confirmação se perder, a mesma chave pode ser removida de novo. O prazo de um escritor no provedor real depende da configuração do armazenamento.

@@ -280,15 +280,27 @@ importers:
 
   apps/web:
     dependencies:
+      '@app/arquivos':
+        specifier: workspace:*
+        version: link:../../modules/arquivos
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
+      '@app/biblioteca':
+        specifier: workspace:*
+        version: link:../../modules/biblioteca
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
       '@app/cofre':
         specifier: workspace:*
         version: link:../../modules/cofre
+      '@app/conectores':
+        specifier: workspace:*
+        version: link:../../packages/conectores
+      '@app/conexoes':
+        specifier: workspace:*
+        version: link:../../modules/conexoes
       '@app/conta':
         specifier: workspace:*
         version: link:../../modules/conta
@@ -317,9 +329,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@app/conectores':
-        specifier: workspace:*
-        version: link:../../packages/conectores
       '@app/testes':
         specifier: workspace:*
         version: link:../../packages/testes
@@ -341,6 +350,71 @@ importers:
       vite:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)
+
+  modules/arquivos:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/conectores':
+        specifier: workspace:*
+        version: link:../../packages/conectores
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/biblioteca:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
 
   modules/cofre:
     dependencies:
@@ -375,6 +449,43 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+
+  modules/conexoes:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/conectores':
+        specifier: workspace:*
+        version: link:../../packages/conectores
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@app/conta':
+        specifier: workspace:*
+        version: link:../conta
+      '@app/testes':
+        specifier: workspace:*
+        version: link:../../packages/testes
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
 
   modules/conta:
     dependencies:

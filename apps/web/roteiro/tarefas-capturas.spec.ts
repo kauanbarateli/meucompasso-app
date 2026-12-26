@@ -5,6 +5,7 @@ import { criarBanco } from "@app/servidor/banco";
 import { exigirBancoLocal } from "@app/testes/banco-local";
 import { sql } from "kysely";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { criarConta, entrar, expect, test } from "./casca.ts";
 
 const pastaDasCapturas = resolve(
@@ -29,7 +30,7 @@ test("capturas da lista e folha e auditoria nos dois temas", async ({
   await app.abrir();
   const nomes = ["Revisar os custos da campanha", "Enviar proposta de identidade visual"] as const;
   for (const nome of nomes) await app.tarefaDeOntem(nome);
-  await page.locator('a[href="/tarefas"]').first().click();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
   await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).click();
   const nova = page.getByRole("dialog", { name: "Nova tarefa" });
   await nova.getByLabel("O que você precisa fazer?").fill("Conferir os textos da campanha");
@@ -161,7 +162,7 @@ test("mede a lista com 2 mil tarefas sintéticas", async ({ page, casca }, info)
   await entrar(page, acesso);
   const inicio = performance.now();
   const resposta = page.waitForResponse("**/api/v1/consultas/listaDeTarefas**");
-  await page.locator('a[href="/tarefas"]').first().click();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
   const pagina = await resposta;
   const corpo = await pagina.json();
   const consultaMs = Math.round(performance.now() - inicio);

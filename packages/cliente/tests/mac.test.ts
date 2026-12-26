@@ -111,14 +111,17 @@ describe("adaptador de dados do Mac", () => {
     expect(enviadas).toEqual([ler("pedido.detalhe.exemplo.json")]);
   });
 
-  it("leva o filtro de situação da lista ao Mac", async () => {
-    const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
-    const pedido = ler("pedido.lista-filtrada.exemplo.json");
+  it.each(["lista-filtrada", "historico-leitura"])(
+    "leva os parâmetros de %s ao Mac",
+    async (nome) => {
+      const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+      const pedido = ler(`pedido.${nome}.exemplo.json`);
 
-    await dados.consultar("listaDeTarefas", pedido.params);
+      await dados.consultar(pedido.name, pedido.params);
 
-    expect(enviadas).toEqual([pedido]);
-  });
+      expect(enviadas).toEqual([pedido]);
+    },
+  );
 
   const recusadas = ler("respostas-recusadas.json") as {
     caso: string;

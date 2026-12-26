@@ -2,6 +2,7 @@
 import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { BrowserContext, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { ENDERECOS } from "../telas/enderecos.ts";
 import { type Acesso, capturasDoMotor, criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O aceite é da casca web.");
@@ -21,7 +22,7 @@ test("para na tela do aceite, exige a marca e depois leva ao Painel", async ({ p
   const pessoa = await criarConta(undefined, { semAceite: true });
   await entrarSemAceite(page, pessoa);
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toHaveCount(0);
-  for (const endereco of ["/", "/primeiro-acesso"]) {
+  for (const endereco of [ENDERECOS.painel, "/primeiro-acesso"]) {
     await page.goto(endereco);
     await expect(page).toHaveURL(/\/aceite$/);
   }
@@ -44,7 +45,7 @@ test("sair encerra a sessão", async ({ page }) => {
 
   await page.getByRole("button", { name: "Sair" }).click();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(ENDERECOS.painel);
   await page.goto("/aceite");
   await expect(page).toHaveURL(/\/entrar$/);
 });
@@ -66,7 +67,7 @@ test("aceita sem JavaScript", async ({ browser, baseURL }) => {
   await marcar(page).check();
   await aceitar(page);
 
-  await expect(page).toHaveURL(new RegExp(`^${baseURL}/$`));
+  await expect(page).toHaveURL(ENDERECOS.painel);
   await contexto.close();
 });
 
@@ -136,7 +137,7 @@ test("sair limpa os envios desta aba e avisa as outras", async ({ page, context 
 
   await page.getByRole("button", { name: "Sair" }).click();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(ENDERECOS.painel);
   await expect(outra).toHaveTitle(`saiu:${pessoa.titular}`);
   expect(await page.evaluate(() => sessionStorage.getItem("tarefas.envio"))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("tema"))).toBe("grafite");
@@ -453,7 +454,7 @@ for (const gatilho of ["o aviso de outra aba", "Sair desta página"] as const) {
 test("a aba que sai é coberta, vai para / e só para lá", async ({ page }) => {
   await entrarSemAceite(page, await criarConta(undefined, { semAceite: true }));
   const entradas = await reter(page, "/entrar");
-  const inicio = await reter(page, "/");
+  const inicio = await reter(page, ENDERECOS.painel);
 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect.poll(() => inicio.length).toBeGreaterThan(0);

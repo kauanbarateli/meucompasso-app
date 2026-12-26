@@ -111,6 +111,13 @@ export async function finalizarArquivo(
     if (!linhas.rows[0]) throw new Recusa("nao_encontrado");
     return linhas.rows[0];
   }
+  async function conferirEntrada(banco: Transacao, finalidade: FinalidadeDeArquivo) {
+    if (!finalidade.lerEntrada) return;
+    const entrada = await finalidade.lerEntrada(banco, sessao.titular, objeto);
+    if (!entrada) throw new Recusa("nao_encontrado");
+    if (entrada.cancelada) throw new Recusa("envio_cancelado");
+  }
+
   const preparo = await fontes.banco.comoPessoa(sessao.titular, async (banco) => {
     await contaComAceite(fontes, banco, sessao.titular);
     await travarContador(banco);
@@ -132,6 +139,9 @@ export async function finalizarArquivo(
       await registrar(banco, estado);
       return { estado } as const;
     }
+    const finalidade = finalidades[linha.purpose];
+    if (!finalidade) throw new Recusa("invalido");
+    await conferirEntrada(banco, finalidade);
     if (
       linha.created_at.getTime() + LIMITES.arquivos.orfaoHoras * 60 * 60 * 1000 <=
       linha.db_now.getTime()
@@ -159,8 +169,6 @@ export async function finalizarArquivo(
       await registrar(banco, "conflict");
       return { estado: "conflict" as const };
     }
-    const finalidade = finalidades[linha.purpose];
-    if (!finalidade) throw new Recusa("invalido");
     return { linha, finalidade, token } as const;
   });
   if ("estado" in preparo) return responder(preparo.estado);
@@ -339,6 +347,7 @@ export async function finalizarArquivo(
     const anterior = await recibo(banco);
     if (anterior) return anterior;
     const linha = await lerLinha(banco);
+    await conferirEntrada(banco, preparo.finalidade);
     if (
       linha.status !== "checking" ||
       linha.checking_token !== preparo.token ||

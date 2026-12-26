@@ -4,6 +4,9 @@ import { FalhaDeDados, type PortaDeDados, type Recibo } from "./dados.ts";
 
 /** Sem resposta neste tempo, a tela devolve o controle. Reenviar é seguro. */
 const ESPERA = 15_000;
+const LIMITE_KEEPALIVE = 64 * 1024;
+// A cota do navegador vale para os envios da página, mesmo se a porta for recriada.
+let bytesEmVoo = 0;
 const SEM_RESPOSTA = "Sem resposta. Confira a conexão e tente de novo.";
 
 export function criarDadosHttp(
@@ -33,7 +36,7 @@ export function criarDadosHttp(
       });
       const hora = Date.parse(resposta.headers.get("date") ?? "");
       if (!Number.isNaN(hora)) aoSaberAHora?.(instante(new Date(hora).toISOString()));
-      corpo = await resposta.json();
+      corpo = (await resposta.json()) as typeof corpo;
     } catch {
       throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
     }
@@ -51,13 +54,22 @@ export function criarDadosHttp(
       return (await pedir(`/api/v1/consultas/${nome}${busca}`)).data;
     },
     async enviar(operacao) {
-      const { receipt } = await pedir("/api/v1/comandos", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(operacao),
-      });
-      if (!receipt) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
-      return receipt;
+      const body = JSON.stringify(operacao);
+      const bytes = new TextEncoder().encode(body).byteLength;
+      const keepalive = bytesEmVoo + bytes <= LIMITE_KEEPALIVE;
+      if (keepalive) bytesEmVoo += bytes;
+      try {
+        const { receipt } = await pedir("/api/v1/comandos", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body,
+          ...(keepalive && { keepalive: true }),
+        });
+        if (!receipt) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+        return receipt;
+      } finally {
+        if (keepalive) bytesEmVoo -= bytes;
+      }
     },
   };
 }

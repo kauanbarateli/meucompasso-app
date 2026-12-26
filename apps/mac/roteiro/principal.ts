@@ -9,11 +9,12 @@ import { FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useProtegerRascunho } from "@app/cliente/interface";
 import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { AcoesDeTarefasDeProva } from "../../web/roteiro/memoria/acoes-de-tarefas.tsx";
 import { SECOES_DE_PROVA, TELAS_DE_PROVA } from "../../web/roteiro/memoria/blocos-de-prova.tsx";
 import { comContaSintetica } from "../../web/roteiro/memoria/conta.ts";
 import { criarDadosEmMemoria } from "../../web/roteiro/memoria/dados.ts";
 import { CascaDoMac } from "../pacote/casca.tsx";
-import { TELAS } from "../pacote/painel.ts";
+import { TELAS } from "../pacote/painel.tsx";
 
 const relogio = { agora: () => instante(new Date().toISOString()) };
 const pedido = new URLSearchParams(location.search).get("fuso");
@@ -146,11 +147,20 @@ function TelaDeTexto() {
 
 // A mesma casca do app. As telas de prova entram só quando o roteiro pede.
 const pedidas = new URLSearchParams(location.search);
+// Ações registradas na folha da tarefa: cada tela passa a ser a de prova, dentro da mesma casca.
+const acoes = pedidas.get("acoesDeTarefas");
+const comAcoes =
+  acoes &&
+  TELAS.map((tela) => ({
+    ...tela,
+    Tela: () => createElement(AcoesDeTarefasDeProva, { modo: acoes }),
+  }));
 const raiz = document.getElementById("raiz");
 if (raiz) {
   createRoot(raiz).render(
     createElement(CascaDoMac, {
       ...(pedidas.has("blocosDeProva") && { telas: TELAS_DE_PROVA }),
+      ...(comAcoes && { telas: comAcoes }),
       ...(pedidas.has("secoesDeProva") && { secoes: SECOES_DE_PROVA }),
       ...(pedidas.has("telaDeTexto") && {
         telas: [

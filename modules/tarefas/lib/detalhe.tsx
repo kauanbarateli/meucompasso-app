@@ -11,9 +11,18 @@ import {
   Icone,
   TelaEstado,
 } from "@app/ui";
-import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { edicaoDeTarefa, LIMITES, tarefaPedida } from "../contrato.ts";
 import { recusaDaTarefa, type Tarefa } from "../dominio.ts";
+import { type AcaoRegistradaDaTarefa, LimiteDaAcaoRegistrada } from "./acoes-registradas.tsx";
 import { type Acao, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 
 const rotulos = {
@@ -36,6 +45,7 @@ const texto = (valor: string | null) => valor || "Vazio";
 
 type Props = {
   id: string;
+  acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   acionador: HTMLButtonElement | null;
   focoAlternativo: RefObject<HTMLElement | null>;
   aoFechar: () => void;
@@ -47,6 +57,7 @@ type Props = {
 
 export function Detalhe({
   id,
+  acoesExtras,
   acionador,
   focoAlternativo,
   aoFechar,
@@ -63,7 +74,6 @@ export function Detalhe({
   const pedirExclusao = useRef<HTMLButtonElement>(null);
   const continuarEditando = useRef<HTMLButtonElement>(null);
   const focoAntesDoDescarte = useRef<HTMLElement | null>(null);
-  const podeSair = useRef(false);
   const aguardando = useRef(false);
   const envioSemRecibo = useRef<Operacao>(null);
   const nome = useId();
@@ -76,6 +86,7 @@ export function Detalhe({
   const [ocupada, setOcupada] = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const [fechamentoPendente, setFechamentoPendente] = useState(false);
 
   const base = original && valoresDe(original);
   const atual = compararCom && valoresDe(compararCom);
@@ -156,7 +167,7 @@ export function Detalhe({
   }
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef: dialogo,
-    segurar: () => aguardando.current || (!podeSair.current && alterados.length > 0),
+    segurar: () => aguardando.current || alterados.length > 0,
     aoImpedirVolta: pedirDescarte,
     aoFechar,
   });
@@ -166,10 +177,40 @@ export function Detalhe({
     else pedirDescarte();
   }
 
-  function fecharComConfirmacao() {
-    aguardando.current = false;
-    podeSair.current = true;
+  useLayoutEffect(() => {
+    if (!fechamentoPendente || ocupada) return;
+    // O histórico consulta o rascunho quando fecha. Se a casca estiver coberta,
+    // a folha permanece aberta com a versão confirmada e protege a próxima edição.
+    setFechamentoPendente(false);
     fechar();
+  }, [fechar, fechamentoPendente, ocupada]);
+
+  function mostrarTarefa(tarefa: Tarefa) {
+    setOriginal(tarefa);
+    setRascunho(valoresDe(tarefa));
+    setCompararCom(null);
+    setEscolhas({});
+  }
+
+  function descartarRascunho() {
+    if (original) mostrarTarefa(original);
+    setConfirmarDescarte(false);
+    setFechamentoPendente(true);
+  }
+
+  function fecharTarefaExcluida() {
+    setOriginal(null);
+    setRascunho(null);
+    setCompararCom(null);
+    setConfirmarExclusao(false);
+    setErro("Tarefa não encontrada.");
+    setFechamentoPendente(true);
+  }
+
+  function confirmarSalvamento(tarefa: Tarefa) {
+    mostrarTarefa(tarefa);
+    aoAtualizar(tarefa);
+    setFechamentoPendente(true);
   }
 
   async function executar(acao: () => Promise<void>) {
@@ -193,11 +234,7 @@ export function Detalhe({
 
   function mostrarLeitura(lida: Tarefa) {
     if (alterados.length) mostrarComparacao(lida);
-    else {
-      setOriginal(lida);
-      setRascunho(valoresDe(lida));
-      setCompararCom(null);
-    }
+    else mostrarTarefa(lida);
   }
 
   async function agirNaFolha(acao: () => Promise<void>) {
@@ -257,8 +294,7 @@ export function Detalhe({
             `Confira o prazo e os limites de ${LIMITES.titulo} caracteres no título e ${LIMITES.descricao} na descrição.`,
           );
         if (mudados.length === 0) {
-          aoAtualizar(lida);
-          fecharComConfirmacao();
+          confirmarSalvamento(lida);
           return;
         }
         operacao = criarOperacao(
@@ -277,7 +313,7 @@ export function Detalhe({
       if (recibo.result !== "applied" || recibo.version === null)
         throw new Error(recibo.message ?? "Não foi possível salvar.");
       if (!lida || recibo.version !== lida.version + 1) {
-        aoAtualizar(await ler());
+        confirmarSalvamento(await ler());
       } else {
         const salva = {
           ...lida,
@@ -287,9 +323,8 @@ export function Detalhe({
           version: recibo.version,
         } as Tarefa;
         if (!salva.due_on) salva.due_time = null;
-        aoAtualizar(salva);
+        confirmarSalvamento(salva);
       }
-      fecharComConfirmacao();
     });
   }
 
@@ -339,7 +374,7 @@ export function Detalhe({
                 >
                   Continuar editando
                 </Botao>
-                <Botao onClick={fecharComConfirmacao}>Descartar</Botao>
+                <Botao onClick={descartarRascunho}>Descartar</Botao>
               </div>
             </section>
           </DialogoCorpo>
@@ -358,7 +393,7 @@ export function Detalhe({
                 disabled={ocupada}
                 onClick={() =>
                   void executar(async () => {
-                    if (await confirmarEnvio()) fecharComConfirmacao();
+                    if (await confirmarEnvio()) fecharTarefaExcluida();
                     else mostrarLeitura(await ler());
                   })
                 }
@@ -485,7 +520,7 @@ export function Detalhe({
                         void executar(() =>
                           agirNaFolha(async () => {
                             await aoExcluir(tarefaVisivel);
-                            fecharComConfirmacao();
+                            fecharTarefaExcluida();
                           }),
                         )
                       }
@@ -495,6 +530,11 @@ export function Detalhe({
                   </div>
                 </section>
               )}
+              {acoesExtras?.map(({ id: idDaAcao, Acao }) => (
+                <LimiteDaAcaoRegistrada key={idDaAcao}>
+                  <Acao tarefa={{ id: tarefaVisivel.id, title: tarefaVisivel.title }} />
+                </LimiteDaAcaoRegistrada>
+              ))}
               {compararCom && atual && base && original && (
                 <section className="tarefa-alerta" aria-labelledby={`${nome}-mudanca`}>
                   <h3 id={`${nome}-mudanca`} ref={tituloComparacao} tabIndex={-1}>

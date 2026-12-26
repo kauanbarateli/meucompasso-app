@@ -21,11 +21,13 @@ import {
   type Tarefa,
   type TarefaDoDia,
 } from "./dominio.ts";
+import type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
 import { ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
 import "./lib/tarefas.css";
 
+export type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
 export { PrimeiraTarefa } from "./lib/primeira-tarefa.tsx";
 /** Para quem sai da conta: os identificadores de envio guardados neste navegador. */
 export { terminarEnvio as esquecerEnvios } from "./lib/retomada.ts";
@@ -226,17 +228,25 @@ function useEstadoDeTarefas(retomar: boolean) {
   };
 }
 
-const ContextoDeTarefas = createContext<ReturnType<typeof useEstadoDeTarefas> | null>(null);
+interface AcoesExtras {
+  acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
+}
+
+const ContextoDeTarefas = createContext<
+  (ReturnType<typeof useEstadoDeTarefas> & AcoesExtras) | null
+>(null);
 
 export function ProvedorDeTarefas({
   children,
   retomar = true,
-}: {
-  children: ReactNode;
-  retomar?: boolean;
-}) {
+  acoesExtras,
+}: { children: ReactNode; retomar?: boolean } & AcoesExtras) {
   const estado = useEstadoDeTarefas(retomar);
-  return <ContextoDeTarefas.Provider value={estado}>{children}</ContextoDeTarefas.Provider>;
+  return (
+    <ContextoDeTarefas.Provider value={{ ...estado, acoesExtras }}>
+      {children}
+    </ContextoDeTarefas.Provider>
+  );
 }
 
 export function useTarefasDeHoje() {
@@ -257,6 +267,7 @@ export function ContadorDeTarefas() {
 }
 
 export function TarefasDeHoje() {
+  const { navegacao } = useCliente();
   const {
     dados,
     hoje,
@@ -271,7 +282,14 @@ export function TarefasDeHoje() {
     adicionar,
     mostrar,
     concluir,
+    acoesExtras,
   } = useTarefasDeHoje();
+  function abrirNoPainel(id: Tarefa["id"]) {
+    navegacao.irPara("/tarefas");
+    const endereco = new URL(location.href);
+    endereco.searchParams.set("tarefa", id);
+    history.replaceState(history.state, "", endereco);
+  }
   const botaoAdicionar = (
     <Botao
       ref={adicionar}
@@ -365,6 +383,7 @@ export function TarefasDeHoje() {
                 }
                 concluida={tarefa.status === "done"}
                 onConcluir={(concluida) => concluir(tarefa.id, concluida)}
+                {...(acoesExtras?.length && { onSelecionar: () => abrirNoPainel(tarefa.id) })}
               />
             ))}
           </Lista>
@@ -406,12 +425,13 @@ export const blocoDeTarefasDeHoje = {
 };
 
 /** Lista e Painel usam a mesma leitura e a mesma atualização em memória. */
-export function ListaDeTarefas() {
+export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
   const {
     dados,
     hoje,
     erro,
     tentarDeNovo,
+    acoesExtras: acoesDoProvedor,
     mostrar,
     criar,
     adicionar,
@@ -424,6 +444,7 @@ export function ListaDeTarefas() {
   return (
     <>
       <ListaDeTarefasInterna
+        acoesExtras={acoesExtras ?? acoesDoProvedor}
         hoje={hoje ?? null}
         erroDoDia={erro}
         relerDia={tentarDeNovo}

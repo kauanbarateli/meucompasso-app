@@ -1,12 +1,12 @@
 /** Porta da API de arquivos. O titular chega da sessão, nunca do corpo. */
 import { type Id, identificador } from "@app/base/identificadores";
+import { limparNomeDeArquivo } from "@app/base/nome-de-arquivo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import { sql } from "kysely";
 import type { FontesDaApi } from "./api.ts";
 import type { Banco } from "./banco.ts";
 import { contaComAceite } from "./lib/aceite.ts";
 import { finalizarArquivo } from "./lib/arquivos-finalizar.ts";
-import { limparNomeDeArquivo } from "./lib/arquivos-nome.ts";
 import { pedirArquivo } from "./lib/arquivos-pedir.ts";
 import { type Diagnostico, descreverFalha } from "./lib/diagnostico.ts";
 import { LIMITES } from "./lib/limites.ts";
@@ -109,13 +109,19 @@ export function criarApiDeArquivos(
               stored_size: string;
               stored_sha256: Buffer;
               original_name: string;
+              purpose: string;
               version_id: string;
             }>`
-              SELECT o.current_key, o.original_name, v.id AS version_id, v.media_type, v.stored_size, v.stored_sha256
+              SELECT o.current_key, o.original_name, o.purpose, v.id AS version_id, v.media_type, v.stored_size, v.stored_sha256
               FROM stored_objects o JOIN stored_versions v ON v.owner_id = o.owner_id AND v.id = o.current_version_id
               WHERE o.owner_id = ${sessao.titular} AND o.id = ${id} AND v.status = 'ready'
             `.execute(banco);
-            return linhas.rows[0];
+            const versao = linhas.rows[0];
+            if (!versao) return null;
+            const lerEntrada = finalidades[versao.purpose]?.lerEntrada;
+            if (!lerEntrada) return versao;
+            const entrada = await lerEntrada(banco, sessao.titular, id);
+            return entrada ? { ...versao, original_name: entrada.nome } : null;
           });
           if (!linha) throw new Recusa("nao_encontrado");
           if (!fontes.armazenamento) throw new Recusa("indisponivel");

@@ -5,12 +5,19 @@ import { consultarNaPagina } from "../../servidor/pagina.ts";
 import { PainelIndisponivel, PainelWeb } from "../../telas/casca-web.tsx";
 import { PaginaComConta } from "../../telas/cobertura.tsx";
 import { ENDERECOS_REGISTRADOS } from "../../telas/enderecos.ts";
+import { SECOES } from "../../telas/painel.ts";
 
 /** A casca entrega o endereço já na primeira pintura da tela registrada. */
 export default async function PaginaRegistrada(props: { params: Promise<{ destino: string[] }> }) {
   const enderecoInicial = `/${(await props.params).destino.join("/")}`;
   const cofre = enderecoInicial === "/cofre";
-  if (!cofre && !ENDERECOS_REGISTRADOS.includes(enderecoInicial)) notFound();
+  if (
+    !cofre &&
+    !ENDERECOS_REGISTRADOS.includes(enderecoInicial) &&
+    !SECOES.some(({ endereco }) => endereco === enderecoInicial)
+  ) {
+    notFound();
+  }
   const cabecalhos = await headers();
   const numero = cofre
     ? /'nonce-([A-Za-z0-9+/]{24})'/.exec(cabecalhos.get("content-security-policy") ?? "")?.[1]

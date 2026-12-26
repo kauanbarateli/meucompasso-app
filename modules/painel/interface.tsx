@@ -76,7 +76,12 @@ export interface TelaRegistrada {
 
 export interface SecaoDeAjustes {
   id: string;
+  modulo: string;
   titulo: string;
+  icone: NomeIcone;
+  endereco: `/ajustes/${string}`;
+  lugar: { coluna: "estreita" | "larga"; ordem: number };
+  precisaDeInternet: boolean;
   Secao: ComponentType;
 }
 
@@ -111,6 +116,57 @@ class FronteiraDoBloco extends Component<
       </TelaEstado>
     );
   }
+}
+
+function Ajustes({
+  secoes,
+  semInternet,
+}: {
+  secoes: readonly SecaoDeAjustes[];
+  semInternet: boolean;
+}) {
+  const colunas = (["estreita", "larga"] as const).map((coluna) =>
+    secoes
+      .filter(({ lugar }) => lugar.coluna === coluna)
+      .sort((a, b) => a.lugar.ordem - b.lugar.ordem),
+  );
+
+  return (
+    <div className="ajustes">
+      <h1 tabIndex={-1}>Ajustes</h1>
+      <p>Conta e preferências</p>
+      <div className="ajustes-grade">
+        {colunas.map((secoesDaColuna) => {
+          const coluna = secoesDaColuna[0]?.lugar.coluna;
+          return (
+            coluna && (
+              <div key={coluna} className="ajustes-coluna">
+                {secoesDaColuna.map(({ id, titulo, precisaDeInternet, Secao }) => (
+                  <div key={id} id={`ajustes-${id}`}>
+                    {semInternet && precisaDeInternet ? (
+                      <TelaEstado
+                        titulo={titulo}
+                        descricao="Esta seção precisa de internet."
+                        icone="offline"
+                      />
+                    ) : (
+                      <ProvedorDeConsultasDoBloco>
+                        {(reler) => (
+                          <FronteiraDoBloco titulo={titulo} reler={reler}>
+                            <Secao />
+                          </FronteiraDoBloco>
+                        )}
+                      </ProvedorDeConsultasDoBloco>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 class FronteiraDaTela extends Component<
@@ -305,6 +361,38 @@ export function Painel({ blocos }: { blocos: readonly BlocoDoPainel[] }) {
   );
 }
 
+/**
+ * Rola só o `nav`, de uma vez, até o item caber inteiro, com o anel de foco. Onde o menu não
+ * rola de lado, nada se move.
+ */
+function mostrarNoMenu(nav: HTMLElement, item: Element) {
+  const atual = nav.querySelector('a[aria-current="page"]');
+  const estilo = getComputedStyle(nav);
+  const vao = Number.parseFloat(estilo.columnGap) || 0;
+  const folga = Number.parseFloat(estilo.paddingLeft) || 0;
+  const caixa = nav.getBoundingClientRect();
+  const { left, width } = item.getBoundingClientRect();
+  let inicio = left;
+  let min = caixa.left + folga;
+  let max = caixa.right - folga;
+  if (item === atual) {
+    // O item da tela atual é preso nas bordas: o lugar dele na fila se acha pelo vizinho.
+    const antes = item.previousElementSibling?.getBoundingClientRect();
+    const depois = item.nextElementSibling?.getBoundingClientRect();
+    if (antes) inicio = antes.right + vao;
+    else if (depois) inicio = depois.left - vao - width;
+  } else if (atual) {
+    // Os outros param antes do item preso, quando os dois cabem juntos.
+    const ocupado = atual.getBoundingClientRect().width + vao;
+    if (width + ocupado <= max - min) {
+      if (atual.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING) min += ocupado;
+      else max -= ocupado;
+    }
+  }
+  if (inicio < min) nav.scrollLeft -= min - inicio;
+  else if (inicio + width > max) nav.scrollLeft += inicio + width - max;
+}
+
 export function Estrutura({
   telas,
   nome,
@@ -313,6 +401,7 @@ export function Estrutura({
   secoes,
   navegacao,
   primeiroAcesso,
+  semInternet = false,
 }: {
   telas: readonly TelaRegistrada[];
   nome: string;
@@ -325,16 +414,45 @@ export function Estrutura({
   secoes: readonly SecaoDeAjustes[];
   navegacao: { endereco: string; irPara(destino: string): void };
   primeiroAcesso?: ReactNode;
+  semInternet?: boolean;
 }) {
   const { endereco } = navegacao;
   const conteudo = useRef<HTMLElement>(null);
+  const idDaSecao = secoes.find((secao) => secao.endereco === endereco)?.id;
+  const raiz = useRef<HTMLDivElement>(null);
   const anterior = useRef(endereco);
   useEffect(() => {
-    if (anterior.current !== endereco) conteudo.current?.querySelector("h1")?.focus();
+    if (idDaSecao) {
+      const secao = document.getElementById(`ajustes-${idDaSecao}`);
+      const alvo = secao?.querySelector<HTMLElement>("h2, h3") ?? secao;
+      if (alvo) {
+        alvo.tabIndex = -1;
+        alvo.focus();
+      }
+    } else if (anterior.current !== endereco) {
+      conteudo.current?.querySelector("h1")?.focus();
+    }
     anterior.current = endereco;
+  }, [endereco, idDaSecao]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a cada tela, o item atual é outro.
+  useEffect(() => {
+    const nav = raiz.current?.querySelector<HTMLElement>(".menu nav");
+    if (!nav) return;
+    const emVista = () => {
+      const item = nav.querySelector("a:focus") ?? nav.querySelector('a[aria-current="page"]');
+      if (item) mostrarNoMenu(nav, item);
+    };
+    nav.addEventListener("focusin", emVista);
+    // Avisa ao começar e quando um item muda de largura, como na chegada do contador.
+    const larguras = new ResizeObserver(emVista);
+    for (const alvo of [nav, ...nav.querySelectorAll("a")]) larguras.observe(alvo);
+    return () => {
+      nav.removeEventListener("focusin", emVista);
+      larguras.disconnect();
+    };
   }, [endereco]);
   const atual = telas.find((tela) => tela.endereco === endereco);
-  const ajustes = endereco === "/ajustes";
+  const ajustes = endereco === "/ajustes" || idDaSecao !== undefined;
   const tituloDaAba =
     endereco === "/primeiro-acesso"
       ? "Primeiro acesso"
@@ -360,7 +478,7 @@ export function Estrutura({
     navegacao.irPara(destino);
   }
   return (
-    <div className="estrutura">
+    <div className="estrutura" ref={raiz}>
       <a className="pular-conteudo" href="#conteudo">
         Pular para o conteúdo
       </a>
@@ -426,19 +544,7 @@ export function Estrutura({
         {endereco === "/primeiro-acesso" && primeiroAcesso ? (
           primeiroAcesso
         ) : ajustes ? (
-          <div className="ajustes">
-            <h1 tabIndex={-1}>Ajustes</h1>
-            <p>Conta e preferências</p>
-            {secoes.map(({ id, titulo, Secao }) => (
-              <ProvedorDeConsultasDoBloco key={id}>
-                {(reler) => (
-                  <FronteiraDoBloco titulo={titulo} reler={reler}>
-                    <Secao />
-                  </FronteiraDoBloco>
-                )}
-              </ProvedorDeConsultasDoBloco>
-            ))}
-          </div>
+          <Ajustes secoes={secoes} semInternet={semInternet} />
         ) : atual ? (
           <FronteiraDaTela
             key={atual.id}

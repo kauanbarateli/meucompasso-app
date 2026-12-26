@@ -1,6 +1,5 @@
 /**
- * A lista única de quem recebe dado pessoal. Hoje o aplicativo não chama serviço de fora:
- * entram só a hospedagem e o banco, previstos para a publicação.
+ * A lista única de quem recebe dado pessoal e de quem está previsto para a publicação.
  */
 export interface Fornecedor {
   /** O que o inventário cita em `recebe`. */
@@ -35,6 +34,16 @@ export const FORNECEDORES: readonly Fornecedor[] = [
     papel: "Banco de dados",
     pais: "Brasil (São Paulo)",
     dados: "O que o serviço guarda, listado acima.",
+    situacao: "previsto",
+    conectores: [],
+    enderecos: [],
+  },
+  {
+    id: "armazenamento",
+    nome: "Armazenamento privado de arquivos",
+    papel: "Guardar e entregar os bytes dos arquivos enviados",
+    pais: "Ainda será definido na publicação",
+    dados: "Os bytes enviados e os dados da conexão necessários para enviar ou baixar.",
     situacao: "previsto",
     conectores: [],
     enderecos: [],
