@@ -1,0 +1,25 @@
+.casca-situacao {
+  max-width: 720px;
+  padding: 0 var(--mc-space-34);
+}
+
+.casca-situacao > * {
+  margin-top: var(--mc-space-34);
+}
+
+.casca-sem-sessao button {
+  margin: 0 var(--mc-space-8) var(--mc-space-8) 0;
+}
+
+/*
+ * Sessão recusada: nada aparece, e o que está escrito continua ali. A janela modal entra na regra
+ * porque o navegador a declara visível por conta própria.
+ */
+.casca-conteudo[data-coberta],
+.casca-conteudo[data-coberta] dialog {
+  visibility: hidden;
+}
+
+.casca-sem-sessao {
+  margin: auto;
+}
