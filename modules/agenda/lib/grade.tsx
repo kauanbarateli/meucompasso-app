@@ -47,7 +47,6 @@ export function LegendaDaAgenda() {
     <ul className="agenda-legenda" aria-label="Categorias da Agenda">
       {Object.entries(nomesDasCategorias).map(([categoria, nome]) => (
         <li key={categoria} data-categoria={categoria}>
-          <Icone nome={icones[categoria as Categoria]} />
           {nome}
         </li>
       ))}
@@ -75,6 +74,7 @@ function Compromisso({
   const [movimento, setMovimento] = useState<PosicaoNaSemana | null>(null);
   const horario = faixaEscrita(ocorrencia, fuso);
   const categoria = categoriaDoHorario(ocorrencia);
+  const simultaneo = (estilo?.faixas ?? 1) > 1;
   const local = paredeDe(ocorrencia.starts_at, fuso);
   const dia = local.slice(0, 10) as DiaCivil;
   const diaInteiro = ocorrencia.schedule.time === null;
@@ -146,7 +146,7 @@ function Compromisso({
         <strong>
           <Icone nome="permissao" /> Ocupado
         </strong>
-        <span>{horarioVisivel}</span>
+        <span className="agenda-hora-evento">{horarioVisivel}</span>
       </div>
     );
   }
@@ -158,7 +158,7 @@ function Compromisso({
       className="agenda-evento"
       data-categoria={ocorrencia.category}
       data-curto={compacto || undefined}
-      data-titulo-longo={estilo && Number.parseFloat(estilo.altura) >= 70 ? true : undefined}
+      data-simultaneo={simultaneo || undefined}
       style={{
         "--agenda-topo": estilo?.topo,
         "--agenda-altura": estilo?.altura,
@@ -174,10 +174,12 @@ function Compromisso({
       onBlur={() => setMovimento(null)}
     >
       <strong>
-        <Icone nome={ocorrencia.task_id ? "calendario-marcado" : icones[ocorrencia.category]} />
+        {!simultaneo && (
+          <Icone nome={ocorrencia.task_id ? "calendario-marcado" : icones[ocorrencia.category]} />
+        )}
         {ocorrencia.title}
       </strong>
-      <span>{horarioVisivel}</span>
+      <span className="agenda-hora-evento">{horarioVisivel}</span>
       {!compacto && (
         <span>
           {categoria}

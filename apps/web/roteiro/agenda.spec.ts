@@ -1,5 +1,7 @@
 import { expect, test } from "./casca.ts";
 
+test.use({ locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
+
 test("cria um evento pelo teclado, move o horário e reconhece sua categoria sem cor", async ({
   page,
   app,
@@ -93,7 +95,11 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
   casca,
 }, info) => {
   const grade = page.getByRole("region", { name: "Grade semanal" });
-  await app.abrir();
+  await app.abrir("America/Sao_Paulo");
+  expect(await page.evaluate(() => navigator.language)).toBe("pt-BR");
+  expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(
+    "America/Sao_Paulo",
+  );
   await page.getByRole("link", { name: "Agenda", exact: true }).click();
   await expect(grade).toBeVisible();
   const semana = new URL(page.url()).searchParams.get("semana");
@@ -118,6 +124,13 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
   }
 
   await expect(page.getByText("Nenhum compromisso nesta semana.")).toBeVisible();
+  const caixaDaGrade = await grade.boundingBox();
+  expect(Math.abs((caixaDaGrade?.x ?? 0) - 250)).toBeLessThanOrEqual(1);
+  expect(Math.abs((caixaDaGrade?.width ?? 0) - 1156)).toBeLessThanOrEqual(1);
+  const novoEvento = await page
+    .getByRole("button", { name: "Novo evento", exact: true })
+    .boundingBox();
+  expect(novoEvento?.width).toBe(177);
   await capturar("semana-vazia");
   const compromissos = [
     { titulo: "Planejamento", hora: "09:00", categoria: "meetings" },
@@ -143,6 +156,11 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
     await janela.getByRole("button", { name: "Salvar compromisso" }).click();
     await expect(janela).toBeHidden();
   }
+  await expect(page.getByText("Compromisso salvo.", { exact: true })).toBeVisible();
+  await capturar("aviso-de-sucesso");
+  await page.reload();
+  await expect(grade).toBeVisible();
+
   const reuniao = grade.getByRole("button", { name: /Planejamento.*Reuniões/ });
   const trabalho = grade.getByRole("button", { name: /Revisar orçamento.*Trabalho/ });
   await expect(reuniao).toBeVisible();
@@ -151,6 +169,11 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
   expect(a?.y).toBe(b?.y);
   expect(a?.width).toBeCloseTo(b?.width ?? 0);
   expect(a?.x).not.toBe(b?.x);
+  for (const compromisso of [reuniao, trabalho]) {
+    const hora = compromisso.getByText("09:00–10:30", { exact: true });
+    await expect(hora).toBeVisible();
+    expect(await hora.evaluate((linha) => linha.scrollWidth <= linha.clientWidth)).toBe(true);
+  }
   const estudo = grade.getByRole("button", { name: /Oficina tipográfica.*com descrição/ }).first();
   await expect(estudo).toBeVisible();
   await expect(page.getByText("Conteúdo sintético para o detalhe")).toHaveCount(0);
@@ -163,17 +186,24 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
   await expect(edicao.getByRole("button", { name: "Salvar compromisso" })).toBeInViewport({
     ratio: 1,
   });
+  const campoTitulo = await edicao.getByLabel("Título", { exact: true }).boundingBox();
+  expect(Math.abs((campoTitulo?.width ?? 0) - 428)).toBeLessThanOrEqual(1);
   await capturar("evento-repetido");
   await edicao.getByRole("button", { name: "Cancelar" }).click();
   await expect(edicao).toBeHidden();
 
-  await page.setViewportSize({ width: 786, height: 900 });
-  await expect(grade).toBeHidden();
-  const dias = page.getByRole("region", { name: "Compromissos por dia" });
-  await expect(dias).toBeVisible();
-  await dias.getByRole("button", { name: /^Segunda-feira/ }).click();
-  await expect(dias.getByRole("button", { name: /Planejamento/ })).toBeVisible();
-  await capturar("dia-estreito");
+  for (const largura of [768, 320]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await expect(grade).toBeHidden();
+    const dias = page.getByRole("region", { name: "Compromissos por dia" });
+    await expect(dias).toBeVisible();
+    await dias.getByRole("button", { name: /^Segunda-feira/ }).click();
+    await expect(dias.getByRole("button", { name: /Planejamento/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      largura,
+    );
+    await capturar(`dia-estreito-${largura}`);
+  }
 });
 
 test("move só uma ocorrência, avisa a perda ao aplicar a série e permite desfazer a exclusão", async ({

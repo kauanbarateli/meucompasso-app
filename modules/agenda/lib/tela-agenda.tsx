@@ -3,11 +3,12 @@ import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/c
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
+import { ocorrenciasNoDia } from "../dominio.ts";
 import { useAbertura } from "./abertura.ts";
 import type { JanelaAberta } from "./edicao.ts";
 import { GradeDaSemana, LegendaDaAgenda } from "./grade.tsx";
 import { JanelaDaAgenda } from "./janela-evento.tsx";
-import { diaPorExtenso, mesDaSemana, useSemanaDaAgenda } from "./semana.ts";
+import { diaCurto, diaPorExtenso, mesDaSemana, useSemanaDaAgenda } from "./semana.ts";
 
 const ENDERECO = "/agenda";
 
@@ -67,6 +68,11 @@ function TelaAgenda() {
   const dia =
     dados && (dentroDaSemana(escolha) ? escolha : dentroDaSemana(hoje) ? hoje : dados.starts_on);
 
+  const compromissosDoDia =
+    dados && dia ? ocorrenciasNoDia(dados.occurrences, dia, dados.time_zone).length : 0;
+  const quantidade =
+    compromissosDoDia === 1 ? "1 compromisso" : `${compromissosDoDia} compromissos`;
+
   return (
     <section className="agenda-tela" aria-labelledby="agenda-titulo">
       <header className="agenda-cabecalho">
@@ -77,6 +83,7 @@ function TelaAgenda() {
         {dia && (
           <Botao
             ref={acaoNova}
+            className="agenda-novo-evento"
             variante="principal"
             onClick={(evento) =>
               abrirJanela({
@@ -122,7 +129,7 @@ function TelaAgenda() {
                 <Icone nome="avancar" />
               </Botao>
               <Botao
-                variante="horizonte"
+                variante="contorno"
                 onClick={() => {
                   const atual = hoje ?? dados.today;
                   escolherDia(atual);
@@ -131,6 +138,9 @@ function TelaAgenda() {
               >
                 Hoje
               </Botao>
+              <p className="agenda-resumo-do-dia">
+                {diaCurto(dia)} · {quantidade}
+              </p>
             </div>
             <LegendaDaAgenda />
           </div>

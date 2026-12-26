@@ -45,6 +45,7 @@
   display: grid;
   gap: var(--mc-space-12);
   border: 0;
+  margin: 0;
   padding: 0;
   min-inline-size: 0;
 }
@@ -67,9 +68,9 @@
 
 .agenda-tela {
   display: grid;
-  gap: var(--mc-space-20);
+  gap: var(--mc-space-24);
   min-inline-size: 0;
-  padding: var(--mc-space-20) var(--mc-space-34) var(--mc-space-24);
+  padding: var(--mc-space-22) var(--mc-space-34) var(--mc-space-24);
 }
 
 .agenda-cabecalho,
@@ -93,6 +94,11 @@
   letter-spacing: var(--mc-type-pagina-tracking);
 }
 
+.agenda-novo-evento {
+  inline-size: 177px;
+  justify-content: center;
+}
+
 .agenda-cabecalho p,
 .agenda-semana-vazia {
   margin: var(--mc-space-4) 0 0;
@@ -104,6 +110,14 @@
 .agenda-dia h2 {
   margin: 0 var(--mc-space-4) 0 0;
   font: var(--mc-type-secao);
+}
+
+.agenda-resumo-do-dia {
+  margin: 0;
+  padding-inline-start: var(--mc-space-12);
+  border-left: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
 }
 
 .agenda-anterior .icone {
@@ -124,6 +138,28 @@
   display: inline-flex;
   align-items: center;
   gap: var(--mc-space-4);
+}
+
+.agenda-legenda li::before {
+  content: "";
+  inline-size: 9px;
+  block-size: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mc-texto-apoio);
+}
+
+.agenda-legenda [data-categoria="meetings"]::before {
+  background: var(--mc-acao-horizonte);
+}
+.agenda-legenda [data-categoria="work"]::before {
+  background: var(--mc-texto-encontro);
+}
+.agenda-legenda [data-categoria="study"]::before {
+  background: var(--mc-origem-clickup);
+}
+.agenda-legenda [data-categoria="personal"]::before {
+  background: var(--mc-estado-confirmado);
 }
 
 .agenda-grade {
@@ -302,8 +338,7 @@ button.agenda-evento {
   font: var(--mc-type-controle);
 }
 
-.agenda-evento .icone,
-.agenda-legenda .icone {
+.agenda-evento .icone {
   inline-size: 14px;
   block-size: 14px;
   margin-inline-end: var(--mc-space-4);
@@ -317,10 +352,13 @@ button.agenda-evento {
   text-overflow: ellipsis;
 }
 
-.agenda-evento[data-titulo-longo] > strong {
-  max-block-size: var(--mc-space-32);
-  overflow-wrap: anywhere;
-  white-space: normal;
+.agenda-evento[data-simultaneo] {
+  padding-inline: var(--mc-space-3);
+}
+
+.agenda-evento[data-simultaneo] .agenda-hora-evento {
+  font: var(--mc-type-mini);
+  text-overflow: clip;
 }
 
 .agenda-evento > span .icone {

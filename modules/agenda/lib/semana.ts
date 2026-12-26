@@ -67,6 +67,7 @@ const dataLonga = new Intl.DateTimeFormat("pt-BR", {
   month: "long",
   timeZone: "UTC",
 });
+const diaDaSemana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" });
 const mesPorExtenso = new Intl.DateTimeFormat("pt-BR", {
   month: "long",
   year: "numeric",
@@ -75,6 +76,8 @@ const mesPorExtenso = new Intl.DateTimeFormat("pt-BR", {
 
 const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 export const diaPorExtenso = (dia: DiaCivil) => capitalizar(dataLonga.format(diaEmUtc(dia)));
+export const diaCurto = (dia: DiaCivil) =>
+  `${capitalizar(diaDaSemana.format(diaEmUtc(dia)).split("-feira")[0] ?? "")}, ${Number(dia.slice(8))}`;
 export const mesDaSemana = (dia: DiaCivil) => capitalizar(mesPorExtenso.format(diaEmUtc(dia)));
 
 export function escreverHora(minuto: number) {
