@@ -17,10 +17,15 @@ concurrency:
 env:
   NEXT_TELEMETRY_DISABLED: "1"
 
-# Só cinco trabalhos de macOS rodam ao mesmo tempo: os do Mac saem apenas nos ramos `provas/mac-*`.
+# Só cinco trabalhos de macOS rodam ao mesmo tempo. O ramo diz o que roda:
+#   provas/<rótulo>-<commit>              só o Linux
+#   provas/mac-<rótulo>-<commit>          Linux e Mac
+#   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
+#   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
 jobs:
   # Lê uma vez os tempos das rodadas anteriores: todas as partes dividem pela mesma tabela.
   plano:
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -36,6 +41,7 @@ jobs:
           retention-days: 1
 
   tipos:
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -74,6 +80,7 @@ jobs:
 
   # Os testes de apps/mac rodam no trabalho `testes-mac`.
   testes:
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -216,6 +223,7 @@ jobs:
 
   # `build` é `next build` seguido de `verificar-producao`.
   compilacao:
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -250,6 +258,7 @@ jobs:
 
   # Cada parte compila o seu: passar a compilação de um trabalho para os outros alongaria a espera.
   roteiro:
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -415,7 +424,10 @@ jobs:
           retention-days: 1
 
   swift:
-    if: ${{ startsWith(github.ref_name, 'provas/mac-') }}
+    if: >-
+      ${{ startsWith(github.ref_name, 'provas/mac-') ||
+      (startsWith(github.ref_name, 'provas/so-mac-') &&
+      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-')) }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -475,7 +487,10 @@ jobs:
 
   # Os testes de instalação do app usam ferramentas que só o macOS tem.
   testes-mac:
-    if: ${{ startsWith(github.ref_name, 'provas/mac-') }}
+    if: >-
+      ${{ startsWith(github.ref_name, 'provas/mac-') ||
+      (startsWith(github.ref_name, 'provas/so-mac-') &&
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-')) }}
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -551,7 +566,10 @@ jobs:
           retention-days: 1
 
   roteiro-mac:
-    if: ${{ startsWith(github.ref_name, 'provas/mac-') }}
+    if: >-
+      ${{ startsWith(github.ref_name, 'provas/mac-') ||
+      (startsWith(github.ref_name, 'provas/so-mac-') &&
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-testes-')) }}
     runs-on: macos-26
     timeout-minutes: 25
     strategy:
@@ -647,7 +665,7 @@ jobs:
 
   resultado:
     needs: [plano, tipos, testes, compilacao, roteiro]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !startsWith(github.ref_name, 'provas/so-mac-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Só este trabalho escreve, e só o texto no ramo `resultados`.
@@ -682,9 +700,12 @@ jobs:
           // O que a listagem do commit tinha e nenhuma parte rodou.
           const deve = new Set(partes.flatMap((uma) => (uma.todos ?? []).map((nome) => `${uma.nome.split("-")[0]} ${nome}`)));
           for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
-          const pedeMac = GITHUB_REF_NAME.startsWith("provas/mac-");
+          const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
+          const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || nome.startsWith(escolha));
           const comMac = pedeMac && COM_O_MAC === "sim";
-          const faltam = [...ESPERADAS.split(" "), ...(comMac ? DO_MAC.split(" ") : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
+          const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
           const verde =
             GERAL === "success" &&
             faltam.length === 0 &&
@@ -692,6 +713,7 @@ jobs:
             partes.every((uma) => uma.situacao === "success" && !uma.falharam);
           const minutos = partes.reduce((soma, uma) => soma + Math.ceil(uma.segundos / 60), 0);
           const linhas = [`${GITHUB_REF_NAME} (${GITHUB_SHA}): ${!verde ? "VERMELHO" : pedeMac && !comMac ? "VERDE ATÉ AQUI" : "VERDE"}`, `minutos: ${minutos}`];
+          if (soMac) linhas.push(`Só o Mac (${doMac.join(", ")}): o Linux não rodou nesta rodada`);
           if (!pedeMac) linhas.push("Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac");
           else if (!comMac) linhas.push("Mac: ainda por rodar; este texto é gravado de novo quando ele acabar");
           for (const uma of partes.sort((a, b) => a.nome.localeCompare(b.nome))) {
@@ -753,7 +775,7 @@ jobs:
 
   resultado-mac:
     needs: [plano, tipos, testes, compilacao, roteiro, swift, testes-mac, roteiro-mac]
-    if: ${{ !cancelled() && startsWith(github.ref_name, 'provas/mac-') }}
+    if: ${{ !cancelled() && (startsWith(github.ref_name, 'provas/mac-') || startsWith(github.ref_name, 'provas/so-mac-')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Só este trabalho escreve, e só o texto no ramo `resultados`.
@@ -788,9 +810,12 @@ jobs:
           // O que a listagem do commit tinha e nenhuma parte rodou.
           const deve = new Set(partes.flatMap((uma) => (uma.todos ?? []).map((nome) => `${uma.nome.split("-")[0]} ${nome}`)));
           for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
-          const pedeMac = GITHUB_REF_NAME.startsWith("provas/mac-");
+          const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
+          const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || nome.startsWith(escolha));
           const comMac = pedeMac && COM_O_MAC === "sim";
-          const faltam = [...ESPERADAS.split(" "), ...(comMac ? DO_MAC.split(" ") : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
+          const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
           const verde =
             GERAL === "success" &&
             faltam.length === 0 &&
@@ -798,6 +823,7 @@ jobs:
             partes.every((uma) => uma.situacao === "success" && !uma.falharam);
           const minutos = partes.reduce((soma, uma) => soma + Math.ceil(uma.segundos / 60), 0);
           const linhas = [`${GITHUB_REF_NAME} (${GITHUB_SHA}): ${!verde ? "VERMELHO" : pedeMac && !comMac ? "VERDE ATÉ AQUI" : "VERDE"}`, `minutos: ${minutos}`];
+          if (soMac) linhas.push(`Só o Mac (${doMac.join(", ")}): o Linux não rodou nesta rodada`);
           if (!pedeMac) linhas.push("Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac");
           else if (!comMac) linhas.push("Mac: ainda por rodar; este texto é gravado de novo quando ele acabar");
           for (const uma of partes.sort((a, b) => a.nome.localeCompare(b.nome))) {

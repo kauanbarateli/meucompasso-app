@@ -66,7 +66,9 @@ function registroLegivel(
           if (typeof caminho !== "string" || !/^arquivos\/[a-z0-9][a-z0-9.-]*$/.test(caminho))
             throw new Error("Local inválido para arquivo na leitura da cópia.");
           const acao =
-            valor.length === 1 ? "Baixar arquivo" : `Baixar trecho ${indice + 1} de ${valor.length}`;
+            valor.length === 1
+              ? "Baixar arquivo"
+              : `Baixar trecho ${indice + 1} de ${valor.length}`;
           return `<li><a href="../${caminho}">${acao}</a></li>`;
         });
         return `<dt>${escapar(campo.rotulo)}</dt><dd><ul>${itens.join("")}</ul></dd>`;
