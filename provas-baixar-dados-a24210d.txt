@@ -1,0 +1,21 @@
+provas/baixar-dados-a24210d (b7a740dc28586174b954ec58dd8834c7d06ef5be): VERMELHO
+minutos: 37
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: failure, 25 s
+roteiro-1de4: failure, 408 s (preparo 57 s), 200 passaram, 3 falharam, 156 pulados
+  [next] conta-e-painel.spec.ts › captura o caminho completo em light
+  [memoria] navegacao.spec.ts › erro de uma seção de Ajustes preserva as demais e permite nova tentativa
+  [safari] navegacao.spec.ts › erro de uma seção de Ajustes preserva as demais e permite nova tentativa
+roteiro-2de4: failure, 471 s (preparo 59 s), 185 passaram, 2 falharam, 74 pulados
+  [next-safari] cadastro.spec.ts › primeiro acesso: escrever antes de a tela saber do envio antigo › com outro título, avisa junto do campo e grava outra
+  [next-safari] cadastro.spec.ts › primeiro acesso: escrever antes de a tela saber do envio antigo › sem resposta à pergunta, salvar espera um limite e reaproveita o envio
+roteiro-3de4: failure, 528 s (preparo 55 s), 300 passaram, 2 falharam, 134 pulados
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas
+roteiro-4de4: failure, 323 s (preparo 64 s), 102 passaram, 1 falharam, 46 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador
+testes-1de2: failure, 118 s (preparo 14 s), 1368 passaram, 2 falharam, 99 pulados
+  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro
+  apps/web/tests/rota-sem-sharp.test.ts › as rotas que não tratam imagens não incluem sharp no grafo de dependências
+testes-2de2: success, 162 s (preparo 16 s), 1135 passaram, 0 falharam, 78 pulados
+tipos: success, 16 s
