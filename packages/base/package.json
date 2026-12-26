@@ -1,0 +1,14 @@
+{
+  "name": "@app/base",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dinheiro": "./dinheiro.ts",
+    "./erros": "./erros.ts",
+    "./gerador-de-ids": "./gerador-de-ids.ts",
+    "./identificadores": "./identificadores.ts",
+    "./produto": "./produto.ts",
+    "./relogio": "./relogio.ts",
+    "./tempo": "./tempo.ts"
+  }
+}

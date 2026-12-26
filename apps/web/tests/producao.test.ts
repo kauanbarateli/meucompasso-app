@@ -1,0 +1,43 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, it } from "vitest";
+
+it("COR7 · build de produção verifica manifesto e recusa rotas de demonstração", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "producao-cor7-"));
+  try {
+    const manifesto = join(pasta, "manifesto.json");
+    const script = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
+    const executar = () => spawnSync(process.execPath, [script, manifesto], { encoding: "utf8" });
+    writeFileSync(manifesto, JSON.stringify({ "/page": "app/page.js" }));
+    expect(executar().status).toBe(0);
+    for (const rota of ["/vitrine/page", "/isolada/page"]) {
+      writeFileSync(manifesto, JSON.stringify({ [rota]: "app/exemplo.js" }));
+      const recusado = executar();
+      expect(recusado.status).not.toBe(0);
+      expect(recusado.stderr).toContain(rota);
+    }
+    const pacote = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(pacote.scripts.build).toContain("verificar-producao");
+
+    // O que vai ao navegador não pode levar a lista de senhas, que é só do servidor.
+    writeFileSync(manifesto, JSON.stringify({ "/page": "app/page.js" }));
+    const estaticos = join(pasta, "static");
+    mkdirSync(join(estaticos, "chunks"), { recursive: true });
+    const conferir = () =>
+      spawnSync(process.execPath, [script, manifesto, estaticos], { encoding: "utf8" });
+    writeFileSync(join(estaticos, "chunks", "limpo.js"), "export const tela = 1;");
+    expect(conferir().status).toBe(0);
+    writeFileSync(
+      join(estaticos, "chunks", "vazou.js"),
+      `const s="sentinela-da-lista-de-senhas-que-fica-no-servidor"`,
+    );
+    const vazado = conferir();
+    expect(vazado.status).not.toBe(0);
+    expect(vazado.stderr).toContain("vazou.js");
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});

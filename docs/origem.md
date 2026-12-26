@@ -1,0 +1,24 @@
+# Código reaproveitado
+
+Origem: repositório do projeto anterior, Segundo Cérebro, revisão `61a4f73d`. O próprio código de lá indica que veio de uma revisão mais antiga (`ffdf064`).
+
+**Licença.** O repositório de origem não declara licença: não há arquivo de licença nem campo de licença no `package.json`. O reaproveitamento é interno, entre projetos do mesmo responsável. Antes de abrir este código a terceiros, confirme a licença.
+
+Teste do projeto antigo não comprova o novo. Os testes daqui foram reescritos e rodam neste repositório.
+
+| Aqui | Na origem | O que mudou |
+|---|---|---|
+| `packages/base/lib/civil.ts` | `src/core/tempo/civil.ts`; leitura da hora de parede de `src/core/tempo/tempo.ts` | nomes; o último dia do mês sai do calendário em vez de uma tabela; fração de segundo não é aceita |
+| `packages/base/tempo.ts` | `src/core/tempo/tempo.ts`, `day-range.ts` | o fuso fixo virou parâmetro obrigatório; dia, instante e fuso viraram tipos; o intervalo parte de um dia civil e não de um `Date` |
+| `packages/base/dinheiro.ts` | `src/core/dinheiro/index.ts` | nomes; `somar` e `dividirEmParcelas` são novos |
+| `packages/base/erros.ts` | `src/core/contracts/base.ts` | códigos em português; só os que uma regra levanta |
+| `packages/base/relogio.ts`, `gerador-de-ids.ts` | formatos `Relogio` e `GeradorDeIds` de `src/core/contracts/base.ts` | o relógio devolve `Instante`; a implementação é nova |
+| `packages/base/tests/tempo.test.ts`, `dinheiro.test.ts` | `tests/core/tempo.test.ts`, `dinheiro.test.ts` | casos adaptados ao fuso por parâmetro e casos novos |
+
+## Fotografia do cabeçalho
+
+A fotografia em `modules/painel/lib/ceu.webp` veio de `Painel.html` da v05, campo `images.sky`, convertida de JPEG para WebP. A licença e a autoria não foram localizadas. A imagem não vai ao ar antes da confirmação da licença ou da substituição por outra licenciada. Ela não aparece na página pública.
+
+## Assinatura vetorial
+
+`apps/web/public/assinatura.svg` foi exportado por Vitral do nó 3-37 do quadro de Painel da v05. Os três caminhos, o recorte, o traço e a regra de preenchimento foram preservados; a casca exibe o arquivo como imagem e, no tema Grafite, aplica um filtro que o torna branco.
