@@ -14,33 +14,14 @@ import { hashPassword } from "better-auth/crypto";
 import { jwt } from "better-auth/plugins";
 import { Kysely, PostgresDialect } from "kysely";
 import type { Pool } from "pg";
-import {
-  apagarCopiasAnteriores,
-  apresentacao,
-  CAMPOS_DO_APARELHO,
-  DIAS_SEM_CONTATO,
-  encerrarAparelho,
-  encerrarAparelhos,
-  JANELA_DE_REPETICAO_S,
-  marcarContato,
-  registrarAparelho,
-} from "./lib/aparelhos.ts";
-import { APLICATIVOS, aplicativo, type CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
 import type { Canal } from "./modulo.ts";
-
-export type { CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 
 export interface Sessao {
   titular: Id;
   canal: Canal;
   cliente: string;
   capacidades: "todas" | ReadonlySet<string>;
-  /**
-   * Sessão de primeira parte: o cookie da web ou um app instalado da lista fechada, com aparelho
-   * vivo. É o que uma operação só do aplicativo exige. A pessoa não concede isso no aceite.
-   */
-  doAplicativo: boolean;
   /** Cabeçalhos que a resposta precisa levar, como a renovação do cookie. */
   cabecalhos?: Headers;
 }
@@ -88,12 +69,6 @@ export interface Identidade extends VerificadorDeSessao {
   criarAcesso(dados: { nome: string; email: string; senha: string }): Promise<Id>;
   /** Devolve o cabeçalho `cookie` de uma sessão nova. */
   entrar(dados: { email: string; senha: string }): Promise<string>;
-  aparelhos: {
-    /** Recusa o próximo pedido dele. Falso: a conta não tem este aparelho ativo. */
-    encerrar(titular: Id, cliente: string, aparelho: string): Promise<boolean>;
-    /** Todos os da conta, e o código ainda não trocado. Devolve quantos estavam ativos. */
-    encerrarTodos(titular: Id): Promise<number>;
-  };
 }
 
 export interface FontesDaIdentidade {
@@ -101,8 +76,6 @@ export interface FontesDaIdentidade {
   segredo: string;
   /** Endereço público do serviço. */
   origem: string;
-  /** O que os aplicativos instalados pedem, com o texto da tela de aceite. */
-  capacidadesDosAplicativos?: readonly CapacidadeDoAplicativo[] | undefined;
 }
 
 const DIA = 60 * 60 * 24;
@@ -156,7 +129,7 @@ export function opcoesDeLogin({ conexoes, segredo, origem }: FontesDaIdentidade)
         consentPage: "/oauth/aceite",
         allowDynamicClientRegistration: false,
         storeTokens: "hashed",
-        refreshTokenReuseInterval: JANELA_DE_REPETICAO_S,
+        refreshTokenReuseInterval: 0,
         grantTypes: ["authorization_code", "refresh_token"],
         scopes: ["openid", "offline_access"],
       }),
@@ -189,235 +162,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         );
       });
 
-  const recusa = (error: string) =>
-    Response.json({ error }, { status: 400, headers: { "cache-control": "no-store" } });
-  const resumoDe = (valor: string) => createHash("sha256").update(valor).digest("base64url");
-
-  async function corpoDoToken(pedido: Request): Promise<Record<string, unknown> | null> {
-    const tipo = pedido.headers.get("content-type") ?? "";
-    try {
-      if (/^application\/x-www-form-urlencoded\b/i.test(tipo)) {
-        const corpo = await pedido.clone().formData();
-        const unicos = ["grant_type", "refresh_token", "client_id", "code", ...CAMPOS_DO_APARELHO];
-        if (unicos.some((chave) => corpo.getAll(chave).length > 1)) return null;
-        return Object.fromEntries(corpo);
-      }
-      if (/^application\/json\b/i.test(tipo)) {
-        const corpo: unknown = await pedido.clone().json();
-        return corpo !== null && typeof corpo === "object"
-          ? (corpo as Record<string, unknown>)
-          : null;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
-  /** O que o aplicativo diz de si não segue para a biblioteca: o serviço o usa e o esquece. */
-  function semAparelho(pedido: Request, corpo: Record<string, unknown>): Request {
-    if (!CAMPOS_DO_APARELHO.some((campo) => campo in corpo)) return pedido;
-    const resto = Object.fromEntries(
-      Object.entries(corpo).filter(([chave]) => !CAMPOS_DO_APARELHO.includes(chave as never)),
-    );
-    const cabecalhos = new Headers(pedido.headers);
-    cabecalhos.delete("content-length");
-    const emJson = /^application\/json\b/i.test(cabecalhos.get("content-type") ?? "");
-    return new Request(pedido.url, {
-      method: "POST",
-      headers: cabecalhos,
-      body: emJson ? JSON.stringify(resto) : new URLSearchParams(resto as Record<string, string>),
-    });
-  }
-
-  async function trocarCodigo(
-    pedido: Request,
-    corpo: Record<string, unknown>,
-    agora: Instante,
-  ): Promise<Response> {
-    const { code: codigo, client_id: cliente } = corpo;
-    if (typeof codigo !== "string" || typeof cliente !== "string") return recusa("invalid_request");
-    // Antes de qualquer consulta: com o aparelho mal apresentado, o código continua valendo.
-    const aparelho = aplicativo(cliente) ? apresentacao(corpo) : undefined;
-    if (aparelho === null) return recusa("invalid_request");
-    const concessao = resumoDe(codigo);
-    const guardado = await fontes.conexoes.query(
-      `SELECT 1 FROM identity.authorization_code_grant g
-       JOIN identity.authorized_client a ON a.owner_id = g.owner_id AND a.client_id = g.client_id
-       WHERE g.code_hash = $1 AND g.client_id = $2 AND g.generation = a.generation
-         AND g.version = a.version AND a.revoked_at IS NULL AND g.ended_at IS NULL`,
-      [concessao, cliente],
-    );
-    if (!guardado.rowCount) return recusa("invalid_grant");
-    const resposta = await login.handler(semAparelho(pedido, corpo));
-    if (!aparelho || !resposta.ok) return resposta;
-    const registrado = await registrarAparelho(fontes.conexoes, {
-      ...aparelho,
-      concessao,
-      cliente,
-      agora,
-    });
-    if (!registrado) return recusa("invalid_grant");
-    const tokens = (await resposta.json()) as Record<string, unknown>;
-    const cabecalhos = new Headers(resposta.headers);
-    cabecalhos.delete("content-length");
-    return Response.json(
-      { ...tokens, account: registrado.conta, device_id: registrado.aparelho },
-      { status: resposta.status, headers: cabecalhos },
-    );
-  }
-
-  async function renovarAcesso(
-    pedido: Request,
-    corpo: Record<string, unknown>,
-    agora: Instante,
-  ): Promise<Response> {
-    const { refresh_token: token, client_id: cliente } = corpo;
-    if (typeof token !== "string" || typeof cliente !== "string") return recusa("invalid_request");
-    const { rows } = await fontes.conexoes.query(
-      `SELECT t.id, t.revoked, t."rotationReplayExpiresAt" AS repete_ate,
-              t."authorizationCodeId" AS concessao, a.owner_id, a.revoked_at, g.code_hash,
-              s.id AS session_id, s."expiresAt" > $3 AS session_active,
-              g.device_id, d.id AS aparelho_ativo
-         FROM identity."oauthRefreshToken" t
-         LEFT JOIN identity.authorized_client a ON a.owner_id = t."userId" AND a.client_id = t."clientId"
-         LEFT JOIN identity."session" s ON s.id = t."sessionId" AND s."userId" = t."userId"
-         LEFT JOIN identity.authorization_code_grant g ON g.code_hash = t."authorizationCodeId" AND g.owner_id = a.owner_id AND g.client_id = a.client_id AND g.generation = a.generation
-         LEFT JOIN identity.device d ON d.owner_id = g.owner_id AND d.client_id = g.client_id AND d.id = g.device_id
-               AND d.generation = g.device_generation AND d.ended_at IS NULL
-               AND d.last_contact_at > $3::timestamptz - make_interval(days => $4)
-        WHERE t.token = $1 AND t."clientId" = $2`,
-      [resumoDe(token), cliente, agora, DIAS_SEM_CONTATO],
-    );
-    const linha = rows[0];
-    const doAparelho = aplicativo(cliente) !== undefined;
-    // O aplicativo instalado vive pelo aparelho dele; o resto, pela sessão do navegador.
-    const vivo = doAparelho ? linha?.aparelho_ativo : linha?.session_id && linha.session_active;
-    if (!linha?.owner_id || linha.revoked_at || !linha.code_hash || !vivo)
-      return recusa("invalid_grant");
-    if (doAparelho && linha.revoked) {
-      // Já trocado. A folga vale só enquanto os dois relógios concordam que vale: fora dela a
-      // biblioteca derrubaria todos os aparelhos da pessoa, então ela nem é chamada.
-      const limite = Math.max(Date.parse(agora), Date.now()) + 1000;
-      if (!linha.repete_ate || linha.repete_ate.getTime() < limite) {
-        await encerrarAparelho(fontes.conexoes, linha.owner_id, cliente, linha.device_id);
-        return recusa("invalid_grant");
-      }
-    } else if (!linha.revoked) {
-      await apagarCopiasAnteriores(fontes.conexoes, linha.concessao, linha.id);
-    }
-    if (doAparelho)
-      await marcarContato(
-        fontes.conexoes,
-        { titular: linha.owner_id, cliente, id: linha.device_id },
-        agora,
-      );
-    return login.handler(semAparelho(pedido, corpo));
-  }
-
-  async function tratarToken(pedido: Request, agora: Instante): Promise<Response> {
-    const corpo = await corpoDoToken(pedido);
-    if (!corpo) return recusa("invalid_request");
-    if (corpo.grant_type === "authorization_code") return trocarCodigo(pedido, corpo, agora);
-    if (corpo.grant_type === "refresh_token") return renovarAcesso(pedido, corpo, agora);
-    return recusa("unsupported_grant_type");
-  }
-
-  /**
-   * Grava a resposta da pessoa ao pedido, uma vez só, e devolve a concessão como ficou. O
-   * aplicativo da lista nasce autorizado aqui, na primeira vez que ela aceita.
-   */
-  async function responderPedido(dados: {
-    titular: string;
-    cliente: string;
-    pedido: string;
-    aceitou: boolean;
-    canal: Canal | undefined;
-    capacidades: string[];
-    vista: { version: number; generation: string } | undefined;
-  }): Promise<"respondido" | "mudou" | { version: number; generation: string }> {
-    const { titular, cliente, capacidades, canal } = dados;
-    const conta = [titular, cliente];
-    const conexao = await fontes.conexoes.connect();
-    try {
-      await conexao.query("BEGIN");
-      await conexao.query("SET LOCAL lock_timeout = '5s'");
-      await conexao.query("SET LOCAL statement_timeout = '10s'");
-      const primeira = await conexao.query(
-        `INSERT INTO identity.answered_consent (request_hash, expires_at)
-         VALUES ($1, now() + interval '10 minutes') ON CONFLICT DO NOTHING`,
-        [resumoDe(dados.pedido)],
-      );
-      if (!primeira.rowCount) {
-        await conexao.query("ROLLBACK");
-        return "respondido";
-      }
-      // Recusar um aplicativo da lista só gasta o pedido: não cria nem muda concessão.
-      if (canal && !dados.aceitou) {
-        await conexao.query("COMMIT");
-        return { version: 0, generation: "" };
-      }
-      if (canal) {
-        await conexao.query(
-          `INSERT INTO identity.authorized_client (owner_id, client_id, channel)
-           VALUES ($1, $2, $3) ON CONFLICT (owner_id, client_id) DO NOTHING`,
-          [...conta, canal],
-        );
-        await conexao.query(
-          `UPDATE identity.authorized_client SET revoked_at = NULL
-            WHERE owner_id = $1 AND client_id = $2 AND revoked_at IS NOT NULL`,
-          conta,
-        );
-        await conexao.query(
-          `DELETE FROM identity.client_capability
-            WHERE owner_id = $1 AND client_id = $2 AND capability <> ALL($3::text[])`,
-          [...conta, capacidades],
-        );
-        await conexao.query(
-          `INSERT INTO identity.client_capability (owner_id, client_id, capability)
-           SELECT $1, $2, unnest($3::text[]) ON CONFLICT DO NOTHING`,
-          [...conta, capacidades],
-        );
-      }
-      const {
-        rows: [atual],
-      } = await conexao.query<{ version: number; generation: string; revoked_at: Date | null }>(
-        "SELECT version, generation, revoked_at FROM identity.authorized_client WHERE owner_id = $1 AND client_id = $2 FOR UPDATE",
-        conta,
-      );
-      const mudou =
-        !canal &&
-        (atual?.version !== dados.vista?.version || atual?.generation !== dados.vista?.generation);
-      if (!atual || atual.revoked_at || mudou) {
-        await conexao.query("ROLLBACK");
-        return "mudou";
-      }
-      if (dados.aceitou) {
-        await conexao.query(
-          "DELETE FROM identity.approved_client_capability WHERE owner_id = $1 AND client_id = $2",
-          conta,
-        );
-        await conexao.query(
-          "INSERT INTO identity.approved_client_capability (owner_id, client_id, capability) SELECT $1, $2, unnest($3::text[])",
-          [...conta, capacidades],
-        );
-      }
-      await conexao.query("COMMIT");
-      return atual;
-    } catch (erro) {
-      await conexao.query("ROLLBACK");
-      throw erro;
-    } finally {
-      conexao.release();
-    }
-  }
-
   const portas: Identidade = {
-    aparelhos: {
-      encerrar: (titular, cliente, aparelho) =>
-        encerrarAparelho(fontes.conexoes, titular, cliente, aparelho),
-      encerrarTodos: (titular) => encerrarAparelhos(fontes.conexoes, titular),
-    },
     async tratarAutorizacao(pedido, agora) {
       const url = new URL(pedido.url);
       if (pedido.method === "GET" && url.pathname === "/oauth/oauth2/authorize") {
@@ -429,10 +174,85 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         url.searchParams.set("prompt", [...valores].join(" "));
         pedido = new Request(url, pedido);
       }
-      // Ela derrubaria a renovação de todos os aparelhos da pessoa. Quem encerra é `aparelhos`.
-      if (url.pathname === "/oauth/oauth2/revoke") return new Response(null, { status: 404 });
-      if (pedido.method === "POST" && url.pathname === "/oauth/oauth2/token")
-        return tratarToken(pedido, agora);
+      if (pedido.method === "POST" && new URL(pedido.url).pathname === "/oauth/oauth2/token") {
+        const tipo = pedido.headers.get("content-type") ?? "";
+        let grant: unknown;
+        let token: unknown;
+        let codigo: unknown;
+        let cliente: unknown;
+        try {
+          if (/^application\/x-www-form-urlencoded\b/i.test(tipo)) {
+            const corpo = await pedido.clone().formData();
+            if (
+              ["grant_type", "refresh_token", "client_id", "code"].some(
+                (chave) => corpo.getAll(chave).length > 1,
+              )
+            )
+              return Response.json({ error: "invalid_request" }, { status: 400 });
+            grant = corpo.get("grant_type");
+            token = corpo.get("refresh_token");
+            codigo = corpo.get("code");
+            cliente = corpo.get("client_id");
+          } else if (/^application\/json\b/i.test(tipo)) {
+            const corpo = (await pedido.clone().json()) as Record<string, unknown>;
+            grant = corpo.grant_type;
+            token = corpo.refresh_token;
+            codigo = corpo.code;
+            cliente = corpo.client_id;
+          } else {
+            return Response.json({ error: "invalid_request" }, { status: 400 });
+          }
+        } catch {
+          return Response.json({ error: "invalid_request" }, { status: 400 });
+        }
+        if (grant !== "authorization_code" && grant !== "refresh_token")
+          return Response.json(
+            { error: "unsupported_grant_type" },
+            { status: 400, headers: { "cache-control": "no-store" } },
+          );
+        if (grant === "authorization_code") {
+          if (typeof codigo !== "string" || typeof cliente !== "string")
+            return Response.json({ error: "invalid_request" }, { status: 400 });
+          const resumo = createHash("sha256").update(codigo).digest("base64url");
+          const guardado = await fontes.conexoes.query(
+            `SELECT 1 FROM identity.authorization_code_grant g
+             JOIN identity.authorized_client a ON a.owner_id = g.owner_id AND a.client_id = g.client_id
+             WHERE g.code_hash = $1 AND g.client_id = $2 AND g.generation = a.generation AND g.version = a.version AND a.revoked_at IS NULL`,
+            [resumo, cliente],
+          );
+          if (!guardado.rowCount)
+            return Response.json(
+              { error: "invalid_grant" },
+              { status: 400, headers: { "cache-control": "no-store" } },
+            );
+        }
+        if (grant === "refresh_token" && (typeof token !== "string" || typeof cliente !== "string"))
+          return Response.json({ error: "invalid_request" }, { status: 400 });
+        if (grant === "refresh_token" && typeof token === "string" && typeof cliente === "string") {
+          const resumo = createHash("sha256").update(token).digest("base64url");
+          const { rows } = await fontes.conexoes.query(
+            `SELECT a.revoked_at, s.id AS session_id, s."expiresAt" > $3 AS session_active, a.owner_id, g.code_hash
+               FROM identity."oauthRefreshToken" t
+               LEFT JOIN identity.authorized_client a ON a.owner_id = t."userId" AND a.client_id = t."clientId"
+               LEFT JOIN identity."session" s ON s.id = t."sessionId" AND s."userId" = t."userId"
+               LEFT JOIN identity.authorization_code_grant g ON g.code_hash = t."authorizationCodeId" AND g.owner_id = a.owner_id AND g.client_id = a.client_id AND g.generation = a.generation
+              WHERE t.token = $1 AND t."clientId" = $2`,
+            [resumo, cliente, agora],
+          );
+          if (
+            !rows.length ||
+            !rows[0].owner_id ||
+            rows[0].revoked_at ||
+            !rows[0].session_id ||
+            !rows[0].session_active ||
+            !rows[0].code_hash
+          )
+            return Response.json(
+              { error: "invalid_grant" },
+              { status: 400, headers: { "cache-control": "no-store" } },
+            );
+        }
+      }
       return login.handler(pedido);
     },
     async tratarEntrada(pedido) {
@@ -510,31 +330,24 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         );
       const sessao = await login.api.getSession({ headers: pedido.headers });
       if (!sessao) return new Response("Entre na sua conta", { status: 401 });
-      const cliente = parametros.get("client_id") ?? "";
-      const app = aplicativo(cliente);
-      // O que o aplicativo da lista pede vem do serviço; o do outro cliente, da concessão dele.
       const permissoes = await fontes.conexoes.query(
         `SELECT a.version, a.generation, p.capability FROM identity.authorized_client a
          LEFT JOIN identity.client_capability p ON p.owner_id = a.owner_id AND p.client_id = a.client_id
          WHERE a.owner_id = $1 AND a.client_id = $2 AND a.revoked_at IS NULL ORDER BY p.capability`,
-        [sessao.user.id, cliente],
+        [sessao.user.id, parametros.get("client_id")],
       );
-      const doServico = fontes.capacidadesDosAplicativos ?? [];
-      if (app ? doServico.length === 0 : permissoes.rows.length === 0)
+      if (permissoes.rows.length === 0)
         return new Response("Cliente não autorizado", { status: 403 });
-      const capacidadesPedidas: string[] = app
-        ? doServico.map((capacidade) => capacidade.nome).sort()
-        : permissoes.rows
-            .map((linha) => linha.capability)
-            .filter((valor): valor is string => typeof valor === "string");
-      const concedida = permissoes.rows[0];
+      const capacidadesPedidas = permissoes.rows
+        .map((linha) => linha.capability)
+        .filter((valor): valor is string => typeof valor === "string");
       const assinatura = createHmac("sha256", fontes.segredo)
         .update(
           JSON.stringify([
             sessao.user.id,
             consulta,
-            concedida?.generation,
-            concedida?.version,
+            permissoes.rows[0].generation,
+            permissoes.rows[0].version,
             capacidadesPedidas,
           ]),
         )
@@ -555,34 +368,60 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           !timingSafeEqual(Buffer.from(recebida, "hex"), Buffer.from(assinatura, "hex"))
         )
           return new Response("As capacidades mudaram; revise o pedido", { status: 409 });
-        const aceitou = corpo.get("aceitar") === "sim";
-        const gravada = await responderPedido({
-          titular: sessao.user.id,
-          cliente,
-          pedido: parametros.get("sig") ?? "",
-          aceitou,
-          canal: app?.canal,
-          capacidades: capacidadesPedidas,
-          vista: concedida,
-        });
-        if (gravada === "respondido")
-          return new Response("Este pedido já foi respondido. Volte ao aplicativo.", {
-            status: 409,
-          });
-        if (gravada === "mudou")
-          return new Response("As capacidades mudaram; revise o pedido", { status: 409 });
+        const conexao = await fontes.conexoes.connect();
+        try {
+          await conexao.query("BEGIN");
+          await conexao.query("SET LOCAL lock_timeout = '5s'");
+          await conexao.query("SET LOCAL statement_timeout = '10s'");
+          const bloqueio = await conexao.query(
+            "SELECT version, generation, revoked_at FROM identity.authorized_client WHERE owner_id = $1 AND client_id = $2 FOR UPDATE",
+            [sessao.user.id, parametros.get("client_id")],
+          );
+          if (
+            !bloqueio.rows[0] ||
+            bloqueio.rows[0].revoked_at ||
+            bloqueio.rows[0].version !== permissoes.rows[0].version ||
+            bloqueio.rows[0].generation !== permissoes.rows[0].generation
+          ) {
+            await conexao.query("ROLLBACK");
+            return new Response("As capacidades mudaram; revise o pedido", { status: 409 });
+          }
+          if (corpo.get("aceitar") === "sim") {
+            await conexao.query(
+              "DELETE FROM identity.approved_client_capability WHERE owner_id = $1 AND client_id = $2",
+              [sessao.user.id, parametros.get("client_id")],
+            );
+            await conexao.query(
+              "INSERT INTO identity.approved_client_capability (owner_id, client_id, capability) SELECT $1, $2, unnest($3::text[])",
+              [sessao.user.id, parametros.get("client_id"), capacidadesPedidas],
+            );
+          }
+          await conexao.query("COMMIT");
+        } catch (erro) {
+          await conexao.query("ROLLBACK");
+          throw erro;
+        } finally {
+          conexao.release();
+        }
         const resultado = await login.api.oauth2Consent({
           headers: pedido.headers,
-          body: { accept: aceitou, oauth_query: consulta },
+          body: { accept: corpo.get("aceitar") === "sim", oauth_query: consulta },
         });
-        if (aceitou) {
+        if (corpo.get("aceitar") === "sim") {
           const codigo = new URL(resultado.url).searchParams.get("code");
           if (!codigo) return new Response("Não foi possível continuar", { status: 400 });
+          const resumo = createHash("sha256").update(codigo).digest("base64url");
           const registro = await fontes.conexoes.query(
             `INSERT INTO identity.authorization_code_grant (code_hash, owner_id, client_id, generation, version)
              SELECT $1, owner_id, client_id, generation, version FROM identity.authorized_client
              WHERE owner_id = $2 AND client_id = $3 AND generation = $4 AND version = $5 AND revoked_at IS NULL`,
-            [resumoDe(codigo), sessao.user.id, cliente, gravada.generation, gravada.version],
+            [
+              resumo,
+              sessao.user.id,
+              parametros.get("client_id"),
+              permissoes.rows[0].generation,
+              permissoes.rows[0].version,
+            ],
           );
           if (!registro.rowCount)
             return new Response("A concessão mudou; tente novamente", { status: 409 });
@@ -590,21 +429,16 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         return Response.redirect(resultado.url, 303);
       }
       if (pedido.method !== "GET") return new Response(null, { status: 405 });
+      const cliente = await login.api.getOAuthClientPublic({
+        headers: pedido.headers,
+        query: { client_id: parametros.get("client_id") ?? "" },
+      });
       const escapar = (valor: string) =>
         valor.replace(
           /[&<>"']/g,
           (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
         );
-      let quemPede: string;
-      if (app) {
-        quemPede = `<p>${escapar(app.tipo)}</p>`;
-      } else {
-        const informado = await login.api.getOAuthClientPublic({
-          headers: pedido.headers,
-          query: { client_id: cliente },
-        });
-        quemPede = `<p>Nome informado pelo cliente: ${escapar(informado.client_name ?? informado.client_id)}. Esse nome não comprova sua identidade.</p>`;
-      }
+      const nome = escapar(cliente.client_name ?? cliente.client_id);
       const conta = escapar(sessao.user.name);
       const email = escapar(sessao.user.email);
       const acessoPersistente = (parametros.get("scope") ?? "")
@@ -612,17 +446,13 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         .includes("offline_access")
         ? "<p>Este cliente pede para manter o acesso.</p>"
         : "";
-      // O Cofre só abre para sessão de primeira parte: a pessoa fica sabendo antes de aceitar.
-      const tambemAbre = app
-        ? "<p>Ele também abre o Cofre quando a conta tiver acesso a ele.</p>"
-        : "";
       const capacidades = escapar(
-        capacidadesPedidas
-          .map((nome) => (app ? doServico.find((c) => c.nome === nome)?.texto : nome))
+        permissoes.rows
+          .map((linha) => linha.capability)
+          .filter(Boolean)
           .join(", "),
       );
-      const titulo = app ? "Autorizar aplicativo" : "Autorizar cliente";
-      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${titulo}</title><main><h1>${titulo}</h1>${quemPede}<p>Conta: ${conta} (${email})</p><p>Capacidades: ${capacidades}</p>${tambemAbre}${acessoPersistente}<form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}"><button name="aceitar" value="sim">Aceitar</button><button name="aceitar" value="nao">Recusar</button></form></main></html>`;
+      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Autorizar cliente</title><main><h1>Autorizar cliente</h1><p>Nome informado pelo cliente: ${nome}. Esse nome não comprova sua identidade.</p><p>Conta: ${conta} (${email})</p><p>Capacidades: ${capacidades}</p>${acessoPersistente}<form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}"><button name="aceitar" value="sim">Aceitar</button><button name="aceitar" value="nao">Recusar</button></form></main></html>`;
       // O navegador aplica form-action também ao 303: sem a origem do retorno, ele o bloqueia.
       const origemRetorno = ["http:", "https:"].includes(retorno.protocol)
         ? retorno.origin
@@ -642,52 +472,29 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       if (autorizacao) {
         const token = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(autorizacao)?.[1];
         if (!token) return null;
+        const resumo = createHash("sha256").update(token).digest("base64url");
         const { rows } = await fontes.conexoes.query(
-          `SELECT t."userId", t."clientId", t."refreshId", t."authorizationCodeId" AS concessao,
-                  a.channel, d.id AS aparelho,
-                  d.last_contact_at <= $2::timestamptz - interval '1 hour' AS contato_antigo,
-                  EXISTS (
-                    SELECT 1 FROM identity."oauthRefreshToken" r
-                     WHERE r.id = t."refreshId" AND r.revoked IS NULL
-                  ) AND EXISTS (
-                    SELECT 1 FROM identity."oauthRefreshToken" r
-                     WHERE r."authorizationCodeId" = t."authorizationCodeId"
-                       AND r.revoked IS NOT NULL AND r."rotationReplayResponse" IS NOT NULL
-                  ) AS copia_sobrando,
+          `SELECT t."userId", t."clientId", a.channel,
                   COALESCE(array_agg(p.capability) FILTER (WHERE v.capability IS NOT NULL), '{}') AS capabilities
              FROM identity."oauthAccessToken" t
              JOIN identity."oauthClient" c ON c."clientId" = t."clientId"
+             JOIN identity."session" s ON s.id = t."sessionId" AND s."userId" = t."userId"
              JOIN identity.authorized_client a ON a.owner_id = t."userId" AND a.client_id = t."clientId"
              JOIN identity.authorization_code_grant g ON g.code_hash = t."authorizationCodeId" AND g.owner_id = a.owner_id AND g.client_id = a.client_id AND g.generation = a.generation
-             LEFT JOIN identity."session" s ON s.id = t."sessionId" AND s."userId" = t."userId" AND s."expiresAt" > $2
-             LEFT JOIN identity.device d ON d.owner_id = g.owner_id AND d.client_id = g.client_id AND d.id = g.device_id
-                   AND d.generation = g.device_generation AND d.ended_at IS NULL
-                   AND d.last_contact_at > $2::timestamptz - make_interval(days => $4)
              LEFT JOIN identity.client_capability p ON p.owner_id = a.owner_id AND p.client_id = a.client_id
              LEFT JOIN identity.approved_client_capability v ON v.owner_id = p.owner_id AND v.client_id = p.client_id AND v.capability = p.capability
             WHERE t.token = $1 AND t."expiresAt" > $2 AND t.revoked IS NULL
-              AND COALESCE(c.disabled, false) = false AND a.revoked_at IS NULL
-              AND CASE WHEN t."clientId" = ANY($3::text[]) THEN d.id IS NOT NULL ELSE s.id IS NOT NULL END
-            GROUP BY t.id, a.channel, d.id, d.last_contact_at`,
-          [resumoDe(token), agora, Object.keys(APLICATIVOS), DIAS_SEM_CONTATO],
+              AND COALESCE(c.disabled, false) = false AND s."expiresAt" > $2 AND a.revoked_at IS NULL
+            GROUP BY t."userId", t."clientId", a.channel`,
+          [resumo, agora],
         );
         const registro = rows[0];
         if (!registro || !["mac", "timbro", "agente"].includes(registro.channel)) return null;
-        if (registro.copia_sobrando)
-          await apagarCopiasAnteriores(fontes.conexoes, registro.concessao, registro.refreshId);
-        if (registro.contato_antigo)
-          await marcarContato(
-            fontes.conexoes,
-            { titular: registro.userId, cliente: registro.clientId, id: registro.aparelho },
-            agora,
-          );
         return {
           titular: identificador(registro.userId),
           canal: registro.channel as Canal,
           cliente: registro.clientId,
           capacidades: new Set<string>(registro.capabilities),
-          // O canal não serve de prova: quem é do aplicativo é o cliente da lista.
-          doAplicativo: aplicativo(registro.clientId) !== undefined && registro.aparelho !== null,
         };
       }
       if (!cookie) return null;
@@ -702,7 +509,6 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         canal: "web",
         cliente: "navegador",
         capacidades: "todas",
-        doAplicativo: true,
         cabecalhos: headers,
       };
     },

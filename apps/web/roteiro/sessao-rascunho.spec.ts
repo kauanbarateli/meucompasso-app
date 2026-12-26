@@ -34,7 +34,6 @@ async function comRascunhoDeTarefa(page: Page) {
   await expect(page).toHaveURL(ENDERECOS.tarefas);
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
   await page.getByLabel("O que você precisa fazer?").fill(RASCUNHO);
-  await page.getByLabel("Prazo").selectOption("sem_data");
   return pessoa;
 }
 
@@ -52,11 +51,8 @@ const TELAS = [
     tela: "Nova tarefa",
     abrir: comRascunhoDeTarefa,
     oQueE: (page: Page) => page.getByLabel("O que você precisa fazer?"),
-    deVolta: async (page: Page) => {
-      await expect(page).toHaveURL(/\/tarefas$/);
-      await expect(page.getByLabel("O que você precisa fazer?")).toHaveValue(RASCUNHO);
-      await expect(page.getByLabel("Prazo")).toHaveValue("sem_data");
-    },
+    deVolta: (page: Page) =>
+      expect(page.getByLabel("O que você precisa fazer?")).toHaveValue(RASCUNHO),
   },
   {
     tela: "Ajustes",

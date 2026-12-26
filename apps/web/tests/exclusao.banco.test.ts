@@ -3,7 +3,6 @@
  * a segurança por linha: o que protege as outras contas é o filtro de titular dentro dela.
  */
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
-import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -20,18 +19,10 @@ beforeAll(async () => {
 afterAll(() => ambiente?.fechar());
 
 /**
- * Chama a função no papel da pessoa e diz que contas e marcadores sobraram. Tudo numa transação desfeita no
+ * Chama a função no papel da pessoa e diz que contas sobraram. Tudo numa transação desfeita no
  * fim: a contraprova pode trocar a função sem deixar rastro.
  */
-async function sobram({
-  titular,
-  antes,
-  comMarcadores = false,
-}: {
-  titular?: string;
-  antes?: string;
-  comMarcadores?: boolean;
-}) {
+async function sobram({ titular, antes }: { titular?: string; antes?: string }) {
   const { database } = ambiente.configuracao("app_service");
   const { host, porta, senha, usuario } = inject("banco");
   const admin = new pg.Client({ host, port: porta, user: usuario, password: senha, database });
@@ -39,29 +30,15 @@ async function sobram({
   try {
     await admin.query("BEGIN");
     if (antes) await admin.query(antes);
-    const titulares = [a.titular, b.titular];
-    if (comMarcadores) {
-      await admin.query(
-        "INSERT INTO connection_account_deletions (owner_id, started_at) VALUES ($1, now()), ($2, now())",
-        titulares,
-      );
-    }
     await admin.query("SET LOCAL ROLE app_person");
     await admin.query("SELECT set_config('app.owner_id', $1, true)", [titular ?? ""]);
     await admin.query("SELECT delete_current_account()");
     await admin.query("RESET ROLE");
-    const contas = await admin.query<{ owner_id: string }>(
+    const { rows } = await admin.query<{ owner_id: string }>(
       "SELECT owner_id FROM accounts WHERE owner_id = ANY($1) ORDER BY 1",
-      [titulares],
+      [[a.titular, b.titular]],
     );
-    const marcadores = await admin.query<{ owner_id: string }>(
-      "SELECT owner_id FROM connection_account_deletions WHERE owner_id = ANY($1) ORDER BY 1",
-      [titulares],
-    );
-    return {
-      contas: contas.rows.map(({ owner_id }) => owner_id),
-      marcadores: marcadores.rows.map(({ owner_id }) => owner_id),
-    };
+    return rows.map((linha) => linha.owner_id);
   } finally {
     await admin.query("ROLLBACK");
     await admin.end();
@@ -74,33 +51,15 @@ const SEM_FILTRO = `CREATE OR REPLACE FUNCTION delete_current_account() RETURNS 
 
 describe("a exclusão da conta", () => {
   it("apaga a do titular e deixa a outra", async () => {
-    expect((await sobram({ titular: a.titular })).contas).toEqual([b.titular]);
-  });
-
-  it("a cascata só remove o registro de exclusão de conexões da conta apagada", async () => {
-    expect(await sobram({ titular: a.titular, comMarcadores: true })).toEqual({
-      contas: [b.titular],
-      marcadores: [b.titular],
-    });
-  });
-
-  it("a pessoa não pode apagar a conta nem retirar o bloqueio das conexões diretamente", async () => {
-    for (const apagar of [
-      sql`DELETE FROM accounts`,
-      sql`DELETE FROM connection_account_deletions`,
-    ]) {
-      await expect(
-        ambiente.banco.comoPessoa(a.titular, (banco) => apagar.execute(banco)),
-      ).rejects.toMatchObject({ code: "42501" });
-    }
+    expect(await sobram({ titular: a.titular })).toEqual([b.titular]);
   });
 
   it("sem titular na transação, não apaga nenhuma", async () => {
-    expect((await sobram({})).contas).toEqual([a.titular, b.titular].sort());
+    expect(await sobram({})).toEqual([a.titular, b.titular].sort());
   });
 
   it("contraprova: sem o filtro, a outra conta vai junto", async () => {
-    expect((await sobram({ titular: a.titular, antes: SEM_FILTRO })).contas).toEqual([]);
+    expect(await sobram({ titular: a.titular, antes: SEM_FILTRO })).toEqual([]);
   });
 
   it("não tem política que pareça limitar quem ignora a segurança por linha", async () => {

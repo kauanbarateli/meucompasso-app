@@ -251,19 +251,8 @@ it("reutilização de renovação derruba a família de cada conta", async () =>
     const rotacao = await renovar(antigo);
     expect(rotacao.status).toBe(200);
     const novo = ((await rotacao.json()) as { refresh_token: string }).refresh_token;
-    // Dentro da janela, a repetição devolve o mesmo par e não derruba nada.
-    const repetida = await renovar(antigo);
-    expect(repetida.status).toBe(200);
-    expect(((await repetida.json()) as { refresh_token: string }).refresh_token).toBe(novo);
-    const depois = Date.now() + 61_000;
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      vi.setSystemTime(depois);
-      expect((await renovar(antigo)).status).toBe(400);
-      expect((await renovar(novo)).status).toBe(400);
-    } finally {
-      vi.useRealTimers();
-    }
+    expect((await renovar(antigo)).status).toBe(400);
+    expect((await renovar(novo)).status).toBe(400);
   }
 });
 

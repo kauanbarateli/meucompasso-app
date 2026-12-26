@@ -28,11 +28,6 @@ final class IdentidadeTests: XCTestCase {
     }
 
     func testEnsaioETesteNaoDividemDadosComOAppDeVerdade() {
-        XCTAssertEqual(
-            Identidade.servicoDoChaveiro(para: Identidade.identificador), Identidade.servicoDoChaveiro)
-        XCTAssertEqual(
-            Identidade.servicoDoChaveiro(para: "br.organizacaopessoal.mac.teste"),
-            "br.organizacaopessoal.mac.teste.sessao")
         XCTAssertEqual(Identidade.pasta(para: "br.organizacaopessoal.mac"), "organizacao-pessoal")
         XCTAssertEqual(
             Identidade.pasta(para: "br.organizacaopessoal.mac.ensaio"), "organizacao-pessoal-ensaio")

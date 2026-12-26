@@ -22,12 +22,6 @@ final class NavegacaoTests: XCTestCase {
         }
     }
 
-    func testNaoHaVoltaAUmDocumento() {
-        XCTAssertEqual(decidir("pacote://app/", .historico), .recusar)
-        XCTAssertEqual(decidir("pacote://app/tarefas", .historico), .recusar)
-        XCTAssertEqual(decidir("https://exemplo.invalid/", .historico), .recusar)
-    }
-
     func testAJanelaNaoSaiDoPacoteSozinha() {
         XCTAssertEqual(decidir("https://exemplo.invalid/", .outra), .recusar)
         XCTAssertEqual(decidir("https://exemplo.invalid/", .clique, principal: false), .recusar)

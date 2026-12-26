@@ -153,13 +153,7 @@ describe("proposta e confirmação", () => {
     const api = criarApi({
       ...cena.ambiente.fontes,
       sessoes: {
-        sessaoDe: async () => ({
-          titular: a.titular,
-          canal,
-          cliente: "c",
-          doAplicativo: false,
-          capacidades: "todas",
-        }),
+        sessaoDe: async () => ({ titular: a.titular, canal, cliente: "c", capacidades: "todas" }),
       },
     });
 

@@ -6,8 +6,6 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 |---|---|
 | `operacao.ts` | o que um conector entrega para a operação externa confirmada: executar uma vez e conferir |
 | `simulador.ts` | o provedor de faz de conta, com roteiro de falhas |
-| `autorizacao.ts` | o que um conector entrega para uma conta ser conectada: endereço, troca com PKCE, renovação e revogação |
-| `simulador-autorizacao.ts` | provedor sintético de autorização: concessão parcial, recusa, revogação, demora, resposta perdida e troca de identidade |
 | `armazenamento.ts` | porta e adaptadores de armazenamento privado, com limites e assinaturas S3 |
 | `simulador-armazenamento.ts` | origem S3 sintética, com relógio e condição de sobrescrita configuráveis |
 

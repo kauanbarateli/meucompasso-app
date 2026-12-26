@@ -58,7 +58,6 @@ it("consulta adicional respeita a capacidade da sessão", async () => {
         titular: pessoa.titular,
         canal: "agente",
         cliente: "cliente-sintetico",
-        doAplicativo: false,
         capacidades: new Set(["tarefas.ler"]),
       }),
     },

@@ -2,7 +2,6 @@ import { instante } from "@app/base/tempo";
 import { criarBanco } from "@app/servidor/banco";
 import { criarIdentidade, type Identidade } from "@app/servidor/identidade";
 import { antesDoAceite } from "../../../servidor/aceite.ts";
-import { CAPACIDADES_DOS_APLICATIVOS } from "../../../servidor/aplicativos.ts";
 import { CAMINHOS_DA_AUTORIZACAO } from "../../../servidor/oauth.ts";
 
 let identidade: Identidade | undefined;
@@ -13,12 +12,7 @@ function obterIdentidade() {
     const origem = process.env.APP_ORIGEM;
     if (!segredo || !origem || !process.env.BANCO_SERVICO_URL)
       throw new Error("Falta configuração de identidade.");
-    identidade = criarIdentidade({
-      conexoes: banco.conexoes,
-      segredo,
-      origem,
-      capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
-    });
+    identidade = criarIdentidade({ conexoes: banco.conexoes, segredo, origem });
   }
   return identidade;
 }

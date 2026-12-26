@@ -5,8 +5,7 @@ O aplicativo de Mac: uma janela WebKit com as mesmas telas do navegador, instala
 | Onde | O quê |
 |---|---|
 | `identidade.json` | identificador, nome do arquivo, esquema de links, pasta de dados, nome no Chaveiro e versões |
-| `Packages/ShellKit` | regras puras: a ponte ([`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md)), a tentativa de entrada, a política de navegação, o que o pacote entrega e as portas entre os pacotes |
-| `Packages/Acesso` | a entrada pelo navegador, o retorno em 127.0.0.1, o Chaveiro e a renovação ([`autorizacao/v1`](../../contracts/autorizacao/v1/README.md)) |
+| `Packages/ShellKit` | regras puras: a ponte ([`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md)), a política de navegação e o que o pacote entrega |
 | `Packages/DadosLocais` | o cliente da API pela rede nativa. A cópia local (MC02-03) entra aqui |
 | `App/Sources/Casca` | janela, menus, WebKit e o ensaio |
 | `pacote/` | o que é instalado com o app: a casca do Mac em TypeScript, o registro das telas e a vitrine. Tela nova entra em `painel.ts`, aqui e na casca web |
@@ -33,36 +32,11 @@ Todos são pesados e passam pela fila de comandos pesados desta máquina. Precis
 
 Atualizar, abrir ou remover uma instalação a partir de uma cópia pede as dependências nela: num clone novo, rode `pnpm install` antes (os três scripts conferem e dizem). Numa cópia que só andou de versão, o próprio pnpm instala o que faltar antes de compilar.
 
-O ensaio da entrada usa o app de ensaio compilado só com o endereço de um serviço de mentira, na porta 3261, e um WebKit descartável no lugar do navegador. Ele troca o identificador do app para `br.organizacaopessoal.mac.entrada.ensaio`, para não dividir dados nem Chaveiro com os outros. As capturas saem em `test-results/capturas-mc02-02`:
-
-```sh
-mkdir -p dist/mac/entrada
-printf '{"api":"http://127.0.0.1:3261"}\n' >dist/mac/entrada/conta.json
-printf '{"name":"Nome Trocado no Ensaio"}\n' >dist/mac/entrada/produto.json
-bash apps/mac/scripts/construir.sh --ensaio --conta dist/mac/entrada/conta.json --destino dist/mac/entrada/antes
-bash apps/mac/scripts/construir.sh --ensaio --conta dist/mac/entrada/conta.json --produto dist/mac/entrada/produto.json --destino dist/mac/entrada/depois
-ENSAIO_DA_ENTRADA="$PWD/dist/mac/entrada" pnpm vitest run --project unidade apps/mac/tests/entrada
-```
-
 **Num Mac com o app instalado**, `instalar.sh` e `remover.sh` sem variáveis agem sobre ele. Os ensaios usam sempre destino, dados e portas próprios, e o ensaio com janela usa a porta 3257.
 
 Os dois ensaios de instalação só rodam quando pedidos. Cada etapa (`-t "etapa N:"`) cabe em uma vez na fila; o estado fica no disco e a última remove tudo.
 
-## Entrada
-
-| A compilação leva | O app |
-|---|---|
-| endereço do serviço e conta sintética (app de teste) | entra sozinho com a conta, por cookie que fica só na memória |
-| só o endereço do serviço | entra pelo navegador do sistema |
-| nada, que é o caso do app de verdade hoje | diz que a entrada ainda não está disponível: o serviço não tem endereço publicado |
-
-- **Entrar** abre o navegador do sistema, nunca uma janela do app. O navegador volta para `127.0.0.1`, numa porta que só fica aberta durante a tentativa: fecha no retorno, no cancelamento e aos 10 minutos. Estado e PKCE são de cada tentativa, e uma nova encerra a anterior. A página de retorno limpa o próprio endereço e não carrega nada de fora.
-- **No Chaveiro** ficam o acesso e a renovação, a conta, o identificador do aparelho e o valor de instalação, em itens do serviço `<identificador do app>.sessao`. A página nunca os recebe.
-- **Renovação:** uma por vez, anotada no Chaveiro antes de pedir, e continuada por quem reabrir o app. Sem resposta, o app repete o pedido; só a segunda recusa da concessão encerra o acesso. Encerrado, o app fica **pausado até entrar de novo**, sem apagar nada. Sem rede é outra coisa, e a tela distingue.
-- **Aceite pendente** para o app e oferece abrir `{serviço}/aceite` no navegador.
-- **Ao abrir, o app nunca faz o macOS pedir senha.** Com assinatura local, uma versão nova não lê calada os itens que a anterior criou: a tela mostra **o acesso guardado não abriu**, com um botão. Só depois dele o macOS pode perguntar; sem licença, entra-se de novo pelo navegador, e o serviço vê um aparelho novo.
-
-O serviço já cadastra o aplicativo e os aparelhos ([ADR 0029](../../docs/adr/0029-aparelho-com-vida-propria.md)); falta a página Dispositivos.
+O app de teste entra sozinho com uma conta sintética. A entrada de verdade é de MC02-02: sem conta de teste, o app diz que a entrada ainda não está disponível.
 
 ## App de teste
 
@@ -112,16 +86,15 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 
 ## Segurança
 
-- O app roda isolado pelo macOS (App Sandbox), com as permissões de cliente e de servidor de rede, a segunda só para o retorno da entrada em `127.0.0.1`, e com o ambiente endurecido.
+- O app roda isolado pelo macOS (App Sandbox), com a permissão de cliente de rede e mais nenhuma, e com o ambiente endurecido.
 - A página só carrega o que veio no pacote, por `pacote://app/`, sem rede própria (`connect-src 'none'`). O endereço de uma tela, como `pacote://app/tarefas`, recebe a mesma página.
 - A ponte atende só o quadro principal dessa origem, com lista fechada de mensagens, campos, tipos e tamanho. O registro guarda só a classe da recusa.
-- Não há volta a um documento anterior: menu, gesto e histórico são recusados. Trocar de tela dentro da página continua valendo. Quando a conta muda, o app troca a janela web, e a página anterior e o histórico dela saem junto.
 - Link de fora abre no navegador do sistema. Não há segunda janela.
 - O dia e os prazos das telas saem do relógio do serviço, como no navegador, e não do relógio do Mac.
-- Quem fala com o serviço é o Swift. Resposta que repete um token é descartada antes de chegar à página. Com a conta de ensaio, a sessão fica só na memória; na entrada pelo navegador, o acesso fica no Chaveiro.
-- O pedido fica preso à conta da tela: com cookie ela vai em `x-app-account`; com o token do aparelho, o app confere antes de enviar. Se o acesso passar a ser de outra conta, nada da tela vai para ela.
-- Sessão recusada cobre a tela sem descartar o que está escrito, e, coberta, a janela aberta não fecha com Voltar nem Esc, e a tela não troca por baixo do aviso: dali a pessoa entra de novo pelo navegador, sem a página recarregar. A mesma conta devolve texto, janela e foco; outra conta faz o app trocar a janela web; cancelar, falhar ou ficar sem internet mantém a cobertura com o motivo. "Sair desta página" recarrega do começo, e o que não foi salvo se perde. Entrando pelo navegador, só a casca decide: com texto por salvar em janela ou tela, ela cobre; sem texto, abre a entrada. Com a conta de ensaio, o Swift entra de novo sozinho; a página só vê a recusa quando a conta é outra ou a entrada falha.
-- Não há página de aceite dentro do app. Com aceite pendente, ele cobre a tela sem descartar o que está escrito e abre a página da web no navegador; "Já aceitei" só descobre a tela quando uma leitura passa. A trava vale igual, e só solta depois que as duas coberturas saíram. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente.
+- Quem fala com o serviço é o Swift. A sessão fica só na memória; nada vai ao Chaveiro ainda.
+- Todo pedido com cookie leva a conta da tela em `x-app-account`. Se a sessão passar a ser de outra conta, nada da tela vai para ela.
+- Sessão recusada cobre a tela sem descartar o que está escrito, e, coberta, a janela aberta não fecha com Voltar nem Esc: a mesma conta a devolve em "Tentar de novo", e "Sair desta página" recarrega do começo. O Swift entra de novo sozinho; a página só vê a recusa quando a conta é outra ou a entrada falha. A entrada de verdade é de MC02-02.
+- O app não tem tela de aceite dos textos. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente; para conta de verdade, a tela é de MC02-02.
 
 ## Sem internet
 
@@ -135,7 +108,7 @@ Quando houver equipe na Apple:
 
 1. assinar com o certificado `Developer ID Application` e tirar o requisito escrito à mão, que passa a citar a equipe;
 2. enviar para notarização (`notarytool`) e grampear o resultado (`stapler`);
-3. passar o Chaveiro para o que só sai deste aparelho, com o grupo de acesso que exige a equipe;
+3. declarar o grupo de acesso ao Chaveiro, que exige a equipe (MC02-02);
 4. conferir a troca de uma instalação local por uma assinada, que não foi medida.
 
 ## Limites

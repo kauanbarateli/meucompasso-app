@@ -10,8 +10,7 @@
     },
     {
       "$ref": "#/$defs/conta"
-    },
-    { "$ref": "#/$defs/acesso" }
+    }
   ],
   "$defs": {
     "consultar": {
@@ -83,15 +82,6 @@
             "properties": { "params": false }
           }
         }
-      }
-    },
-    "acesso": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["contract", "type"],
-      "properties": {
-        "contract": { "const": "ponte-mac/v1" },
-        "type": { "enum": ["acesso", "entrar", "cancelarEntrada", "abrirAceite"] }
       }
     },
     "conta": {

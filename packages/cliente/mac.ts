@@ -113,9 +113,6 @@ function parametrosValidos(valor: unknown, consulta: string): boolean {
   );
 }
 
-/** Os pedidos sobre a entrada. A página não diz endereço, conta nem nada além do tipo. */
-const SOBRE_O_ACESSO = new Set(["acesso", "entrar", "cancelarEntrada", "abrirAceite"]);
-
 /** Confere na mesma ordem do app e devolve a mensagem como ela viaja. */
 function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Objeto } {
   if (!objeto(pedido) || !representavel(pedido, PROFUNDIDADE)) {
@@ -133,7 +130,7 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
       (!comParametros || parametrosValidos(mensagem.params, mensagem.name as string));
     return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
-  if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
+  if (mensagem.type === "conta") {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "enviar") {
@@ -250,61 +247,5 @@ export async function abrirDadosDoMac({
       }
       return pedir({ type: "enviar", operation }, "receipt") as Promise<Recibo>;
     },
-  };
-}
-
-const SITUACOES = [
-  "indisponivel",
-  "automatico",
-  "entrada",
-  "entrando",
-  "conectado",
-  "pausado",
-  "trancado",
-] as const;
-const AVISOS = ["recusada", "vencida", "sem_internet", "falhou"] as const;
-
-export interface Acesso {
-  situacao: (typeof SITUACOES)[number];
-  aviso?: (typeof AVISOS)[number];
-}
-
-const um = <T extends string>(lista: readonly T[], valor: unknown): valor is T =>
-  (lista as readonly unknown[]).includes(valor);
-const so = (valor: Objeto, permitidos: string[]) =>
-  Object.keys(valor).every((campo) => permitidos.includes(campo));
-
-/** A resposta sobre o acesso não traz mais nada: nem conta, nem token. */
-function lerAcesso(resposta: unknown): Acesso | null {
-  if (!objeto(resposta) || resposta.contract !== CONTRATO || resposta.ok !== true) return null;
-  const { access } = resposta;
-  if (!so(resposta, ["contract", "ok", "access", "server_time"]) || !objeto(access)) return null;
-  const { status, notice } = access;
-  if (!so(access, ["status", "notice"]) || !um(SITUACOES, status)) return null;
-  if (notice === undefined) return { situacao: status };
-  return um(AVISOS, notice) ? { situacao: status, aviso: notice } : null;
-}
-
-/**
- * A entrada do Mac vista pela página: pergunta onde está e pede para entrar, cancelar ou abrir o
- * aceite. O navegador, o código e os tokens ficam com o app.
- */
-export function acessoDoMac(canal: CanalDaPonte) {
-  async function pedir(type: string): Promise<Acesso> {
-    let resposta: unknown;
-    try {
-      resposta = await canal.postMessage({ contract: CONTRATO, type });
-    } catch {
-      throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
-    }
-    const lido = lerAcesso(resposta);
-    if (!lido) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
-    return lido;
-  }
-  return {
-    situacao: () => pedir("acesso"),
-    entrar: () => pedir("entrar"),
-    cancelar: () => pedir("cancelarEntrada"),
-    abrirAceite: () => pedir("abrirAceite"),
   };
 }

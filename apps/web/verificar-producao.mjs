@@ -11,40 +11,22 @@ if (armazenamento.situacao === "incompleta") {
   );
 }
 
-const [
-  manifesto = new URL("./.next/server/app-paths-manifest.json", import.meta.url),
-  pasta,
-  servidor = process.argv[2] ? null : fileURLToPath(new URL("./.next/server", import.meta.url)),
-] = process.argv.slice(2);
+const [manifesto = new URL("./.next/server/app-paths-manifest.json", import.meta.url), pasta] =
+  process.argv.slice(2);
 const rotas = JSON.parse(readFileSync(manifesto, "utf8"));
-for (const rota of Object.keys(rotas)) {
-  if (
-    rota === "/vitrine/page" ||
-    rota === "/isolada/page" ||
-    rota.startsWith("/simulacao-conexoes/")
-  )
-    throw new Error(`A rota de demonstração ${rota} entrou na produção.`);
+for (const rota of ["/vitrine/page", "/isolada/page"]) {
+  if (rota in rotas) throw new Error(`A rota de demonstração ${rota} entrou na produção.`);
 }
 
 // A lista de senhas vazadas é só do servidor. A sentinela vem dentro dela.
 const estaticos =
   pasta ?? (process.argv[2] ? null : fileURLToPath(new URL("./.next/static", import.meta.url)));
-function conferir(pasta, texto, motivo) {
-  if (!pasta || !existsSync(pasta)) return;
-  for (const entrada of readdirSync(pasta, { recursive: true, withFileTypes: true })) {
+if (estaticos && existsSync(estaticos)) {
+  for (const entrada of readdirSync(estaticos, { recursive: true, withFileTypes: true })) {
     if (!entrada.isFile()) continue;
     const arquivo = join(entrada.parentPath, entrada.name);
-    if (readFileSync(arquivo, "utf8").includes(texto)) {
-      throw new Error(`${motivo}: ${arquivo}`);
+    if (readFileSync(arquivo, "utf8").includes("sentinela-da-lista-de-senhas")) {
+      throw new Error(`A lista de senhas entrou no que vai ao navegador: ${arquivo}`);
     }
   }
-}
-
-conferir(
-  estaticos,
-  "sentinela-da-lista-de-senhas",
-  "A lista de senhas entrou no que vai ao navegador",
-);
-for (const pasta of [estaticos, servidor]) {
-  conferir(pasta, "segredo-simulado-", "O provedor simulado entrou na produção");
 }

@@ -7,12 +7,10 @@ import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
   Painel,
-  type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
 import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/tarefas/interface";
 import { createElement } from "react";
-import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
 
@@ -36,28 +34,7 @@ const TelaPainel = () => {
   );
 };
 const TelaTarefas = () => createElement(ListaDeTarefas);
-export const SECOES: readonly SecaoDeAjustes[] = [
-  {
-    id: "perfil",
-    modulo: "conta",
-    titulo: "Meu perfil",
-    icone: "perfil",
-    endereco: "/ajustes/perfil",
-    lugar: { coluna: "estreita", ordem: 1 },
-    precisaDeInternet: false,
-    Secao: MeuPerfil,
-  },
-  {
-    id: "conexoes",
-    modulo: "conexoes",
-    titulo: "Contas e conexões",
-    icone: "plug",
-    endereco: "/ajustes/conexoes",
-    lugar: { coluna: "larga", ordem: 1 },
-    precisaDeInternet: true,
-    Secao: ConexoesWeb,
-  },
-];
+export const SECOES = [{ id: "perfil", titulo: "Meu perfil", Secao: MeuPerfil }];
 export const TELAS: readonly TelaRegistrada[] = [
   { id: "painel", titulo: "Painel", endereco: ENDERECOS.painel, icone: "painel", Tela: TelaPainel },
   {

@@ -54,8 +54,6 @@ for (const largura of [1280, 1440, 1728]) {
   test(`divisor da conta mede 174 pixels em ${largura}`, async ({ page, app }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await app.abrir();
-    // Com o nome já lido, o rodapé tem a altura final, e o divisor, o lugar dele.
-    await expect(page.locator(".conta-rodape-subtitulo")).toBeVisible();
     const divisor = await page.locator(".menu-conta").evaluate((elemento) => {
       const caixa = elemento.getBoundingClientRect();
       const estilo = getComputedStyle(elemento, "::before");
@@ -74,8 +72,6 @@ test("cabeçalho mantém sobreposição e data na posição aprovada", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await app.abrir();
   const cabecalho = page.locator(".painel-cabecalho");
-  await expect(cabecalho.locator("h1 span").first()).toBeVisible();
-  await expect(cabecalho.locator("p").first()).toBeVisible();
   const faixa = await cabecalho.boundingBox();
   const foto = await cabecalho.locator("img").boundingBox();
   const bloco = await page.locator(".tarefas-de-hoje").boundingBox();

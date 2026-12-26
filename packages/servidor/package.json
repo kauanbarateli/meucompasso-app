@@ -10,9 +10,7 @@
     "./modulo": "./modulo.ts",
     "./operacoes": "./operacoes.ts",
     "./trabalhos": "./trabalhos.ts",
-    "./arquivos": "./arquivos.ts",
-    "./segredos": "./segredos.ts",
-    "./marca-da-sessao": "./marca-da-sessao.ts"
+    "./arquivos": "./arquivos.ts"
   },
   "dependencies": {
     "@app/base": "workspace:*",

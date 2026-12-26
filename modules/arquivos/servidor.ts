@@ -315,8 +315,7 @@ async function apagarItens(contexto: Contexto, modo: "tudo" | "lixeira", corte: 
 
 const esvaziarLixeiraDoDrive: ComandoComImpedimento = {
   operacao: "excluir",
-  // Apaga de vez: cliente de fora só leva para a lixeira.
-  soNoAplicativo: true,
+  capacidade: ESCREVER,
   entidade: {
     ...item,
     remover: (contexto) => apagarItens(contexto, "lixeira", null),

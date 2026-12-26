@@ -23,7 +23,6 @@ import type {
 export type { Recibo } from "./lib/comando.ts";
 export type { Diagnostico } from "./lib/diagnostico.ts";
 export type { VersoesMinimas } from "./lib/versao.ts";
-export { contaComAceite, Recusa };
 
 export interface FontesDaApi {
   banco: Banco;
@@ -109,26 +108,20 @@ export function recusarPorVersao(pedido: Request, minimas: VersoesMinimas): Resp
 
 export function criarApi(fontes: FontesDaApi): Api {
   const { banco, sessoes, modulos, relogio } = fontes;
-  /**
-   * O nome vem do cliente. Um módulo fechado é invisível, inclusive nos diagnósticos, e a
-   * operação só do aplicativo também é, para quem não é dele: a mesma resposta do que não existe.
-   */
-  function procurar<T extends AcessoDaOperacao>(
+  /** O nome vem do cliente. Um módulo fechado é invisível, inclusive nos diagnósticos. */
+  function procurar<T>(
     registro: (modulo: ModuloNoServidor) => Record<string, T>,
     nome: string,
     sessao: Sessao,
   ): T | undefined {
     const modulo = modulos.find((candidato) => Object.hasOwn(registro(candidato), nome));
     if (!modulo || modulo.liberado?.(sessao.titular) === false) return undefined;
-    const operacao = registro(modulo)[nome];
-    return operacao?.soNoAplicativo && !sessao.doAplicativo ? undefined : operacao;
+    return registro(modulo)[nome];
   }
 
-  /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
   function autorizar(sessao: Sessao, acesso: AcessoDaOperacao) {
-    if (acesso.soNoAplicativo) {
-      if (!sessao.doAplicativo) throw new Recusa("sem_permissao");
-    } else if (sessao.capacidades !== "todas" && !sessao.capacidades.has(acesso.capacidade)) {
+    if (sessao.capacidades === "todas") return;
+    if (acesso.soNoAplicativo || !sessao.capacidades.has(acesso.capacidade)) {
       throw new Recusa("sem_permissao");
     }
   }

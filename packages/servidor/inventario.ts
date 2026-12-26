@@ -189,30 +189,13 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   {
     tabela: "identity.authorization_code_grant",
     colunas: colunas({
-      identificacao: "owner_id device_id",
-      tecnico: "code_hash client_id generation version created_at device_generation ended_at",
+      identificacao: "owner_id",
+      tecnico: "code_hash client_id generation version created_at",
     }),
     guarda: "O vínculo entre uma autorização sua e o acesso que saiu dela.",
     para: "Cortar o acesso quando a autorização é desfeita.",
     prazo: `Apagado na limpeza diária, até ${PRAZOS_CUMPRIDOS.vencidos} dias depois de nenhum acesso depender dele.`,
     recebe: RECEBE,
-  },
-  {
-    tabela: "identity.device",
-    colunas: colunas({
-      identificacao: "owner_id id name",
-      tecnico: "client_id app_version generation created_at last_contact_at ended_at",
-    }),
-    guarda:
-      "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
-    para: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
-    prazo: COM_A_CONTA,
-    recebe: RECEBE,
-  },
-  {
-    tabela: "identity.answered_consent",
-    colunas: colunas({ tecnico: "request_hash expires_at" }),
-    semDadoPessoal: "Marca que um pedido de autorização já foi respondido.",
   },
   {
     tabela: "public.change_counters",

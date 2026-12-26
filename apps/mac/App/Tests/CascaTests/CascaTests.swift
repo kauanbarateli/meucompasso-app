@@ -9,7 +9,6 @@ final class CascaTests: XCTestCase {
     private var pasta: URL!
     private var servico: ServicoFalso!
     private var abertos: [URL] = []
-    private var entrada: EntradaFalsa!
     private var casca: Casca!
 
     override func setUp() async throws {
@@ -36,11 +35,9 @@ final class CascaTests: XCTestCase {
             """)
         try escrever("assets/app.css", "body { margin-top: 7px }")
         servico = ServicoFalso()
-        entrada = EntradaFalsa()
         abertos = []
         casca = Casca(
-            pacote: Pacote(raiz: pasta), servico: servico, entrada: entrada,
-            aceite: URL(string: "https://servico.exemplo.invalid/aceite"), dados: .nonPersistent(),
+            pacote: Pacote(raiz: pasta), servico: servico, dados: .nonPersistent(),
             abrirExterno: { [unowned self] in abertos.append($0) })
         casca.abrir()
         try await esperar("window.pronto === true")
@@ -80,26 +77,6 @@ final class CascaTests: XCTestCase {
         let recusa = try await recusaDe(
             "window.webkit.messageHandlers.ponte.postMessage({contract: 'ponte-mac/v1', type: 'conta', account: 'outra'})")
         XCTAssertEqual(recusa, "campo_invalido")
-    }
-
-    func testAPaginaPerguntaEPedeAEntrada() async throws {
-        for (tipo, situacao) in [("acesso", "entrada"), ("entrar", "entrando"), ("cancelarEntrada", "entrada")] {
-            let resposta = try await postar(["contract": Ponte.contrato, "type": tipo]) as? [String: Any]
-
-            XCTAssertEqual((resposta?["access"] as? [String: Any])?["status"] as? String, situacao, tipo)
-        }
-        let pedidos = await entrada.pedidos
-        XCTAssertEqual(pedidos, ["entrar", "cancelar"])
-        XCTAssertEqual(abertos, [])
-    }
-
-    func testOAceiteAbreNoNavegadorOEnderecoDoAppENaoOQueAPaginaDiz() async throws {
-        _ = try await postar(["contract": Ponte.contrato, "type": "abrirAceite"])
-        let recusa = try await recusaDe(
-            "window.webkit.messageHandlers.ponte.postMessage({contract: 'ponte-mac/v1', type: 'abrirAceite', url: 'https://exemplo.invalid/'})")
-
-        XCTAssertEqual(recusa, "campo_invalido")
-        XCTAssertEqual(abertos.map(\.absoluteString), ["https://servico.exemplo.invalid/aceite"])
     }
 
     func testPaginaCarregadaDeNovoEOutraTela() async throws {
@@ -195,214 +172,6 @@ final class CascaTests: XCTestCase {
 
     // MARK: - Apoio
 
-    // MARK: - Voltar
-
-    /// A escreve numa tela, sai, B entra e volta: nada de A aparece, e nenhuma gravação sai com o
-    /// texto de A.
-    func testDepoisDeTrocarDeContaNenhumaVoltaTrazAPaginaAnterior() async throws {
-        // Como no app, a janela web é o conteúdo de uma janela, aqui fora da tela.
-        let janela = NSWindow(
-            contentRect: casca.webView.frame, styleMask: [.titled], backing: .buffered, defer: true)
-        janela.isReleasedWhenClosed = false
-        janela.contentView = casca.webView
-        casca.webView.pageZoom = 1.2
-        let deA = casca.webView
-        await servico.passarASer("conta-a")
-        _ = try await postar(["contract": Ponte.contrato, "type": "conta"])
-        try await escreverNumaTela("texto de A")
-        try await sairDaPagina()
-        await servico.passarASer("conta-b")
-        // Como a página de B faz ao abrir. Sem esperar a resposta: a página pode ser trocada.
-        _ = try await js(
-            "window.webkit.messageHandlers.ponte.postMessage({contract: 'ponte-mac/v1', type: 'conta'}); return true")
-        for _ in 0..<200 where await servico.contasPedidas < 2 { try await Task.sleep(for: .milliseconds(25)) }
-
-        try await voltarDeTodoJeito()
-
-        let escrito = try await js("return document.body.dataset.escrito ?? ''")
-        XCTAssertEqual(escrito as? String, "")
-        // O "Salvar" de quem estiver na tela: nada de A pode sair.
-        _ = try? await js(
-            """
-            const titulo = document.body.dataset.escrito;
-            if (titulo) await window.webkit.messageHandlers.ponte.postMessage({
-              contract: 'ponte-mac/v1', type: 'enviar', operation: {
-                contract: 'sync/v1', command: 'criarTarefa', observed_version: null, after: null,
-                operation_id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12',
-                entity_id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13',
-                created_at: '2026-12-26T03:04:05Z', changes: { title: { next: titulo } } } });
-            """)
-        let enviados = await servico.enviados
-        XCTAssertEqual(enviados, [])
-        XCTAssertNil(casca.webView.backForwardList.backItem, "o histórico da conta anterior ficou")
-        XCTAssertFalse(casca.webView === deA, "a janela web da conta anterior ficou")
-        XCTAssertTrue(janela.contentView === casca.webView, "a janela ficou sem a página nova")
-        XCTAssertEqual(casca.webView.pageZoom, 1.2, accuracy: 0.001)
-    }
-
-    /// Sem troca de conta também não há volta a um documento largado.
-    func testVoltarNaoReviveUmaPaginaLargada() async throws {
-        try await escreverNumaTela("texto largado")
-        try await sairDaPagina()
-
-        try await voltarDeTodoJeito()
-
-        let escrito = try await js("return document.body.dataset.escrito ?? ''")
-        XCTAssertEqual(escrito as? String, "")
-    }
-
-    /// Trocar de tela é a mesma página: ali o voltar continua valendo.
-    func testVoltarEntreTelasDaMesmaPaginaContinuaValendo() async throws {
-        try await escreverNumaTela("mesma página")
-
-        casca.webView.goBack()
-
-        try await esperar("location.pathname === '/' && document.body.dataset.escrito === 'mesma página'")
-    }
-
-    /// Uma tela aberta pelo menu, com algo escrito nela.
-    /// Conta, consulta e envio em voo na troca de conta: nada chega à janela descartada, a conta
-    /// atrasada não desfaz a troca, e o envio já feito vai uma vez só.
-    func testRespostaAtrasadaNaoChegaAJanelaDescartada() async throws {
-        await servico.passarASer("conta-a")
-        _ = try await postar(["contract": Ponte.contrato, "type": "conta"])
-        let deA = casca.webView
-        await servico.segurar(true)
-        _ = try await js(
-            """
-            window.chegou = [];
-            const pedir = (mensagem) =>
-              window.webkit.messageHandlers.ponte.postMessage({ contract: 'ponte-mac/v1', ...mensagem })
-                .then((r) => chegou.push(JSON.stringify(r)), (e) => chegou.push('recusa: ' + e.message));
-            pedir({ type: 'conta' });
-            pedir({ type: 'consultar', name: 'tarefasDeHoje' });
-            pedir({ type: 'enviar', operation: {
-              contract: 'sync/v1', command: 'criarTarefa', observed_version: null, after: null,
-              operation_id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12',
-              entity_id: '0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13',
-              created_at: '2026-12-26T03:04:05Z', changes: { title: { next: 'texto de A' } } } });
-            """)
-        for _ in 0..<200 where await servico.emVoo < 3 { try await Task.sleep(for: .milliseconds(25)) }
-        await servico.segurar(false)
-        await servico.passarASer("conta-b")
-        _ = try await js(
-            """
-            window.webkit.messageHandlers.ponte.postMessage({ contract: 'ponte-mac/v1', type: 'conta' })
-              .then((r) => chegou.push(JSON.stringify(r)), (e) => chegou.push('recusa: ' + e.message));
-            """)
-        try await esperarNativo { casca.webView !== deA }
-        let deB = casca.webView
-
-        await servico.soltar()
-
-        var chegou: [String] = []
-        for _ in 0..<200 where chegou.count < 4 {
-            try await Task.sleep(for: .milliseconds(25))
-            chegou = try await deA.callAsyncJavaScript("return window.chegou", contentWorld: .page) as? [String] ?? []
-        }
-        XCTAssertEqual(chegou.filter { !$0.hasPrefix("recusa: ") }, [], "a janela descartada recebeu resposta")
-        XCTAssertTrue(casca.webView === deB, "a resposta atrasada desfez a troca")
-        let enviados = await servico.enviados
-        XCTAssertEqual(enviados.count, 1)
-    }
-
-    /// Entrar de novo não recarrega a página: é a pergunta sobre o acesso que descobre a volta.
-    func testEntrarDeNovoTrocaAJanelaSoQuandoAContaEOutra() async throws {
-        await servico.passarASer("conta-a")
-        _ = try await postar(["contract": Ponte.contrato, "type": "conta"])
-        let deA = casca.webView
-        try await escreverNumaTela("texto de A")
-
-        await entrada.conectar("conta-a")
-        _ = try await postar(["contract": Ponte.contrato, "type": "acesso"])
-        XCTAssertTrue(casca.webView === deA, "a mesma conta perdeu a página")
-        let escrito = try await js("return document.body.dataset.escrito ?? ''")
-        XCTAssertEqual(escrito as? String, "texto de A")
-
-        await entrada.conectar("conta-b")
-        let recusa = try await recusaDe(
-            "window.webkit.messageHandlers.ponte.postMessage({contract: 'ponte-mac/v1', type: 'acesso'})")
-        XCTAssertEqual(recusa, "janela_descartada")
-        XCTAssertFalse(casca.webView === deA, "a janela web da conta anterior ficou")
-        XCTAssertNil(casca.webView.backForwardList.backItem)
-    }
-
-    /// Deixa a janela presa a uma conta, com o que ela tiver escrito.
-    private func janelaDe(_ conta: String) async throws -> WKWebView {
-        await servico.passarASer(conta)
-        await entrada.conectar(conta)
-        // Se a janela era de outra conta, esta pergunta a troca, e a nova ainda vai carregar.
-        _ = try? await postar(["contract": Ponte.contrato, "type": "conta"])
-        try await esperar("window.pronto === true")
-        _ = try await postar(["contract": Ponte.contrato, "type": "conta"])
-        try await escreverNumaTela("texto de \(conta)")
-        return casca.webView
-    }
-
-    private func pedidoDaPonte(_ tipo: String) -> String {
-        "window.webkit.messageHandlers.ponte.postMessage({contract: '\(Ponte.contrato)', type: '\(tipo)'})"
-    }
-
-    /// Toda resposta sobre a entrada confere a conta: com outra, a janela antiga sai antes de a
-    /// resposta chegar a ela; com a mesma, a página fica como está.
-    func testAsQuatroRespostasDaEntradaConferemAConta() async throws {
-        for tipo in ["acesso", "entrar", "cancelarEntrada", "abrirAceite"] {
-            for (antes, depois) in [("conta-a", "conta-b"), ("conta-b", "conta-a"), ("conta-a", "conta-a")] {
-                let caso = "\(tipo), \(antes) para \(depois)"
-                let janela = try await janelaDe(antes)
-
-                await entrada.conectar(depois)
-                let recusa = try await recusaDe(pedidoDaPonte(tipo))
-
-                XCTAssertEqual(recusa, antes == depois ? "aceita" : "janela_descartada", caso)
-                XCTAssertEqual(casca.webView === janela, antes == depois, caso)
-                if antes == depois {
-                    let escrito = try await js("return document.body.dataset.escrito ?? ''")
-                    XCTAssertEqual(escrito as? String, "texto de \(antes)", caso)
-                }
-            }
-        }
-    }
-
-    /// Dois cliques em "Entrar de novo" com a entrada de outra conta já gravada: uma troca só.
-    func testDoisCliquesEmEntrarDeNovoTrocamAJanelaUmaVez() async throws {
-        let deA = try await janelaDe("conta-a")
-        await entrada.conectar("conta-b")
-
-        _ = try await js("""
-            const pedir = () => \(pedidoDaPonte("entrar")).catch(() => {});
-            pedir(); pedir(); return true
-            """)
-
-        try await esperarNativo { casca.webView !== deA }
-        let nova = casca.webView
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertTrue(casca.webView === nova, "a janela nova também foi trocada")
-        XCTAssertNil(nova.backForwardList.backItem)
-    }
-
-    private func escreverNumaTela(_ texto: String) async throws {
-        _ = try await js("history.pushState(null, '', '/tarefas'); document.body.dataset.escrito = '\(texto)'")
-    }
-
-    /// Como "Sair desta página": documento novo na janela.
-    private func sairDaPagina() async throws {
-        _ = try await js("window.velha = true")
-        _ = try? await js("location.assign('/')")
-        try await esperar("window.velha === undefined && window.pronto === true")
-    }
-
-    /// Pelo menu ou gesto do app e pelo histórico da página.
-    private func voltarDeTodoJeito() async throws {
-        try await Task.sleep(for: .milliseconds(300))
-        try await esperar("window.pronto === true")
-        casca.webView.goBack()
-        try await Task.sleep(for: .milliseconds(300))
-        _ = try? await js("history.back()")
-        try await Task.sleep(for: .milliseconds(300))
-        try await esperar("window.pronto === true")
-    }
-
     private func escrever(_ nome: String, _ texto: String) throws {
         try Data(texto.utf8).write(to: pasta.appendingPathComponent(nome))
     }
@@ -440,59 +209,17 @@ actor ServicoFalso: Servico {
     private(set) var consultas: [String] = []
     private(set) var telas: [Int] = []
     private(set) var parametros: [[String: String]] = []
-    private(set) var enviados: [Data] = []
-    private(set) var contasPedidas = 0
-    private var contaAtual = "conta-de-ensaio"
-    private var segurando = false
-    private var presos: [CheckedContinuation<Void, Never>] = []
-    var emVoo: Int { presos.count }
 
-    func passarASer(_ outra: String) { contaAtual = outra }
-    /// Os pedidos feitos enquanto segura só respondem depois de `soltar`.
-    func segurar(_ sim: Bool) { segurando = sim }
-    func soltar() {
-        presos.forEach { $0.resume() }
-        presos = []
-    }
-    private func talvezEsperar() async {
-        if segurando { await withCheckedContinuation { presos.append($0) } }
-    }
-
-    func conta(tela: Int) async -> RespostaDoServico {
-        contasPedidas += 1
-        let dita = contaAtual
-        await talvezEsperar()
-        return RespostaDoServico(.conta(dita))
-    }
+    func conta(tela: Int) async -> RespostaDoServico { RespostaDoServico(.conta("conta-de-ensaio")) }
 
     func consultar(_ nome: String, parametros: [String: String], tela: Int) async -> RespostaDoServico {
         consultas.append(nome)
         if !parametros.isEmpty { self.parametros.append(parametros) }
         telas.append(tela)
-        await talvezEsperar()
         return RespostaDoServico(.dados(Data(#"{"abertas":2}"#.utf8)), hora: "2026-12-26T03:04:05Z")
     }
 
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {
-        enviados.append(operacao)
-        await talvezEsperar()
-        return RespostaDoServico(.recibo(Data(#"{"result":"applied"}"#.utf8)))
-    }
-}
-
-actor EntradaFalsa: PortaDeEntrada {
-    private(set) var pedidos: [String] = []
-    private var conectada: String?
-
-    func conectar(_ conta: String) { conectada = conta }
-    func conta() -> String? { conectada }
-    func situacao() -> SituacaoDoAcesso { SituacaoDoAcesso(conectada == nil ? .entrada : .conectado) }
-    func entrar() -> SituacaoDoAcesso {
-        pedidos.append("entrar")
-        return conectada == nil ? SituacaoDoAcesso(.entrando) : situacao()
-    }
-    func cancelar() -> SituacaoDoAcesso {
-        pedidos.append("cancelar")
-        return situacao()
+        RespostaDoServico(.recibo(Data(#"{"result":"applied"}"#.utf8)))
     }
 }

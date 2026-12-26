@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { instante } from "@app/base/tempo";
 import { sql } from "kysely";
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { type Ambiente, ORIGEM, type Pessoa } from "../../testes/ambiente.ts";
 import { LIMITES } from "../lib/limites.ts";
 import { abrirAnotacoes } from "./apoio.ts";
@@ -176,31 +176,8 @@ it("o refresh já trocado fica até vencer e ainda derruba a família", async ()
   await limpar();
 
   expect(await contar(RENOVACAO)).toBe(2);
-  const depois = Date.now() + 61_000;
-  vi.useFakeTimers({ toFake: ["Date"] });
-  try {
-    vi.setSystemTime(depois);
-    expect((await renovar(primeira.refresh_token)).status).toBe(400);
-    expect((await renovar(nova.refresh_token)).status).toBe(400);
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-it("o pedido de aceite respondido sai um dia depois de vencer, e antes não", async () => {
-  const respondidos = () => contar("identity.answered_consent");
-  await familia();
-  const antes = (await respondidos()) ?? 0;
-  expect(antes).toBeGreaterThan(0);
-
-  await limpar();
-  expect(await respondidos()).toBe(antes);
-
-  await ambiente.comoAdmin(
-    "UPDATE identity.answered_consent SET expires_at = now() - interval '25 hours'",
-  );
-  await limpar();
-  expect(await respondidos()).toBe(0);
+  expect((await renovar(primeira.refresh_token)).status).toBe(400);
+  expect((await renovar(nova.refresh_token)).status).toBe(400);
 });
 
 it("a família renovada mantém o vínculo quando só o refresh novo ainda vale", async () => {
@@ -356,11 +333,9 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
       falha: { tipo: expect.any(String), sqlstate: "23514" },
     },
     { nome: "identity.oauthRefreshToken", codigo: "ok", contagem: 1 },
-    { nome: "identity.answered_consent", codigo: "ok", contagem: 0 },
     { nome: "identity.verification", codigo: "ok", contagem: 1 },
     { nome: "identity.authorization_code_grant", codigo: "ok", contagem: 2 },
     { nome: "identity.user", codigo: "ok", contagem: 0 },
-    { nome: "identity.oauthRefreshToken.copia", codigo: "ok", contagem: 0 },
   ]);
   expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("MARCADOR");
 });

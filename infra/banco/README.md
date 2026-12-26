@@ -38,7 +38,6 @@ Não há senha no repositório: o contêiner aceita conexão sem senha, só a pa
 | `app_migrator` | migrações. No serviço publicado, é o dono criado pelo provedor | ignora |
 | `app_service` | conexão do serviço e tabelas de login (`identity`) | obedece |
 | `app_person` | o pedido de uma pessoa e o trabalho dela, assumido dentro da transação; não entra sozinho | obedece |
-| `app_secrets` | as credenciais de serviços de fora (`connection_private`), assumido dentro da transação da pessoa só para ler e gravar; não entra sozinho | obedece, filtrando o titular |
 | `app_worker` | a fila, que atravessa contas: a tabela `jobs`, as datas do que vence e a lista de titulares; nas tabelas de autorização de `identity`, só número da linha, vencimento e vínculo ([ADR 0019](../../docs/adr/0019-autorizacao-unica-de-clientes.md)); só apaga o que passou do prazo | obedece, com políticas próprias |
 
 Papéis do Postgres valem para o servidor inteiro, não para uma base: um atributo trocado, à mão ou por uma migração de outra branch, continua mesmo nas bases novas, até `pnpm banco:apagar`.

@@ -8,8 +8,6 @@
     "token_type": { "const": "Bearer" },
     "expires_in": { "type": "integer", "minimum": 1 },
     "refresh_token": { "type": "string", "minLength": 1 },
-    "scope": { "type": "string" },
-    "account": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
-    "device_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+    "scope": { "type": "string" }
   }
 }

@@ -57,9 +57,6 @@ test("a troca de tema preserva contraste dos botões em todos os quadros", async
 test("auditoria acusa texto e ícone com as cores ruins da captura", async ({ page, app }) => {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await app.abrir();
-  // Os dois botões só aparecem depois da primeira leitura das tarefas.
-  await expect(page.locator(".tarefas-vazio button").first()).toBeVisible();
-  await expect(page.locator(".bloco-acao button svg").first()).toBeVisible();
   await page.evaluate(() => {
     const texto = document.querySelector<HTMLButtonElement>(".tarefas-vazio button");
     const mais = document.querySelector<SVGElement>(".bloco-acao button svg");

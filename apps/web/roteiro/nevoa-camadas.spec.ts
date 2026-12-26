@@ -7,9 +7,6 @@ test("a névoa permanece atrás das letras do título e da data", async ({
 }, info) => {
   test.skip(casca !== "memoria", "O cenário usa a pessoa sintética.");
   await app.abrir();
-  // A saudação e a data só aparecem depois da primeira leitura da conta.
-  await expect(page.locator(".painel-cabecalho h1 span").first()).toBeVisible();
-  await expect(page.locator(".painel-cabecalho p").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const falhas: object[] = [];
   for (const largura of [320, 390, 720, 1000, 1440]) {

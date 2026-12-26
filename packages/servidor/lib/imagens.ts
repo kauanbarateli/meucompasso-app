@@ -404,11 +404,6 @@ export async function reprocessarImagem(
     throw new ImagemInvalida();
   const lado = Math.min(ladoMaximo ?? LIMITES.arquivos.imagemLado, LIMITES.arquivos.imagemLado);
   try {
-    // A fila de avisos do libvips é do processo, e quem termina uma operação a esvazia. Uma
-    // imagem de um ponto leva o que outro uso tiver deixado, antes de ele recusar esta foto.
-    await sharp({ create: { width: 1, height: 1, channels: 3, background: "#000000" } })
-      .png()
-      .toBuffer();
     const imagem = sharp(limpos, {
       limitInputPixels: LIMITES.arquivos.imagemPixels,
       sequentialRead: true,

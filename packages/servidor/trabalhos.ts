@@ -12,7 +12,7 @@ import { sql } from "kysely";
 import type { Banco } from "./banco.ts";
 import { horaDaLimpeza, recusaDoAgendador } from "./lib/agendador.ts";
 import { executarComando } from "./lib/comando.ts";
-import type { TrabalhoComCompensacao, TrabalhoComDesistencia } from "./lib/desistencia.ts";
+import type { TrabalhoComDesistencia } from "./lib/desistencia.ts";
 import { descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
 import { concluir, falhar, limitarDuracao, type Posse, tomar, travar } from "./lib/fila.ts";
 import { LIMITES } from "./lib/limites.ts";
@@ -213,28 +213,16 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     if (contexto) await trabalho.desistir?.(contexto, alvoDe(posse));
   }
 
-  async function compensarPreparacao(posse: Posse, preparado: unknown) {
-    if (preparado === CANCELADO || preparado === undefined) return;
-    const trabalho = trabalhoDe(posse) as TrabalhoComCompensacao;
-    await trabalho.compensarPreparacao?.(
-      { banco, conta, titular: posse.titular, agora: relogio.agora() },
-      preparado,
-    );
-  }
-
   /** Nunca rejeita: cada desfecho fica no trabalho e no diagnóstico. */
   async function rodar(posse: Posse): Promise<void> {
     const inicio = performance.now();
-    let preparado: unknown;
     try {
-      preparado = await preparar(posse);
+      const preparado = await preparar(posse);
       const codigo = await banco.comoPessoa(posse.titular, (transacao) =>
         efetivar(transacao, posse, preparado, inicio),
       );
-      if (codigo === "cancelado") await compensarPreparacao(posse, preparado).catch(() => {});
       anotar(posse.modulo, codigo, posse.tentativas, inicio);
     } catch (erro) {
-      await compensarPreparacao(posse, preparado).catch(() => {});
       if (erro instanceof PossePerdida) {
         anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio);
         return;

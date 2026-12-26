@@ -5,11 +5,6 @@ for (const largura of [320, 390, 719]) {
   test(`faixa superior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await app.abrir();
-    // O nome no rodapé e o aviso são o que se mede, e chegam depois da primeira pintura.
-    await expect(page.locator(".conta-rodape-subtitulo")).toBeAttached();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Esta janela é estreita" }),
-    ).toBeVisible();
     const menu = page.locator("aside.menu");
     const principal = page.locator("main");
     const painel = page.getByRole("link", { name: "Painel", exact: true });

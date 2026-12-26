@@ -5,10 +5,8 @@ public enum TipoDeNavegacao: Sendable {
     case clique
     /// `target=_blank` ou `window.open`.
     case janelaNova
-    /// Carga do próprio app, script, redirecionamento ou recarga.
+    /// Carga do próprio app, script, redirecionamento, recarga ou histórico.
     case outra
-    /// Voltar ou avançar para outro documento. Trocar de tela dentro da página não passa aqui.
-    case historico
 }
 
 public enum DecisaoDeNavegacao: Sendable, Equatable {
@@ -27,12 +25,10 @@ public enum PoliticaDeNavegacao {
         switch url.scheme?.lowercased() {
         case Identidade.esquemaDoPacote:
             let doPacote = url.host == Identidade.hostDoPacote && url.port == nil
-            // Voltar a um documento largado o reviveria, com o que estava escrito nele.
-            return doPacote && quadroPrincipal && tipo != .historico ? .permitir : .recusar
+            return doPacote && quadroPrincipal ? .permitir : .recusar
         case "http", "https", "mailto":
             // Só o que veio de um link. Script que tenta levar a janela embora é recusado.
-            let deUmLink = tipo == .clique || tipo == .janelaNova
-            return deUmLink && quadroPrincipal ? .abrirNoNavegador : .recusar
+            return tipo == .outra || !quadroPrincipal ? .recusar : .abrirNoNavegador
         default:
             return .recusar
         }

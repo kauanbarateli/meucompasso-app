@@ -12,11 +12,6 @@ public enum Identidade {
 
     public static var inicio: String { "\(esquemaDoPacote)://\(hostDoPacote)/" }
 
-    /// Cada identificador tem o seu item no Chaveiro: o de teste não lê o do app de verdade.
-    public static func servicoDoChaveiro(para identificadorDoPacote: String) -> String {
-        "\(identificadorDoPacote).sessao"
-    }
-
     /// O app de ensaio e o de teste têm identificador próprio e não tocam nos dados do de verdade.
     public static func pasta(para identificadorDoPacote: String) -> String {
         for sufixo in ["ensaio", "teste"] where identificadorDoPacote.hasSuffix(".\(sufixo)") {
