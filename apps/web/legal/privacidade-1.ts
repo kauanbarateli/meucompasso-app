@@ -1,0 +1,270 @@
+/** Enquanto for rascunho, pode ser reescrita. Revisada, não muda: vira a versão seguinte. */
+import type { VersaoDeTexto } from "./versao.ts";
+
+export default {
+  documento: "privacidade",
+  numero: 1,
+  data: "2026-12-26",
+  pedeNovoAceite: true,
+  rascunho: true,
+  titulo: "Política de privacidade",
+  secoes: [
+    {
+      titulo: "Em poucas palavras",
+      paragrafos: [
+        "O {produto} guarda o que você escreve para mostrar de volta a você.",
+        "Não há anúncios nem ferramentas que acompanham o seu uso. Não vendemos os seus dados.",
+        "O que você escreve não é cifrado de ponta a ponta: quem opera o serviço tem como ler o que está no banco de dados.",
+        "O nome de quem responde pelos seus dados e o contato estão no começo desta página.",
+      ],
+    },
+    {
+      titulo: "O que guardamos sobre você",
+      dados: [
+        {
+          nome: "Seu nome e e-mail",
+          paraQue: "Criar o seu acesso e mostrar de quem é a conta.",
+          prazo:
+            "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "Sua senha",
+          paraQue:
+            "Conferir a senha quando você entra. Guardamos só um código, do qual não se volta à senha.",
+          prazo:
+            "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "Suas tarefas",
+          paraQue:
+            "Mostrar e organizar o que você anotou: título, descrição, dia e hora do prazo, situação e quando foram concluídas.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Seu fuso horário e o dia em que a conta foi criada",
+          paraQue: "Saber que dia é hoje para você.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Os textos que você aceitou, e quando",
+          paraQue: "Provar o que foi aceito e pedir de novo quando o texto mudar.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Que você entrou",
+          paraQue: "Manter você conectado. Não guardamos o endereço de rede nem o navegador.",
+          prazo:
+            "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+        },
+      ],
+    },
+    {
+      titulo: "Se outro aplicativo for ligado à sua conta",
+      paragrafos: ["Isto só existe se você ligar um aplicativo."],
+      dados: [
+        {
+          nome: "Quais aplicativos você ligou e o que autorizou",
+          paraQue: "Valer só o que você aceitou, conferido a cada pedido.",
+          prazo:
+            "Enquanto a conta existir. O que você aceitou sai antes, se a ligação for desfeita.",
+        },
+        {
+          nome: "Códigos temporários de acesso",
+          paraQue: "Deixar o aplicativo entrar, confirmar cada pedido e perceber uso indevido.",
+          prazo: "Saem na limpeza diária, até 3 dias depois de vencer ou de não serem mais usados.",
+        },
+      ],
+    },
+    {
+      titulo: "Ações em outros serviços",
+      paragrafos: [
+        "Hoje nenhum serviço está ligado ao {produto}: nada disto é guardado.",
+        "Se houver uma ação em outro serviço para você confirmar, guardamos o que mudaria e onde, com o texto, até ela terminar. Proposta sem resposta é cancelada, e o texto sai em até 33 dias. Se o resultado ficar em dúvida, o texto fica até você resolver. Depois fica o histórico, sem o texto, por até 93 dias.",
+      ],
+    },
+    {
+      titulo: "O que o serviço anota para funcionar",
+      paragrafos: [
+        "O serviço também registra o que aconteceu em cada pedido: tipo, duração, resultado e números de identificação. Esse registro não leva o que você escreveu, nem o seu nome ou e-mail.",
+      ],
+      dados: [
+        {
+          nome: "Comprovantes e marcas de mudança",
+          paraQue:
+            "Não gravar a mesma coisa duas vezes e manter as telas em dia. Quando duas mudanças se chocam, o comprovante pode levar um texto seu.",
+          prazo: "Até 93 dias.",
+        },
+        {
+          nome: "Números internos e tarefas do próprio serviço, sem o que você escreveu",
+          paraQue:
+            "Contar as mudanças, não confundir um registro com outro e fazer depois o que não precisa de você esperando.",
+          prazo:
+            "Números e contagem: enquanto a conta existir. Tarefas concluídas: até 33 dias. Com falha: até 93 dias.",
+        },
+      ],
+    },
+    {
+      titulo: "Cookie",
+      paragrafos: ["Usamos cookie para manter você conectado. Não há cookie de propaganda."],
+    },
+    {
+      titulo: "Quem recebe os seus dados",
+      paragrafos: [
+        "O {produto} não chama outros serviços. Só estes guardam ou processam os dados:",
+      ],
+      itens: [
+        "Vercel: hospedagem do site e do serviço. País do processamento: Ainda será definido na publicação. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento. Previsto para a publicação.",
+        "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
+      ],
+    },
+    {
+      titulo: "Ver, corrigir, baixar ou apagar",
+      paragrafos: [
+        "Para ver, corrigir, baixar ou apagar os seus dados, ou tirar uma dúvida, escreva para o contato desta página.",
+        "Ainda não há botão para baixar os dados nem para excluir a conta. O pedido é feito pelo contato.",
+      ],
+    },
+    {
+      titulo: "Quando este texto muda",
+      paragrafos: [
+        "Cada mudança vira uma versão nova, com número e data. As versões antigas continuam abertas, cada uma no seu endereço.",
+        "Quando a mudança precisar do seu aceite, o aplicativo pede antes de você continuar.",
+      ],
+    },
+    {
+      titulo: "Lista completa",
+      paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
+      dados: [
+        {
+          nome: "O fuso horário que você escolheu e o dia em que a conta foi criada.",
+          paraQue: "Saber que dia é hoje para você.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Que versão de cada texto você aceitou, e quando.",
+          paraQue: "Provar o que foi aceito e pedir de novo quando o texto mudar.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As suas tarefas: título, descrição, dia e hora do prazo, situação e quando foram concluídas.",
+          paraQue: "Mostrar e organizar o que você anotou.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "O seu nome e o seu e-mail.",
+          paraQue: "Criar o seu acesso e mostrar de quem é a conta.",
+          prazo:
+            "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "A sua senha, guardada só como um código do qual não se volta à senha.",
+          paraQue: "Conferir a senha quando você entra.",
+          prazo:
+            "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
+          paraQue: "Manter você conectado sem pedir a senha a cada vez.",
+          prazo:
+            "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+        },
+        {
+          nome: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",
+          paraQue: "Confirmar o pedido uma única vez.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "O acesso temporário de um aplicativo que você autorizou.",
+          paraQue: "Deixar o aplicativo autorizado usar a sua conta.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "O código que renova o acesso de um aplicativo que você autorizou.",
+          paraQue: "Não pedir a sua autorização de novo e perceber uso indevido do código.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "Quais aplicativos você autorizou e para quê.",
+          paraQue: "Lembrar a sua escolha.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Os aplicativos ligados à sua conta e se a ligação foi desfeita.",
+          paraQue: "Conferir, a cada pedido, se o aplicativo ainda pode entrar.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "O que cada aplicativo ligado à sua conta pede para fazer.",
+          paraQue: "Limitar o que ele faz.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "O que você aceitou que cada aplicativo faça.",
+          paraQue: "Valer só o que você aceitou.",
+          prazo: "Até a ligação ser desfeita ou a conta ser excluída.",
+        },
+        {
+          nome: "O vínculo entre uma autorização sua e o acesso que saiu dela.",
+          paraQue: "Cortar o acesso quando a autorização é desfeita.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de nenhum acesso depender dele.",
+        },
+        {
+          nome: "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
+          paraQue: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "A contagem de mudanças feitas na sua conta.",
+          paraQue: "Manter as telas em dia.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Um comprovante de cada gravação. Quando duas mudanças se chocam, ele leva o valor que estava salvo, que pode ser um texto seu.",
+          paraQue: "Não gravar a mesma coisa duas vezes quando a rede falha.",
+          prazo: "Até 93 dias. Sai na limpeza diária, mesmo que o registro já tenha sido excluído.",
+        },
+        {
+          nome: "Que um registro seu mudou, e quando. Sem o conteúdo.",
+          paraQue: "Levar a mudança a outro aparelho.",
+          prazo: "Até 93 dias. Sai na limpeza diária.",
+        },
+        {
+          nome: "O número interno de cada registro que você já criou, mesmo excluído. Sem o conteúdo.",
+          paraQue: "Impedir que um pedido atrasado atinja outro registro.",
+          prazo: "Sem prazo, enquanto a conta existir.",
+        },
+        {
+          nome: "Tarefas internas do serviço sobre os seus registros. Sem o conteúdo.",
+          paraQue: "Fazer depois o que não precisa de você esperando.",
+          prazo: "Concluídas: até 33 dias. Com falha: até 93 dias. Pendentes: até serem feitas.",
+        },
+        {
+          nome: "As ações em outros serviços que pedem a sua confirmação: o que mudaria, onde e o que aconteceu.",
+          paraQue: "Fazer só o que você confirmou, uma vez, e mostrar o histórico.",
+          prazo:
+            "O texto: até a ação terminar. Numa proposta sem resposta, até 33 dias; num resultado em dúvida, até você resolver. O histórico, sem o texto: até 93 dias depois de a ação terminar.",
+        },
+        {
+          nome: "O nome e a finalidade de cada arquivo que você envia.",
+          paraQue: "Mostrar e entregar o arquivo certo, só a você.",
+          prazo:
+            "Enquanto a conta existir. Ainda não há limpeza automática de arquivo, nem do envio que não terminou.",
+        },
+        {
+          nome: "De cada envio: o nome, o tipo, o tamanho, uma impressão do conteúdo e se ele foi aceito.",
+          paraQue: "Conferir que o arquivo guardado é o que você enviou.",
+          prazo:
+            "Enquanto a conta existir. Ainda não há limpeza automática de arquivo, nem do envio que não terminou.",
+        },
+        {
+          nome: "O endereço interno, sem nome nem sentido, de cada arquivo seu.",
+          paraQue: "Saber o que é seu quando for preciso entregar ou apagar.",
+          prazo:
+            "Enquanto a conta existir. Ainda não há limpeza automática de arquivo, nem do envio que não terminou.",
+        },
+      ],
+    },
+  ],
+} satisfies VersaoDeTexto;

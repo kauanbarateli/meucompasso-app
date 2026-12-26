@@ -1,0 +1,456 @@
+"use client";
+
+import type { Fuso, Instante } from "@app/base/tempo";
+/** O Painel recebe seus pontos de extensão de quem monta o aplicativo. */
+import {
+  ProvedorDeConsultasDoBloco,
+  useCliente,
+  useRegistrarConsultaDoBloco,
+} from "@app/cliente/interface";
+import { Botao, Icone, type LinkNavegacao, MenuLateral, type NomeIcone, TelaEstado } from "@app/ui";
+import {
+  Component,
+  type ComponentType,
+  createContext,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
+import { montarCabecalho } from "./dominio.ts";
+import foto from "./lib/ceu.webp";
+import "./lib/painel.css";
+
+export function CabecalhoDoPainel({
+  pessoa,
+  agora,
+  erro,
+}: {
+  pessoa: { nome: string; fuso: Fuso } | null;
+  agora: Instante;
+  erro: boolean;
+}) {
+  const cabecalho = pessoa ? montarCabecalho({ agora, ...pessoa }) : null;
+  return (
+    <header className="painel-cabecalho" aria-busy={!pessoa && !erro}>
+      <img className="painel-foto" src={typeof foto === "string" ? foto : foto.src} alt="" />
+      <h1 tabIndex={-1}>
+        <span>{cabecalho?.saudacao ?? "Olá."}</span>
+      </h1>
+      {cabecalho && (
+        <p>
+          <span>{cabecalho.data}</span>
+        </p>
+      )}
+      {!cabecalho && !erro && <div aria-hidden="true" className="painel-cabecalho-espera" />}
+    </header>
+  );
+}
+
+export interface BlocoDoPainel {
+  id: string;
+  titulo: string;
+  Bloco: ComponentType;
+  lugar: { coluna: "larga" | "estreita"; ordem: number };
+  acompanhamento: {
+    consulta: string;
+    useLeitura: () => {
+      disponivel: boolean;
+      fuso: Fuso | null;
+      demorado: boolean;
+      atualizadoEm: number | null;
+      tentarDeNovo: () => void;
+    };
+  };
+}
+
+export interface TelaRegistrada {
+  id: string;
+  titulo: string;
+  endereco: string;
+  icone: NomeIcone;
+  Tela: ComponentType;
+  Contador?: ComponentType;
+}
+
+export interface SecaoDeAjustes {
+  id: string;
+  titulo: string;
+  Secao: ComponentType;
+}
+
+class FronteiraDoBloco extends Component<
+  { titulo: string; reler: () => Promise<void>; children: ReactNode },
+  { falhou: boolean; tentando: boolean }
+> {
+  override state = { falhou: false, tentando: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  private tentar = async () => {
+    this.setState({ tentando: true });
+    await this.props.reler();
+    this.setState({ falhou: false, tentando: false });
+  };
+  override render() {
+    if (!this.state.falhou) return this.props.children;
+    return (
+      <TelaEstado
+        titulo={this.props.titulo}
+        descricao="Não foi possível mostrar este bloco."
+        icone="erro"
+      >
+        <Botao
+          variante="contorno"
+          carregando={this.state.tentando}
+          onClick={() => void this.tentar()}
+        >
+          Tentar novamente
+        </Botao>
+      </TelaEstado>
+    );
+  }
+}
+
+class FronteiraDaTela extends Component<
+  { titulo: string; voltar: () => void; children: ReactNode },
+  { falhou: boolean }
+> {
+  override state = { falhou: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  override render() {
+    if (!this.state.falhou) return this.props.children;
+    return (
+      <div className="painel">
+        <h1 tabIndex={-1}>{this.props.titulo}</h1>
+        <TelaEstado
+          titulo="Tela indisponível"
+          descricao="Não foi possível abrir esta tela."
+          icone="erro"
+        >
+          <Botao variante="contorno" onClick={this.props.voltar}>
+            Voltar ao painel
+          </Botao>
+        </TelaEstado>
+      </div>
+    );
+  }
+}
+
+class FronteiraDoContador extends Component<{ children: ReactNode }, { falhou: boolean }> {
+  override state = { falhou: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  override render() {
+    return this.state.falhou ? null : this.props.children;
+  }
+}
+
+class FronteiraDaParte extends Component<
+  { children: ReactNode; reserva: ReactNode },
+  { falhou: boolean }
+> {
+  override state = { falhou: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  override render() {
+    return this.state.falhou ? this.props.reserva : this.props.children;
+  }
+}
+
+const ContextoDoMenu = createContext<{
+  telas: readonly TelaRegistrada[];
+  navegar: (evento: MouseEvent<HTMLAnchorElement>, destino: string) => void;
+} | null>(null);
+
+const LinkDoMenu: LinkNavegacao = ({ destino, children, onClick, ...props }) => {
+  const contexto = useContext(ContextoDoMenu);
+  if (!contexto) throw new Error("Falta o contexto do menu.");
+  const Contador = contexto.telas.find((tela) => tela.endereco === destino)?.Contador;
+  return (
+    <a
+      href={destino}
+      {...props}
+      onClick={(evento) => {
+        contexto.navegar(evento, destino);
+        onClick?.();
+      }}
+    >
+      {children}
+      {Contador && (
+        <FronteiraDoContador>
+          <Contador />
+        </FronteiraDoContador>
+      )}
+    </a>
+  );
+};
+
+function ComAcompanhamento({
+  bloco,
+  acompanhamento,
+}: {
+  bloco: ComponentType;
+  acompanhamento: BlocoDoPainel["acompanhamento"];
+}) {
+  useRegistrarConsultaDoBloco(acompanhamento.consulta);
+  const leitura = acompanhamento.useLeitura();
+  const { relogio } = useCliente();
+  const atualizacao =
+    leitura.disponivel && leitura.atualizadoEm && leitura.fuso
+      ? new Intl.DateTimeFormat("pt-BR", {
+          timeZone: leitura.fuso,
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(new Date(Date.parse(relogio.agora()) - (Date.now() - leitura.atualizadoEm)))
+      : null;
+  const Bloco = bloco;
+  return (
+    <div className="bloco-registrado">
+      <Bloco />
+      {leitura.demorado && (
+        <div role="status">
+          Ainda carregando.{" "}
+          <Botao variante="texto" onClick={leitura.tentarDeNovo}>
+            Tentar novamente
+          </Botao>
+        </div>
+      )}
+      {atualizacao && <p className="bloco-atualizacao">Atualizado às {atualizacao}</p>}
+    </div>
+  );
+}
+
+/** Confere também registros vindos de JavaScript, antes de montar qualquer bloco. */
+function validarBloco(registro: BlocoDoPainel) {
+  if (
+    !registro.acompanhamento ||
+    typeof registro.acompanhamento.consulta !== "string" ||
+    !registro.acompanhamento.consulta.trim() ||
+    typeof registro.acompanhamento.useLeitura !== "function"
+  )
+    throw new Error(`O bloco ${registro.id} precisa de acompanhamento e consulta.`);
+  const lugar = registro.lugar;
+  if (
+    !lugar ||
+    (lugar.coluna !== "larga" && lugar.coluna !== "estreita") ||
+    !Number.isSafeInteger(lugar.ordem) ||
+    lugar.ordem < 1
+  )
+    throw new Error(`O bloco ${registro.id} precisa de lugar com coluna e ordem positiva.`);
+}
+
+/** Aplica o acompanhamento e a fronteira a qualquer bloco registrado. */
+export function BlocoRegistrado({ registro }: { registro: BlocoDoPainel }) {
+  validarBloco(registro);
+  const { titulo, Bloco, acompanhamento } = registro;
+  return (
+    <ProvedorDeConsultasDoBloco>
+      {(reler) => (
+        <FronteiraDoBloco titulo={titulo} reler={reler}>
+          <ComAcompanhamento bloco={Bloco} acompanhamento={acompanhamento} />
+        </FronteiraDoBloco>
+      )}
+    </ProvedorDeConsultasDoBloco>
+  );
+}
+
+export function Painel({ blocos }: { blocos: readonly BlocoDoPainel[] }) {
+  const lugares = new Set<string>();
+  for (const bloco of blocos) {
+    validarBloco(bloco);
+    const chave = `${bloco.lugar.coluna}:${bloco.lugar.ordem}`;
+    if (lugares.has(chave)) throw new Error(`Dois blocos ocupam o mesmo lugar: ${chave}.`);
+    lugares.add(chave);
+  }
+  const larga = blocos
+    .filter((bloco) => bloco.lugar.coluna === "larga")
+    .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
+  const estreita = blocos
+    .filter((bloco) => bloco.lugar.coluna === "estreita")
+    .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
+  const classe =
+    larga.length && estreita.length
+      ? "painel-blocos--duas"
+      : estreita.length
+        ? "painel-blocos--estreita"
+        : "";
+  return (
+    <div className="painel">
+      <div className={`painel-blocos ${classe}`}>
+        {[larga, estreita]
+          .filter((coluna) => coluna.length > 0)
+          .map((coluna) => (
+            <div className="painel-coluna" key={coluna[0]?.lugar.coluna}>
+              {coluna.map((registro) => (
+                <div
+                  key={registro.id}
+                  style={{
+                    "--ordem-do-bloco": registro.lugar.ordem,
+                    "--coluna-do-bloco": registro.lugar.coluna === "estreita" ? 1 : 0,
+                  }}
+                >
+                  <BlocoRegistrado registro={registro} />
+                </div>
+              ))}
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+export function Estrutura({
+  telas,
+  nome,
+  marca,
+  Rodape,
+  secoes,
+  navegacao,
+  primeiroAcesso,
+}: {
+  telas: readonly TelaRegistrada[];
+  nome: string;
+  marca?: ReactNode;
+  Rodape: ComponentType<{
+    endereco: string;
+    ativo: boolean;
+    aoAbrir: (evento: MouseEvent<HTMLAnchorElement>) => void;
+  }>;
+  secoes: readonly SecaoDeAjustes[];
+  navegacao: { endereco: string; irPara(destino: string): void };
+  primeiroAcesso?: ReactNode;
+}) {
+  const { endereco } = navegacao;
+  const conteudo = useRef<HTMLElement>(null);
+  const anterior = useRef(endereco);
+  useEffect(() => {
+    if (anterior.current !== endereco) conteudo.current?.querySelector("h1")?.focus();
+    anterior.current = endereco;
+  }, [endereco]);
+  const atual = telas.find((tela) => tela.endereco === endereco);
+  const ajustes = endereco === "/ajustes";
+  const tituloDaAba =
+    endereco === "/primeiro-acesso"
+      ? "Primeiro acesso"
+      : ajustes
+        ? "Ajustes"
+        : (atual?.titulo ?? "Página não encontrada");
+  useEffect(() => {
+    const titulo = `${tituloDaAba} — ${nome}`;
+    const atualizar = () => {
+      if (document.title !== titulo) document.title = titulo;
+    };
+    atualizar();
+    // A casca web pode terminar de inserir metadados depois da primeira pintura.
+    const observador = new MutationObserver(atualizar);
+    observador.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observador.disconnect();
+  }, [tituloDaAba, nome]);
+  function navegar(evento: MouseEvent<HTMLAnchorElement>, destino: string) {
+    if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey)
+      return;
+    evento.preventDefault();
+    if (destino === endereco) return;
+    navegacao.irPara(destino);
+  }
+  return (
+    <div className="estrutura">
+      <a className="pular-conteudo" href="#conteudo">
+        Pular para o conteúdo
+      </a>
+      <ContextoDoMenu.Provider value={{ telas, navegar }}>
+        <FronteiraDaParte
+          reserva={
+            <nav aria-label="Navegação principal">
+              {telas.map((tela) => (
+                <a
+                  key={tela.id}
+                  href={tela.endereco}
+                  onClick={(evento) => navegar(evento, tela.endereco)}
+                >
+                  {tela.titulo}
+                </a>
+              ))}
+              <a href="/ajustes" onClick={(evento) => navegar(evento, "/ajustes")}>
+                Minha conta
+              </a>
+            </nav>
+          }
+        >
+          <MenuLateral
+            titulo={nome}
+            marca={marca}
+            rotuloNavegacao="Navegação principal"
+            navegacao={LinkDoMenu}
+            itens={telas.map((tela) => ({
+              href: tela.endereco,
+              rotulo: tela.titulo,
+              icone: tela.icone,
+              atual:
+                tela.endereco === endereco ||
+                (endereco === "/primeiro-acesso" && tela.id === "painel"),
+            }))}
+            conta={
+              <FronteiraDaParte
+                reserva={
+                  <a
+                    className="conta-rodape"
+                    href="/ajustes"
+                    onClick={(evento) => navegar(evento, "/ajustes")}
+                  >
+                    Minha conta
+                  </a>
+                }
+              >
+                <Rodape
+                  endereco="/ajustes"
+                  ativo={ajustes}
+                  aoAbrir={(evento) => navegar(evento, "/ajustes")}
+                />
+              </FronteiraDaParte>
+            }
+          />
+        </FronteiraDaParte>
+      </ContextoDoMenu.Provider>
+      <main id="conteudo" className="conteudo" ref={conteudo}>
+        <div className="aviso-estreito" role="status">
+          <Icone nome="aviso" tamanho={20} />
+          <span>Esta janela é estreita. Você pode continuar.</span>
+        </div>
+        {endereco === "/primeiro-acesso" && primeiroAcesso ? (
+          primeiroAcesso
+        ) : ajustes ? (
+          <div className="ajustes">
+            <h1 tabIndex={-1}>Ajustes</h1>
+            <p>Conta e preferências</p>
+            {secoes.map(({ id, titulo, Secao }) => (
+              <ProvedorDeConsultasDoBloco key={id}>
+                {(reler) => (
+                  <FronteiraDoBloco titulo={titulo} reler={reler}>
+                    <Secao />
+                  </FronteiraDoBloco>
+                )}
+              </ProvedorDeConsultasDoBloco>
+            ))}
+          </div>
+        ) : atual ? (
+          <FronteiraDaTela
+            key={atual.id}
+            titulo={atual.titulo}
+            voltar={() => navegacao.irPara("/")}
+          >
+            <atual.Tela />
+          </FronteiraDaTela>
+        ) : (
+          <h1 tabIndex={-1}>Página não encontrada</h1>
+        )}
+      </main>
+    </div>
+  );
+}
