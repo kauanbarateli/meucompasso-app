@@ -79,7 +79,7 @@ CREATE TABLE connection_permissions (
   permission text NOT NULL,
   version integer NOT NULL DEFAULT 1,
   PRIMARY KEY (owner_id, connection_id, permission),
-  FOREIGN KEY (owner_id, connection_id) REFERENCES connections (owner_id, id) ON DELETE CASCADE
+  FOREIGN KEY (owner_id, connection_id) REFERENCES connections (owner_id, id)
 );
 
 -- A autorização aberta no navegador: vale uma vez, por 10 minutos, para a sessão que a pediu.
@@ -102,7 +102,6 @@ CREATE TABLE connection_requests (
     CHECK (expires_at > created_at AND expires_at <= created_at + interval '10 minutes'),
   -- Um retorno consumido ainda pode receber uma credencial depois de a conexão sair.
   FOREIGN KEY (owner_id, connection_id) REFERENCES connections (owner_id, id)
-    ON DELETE SET NULL (connection_id)
 );
 
 ALTER TABLE connections ENABLE ROW LEVEL SECURITY;
@@ -136,6 +135,8 @@ CREATE TABLE connection_revocations (
 CREATE INDEX connection_revocations_por_identidade
   ON connection_revocations (owner_id, service, external_id);
 
+-- Como nos aceites, o registro sai com a conta pela função de exclusão. O papel da pessoa
+-- não tem DELETE em accounts nem neste registro, que bloqueia novas autorizações até lá.
 CREATE TABLE connection_account_deletions (
   owner_id uuid PRIMARY KEY REFERENCES accounts (owner_id) ON DELETE CASCADE,
   version integer NOT NULL DEFAULT 1,

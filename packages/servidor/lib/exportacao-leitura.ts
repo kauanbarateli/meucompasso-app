@@ -62,10 +62,12 @@ function registroLegivel(
         "<br>",
       );
       if (campo.formato === "arquivos" && Array.isArray(valor) && valor.length) {
-        const itens = valor.map((caminho) => {
+        const itens = valor.map((caminho, indice) => {
           if (typeof caminho !== "string" || !/^arquivos\/[a-z0-9][a-z0-9.-]*$/.test(caminho))
             throw new Error("Local inválido para arquivo na leitura da cópia.");
-          return `<li><a href="../${caminho}">${caminho.slice("arquivos/".length)}</a></li>`;
+          const acao =
+            valor.length === 1 ? "Baixar arquivo" : `Baixar trecho ${indice + 1} de ${valor.length}`;
+          return `<li><a href="../${caminho}">${acao}</a></li>`;
         });
         return `<dt>${escapar(campo.rotulo)}</dt><dd><ul>${itens.join("")}</ul></dd>`;
       }

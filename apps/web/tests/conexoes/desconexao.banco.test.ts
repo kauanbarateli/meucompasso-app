@@ -78,6 +78,33 @@ describe.each([AGENDA, TAREFAS])("desconexão %s", (servico) => {
   });
 });
 
+it("duas desconexões simultâneas retiram permissões apenas das conexões removidas", async () => {
+  const a = await bancada.pessoa();
+  const b = await bancada.pessoa();
+  const { conexao: agenda } = await bancada.conectar(a, AGENDA);
+  const { conexao: tarefas } = await bancada.conectar(a, TAREFAS);
+  const { conexao: alheia } = await bancada.conectar(b, AGENDA, { conta: "agenda-da-conta-b" });
+  if (!agenda || !tarefas || !alheia)
+    throw new Error("As três conexões do ensaio precisam existir.");
+  const permissoes = (titular: Id) =>
+    bancada.ambiente.comoAdmin(
+      "SELECT connection_id, permission FROM connection_permissions WHERE owner_id = $1 ORDER BY 1, 2",
+      [titular],
+    );
+  const permissoesDeB = await permissoes(b.titular);
+  expect(permissoesDeB).toHaveLength(2);
+  expect(await permissoes(a.titular)).toHaveLength(4);
+
+  const resultados = await Promise.all([desligar(a, agenda), desligar(a, tarefas)]);
+  expect(resultados).toMatchObject([{ result: "applied" }, { result: "applied" }]);
+  await Promise.all([bancada.executor.executar(), bancada.executor.executar()]);
+
+  expect((await bancada.contas(a)).conexoes).toEqual([]);
+  expect(await permissoes(a.titular)).toEqual([]);
+  expect((await bancada.contas(b)).conexoes.map(({ id }) => id)).toEqual([alheia]);
+  expect(await permissoes(b.titular)).toEqual(permissoesDeB);
+});
+
 it("desconectar invalida o retorno que já estava trocando o código", async () => {
   const pessoa = await bancada.pessoa();
   const id = (await bancada.conectar(pessoa, AGENDA)).conexao as Id;
@@ -91,6 +118,14 @@ it("desconectar invalida o retorno que já estava trocando o código", async () 
   try {
     await vi.waitFor(() => expect(bancada.agenda.chamadas.trocar).toBe(chamadas + 1));
     expect(await desligar(pessoa, id)).toMatchObject({ result: "applied" });
+    await bancada.executor.executar();
+    expect((await bancada.contas(pessoa)).conexoes).toEqual([]);
+    expect(
+      await bancada.ambiente.comoAdmin(
+        "SELECT connection_id FROM connection_requests WHERE owner_id = $1 AND consumed_at IS NOT NULL",
+        [pessoa.titular],
+      ),
+    ).toEqual([{ connection_id: null }]);
   } finally {
     espera.resolve();
   }

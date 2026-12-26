@@ -254,6 +254,94 @@ test("resposta perdida ao concluir: a tela termina mostrando o que foi gravado",
   await expect(caixa(page)).toBeChecked();
 });
 
+test("concluir e recarregar na hora", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "Confere o envio HTTP que atravessa a recarga da página.");
+  await app.abrir();
+  await criar(page);
+  const soltar = await app.segurarEnvio();
+  const pedido = page.waitForRequest("**/api/v1/comandos");
+  await caixa(page).click();
+  const { entity_id } = (await pedido).postDataJSON();
+
+  const inicio = Date.now();
+  await soltar();
+  await page.reload();
+  await expect
+    .poll(
+      async () => {
+        const resposta = await page.request.get("/api/v1/consultas/tarefasDeHoje", {
+          headers: app.cabecalhos(),
+        });
+        if (!resposta.ok()) return resposta.status();
+        const { data } = await resposta.json();
+        return data.tarefas.find(({ id }: { id: string }) => id === entity_id)?.status;
+      },
+      { timeout: Math.max(1, 3000 - (Date.now() - inicio)) },
+    )
+    .toBe("done");
+});
+
+for (const trocar of [false, true]) {
+  test(`um comando atrasado de A preserva a conta após ${trocar ? "a troca" : "a saída"}`, async ({
+    page,
+    app,
+    casca,
+  }) => {
+    test.skip(casca !== "next", "Exercita o cookie e a conta da tela na API real.");
+    const a = await criarConta();
+    await entrar(page, a);
+    const enviados = envios(page);
+    await criar(page);
+    const criacao = enviados[0];
+    const soltar = await app.segurarEnvio();
+    const pedido = page.waitForRequest("**/api/v1/comandos");
+    await caixa(page).click();
+    const comando = await pedido;
+    expect(comando.headers()["x-app-account"]).toBe(a.titular);
+
+    const origem = new URL(page.url()).origin;
+    const saiu = await page.request.post("/api/sair", {
+      headers: { origin: origem },
+      form: { conta: a.titular },
+      maxRedirects: 0,
+    });
+    expect(saiu.status()).toBe(303);
+
+    const outra = trocar ? await criarConta() : null;
+    if (outra) {
+      const aba = await page.context().newPage();
+      await entrar(aba, outra);
+      const criada = await page.request.post("/api/v1/comandos", {
+        headers: { origin: origem, "x-app-account": outra.titular },
+        data: { ...criacao, operation_id: crypto.randomUUID() },
+      });
+      expect((await criada.json()).receipt.result).toBe("applied");
+    }
+
+    const resposta = page.waitForResponse((recebida) => recebida.request() === comando);
+    await soltar();
+    expect((await resposta).status()).toBe(401);
+    const titular = outra?.titular ?? a.titular;
+    const cabecalhos = { "x-app-account": titular };
+    const sessao = await page.request.get("/api/v1/consultas/minhaConta", { headers: cabecalhos });
+    expect(sessao.status()).toBe(outra ? 200 : 401);
+
+    if (outra) {
+      // Mesmo com o cookie de B e um identificador válido em B, o envelope de A é recusado.
+      const repetida = await page.request.post("/api/v1/comandos", {
+        headers: { origin: origem, "x-app-account": a.titular },
+        data: comando.postDataJSON(),
+      });
+      expect(repetida.status()).toBe(401);
+      const detalhe = await page.request.get(
+        `/api/v1/consultas/detalheDaTarefa?id=${criacao?.entity_id}`,
+        { headers: cabecalhos },
+      );
+      expect((await detalhe.json()).data.status).toBe("open");
+    }
+  });
+}
+
 test.describe("cliques enquanto a resposta não chega", () => {
   test("vale a última intenção, um comando de cada vez", async ({ page, app, casca }) => {
     await app.abrir();
@@ -292,7 +380,8 @@ test.describe("cliques enquanto a resposta não chega", () => {
     const soltar = await app.segurarEnvio();
 
     for (const _clique of ["concluir", "reabrir", "concluir"]) await caixa(page).click();
-    await soltar();
+    if (casca === "next") await app.enviando(soltar);
+    else await soltar();
 
     await expect(caixa(page)).toBeChecked();
     await page.reload();

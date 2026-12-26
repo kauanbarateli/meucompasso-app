@@ -157,6 +157,18 @@ export async function encerrarRevogacao(
   confirmada: boolean,
 ) {
   await fontes.segredos.apagar(banco, titular, conexao.id);
+  // Um retorno já em curso ainda precisa dar destino à credencial que o provedor emitir.
+  await banco
+    .updateTable("connection_requests")
+    .set({ connection_id: null })
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", conexao.id)
+    .execute();
+  await banco
+    .deleteFrom("connection_permissions")
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", conexao.id)
+    .execute();
   await banco
     .deleteFrom("connections")
     .where("owner_id", "=", titular)

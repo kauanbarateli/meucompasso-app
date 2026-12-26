@@ -197,7 +197,8 @@ it("mostra o nome atual e o caminho de pastas e abre o arquivo correspondente em
   const link = drive.match(/href="(arquivo-[a-z0-9-]+\.html)"[^>]*>Abrir em Arquivos<\/a>/)?.[1];
   expect(link).toBeDefined();
   expect(entradas.get(`leitura/${link}`)).toContain("Contrato do aluguel.pdf");
-  expect(entradas.get(`leitura/${link}`)).toContain(`-${enviado.versao}.pdf`);
+  expect(entradas.get(`leitura/${link}`)).toContain(`-${enviado.versao}.pdf">Baixar arquivo</a>`);
+  expect(entradas.get(`leitura/${link}`)).not.toContain(`-${enviado.versao}.pdf</a>`);
   expect(entradas.get("leitura/arquivos.html")).not.toContain("Identificador da versão");
   expect(entradas.get(`dados/arquivo-${enviado.versao}.json`)).toContain(enviado.versao);
   const destino = process.env.COR3_LG01_CAPTURAS;

@@ -460,6 +460,12 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT "clientId", (SELECT owner_id FROM accounts ORDER BY owner_id LIMIT 1), '[]', now(), now()
          FROM identity."oauthClient"`,
     `INSERT INTO identity."oauthClientAssertion" ("expiresAt") VALUES (now() + interval '1 hour')`,
+    `INSERT INTO identity.answered_consent (request_hash, expires_at)
+       VALUES (repeat('a', 43), now() + interval '10 minutes')`,
+    // O aparelho do app, que o ajudante de aparelho autorizado não cria.
+    `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
+       SELECT owner_id, 'app-mac', repeat('b', 43), 'Mac sintético', '1.0.0', now()
+         FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
        SELECT owner_id, gen_random_uuid(), 'ensaio', 'tarefa', id, now() FROM tasks LIMIT 1`,
     `INSERT INTO external_operations
