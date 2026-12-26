@@ -1,0 +1,463 @@
+"use client";
+
+import { type DiaCivil, diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
+import { FalhaDeDados } from "@app/cliente/dados";
+import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
+import {
+  Bloco,
+  Botao,
+  Campo,
+  CampoEscolha,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Esqueleto,
+  Icone,
+} from "@app/ui";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { novaReserva, respostaAgendaDoPainel } from "./contrato.ts";
+import { DURACAO_MAXIMA_MINUTOS } from "./dominio.ts";
+import { useAbertura } from "./lib/abertura.ts";
+import { HorariosJaReservados, useReservasDaTarefa } from "./lib/reservas-da-tarefa.tsx";
+import {
+  avisoDaReservaIncerta,
+  prepararReserva,
+  reservaPendente,
+} from "./lib/reservas-pendentes.ts";
+import { telaDaAgenda } from "./lib/tela-agenda.tsx";
+
+export { telaDaAgenda };
+
+import "./lib/agenda.css";
+
+const CONSULTA_DO_PAINEL = "agendaDoPainel";
+const nomesDasCategorias = {
+  meetings: "Reuniões",
+  work: "Trabalho",
+  study: "Estudos",
+  personal: "Pessoal",
+};
+const duracoes = [15, 30, 45, 60, 75, 90, 105, 120];
+const diaCurto = new Intl.DateTimeFormat("pt-BR", { weekday: "narrow", timeZone: "UTC" });
+const diaCompleto = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+function useAgendaDoPainel() {
+  return useConsulta(CONSULTA_DO_PAINEL, {
+    validar(valor) {
+      const resposta = respostaAgendaDoPainel.safeParse(valor);
+      if (!resposta.success)
+        throw new FalhaDeDados("formato_invalido", "Não foi possível ler a Agenda.");
+      return resposta.data;
+    },
+  });
+}
+
+function useLeituraDoBloco() {
+  const { dados, atualizadoEm, demorado, tentarDeNovo } = useAgendaDoPainel();
+  return {
+    disponivel: Boolean(dados),
+    fuso: dados?.time_zone ?? null,
+    atualizadoEm,
+    demorado,
+    tentarDeNovo,
+  };
+}
+
+function AgendaDoPainel() {
+  const { dados, erro, tentarDeNovo } = useAgendaDoPainel();
+  const { navegacao } = useCliente();
+  if (!dados && !erro) {
+    return (
+      <Bloco titulo="Agenda" icone="calendario">
+        <Esqueleto rotulo="Carregando Agenda…" />
+      </Bloco>
+    );
+  }
+  const semPermissao = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
+  if (!dados) {
+    return (
+      <Bloco titulo="Agenda" icone="calendario">
+        <p role="status">
+          {semPermissao ? "Você não tem acesso à Agenda." : "Não foi possível ler a Agenda."}
+        </p>
+        {!semPermissao && (
+          <Botao variante="texto" onClick={tentarDeNovo}>
+            Tentar novamente
+          </Botao>
+        )}
+      </Bloco>
+    );
+  }
+  const semana = Array.from({ length: 7 }, (_, indice) => somarDias(dados.starts_on, indice));
+  const horario = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: dados.time_zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const verAgenda = (
+    <a
+      className="agenda-ver"
+      href={telaDaAgenda.endereco}
+      aria-label="Ver agenda"
+      onClick={(evento) => {
+        if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+        evento.preventDefault();
+        navegacao.irPara(telaDaAgenda.endereco);
+      }}
+    >
+      <Icone nome="seta-diagonal" />
+    </a>
+  );
+  return (
+    <Bloco titulo="Agenda" icone="calendario" className="agenda-do-painel" acao={verAgenda}>
+      {erro && <p role="status">Não foi possível atualizar a Agenda.</p>}
+      <ol className="agenda-dias" aria-label="Dias da semana">
+        {semana.map((dia) => {
+          const data = new Date(`${dia}T00:00:00Z`);
+          return (
+            <li key={dia}>
+              <time dateTime={dia} aria-current={dia === dados.today ? "date" : undefined}>
+                <span aria-hidden="true">{diaCurto.format(data)}</span>
+                <strong aria-hidden="true">{Number(dia.slice(8))}</strong>
+                <span className="leitor">{diaCompleto.format(data)}</span>
+              </time>
+            </li>
+          );
+        })}
+      </ol>
+      {dados.occurrences.length === 0 ? (
+        <p>Nenhum compromisso próximo.</p>
+      ) : (
+        <ol className="agenda-proximos" aria-label="Próximos compromissos">
+          {dados.occurrences.map((ocorrencia, indice) => {
+            const ocupado = "busy" in ocorrencia;
+            const inicio = new Date(ocorrencia.starts_at);
+            const dia = diaCivilDe(ocorrencia.starts_at, dados.time_zone);
+            const diaExtenso = diaCompleto.format(new Date(`${dia}T00:00:00Z`));
+            const textoDoDia =
+              dia === somarDias(dados.today, 1) ? `Amanhã, ${diaExtenso}` : diaExtenso;
+            return (
+              <li
+                key={
+                  ocupado
+                    ? `ocupado-${indice}`
+                    : `${ocorrencia.event_id}-${ocorrencia.original_date}`
+                }
+              >
+                <time dateTime={ocorrencia.starts_at}>
+                  {dia !== dados.today && <span>{textoDoDia}</span>}
+                  <strong>
+                    {!ocupado && ocorrencia.schedule.time === null
+                      ? "Dia inteiro"
+                      : horario.format(inicio)}
+                  </strong>
+                  {(ocupado || ocorrencia.schedule.time !== null) && (
+                    <span>{horario.format(new Date(ocorrencia.ends_at))}</span>
+                  )}
+                </time>
+                <div
+                  className="agenda-compromisso"
+                  data-categoria={ocupado ? undefined : ocorrencia.category}
+                >
+                  <strong>{ocupado ? "Ocupado" : ocorrencia.title}</strong>
+                  {!ocupado && (
+                    <span>
+                      {ocorrencia.task_id
+                        ? "Reserva de tempo"
+                        : nomesDasCategorias[ocorrencia.category]}
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Bloco>
+  );
+}
+
+export const blocoDaAgenda = {
+  id: "agenda",
+  titulo: "Agenda",
+  Bloco: AgendaDoPainel,
+  acompanhamento: { consulta: CONSULTA_DO_PAINEL, useLeitura: useLeituraDoBloco },
+  lugar: { coluna: "estreita" as const, ordem: 3 },
+};
+
+type TarefaDaReserva = { id: string; title: string };
+
+function CamposDaReserva({
+  tarefa,
+  fuso,
+  hoje,
+  fechar,
+  ocupada,
+  setOcupada,
+  aoReservar,
+}: {
+  tarefa: TarefaDaReserva;
+  fuso: Fuso;
+  hoje: DiaCivil;
+  fechar: () => void;
+  ocupada: boolean;
+  setOcupada: (ocupada: boolean) => void;
+  aoReservar: () => void;
+}) {
+  const cliente = useCliente();
+  const id = useId();
+  const enviando = useRef(false);
+  const concluida = useRef(false);
+  const [pedido, setPedido] = useState(() => reservaPendente(cliente.dados, tarefa.id));
+  const [horarioInicial] = useState(pedido?.horario);
+  const [duracao, setDuracao] = useState(() => {
+    const minutos = horarioInicial?.duration_minutes ?? 30;
+    return duracoes.includes(minutos) ? String(minutos) : "custom";
+  });
+  const [falha, setFalha] = useState<string | null>(null);
+
+  async function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (enviando.current || concluida.current) return;
+    const formulario = new FormData(evento.currentTarget);
+    const lido = novaReserva.safeParse({
+      task_id: tarefa.id,
+      quando: {
+        date: formulario.get("date"),
+        time: formulario.get("time"),
+        time_zone: fuso,
+        duration_minutes: Number(duracao === "custom" ? formulario.get("custom") : duracao),
+      },
+    });
+    const paraEnviar =
+      pedido ??
+      reservaPendente(cliente.dados, tarefa.id) ??
+      (lido.success ? prepararReserva(cliente, lido.data.task_id, lido.data.quando) : undefined);
+    if (!paraEnviar) {
+      setFalha("Confira a data, o horário e a duração.");
+      return;
+    }
+
+    enviando.current = true;
+    setOcupada(true);
+    setFalha(null);
+    setPedido(paraEnviar);
+    try {
+      const recibo = await paraEnviar.enviar();
+      setPedido(undefined);
+      if (recibo.result !== "applied") {
+        setFalha(recibo.message ?? "Não foi possível reservar o horário.");
+        return;
+      }
+      concluida.current = true;
+      setOcupada(false);
+      aoReservar();
+      fechar();
+    } catch (erro) {
+      const aguardando = reservaPendente(cliente.dados, tarefa.id);
+      setPedido(aguardando);
+      setFalha(
+        erro instanceof FalhaDeDados && erro.codigo !== "sem_resposta"
+          ? erro.message
+          : aguardando
+            ? null
+            : "Não foi possível reservar o horário.",
+      );
+    } finally {
+      enviando.current = false;
+      setOcupada(false);
+    }
+  }
+
+  return (
+    <form onSubmit={enviar}>
+      <DialogoCorpo>
+        <p>{tarefa.title}</p>
+        <fieldset disabled={ocupada || Boolean(pedido)} className="agenda-campos">
+          <Campo
+            id={`${id}-data`}
+            name="date"
+            rotulo="Data"
+            type="date"
+            defaultValue={horarioInicial?.date ?? hoje}
+            required
+          />
+          <Campo
+            id={`${id}-hora`}
+            name="time"
+            rotulo="Horário"
+            type="time"
+            defaultValue={horarioInicial?.time}
+            required
+          />
+          <CampoEscolha
+            id={`${id}-duracao`}
+            rotulo="Duração"
+            value={duracao}
+            onChange={(evento) => setDuracao(evento.currentTarget.value)}
+          >
+            {duracoes.map((minutos) => (
+              <option key={minutos} value={minutos}>
+                {minutos} minutos
+              </option>
+            ))}
+            <option value="custom">Outra duração</option>
+          </CampoEscolha>
+          {duracao === "custom" && (
+            <Campo
+              id={`${id}-outra`}
+              name="custom"
+              type="number"
+              min={1}
+              max={DURACAO_MAXIMA_MINUTOS}
+              defaultValue={horarioInicial?.duration_minutes ?? 30}
+              rotulo="Duração em minutos"
+              required
+            />
+          )}
+        </fieldset>
+        <p>A reserva fica na sua agenda pessoal, sem convites.</p>
+        {pedido && !ocupada && <p role="status">{avisoDaReservaIncerta}</p>}
+        {falha && (
+          <p role="alert" className="erro">
+            {falha}
+          </p>
+        )}
+      </DialogoCorpo>
+      <DialogoRodape>
+        <Botao variante="horizonte" disabled={ocupada} onClick={fechar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" variante="principal" carregando={ocupada}>
+          {pedido ? "Confirmar novamente" : "Reservar horário"}
+        </Botao>
+      </DialogoRodape>
+    </form>
+  );
+}
+
+function JanelaDaReserva({
+  tarefa,
+  acionador,
+  aoReservar,
+  aoFechar,
+}: {
+  tarefa: TarefaDaReserva;
+  acionador: HTMLButtonElement;
+  aoReservar: () => void;
+  aoFechar: () => void;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const emAndamento = useRef(false);
+  const [ocupada, setOcupada] = useState(false);
+  const { revalidar } = useAgendaDoPainel();
+  const cliente = useCliente();
+  const pedido = reservaPendente(cliente.dados, tarefa.id);
+  const leitura = useReservasDaTarefa(pedido ? undefined : tarefa.id);
+  const [outroHorario, reservarOutro] = useState(false);
+  const zona = pedido?.horario.time_zone ?? leitura.dados?.time_zone;
+  const oferecerCampos =
+    pedido || (leitura.dados && (outroHorario || !leitura.dados.occurrences.length));
+  const titulo = useId();
+  const { fechar, finalizar } = useHistoricoDoDialogo({
+    dialogoRef: dialogo,
+    segurar: () => emAndamento.current,
+    aoFechar,
+  });
+  useEffect(() => {
+    if (!dialogo.current?.open) dialogo.current?.showModal();
+  }, []);
+
+  return (
+    <Dialogo
+      ref={dialogo}
+      acionador={acionador}
+      className="agenda-janela"
+      aria-labelledby={titulo}
+      onClose={finalizar}
+      onCancel={(evento) => {
+        evento.preventDefault();
+        fechar();
+      }}
+    >
+      <DialogoCabecalho>
+        <h2 id={titulo}>Reservar tempo</h2>
+        <Botao
+          variante="texto"
+          className="botao-icone dialogo-fechar"
+          aria-label="Fechar"
+          disabled={ocupada}
+          onClick={fechar}
+        >
+          <Icone nome="fechar" />
+        </Botao>
+      </DialogoCabecalho>
+      {oferecerCampos && zona ? (
+        <CamposDaReserva
+          tarefa={tarefa}
+          fuso={zona}
+          hoje={diaCivilDe(cliente.relogio.agora(), zona)}
+          fechar={fechar}
+          ocupada={ocupada}
+          setOcupada={(valor) => {
+            emAndamento.current = valor;
+            setOcupada(valor);
+          }}
+          aoReservar={() => {
+            aoReservar();
+            void revalidar();
+          }}
+        />
+      ) : (
+        <>
+          <DialogoCorpo>
+            <HorariosJaReservados leitura={leitura} aoContinuar={() => reservarOutro(true)} />
+          </DialogoCorpo>
+          <DialogoRodape>
+            <Botao variante="horizonte" onClick={fechar}>
+              Cancelar
+            </Botao>
+          </DialogoRodape>
+        </>
+      )}
+    </Dialogo>
+  );
+}
+
+function ReservarNaTarefa({ tarefa }: { tarefa: TarefaDaReserva }) {
+  const { atual: abertura, abrir, encerrar } = useAbertura<HTMLButtonElement>();
+  const [salva, setSalva] = useState(false);
+  return (
+    <>
+      <Botao
+        variante="texto"
+        onClick={(evento) => {
+          setSalva(false);
+          abrir(evento.currentTarget);
+        }}
+      >
+        <Icone nome="calendario-marcado" />
+        Reservar tempo
+      </Botao>
+      {salva && <span role="status">Horário reservado.</span>}
+      {abertura && (
+        <JanelaDaReserva
+          key={abertura.numero}
+          tarefa={tarefa}
+          acionador={abertura.dados}
+          aoReservar={() => setSalva(true)}
+          aoFechar={() => encerrar(abertura)}
+        />
+      )}
+    </>
+  );
+}
+
+export const acaoDeReservarTempo = { id: "reservar-tempo", Acao: ReservarNaTarefa };
