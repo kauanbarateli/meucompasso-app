@@ -1,0 +1,4 @@
+provas/foco-tipos-trabalhos-1 (f104941c58c4b016dd0109f90e875e6fd3752cbc): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 30 s
