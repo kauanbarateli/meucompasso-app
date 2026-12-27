@@ -7,7 +7,7 @@ As duas portas por onde uma tela fala com quem a monta: dados e navegação. A m
 | `dados.ts` | `PortaDeDados` (a conta da tela, comandos e consultas), o envelope do comando (`criarOperacao`), o recibo e `FalhaDeDados` |
 | `http.ts` | o adaptador do navegador: `/api/v1` na mesma origem |
 | `interface.tsx` | `ProvedorDoCliente`, `useCliente`, `useConsulta` e `PortaDeNavegacao` |
-| `mac.ts` | o adaptador do app de Mac, pela ponte de [`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md): os dados e a entrada |
+| `mac.ts` | o adaptador do app de Mac, pela ponte de [`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md) |
 
 ## Invariantes
 

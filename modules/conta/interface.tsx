@@ -99,3 +99,5 @@ export function MeuPerfil({ children }: { children?: ReactNode }) {
     </Bloco>
   );
 }
+
+export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";

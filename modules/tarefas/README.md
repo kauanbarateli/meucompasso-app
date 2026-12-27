@@ -1,6 +1,6 @@
 # `@app/tarefas`
 
-Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A Lista, o Quadro e a folha de detalhe abrem pela rota Tarefas.
+Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A Lista, o Quadro e a folha de detalhe abrem pela rota Tarefas. Com uma cópia conferida, o Painel do Mac cria, conclui e reabre tarefas sem internet. O Painel e a Lista mostram o estado do envio por tarefa.
 
 | Porta | Promete |
 |---|---|
@@ -65,5 +65,7 @@ Testar: `pnpm vitest run modules/tarefas` no Postgres local. Para tela, compile 
 Na execução do Chromium no Mac, o controle nativo de data usou mês/dia/ano mesmo com o locale e `--lang=pt-BR`. O controle nativo de hora também manteve o espaço do período. O contrato grava dia civil e hora de 24 horas.
 
 Na amostra local do Chromium a 1440 px, com 2.000 tarefas sintéticas no Postgres, passaram 77 ms do clique até a leitura da resposta e 91 ms até a primeira página ficar visível. A primeira página tinha 100 linhas. “Mostrar mais” levou o total visível a 200.
+
+A cópia inclui a ordem escolhida no Quadro, sem expor as chaves internas de ordenação. **Ameaça:** omitir posições perde a organização; consultar sem titular expõe a de outra conta. **Motivo:** a exportação usa a leitura filtrada e a política por linha. **Limite:** a ordem e as tarefas são tipos com retratos separados e podem refletir instantes diferentes; a leitura da ordem materializa as tarefas do titular.
 
 A redistribuição de posições fora do diário de mudanças fica para MC06-03.

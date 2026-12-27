@@ -8,6 +8,9 @@ Reúne registros pessoais em um painel e oferece formas diferentes de consultar 
 A identidade da pessoa no produto, responsável por suas preferências e vínculos.
 _Evitar_: usuário, perfil
 
+**Cópia dos dados**:
+O pacote que a pessoa pede em Ajustes para ler e guardar seus registros e arquivos. Fica disponível por sete dias depois de pronto e pode ser dividido em partes numeradas.
+
 **Sessão**:
 O acesso aberto depois da entrada. No navegador, vence após 30 dias sem uso. Sair encerra a sessão do navegador. Trocar a senha encerra as outras sessões e os aparelhos.
 

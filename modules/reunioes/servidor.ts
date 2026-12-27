@@ -17,7 +17,13 @@ import {
   IdentidadeOcupada,
   type Sessao,
 } from "@app/servidor/identidade";
-import { agendar, type Contexto, definirServidor, type Transacao } from "@app/servidor/modulo";
+import {
+  agendar,
+  type Contexto,
+  definirServidor,
+  parteDaContaPorId,
+  type Transacao,
+} from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
   type AutorizacaoManual,
@@ -328,12 +334,46 @@ export function criarApiDoTimbro(
   };
 }
 
+const publicacoesNaCopia = parteDaContaPorId(
+  "publicacoes",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("meeting_publications")
+      .select([
+        "id",
+        "session_id",
+        "client_id",
+        "mode",
+        "notice_version",
+        "authorized_at",
+        "version",
+        "document_id",
+      ])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    leitura: {
+      titulo: "Publicações de reuniões",
+      arquivo: "publicacoes-de-reunioes",
+      campos: {
+        session_id: { rotulo: "Identificador da sessão" },
+        client_id: { rotulo: "Cliente autorizado" },
+        mode: { rotulo: "Modo de autorização", codigos: ["manual"], valores: { manual: "Manual" } },
+        notice_version: { rotulo: "Versão do aviso" },
+        authorized_at: { rotulo: "Autorizada em", formato: "instante" },
+        document_id: { rotulo: "Identificador da transcrição no Drive" },
+      },
+    },
+  },
+);
+
 export const reunioesNoServidor = definirServidor({
   id: "reunioes",
   inventario,
   comandos: {},
   consultas: {},
   dadosDaConta: {
+    partes: [publicacoesNaCopia],
     async exportar({ banco, titular }: Contexto) {
       const { rows } = await sql`
         SELECT id, session_id, client_id, mode, notice_version, authorized_at, version, document_id

@@ -21,13 +21,21 @@ it("cria a base de teste do zero, mesmo com contêiner no ar e base de migraçõ
   const antiga = `modelo_${randomBytes(6).toString("hex")}`;
   await criarBase(admin(), antiga);
   await consultar(admin(), antiga, "UPDATE migrations.applied SET checksum = 'antiga'");
+  const copia = `copia_${randomBytes(6).toString("hex")}`;
   const provide = vi.fn<(chave: "banco", banco: BancoLocal) => void>();
   try {
     const desfazer = await preparar({ provide } as unknown as TestProject);
     const nova = provide.mock.calls[0]?.[1] as BancoLocal;
 
     expect(nova.banco).not.toBe(antiga);
-    const migrador = await conectar(nova, "app_migrator", nova.banco);
+    // O modelo não aceita quem entre: quem se conectasse a ele faria falhar a cópia de outro teste.
+    await expect(conectar(nova)).rejects.toThrow(/not currently accepting connections/);
+    await consultar(
+      admin(),
+      "postgres",
+      `CREATE DATABASE ${copia} TEMPLATE ${nova.banco} OWNER app_migrator`,
+    );
+    const migrador = await conectar(nova, "app_migrator", copia);
     // Conferiria o resumo de cada uma: nenhuma antiga, nenhuma por aplicar.
     expect(await migrar(migrador)).toEqual([]);
     await migrador.end();
@@ -42,6 +50,7 @@ it("cria a base de teste do zero, mesmo com contêiner no ar e base de migraçõ
       ),
     ).toEqual([{ datname: antiga }]);
   } finally {
+    await consultar(admin(), "postgres", `DROP DATABASE IF EXISTS ${copia} WITH (FORCE)`);
     await consultar(admin(), "postgres", `DROP DATABASE IF EXISTS ${antiga} WITH (FORCE)`);
   }
 });

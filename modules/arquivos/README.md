@@ -7,6 +7,8 @@ Organiza arquivos privados no Drive da conta. A raiz e cada pasta aceitam até 5
 - `servidor.ts` usa o caminho comum de comandos e a trava do titular. A consulta do Drive soma o tamanho das versões guardadas, incluindo a lixeira. Uma chegada ainda em conferência não é arquivo pronto. A limpeza só confirma a chave exata depois do armazenamento confirmar a remoção.
 - `interface.tsx` exibe o Drive e recebe a porta de arquivos da casca. A área precisa de internet.
 
+A cópia da conta exporta a organização do Drive e o conteúdo das transcrições em partes paginadas. A guarda comum entrega as versões e os bytes dos arquivos.
+
 A exclusão em árvore marca um gesto. Ao restaurar uma subpasta, o Drive recupera os pais necessários e os descendentes excluídos no mesmo gesto. A lixeira tem prazo de 30 dias, e pode ser esvaziada por confirmação. Esvaziar apaga de vez e é só do aplicativo (`soNoAplicativo`, ADR 0029): cliente de fora só leva para a lixeira.
 Ao esvaziar a lixeira, os bytes saem da contagem do Drive de imediato e ficam no armazenamento até o prazo da fila e a confirmação da remoção.
 
