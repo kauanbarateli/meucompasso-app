@@ -58,3 +58,4 @@ A web usa a mesma rota de saída nos Ajustes e no aceite. O serviço já expõe 
 A exportação da conta inclui os próprios dias e séries de atividade ainda guardados. Na exclusão, os recibos precisam existir até a remoção da conta: o gatilho projeta os que faltam o gatilho apaga os recibos e a cascata apaga os dias da conta.
 
 Preferências e exclusão com prazo chegam em tickets próprios. Testar: `pnpm vitest run modules/conta apps/web`.
+A aparência é da conta e pode ser alterada nos Ajustes das duas cascas. A leitura ao voltar ao foco busca a escolha atual; sem rede permanece a última aparência aplicada, e a gravação pede conexão. A primeira pintura usa somente as escolhas guardadas no aparelho. Exclusão com prazo chega em ticket próprio. Testar: `pnpm vitest run modules/conta apps/web`.

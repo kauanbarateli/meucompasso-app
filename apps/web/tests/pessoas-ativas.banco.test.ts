@@ -15,6 +15,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { armazemEmMemoria } from "../../../packages/sync/memoria.ts";
 import { criarMotor } from "../../../packages/sync/motor.ts";
 import { CONTA, definirModulos, MODULOS } from "../servidor/montagem.ts";
+import { camposParaCriarEvento, definicaoAgendaSintetica } from "./fixtures/agenda.ts";
 
 let ambiente: Ambiente;
 beforeEach(async () => {
@@ -94,6 +95,7 @@ it("conta 96 de 160, atravessa aparelhos e exclui as contas marcadas como teste 
           titular: identificador(titular),
           canal,
           cliente: canal,
+          doAplicativo: canal === "mac",
           capacidades: "todas",
         }),
       },
@@ -499,4 +501,36 @@ it("a exclusão deixa contribuição anônima apenas no próprio dia e ela vence
       "SELECT 1 FROM activity_private.active_people_daily WHERE deleted_active > 0",
     ),
   ).toEqual([]);
+});
+
+it("ações gravadas de hábitos, livros, agenda e arquivos entram pela API na apuração", async () => {
+  const pedidos = [
+    {
+      nome: "criarHabito",
+      changes: {
+        name: { next: "Sintético" },
+        icon: { next: "target" },
+        weekly_target: { next: 3 },
+      },
+    },
+    {
+      nome: "criarLivro",
+      changes: {
+        title: { next: "Sintético" },
+        author: { next: null },
+        edition: { next: null },
+        page_count: { next: 200 },
+        initial_page: { next: null },
+      },
+    },
+    { nome: "criarEvento", changes: camposParaCriarEvento(definicaoAgendaSintetica) },
+    { nome: "criarPasta", changes: { name: { next: "Sintética" }, parent_id: { next: null } } },
+  ];
+  expect((await atualizar()).ativos).toBe(0);
+  for (const pedido of pedidos) {
+    const pessoa = await ambiente.pessoa();
+    const resultado = await pessoa.comando(pedido.nome, { changes: pedido.changes });
+    expect(resultado.corpo.receipt.result, pedido.nome).toBe("applied");
+  }
+  expect((await atualizar()).ativos).toBe(4);
 });
