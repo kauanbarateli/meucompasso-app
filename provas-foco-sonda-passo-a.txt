@@ -1,0 +1,5 @@
+provas/foco-sonda-passo-a (454a36ff0a6d3bf275ad50429cc4dd700ea15670): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 315 s, 38 passaram, 2 falharam, 0 pulados
+  2x [next-safari] painel.spec.ts › só no Next: conta, sessão e serviço › sem sessão: salvar pausa a tela, e o texto volta depois da entrada ⇒ linha 1257: Error: expect(received).toBe(expected) // Object.is equality Expected: "SONDA" Received: "preso em salvar pausa=true <200consultas/contagemDeCaptur@106 <200consultas/fusoDaConta@111 <200consultas/escolhasDeModulo@113 <401consultas/contasDoPainel@123 <401consultas/projetos@123 <401consult
