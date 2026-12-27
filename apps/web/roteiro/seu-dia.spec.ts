@@ -1,0 +1,93 @@
+import { expect, test } from "./casca.ts";
+
+test("mostra três prioridades, conclui, repõe e desfaz sem recarregar", async ({ page, app }) => {
+  await app.abrir();
+  await expect(page.getByRole("heading", { name: "Seu dia" })).toHaveCount(0);
+  for (const titulo of ["Prioridade A", "Prioridade B", "Prioridade C", "Prioridade D"]) {
+    await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+    const janela = page.getByRole("dialog", { name: "Nova tarefa" });
+    await janela.getByLabel("O que você precisa fazer?").fill(titulo);
+    await janela.getByLabel("Prazo").selectOption("hoje");
+    await janela.getByRole("button", { name: "Salvar tarefa" }).click();
+    await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  }
+  const bloco = page.locator("section", { has: page.getByRole("heading", { name: "Seu dia" }) });
+  await expect(bloco.getByRole("listitem")).toHaveCount(3);
+  await expect(bloco.getByText("Prioridade A")).toBeVisible();
+  await expect(bloco.getByRole("button", { name: "Ver tudo" })).toBeVisible();
+  await app.enviando(() => bloco.getByRole("checkbox", { name: "Concluir Prioridade A" }).click());
+  await expect(bloco.getByText("Prioridade D")).toBeVisible();
+  await app.enviando(() => bloco.getByRole("button", { name: "Desfazer" }).click());
+  await expect(bloco.getByText("Prioridade A")).toBeVisible();
+});
+
+test("a conclusão da última prioridade não desloca o alvo sob o ponteiro", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await app.tarefaDeOntem("Única sintética");
+  await page.reload();
+  const seuDia = page.locator("section", {
+    has: page.getByRole("heading", { name: "Seu dia" }),
+  });
+  await expect(seuDia.getByRole("checkbox", { name: "Concluir Única sintética" })).toBeVisible();
+  await expect(seuDia.getByText("Carregando prioridades…")).toHaveCount(0);
+  const hoje = page.locator("section", {
+    has: page.getByRole("heading", { name: "Tarefas de hoje" }),
+  });
+  const caixa = hoje.getByRole("checkbox", { name: "Única sintética" });
+  await caixa.scrollIntoViewIfNeeded();
+  const alvo = await caixa.locator("xpath=ancestor::label").boundingBox();
+  if (!alvo) throw new Error("Caixa sem área de clique.");
+  const x = alvo.x + alvo.width / 2;
+  const y = alvo.y + alvo.height / 2;
+  await page.mouse.move(x, y);
+  await app.enviando(() => page.mouse.click(x, y));
+  await expect(caixa).toBeChecked();
+  await app.enviando(() => page.mouse.click(x, y));
+  await expect(caixa).not.toBeChecked();
+});
+
+test("concluir em Seu dia mantém foco em um controle utilizável", async ({ page, app }) => {
+  await app.abrir();
+  await app.tarefaDeOntem("Prioridade sintética");
+  await page.reload();
+  const bloco = page.locator("section", { has: page.getByRole("heading", { name: "Seu dia" }) });
+  const caixa = bloco.getByRole("checkbox", { name: "Concluir Prioridade sintética" });
+  await caixa.focus();
+  await app.enviando(() => page.keyboard.press("Space"));
+  await expect(bloco.getByRole("button", { name: "Desfazer" })).toBeFocused();
+});
+
+test("a chegada de Seu dia não desloca Tarefas de hoje", async ({ page, app }) => {
+  await app.abrir();
+  await app.tarefaDeOntem("Prioridade atrasada sintética");
+  const soltar = await app.segurarSeuDia();
+  await page.reload();
+  const seuDia = page.locator("section", {
+    has: page.getByRole("heading", { name: "Seu dia" }),
+  });
+  const hoje = page.locator("section", {
+    has: page.getByRole("heading", { name: "Tarefas de hoje" }),
+  });
+  await expect(seuDia.getByText("Carregando prioridades…")).toBeVisible();
+  const modelo = page.locator(".seu-dia-modelo");
+  await expect(modelo).toHaveAttribute("aria-hidden", "true");
+  await expect(
+    modelo.locator(
+      "button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])",
+    ),
+  ).toHaveCount(0);
+  await expect(hoje.getByRole("checkbox", { name: "Prioridade atrasada sintética" })).toBeVisible();
+  const antes = await hoje.boundingBox();
+  if (!antes) throw new Error("Tarefas de hoje sem posição antes da resposta.");
+  await soltar();
+  await expect(
+    seuDia.getByRole("checkbox", { name: "Concluir Prioridade atrasada sintética" }),
+  ).toBeVisible();
+  await expect(seuDia.getByText("Carregando prioridades…")).toHaveCount(0);
+  const depois = await hoje.boundingBox();
+  if (!depois) throw new Error("Tarefas de hoje sem posição depois da resposta.");
+  expect(Math.abs(depois.y - antes.y)).toBeLessThanOrEqual(1);
+});
