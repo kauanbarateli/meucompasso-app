@@ -1,0 +1,4 @@
+provas/foco-tipos-toque-c1 (e9618f2f1aa3a0ff7b4a8b593d042659ea1577cf): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 31 s
