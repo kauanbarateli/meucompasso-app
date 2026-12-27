@@ -1,0 +1,4 @@
+provas/foco-ab-rotina-1 (8402bc6c95e883f24dd5a523f692c79205dce807): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 38 s, 20 passaram, 0 falharam, 0 pulados
