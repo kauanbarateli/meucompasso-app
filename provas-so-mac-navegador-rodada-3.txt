@@ -1,8 +1,7 @@
-provas/so-mac-navegador-rodada-3 (f127736bedb10531a3c28c2a3cbfc72c0b2aadbc): VERMELHO
-minutos: 27
+provas/so-mac-navegador-rodada-3 (510534d66b59ad3a80e2a26be4b8515b0d2cfafa): VERMELHO
+minutos: 26
 Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
-roteiro-mac-casca: success, 111 s, 43 passaram, 0 falharam, 0 pulados
-roteiro-mac-chromium: failure, 593 s, 183 passaram, 16 falharam, 162 pulados
+roteiro-mac-chromium: failure, 604 s, 183 passaram, 16 falharam, 162 pulados
   [mac-chromium] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: locator('.bloco-registrado').filter({ has: getByRole('heading', { name: 'Drive', exact: true }) }).getByRole('status').filter({ hasText: 'Ainda carregando.' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount" locato
   [mac-chromium] biblioteca-revisao.spec.ts › resposta perdida: relê antes de repetir e alerta ao fechar com o valor mudado ⇒ Test timeout of 30000ms exceeded.
   [mac-chromium] biblioteca-revisao.spec.ts › exclusão em conflito mostra a versão atual e relê o histórico ao cancelar ⇒ Test timeout of 30000ms exceeded.
@@ -19,7 +18,7 @@ roteiro-mac-chromium: failure, 593 s, 183 passaram, 16 falharam, 162 pulados
   [mac-chromium] biblioteca.spec.ts › confirma a volta de páginas na mesma janela e conta o dia só com página ⇒ Test timeout of 30000ms exceeded.
   [mac-chromium] tarefas-historico.spec.ts › a travessia a partir de /biblioteca preserva a folha com texto ⇒ Test timeout of 30000ms exceeded.
   [mac-chromium] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: locator('aside.menu').locator('a[href="/biblioteca"]') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" locator('aside.menu').locator('a[href="/biblioteca"]') with timeout 5000ms - waiting for locator(
-roteiro-mac-webkit: failure, 858 s, 183 passaram, 16 falharam, 162 pulados
+roteiro-mac-webkit: failure, 845 s, 183 passaram, 16 falharam, 162 pulados
   [mac-webkit] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: locator('.bloco-registrado').filter({ has: getByRole('heading', { name: 'Drive', exact: true }) }).getByRole('status').filter({ hasText: 'Ainda carregando.' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount" locato
   [mac-webkit] biblioteca-revisao.spec.ts › resposta perdida: relê antes de repetir e alerta ao fechar com o valor mudado ⇒ Test timeout of 30000ms exceeded.
   [mac-webkit] biblioteca-revisao.spec.ts › exclusão em conflito mostra a versão atual e relê o histórico ao cancelar ⇒ Test timeout of 30000ms exceeded.
@@ -38,3 +37,4 @@ roteiro-mac-webkit: failure, 858 s, 183 passaram, 16 falharam, 162 pulados
   [mac-webkit] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: locator('aside.menu').locator('a[href="/biblioteca"]') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" locator('aside.menu').locator('a[href="/biblioteca"]') with timeout 5000ms - waiting for locator(
 sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
 sem relatório: testes-mac (não rodou: em geral, faltou máquina da Apple; mande de novo)
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
