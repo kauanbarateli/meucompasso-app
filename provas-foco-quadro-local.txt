@@ -1,13 +1,12 @@
-provas/foco-quadro-local (f0883ac17c7d6029d2b2033e7fd60ee2924fe8f3): VERMELHO
-minutos: 3
+provas/foco-quadro-local (7e1035c978b67774a9114ede18f86ff44533a848): VERMELHO
+minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 151 s, 1370 passaram, 6 falharam, 191 pulados
+foco: failure, 77 s, 876 passaram, 5 falharam, 191 pulados
   1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
   1x as escolhas dos conflitos preservam o resultado medido ⇒ AssertionError: expected 1678 to be 1144 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/cor8-conflitos.test.ts:299:21 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
-  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aviso', …(24) ] to deeply equal [ 'aparencia', 'aviso', …(23) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:318:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@ty
-  1x toda tabela com dado de pessoa só o executor da fila atravessa contas, e só nestas tabelas e colunas ⇒ AssertionError: expected [ …(11) ] to deeply equal [ …(10) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:762:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
-  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: bill_series sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1067:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompass
-  1x posse com prazo a falha que o antigo registra tarde não sobrescreve o desfecho do novo ⇒ AssertionError: expected { …(17) } to match object { status: 'done', error_type: null } (15 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@
+  1x ao sair grava o que faltava, sem esperar o tempo ⇒ TestTimeoutError: Test timed out in 5000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  1x ao sair sem conexão, o texto continua guardado ⇒ TestTimeoutError: Test timed out in 5000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  1x mudar de caderno sai depois do texto, e o que se digita no meio espera a versão nova ⇒ AssertionError: expected [ 'salvarNota' ] to deeply equal [ 'salvarNota', 'organizarNota' ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/salvamento.test.ts:175:58 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node
   diferença: - []
   diferença: + [
   diferença: +   "tarefas: falta código de recibo limite_redistribuicao em frasesDoRecibo",
@@ -15,7 +14,4 @@ foco: failure, 151 s, 1370 passaram, 6 falharam, 191 pulados
   diferença: + ]
   diferença: - 1144
   diferença: + 1678
-  diferença: +   "repeticao",
-  diferença: +   "notices SELECT {app_worker}",
-  diferença: -   "status": "done",
-  diferença: +   "status": "running",
+  diferença: -   "organizarNota",
