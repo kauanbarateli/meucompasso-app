@@ -26,6 +26,7 @@ export async function geracaoDoConteudo(
     .where("c.status", "=", "active")
     .where("p.permission", "=", permissao)
     .where("p.disabled_at", "is", null)
+    .where("p.granted", "=", true)
     .executeTakeFirst();
   return (linha?.generation as number | undefined) ?? null;
 }

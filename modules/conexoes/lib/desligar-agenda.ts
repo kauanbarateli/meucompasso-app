@@ -3,9 +3,11 @@ import { desligarAgenda } from "../contrato.ts";
 import {
   apagarCalendariosDoGoogle,
   CONSULTAR_CALENDARIOS,
+  CONSULTAR_EVENTOS,
   GOOGLE,
   LISTAR_CALENDARIOS,
 } from "./calendarios-google.ts";
+import { SINCRONIZAR_EVENTOS } from "./eventos-google.ts";
 import { travarTrabalhos } from "./fila.ts";
 import { gravarConexao, lerConexao, travarContas } from "./linhas.ts";
 
@@ -27,12 +29,13 @@ export const comandoDesligarAgenda: Comando = {
         .select("disabled_at")
         .where("owner_id", "=", contexto.titular)
         .where("connection_id", "=", id)
-        .where("permission", "=", CONSULTAR_CALENDARIOS)
-        .executeTakeFirst();
-      if (!permissao) return null;
+        .where("permission", "in", [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS])
+        .where("granted", "=", true)
+        .execute();
+      if (!permissao.length) return null;
       return {
         versao: conexao.versao,
-        campos: { agenda_enabled: permissao.disabled_at === null },
+        campos: { agenda_enabled: permissao.some((linha) => linha.disabled_at === null) },
         alteradoEm: conexao.alteradaEm,
         canal: conexao.canal,
       };
@@ -45,7 +48,7 @@ export const comandoDesligarAgenda: Comando = {
         .set({ disabled_at: contexto.agora })
         .where("owner_id", "=", contexto.titular)
         .where("connection_id", "=", id)
-        .where("permission", "=", CONSULTAR_CALENDARIOS)
+        .where("permission", "in", [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS])
         .execute();
       await contexto.banco
         .updateTable("jobs")
@@ -59,6 +62,28 @@ export const comandoDesligarAgenda: Comando = {
         .where("connection_id", "=", id)
         .where("kind", "=", "conexoes")
         .where("entity_type", "=", LISTAR_CALENDARIOS)
+        .where("status", "in", ["pending", "running"])
+        .execute();
+      await contexto.banco
+        .updateTable("jobs")
+        .set((e) => ({
+          status: "canceled",
+          finished_at: contexto.agora,
+          lease_until: null,
+          version: e("version", "+", 1),
+        }))
+        .where("owner_id", "=", contexto.titular)
+        .where("kind", "=", "conexoes")
+        .where("entity_type", "=", SINCRONIZAR_EVENTOS)
+        .where(
+          "connection_id",
+          "in",
+          contexto.banco
+            .selectFrom("google_calendars")
+            .select("id")
+            .where("owner_id", "=", contexto.titular)
+            .where("connection_id", "=", id),
+        )
         .where("status", "in", ["pending", "running"])
         .execute();
       await apagarCalendariosDoGoogle(contexto, id);

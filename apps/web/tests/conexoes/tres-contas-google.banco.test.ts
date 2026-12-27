@@ -115,4 +115,26 @@ it("desliga apenas a Agenda, apaga sua cópia e não revoga a conta Google", asy
     ),
   ).toHaveLength(1);
   expect(google.chamadas.revogar).toBe(0);
+  const parcial = await bancada.abrir(pessoa, "google", conexao);
+  await bancada.concluir(
+    pessoa,
+    "google",
+    google.decidir(parcial, { conta: conta("primeira"), escopos: ["openid", "email"] }),
+  );
+  const completa = await bancada.abrir(pessoa, "google", conexao);
+  await bancada.concluir(pessoa, "google", google.decidir(completa, { conta: conta("primeira") }));
+  const permissoes = await bancada.ambiente.comoAdmin(
+    "SELECT permission, granted, disabled_at IS NOT NULL AS disabled FROM connection_permissions WHERE owner_id=$1 AND connection_id=$2 AND permission LIKE 'consultar_%' ORDER BY permission",
+    [pessoa.titular, conexao],
+  );
+  expect(permissoes).toEqual([
+    { permission: "consultar_calendarios", granted: true, disabled: true },
+    { permission: "consultar_eventos", granted: true, disabled: true },
+  ]);
+  await bancada.executor.executar();
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_calendars WHERE owner_id=$1", [
+      pessoa.titular,
+    ]),
+  ).toEqual([]);
 });

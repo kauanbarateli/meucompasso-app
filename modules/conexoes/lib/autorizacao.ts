@@ -11,6 +11,7 @@ import { passar, permissoesConcedidas } from "../dominio.ts";
 import {
   apagarNomesDeCalendariosDoGoogle,
   CONSULTAR_CALENDARIOS,
+  CONSULTAR_EVENTOS,
   GOOGLE,
   substituirListaDoGoogle,
   vagasGoogle,
@@ -333,7 +334,10 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
       let id = existente?.id as Id | undefined;
       let anterior: Credencial | null = null;
       let antes: string[] = [];
-      if (id && servico === GOOGLE && !pedido.alvo) return revogar("ja_conectado", id);
+      if (id && servico === GOOGLE && !pedido.alvo) {
+        const anterior = await lerConexao(contexto, id);
+        if (anterior && anterior.situacao !== "desconectada") return revogar("ja_conectado", id);
+      }
       if (id) {
         await travarTrabalhos(contexto, id);
         const conexao = await lerConexao(contexto, id, "escrita");
@@ -384,16 +388,28 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         .where("owner_id", "=", titular)
         .where("connection_id", "=", id)
         .execute();
-      if (concedidas.length) {
+      const permissoesAGravar = [
+        ...new Set([...concedidas, ...desligadas.map((linha) => linha.permission as string)]),
+      ];
+      if (permissoesAGravar.length) {
         await banco
           .insertInto("connection_permissions")
           .values(
-            concedidas.map((permission) => ({
+            permissoesAGravar.map((permission) => ({
               owner_id: titular,
               connection_id: id,
               permission,
+              granted: concedidas.includes(permission),
               disabled_at:
-                desligadas.find((linha) => linha.permission === permission)?.disabled_at ?? null,
+                desligadas.find((linha) => linha.permission === permission)?.disabled_at ??
+                (servico === GOOGLE &&
+                [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS].includes(permission)
+                  ? (desligadas.find((linha) =>
+                      [CONSULTAR_CALENDARIOS, CONSULTAR_EVENTOS].includes(
+                        linha.permission as string,
+                      ),
+                    )?.disabled_at ?? null)
+                  : null),
             })),
           )
           .execute();
@@ -401,6 +417,24 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
       const perdidas = antes.filter((permissao) => !concedidas.includes(permissao));
       if (servico === GOOGLE && perdidas.includes(CONSULTAR_CALENDARIOS))
         await apagarNomesDeCalendariosDoGoogle(contexto, id);
+      if (servico === GOOGLE && perdidas.includes(CONSULTAR_EVENTOS)) {
+        const calendarios = banco
+          .selectFrom("google_calendars")
+          .select("id")
+          .where("owner_id", "=", titular)
+          .where("connection_id", "=", id);
+        await banco
+          .deleteFrom("google_events")
+          .where("owner_id", "=", titular)
+          .where("calendar_id", "in", calendarios)
+          .execute();
+        await banco
+          .updateTable("google_calendars")
+          .set({ sync_cursor: null, synced_at: null, sync_failures: 0 })
+          .where("owner_id", "=", titular)
+          .where("connection_id", "=", id)
+          .execute();
+      }
       if (
         servico === GOOGLE &&
         antes.includes(CONSULTAR_CALENDARIOS) !== concedidas.includes(CONSULTAR_CALENDARIOS)

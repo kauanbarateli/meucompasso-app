@@ -134,8 +134,17 @@ function JanelaDeConexao({
     item.permissoes.some(
       ({ id, concedida, desligada }) => id === "consultar_calendarios" && concedida && !desligada,
     );
+  const podeDesligarAgenda =
+    google &&
+    item.permissoes.some(
+      ({ id, concedida, desligada }) =>
+        (id === "consultar_calendarios" || id === "consultar_eventos") && concedida && !desligada,
+    );
   const mostraAgenda =
-    temAgenda && (item.situacao === "conectado" || item.situacao === "atualizacao_atrasada");
+    temAgenda &&
+    (item.situacao === "conectado" ||
+      item.situacao === "conectado_em_parte" ||
+      item.situacao === "atualizacao_atrasada");
   const podeReconectar = Boolean(
     item && autorizar && servicos.some((servico) => servico.servico === item.servico),
   );
@@ -299,9 +308,15 @@ function JanelaDeConexao({
                 ))}
               </Lista>
               {google && item.situacao === "conectado_em_parte" && (
-                <p>Falta permitir a consulta da agenda.</p>
+                <p>
+                  {item.permissoes.some(
+                    ({ id, concedida }) => id === "consultar_calendarios" && !concedida,
+                  )
+                    ? "Falta permitir a consulta da agenda."
+                    : "Falta permitir a consulta dos eventos."}
+                </p>
               )}
-              {temAgenda && (
+              {podeDesligarAgenda && (
                 <div>
                   <p>
                     Ao desligar a Agenda, a cópia daqui é apagada. O Google ainda lista a permissão;
@@ -394,7 +409,12 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
   const desconectando = dados?.conexoes.some(({ situacao }) => situacao === "desconectando");
   const buscandoCalendarios = dados?.conexoes.some(
     (conexao) =>
-      conexao.servico === "google" && conexao.situacao === "conectado" && !conexao.atualizadaEm,
+      conexao.servico === "google" &&
+      (conexao.situacao === "conectado" || conexao.situacao === "conectado_em_parte") &&
+      conexao.permissoes.some(
+        ({ id, concedida, desligada }) => id === "consultar_calendarios" && concedida && !desligada,
+      ) &&
+      !conexao.atualizadaEm,
   );
   const [janela, abrir] = useState<Abertura | null>(null);
   const proximoNumero = useRef(0);
