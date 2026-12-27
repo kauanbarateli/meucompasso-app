@@ -1,0 +1,5 @@
+provas/foco-agenda-foco-antes (68025d4311bae3450b9d78ce19968217e8fc7cf9): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 80 s, 0 passaram, 1 falharam, 0 pulados
+  1x [next] agenda.spec.ts › preserva o movimento iniciado antes do evento de fechamento ⇒ Error: expect(locator).toBeFocused() failed Locator: getByRole('button', { name: /^Evento com foco imediato/ }) Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" getByRole('button', { name: /^Evento com foco imediato/ }) with timeout 5000ms - waiting for getByRole
