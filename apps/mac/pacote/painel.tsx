@@ -1,0 +1,155 @@
+/** O registro das telas do app de Mac: módulo novo entra com uma linha. */
+import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import { AjustesDeIa } from "@app/assistente/interface";
+import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import { useCliente } from "@app/cliente/interface";
+import {
+  AtalhosDoPerfil,
+  MeuPerfil,
+  SecaoDeSuporte,
+  SugestaoDeFuso,
+  usePessoaDoPerfil,
+} from "@app/conta/interface";
+import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
+import {
+  type BlocoDoPainel,
+  CabecalhoDoPainel,
+  Painel,
+  type ReferenciaDaLeitura,
+  type SecaoDeAjustes,
+  type TelaRegistrada,
+} from "@app/painel/interface";
+import {
+  type AcaoRegistradaDaTarefa,
+  blocoDeTarefasDeHoje,
+  ContadorDeTarefas,
+  ListaDeTarefas,
+} from "@app/tarefas/interface";
+import { Bloco, Botao } from "@app/ui";
+import { createContext, createElement, useContext } from "react";
+import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
+import { PrazosNaPrevia } from "./previa-do-fuso.tsx";
+
+const ReferenciaDoPainel = createContext<ReferenciaDaLeitura | null>(null);
+export const ProvedorDaReferenciaDoPainel = ReferenciaDoPainel.Provider;
+
+const acompanhamento = blocoDeTarefasDeHoje.acompanhamento;
+export const BLOCOS: readonly BlocoDoPainel[] = [
+  {
+    ...blocoDeTarefasDeHoje,
+    acompanhamento: {
+      ...acompanhamento,
+      useLeitura() {
+        const referencia = useContext(ReferenciaDoPainel);
+        return { ...acompanhamento.useLeitura(), referencia };
+      },
+    },
+  },
+  blocoDeHabitos,
+  blocoDoDriveNoMac,
+  blocoDeLeituraAtual,
+  blocoDaAgenda,
+];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
+
+const TelaPainel = () => {
+  const { pessoa, erro } = usePessoaDoPerfil();
+  const { relogio } = useCliente();
+  return createElement(
+    "div",
+    null,
+    createElement(CabecalhoDoPainel, {
+      pessoa,
+      agora: relogio.agora(),
+      erro,
+    }),
+    createElement(SugestaoDeFuso, { Previa: PrazosNaPrevia }),
+    createElement(Painel, { blocos: BLOCOS }),
+    createElement(AtalhosDoPerfil),
+  );
+};
+
+const TelaTarefas = () => createElement(ListaDeTarefas);
+
+const PerfilNoMac = () => createElement(MeuPerfil, { Previa: PrazosNaPrevia });
+
+const ConexoesNoMac = () => (
+  <Bloco titulo="Contas e conexões" icone="plug">
+    <p id="conexoes-no-navegador">Para conectar um serviço, abra Ajustes no navegador.</p>
+    <Botao variante="contorno" disabled aria-describedby="conexoes-no-navegador">
+      Conectar serviço pelo navegador
+    </Botao>
+  </Bloco>
+);
+
+export const SECOES: readonly SecaoDeAjustes[] = [
+  {
+    id: "perfil",
+    modulo: "conta",
+    titulo: "Meu perfil",
+    icone: "perfil",
+    endereco: "/ajustes/perfil",
+    lugar: { coluna: "estreita", ordem: 1 },
+    precisaDeInternet: false,
+    Secao: PerfilNoMac,
+  },
+  {
+    id: "conexoes",
+    modulo: "conexoes",
+    titulo: "Contas e conexões",
+    icone: "plug",
+    endereco: "/ajustes/conexoes",
+    lugar: { coluna: "larga", ordem: 1 },
+    precisaDeInternet: false,
+    Secao: ConexoesNoMac,
+  },
+  {
+    id: "inteligencia-artificial",
+    modulo: "assistente",
+    titulo: "Inteligência artificial",
+    icone: "permissao",
+    endereco: "/ajustes/inteligencia-artificial",
+    lugar: { coluna: "larga", ordem: 6 },
+    precisaDeInternet: true,
+    Secao: AjustesDeIa,
+  },
+  {
+    id: "suporte",
+    modulo: "conta",
+    titulo: "Ajuda e suporte",
+    icone: "informacao",
+    endereco: "/ajustes/suporte",
+    lugar: { coluna: "estreita", ordem: 7 },
+    precisaDeInternet: false,
+    // O app leva as telas no pacote: sem as páginas do serviço, a seção só prepara o texto.
+    Secao: SecaoDeSuporte,
+  },
+];
+
+export const TELAS: readonly TelaRegistrada[] = [
+  { id: "painel", titulo: "Painel", endereco: "/", icone: "painel", Tela: TelaPainel },
+  {
+    id: "tarefas",
+    titulo: "Tarefas",
+    endereco: "/tarefas",
+    icone: "tarefas",
+    Tela: TelaTarefas,
+    Contador: ContadorDeTarefas,
+  },
+  telaDaAgenda,
+  {
+    id: "habitos",
+    titulo: "Hábitos",
+    endereco: "/habitos",
+    icone: "alvo",
+    Tela: TelaHabitos,
+  },
+  {
+    id: "biblioteca",
+    titulo: "Biblioteca",
+    endereco: "/biblioteca",
+    icone: "biblioteca",
+    Tela: Biblioteca,
+  },
+  { id: "drive", titulo: "Drive", endereco: "/drive", icone: "drive", Tela: DriveMac },
+];
