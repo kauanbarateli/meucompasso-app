@@ -1,0 +1,16 @@
+provas/foco-timbro-ordem (bb9d13b09fe92d765b2b1aad6f60480542393458): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 38 s, 74 passaram, 4 falharam, 0 pulados
+  1x o que sobra na fila depois de esvaziar a lixeira é só da busca, e não guarda nada ⇒ AssertionError: expected [ { kind: 'busca', …(1) }, …(1) ] to deeply equal [ { kind: 'busca', …(1) } ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro-retirada.banco.test.ts:182:5 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:
+  1x a retirada não volta ao índice com busca antes de reunioes ⇒ AssertionError: expected [ { kind: 'busca', …(1) }, …(4) ] to deeply equal [ { kind: 'busca', …(1) }, …(3) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro-retirada.banco.test.ts:221:77 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at asyn
+  1x a retirada não volta ao índice com reunioes antes de busca ⇒ AssertionError: expected [ { kind: 'busca', …(1) }, …(4) ] to deeply equal [ { kind: 'busca', …(1) }, …(3) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro-retirada.banco.test.ts:221:77 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at asyn
+  1x a cópia eliminada da lixeira do Drive não retorna num reenvio antigo ⇒ AssertionError: expected [ { kind: 'busca', …(2) }, …(3) ] to have a length of 2 but got 4 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist
+  diferença: +   {
+  diferença: +     "entity_type": "itemDoDrive",
+  diferença: +     "kind": "reunioes",
+  diferença: +   },
+  diferença: +     "entity_type": "transcricao",
+  diferença: - 2
+  diferença: + 4
+  medida 1x {"bytes":736436,"duracao_ms":58,"reuniao_ms":14400000}
