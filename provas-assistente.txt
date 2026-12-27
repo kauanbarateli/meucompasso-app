@@ -1,17 +1,14 @@
-provas/assistente (938174ca3d5cff83b2aaaf08a686fab8988541bc): VERMELHO
-minutos: 36
+provas/assistente (324d708c5ac4a14866c24b1dd46999ef9c5b101a): VERMELHO
+minutos: 39
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: success, 23 s
-roteiro-1de4: success, 374 s (preparo 59 s), 196 passaram, 0 falharam, 60 pulados
-roteiro-2de4: failure, 466 s (preparo 65 s), 258 passaram, 1 falharam, 176 pulados
-  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=8283 [pid=8283][err] Cannot parse arguments: Unknown option --lang=
-roteiro-3de4: failure, 300 s (preparo 53 s), 107 passaram, 3 falharam, 106 pulados
-  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark ⇒ Error: Bom dia, Pessoa. deve ser igual a 04f2ddc em 1280 expect(received).toBe(expected) // Object.is equality Expected: true Received: false
-  [next] conta-e-painel.spec.ts › captura o caminho completo em dark ⇒ Test timeout of 30000ms exceeded.
-  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas ⇒ Test timeout of 30000ms exceeded.
-roteiro-4de4: failure, 381 s (preparo 63 s), 210 passaram, 1 falharam, 65 pulados
-  [next] sessao.spec.ts › abrir o Painel dois dias depois renova o cookie ⇒ Error: expect(received).toBeGreaterThan(expected) Expected: > 1800837123.059 Received: 1800750722.995
-testes-1de2: success, 253 s (preparo 20 s), 1256 passaram, 0 falharam, 98 pulados
-testes-2de2: failure, 110 s (preparo 23 s), 1222 passaram, 1 falharam, 79 pulados
-  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro ⇒ AssertionError: expected function to throw an error, but it didn't at /home/runner/work/meucompasso-app/meucompasso-app/packages/base/tests/tempo.test.ts:142:51 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
-tipos: success, 22 s
+compilacao: success, 21 s
+roteiro-1de4: success, 330 s (preparo 49 s), 196 passaram, 0 falharam, 60 pulados
+roteiro-2de4: success, 476 s (preparo 59 s), 214 passaram, 0 falharam, 190 pulados
+roteiro-3de4: failure, 550 s (preparo 72 s), 215 passaram, 1 falharam, 137 pulados
+  [next-safari] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Descrição sintética" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descr
+roteiro-4de4: success, 374 s (preparo 53 s), 234 passaram, 0 falharam, 82 pulados
+testes-1de2: failure, 219 s (preparo 20 s), 1209 passaram, 1 falharam, 99 pulados
+  packages/servidor/tests/operacao-privada.banco.test.ts › operações reservadas ao aplicativo grava com recibo, repete sem duplicar e isola as contas liberadas ⇒ AssertionError: expected { …(2) } to match object { data: { anotacoes: [] } } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_/node_m
+testes-2de2: failure, 115 s (preparo 17 s), 1284 passaram, 1 falharam, 78 pulados
+  apps/mac/tests/contrato-dos-modulos.test.ts › toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(11) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+tipos: success, 20 s
