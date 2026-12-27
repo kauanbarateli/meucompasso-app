@@ -1,0 +1,376 @@
+/**
+ * Cadernos e notas sem o serviço: a leitura sobre a cópia do titular, o que ainda vai sair por
+ * cima do que o serviço respondeu e o que ficou preso na fila.
+ */
+import type { Visao } from "@app/sync/motor";
+import type { Catalogo } from "@app/sync/protocolo";
+import {
+  filtroDeNotas,
+  LIMITES,
+  type NotaLida,
+  type NotaNaLista,
+  type ResumoDosCadernos,
+} from "./contrato.ts";
+import { type Documento, lerDocumento, primeiraLinha, textoDoDocumento } from "./dominio.ts";
+
+export const catalogoLocalDeNotas: Catalogo = {
+  criarNota: { type: "nota", acao: "criar", campos: ["title", "content", "notebook_id"] },
+  salvarNota: { type: "nota", acao: "editar" },
+  organizarNota: { type: "nota", acao: "editar" },
+  excluirNota: { type: "nota", acao: "excluir" },
+  restaurarNota: { type: "nota", acao: "editar" },
+  desfazerCriacaoDeNota: { type: "nota", acao: "excluir" },
+  criarCaderno: { type: "caderno", acao: "criar", campos: ["name"] },
+  renomearCaderno: { type: "caderno", acao: "editar" },
+  // Leva o destino das notas, e por isso viaja como edição.
+  excluirCaderno: { type: "caderno", acao: "editar" },
+};
+
+export const ehDeNota = (comando: string) => Object.hasOwn(catalogoLocalDeNotas, comando);
+
+/** O serviço já respondeu que não: sozinha, a operação não sai mais. */
+const RECUSADAS = new Set(["conflito", "corrigir", "atencao", "defeito"]);
+
+export interface NotaNoAparelho {
+  id: string;
+  version: number;
+  title: string;
+  /** Nulo quando o documento não cabe na cópia: abre com internet. */
+  content: string | null;
+  first_line: string;
+  notebook_id: string | null;
+  archived: boolean;
+  created_at: string;
+  changed_at: string;
+}
+
+export interface CadernoNoAparelho {
+  id: string;
+  version: number;
+  name: string;
+  created_at: string;
+}
+
+export interface LinhasDeNotas {
+  cadernos: CadernoNoAparelho[];
+  notas: NotaNoAparelho[];
+}
+
+type Pendente = Visao["pendencias"][number];
+
+/** O que ainda vai sair de cada registro. O que vem depois de uma recusa está parado. */
+function porSair({ pendencias }: Visao) {
+  const doModulo = pendencias.filter(({ command }) => ehDeNota(command));
+  return new Map(
+    [...Map.groupBy(doModulo, ({ entityId }) => entityId)].flatMap(([id, todas]) => {
+      const parada = todas.findIndex(({ estado }) => RECUSADAS.has(estado));
+      const vao = todas
+        .slice(0, parada < 0 ? todas.length : parada)
+        .filter(({ estado }) => estado === "pendente" || estado === "conferir");
+      return vao.length ? [[id, vao] as const] : [];
+    }),
+  );
+}
+
+export const haNotaPorSair = (visao: Visao) => porSair(visao).size > 0;
+
+const linhaDe = (conteudo: string, anterior: string) => {
+  const lido = lerDocumento(conteudo);
+  return "documento" in lido ? primeiraLinha(lido.documento) : anterior;
+};
+
+const texto = (valor: unknown, padrao = "") => (typeof valor === "string" ? valor : padrao);
+
+/** A nota com as operações por cima, na ordem. Repetir o que já entrou não muda o resultado. */
+function aplicar(
+  id: string,
+  base: NotaNoAparelho | null,
+  operacoes: readonly Pendente[],
+): NotaNoAparelho | null {
+  let item = base;
+  for (const { command, changes, criadaEm, recibo } of operacoes) {
+    if (command === "excluirNota" || command === "desfazerCriacaoDeNota") return null;
+    if (command === "criarNota") {
+      item ??= {
+        id,
+        version: 0,
+        title: "",
+        content: null,
+        first_line: "",
+        notebook_id: null,
+        archived: false,
+        created_at: criadaEm,
+        changed_at: criadaEm,
+      };
+    }
+    if (!item) continue;
+    const { title, content, notebook_id, archived } = changes;
+    item = {
+      ...item,
+      version: recibo?.version ?? item.version + 1,
+      changed_at: criadaEm,
+      ...(typeof title?.next === "string" && { title: title.next }),
+      ...(typeof content?.next === "string" && {
+        content: content.next,
+        first_line: linhaDe(content.next, item.first_line),
+      }),
+      ...(notebook_id && { notebook_id: (notebook_id.next as string | null) ?? null }),
+      ...(typeof archived?.next === "boolean" && { archived: archived.next }),
+    };
+  }
+  return item;
+}
+
+/** Para onde foram as notas dos cadernos excluídos aqui e ainda não enviados. */
+function excluidosAqui(pendencias: readonly Pendente[]) {
+  return new Map(
+    pendencias
+      .filter(({ command, estado }) => command === "excluirCaderno" && estado !== "recebido")
+      .map(({ entityId, changes }) => [entityId, texto(changes.notes_to?.next, "quick")]),
+  );
+}
+
+function mudarDeCaderno(
+  nota: NotaNoAparelho,
+  excluidos: Map<string, string>,
+): NotaNoAparelho | null {
+  const destino = nota.notebook_id ? excluidos.get(nota.notebook_id) : undefined;
+  if (destino === undefined) return nota;
+  if (destino === "trash") return null;
+  return { ...nota, notebook_id: destino === "quick" ? null : destino };
+}
+
+/** Os cadernos e as notas que este Mac conhece: a cópia com a fila por cima. */
+export function notasDoMotor(visao: Visao): LinhasDeNotas {
+  const filas = porSair(visao);
+  const excluidos = excluidosAqui(visao.pendencias);
+  const registros = new Map(
+    visao.registros
+      .filter(({ type }) => type === "nota")
+      .map((registro) => [registro.entity_id, registro]),
+  );
+  const notas = [...new Set([...registros.keys(), ...filas.keys()])].flatMap((id) => {
+    const registro = registros.get(id);
+    const dela = filas.get(id) ?? [];
+    let base: NotaNoAparelho | null = null;
+    if (registro) {
+      const { fields, version } = registro;
+      const content = typeof fields.content === "string" ? fields.content : null;
+      const nascimento = dela[0]?.criadaEm ?? new Date(0).toISOString();
+      base = {
+        id,
+        version,
+        title: texto(fields.title),
+        content,
+        first_line:
+          content === null ? texto(fields.first_line) : linhaDe(content, texto(fields.first_line)),
+        notebook_id: typeof fields.notebook_id === "string" ? fields.notebook_id : null,
+        archived: fields.archived === true,
+        created_at: texto(fields.created_at, nascimento),
+        changed_at: texto(fields.changed_at, nascimento),
+      };
+    } else if (!dela.some(({ command }) => command === "criarNota")) {
+      // Sem a nota na cópia, uma edição só se lê quando leva o documento inteiro.
+      const escrita = dela.findLast(({ changes }) => typeof changes.content?.next === "string");
+      if (escrita) {
+        base = {
+          id,
+          version: 0,
+          title: "",
+          content: null,
+          first_line: "",
+          notebook_id: null,
+          archived: false,
+          created_at: escrita.criadaEm,
+          changed_at: escrita.criadaEm,
+        };
+      }
+    }
+    const nota = aplicar(id, base, dela);
+    const noLugar = nota && mudarDeCaderno(nota, excluidos);
+    return noLugar ? [{ ...noLugar, version: Math.max(1, noLugar.version) }] : [];
+  });
+  const cadernos = visao.registros
+    .filter(({ type, fields }) => type === "caderno" && fields.deleted !== true)
+    .map(({ entity_id, version, fields }) => ({
+      id: entity_id,
+      version: Math.max(1, version + (filas.get(entity_id)?.length ?? 0)),
+      name: texto(fields.name),
+      created_at: texto(fields.created_at, filas.get(entity_id)?.[0]?.criadaEm ?? ""),
+    }))
+    // Os novos, ainda sem data do serviço, ficam no fim, como lá.
+    .sort((um, outro) => um.created_at.localeCompare(outro.created_at));
+  return { cadernos, notas };
+}
+
+function naLista(
+  { content: _, created_at: __, ...nota }: NotaNoAparelho,
+  cadernos: readonly CadernoNoAparelho[],
+): NotaNaLista {
+  const caderno = cadernos.find(({ id }) => id === nota.notebook_id);
+  return { ...nota, notebook_id: caderno?.id ?? null, notebook_name: caderno?.name ?? null };
+}
+
+const maisNovaAntes = (uma: NotaNaLista, outra: NotaNaLista) =>
+  outra.changed_at.localeCompare(uma.changed_at) || outra.id.localeCompare(uma.id);
+
+export function cadernos(linhas: LinhasDeNotas): ResumoDosCadernos {
+  const ativas = linhas.notas.filter(({ archived }) => !archived);
+  const contagem = new Map<string | null, number>();
+  for (const nota of ativas) {
+    const { notebook_id } = naLista(nota, linhas.cadernos);
+    contagem.set(notebook_id, (contagem.get(notebook_id) ?? 0) + 1);
+  }
+  return {
+    items: linhas.cadernos.map(({ id, version, name }) => ({
+      id,
+      version,
+      name,
+      total: contagem.get(id) ?? 0,
+    })),
+    quick_total: contagem.get(null) ?? 0,
+    total: ativas.length,
+  };
+}
+
+export function notas(linhas: LinhasDeNotas, filtro: Record<string, string> = {}) {
+  const { notebook, archived } = filtroDeNotas.parse(filtro);
+  const items = linhas.notas
+    .map((nota) => naLista(nota, linhas.cadernos))
+    .filter(
+      (nota) =>
+        nota.archived === (archived === "true") &&
+        (!notebook || (nota.notebook_id ?? "quick") === notebook),
+    )
+    .sort(maisNovaAntes);
+  return { items: items.slice(0, LIMITES.lista), mais: items.length > LIMITES.lista };
+}
+
+export function nota(linhas: LinhasDeNotas, { id }: { id: string }): NotaLida | null {
+  const achada = linhas.notas.find((item) => item.id === id);
+  if (!achada) return null;
+  const { first_line: _, ...campos } = naLista(achada, linhas.cadernos);
+  return { ...campos, content: achada.content, created_at: achada.created_at };
+}
+
+/**
+ * A resposta do serviço com o que ainda está por sair, sem repetir o que já chegou. Uma nota de
+ * outra página, que a fila só edita, não entra na lista.
+ */
+export function comAsPorSair(
+  nome: "cadernos" | "notas" | "nota",
+  resposta: unknown,
+  visao: Visao,
+  parametros: Record<string, string> = {},
+): unknown {
+  const filas = porSair(visao);
+  if (!filas.size) return resposta;
+  const daqui = notasDoMotor(visao);
+
+  if (nome === "cadernos") {
+    const lidos = resposta as ResumoDosCadernos;
+    const nomes = new Map(daqui.cadernos.map((caderno) => [caderno.id, caderno]));
+    const excluidos = excluidosAqui(visao.pendencias);
+    const conhecidos = new Set(lidos.items.map(({ id }) => id));
+    return {
+      ...lidos,
+      items: [
+        ...lidos.items
+          .filter(({ id }) => !excluidos.has(id))
+          .map((item) =>
+            filas.has(item.id) ? { ...item, name: nomes.get(item.id)?.name ?? item.name } : item,
+          ),
+        ...daqui.cadernos
+          .filter(({ id }) => filas.has(id) && !conhecidos.has(id))
+          .map(({ id, version, name }) => ({ id, version, name, total: 0 })),
+      ],
+    };
+  }
+
+  if (nome === "nota") {
+    const id = parametros.id ?? "";
+    const dela = filas.get(id);
+    if (!dela) return resposta;
+    if (!resposta) return nota(daqui, { id });
+    const { notebook_name, ...lida } = resposta as NotaLida;
+    const depois = aplicar(id, { ...lida, first_line: "" }, dela);
+    if (!depois) return null;
+    const { first_line: _, ...campos } = depois;
+    const caderno = daqui.cadernos.find((item) => item.id === campos.notebook_id);
+    return {
+      ...campos,
+      notebook_name:
+        campos.notebook_id === lida.notebook_id ? notebook_name : (caderno?.name ?? null),
+    };
+  }
+
+  const lidas = resposta as { items: NotaNaLista[]; mais: boolean };
+  const { notebook, archived } = filtroDeNotas.parse(parametros);
+  const doFiltro = (item: NotaNaLista) =>
+    item.archived === (archived === "true") &&
+    (!notebook || (item.notebook_id ?? "quick") === notebook);
+  const chegadas = new Map(lidas.items.map((item) => [item.id, item]));
+  const mudadas = [...filas].flatMap(([id, operacoes]) => {
+    const chegada = chegadas.get(id);
+    if (chegada) {
+      const { notebook_name, ...campos } = chegada;
+      const depois = aplicar(id, { ...campos, content: null, created_at: "" }, operacoes);
+      if (!depois) return [];
+      const item = naLista(depois, daqui.cadernos);
+      const mesmo = depois.notebook_id === chegada.notebook_id;
+      return [mesmo ? { ...item, notebook_id: chegada.notebook_id, notebook_name } : item];
+    }
+    const nasceu = operacoes.some(({ command }) => command === "criarNota");
+    const local = nasceu && daqui.notas.find((item) => item.id === id);
+    return local ? [naLista(local, daqui.cadernos)] : [];
+  });
+  return {
+    ...lidas,
+    items: [...lidas.items.filter(({ id }) => !filas.has(id)), ...mudadas.filter(doFiltro)].sort(
+      maisNovaAntes,
+    ),
+  };
+}
+
+/** Uma nota ou um caderno com envio que só anda com a pessoa. */
+export interface NotaPresa {
+  id: string;
+  operacao: string | null;
+  motivo: string | null;
+  /** O que foi escrito aqui e o serviço não levou, para copiar. */
+  texto: string | null;
+  momento: string;
+}
+
+function corrido(conteudo: unknown) {
+  if (typeof conteudo !== "string") return "";
+  const lido = lerDocumento(conteudo);
+  return textoDoDocumento(
+    "documento" in lido ? lido.documento : (JSON.parse(conteudo) as Documento),
+  );
+}
+
+export function presasDeNotas({ pendencias }: Visao): NotaPresa[] {
+  const doModulo = pendencias.filter(({ command }) => ehDeNota(command));
+  return [...Map.groupBy(doModulo, ({ entityId }) => entityId)].flatMap(([id, todas]) => {
+    const porSair = todas.filter(({ estado }) => estado !== "recebido");
+    const presa = porSair.find(({ estado }) => RECUSADAS.has(estado));
+    const primeira = presa ?? porSair.find(({ estado }) => estado === "rascunho");
+    if (!primeira) return [];
+    const ultimo = (campo: string) =>
+      porSair.findLast(({ changes }) => typeof changes[campo]?.next === "string")?.changes[campo]
+        ?.next as string | undefined;
+    const escrito = [ultimo("name"), ultimo("title"), corrido(ultimo("content"))]
+      .filter(Boolean)
+      .join("\n\n");
+    return [
+      {
+        id,
+        operacao: presa?.operationId ?? null,
+        motivo: presa?.recibo?.message ?? presa?.recusa?.message ?? null,
+        texto: escrito || null,
+        momento: (porSair.at(-1) ?? primeira).criadaEm,
+      },
+    ];
+  });
+}
