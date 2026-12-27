@@ -1,0 +1,4 @@
+provas/foco-limpeza-268 (83166b48d7271b08d2bcb30dd759678f8611a3d0): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 359 s, 72 passaram, 0 falharam, 0 pulados
