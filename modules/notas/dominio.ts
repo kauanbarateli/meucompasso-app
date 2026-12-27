@@ -173,13 +173,16 @@ export function pertoDoLimite(conteudo: string): boolean {
   return elementos > 0.9 * LIMITES_DO_DOCUMENTO.elementos;
 }
 
+/** Colado num título ou num nome, o que quebra a linha ou é controle vira espaço. */
+export const emUmaLinha = (valor: string) => valor.replace(/[\p{Cc}\u2028\u2029]+/gu, " ");
+
 export const documentoVazio = (documento: Documento) => !textoDoDocumento(documento).trim();
 
 /** Texto corrido vira um parágrafo por trecho separado por linha em branco. */
 export function documentoDoTexto(corrido: string): string {
   return escreverDocumento(
     corrido
-      .replaceAll("\r\n", "\n")
+      .replace(/\r\n?/g, "\n")
       .replace(new RegExp(PROIBIDO, "gu"), "")
       .split(/\n[^\S\n]*\n\s*/)
       .filter((parte) => parte.trim())

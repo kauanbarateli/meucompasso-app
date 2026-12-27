@@ -261,6 +261,23 @@ function porcentagens(valores: readonly Centavos[]): number[] {
   return inteiras;
 }
 
+/** O gasto de cada categoria entre dois dias, da maior para a menor. */
+export function gastosPorCategoria(somas: readonly Soma[], de: DiaCivil, ate: DiaCivil) {
+  const porCategoria = new Map<Categoria | null, Centavos>();
+  for (const { dia, categoria, valor } of somas) {
+    if (dia < de || dia > ate) continue;
+    porCategoria.set(categoria, somar([porCategoria.get(categoria) ?? 0, valor]));
+  }
+  const rotulo = (categoria: Categoria | null) =>
+    categoria ? ROTULOS_DAS_CATEGORIAS[categoria] : "Sem categoria";
+  return [...porCategoria]
+    .map(([categoria, valor]) => ({ categoria, valor }))
+    .sort(
+      (a, b) =>
+        b.valor - a.valor || rotulo(a.categoria).localeCompare(rotulo(b.categoria), "pt-BR"),
+    );
+}
+
 /**
  * A única soma dos gastos. `somas` pode trazer qualquer dia: o que não é do período nem do
  * anterior fica de fora. O total e as categorias são dos gastos de cada dia, nunca das barras.
@@ -287,18 +304,8 @@ export function gastosDoPeriodo(periodo: Periodo, hoje: DiaCivil, somas: readonl
     return { dia, gasto, acumulado, anterior };
   });
 
-  const porCategoria = new Map<Categoria | null, Centavos>();
-  for (const { dia, categoria, valor } of somas) {
-    if (dia < janelas.de || dia > janelas.ate) continue;
-    porCategoria.set(categoria, somar([porCategoria.get(categoria) ?? 0, valor]));
-  }
-  const rotulo = (categoria: Categoria | null) =>
-    categoria ? ROTULOS_DAS_CATEGORIAS[categoria] : "Sem categoria";
-  const ordenadas = [...porCategoria].sort(
-    ([a, valorDeA], [b, valorDeB]) =>
-      valorDeB - valorDeA || rotulo(a).localeCompare(rotulo(b), "pt-BR"),
-  );
-  const partes = porcentagens(ordenadas.map(([, valor]) => valor));
+  const categorias = gastosPorCategoria(somas, janelas.de, janelas.ate);
+  const partes = porcentagens(categorias.map(({ valor }) => valor));
 
   const ultimoComparado = dias[janelas.comparaveis - 1] as (typeof dias)[number];
   return {
@@ -313,9 +320,8 @@ export function gastosDoPeriodo(periodo: Periodo, hoje: DiaCivil, somas: readonl
       anterior: ultimoComparado.anterior?.acumulado ?? 0,
     },
     dias,
-    categorias: ordenadas.map(([categoria, valor], posicao) => ({
-      categoria,
-      valor,
+    categorias: categorias.map((linha, posicao) => ({
+      ...linha,
       porcentagem: partes[posicao] as number,
     })),
   };
@@ -329,4 +335,46 @@ export function degrauDaEscala(maximo: Centavos): Centavos {
   return [1, 2, 2.5, 5, 10]
     .map((vezes) => vezes * base)
     .find((degrau) => degrau >= alvo) as Centavos;
+}
+
+// Orçamento e metas (MC19-02). O gasto é o do MC19-01: a mesma soma, por categoria.
+
+export const TAMANHO_DO_NOME_DA_META = 80;
+
+/** Categoria que não está aqui não tem limite. */
+export type Limites = Readonly<Partial<Record<Categoria, Centavos>>>;
+
+/** Só diz 100% quem usou exatamente o limite: passando, arredonda para cima. */
+export const porcentagemUsada = (gasto: Centavos, limite: Centavos) =>
+  (gasto > limite ? Math.ceil : Math.floor)((gasto * 100) / limite);
+
+/**
+ * O mês contra os limites. O total é a soma dos limites; o gasto é o de todas as categorias, com
+ * ou sem limite. Sem limite nenhum, não há porcentagem.
+ */
+export function calcularOrcamento(limites: Limites, gastos: ReturnType<typeof gastosPorCategoria>) {
+  const porCategoria = new Map(gastos.map(({ categoria, valor }) => [categoria, valor]));
+  const comLimite = CATEGORIAS.flatMap((categoria) => {
+    const limite = limites[categoria];
+    if (!limite) return [];
+    const gasto = porCategoria.get(categoria) ?? 0;
+    return [{ categoria, gasto, limite, porcentagem: porcentagemUsada(gasto, limite) }];
+  }).sort((a, b) => b.limite - a.limite);
+  const semLimite = gastos
+    .filter(({ categoria }) => !categoria || !limites[categoria])
+    .map(({ categoria, valor }) => ({ categoria, gasto: valor, limite: null, porcentagem: null }));
+  const limite = somar(comLimite.map((linha) => linha.limite));
+  const gasto = somar(gastos.map(({ valor }) => valor));
+  return {
+    limite,
+    gasto,
+    porcentagem: limite ? porcentagemUsada(gasto, limite) : null,
+    linhas: [...comLimite, ...semLimite],
+  };
+}
+
+/** Quanto já foi separado para a meta. A porcentagem pode passar de 100. */
+export function progressoDaMeta(alvo: Centavos, aportes: readonly Centavos[]) {
+  const separado = somar(aportes);
+  return { separado, porcentagem: Math.floor((separado * 100) / alvo) };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Bloco,
   documentoDoTexto,
+  emUmaLinha,
   escreverDocumento,
   LIMITES_DO_DOCUMENTO,
   lerDocumento,
@@ -126,5 +127,15 @@ describe("documento da nota", () => {
     );
     // O maior texto de uma captura, no pior formato, cabe na nota.
     expect(lerDocumento(documentoDoTexto("a\n\n".repeat(3_333)))).toHaveProperty("documento");
+  });
+});
+
+describe("colar", () => {
+  it("retorno de carro sozinho também quebra a linha", () => {
+    expect(documentoDoTexto("um\rdois")).toBe(documentoDoTexto("um\ndois"));
+  });
+
+  it("no título, tabulação e quebra viram um espaço", () => {
+    expect(emUmaLinha("Ata\t\r\nde março")).toBe("Ata de março");
   });
 });

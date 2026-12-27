@@ -22,6 +22,9 @@ export const mesComAno = (mes: string) => {
   const nome = nomeDoMes(mes);
   return `${nome.slice(0, 1).toUpperCase()}${nome.slice(1)} de ${mes.slice(0, 4)}`;
 };
+/** "31 de dezembro de 2026". */
+export const dataPorExtenso = (dia: string) =>
+  `${Number(dia.slice(8, 10))} de ${nomeDoMes(dia)} de ${dia.slice(0, 4)}`;
 export const mesAbreviado = (dia: string) => nomeDoMes(dia).slice(0, 3);
 export const diaDoMes = (dia: string) => Number(dia.slice(8, 10));
 

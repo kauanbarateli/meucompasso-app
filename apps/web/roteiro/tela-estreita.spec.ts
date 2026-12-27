@@ -14,8 +14,9 @@ async function itensDoMenu(page: Page) {
       x: link.getBoundingClientRect().x,
     })),
   );
-  // Ajustes não é item do menu: é a conta, no canto.
-  const registradas = Object.values<string>(ENDERECOS).filter((um) => um !== ENDERECOS.ajustes);
+  // Ajustes é a conta, no canto; Capturas só entra no menu enquanto se está nela.
+  const foraDoMenu: string[] = [ENDERECOS.ajustes, ENDERECOS.capturas];
+  const registradas = Object.values<string>(ENDERECOS).filter((um) => !foraDoMenu.includes(um));
   expect(itens.map(({ endereco }) => endereco).sort()).toEqual(registradas.sort());
   // O Tab anda na ordem do documento: ela tem de ser a visual, da esquerda para a direita.
   expect(itens.map(({ x }) => x)).toEqual(itens.map(({ x }) => x).sort((a, b) => a - b));
@@ -138,6 +139,8 @@ for (const tema of ["light", "dark"] as const) {
     app,
     browserName,
   }) => {
+    // Cada tela como a atual, de ponta a ponta e de volta: o prazo cresce com o menu.
+    test.slow();
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await page.setViewportSize({ width: 320, height: 900 });
     await app.abrir();

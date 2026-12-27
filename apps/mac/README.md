@@ -28,6 +28,7 @@ Todos são pesados e passam pela fila de comandos pesados desta máquina. Precis
 | `pnpm vitest run apps/mac` | o pacote não leva código de servidor nem segredo |
 | `pnpm --filter @app/mac roteiro` | o roteiro de `@app/web` contra o pacote do Mac, no Chromium e no WebKit, menos o caso que supõe a tela sem cobertura, e os casos só do Mac |
 | `bash apps/mac/scripts/ensaiar.sh compilar`, depois `rodar` | o app de ensaio com janela; capturas em `dist/mac/provas` |
+| `bash apps/mac/scripts/ensaiar-atualizacao.sh` | duas versões do app de ensaio, o pacote, a lista com chave descartável e a conferência pelo volume montado, com assinatura local |
 | `bash apps/mac/scripts/instalar.sh` | instala ou atualiza o app de teste em `~/Applications` e deixa o serviço local no ar |
 | `bash apps/mac/scripts/abrir.sh` | liga o banco e o serviço, se preciso, e abre o app |
 | `bash apps/mac/scripts/situacao.sh` | diz o que está instalado e no ar, sem mudar nada |
@@ -182,16 +183,36 @@ Ao entrar pelo navegador, o app pede acesso para ver, criar e alterar compromiss
 
 A Agenda precisa de rede para ler e gravar. Se a conexão cai, o bloco do Painel e a semana avisam. A janela aberta conserva o rascunho em memória e permite repetir um envio sem recibo quando a rede voltar.
 
+## Atualização
+
+Decisões no [ADR 0090](../../docs/adr/0090-atualizacao-reversivel-do-app-de-mac.md); formato no [contrato `atualizacao/v1`](../../contracts/atualizacao/v1/README.md).
+
+- **Só procura com endereço e chave na compilação:** `LISTA_DE_VERSOES` (HTTPS) e `chaveDasVersoes` de `identidade.json`, ou `CHAVE_DAS_VERSOES`. Hoje os dois estão vazios, e o menu não mostra nada sobre versões.
+- **Procura ao abrir e pelo menu** (Procurar atualizações…). Achando, a tela avisa com **Atualizar** e **Depois**. Com o app antigo demais para o serviço, a tela explica, mantém as pendências e oferece atualizar.
+- **Atualizar** confere o pacote, guarda a versão em uso em `atualizacao/anterior`, na pasta de dados, abre a imagem de disco e encerra. A pessoa arrasta o app para Aplicativos.
+- **Voltar:** instalar a anterior do mesmo jeito. Ela abre os mesmos dados; se o formato deles for mais novo, avisa e encerra sem apagar nada.
+
+### Publicar uma versão
+
+Precisa do que ainda não existe: certificado, perfil de notarização, chave das versões e endereço.
+
+1. `node infra/versoes/publicar.ts chave <arquivo.pem>`, uma vez, fora do repositório, em duas guardas. O que aparece é a chave pública, para `chaveDasVersoes`.
+2. `IDENTIDADE_DE_ASSINATURA=… LISTA_DE_VERSOES=… bash apps/mac/scripts/construir.sh --versao X.Y.Z --compilacao N`
+3. `bash apps/mac/scripts/empacotar.sh <app> <pacote.dmg>` e `bash apps/mac/scripts/notarizar.sh <pacote.dmg>`
+4. `CHAVE_PRIVADA_DAS_VERSOES=<arquivo.pem> node infra/versoes/publicar.ts lista <pedido.json> <lista.json>` e pôr o pacote e a lista no endereço.
+
+**Retirar uma versão:** repetir o passo 4 apontando o pacote anterior.
+
 ## Assinatura
 
-Hoje a assinatura é local (`codesign --sign -`), sem conta da Apple: serve para este Mac. Em outro, o macOS recusa abrir o app baixado. O requisito é só o identificador, para uma versão nova ser o mesmo app.
+Hoje a assinatura é local (`codesign --sign -`), sem conta da Apple: serve para este Mac. Em outro, o macOS recusa abrir o app baixado. O requisito é só o identificador, para uma versão nova ser o mesmo app. `scripts/assinar.sh` usa o certificado de `IDENTIDADE_DE_ASSINATURA` quando há um.
 
-Quando houver equipe na Apple:
+Falta, com a conta da Apple:
 
-1. assinar com o certificado `Developer ID Application` e tirar o requisito escrito à mão, que passa a citar a equipe;
-2. enviar para notarização (`notarytool`) e grampear o resultado (`stapler`);
-3. declarar o grupo de acesso ao Chaveiro, que exige a equipe (MC02-02), e migrar a chave dos dados para o Chaveiro deste aparelho;
-4. conferir a troca de uma instalação local por uma assinada, que não foi medida.
+1. assinar com `Developer ID Application` e notarizar, pelos scripts acima;
+2. declarar o grupo de acesso ao Chaveiro, que exige a equipe (MC02-02), e migrar a chave dos dados para o Chaveiro deste aparelho;
+3. conferir a troca de uma instalação local por uma assinada, que não foi medida;
+4. num Mac que nunca viu o app, baixar, arrastar e abrir sem contornar o sistema, com gravação.
 
 ## Limites
 

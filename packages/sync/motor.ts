@@ -159,6 +159,8 @@ export interface Visao {
     recusa: Recusa | null;
     /** O que comparar antes de escolher, e o que a escolha devolve ao motor. */
     atual: OutroLado | null;
+    /** A versão de onde a operação partiu e a época dela, guardadas junto na fila. */
+    partida?: { version: number; epoca: string | null };
   }[];
 }
 
@@ -885,17 +887,21 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
           },
         ];
       });
-      const pendencias = fila.map(({ comando, type, estado, criadaEm, recibo, recusa }) => ({
-        operationId: comando.operation_id,
-        entityId: comando.entity_id,
-        command: comando.command,
-        estado,
-        criadaEm,
-        changes: comando.changes,
-        recibo: recibo ?? null,
-        recusa: recusa ?? null,
-        atual: outroLado(tx, comando.entity_id, type),
-      }));
+      const pendencias = fila.map((pendencia) => {
+        const { comando, type, estado, criadaEm, recibo, recusa, epocaDaVersao } = pendencia;
+        return {
+          operationId: comando.operation_id,
+          entityId: comando.entity_id,
+          command: comando.command,
+          estado,
+          criadaEm,
+          changes: comando.changes,
+          recibo: recibo ?? null,
+          recusa: recusa ?? null,
+          atual: outroLado(tx, comando.entity_id, type),
+          partida: { version: comando.observed_version ?? 0, epoca: epocaDaVersao ?? null },
+        };
+      });
       return { registros, pendencias };
     });
   }

@@ -924,6 +924,53 @@ test("sem serviço publicado, diz isso e não mostra botão", async ({ page }) =
   await expect(page.getByRole("button")).toHaveCount(0);
 });
 
+test.describe("versão nova", () => {
+  const achada = () => {
+    window.ponteSimulada.atualizacao.versao = "0.2.0";
+    window.dispatchEvent(new Event("casca:atualizacao"));
+  };
+
+  test("o aviso oferece Atualizar e Depois, e Depois o tira da frente", async ({ page }) => {
+    await page.goto("/");
+    await lido(page);
+    await expect(page.getByRole("button", { name: "Atualizar" })).toHaveCount(0);
+
+    await page.evaluate(achada);
+    await expect(page.getByText("A versão 0.2.0 está disponível.")).toBeVisible();
+    await page.getByRole("button", { name: "Depois" }).click();
+    await expect(page.getByRole("button", { name: "Atualizar" })).toHaveCount(0);
+  });
+
+  test("com um impedimento, diz qual e não abre o pacote", async ({ page }) => {
+    await page.goto("/");
+    await lido(page);
+    await page.evaluate(() => {
+      window.ponteSimulada.atualizacao.impedimento = "Há um envio em andamento.";
+    });
+    await page.evaluate(achada);
+    await page.getByRole("button", { name: "Atualizar" }).click();
+
+    await expect(page.getByRole("alert")).toHaveText("Há um envio em andamento.");
+    expect(await page.evaluate(() => window.ponteSimulada.atualizacao.abertas)).toBe(0);
+  });
+
+  test("com o app antigo demais, explica, oferece atualizar e não tem Depois", async ({ page }) => {
+    await page.goto("/");
+    await lido(page);
+    await page.evaluate(achada);
+    await page.evaluate(() => {
+      window.ponteSimulada.appAntigo = true;
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    await expect(page.getByRole("heading", titulo("Atualize o app"))).toBeVisible();
+    await expect(page.getByText("continua guardado neste Mac")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Depois" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Atualizar" }).click();
+    expect(await page.evaluate(() => window.ponteSimulada.atualizacao.abertas)).toBe(1);
+  });
+});
+
 test.describe("sair da conta", () => {
   const pedirSaida = () => {
     return window.dispatchEvent(new Event("casca:sair", { cancelable: true }));

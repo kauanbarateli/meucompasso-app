@@ -28,8 +28,8 @@ beforeAll(async () => {
 });
 afterAll(() => ambiente?.fechar());
 
-it("são as 27 operações de Finanças e Avisos, e nenhuma é delegável", () => {
-  expect(consultas.length + comandos.length).toBe(27);
+it("são as 46 operações de Finanças e Avisos, e nenhuma é delegável", () => {
+  expect(consultas.length + comandos.length).toBe(46);
   for (const modulo of reservados) {
     for (const [nome, porta] of Object.entries({ ...modulo.consultas, ...modulo.comandos })) {
       expect(porta.soNoAplicativo, nome).toBe(true);
@@ -86,7 +86,15 @@ describe.each([
     for (const nome of comandos) {
       expect(await resumo(await api.tratar(comando(nome))), nome).toEqual(semComando);
     }
-    for (const tabela of ["bills", "ledger_entries", "notices", "money_preferences"]) {
+    for (const tabela of [
+      "bills",
+      "ledger_entries",
+      "budgets",
+      "savings_goals",
+      "goal_contributions",
+      "notices",
+      "money_preferences",
+    ]) {
       expect(
         await ambiente.comoAdmin(`SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [a.titular]),
         tabela,

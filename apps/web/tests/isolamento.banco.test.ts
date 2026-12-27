@@ -271,7 +271,15 @@ const ENTIDADES = [
 const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
 const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
 const ENTIDADES_DOS_AVISOS = ["aviso", "escolha_de_aviso", "preferencia_de_aviso"] as const;
-const ENTIDADES_DO_DINHEIRO = ["conta_bancaria", "lancamento", "preferencia_de_valores"] as const;
+const ENTIDADES_DO_DINHEIRO = [
+  "conta_bancaria",
+  "lancamento",
+  "repeticao",
+  "preferencia_de_valores",
+  "orcamento",
+  "meta_de_economia",
+  "aporte",
+] as const;
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -560,6 +568,81 @@ it("B não vê nem altera a conta bancária, o lançamento e a preferência de v
   expect((await b.consulta("extratoDoMes")).corpo.data).toMatchObject({
     contasBancarias: [],
     lancamentos: [],
+  });
+  expect(await deA()).toEqual(antes);
+});
+
+it("B não vê nem altera a conta que se repete de A", async () => {
+  const repeticao = ambiente.novoId();
+  const feito = await a.comando("criarRepeticao", {
+    entity_id: repeticao,
+    changes: {
+      name: { next: "De A" },
+      amount_cents: { next: 11990 },
+      frequency: { next: "mensal" },
+      starts_on: { next: "2026-03-18" },
+      until_on: { next: null },
+      alert_time: { next: null },
+    },
+  });
+  expect(feito.corpo.receipt.result).toBe("applied");
+  const antes = await linhasDe("bill_series", a.titular);
+
+  const mudanca = await b.comando("mudarRepeticao", {
+    entity_id: repeticao,
+    observed_version: 1,
+    changes: { paused: { seen: false, next: true } },
+  });
+  expect(mudanca.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(await linhasDe("bill_series", a.titular)).toEqual(antes);
+});
+
+it("B não vê nem altera o orçamento, a meta e o aporte de A", async () => {
+  const orcamento = ambiente.novoId();
+  const meta = ambiente.novoId();
+  const aporte = ambiente.novoId();
+  for (const [comando, entity_id, campos] of [
+    ["criarOrcamento", orcamento, { month: "2026-03", limits: { moradia: 90000 } }],
+    ["criarMeta", meta, { name: "De A", target_cents: 100000, due_on: "2026-12-31" }],
+    ["registrarAporte", aporte, { goal_id: meta, amount_cents: 500, contributed_on: "2026-03-16" }],
+  ] as const) {
+    const changes = Object.fromEntries(
+      Object.entries(campos).map(([campo, next]) => [campo, { next }]),
+    );
+    const feito = await a.comando(comando, { entity_id, changes });
+    expect(feito.corpo.receipt.result, comando).toBe("applied");
+  }
+  const tabelas = ["budgets", "savings_goals", "goal_contributions"];
+  const deA = () => Promise.all(tabelas.map((tabela) => linhasDe(tabela, a.titular)));
+  const antes = await deA();
+
+  for (const [comando, entity_id, changes] of [
+    ["editarOrcamento", orcamento, { limits: { seen: { moradia: 90000 }, next: {} } }],
+    ["editarMeta", meta, { name: { seen: "De A", next: "De B" } }],
+    ["excluirMeta", meta, {}],
+    ["restaurarMeta", meta, { deleted: { seen: true, next: false } }],
+    ["excluirAporte", aporte, {}],
+    ["restaurarAporte", aporte, { deleted: { seen: true, next: false } }],
+  ] as const) {
+    const resposta = await b.comando(comando, { entity_id, observed_version: 1, changes });
+    expect(resposta.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  // A meta de A não recebe aporte de B.
+  const intruso = await b.comando("registrarAporte", {
+    entity_id: ambiente.novoId(),
+    changes: {
+      goal_id: { next: meta },
+      amount_cents: { next: 1 },
+      contributed_on: { next: "2026-03-16" },
+    },
+  });
+  expect(intruso.corpo.receipt).toMatchObject({ code: "meta_indisponivel" });
+  expect((await b.consulta("metasDaConta")).corpo.data).toMatchObject({ metas: [] });
+  expect((await b.consulta("orcamentoDoMes", { mes: "2026-03" })).corpo.data).toMatchObject({
+    orcamento: { registro: null, limites: {}, limite: 0 },
   });
   expect(await deA()).toEqual(antes);
 });
@@ -885,6 +968,7 @@ describe("toda tabela com dado de pessoa", () => {
     // Um aviso pedido e um tipo mexido, para as três tabelas de avisos terem linha de A.
     const comPrazo = ambiente.novoId();
     const contaDeA = ambiente.novoId();
+    const metaDeA = ambiente.novoId();
     for (const [comando, dados] of [
       [
         "criarTarefa",
@@ -935,6 +1019,44 @@ describe("toda tabela com dado de pessoa", () => {
             name: { next: "De A" },
             kind: { next: "corrente" },
             initial_cents: { next: 100000 },
+          },
+        },
+      ],
+      [
+        "criarRepeticao",
+        {
+          changes: {
+            name: { next: "De A" },
+            amount_cents: { next: 11990 },
+            frequency: { next: "mensal" },
+            starts_on: { next: "2027-03-18" },
+            until_on: { next: null },
+            alert_time: { next: null },
+          },
+        },
+      ],
+      [
+        "criarOrcamento",
+        { changes: { month: { next: "2026-04" }, limits: { next: { lazer: 1000 } } } },
+      ],
+      [
+        "criarMeta",
+        {
+          entity_id: metaDeA,
+          changes: {
+            name: { next: "De A" },
+            target_cents: { next: 100000 },
+            due_on: { next: "2027-03-18" },
+          },
+        },
+      ],
+      [
+        "registrarAporte",
+        {
+          changes: {
+            goal_id: { next: metaDeA },
+            amount_cents: { next: 500 },
+            contributed_on: { next: "2026-03-16" },
           },
         },
       ],

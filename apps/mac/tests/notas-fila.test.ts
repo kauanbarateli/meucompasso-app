@@ -19,28 +19,58 @@ const novoId = () => `00000000-0000-4000-8000-${String(++contador).padStart(12, 
 // biome-ignore lint/suspicious/noExplicitAny: envelopes sintéticos do simulador.
 type Qualquer = any;
 
-function mac() {
-  const rede = { fora: false };
+/** `ids`: notas que já existem no serviço e na cópia deste Mac, na versão 1. */
+function mac(...ids: string[]) {
+  const rede = { fora: false, perdeAResposta: false };
   const recebidos: Qualquer[] = [];
+  const notas = new Map<string, { version: number; content: string }>(
+    ids.map((id) => [id, { version: 1, content: documentoDoTexto("Antes") }]),
+  );
+  const recibos = new Map<string, Qualquer>();
   const tratar = (op: Qualquer) => {
+    const guardado = recibos.get(op.operation_id);
+    if (guardado) return guardado;
     recebidos.push(op);
-    return {
+    const atual = notas.get(op.entity_id);
+    const observada = op.after ? recibos.get(op.after)?.version : op.observed_version;
+    const entra = !atual || atual.version === observada;
+    const version = atual ? atual.version + (entra ? 1 : 0) : (op.observed_version ?? 0) + 1;
+    const content = op.changes.content?.next ?? atual?.content;
+    if (entra && content !== undefined) notas.set(op.entity_id, { version, content });
+    const recibo = {
       contract: "sync/v1",
       operation_id: op.operation_id,
       entity_id: op.entity_id,
-      result: "applied",
-      code: null,
+      result: entra ? "applied" : "conflict",
+      code: entra ? null : "versao_antiga",
       message: null,
-      version: (op.observed_version ?? 0) + 1,
+      version,
       change_number: null,
       recorded_at: AGORA,
       conflicts: [],
       last_change: null,
     } as Qualquer;
+    recibos.set(op.operation_id, recibo);
+    return recibo;
   };
   const cair = () => {
     if (rede.fora) throw new FalhaDeDados("sem_internet", "Sem internet.");
   };
+  const primeiraCarga = ids.map((id) => ({
+    type: "nota",
+    entity_id: id,
+    version: 1,
+    operation: "upsert",
+    fields: {
+      title: "",
+      content: documentoDoTexto("Antes"),
+      first_line: "Antes",
+      notebook_id: null,
+      archived: false,
+      created_at: AGORA,
+      changed_at: AGORA,
+    },
+  }));
   const motor = criarMotor({
     catalogo: catalogoLocalDeNotas,
     armazem: armazemEmMemoria(TITULAR),
@@ -57,7 +87,7 @@ function mac() {
           server_time: AGORA,
           epoch: "epoca-1",
           snapshot: false,
-          changes: [],
+          changes: pedido.cursor === null ? primeiraCarga : [],
           cursor: "c1",
           has_more: false,
         } as Qualquer;
@@ -86,15 +116,38 @@ function mac() {
       },
       async enviar(operacao: Qualquer) {
         cair();
-        return tratar(operacao);
+        const recibo = tratar(operacao);
+        if (rede.perdeAResposta) throw new FalhaDeDados("sem_resposta", "Sem resposta.");
+        return recibo;
       },
     } as Qualquer,
     // O ciclo de sincronização é chamado pelo teste.
-    { ...motor, retomar: () => {}, temLeituraConferida: async () => true },
+    {
+      ...motor,
+      // Por fora, para o teste poder fazer a soltura falhar.
+      resolver: (...pedido: Parameters<typeof motor.resolver>) => motor.resolver(...pedido),
+      retomar: () => {},
+      temLeituraConferida: async () => true,
+    },
     () => true,
     () => rede.fora,
   );
-  return { porta, motor, rede, recebidos };
+  /** O que o app faz ao voltar a rede: solta o que ficou e roda a fila. */
+  const voltarARede = async () => {
+    rede.fora = false;
+    rede.perdeAResposta = false;
+    await porta.retomar().catch(() => {});
+    await motor.sincronizar();
+  };
+  return { porta, motor, rede, recebidos, notas, voltarARede };
+}
+
+/** O Mac com a primeira leitura feita: as notas de `ids` estão na cópia. */
+async function macComNotasNaCopia(...ids: string[]) {
+  const aparelho = mac(...ids);
+  await aparelho.motor.sincronizar();
+  expect((await aparelho.motor.visao()).registros).toHaveLength(ids.length);
+  return aparelho;
 }
 
 const operacao = (command: string, entity_id: string, changes: Record<string, unknown>) =>
@@ -143,4 +196,55 @@ it("sem rede, o caderno e a nota ficam guardados, legíveis, e saem na ordem", a
   await vi.waitFor(() =>
     expect(recebidos.map(({ command }) => command)).toEqual(["criarCaderno", "criarNota"]),
   );
+});
+
+const salvar = (id: string, texto: string): Qualquer => ({
+  ...operacao("salvarNota", id, {}),
+  observed_version: 1,
+  changes: { content: { seen: null, next: documentoDoTexto(texto) } },
+});
+
+it("a nota que já existia, editada sem internet, chega ao serviço quando a rede volta", async () => {
+  const id = novoId();
+  const { porta, motor, rede, notas, voltarARede } = await macComNotasNaCopia(id);
+  rede.fora = true;
+  await expect(porta.enviar(salvar(id, "Escrito no avião"))).rejects.toBeInstanceOf(
+    FalhaGuardadaNaFila,
+  );
+
+  // Reaberta, a nota diz que há algo dela na fila.
+  expect(respostaNota.parse(await porta.consultar("nota", { id })).fila).toMatchObject({
+    parada: false,
+  });
+
+  await voltarARede();
+
+  expect(notas.get(id)?.content).toBe(documentoDoTexto("Escrito no avião"));
+  expect((await motor.visao()).pendencias.filter((p) => p.estado === "conferir")).toEqual([]);
+});
+
+it("uma resposta perdida não para o envio das outras notas", async () => {
+  const uma = novoId();
+  const outra = novoId();
+  const { porta, rede, notas, voltarARede } = await macComNotasNaCopia(uma, outra);
+  rede.perdeAResposta = true;
+  await porta.enviar(salvar(uma, "Primeira")).catch(() => {});
+  rede.perdeAResposta = false;
+
+  // Com internet, em outra nota.
+  await porta.enviar(salvar(outra, "Segunda")).catch(() => {});
+  await voltarARede();
+
+  expect(notas.get(outra)?.content).toBe(documentoDoTexto("Segunda"));
+});
+
+it("a fila que não solta aparece como erro, e não como guardada", async () => {
+  const id = novoId();
+  const { porta, motor, rede } = await macComNotasNaCopia(id);
+  vi.spyOn(motor, "resolver").mockRejectedValue(new Error("O registro mudou."));
+  rede.fora = true;
+
+  await expect(porta.enviar(salvar(id, "Escrito no avião"))).rejects.toMatchObject({
+    codigo: "envio_parado",
+  });
 });

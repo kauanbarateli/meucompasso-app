@@ -34,9 +34,7 @@ A sincronização entre a cópia local e o servidor. Os dois lados em memória s
 | `servidor.ts` | a lógica do servidor em memória: recibos, diário, época, retenção e tetos |
 | `memoria.ts` | armazém e transporte em memória |
 
-Em uso, uma rodada sem mudanças espera cinco minutos. Em segundo plano, sem gravação pendente,
-espera uma hora. A indisponibilidade adia a próxima tentativa. O aceite pendente pausa a fila
-inteira até a casca pedir a retomada.
+Sem mudanças locais, uma rodada em dia espera uma hora, inclusive com o app aberto. Uma mudança local, a abertura, o foco e a reconexão pedem rodada sem esperar. Alterações feitas em outro aparelho podem demorar até uma hora para aparecer se não houver outro sinal. Com gravação pendente em primeiro plano, o ciclo tenta em cinco minutos, salvo indisponibilidade. O aceite pendente pausa a fila inteira até a casca pedir a retomada.
 
 ## O que a tela tem de fazer
 

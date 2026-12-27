@@ -4,9 +4,14 @@
  */
 
 import "@app/ui/estilos.css";
+import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { fuso, instante } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useProtegerRascunho } from "@app/cliente/interface";
+import type { AlteracaoDoArmazem, LinhaDoArmazem } from "@app/sync/armazem";
+import type { PedidoDeRecebimento } from "@app/sync/protocolo";
+import { criarServidorEmMemoria } from "@app/sync/servidor";
+import { catalogoLocalDeTarefas } from "@app/tarefas/local";
 import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AcoesDeTarefasDeProva } from "../../web/roteiro/memoria/acoes-de-tarefas.tsx";
@@ -53,11 +58,21 @@ const ponteSimulada = {
   /** O que o app contaria na fila ao sair da conta. Enviar, aqui, é o roteiro baixar o número. */
   pendencias: 0 as number | null,
   saidas: [] as (number | null)[],
+  /** O serviço recusa a versão do app. */
+  appAntigo: false,
+  /** A versão que o app diz ter achado, e quantas vezes o pacote foi aberto. */
+  atualizacao: {
+    versao: null as string | null,
+    adiada: false,
+    impedimento: null as string | null,
+    abertas: 0,
+  },
   semInternet: busca.get("semInternet") === "sim",
   horaDoServico: busca.get("hora") ?? undefined,
   /** A entrada no navegador terminou com uma conta que não é a da tela. */
   entrouOutraConta: false,
   pedidos: [] as string[],
+  pedidosDeRede: [] as string[],
   acessar(situacao: SituacaoSimulada) {
     sessionStorage.setItem("acesso-simulado", JSON.stringify(situacao));
   },
@@ -82,16 +97,49 @@ declare global {
 }
 window.ponteSimulada = ponteSimulada;
 
+const idsDoSync = criarGeradorDeIds({
+  relogio,
+  preencherComAleatorios: (bytes) => crypto.getRandomValues(bytes),
+});
+const servidorDoSync = criarServidorEmMemoria({
+  relogio,
+  catalogo: catalogoLocalDeTarefas,
+  ler: (_comando, campos) => campos,
+});
+const sessaoDoSync = servidorDoSync.abrirSessao("conta-a");
+const linhasDoSync = new Map<string, LinhaDoArmazem["valor"]>();
+let revisaoDoSync = idsDoSync.novo();
+// O emissor sintético do teste nativo dá validade de uma hora; a margem é de um minuto.
+let acessoSimuladoVence = Date.now() + 60 * 60_000;
+
 type Mensagem =
   | { type: "acesso" | "entrar" | "cancelarEntrada" | "abrirAceite" }
-  | { type: "copia"; action: "situacao" | "ler" | "recuperar" }
+  | {
+      type: "copia";
+      action: "situacao" | "ler" | "recuperar" | "motorLer" | "motorGravar" | "motorReceber";
+      recebimento?: PedidoDeRecebimento;
+      revisao?: string;
+      mudancas?: AlteracaoDoArmazem[];
+    }
   | { type: "conta" }
   | { type: "saida"; action: "situacao" | "sair"; pendencias?: number | null }
+  | { type: "atualizacao"; action: "situacao" | "atualizar" | "adiar" }
   | { type: "consultar"; name: string; params?: Record<string, string> }
   | { type: "enviar"; operation: Operacao };
 
 async function atender(mensagem: Mensagem) {
   ponteSimulada.pedidos.push(mensagem.type);
+  if (
+    mensagem.type === "consultar" ||
+    mensagem.type === "enviar" ||
+    (mensagem.type === "copia" && mensagem.action === "motorReceber")
+  ) {
+    if (busca.has("consumo") && Date.now() >= acessoSimuladoVence - 60_000) {
+      ponteSimulada.pedidosDeRede.push("renovacao");
+      acessoSimuladoVence = Date.now() + 60 * 60_000;
+    }
+    ponteSimulada.pedidosDeRede.push(mensagem.type === "copia" ? mensagem.action : mensagem.type);
+  }
   const sobreOAcesso = { contract: "ponte-mac/v1", ok: true };
   // Como no app, a conta de ensaio não tem o que pedir ao navegador.
   if (mensagem.type === "entrar" && lerAcesso().status !== "automatico") {
@@ -110,6 +158,19 @@ async function atender(mensagem: Mensagem) {
   if (["acesso", "entrar", "cancelarEntrada", "abrirAceite"].includes(mensagem.type)) {
     return { ...sobreOAcesso, access: lerAcesso() };
   }
+  if (mensagem.type === "atualizacao") {
+    // Como no app: "Depois" adia, e um impedimento volta como erro, com a frase.
+    const nova = ponteSimulada.atualizacao;
+    if (mensagem.action === "adiar") nova.adiada = true;
+    if (mensagem.action === "atualizar") {
+      if (nova.impedimento) {
+        const error = { code: "indisponivel", message: nova.impedimento };
+        return { contract: "ponte-mac/v1", ok: false, error };
+      }
+      nova.abertas += 1;
+    }
+    return { ...sobreOAcesso, data: { versao: nova.versao, adiada: nova.adiada } };
+  }
   if (mensagem.type === "saida") {
     const { pendencias } = ponteSimulada;
     if (mensagem.action === "situacao")
@@ -121,6 +182,51 @@ async function atender(mensagem: Mensagem) {
     return { ...sobreOAcesso, data: { pendencias: saiu ? 0 : pendencias, saiu } };
   }
   if (mensagem.type === "copia") {
+    if (busca.has("consumo") && mensagem.action === "motorLer")
+      return {
+        ...sobreOAcesso,
+        data: {
+          revisao: revisaoDoSync,
+          linhas: [...linhasDoSync].map(([id, valor]) => ({ id, valor })),
+          proxima: null,
+          fuso: "America/Sao_Paulo",
+        },
+      };
+    if (busca.has("consumo") && mensagem.action === "motorGravar") {
+      if (mensagem.revisao !== revisaoDoSync)
+        return {
+          contract: "ponte-mac/v1",
+          ok: false,
+          error: { code: "copia_mudou", message: "Revisão mudou." },
+        };
+      for (const mudanca of mensagem.mudancas ?? []) {
+        if (mudanca.tipo === "gravar") linhasDoSync.set(mudanca.id, structuredClone(mudanca.valor));
+        else if (mudanca.tipo === "apagar") linhasDoSync.delete(mudanca.id);
+        else if (mudanca.tipo === "descartar_carga") {
+          for (const id of linhasDoSync.keys())
+            if (id.startsWith("carga.")) linhasDoSync.delete(id);
+        } else {
+          for (const id of linhasDoSync.keys())
+            if (id.startsWith("copia.")) linhasDoSync.delete(id);
+          for (const [id, valor] of [...linhasDoSync])
+            if (id.startsWith("carga.")) {
+              linhasDoSync.set(`copia.${id.slice(6)}`, valor);
+              linhasDoSync.delete(id);
+            }
+        }
+      }
+      revisaoDoSync = idsDoSync.novo();
+      return { ...sobreOAcesso, data: { revisao: revisaoDoSync } };
+    }
+    if (busca.has("consumo") && mensagem.action === "motorReceber" && mensagem.recebimento) {
+      if (ponteSimulada.semInternet)
+        return {
+          contract: "ponte-mac/v1",
+          ok: false,
+          error: { code: "sem_internet", message: "Sem internet." },
+        };
+      return { ...sobreOAcesso, data: servidorDoSync.receber(sessaoDoSync, mensagem.recebimento) };
+    }
     const hora = horaDaCopia ?? new Date().toISOString();
     const situacao = ponteSimulada.semInternet
       ? { situacao: "dados_de", hora }
@@ -156,6 +262,9 @@ async function atender(mensagem: Mensagem) {
       throw new FalhaDeDados("sem_sessao", "Entre de novo para continuar.");
     }
     const feito = { contract: "ponte-mac/v1", ok: true };
+    if (mensagem.type !== "conta" && ponteSimulada.appAntigo) {
+      throw new FalhaDeDados("app_desatualizado", "Atualize o app para continuar.");
+    }
     if (mensagem.type !== "conta" && ponteSimulada.semInternet) {
       throw new FalhaDeDados("sem_internet", "Sem internet.");
     }
@@ -242,6 +351,7 @@ if (raiz && pedidas.has("cor6")) {
 } else if (raiz) {
   createRoot(raiz).render(
     createElement(CascaDoMac, {
+      ...(pedidas.has("consumo") && { comFilaDeTarefas: true }),
       ...(telasComAcoes ? { telas: telasComAcoes } : pedidas.has("blocosDeProva") && { telas }),
       ...(pedidas.has("secoesDeProva") && { secoes: SECOES_DE_PROVA }),
       ...(pedidas.has("telaDeTexto") && {

@@ -5,6 +5,7 @@ import {
   MOVIMENTOS,
   PERIODOS,
   TAMANHO_DO_NOME,
+  TAMANHO_DO_NOME_DA_META,
   TIPOS_DE_CONTA,
   VALOR_MAXIMO,
   VALOR_MINIMO,
@@ -263,3 +264,74 @@ export const respostaDoDiaDeGastos = z.object({
   lancamentos: z.array(z.object({ id: z.string(), descricao: z.string(), categoria, valor: soma })),
 });
 export type DiaDeGastosLido = z.infer<typeof respostaDoDiaDeGastos>;
+
+// Orçamento e metas (MC19-02).
+
+/** Os limites vão inteiros, num comando só: é o que faz a cópia do mês anterior ser uma gravação. */
+const limites = z.partialRecord(z.enum(CATEGORIAS), centavos);
+export const orcamentoNovo = z.object({ month: mes, limits: limites });
+export const orcamentoEditado = z.object({ limits: limites });
+export const metaNova = z.object({
+  name: z.string().trim().min(1).max(TAMANHO_DO_NOME_DA_META),
+  target_cents: centavos,
+  due_on: dia,
+});
+export const metaEditada = metaNova.partial();
+export const aporteNovo = z.object({
+  goal_id: z.uuid(),
+  amount_cents: centavos,
+  contributed_on: dia,
+});
+
+const limitesLidos = z.partialRecord(z.enum(CATEGORIAS), soma);
+export const respostaDoOrcamento = z.object({
+  ...privacidade,
+  hoje: z.string(),
+  fuso: z.string(),
+  mes: z.string(),
+  /** Nulo: oculto. Não sai limite, gasto, barra nem porcentagem. */
+  orcamento: z
+    .object({
+      /** Nulo: o mês ainda não tem orçamento gravado. */
+      registro: z.object({ id: z.string(), version: z.number().int() }).nullable(),
+      limites: limitesLidos,
+      /** Os do mês anterior, para conferir antes de copiar. */
+      anterior: limitesLidos,
+      limite: soma,
+      gasto: soma,
+      porcentagem: z.number().int().nullable(),
+      linhas: z.array(
+        z.object({
+          categoria,
+          gasto: soma,
+          limite: soma.nullable(),
+          porcentagem: z.number().int().nullable(),
+        }),
+      ),
+    })
+    .nullable(),
+});
+export type OrcamentoLido = z.infer<typeof respostaDoOrcamento>;
+export type MesDoOrcamento = NonNullable<OrcamentoLido["orcamento"]>;
+
+export const respostaDasMetas = z.object({
+  ...privacidade,
+  hoje: z.string(),
+  /** Vazia também quando os valores estão ocultos. */
+  metas: z.array(
+    z.object({
+      id: z.string(),
+      version: z.number().int(),
+      nome: z.string(),
+      alvo: soma,
+      prazo: z.string(),
+      separado: soma,
+      porcentagem: z.number().int(),
+      aportes: z.array(
+        z.object({ id: z.string(), version: z.number().int(), valor: soma, dia: z.string() }),
+      ),
+    }),
+  ),
+});
+export type MetasLidas = z.infer<typeof respostaDasMetas>;
+export type MetaLida = MetasLidas["metas"][number];

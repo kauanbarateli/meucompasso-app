@@ -83,7 +83,7 @@ it("o grupo da cópia lê apenas as tabelas de diagnóstico sem poder alterá-la
     ORDER BY c.relname
   `);
   expect(rows).toEqual(
-    ["alerts", "episodes", "events", "usage_totals"].map((tabela) => ({
+    ["account_usage", "alerts", "episodes", "events", "usage_totals"].map((tabela) => ({
       tabela,
       uso: true,
       leitura: true,

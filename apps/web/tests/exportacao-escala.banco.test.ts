@@ -109,7 +109,17 @@ async function medir(quantidade: 4000 | 8000) {
   const { data } = (await resposta.json()) as {
     data: { status: string; parts: { url: string }[] };
   };
-  expect(data.status).toBe("ready");
+  // O relógio está parado: um passo que falha fica remarcado e a cópia não sai de "preparing".
+  const paradas = await ambiente.comoAdmin(
+    `SELECT entity_type, attempts, error_type, error_code, duration_ms FROM jobs
+       WHERE owner_id = $1 AND error_type IS NOT NULL ORDER BY seq`,
+    [pessoa.titular],
+  );
+  expect({ quantidade, status: data.status, paradas }).toEqual({
+    quantidade,
+    status: "ready",
+    paradas: [],
+  });
   expect(data.parts.length).toBeGreaterThan(0);
   const plano = await ambiente.comoAdmin<{ file_total: number }>(
     "SELECT file_total FROM account_exports WHERE owner_id = $1 AND status = 'ready'",

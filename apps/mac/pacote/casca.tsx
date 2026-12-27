@@ -49,6 +49,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { AvisoDeAtualizacao } from "./atualizacao.tsx";
 import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
 import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
 import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
@@ -938,6 +939,7 @@ function Aplicacao({
         className="casca-conteudo"
         data-coberta={motivos.sessao || motivos.aceite || Boolean(motivos.bloqueio) || undefined}
       >
+        {!motivos.bloqueio && <AvisoDeAtualizacao canal={canal} />}
         <div className="casca-situacao" role="status">
           {somenteLeitura && estadoDaCopia.situacao !== "ao_vivo" ? (
             <>
@@ -991,6 +993,15 @@ function Aplicacao({
           >
             {motivos.bloqueio === "conta_suspensa" && (
               <Botao onClick={() => void conferirSessao().catch(() => {})}>Tentar de novo</Botao>
+            )}
+            {motivos.bloqueio === "app_desatualizado" && (
+              <>
+                <p>
+                  O que ainda não foi enviado continua guardado neste Mac e sai depois da
+                  atualização.
+                </p>
+                <AvisoDeAtualizacao canal={canal} exigida />
+              </>
             )}
           </TelaEstado>
         </Cobertura>

@@ -31,8 +31,12 @@ export function useEdicoes() {
     /** A edição que já estava aberta vale, a menos que o serviço tenha uma versão mais nova. */
     abrir(nota: NotaEmEdicao, alteradaEm: string | null, arquivada = false): Edicao {
       const anterior = notas.get(nota.id);
+      // Parada sem texto novo: a fila pode já ter sido resolvida, e a nota se lê de novo.
+      const vale =
+        anterior?.salvamento.problema()?.tipo !== "parada" || anterior.salvamento.pendente();
       if (
         anterior &&
+        vale &&
         (anterior.salvamento.pendente() ||
           nota.version === null ||
           (anterior.salvamento.versao() ?? 0) >= nota.version)

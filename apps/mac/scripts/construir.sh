@@ -2,19 +2,26 @@
 # Monta o app: pacote, binário e assinatura local, sem conta da Apple. É trabalho pesado.
 #
 #   construir.sh [--ensaio] [--conta arquivo.json] [--recibo valor] [--identificador id]
-#                [--produto produto.json] [--destino pasta]
+#                [--produto produto.json] [--destino pasta] [--versao 0.0.0] [--compilacao N]
 #
 #   --ensaio   identificador próprio, terminado em .ensaio, e ordens pela entrada padrão
 #   --conta    compilação de teste: leva o endereço do serviço local e a conta sintética. Sem
 #              --ensaio, sai o app de teste: identificador em .teste, "(teste)" no nome
 #   --recibo   valor do recibo de instalação, guardado dentro do app
 #   --identificador  o do app de teste daquela instalação, terminado em .teste
+#   --versao, --compilacao  no lugar dos de identidade.json: é como o ensaio faz duas versões
+#
+#   LISTA_DE_VERSOES          endereço HTTPS da lista assinada de versões
+#   CHAVE_DAS_VERSOES         chave pública Ed25519, em base64; sem a variável, a de identidade.json.
+#                             Sem endereço ou sem chave, o app não procura atualização
+#   IDENTIDADE_DE_ASSINATURA  ver assinar.sh
 set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")/../../.." && pwd)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 ensaio="" conta="" recibo="" proprio="" produto="$raiz/produto.json" destino="$raiz/dist/mac"
+versao="" compilacao=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ensaio) ensaio=1; shift ;;
@@ -23,6 +30,8 @@ while [ $# -gt 0 ]; do
     --identificador) proprio="$2"; shift 2 ;;
     --produto) produto="$2"; shift 2 ;;
     --destino) destino="$2"; shift 2 ;;
+    --versao) versao="$2"; shift 2 ;;
+    --compilacao) compilacao="$2"; shift 2 ;;
     *) echo "Opção desconhecida: $1" >&2; exit 64 ;;
   esac
 done
@@ -75,14 +84,20 @@ texto CFBundleDisplayName "$arquivo"
 texto CFBundlePackageType APPL
 texto CFBundleInfoDictionaryVersion 6.0
 texto CFBundleDevelopmentRegion pt-BR
-texto CFBundleShortVersionString "$(ler "$identidade" versao)"
-texto CFBundleVersion "$(ler "$identidade" compilacao)"
+texto CFBundleShortVersionString "${versao:-$(ler "$identidade" versao)}"
+texto CFBundleVersion "${compilacao:-$(ler "$identidade" compilacao)}"
 texto LSMinimumSystemVersion "$(ler "$identidade" sistemaMinimo)"
 texto NSPrincipalClass NSApplication
 # A assinatura do pacote fixa o destino. O serviço nunca escolhe outra origem ou bucket.
 if [ -n "${ARMAZENAMENTO_ORIGEM:-}" ] && [ -n "${ARMAZENAMENTO_BUCKET:-}" ]; then
   texto OrigemDoArmazenamento "$ARMAZENAMENTO_ORIGEM"
   texto BucketDoArmazenamento "$ARMAZENAMENTO_BUCKET"
+fi
+# Sem os dois, o app não procura atualização.
+chave="${CHAVE_DAS_VERSOES:-$(ler "$identidade" chaveDasVersoes)}"
+if [ -n "${LISTA_DE_VERSOES:-}" ] && [ -n "$chave" ]; then
+  texto ListaDeVersoes "$LISTA_DE_VERSOES"
+  texto ChaveDasVersoes "$chave"
 fi
 plutil -insert NSHighResolutionCapable -bool true "$info"
 plutil -insert LSHasLocalizedDisplayName -bool true "$info"
@@ -107,9 +122,5 @@ fi
 
 if [ -n "$recibo" ]; then printf '%s' "$recibo" >"$app/Contents/Resources/recibo"; fi
 
-# O requisito pelo identificador faz o macOS reconhecer a versão nova como o mesmo app.
-codesign --force --sign - --options runtime --identifier "$identificador" \
-  --entitlements "$raiz/apps/mac/App/entitlements.plist" \
-  -r="designated => identifier \"$identificador\"" "$app"
-codesign --verify --strict "$app"
+bash "$raiz/apps/mac/scripts/assinar.sh" "$app" "$identificador"
 echo "$app"

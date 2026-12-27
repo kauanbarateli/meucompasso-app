@@ -98,3 +98,16 @@
     white-space: nowrap;
   }
 }
+
+.casca-atualizacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-12) var(--mc-space-34);
+}
+
+.casca-atualizacao-acoes {
+  display: flex;
+  gap: var(--mc-space-8);
+}

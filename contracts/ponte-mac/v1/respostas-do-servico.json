@@ -5289,7 +5289,16 @@
       "mudarRepeticao",
       "dividirRepeticao",
       "gerarOcorrencia",
-      "acertarOcorrencia"
+      "acertarOcorrencia",
+      "criarOrcamento",
+      "editarOrcamento",
+      "criarMeta",
+      "editarMeta",
+      "excluirMeta",
+      "restaurarMeta",
+      "registrarAporte",
+      "excluirAporte",
+      "restaurarAporte"
     ],
     "status": 200,
     "servico": {
@@ -6601,6 +6610,279 @@
         "version": null,
         "change_number": null,
         "recorded_at": "2026-12-27T12:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "orcamentoDoMes sai só com os campos dele",
+    "consulta": "orcamentoDoMes",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "fuso": "America/Sao_Paulo",
+        "mes": "2026-12",
+        "orcamento": {
+          "registro": {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b04",
+            "version": 2
+          },
+          "limites": {
+            "moradia": 90000
+          },
+          "anterior": {
+            "moradia": 80000,
+            "lazer": 20000
+          },
+          "limite": 90000,
+          "gasto": 105000,
+          "porcentagem": 117,
+          "linhas": [
+            {
+              "categoria": "moradia",
+              "gasto": 100000,
+              "limite": 90000,
+              "porcentagem": 112
+            },
+            {
+              "categoria": null,
+              "gasto": 5000,
+              "limite": null,
+              "porcentagem": null
+            }
+          ]
+        },
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "fuso": "America/Sao_Paulo",
+        "mes": "2026-12",
+        "orcamento": {
+          "registro": {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b04",
+            "version": 2
+          },
+          "limites": {
+            "moradia": 90000
+          },
+          "anterior": {
+            "moradia": 80000,
+            "lazer": 20000
+          },
+          "limite": 90000,
+          "gasto": 105000,
+          "porcentagem": 117,
+          "linhas": [
+            {
+              "categoria": "moradia",
+              "gasto": 100000,
+              "limite": 90000,
+              "porcentagem": 112
+            },
+            {
+              "categoria": null,
+              "gasto": 5000,
+              "limite": null,
+              "porcentagem": null
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "caso": "orcamentoDoMes com os valores ocultos não leva número",
+    "consulta": "orcamentoDoMes",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "oculto": true,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "fuso": "America/Sao_Paulo",
+        "mes": "2026-12",
+        "orcamento": null,
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "oculto": true,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "fuso": "America/Sao_Paulo",
+        "mes": "2026-12",
+        "orcamento": null
+      }
+    }
+  },
+  {
+    "caso": "metasDaConta sai só com os campos dele",
+    "consulta": "metasDaConta",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "metas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b05",
+            "version": 1,
+            "nome": "Meta sintética",
+            "alvo": 300000,
+            "prazo": "2027-06-30",
+            "separado": 75000,
+            "porcentagem": 25,
+            "aportes": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b06",
+                "version": 1,
+                "valor": 75000,
+                "dia": "2026-12-20"
+              }
+            ]
+          }
+        ],
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "hoje": "2026-12-27",
+        "metas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b05",
+            "version": 1,
+            "nome": "Meta sintética",
+            "alvo": 300000,
+            "prazo": "2027-06-30",
+            "separado": 75000,
+            "porcentagem": 25,
+            "aportes": [
+              {
+                "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b06",
+                "version": 1,
+                "valor": 75000,
+                "dia": "2026-12-20"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "recibo orcamento_do_mes_ja_existe leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "orcamento_do_mes_ja_existe",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "orcamento_do_mes_ja_existe",
+        "message": "Este mês já ganhou limites. Feche, confira e salve de novo.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo meta_indisponivel leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "meta_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "meta_indisponivel",
+        "message": "Esta meta não está disponível.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo aporte_no_futuro leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "aporte_no_futuro",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "aporte_no_futuro",
+        "message": "A data do aporte não pode ser no futuro.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
         "conflicts": [],
         "last_change": null
       }

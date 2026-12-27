@@ -270,3 +270,65 @@ it("remove vencidos em lotes e continua na próxima limpeza", async () => {
   await guarda.limpar(agora);
   expect(await contar()).toBe(0);
 });
+
+it("agrega consultas por referência opaca, isola as contas e limpa os totais vencidos", async () => {
+  const a = await ambiente.pessoa();
+  const b = await ambiente.pessoa();
+  const referencias = await ambiente.comoAdmin<{ titular: string; referencia: string }>(
+    "SELECT owner_id::text AS titular, diagnostic_ref::text AS referencia FROM accounts WHERE owner_id IN ($1, $2)",
+    [a.titular, b.titular],
+  );
+  const refA = referencias.find((linha) => linha.titular === a.titular)?.referencia;
+  const refB = referencias.find((linha) => linha.titular === b.titular)?.referencia;
+  expect(refA).toBeDefined();
+  expect(refB).toBeDefined();
+  expect(refA).not.toBe(refB);
+  const agora = instante("2026-12-26T16:00:00.000Z");
+  const guarda = criarGuardaDiagnostica({ banco: ambiente.banco, catalogo: {} });
+  const normal = () => ({ ...falha(), codigo: "ok" });
+  await guarda.gravar(
+    [
+      { registro: normal(), observadoEm: agora, titular: a.titular },
+      { registro: normal(), observadoEm: agora, titular: a.titular },
+      { registro: normal(), observadoEm: agora, titular: b.titular },
+    ],
+    agora,
+  );
+  const totais = await ambiente.comoAdmin<{ referencia: string; contagem: number }>(
+    "SELECT account_ref::text AS referencia, count::int AS contagem FROM operation_diagnostics.account_usage WHERE account_ref IN ($1::uuid, $2::uuid)",
+    [refA, refB],
+  );
+  expect(totais).toEqual(
+    expect.arrayContaining([
+      { referencia: refA, contagem: 2 },
+      { referencia: refB, contagem: 1 },
+    ]),
+  );
+  await expect(
+    ambiente.banco.comoPessoa(a.titular, (tx) =>
+      sql`SELECT * FROM operation_diagnostics.account_usage`.execute(tx),
+    ),
+  ).rejects.toMatchObject({ code: "42501" });
+  await expect(
+    ambiente.banco.comoExecutor((tx) => sql`SELECT diagnostic_ref FROM accounts`.execute(tx)),
+  ).rejects.toMatchObject({ code: "42501" });
+  await ambiente.banco.comoPessoa(a.titular, (tx) =>
+    sql`SELECT delete_current_account()`.execute(tx),
+  );
+  expect(
+    await ambiente.comoAdmin("SELECT owner_id FROM accounts WHERE diagnostic_ref = $1", [refA]),
+  ).toEqual([]);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT count FROM operation_diagnostics.account_usage WHERE account_ref = $1",
+      [refA],
+    ),
+  ).toHaveLength(1);
+  await guarda.limpar(instante("2027-01-27T00:00:00.000Z"));
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT count FROM operation_diagnostics.account_usage WHERE account_ref IN ($1, $2)",
+      [refA, refB],
+    ),
+  ).toEqual([]);
+});
