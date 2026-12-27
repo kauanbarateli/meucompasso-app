@@ -1,0 +1,4 @@
+provas/foco-rasc-304 (0f3d7d94164f85eda952d0bc4f899a0c859db679): VERDE
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 540 s, 232 passaram, 0 falharam, 86 pulados
