@@ -644,6 +644,14 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        UNION ALL
        SELECT owner_id, id, 1, decode(repeat('ef', 32), 'hex')
          FROM connection_requests WHERE owner_id = $1`,
+    `INSERT INTO private_access_attempts (owner_id, scope, resource_id, channel, failures)
+       VALUES ($1, 'sintetico', gen_random_uuid(), 'senha', 1)`,
+    `INSERT INTO private_access_epochs (owner_id, scope, resource_id)
+       VALUES ($1, 'sintetico', gen_random_uuid())`,
+    `INSERT INTO private_access_passes
+       (owner_id, scope, resource_id, generation, epoch, session_hash, pass_hash, expires_at)
+       VALUES ($1, 'sintetico', gen_random_uuid(), 1, gen_random_uuid(), repeat('a', 43),
+               decode(repeat('ab', 32), 'hex'), now() + interval '5 minutes')`,
     `INSERT INTO connection_account_deletions (owner_id, started_at)
        SELECT owner_id, now() FROM accounts WHERE owner_id <> $1 LIMIT 1`,
   ]) {

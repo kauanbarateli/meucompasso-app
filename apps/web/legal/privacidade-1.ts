@@ -132,6 +132,11 @@ export default {
       ],
       dados: [
         {
+          nome: "Proteção dos acessos privados",
+          paraQue: "Limitar tentativas e invalidar autorizações sem guardar provas ou conteúdo.",
+          prazo: "Até a limpeza periódica depois de deixarem de ser usadas ou a exclusão da conta.",
+        },
+        {
           nome: "Comprovantes e marcas de mudança",
           paraQue:
             "Não gravar a mesma coisa duas vezes e manter as telas em dia. Quando duas mudanças se chocam, o comprovante pode levar um texto seu.",
@@ -148,7 +153,9 @@ export default {
     },
     {
       titulo: "Cookie",
-      paragrafos: ["Usamos cookie para manter você conectado. Não há cookie de propaganda."],
+      paragrafos: [
+        "Usamos cookie para manter você conectado. Outro guarda apenas tema, transparência e movimento neste navegador, por até um ano, inclusive após sair, para aplicar a aparência ao abrir. Ele não identifica sua conta. Não há cookie de propaganda.",
+      ],
     },
     {
       titulo: "Quem recebe os seus dados",
@@ -187,6 +194,23 @@ export default {
       titulo: "Lista completa",
       paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
       dados: [
+        {
+          nome: "Contadores técnicos de tentativas de acesso privado.",
+          paraQue: "Limitar tentativas repetidas sem guardar provas ou conteúdo.",
+          prazo:
+            "Após pelo menos dois dias sem uso, na limpeza periódica, ou na exclusão da conta.",
+        },
+        {
+          nome: "Épocas técnicas de acesso privado.",
+          paraQue: "Impedir que uma autorização antiga volte a valer.",
+          prazo:
+            "Após pelo menos dois dias sem uso, na limpeza periódica, ou na exclusão da conta.",
+        },
+        {
+          nome: "Resumos técnicos de passes de acesso privado, sem o passe em claro.",
+          paraQue: "Limitar o acesso à sessão e ao recurso autorizados.",
+          prazo: "Até a limpeza depois do vencimento ou a exclusão da conta.",
+        },
         {
           nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
           paraQue: "Guardar a transcrição da reunião no Drive.",
@@ -227,6 +251,11 @@ export default {
         {
           nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As escolhas de tema, transparência e movimento.",
+          paraQue: "Aplicar a aparência escolhida nos aparelhos.",
           prazo: "Enquanto a conta existir.",
         },
         {

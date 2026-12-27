@@ -171,6 +171,7 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       ...PROJECOES.filter(
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
+      "public.appearance",
       "public.connection_permissions",
       "public.account_profiles",
       "public.habits",
@@ -725,6 +726,15 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
         "identity.oauthResource",
         "identity.oauthClientResource",
         "identity.client_capability",
+      ],
+    },
+    {
+      motivo:
+        "Controle técnico de tentativas e autorizações de acesso privado, sem provas nem passes em claro.",
+      tabelas: [
+        "public.private_access_attempts",
+        "public.private_access_epochs",
+        "public.private_access_passes",
       ],
     },
     {

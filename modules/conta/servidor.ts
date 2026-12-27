@@ -21,6 +21,7 @@ import {
 import { type Conta, FUSO_DE_RESERVA, recusaDaSenha, regiaoConhecida } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
+import { mudarAparencia } from "./lib/aparencia-servidor.ts";
 import { conta } from "./lib/entidade.ts";
 import { fusoDaConta } from "./lib/fuso-da-conta.ts";
 import { inventario } from "./lib/inventario.ts";
@@ -105,6 +106,7 @@ export const contaNoServidor = {
       },
     },
     comandos: {
+      mudarAparencia,
       editarPerfil,
       trocarFuso: editarConta(trocaDeFuso),
       recusarFuso: editarConta(recusaDeFuso),
@@ -140,6 +142,19 @@ export const contaNoServidor = {
             timezone: { rotulo: "Fuso horário" },
             declined_timezones: { rotulo: "Fusos que você recusou usar" },
             created_at: { rotulo: "Criada em", formato: "instante" },
+          },
+        },
+        aparencia: {
+          titulo: "Aparência",
+          arquivo: "aparencia",
+          campos: {
+            theme: {
+              rotulo: "Tema",
+              codigos: ["sistema", "claro", "grafite"],
+              valores: { sistema: "Igual ao sistema", claro: "Claro", grafite: "Grafite" },
+            },
+            transparency: { rotulo: "Transparência" },
+            reduce_motion: { rotulo: "Reduzir movimento" },
           },
         },
         perfil: {
@@ -187,6 +202,12 @@ export const contaNoServidor = {
             ])
             .where("owner_id", "=", titular as Id)
             .executeTakeFirst(),
+          aparencia:
+            (
+              await sql`SELECT theme, transparency, reduce_motion FROM appearance WHERE owner_id = ${titular}`.execute(
+                banco,
+              )
+            ).rows[0] ?? null,
           aceites: await tabelas(banco)
             .selectFrom("policy_acceptances")
             .select(["document", "text_version", "accepted_at"])
