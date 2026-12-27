@@ -1,0 +1,12 @@
+provas/so-mac-navegador-livros (7651a461d173cff2a35be794efa05f1d914e0911): VERMELHO
+minutos: 10
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-chromium: failure, 159 s, 179 passaram, 2 falharam, 148 pulados
+  [mac-chromium] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: locator('.bloco-registrado').filter({ has: getByRole('heading', { name: 'Drive', exact: true }) }).getByRole('status').filter({ hasText: 'Ainda carregando.' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount" locato
+  [mac-chromium] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: locator('aside.menu').locator('a[href="/drive"]') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" locator('aside.menu').locator('a[href="/drive"]') with timeout 5000ms - waiting for locator('aside.men
+roteiro-mac-webkit: failure, 408 s, 179 passaram, 2 falharam, 148 pulados
+  [mac-webkit] acompanhamento.spec.ts › o bloco real avisa após três segundos e aceita a resposta tardia ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: locator('.bloco-registrado').filter({ has: getByRole('heading', { name: 'Drive', exact: true }) }).getByRole('status').filter({ hasText: 'Ainda carregando.' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount" locato
+  [mac-webkit] tela-estreita.spec.ts › faixa estreita mantém a ordem de navegação por teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: locator('aside.menu').locator('a[href="/drive"]') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" locator('aside.menu').locator('a[href="/drive"]') with timeout 5000ms - waiting for locator('aside.men
+sem relatório: swift
+sem relatório: testes-mac
+sem relatório: roteiro-mac-casca
