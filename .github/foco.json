@@ -1,1 +1,1 @@
-{"testes": ["packages/sync/tests", "packages/cliente/tests", "modules/tarefas/tests", "apps/mac/tests/envio.test.ts", "apps/mac/tests/indicador-do-envio.test.tsx", "apps/mac/tests/contrato-dos-modulos.test.ts"]}
+{"testes": ["packages/sync/tests", "packages/cliente/tests", "modules/tarefas/tests", "modules/conexoes/tests/destino.test.ts", "apps/web/tests/pagina.test.tsx", "apps/mac/tests/envio.test.ts", "apps/mac/tests/indicador-do-envio.test.tsx", "apps/mac/tests/contrato-dos-modulos.test.ts", "apps/mac/tests/situacoes.test.ts"]}
