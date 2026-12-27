@@ -1,0 +1,4 @@
+provas/foco-candidato2 (96d91ce802b4de59ef0790c366b397631563e663): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 208 s, 847 passaram, 0 falharam, 1 pulados
