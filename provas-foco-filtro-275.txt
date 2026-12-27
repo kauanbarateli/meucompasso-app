@@ -1,0 +1,4 @@
+provas/foco-filtro-275 (e772391e6f2a1b89ddc777260118ce3b596ab768): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 157 s, 30 passaram, 0 falharam, 0 pulados
