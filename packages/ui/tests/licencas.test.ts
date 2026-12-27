@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const ui = fileURLToPath(new URL("..", import.meta.url));
 const web = fileURLToPath(new URL("../../../apps/web", import.meta.url));
+const cofre = fileURLToPath(new URL("../../../modules/cofre", import.meta.url));
 const registro = readFileSync(join(ui, "LICENCAS.txt"), "utf8");
 type Manifesto = { name: string; version: string; dependencies?: Record<string, string> };
 const manifesto = (caminho: string): Manifesto => JSON.parse(readFileSync(caminho, "utf8"));
@@ -21,9 +22,11 @@ describe("licenças das dependências da interface", () => {
       ...Object.keys(manifesto(join(ui, "package.json")).dependencies ?? {}).map((nome) =>
         pacote(nome, ui),
       ),
-      ...Object.keys(manifesto(join(web, "package.json")).dependencies ?? {})
-        .filter((nome) => !nome.startsWith("@app/"))
-        .map((nome) => pacote(nome, web)),
+      ...[web, cofre].flatMap((raiz) =>
+        Object.keys(manifesto(join(raiz, "package.json")).dependencies ?? {})
+          .filter((nome) => !nome.startsWith("@app/"))
+          .map((nome) => pacote(nome, raiz)),
+      ),
     ];
     const reactDom = dependencias.find((item) => item.manifesto.name === "react-dom");
     expect(reactDom).toBeDefined();
