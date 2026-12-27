@@ -378,7 +378,9 @@ export function ProvedorDoCliente({
       setEndereco(location.pathname);
       setAguardandoHistorico(false);
     });
-    return parar;
+    return () => {
+      parar();
+    };
   }, [janelaDaPaginaAnterior]);
   useEffect(() => {
     if (!aguardandoHistorico) return;
