@@ -437,6 +437,16 @@ export default {
           prazo:
             "O código do pedido sai ao terminar ou na limpeza diária depois de vencer. Os de acesso saem com a confirmação do encerramento ou na exclusão da conta.",
         },
+        {
+          nome: "Situação do Cofre, chaves cifradas e resumos de conferência.",
+          paraQue: "Configurar o Cofre e separar o acesso dele da entrada na conta.",
+          prazo: "Até a substituição da configuração interrompida ou a exclusão da conta.",
+        },
+        {
+          nome: "Identificadores de configurações antigas do Cofre.",
+          paraQue: "Impedir que uma configuração antiga volte a aceitar pedidos.",
+          prazo: "Até a exclusão da conta.",
+        },
       ],
     },
   ],

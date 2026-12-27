@@ -204,6 +204,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   expect([...registradas].sort()).toEqual(
     [
       "calendarioDoGoogle",
+      "cofre",
       "conexao",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
@@ -548,6 +549,22 @@ describe("toda tabela com dado de pessoa", () => {
       SELECT owner_id, id, 1, '{}'::jsonb FROM account_exports WHERE owner_id = ${a.titular}
     `.execute(banco),
     );
+    await contexto(a, async ({ banco }) => {
+      const envelope = Buffer.alloc(61);
+      envelope[0] = 1;
+      const resumo = Buffer.alloc(32);
+      await sql`INSERT INTO vaults (
+        owner_id, id, vault_id, version, format, state, kdf, password_salt,
+        password_envelope, password_verifier_hash, recovery_envelope, recovery_verifier_hash,
+        key_proof_hash, pass_proof_hash, changed_at, changed_channel
+      ) VALUES (
+        ${a.titular}, ${ambiente.novoId()}, ${ambiente.novoId()}, 1, 1, 'unconfirmed', '{}',
+        ${Buffer.alloc(16)}, ${envelope}, ${resumo}, ${envelope}, ${resumo}, ${resumo},
+        ${resumo}, now(), 'web'
+      )`.execute(banco);
+      await sql`INSERT INTO vault_retired_ids (owner_id, vault_id)
+        VALUES (${a.titular}, ${ambiente.novoId()})`.execute(banco);
+    });
     const conexao = ambiente.novoId();
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,

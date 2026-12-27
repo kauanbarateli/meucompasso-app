@@ -7,6 +7,7 @@ import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Relogio } from "@app/base/relogio";
 import { instante } from "@app/base/tempo";
 import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
+import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { type EnviarEmail, simularEnvioDeEmail } from "@app/conectores/email";
 import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
@@ -34,6 +35,12 @@ const registrar = (registro: object) => console.log(JSON.stringify(registro));
 const agendaNoServidor = criarAgendaNoServidor(registrar);
 
 export const CONTA = contaNoServidor;
+export function cofreLiberado(titular: string): boolean {
+  return (process.env.COFRE_CONTAS_DE_TESTE ?? "")
+    .split(",")
+    .some((id) => id.trim().toLowerCase() === titular);
+}
+
 export const MODULOS = [
   contaNoServidor,
   tarefasNoServidor,
@@ -43,6 +50,7 @@ export const MODULOS = [
   arquivosNoServidor,
   moduloDosPacotes,
   moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
+  criarCofreNoServidor(cofreLiberado),
   moduloDoAssistente({
     fontes: [
       {

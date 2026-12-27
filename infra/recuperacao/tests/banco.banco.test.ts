@@ -556,7 +556,20 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   }
 
   // A cópia trata as credenciais como bytes opacos. Os bytes do ensaio são sintéticos.
+  const envelope = Buffer.alloc(61);
+  envelope[0] = 1;
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO vaults (
+       owner_id, id, vault_id, version, format, state, kdf, password_salt,
+       password_envelope, password_verifier_hash, recovery_envelope, recovery_verifier_hash,
+       key_proof_hash, pass_proof_hash, changed_at, changed_channel
+     ) VALUES ($1, gen_random_uuid(), gen_random_uuid(), 1, 1, 'unconfirmed', '{}',
+               $2, $3, $4, $3, $4, $4, $4, now(), 'web')`,
+    [a, Buffer.alloc(16), envelope, Buffer.alloc(32)],
+  );
   for (const sql of [
+    `INSERT INTO vault_retired_ids (owner_id, vault_id) VALUES ($1, gen_random_uuid())`,
     `INSERT INTO connections
        (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
        VALUES ($1, gen_random_uuid(), 'google', 'conta-da-copia',

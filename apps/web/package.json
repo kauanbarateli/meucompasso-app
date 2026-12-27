@@ -26,6 +26,7 @@
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
     "@app/cliente": "workspace:*",
+    "@app/cofre": "workspace:*",
     "@app/conectores": "workspace:*",
     "@app/conexoes": "workspace:*",
     "@app/conta": "workspace:*",
