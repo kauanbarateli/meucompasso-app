@@ -1,0 +1,7 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": true,
+  "access": {
+    "status": "pausado"
+  }
+}
