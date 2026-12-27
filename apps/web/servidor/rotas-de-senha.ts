@@ -9,7 +9,6 @@ import { mudarSenha, solicitarRecuperacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
 import { modeloDeEmail } from "@app/servidor/email";
 import { temCookieDeSessao } from "@app/servidor/identidade";
-import { permitirRecuperacao } from "@app/servidor/limites-de-abuso";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
@@ -84,7 +83,7 @@ export const recuperar = rota(
   async (
     _pedido,
     corpo,
-    { identidade, banco, entregarRecuperacao, depoisDaResposta, origem, relogio },
+    { identidade, entregarRecuperacao, depoisDaResposta, origem, relogio },
   ) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
@@ -92,12 +91,6 @@ export const recuperar = rota(
       const agora = relogio.agora();
       // A resposta sai antes de saber se a conta existe: a procura acontece no trabalho.
       const preparar = async () => {
-        const chave = process.env.RECIBO_CHAVE;
-        if (!chave) throw new Error("Falta a chave do limite de recuperação.");
-        const limite = Number(process.env.LIMITE_RECUPERACAO_HORA ?? "3");
-        if (!(await permitirRecuperacao(banco.conexoes, chave, entrada.data.email, limite))) {
-          return undefined;
-        }
         let mensagem: MensagemDeEmail | undefined;
         const enviar = (para: string, link: string) => {
           mensagem = { tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") };

@@ -172,6 +172,8 @@ async function prepararBanco({
 }) {
   const marca = randomBytes(8).toString("hex");
   const objeto = `${String(numero).padStart(8, "0")}-${marca}`;
+  // Só conte exclusões conhecidas antes de fixar o retrato do banco.
+  const { nomes: exclusions } = await prepararExclusoes(armazem, anterior === null);
   // Antes do retrato: o que confirmou até aqui está nele.
   const coberto = agora().toISOString();
   await conexao.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
@@ -192,7 +194,6 @@ async function prepararBanco({
     schema: resumo,
     capture: captura,
   };
-  const { nomes: exclusions } = await prepararExclusoes(armazem, numero === 1);
   const versoes = await listarVersoes(conexao);
 
   if (motivo || !anterior) {
@@ -244,6 +245,7 @@ export async function copiar({
   armazenamento,
   agora,
   completa: pedida = false,
+  numeroMinimo = 1,
 }: {
   origem: Servidor;
   oficina: Servidor;
@@ -252,6 +254,8 @@ export async function copiar({
   agora: () => Date;
   /** A completa de rotina, que confere a trilha contra a origem inteira. */
   completa?: boolean;
+  /** Mantém a sequência quando o acervo já descartou os pontos anteriores. */
+  numeroMinimo?: number;
 }): Promise<Copia> {
   try {
     const admin = await oficina.administrar("postgres");
@@ -269,7 +273,7 @@ export async function copiar({
     });
     armazem.vincularOrigem(identidade);
     const anterior = ultimoPonto(armazem);
-    const numero = proximoPonto(armazem);
+    const numero = Math.max(proximoPonto(armazem), numeroMinimo);
     let forcarCompleta = pedida ? "pedida" : null;
     let bytesDeArquivos = 0;
 

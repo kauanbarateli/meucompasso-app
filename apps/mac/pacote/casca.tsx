@@ -21,7 +21,7 @@ import {
   type PortaDeDadosDoMac,
 } from "@app/cliente/mac";
 import { TelaDoCofre, useCofreLiberado } from "@app/cofre/interface";
-import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
+import { GerenteDaTransparenciaDoMac, RodapeDaConta, useMinhaConta } from "@app/conta/interface";
 import {
   Estrutura,
   type ReferenciaDaLeitura,
@@ -843,6 +843,7 @@ function Aplicacao({
             dados={tarefasLocais?.dados ?? cliente.dados}
             aceitesConfirmados={anunciados}
           >
+            <GerenteDaTransparenciaDoMac />
             <EnviosDoMac>
               <ProvedorDaReferenciaDoPainel value={referencia}>
                 <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
