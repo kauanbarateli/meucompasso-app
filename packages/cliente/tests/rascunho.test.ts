@@ -17,6 +17,20 @@ const gerarChave = async () =>
     "encrypt",
     "decrypt",
   ])) as unknown as CryptoKey;
+function criarTrava() {
+  let fila: Promise<void> = Promise.resolve();
+  return {
+    request<T>(_nome: string, operacao: () => Promise<T>): Promise<T> {
+      const resultado = fila.then(operacao);
+      fila = resultado.then(
+        () => {},
+        () => {},
+      );
+      return resultado;
+    },
+  };
+}
+const trava = criarTrava();
 const agora = () => 1_000_000;
 const rascunho = {
   tela: "nova-tarefa" as const,
@@ -35,6 +49,7 @@ describe("depósito de rascunhos", () => {
       armazenamento: memoria,
       chave: await gerarChave(),
       cifra: webcrypto as unknown as Crypto,
+      trava,
       agora,
     });
     expect(await deposito.gravar(rascunho)).toBe(false);
@@ -51,6 +66,7 @@ describe("depósito de rascunhos", () => {
       chave: chaveA,
       autorizado: true,
       cifra: webcrypto as unknown as Crypto,
+      trava,
       agora,
     });
     const b = criarDepositoDeRascunhos({
@@ -58,10 +74,11 @@ describe("depósito de rascunhos", () => {
       chave: chaveB,
       autorizado: true,
       cifra: webcrypto as unknown as Crypto,
+      trava,
       agora,
     });
     expect(await a.gravar(rascunho)).toBe(true);
-    expect([...memoria.valores.keys()]).toEqual(["rascunhos"]);
+    expect([...memoria.valores.keys()].sort()).toEqual(["rascunhos", "rascunhos-geracao"]);
     const guardado = JSON.stringify([...memoria.valores]);
     expect(guardado).not.toContain(rascunho.titulo);
     expect(guardado).not.toContain(rascunho.descricao);
@@ -77,6 +94,7 @@ describe("depósito de rascunhos", () => {
       chave: await gerarChave(),
       autorizado: true,
       cifra: webcrypto as unknown as Crypto,
+      trava,
       agora,
     });
     const detalhe = {
@@ -92,6 +110,103 @@ describe("depósito de rascunhos", () => {
     expect(await deposito.ler("detalhe-tarefa", detalhe.registro)).toEqual(detalhe);
   });
 
+  it("duas abas preservam os rascunhos gravados ao mesmo tempo", async () => {
+    const memoria = armazenamento();
+    const chave = await gerarChave();
+    const coordenacao = criarTrava();
+    const criar = () =>
+      criarDepositoDeRascunhos({
+        armazenamento: memoria,
+        chave,
+        autorizado: true,
+        cifra: webcrypto as unknown as Crypto,
+        trava: coordenacao,
+        agora,
+      });
+    const primeira = criar();
+    const segunda = criar();
+    const detalhe = {
+      ...rascunho,
+      tela: "detalhe-tarefa" as const,
+      registro: "tarefa-sintetica",
+      versao: 2,
+    };
+    expect(await Promise.all([primeira.gravar(rascunho), segunda.gravar(detalhe)])).toEqual([
+      true,
+      true,
+    ]);
+    expect(await primeira.ler("nova-tarefa", null)).toEqual(rascunho);
+    expect(await primeira.ler("detalhe-tarefa", detalhe.registro)).toEqual(detalhe);
+  });
+
+  it("a saída impede que uma aba antiga volte a gravar depois da limpeza", async () => {
+    const memoria = armazenamento();
+    const chave = await gerarChave();
+    const coordenacao = criarTrava();
+    const criar = () =>
+      criarDepositoDeRascunhos({
+        armazenamento: memoria,
+        chave,
+        autorizado: true,
+        cifra: webcrypto as unknown as Crypto,
+        trava: coordenacao,
+        agora,
+      });
+    const antiga = criar();
+    const saida = criar();
+    await antiga.gravar(rascunho);
+    await saida.apagar();
+    expect(await antiga.gravar(rascunho)).toBe(false);
+    expect(await antiga.ler("nova-tarefa", null)).toBeNull();
+    expect(memoria.valores.has("rascunhos")).toBe(false);
+  });
+
+  it("sair imediatamente após abrir remove um rascunho existente", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const chave = await gerarChave();
+    const criar = () =>
+      criarDepositoDeRascunhos({
+        armazenamento: memoria,
+        chave,
+        autorizado: true,
+        cifra: webcrypto as unknown as Crypto,
+        trava: coordenacao,
+        agora,
+      });
+    const anterior = criar();
+    await anterior.gravar(rascunho);
+    const abrindo = criar();
+    await abrindo.apagar();
+    expect(memoria.valores.has("rascunhos")).toBe(false);
+    expect(await anterior.ler("nova-tarefa", null)).toBeNull();
+  });
+
+  it("uma aba antiga não apaga o rascunho criado depois da troca de conta", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const chaveA = await gerarChave();
+    const chaveB = await gerarChave();
+    const criar = (chave: CryptoKey) =>
+      criarDepositoDeRascunhos({
+        armazenamento: memoria,
+        chave,
+        autorizado: true,
+        cifra: webcrypto as unknown as Crypto,
+        trava: coordenacao,
+        agora,
+      });
+    const saida = criar(chaveA);
+    const antiga = criar(chaveA);
+    await saida.gravar(rascunho);
+    await saida.apagar();
+    const nova = criar(chaveB);
+    const deB = { ...rascunho, titulo: "Texto sintético de B" };
+    expect(await nova.gravar(deB)).toBe(true);
+    await antiga.apagar();
+    expect(await nova.ler("nova-tarefa", null)).toEqual(deB);
+  });
+
   it("não retoma um rascunho depois de 30 dias", async () => {
     const memoria = armazenamento();
     let instante = 1_000_000;
@@ -100,12 +215,13 @@ describe("depósito de rascunhos", () => {
       chave: await gerarChave(),
       autorizado: true,
       cifra: webcrypto as unknown as Crypto,
+      trava,
       agora: () => instante,
     });
     await deposito.gravar(rascunho);
     instante += 30 * 24 * 60 * 60 * 1000;
     expect(await deposito.ler("nova-tarefa", null)).toBeNull();
-    expect(memoria.valores.size).toBe(0);
+    expect(memoria.valores.has("rascunhos")).toBe(false);
   });
 
   it("recusa uma chave exportável", async () => {
@@ -119,6 +235,7 @@ describe("depósito de rascunhos", () => {
         armazenamento: memoria,
         chave,
         cifra: webcrypto as unknown as Crypto,
+        trava,
         agora,
       }),
     ).toThrow();
@@ -132,6 +249,7 @@ describe("depósito de rascunhos", () => {
       chave: await gerarChave(),
       autorizado: true,
       cifra: webcrypto as unknown as Crypto,
+      trava,
       agora,
     });
     await expect(deposito.gravar({ ...rascunho, tela: "senha" } as never)).rejects.toThrow();
@@ -139,9 +257,9 @@ describe("depósito de rascunhos", () => {
     await expect(
       deposito.gravar({ ...rascunho, senha: "segredo sintético" } as never),
     ).rejects.toThrow();
-    expect(memoria.valores.size).toBe(0);
+    expect(memoria.valores.has("rascunhos")).toBe(false);
     await deposito.gravar(rascunho);
     await deposito.apagar();
-    expect(memoria.valores.size).toBe(0);
+    expect(memoria.valores.has("rascunhos")).toBe(false);
   });
 });
