@@ -1,0 +1,39 @@
+provas/foco-tipos-leva-316 (fc5b434afb22afd8954da70ad59682dae7b57a61): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 37 s
+  $ tsc -b
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(16,22): error TS2339: Property 'createSourceFile' does not exist on type 'typeof import("/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version")'.
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(19,10): error TS2339: Property 'ScriptTarget' does not exist on type 'typeof import("/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version")'.
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(21,34): error TS2339: Property 'ScriptKind' does not exist on type 'typeof import("/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version")'.
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(21,54): error TS2339: Property 'ScriptKind' does not exist on type 'typeof import("/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version")'.
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(23,29): error TS2694: Namespace '"/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version"' has no exported member 'Node'.
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(24,14): error TS2339: Property 'isCallExpression' does not exist on type 'typeof import("/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version")'.
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(26,25): error TS2339: Property 'isIdentifier' does not exist on type 'typeof import("/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version")'.
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(28,16): error TS2339: Property 'isPropertyAccessExpression' does not exist on type 'typeof import("/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version")'.
+  config/fronteiras/tests/sem-dialogos-nativos.test.ts(36,10): error TS2339: Property 'forEachChild' does not exist on type 'typeof import("/home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/typescript@7.1.2/node_modules/typescript/lib/version")'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2192 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
