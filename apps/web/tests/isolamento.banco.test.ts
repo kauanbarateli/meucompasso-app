@@ -587,6 +587,28 @@ describe("toda tabela com dado de pessoa", () => {
       await sql`INSERT INTO connection_account_deletions (owner_id, started_at)
         VALUES (${a.titular}, now())`.execute(banco);
     });
+    const publicacao = ambiente.novoId();
+    await contexto(a, ({ banco }) =>
+      sql`INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at)
+        VALUES (${a.titular}, ${publicacao}, ${ambiente.novoId()}, 'cliente-sintetico', '1', now())`.execute(
+        banco,
+      ),
+    );
+    await contexto(a, async ({ banco }) => {
+      const documento = ambiente.novoId();
+      await sql`
+        INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+        VALUES (${a.titular}, ${documento}, 'Transcrição sintética', now(), 'timbro')
+      `.execute(banco);
+      await sql`
+        INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+        VALUES (${a.titular}, ${documento}, '{}'::jsonb, 2)
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+        VALUES (${a.titular}, 'cliente-sintetico', ${ambiente.novoId()}, ${publicacao}, now())
+      `.execute(banco);
+    });
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
           changed_at, changed_channel)

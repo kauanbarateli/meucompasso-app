@@ -9,7 +9,7 @@ const REGIOES = ["America/Sao_Paulo", "Europe/Lisbon", "Asia/Tokyo", "America/Be
 
 it("escreve a cidade em português e a diferença do dia pedido", () => {
   expect(rotuloDoFuso(fuso("America/Sao_Paulo"), JANEIRO)).toBe("São Paulo (UTC−3)");
-  expect(rotuloDoFuso(fuso("Europe/Lisbon"), JANEIRO)).toBe("Lisboa (UTC)");
+  expect(rotuloDoFuso(fuso("Europe/Lisbon"), JANEIRO)).toBe("Lisboa (UTC+0)");
   expect(rotuloDoFuso(fuso("Europe/Lisbon"), JULHO)).toBe("Lisboa (UTC+1)");
 });
 
@@ -29,4 +29,27 @@ it("sem nada escrito, lista tudo com o Brasil primeiro", () => {
     "Europe/Lisbon",
     "Asia/Tokyo",
   ]);
+});
+
+it("fora do Brasil, a ordem é a do nome em português", () => {
+  const regioes = ["Europe/Lisbon", "Europe/Stockholm"].map(fuso);
+
+  // Em inglês seria "Lisbon" antes de "Stockholm"; em português, "Estocolmo" vem primeiro.
+  expect(buscarFusos("", regioes, JANEIRO).map(({ fuso }) => fuso)).toEqual([
+    "Europe/Stockholm",
+    "Europe/Lisbon",
+  ]);
+});
+
+it("o fuso já escolhido aparece mesmo quando ficaria fora do corte", () => {
+  const manter = fuso("Europe/Lisbon");
+  const lista = buscarFusos("", REGIOES, JANEIRO, { limite: 2, manter });
+
+  expect(lista.map(({ fuso }) => fuso)).toEqual([
+    "Europe/Lisbon",
+    "America/Belem",
+    "America/Sao_Paulo",
+  ]);
+  // Procurando outra coisa, a lista é a da procura.
+  expect(buscarFusos("toquio", REGIOES, JANEIRO, { manter })).toHaveLength(1);
 });

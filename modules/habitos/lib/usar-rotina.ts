@@ -177,6 +177,12 @@ export function useRotina({ soHoje = false } = {}) {
             if (!oUltimo) continue;
             queridos.delete(chave);
             recusar(recibo.message ?? "Este hábito mudou em outro lugar.");
+            if (recibo.result !== "conflict") return;
+            // Tela de antes de uma troca de fuso: a leitura nova diz se o dia já chegou.
+            await reler().catch(() => {});
+            if (queridos.has(chave)) continue;
+            const hoje = ler()?.hoje;
+            if (hoje && querido.dia > hoje) recusar("Este dia ainda não chegou na sua conta.");
             return;
           }
           if (oUltimo) queridos.delete(chave);

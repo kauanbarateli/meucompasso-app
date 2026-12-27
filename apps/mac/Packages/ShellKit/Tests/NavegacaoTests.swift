@@ -22,6 +22,12 @@ final class NavegacaoTests: XCTestCase {
         }
     }
 
+    /// Carregar por cima da janela levaria o que está escrito nela.
+    func testPedidoDeJanelaNovaNaoTrocaODocumento() {
+        XCTAssertEqual(decidir("pacote://app/aceite", .janelaNova), .recusar)
+        XCTAssertEqual(decidir("pacote://app/", .janelaNova), .recusar)
+    }
+
     func testNaoHaVoltaAUmDocumento() {
         XCTAssertEqual(decidir("pacote://app/", .historico), .recusar)
         XCTAssertEqual(decidir("pacote://app/tarefas", .historico), .recusar)

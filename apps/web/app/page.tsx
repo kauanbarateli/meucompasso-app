@@ -22,6 +22,7 @@ export default async function Pagina() {
         agora={pagina.agora}
         tarefasDeHoje={pagina.dados}
         minhaConta={pagina.minhaConta}
+        fusoDaConta={pagina.fusoDaConta}
         {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}
       />
     </PaginaComConta>

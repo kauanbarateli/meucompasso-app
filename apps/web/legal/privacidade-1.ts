@@ -182,6 +182,22 @@ export default {
       paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
       dados: [
         {
+          nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
+          paraQue: "Guardar a transcrição da reunião no Drive.",
+          prazo:
+            "Enquanto estiver no Drive. A lixeira é limpa após trinta dias ou quando você a esvazia.",
+        },
+        {
+          nome: "Sessão, publicação, aplicativo autorizado, versão do aviso e referência à cópia recebida.",
+          paraQue: "Conferir quem pode publicar e devolver o estado da publicação.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "O identificador de cada envio, a publicação e a data de recebimento.",
+          paraQue: "Reconhecer um reenvio e devolver o mesmo recibo.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
           nome: "Que você pediu uma cópia dos seus dados, o andamento e quando vence.",
           paraQue: "Mostrar o andamento e habilitar o download no prazo.",
           prazo: "O histórico do pedido fica enquanto a conta existir.",
