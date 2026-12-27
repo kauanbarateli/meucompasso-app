@@ -1,0 +1,4 @@
+provas/foco-cofre-335 (541bdde009393eaadea8474125287bcb7a3fe5c9): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 350 s, 4 passaram, 0 falharam, 0 pulados
