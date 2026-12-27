@@ -2,7 +2,7 @@ import type { Contexto } from "@app/servidor/modulo";
 import type { Ambiente, Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { tarefasNoServidor } from "../servidor.ts";
-import { abrirTarefas, criar } from "./apoio.ts";
+import { abrirTarefas, criar, tarefasDaCopia } from "./apoio.ts";
 
 let ambiente: Ambiente;
 let pessoa: Pessoa;
@@ -52,10 +52,8 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
           agora: ambiente.relogio.agora(),
         } as Contexto)) as T,
     );
-  const exportado = await comoPessoa<{ tarefas: { id: string; deleted_at: Date | null }[] }>(
-    "exportar",
-  );
-  expect(exportado.tarefas).toEqual(
+  const exportado = await tarefasDaCopia(ambiente, pessoa);
+  expect(exportado).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         id,
@@ -75,5 +73,6 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
   expect((await restaurar()).corpo.receipt).toMatchObject({ result: "applied", version: 4 });
   await pessoa.comando("excluirTarefa", { entity_id: id, observed_version: 4 });
   await comoPessoa("excluir");
-  expect(await comoPessoa("exportar")).toEqual({ tarefas: [] });
+  expect(await tarefasDaCopia(ambiente, pessoa)).toEqual([]);
+  expect(await comoPessoa("exportar")).toEqual({ posicoes: [] });
 });

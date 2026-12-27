@@ -1,6 +1,7 @@
 "use client";
 
 import { lerProduto } from "@app/base/produto";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import { useCliente, useDiaDeHoje } from "@app/cliente/interface";
 import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
 import { Estrutura, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel/interface";
@@ -18,6 +19,9 @@ class FronteiraDoProvedor extends Component<
   override state = { falhou: false };
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
   override render() {
     return this.state.falhou ? this.props.reserva : this.props.children;

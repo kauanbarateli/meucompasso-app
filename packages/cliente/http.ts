@@ -1,6 +1,7 @@
 /** A porta de dados pela API, na mesma origem: o navegador manda o cookie sozinho. */
 import { type Instante, instante } from "@app/base/tempo";
 import { FalhaDeDados, type PortaDeDados, type Recibo } from "./dados.ts";
+import { idDoPedido } from "./diagnostico.ts";
 
 /** Sem resposta neste tempo, a tela devolve o controle. Reenviar é seguro. */
 const ESPERA = 15_000;
@@ -27,7 +28,12 @@ export function criarDadosHttp(
 ): PortaDeDados {
   async function pedir(caminho: string, opcoes: RequestInit = {}) {
     let resposta: Response;
-    let corpo: { data?: unknown; receipt?: Recibo; error?: { code: string; message: string } };
+    let corpo: {
+      data?: unknown;
+      receipt?: Recibo;
+      request_id?: unknown;
+      error?: { code: string; message: string };
+    };
     try {
       resposta = await buscar(caminho, {
         ...opcoes,
@@ -42,7 +48,11 @@ export function criarDadosHttp(
     }
     if (!resposta.ok) {
       const { code = "indisponivel", message = SEM_RESPOSTA } = corpo.error ?? {};
-      throw new FalhaDeDados(code, message);
+      throw new FalhaDeDados(
+        code,
+        message,
+        resposta.status >= 500 ? idDoPedido(corpo.request_id) : undefined,
+      );
     }
     return corpo;
   }

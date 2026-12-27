@@ -128,6 +128,30 @@ describe("agendamento da hospedagem", () => {
     expect(visitas).toEqual(Array.from({ length: 3 }, () => ({ conexoes: 1, consultas: 11 })));
   });
 
+  it("o agendador desperta o correio vencido e deixa a mensagem futura", async () => {
+    const { agendador } = await aplicacao();
+    const vencido = ambiente.novoId();
+    const futuro = ambiente.novoId();
+    await ambiente.comoAdmin(
+      `INSERT INTO identity.email_outbox (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)
+       VALUES ($1, $3, 'senha_trocada', repeat('a', 43), decode('00', 'hex'), now() - interval '1 minute', now() + interval '1 hour'),
+              ($2, $3, 'email_trocado', repeat('b', 43), decode('00', 'hex'), now() + interval '1 hour', now() + interval '2 hours')`,
+      [vencido, futuro, a.titular],
+    );
+    try {
+      expect((await agendador()).status).toBe(204);
+      expect(
+        await ambiente.comoAdmin("SELECT id FROM identity.email_outbox WHERE id = ANY($1)", [
+          [vencido, futuro],
+        ]),
+      ).toEqual([{ id: futuro }]);
+    } finally {
+      await ambiente.comoAdmin("DELETE FROM identity.email_outbox WHERE id = ANY($1)", [
+        [vencido, futuro],
+      ]);
+    }
+  });
+
   it("pedido sem o segredo não chega ao banco", async () => {
     const { agendador } = await aplicacao();
     const contagem = contarBanco();

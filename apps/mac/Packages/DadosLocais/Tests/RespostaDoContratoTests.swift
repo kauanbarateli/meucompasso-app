@@ -51,7 +51,7 @@ final class RespostaDoContratoTests: XCTestCase {
             case .falha(let codigo, let mensagem): obtido = ["codigo": codigo, "mensagem": mensagem]
             case .dados(let dados): obtido = ["dados": try valor(dados)]
             case .recibo(let dados): obtido = ["recibo": try valor(dados)]
-            case .conta: obtido = [:]
+            case .conta, .falhaDoPedido: obtido = [:]
             }
             XCTAssertEqual(obtido as NSDictionary, try XCTUnwrap(caso["pagina"] as? NSDictionary), nome)
         }

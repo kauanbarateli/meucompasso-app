@@ -13,7 +13,13 @@ import type { Banco } from "./banco.ts";
 import { horaDaLimpeza, recusaDoAgendador } from "./lib/agendador.ts";
 import { executarComando } from "./lib/comando.ts";
 import type { TrabalhoComCompensacao, TrabalhoComDesistencia } from "./lib/desistencia.ts";
-import { descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
+import {
+  catalogoDeDiagnostico,
+  descreverFalha,
+  type MetadadosDoDiagnostico,
+  protegerRegistro,
+  type RegistrarDiagnostico,
+} from "./lib/diagnostico.ts";
 import { concluir, falhar, limitarDuracao, type Posse, tomar, travar } from "./lib/fila.ts";
 import { LIMITES } from "./lib/limites.ts";
 import {
@@ -56,6 +62,8 @@ export interface FontesDoExecutor {
   /** A mesma chave dos recibos da API. */
   chave: string;
   registrar: RegistrarDiagnostico;
+  diagnostico?: MetadadosDoDiagnostico;
+  manterDiagnostico?: (limpar: boolean) => void;
   armazenamento?: Pick<ArmazenamentoDeArquivos, "remover">;
   /** Falso cancela o trabalho, sem efeito. */
   moduloAtivo?: (contexto: Contexto, modulo: string) => Promise<boolean>;
@@ -67,7 +75,11 @@ export interface Executor {
   /** O passo de depois de uma resposta: nunca rejeita, para não atrapalhar quem o chamou. */
   disparar(): Promise<void>;
   /** A chamada do agendador: confere o segredo, executa e, uma vez por dia, limpa. */
-  atender(pedido: Request, segredo: string | undefined): Promise<Response>;
+  atender(
+    pedido: Request,
+    segredo: string | undefined,
+    despacharCorreio?: () => Promise<void>,
+  ): Promise<Response>;
   /** Apaga o que passou do prazo. Repetir não faz mal. */
   limpar(): Promise<void>;
 }
@@ -96,7 +108,12 @@ function operacaoDoTrabalho(trabalho: Id, ordem: number): Id {
 }
 
 export function criarExecutor(fontes: FontesDoExecutor): Executor {
-  const { banco, conta, relogio, registrar } = fontes;
+  const { banco, conta, relogio } = fontes;
+  const registrar = protegerRegistro(
+    fontes.registrar,
+    catalogoDeDiagnostico(fontes.modulos),
+    fontes.diagnostico,
+  );
   const modulos = new Map(
     fontes.modulos.filter((modulo) => modulo.trabalho).map((modulo) => [modulo.id, modulo]),
   );
@@ -107,17 +124,23 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     tentativa: number,
     inicio: number,
     falha?: ReturnType<typeof descreverFalha>,
+    titular?: Id,
   ) {
-    registrar({
-      evento: "trabalho",
-      nome,
-      canal: "trabalho",
-      codigo,
-      duracao_ms: Math.round(performance.now() - inicio),
-      contagem: tentativa,
-      request_id: fontes.ids.novo(),
-      ...(falha && { falha }),
-    });
+    registrar(
+      {
+        evento: "trabalho",
+        arquivo: "trabalhos.ts",
+        modulo: nome,
+        nome,
+        canal: "trabalho",
+        codigo,
+        duracao_ms: Math.round(performance.now() - inicio),
+        contagem: tentativa,
+        request_id: fontes.ids.novo(),
+        ...(falha && { falha }),
+      },
+      titular,
+    );
   }
 
   function acoes(modulo: ModuloNoServidor, posse: Posse, contexto: Contexto): Acoes {
@@ -232,22 +255,27 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         efetivar(transacao, posse, preparado, inicio),
       );
       if (codigo === "cancelado") await compensarPreparacao(posse, preparado).catch(() => {});
-      anotar(posse.modulo, codigo, posse.tentativas, inicio);
+      anotar(posse.modulo, codigo, posse.tentativas, inicio, undefined, posse.titular);
     } catch (erro) {
       await compensarPreparacao(posse, preparado).catch(() => {});
       if (erro instanceof PossePerdida) {
-        anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio);
+        anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio, undefined, posse.titular);
         return;
       }
-      const falha = descreverFalha(erro);
+      // A fila precisa do SQLSTATE completo para guardar o desfecho do trabalho.
+      const estado = (erro as { code?: unknown } | null)?.code;
+      const codigoDoBanco =
+        typeof estado === "string" && estado.length === 5 && /^[0-9A-Z]{5}$/.test(estado)
+          ? estado
+          : null;
       let codigo: Desfecho = "repetir";
       try {
         codigo = await banco.comoPessoa(posse.titular, async (transacao) => {
           const desfecho = await falhar(transacao, posse, {
             agora: relogio.agora(),
             esperaMs: erro instanceof EsperarAntes ? erro.segundos * 1000 : 0,
-            tipo: falha.tipo,
-            codigo: erro instanceof Recusa ? erro.codigo : falha.sqlstate,
+            tipo: erro instanceof Error ? erro.constructor.name : typeof erro,
+            codigo: erro instanceof Recusa ? erro.codigo : codigoDoBanco,
             duracaoMs: Math.round(performance.now() - inicio),
           });
           if (desfecho === "falha_definitiva") await desistir(transacao, posse);
@@ -256,18 +284,18 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       } catch {
         // Sem registrar a falha, a posse vence e o trabalho volta sozinho.
       }
-      anotar(posse.modulo, codigo, posse.tentativas, inicio, falha);
+      anotar(posse.modulo, codigo, posse.tentativas, inicio, descreverFalha(erro), posse.titular);
     }
   }
 
-  async function reivindicar(): Promise<Posse[]> {
-    const { recuperadas, posses } = await banco.comoExecutor((transacao) =>
-      tomar(transacao, [...modulos.keys()], relogio.agora()),
+  async function reivindicar(verificarCorreio: boolean) {
+    const { recuperadas, posses, correio } = await banco.comoExecutor((transacao) =>
+      tomar(transacao, [...modulos.keys()], relogio.agora(), verificarCorreio),
     );
     for (const { modulo, status, tentativas } of recuperadas) {
       if (status === "failed") anotar(modulo, "falha_definitiva", tentativas, performance.now());
     }
-    return posses;
+    return { posses, correio };
   }
 
   /** Cada titular na própria transação: a falha de um não prende os outros. */
@@ -302,6 +330,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
   ) {
     registrar({
       evento: "limpeza",
+      arquivo: "trabalhos.ts",
       nome,
       canal: "trabalho",
       codigo,
@@ -407,7 +436,8 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     anotarLimpeza(null, "ok", inicio, { contagem: apagadas });
   }
 
-  async function executar() {
+  async function executar(verificarCorreio = false): Promise<boolean> {
+    let correioVencido = false;
     const inicio = Date.parse(relogio.agora());
     const emCurso = new Set<Promise<void>>();
     // Uma vaga que este passo abriu e nenhuma tomada ainda olhou.
@@ -417,8 +447,11 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         // Toma de novo a cada trabalho que termina: um módulo lento não segura os outros.
         vagaAberta = false;
         const noTeto = Date.parse(relogio.agora()) - inicio < LIMITES.reposicaoMs;
-        const novas = noTeto ? await reivindicar() : [];
-        for (const posse of novas) {
+        const tomada = noTeto
+          ? await reivindicar(verificarCorreio)
+          : { posses: [], correio: false };
+        correioVencido ||= tomada.correio;
+        for (const posse of tomada.posses) {
           const execucao: Promise<void> = rodar(posse).then(() => {
             emCurso.delete(execucao);
             vagaAberta = true;
@@ -427,7 +460,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         }
         // A vaga que abriu durante a tomada não espera o próximo trabalho terminar.
         if (vagaAberta) continue;
-        if (!emCurso.size) return;
+        if (!emCurso.size) return correioVencido;
         await Promise.race(emCurso);
       }
     } finally {
@@ -438,6 +471,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
   const anotarFila = (erro: unknown, inicio: number) =>
     registrar({
       evento: "fila",
+      arquivo: "trabalhos.ts",
       nome: null,
       canal: "trabalho",
       codigo: "indisponivel",
@@ -447,7 +481,9 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     });
 
   return {
-    executar,
+    async executar() {
+      await executar();
+    },
     limpar,
     async disparar() {
       const inicio = performance.now();
@@ -457,16 +493,23 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         anotarFila(erro, inicio);
       }
     },
-    async atender(pedido, segredo) {
+    async atender(pedido, segredo, despacharCorreio) {
       const inicio = performance.now();
       const cabecalhos = { "cache-control": "no-store" };
       // A resposta não diz nada sobre contas nem trabalhos: só o código.
       let status: number = recusaDoAgendador(pedido, segredo) ?? 204;
       if (status === 204) {
+        const limparHoje = horaDaLimpeza(relogio.agora());
         try {
-          await executar();
+          fontes.manterDiagnostico?.(limparHoje);
+        } catch {
+          // O agendador atende mesmo se o diagnóstico não puder ser agendado.
+        }
+        try {
+          const correioVencido = await executar(Boolean(despacharCorreio));
           if (horaDaLimpeza(relogio.agora())) await limpar();
           else await apagarChavesSemTitular();
+          if (correioVencido) await despacharCorreio?.();
         } catch (erro) {
           anotarFila(erro, inicio);
           status = 503;

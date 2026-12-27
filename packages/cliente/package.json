@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     "./dados": "./dados.ts",
+    "./diagnostico": "./diagnostico.ts",
+    "./envio": "./envio.ts",
     "./http": "./http.ts",
     "./interface": "./interface.tsx",
     "./mac": "./mac.ts"

@@ -78,6 +78,7 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 - Se o papel da cópia recebe acesso por esquema, aplique as concessões abaixo depois da migração 1070 e antes da primeira cópia com esse esquema. Defina a variável `papel_da_copia` do `psql` com o nome do papel de cópia já provisionado. `BYPASSRLS` continua necessário para a leitura de todas as contas.
 
   ```sql
+  GRANT app_backup_diagnostico TO :"papel_da_copia";
   GRANT USAGE ON SCHEMA sync_meta TO :"papel_da_copia";
   GRANT SELECT ON sync_meta.journal_epoch TO :"papel_da_copia";
   ```

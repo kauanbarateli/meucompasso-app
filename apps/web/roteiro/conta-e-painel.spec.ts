@@ -422,7 +422,7 @@ test("recuperação substitui o fragmento antes de iniciar outra conta", async (
   await page.getByLabel("Senha", { exact: true }).fill("outra-trilha-sintetica");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Criar outra conta" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Link sintético recusado.");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Link sintético recusado.");
   expect(provas).toEqual(["b".repeat(43)]);
 });
 
@@ -451,7 +451,7 @@ test("falha após iniciar outra conta orienta a entrar com a senha escolhida", a
   await page.getByLabel("Senha", { exact: true }).fill("outra-trilha-sintetica");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Criar outra conta" }).click();
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "entrar com o endereço e a senha que escolheu",
   );
 });

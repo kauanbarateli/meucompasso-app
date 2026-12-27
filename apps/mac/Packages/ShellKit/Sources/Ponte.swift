@@ -7,6 +7,7 @@ public enum ResultadoDoServico: Sendable, Equatable {
     /// O identificador opaco da conta da sessão: nem nome, nem e-mail, nem sessão.
     case conta(String)
     case falha(codigo: String, mensagem: String)
+    case falhaDoPedido(codigo: String, mensagem: String, pedido: String)
 }
 
 public enum RecusaDaPonte: String, Error, Sendable {
@@ -31,6 +32,25 @@ public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
     case recuperar
 }
 
+public struct AvisoDeDiagnostico: Sendable, Equatable {
+    public enum Codigo: String, Sendable {
+        case falhaInterface = "falha_interface"
+    }
+
+    public enum Tela: String, Sendable {
+        case painel, tarefas, biblioteca, drive, ajustes, perfil, conexoes, entrada
+        case desconhecida = "nao_encontrado"
+    }
+
+    public let codigo: Codigo
+    public let tela: Tela
+
+    public init(codigo: Codigo, tela: Tela) {
+        self.codigo = codigo
+        self.tela = tela
+    }
+}
+
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
@@ -43,6 +63,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case cancelarEntrada
     case abrirAceite
     case copia(PedidoDaCopiaNaPonte)
+    case diagnostico(AvisoDeDiagnostico)
     case drive(PedidoDoDrive)
 }
 
@@ -94,6 +115,10 @@ public enum Ponte {
         let json: Data
         switch resultado {
         case .falha(let codigo, let mensagem): return falha(codigo, mensagem)
+        case .falhaDoPedido(let codigo, let mensagem, let pedido):
+            var resposta = falha(codigo, mensagem)
+            if casa(pedido, formatoDeIdentificador) { resposta["request_id"] = pedido }
+            return resposta
         case .conta(let conta):
             // Um e-mail ou um nome no lugar do identificador não chega à página.
             guard casa(conta, "[A-Za-z0-9_-]{1,64}") else { return falha(semResposta.0, semResposta.1) }
@@ -130,6 +155,12 @@ public enum Ponte {
                 let lidos = parametros(pedido["params"], de: nome)
             else { throw RecusaDaPonte.campoInvalido }
             return .consultar(nome: nome, parametros: lidos)
+        case "diagnostico":
+            guard campos(pedido, ["contract", "type", "code", "screen"]),
+                let code = pedido["code"] as? String, let codigo = AvisoDeDiagnostico.Codigo(rawValue: code),
+                let screen = pedido["screen"] as? String, let tela = AvisoDeDiagnostico.Tela(rawValue: screen)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .diagnostico(AvisoDeDiagnostico(codigo: codigo, tela: tela))
         case "conta": return try semCampos(pedido, .conta)
         case "acesso": return try semCampos(pedido, .acesso)
         case "entrar": return try semCampos(pedido, .entrar)
@@ -313,4 +344,9 @@ public protocol Servico: Sendable {
     func conta(tela: Int) async -> RespostaDoServico
     /// `operacao` é o envelope de `sync/v1` em JSON.
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico
+    func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async
+}
+
+extension Servico {
+    public func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
 }

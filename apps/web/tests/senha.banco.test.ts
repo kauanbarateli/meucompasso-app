@@ -447,6 +447,7 @@ it("uma falha do envio depois da troca tem diagnóstico sem credenciais", async 
 
 it("o e-mail falho da recuperação tem diagnóstico sem o link", async () => {
   const { email } = await conta();
+  await montagem().assentarEntregas();
   const caixa = montagem().caixaDeEmail;
   if (!caixa) throw new Error("Caixa sintética indisponível.");
   const envio = Promise.withResolvers<void>();

@@ -1,5 +1,6 @@
 /** Junta os módulos, o banco e a identidade na API e na fila. Regra não mora aqui. */
-import { randomFillSync } from "node:crypto";
+import { createHmac, randomBytes, randomFillSync } from "node:crypto";
+import { isIP } from "node:net";
 import { criarAgendaNoServidor } from "@app/agenda/servidor";
 import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
 import { moduloDoAssistente } from "@app/assistente/servidor";
@@ -13,8 +14,15 @@ import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
 import { reunioesNoServidor } from "@app/reunioes/servidor";
-import { type Api, criarApi, type FontesDaApi, recusarPorVersao } from "@app/servidor/api";
+import {
+  type Api,
+  criarApi,
+  type Diagnostico,
+  type FontesDaApi,
+  recusarPorVersao,
+} from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
+import { criarRecebimentoDeDiagnostico } from "@app/servidor/diagnostico";
 import { type Correio, conferirEnvio, criarCorreio } from "@app/servidor/email";
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
@@ -26,14 +34,24 @@ import { tarefasNoServidor } from "@app/tarefas/servidor";
 import { after } from "next/server.js";
 import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { exigidos } from "../legal/textos.ts";
+import { TELAS_DO_DIAGNOSTICO } from "../telas/telas-do-diagnostico.ts";
 import { CAPACIDADES_DOS_APLICATIVOS } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
+import { montarDiagnostico } from "./diagnostico.ts";
 import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
 import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
 
 const relogio = { agora: () => instante(new Date().toISOString()) };
 const ids = criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync });
 const registrar = (registro: object) => console.log(JSON.stringify(registro));
+const chaveDaRede = randomBytes(32);
+const origemDaRede = (pedido: Request) => {
+  if (process.env.VERCEL !== "1") return null;
+  const endereco = pedido.headers.get("x-vercel-forwarded-for");
+  return endereco && isIP(endereco)
+    ? createHmac("sha256", chaveDaRede).update(endereco).digest("hex")
+    : null;
+};
 const agendaNoServidor = criarAgendaNoServidor(registrar);
 
 export const CONTA = contaNoServidor;
@@ -98,6 +116,7 @@ type PrepararEmail = () => MensagemDeEmail | undefined | Promise<MensagemDeEmail
 
 interface Montagem {
   api: Api;
+  receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null;
   apiDeExportacao: ReturnType<typeof criarApiDeExportacao>;
   fontes: FontesDaApi & { armazenamento?: ArmazenamentoDaWeb["porta"] };
   armazenamento: ArmazenamentoDaWeb | undefined;
@@ -132,7 +151,7 @@ interface Montagem {
   origem: string;
 }
 
-function montar(): Montagem {
+export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Montagem {
   // O endereço é o do papel do serviço. Com o papel que migra, a API recusa atender.
   const connectionString = exigirAmbiente("BANCO_SERVICO_URL");
   const banco = criarBanco({ connectionString });
@@ -185,6 +204,8 @@ function montar(): Montagem {
       }),
     }),
   ]);
+  const diagnostico = montarDiagnostico({ connectionString, modulos, relogio });
+  const registrarDaOperacao = receberDiagnostico ?? diagnostico.registrar;
   const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
   const remetente = process.env.EMAIL_REMETENTE ?? `nao-responda@${new URL(origem).hostname}`;
   // Não há provedor de verdade: quando houver, a falta do segredo desliga o envio.
@@ -260,7 +281,9 @@ function montar(): Montagem {
     ids,
     origem,
     chave,
-    registrar,
+    registrar: registrarDaOperacao,
+    ...(receberDiagnostico && { registrarFalhaDePapel: receberDiagnostico }),
+    diagnostico: diagnostico.metadados,
     gatilho: () => after(() => Promise.all([executor.disparar(), despacharEmails()])),
     ...(armazenamento && { armazenamento: armazenamento.porta }),
     versoesMinimas: VERSOES_MINIMAS,
@@ -278,7 +301,9 @@ function montar(): Montagem {
     relogio,
     ids,
     chave,
-    registrar,
+    registrar: registrarDaOperacao,
+    diagnostico: diagnostico.metadados,
+    manterDiagnostico: diagnostico.manter,
     ...(armazenamento && { armazenamento: armazenamento.porta }),
   });
   const apiDeExportacao = criarApiDeExportacao(fontes, identidade, exportacao);
@@ -288,6 +313,19 @@ function montar(): Montagem {
   const rotasDeConexao = criarRotasDeConexao({ ...fontes, aceitesExigidos, conexoes });
   return {
     api,
+    receberDiagnostico: diagnostico.ativo
+      ? criarRecebimentoDeDiagnostico({
+          origem,
+          origemDaRede,
+          telas: TELAS_DO_DIAGNOSTICO,
+          relogio,
+          gerarId: ids.novo,
+          registrar: (registro) => {
+            registro.versao = diagnostico.metadados.versao;
+            diagnostico.registrar(registro);
+          },
+        })
+      : null,
     apiDeExportacao,
     fontes,
     apiDaPintura,
@@ -328,9 +366,7 @@ export const api = (): Api => montagem().api;
 export async function atenderAgendador(pedido: Request) {
   const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
   if (antigo) return antigo;
-  const { executor, despacharEmails } = montagem();
-  const resposta = await executor.atender(pedido, process.env.CRON_SECRET);
-  // Só com o segredo aceito: é o que repete o envio quando ninguém está usando.
-  if (resposta.ok) await despacharEmails();
-  return resposta;
+  const { executor, correio, despacharEmails } = montagem();
+  // A reserva só abre o correio quando a própria tomada encontrou uma mensagem vencida.
+  return executor.atender(pedido, process.env.CRON_SECRET, correio ? despacharEmails : undefined);
 }

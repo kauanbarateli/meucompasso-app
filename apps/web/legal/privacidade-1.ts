@@ -129,6 +129,7 @@ export default {
       titulo: "O que o serviço anota para funcionar",
       paragrafos: [
         "O serviço também registra o que aconteceu em cada pedido: tipo, duração, resultado e números de identificação. Esse registro não leva o que você escreveu, nem o seu nome ou e-mail.",
+        "O uso normal é guardado em totais por operação e dia, sem referência da conta ou código individual do pedido.",
       ],
       dados: [
         {
@@ -230,6 +231,13 @@ export default {
           nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
+          paraQue:
+            "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
+          prazo:
+            "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
         },
         {
           nome: "As escolhas de tema, transparência e movimento.",

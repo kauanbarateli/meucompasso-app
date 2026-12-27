@@ -2,14 +2,17 @@
  * Os dados pessoais das tabelas do próprio serviço: identidade, recibos, diário e fila. Os
  * prazos saem dos mesmos números que a limpeza usa.
  */
+
 import { LIMITES, prazoCumprido } from "./lib/limites.ts";
 import { LIMITES_DE_OPERACAO } from "./lib/operacoes-regras.ts";
+import { GUARDA_DIAS } from "./lib/regras-diagnostico.ts";
 import type { DeclaracaoDeTabela, NaturezaDaColuna } from "./modulo.ts";
 
 const RECEBE = ["hospedagem", "banco"] as const;
 const COM_A_CONTA = "Enquanto a conta existir.";
 /** O que o texto promete: o prazo mais longo que a limpeza deixa um registro durar. */
 export const PRAZOS_CUMPRIDOS = {
+  diagnostico: prazoCumprido(GUARDA_DIAS),
   recibos: prazoCumprido(LIMITES.recibosDias),
   diario: prazoCumprido(LIMITES.diarioDias),
   concluidos: prazoCumprido(LIMITES.concluidosDias),
@@ -37,6 +40,30 @@ const colunas = (grupos: Partial<Record<NaturezaDaColuna, string>>) =>
   );
 
 export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
+  {
+    tabela: "operation_diagnostics.events",
+    colunas: colunas({ tecnico: "request_id event code observed_at server_error record" }),
+    guarda:
+      "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
+    para: "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "operation_diagnostics.usage_totals",
+    colunas: colunas({ tecnico: "day event name module channel code count duration_ms" }),
+    semDadoPessoal: `Totais de uso por operação e dia, sem referência à conta, para acompanhar quantidade e duração. Guarda de ${GUARDA_DIAS} dias; a limpeza diária em lotes remove os dados após a folga e pode atrasar se houver acúmulo.`,
+  },
+  {
+    tabela: "operation_diagnostics.episodes",
+    colunas: colunas({ tecnico: "code active" }),
+    semDadoPessoal: "Quais alertas de operação estão em curso, sem referência à conta.",
+  },
+  {
+    tabela: "operation_diagnostics.alerts",
+    colunas: colunas({ tecnico: "id code count observed_at" }),
+    semDadoPessoal: "Ocorrências de alertas agrupados por código, contagem e horário.",
+  },
   {
     tabela: "identity.user",
     colunas: colunas({

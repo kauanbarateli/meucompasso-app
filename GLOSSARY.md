@@ -80,6 +80,11 @@ Um momento exato, igual em qualquer lugar.
 **Fuso**:
 A região cujo relógio vale para a conta.
 
+## Operação
+
+**Diagnóstico**:
+Registro técnico temporário de falhas, tempos de resposta e fila, acessível a quem opera o serviço.
+
 ## Sincronização
 
 **Pendência**:

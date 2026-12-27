@@ -34,6 +34,25 @@ export function bytesDe(valor: unknown): number {
   return total;
 }
 
+/** Compara envelopes pelo conteúdo, independente da ordem das chaves dos objetos. */
+export function impressaoDoComando(valor: unknown): string {
+  function escrever(item: unknown): string | undefined {
+    if (typeof item === "number" && !Number.isFinite(item)) return String(item);
+    if (Array.isArray(item))
+      return `[${Array.from(item, (valor) => escrever(valor) ?? "null").join(",")}]`;
+    if (item === null || typeof item !== "object") return JSON.stringify(item);
+    const objeto = item as Record<string, unknown>;
+    const pares = Object.keys(objeto)
+      .sort()
+      .flatMap((chave) => {
+        const valor = escrever(objeto[chave]);
+        return valor === undefined ? [] : [`${JSON.stringify(chave)}:${valor}`];
+      });
+    return `{${pares.join(",")}}`;
+  }
+  return escrever(valor) ?? "undefined";
+}
+
 export type Valor = string | number | boolean | null;
 export type Campos = Record<string, Valor>;
 export type Alteracoes = Record<string, { seen?: Valor; next: Valor }>;
@@ -156,7 +175,7 @@ export type Acao = "criar" | "editar" | "excluir";
  */
 export type EntradaDoCatalogo = { type: string } & (
   | { acao: "criar"; campos: readonly string[] }
-  | { acao: "editar" | "excluir" }
+  | { acao: "editar" | "excluir"; acompanha?: Readonly<Record<string, readonly string[]>> }
 );
 
 /** Cada módulo entrega a sua parte; este pacote não conhece o produto. */

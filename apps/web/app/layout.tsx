@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import "@app/ui/estilos.css";
 import { lerCookieDeAparencia } from "../servidor/aparencia.ts";
 import { MODULOS } from "../servidor/montagem.ts";
+import { DiagnosticoDaWeb } from "../telas/diagnostico-da-web.tsx";
 import { descricaoDoSite } from "../telas/frase.ts";
 
 const produto = lerProduto();
@@ -27,7 +28,10 @@ export default async function Raiz({ children }: { children: ReactNode }) {
       data-mc-sem-transparencia={escolha && !escolha.transparency ? "" : undefined}
       data-mc-reduzir-movimento={escolha?.reduce_motion ? "" : undefined}
     >
-      <body>{children}</body>
+      <body>
+        {children}
+        <DiagnosticoDaWeb />
+      </body>
     </html>
   );
 }

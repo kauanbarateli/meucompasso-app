@@ -1,0 +1,29 @@
+/**
+ * O que uma tela mostra quando a fila de envio espera a pessoa. Quem fala com o motor é a casca,
+ * que entrega o estado e as ações prontos: a tela não conhece a fila.
+ */
+export type ValorNaFila = string | number | boolean | null;
+
+export interface CampoEmConflito {
+  campo: string;
+  meu: ValorNaFila;
+  meuMomento: string;
+  outro: ValorNaFila;
+  /** Quando o outro lado mudou, se o serviço disse. */
+  outroMomento: string | null;
+}
+
+export interface ConflitoNaFila {
+  id: string;
+  titulo: string;
+  /** A primeira operação parada, que a escolha substitui. */
+  operacao: string;
+  campos: CampoEmConflito[];
+}
+
+export interface RascunhoNaFila {
+  id: string;
+  /** Só o que a pessoa escreveu: os demais campos foram embora com a exclusão. */
+  escrito: Record<string, ValorNaFila>;
+  momento: string;
+}

@@ -36,6 +36,7 @@ import type { PedidoDaTarefa } from "./lib/salvamento.ts";
 import "./lib/tarefas.css";
 
 export type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
+export { RascunhoRecuperado, ResolverConflito } from "./lib/conflito-de-sincronizacao.tsx";
 export { PrimeiraTarefa } from "./lib/primeira-tarefa.tsx";
 /** Para quem sai da conta: os identificadores de envio guardados neste navegador. */
 export { terminarEnvio as esquecerEnvios } from "./lib/retomada.ts";

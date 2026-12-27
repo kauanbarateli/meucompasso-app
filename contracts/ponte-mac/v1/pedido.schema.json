@@ -14,9 +14,39 @@
     { "$ref": "#/$defs/acesso" },
     { "$ref": "#/$defs/copia" },
     { "$ref": "#/$defs/motor" },
-    { "$ref": "#/$defs/drive" }
+    { "$ref": "#/$defs/drive" },
+    { "$ref": "#/$defs/diagnostico" }
   ],
   "$defs": {
+    "diagnostico": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "code", "screen"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "diagnostico"
+        },
+        "code": {
+          "enum": ["falha_interface"]
+        },
+        "screen": {
+          "enum": [
+            "painel",
+            "tarefas",
+            "biblioteca",
+            "drive",
+            "ajustes",
+            "perfil",
+            "conexoes",
+            "entrada",
+            "nao_encontrado"
+          ]
+        }
+      }
+    },
     "drive": {
       "oneOf": [
         {

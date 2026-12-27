@@ -30,6 +30,10 @@ const RECUSAS = {
 
 export type CodigoSemRecibo = keyof typeof RECUSAS;
 
+export function codigoSemRecibo(codigo: string): codigo is CodigoSemRecibo {
+  return Object.hasOwn(RECUSAS, codigo);
+}
+
 export class Recusa extends Error {
   readonly codigo: CodigoSemRecibo;
   readonly status: number;

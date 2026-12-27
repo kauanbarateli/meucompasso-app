@@ -8,7 +8,7 @@ import {
 } from "@app/cliente/mac";
 import { armazemPersistente, type LinhaDoArmazem } from "@app/sync/armazem";
 import { criarCicloDeSincronizacao } from "@app/sync/ciclo";
-import { criarMotor } from "@app/sync/motor";
+import { criarMotor, type Resultado } from "@app/sync/motor";
 import type {
   PedidoDeEnvio,
   PedidoDeRecebimento,
@@ -56,7 +56,8 @@ export function criarSincronizacaoDoMac(
   canal: CanalDaPonte,
   dados: PortaDeDadosDoMac,
   fontes: FontesDaOperacao,
-  aoAtualizar: () => void,
+  aoAtualizar: (resultado: Resultado) => void,
+  aoMudar: () => void,
   falhaQueCobre: () => FalhaDaPonte | null,
 ) {
   let zona = fuso(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -161,12 +162,16 @@ export function criarSincronizacaoDoMac(
     catalogo: catalogoLocalDeTarefas,
     transporte: { titular: dados.conta, enviar, receber },
   });
-  const ciclo = criarCicloDeSincronizacao(motor, aoAtualizar);
+  // O ciclo avisa já na abertura, antes de quem o criou ter a referência: o aviso espera um passo.
+  const ciclo = criarCicloDeSincronizacao(motor, aoAtualizar, {
+    aoMudar: () => queueMicrotask(aoMudar),
+  });
   return {
     ...ciclo,
     visao: motor.visao,
     adotar: motor.adotar,
     resolver: motor.resolver,
+    ultimaLeitura: () => armazem.transacao((tx) => tx.marcos().ultimaLeitura ?? null),
     temLeituraConferida: () => armazem.transacao((tx) => Boolean(tx.marcos().ultimaLeitura)),
     fuso: (): Fuso => zona,
   };

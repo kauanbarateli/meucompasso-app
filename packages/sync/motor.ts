@@ -15,6 +15,7 @@ import {
   CONTRATO,
   type Comando,
   type EntradaDoCatalogo,
+  impressaoDoComando,
   LIMITES,
   type PedidoDeEnvio,
   type PedidoDeRecebimento,
@@ -437,7 +438,11 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     exigir(
       Object.values(comando.changes).every(({ next, seen }) =>
         [next, ...(seen === undefined ? [] : [seen])].every(
-          (valor) => valor === null || ["string", "number", "boolean"].includes(typeof valor),
+          (valor) =>
+            valor === null ||
+            typeof valor === "string" ||
+            typeof valor === "boolean" ||
+            (typeof valor === "number" && Number.isFinite(valor)),
         ),
       ),
       "Valor inválido.",
@@ -447,7 +452,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const existente = tx.fila().find((p) => p.comando.operation_id === comando.operation_id);
       if (existente) {
         exigir(
-          JSON.stringify(existente.comando) === JSON.stringify(comando),
+          impressaoDoComando(existente.comando) === impressaoDoComando(comando),
           "Operação já existe com outro conteúdo.",
         );
         return;
@@ -959,16 +964,86 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       // O cartão mostrou o que o servidor tem. O que ainda sai antes deste entra por cima.
       const antes = naFrente.filter((p) => p.estado !== "recebido");
       const partida = visto ? sobrepor({ type: base.type, fields: visto.fields }, antes) : base;
-      const changes: Alteracoes = {};
-      for (const campo of escritos(soltas, correcoes)) {
-        const next = fields[campo] ?? null;
-        const seen = (partida ?? base).fields[campo] ?? null;
-        if (seen !== next) changes[campo] = { seen, next };
+      const permitidos = escritos(soltas, correcoes);
+      const iniciais = { ...(partida ?? base).fields };
+      // Só refaz um campo cujo resultado ainda difere do que o serviço já tem.
+      const necessarios = new Set(
+        [...permitidos].filter((campo) => (fields[campo] ?? null) !== (iniciais[campo] ?? null)),
+      );
+      const ultimaPorCampo = new Map<string, number>();
+      for (const [indice, { comando }] of soltas.entries()) {
+        for (const campo of Object.keys(comando.changes)) ultimaPorCampo.set(campo, indice);
       }
-      // Nada de diferente: o registro já está como a pessoa queria.
-      if (Object.keys(changes).length === 0) return;
-      const command = quis("editar") ?? comandoPara(base.type, "editar");
-      enfileirar(tx, { ...comum, command, changes }, "pendente", visto);
+      const grupos: { command: string; changes: Alteracoes }[] = [];
+      for (const [indice, { comando }] of soltas.entries()) {
+        const entrada = acaoDe(comando.command);
+        if (entrada.acao === "excluir") continue;
+        const command =
+          entrada.acao === "criar" ? comandoPara(base.type, "editar") : comando.command;
+        for (const [campo, mudanca] of Object.entries(comando.changes)) {
+          if (!necessarios.has(campo)) continue;
+          const next =
+            ultimaPorCampo.get(campo) === indice ? (fields[campo] ?? null) : mudanca.next;
+          // Agrupa o mesmo comando desde que outra ação não tenha tocado nesse campo.
+          let grupo = -1;
+          for (let i = grupos.length - 1; i >= 0; i--) {
+            const anterior = grupos[i] as (typeof grupos)[number];
+            if (anterior.command === command) {
+              grupo = i;
+              break;
+            }
+            if (campo in anterior.changes) break;
+          }
+          if (grupo < 0) {
+            grupos.push({ command, changes: {} });
+            grupo = grupos.length - 1;
+          }
+          (grupos[grupo] as (typeof grupos)[number]).changes[campo] = { next };
+        }
+      }
+      const extras: Alteracoes = {};
+      for (const campo of Object.keys(correcoes ?? {})) {
+        if (necessarios.has(campo) && !ultimaPorCampo.has(campo))
+          extras[campo] = { next: fields[campo] ?? null };
+      }
+      if (Object.keys(extras).length)
+        grupos.push({ command: comandoPara(base.type, "editar"), changes: extras });
+      const atuais = { ...iniciais };
+      let after = comum.after;
+      let primeira = true;
+      for (const grupo of grupos) {
+        const changes: Alteracoes = {};
+        for (const [campo, { next }] of Object.entries(grupo.changes)) {
+          const seen = atuais[campo] ?? null;
+          if (seen !== next) changes[campo] = { seen, next };
+        }
+        if (!Object.keys(changes).length) continue;
+        const entrada = acaoDe(grupo.command);
+        if (entrada.acao !== "criar") {
+          for (const campo of Object.keys(changes)) {
+            for (const acompanhante of entrada.acompanha?.[campo] ?? []) {
+              if (!(acompanhante in changes)) {
+                const valor = atuais[acompanhante] ?? null;
+                changes[acompanhante] = { seen: valor, next: valor };
+              }
+            }
+          }
+        }
+        after = enfileirar(
+          tx,
+          {
+            entity_id: entityId,
+            command: grupo.command,
+            observed_version: primeira ? comum.observed_version : null,
+            after,
+            changes,
+          },
+          "pendente",
+          visto,
+        );
+        primeira = false;
+        for (const [campo, mudanca] of Object.entries(changes)) atuais[campo] = mudanca.next;
+      }
     }
   }
 
