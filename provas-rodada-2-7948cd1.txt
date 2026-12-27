@@ -1,19 +1,238 @@
-provas/rodada-2-7948cd1 (06226b6e7b179e98dbc50df455e0952af9a4d6fa): VERMELHO
-minutos: 40
+provas/rodada-2-7948cd1 (7bb3d5f0574066687386f501f320ab0b93d830ae): VERMELHO
+minutos: 32
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: success, 27 s
-roteiro-1de4: failure, 617 s (preparo 55 s), 242 passaram, 2 falharam, 133 pulados
-  [next] conta-e-painel.spec.ts › captura o caminho completo em dark
-  [next-safari] historico-de-janela.spec.ts › tema light › recarregar uma janela aberta não acrescenta uma volta vazia
-roteiro-2de4: failure, 707 s (preparo 58 s), 295 passaram, 2 falharam, 125 pulados
-  [next-safari] cadastro.spec.ts › recarregar depois de o envio chegar leva ao Painel com uma tarefa
-  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas
-roteiro-3de4: failure, 286 s (preparo 54 s), 110 passaram, 2 falharam, 65 pulados
-  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark
-  [next] sessao.spec.ts › abrir o Painel dois dias depois renova o cookie
-roteiro-4de4: failure, 226 s (preparo 54 s), 122 passaram, 1 falharam, 84 pulados
-  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador
-testes-1de2: success, 187 s (preparo 14 s), 1107 passaram, 0 falharam, 99 pulados
-testes-2de2: failure, 118 s (preparo 11 s), 1352 passaram, 1 falharam, 78 pulados
-  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro
+compilacao: success, 26 s
+roteiro-1de4: failure, 373 s (preparo 66 s), 205 passaram, 1 falharam, 125 pulados
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark ⇒ Error: Bom dia, Pessoa. em 1280: {"dimensoes":{"atual":[1064,150],"referencia":[1064,150]},"diferentes":1,"maiorDelta":6,"alfaDiferente":0} expect(received).toBeLessThanOrEqual(expected) Expected: <= 1 Received: 6
+roteiro-2de4: failure, 430 s (preparo 56 s), 194 passaram, 3 falharam, 61 pulados
+  [next] biblioteca.spec.ts › leitura entre navegadores › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=5932 [pid=5932][err] Cannot parse arguments: Unknown option --lang=
+  [memoria] biblioteca.spec.ts › leitura entre navegadores › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=8564 [pid=8564][err] Cannot parse arguments: Unknown option --lang=
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas ⇒ Test timeout of 30000ms exceeded.
+roteiro-3de4: success, 413 s (preparo 48 s), 223 passaram, 0 falharam, 175 pulados
+roteiro-4de4: failure, 302 s (preparo 51 s), 156 passaram, 2 falharam, 59 pulados
+  [next] conta-e-painel.spec.ts › captura o Painel e os Ajustes em light ⇒ Error: expect(locator).toBeVisible() failed Locator: getByText('Organizar os próximos passos') Expected: visible Error: strict mode violation: getByText('Organizar os próximos passos') resolved to 2 elements: 1) <span class="item-lista-titulo">Organizar os próximos passos</span> aka getByText('Organ
+  [next] conta-e-painel.spec.ts › captura o Painel e os Ajustes em dark ⇒ Error: expect(locator).toBeVisible() failed Locator: getByText('Organizar os próximos passos') Expected: visible Error: strict mode violation: getByText('Organizar os próximos passos') resolved to 2 elements: 1) <span class="item-lista-titulo">Organizar os próximos passos</span> aka getByText('Organ
+testes-1de2: failure, 18 s (preparo 12 s), 0 passaram, 0 falharam, 0 pulados
+testes-2de2: failure, 19 s (preparo 12 s), 0 passaram, 0 falharam, 0 pulados
 tipos: success, 20 s
+não rodou: testes apps/mac/tests/atualizacao-real.test.ts
+não rodou: testes apps/mac/tests/conexoes-no-mac.test.ts
+não rodou: testes apps/mac/tests/ensaio.test.ts
+não rodou: testes apps/mac/tests/entrada.test.ts
+não rodou: testes apps/mac/tests/instalacao-atualizacao.test.ts
+não rodou: testes apps/mac/tests/instalacao-real.test.ts
+não rodou: testes apps/mac/tests/instalacao-recuperacao.test.ts
+não rodou: testes apps/mac/tests/instalacao-troca-1.test.ts
+não rodou: testes apps/mac/tests/instalacao-troca-2.test.ts
+não rodou: testes apps/mac/tests/instalacao-troca-3.test.ts
+não rodou: testes apps/mac/tests/instalacao-troca-4.test.ts
+não rodou: testes apps/mac/tests/instalacao.test.ts
+não rodou: testes apps/mac/tests/lugar.test.ts
+não rodou: testes apps/mac/tests/pacote.test.ts
+não rodou: testes apps/web/tests/aceite-na-fila.test.ts
+não rodou: testes apps/web/tests/aplicativo-de-fora.test.ts
+não rodou: testes apps/web/tests/aplicativos.test.ts
+não rodou: testes apps/web/tests/armazenamento-web.test.ts
+não rodou: testes apps/web/tests/assinatura.test.ts
+não rodou: testes apps/web/tests/cadastro.test.ts
+não rodou: testes apps/web/tests/cobertura.test.tsx
+não rodou: testes apps/web/tests/conheca-cadastro.test.tsx
+não rodou: testes apps/web/tests/conheca-demonstracao.test.ts
+não rodou: testes apps/web/tests/conheca-interface.test.tsx
+não rodou: testes apps/web/tests/conheca.test.ts
+não rodou: testes apps/web/tests/drive-releitura.test.tsx
+não rodou: testes apps/web/tests/fornecedores.test.ts
+não rodou: testes apps/web/tests/marca.test.tsx
+não rodou: testes apps/web/tests/pagina.test.tsx
+não rodou: testes apps/web/tests/paginas-legais.test.tsx
+não rodou: testes apps/web/tests/producao.test.ts
+não rodou: testes apps/web/tests/registro-de-blocos.test.tsx
+não rodou: testes apps/web/tests/rodape-legal.test.tsx
+não rodou: testes apps/web/tests/rota-arquivos.test.ts
+não rodou: testes apps/web/tests/rota-sem-sharp.test.ts
+não rodou: testes apps/web/tests/servidores.test.ts
+não rodou: testes apps/web/tests/textos.test.ts
+não rodou: testes apps/web/tests/versao-inexistente.test.ts
+não rodou: testes apps/web/tests/versao.test.ts
+não rodou: testes apps/web/tests/vitrine.test.tsx
+não rodou: testes config/fronteiras/tests/tokens-cor7.test.ts
+não rodou: testes config/fronteiras/tests/verificar.test.ts
+não rodou: testes modules/arquivos/tests/dominio.test.ts
+não rodou: testes modules/biblioteca/tests/contrato.test.ts
+não rodou: testes modules/biblioteca/tests/dominio.test.ts
+não rodou: testes modules/conexoes/tests/destino.test.ts
+não rodou: testes modules/conexoes/tests/dominio.test.ts
+não rodou: testes modules/conta/tests/senha.test.ts
+não rodou: testes modules/conta/tests/senhas-ao-acaso.test.ts
+não rodou: testes modules/conta/tests/senhas-comuns-br.test.ts
+não rodou: testes modules/conta/tests/senhas-vazadas.test.ts
+não rodou: testes modules/painel/tests/dominio.test.ts
+não rodou: testes modules/tarefas/tests/contrato-mc06-01.test.ts
+não rodou: testes modules/tarefas/tests/dominio.test.ts
+não rodou: testes modules/tarefas/tests/ordem-mc06-01.test.ts
+não rodou: testes modules/tarefas/tests/regras-mc06-01.test.ts
+não rodou: testes packages/base/tests/base.test.ts
+não rodou: testes packages/base/tests/dinheiro.test.ts
+não rodou: testes packages/base/tests/fuso.test.ts
+não rodou: testes packages/base/tests/produto.test.ts
+não rodou: testes packages/base/tests/tempo.test.ts
+não rodou: testes packages/cliente/tests/http.test.ts
+não rodou: testes packages/cliente/tests/mac.test.ts
+não rodou: testes packages/conectores/tests/portas-arquivos.test.ts
+não rodou: testes packages/conectores/tests/remocao-de-arquivos.test.ts
+não rodou: testes packages/conectores/tests/reprovados.test.ts
+não rodou: testes packages/conectores/tests/simulador-autorizacao.test.ts
+não rodou: testes packages/conectores/tests/simulador.test.ts
+não rodou: testes packages/servidor/tests/chaves.test.ts
+não rodou: testes packages/servidor/tests/operacoes-regras.test.ts
+não rodou: testes packages/servidor/tests/prazo-cumprido.test.ts
+não rodou: testes packages/servidor/tests/versao.test.ts
+não rodou: testes packages/sync/tests/atrasada.test.ts
+não rodou: testes packages/sync/tests/bateria.test.ts
+não rodou: testes packages/sync/tests/cadeia.test.ts
+não rodou: testes packages/sync/tests/conta.test.ts
+não rodou: testes packages/sync/tests/contrato.test.ts
+não rodou: testes packages/sync/tests/criacao.test.ts
+não rodou: testes packages/sync/tests/envio.test.ts
+não rodou: testes packages/sync/tests/escolha.test.ts
+não rodou: testes packages/sync/tests/identificadores.test.ts
+não rodou: testes packages/sync/tests/nao-visto.test.ts
+não rodou: testes packages/sync/tests/prazo.test.ts
+não rodou: testes packages/sync/tests/recusa.test.ts
+não rodou: testes packages/sync/tests/reenvio.test.ts
+não rodou: testes packages/sync/tests/restauracao.test.ts
+não rodou: testes packages/sync/tests/retomada.test.ts
+não rodou: testes packages/sync/tests/revisao.test.ts
+não rodou: testes packages/sync/tests/sementes.test.ts
+não rodou: testes packages/sync/tests/servidor.test.ts
+não rodou: testes packages/sync/tests/tamanho.test.ts
+não rodou: testes packages/sync/tests/tela.test.ts
+não rodou: testes packages/testes/tests/ambiente.test.ts
+não rodou: testes packages/testes/tests/armazenamento.test.ts
+não rodou: testes packages/testes/tests/banco-local.test.ts
+não rodou: testes packages/testes/tests/portas.test.ts
+não rodou: testes packages/ui/tests/licencas.test.ts
+não rodou: testes infra/avaliacao-ia/tests/adaptadores.test.ts
+não rodou: testes infra/avaliacao-ia/tests/base.test.ts
+não rodou: testes infra/avaliacao-ia/tests/conferencia.test.ts
+não rodou: testes infra/avaliacao-ia/tests/custo.test.ts
+não rodou: testes infra/avaliacao-ia/tests/execucao.test.ts
+não rodou: testes infra/avaliacao-ia/tests/guardadas.test.ts
+não rodou: testes infra/avaliacao-ia/tests/limites.test.ts
+não rodou: testes infra/avaliacao-ia/tests/lupa.test.ts
+não rodou: testes infra/avaliacao-ia/tests/medidor.test.ts
+não rodou: testes infra/avaliacao-ia/tests/recomendacao.test.ts
+não rodou: testes infra/avaliacao-ia/tests/relatorio.test.ts
+não rodou: testes infra/avaliacao-ia/tests/retomada.test.ts
+não rodou: testes infra/avaliacao-ia/tests/reunioes.test.ts
+não rodou: testes infra/avaliacao-ia/tests/rodada.test.ts
+não rodou: testes infra/avaliacao-ia/tests/segredos.test.ts
+não rodou: testes infra/banco/tests/conteiner.test.ts
+não rodou: testes infra/banco/tests/erro-de-migracao.test.ts
+não rodou: testes infra/banco/tests/preparar-testes.test.ts
+não rodou: testes infra/neon/tests/comando.test.ts
+não rodou: testes infra/neon/tests/consumo.test.ts
+não rodou: testes infra/neon/tests/endereco.test.ts
+não rodou: testes infra/neon/tests/execucao.test.ts
+não rodou: testes infra/neon/tests/guarda.test.ts
+não rodou: testes infra/neon/tests/incerteza.test.ts
+não rodou: testes infra/neon/tests/interrupcao.test.ts
+não rodou: testes infra/neon/tests/papeis.test.ts
+não rodou: testes infra/neon/tests/registro.test.ts
+não rodou: testes infra/neon/tests/saida.test.ts
+não rodou: testes infra/neon/tests/temporaria.test.ts
+não rodou: testes infra/recuperacao/tests/alvo.test.ts
+não rodou: testes infra/senhas/tests/gerar.test.ts
+não rodou: testes apps/web/tests/aceite-na-casca.banco.test.ts
+não rodou: testes apps/web/tests/arquivos-consultas.banco.test.ts
+não rodou: testes apps/web/tests/arquivos-imagens.banco.test.ts
+não rodou: testes apps/web/tests/arquivos-jpeg.banco.test.ts
+não rodou: testes apps/web/tests/arquivos-prazos.banco.test.ts
+não rodou: testes apps/web/tests/arquivos-protecoes.banco.test.ts
+não rodou: testes apps/web/tests/arquivos-reenvio.banco.test.ts
+não rodou: testes apps/web/tests/arquivos-sem-chegada.banco.test.ts
+não rodou: testes apps/web/tests/arquivos.banco.test.ts
+não rodou: testes apps/web/tests/cadastro-tempo.banco.test.ts
+não rodou: testes apps/web/tests/cadastro.banco.test.ts
+não rodou: testes apps/web/tests/drive-prazos.banco.test.ts
+não rodou: testes apps/web/tests/drive.banco.test.ts
+não rodou: testes apps/web/tests/envio-mesmo-identificador.banco.test.ts
+não rodou: testes apps/web/tests/exclusao.banco.test.ts
+não rodou: testes apps/web/tests/inventario.banco.test.ts
+não rodou: testes apps/web/tests/isolamento.banco.test.ts
+não rodou: testes apps/web/tests/minha-conta.banco.test.ts
+não rodou: testes apps/web/tests/montagem.banco.test.ts
+não rodou: testes apps/web/tests/novo-aceite.banco.test.ts
+não rodou: testes apps/web/tests/oauth-aceite.banco.test.ts
+não rodou: testes apps/web/tests/oauth.banco.test.ts
+não rodou: testes apps/web/tests/operacoes-aceite.banco.test.ts
+não rodou: testes apps/web/tests/pagina-sessao.banco.test.ts
+não rodou: testes apps/web/tests/painel-custo.banco.test.ts
+não rodou: testes apps/web/tests/privadas.banco.test.ts
+não rodou: testes apps/web/tests/rotas.banco.test.ts
+não rodou: testes apps/web/tests/sem-conta.banco.test.ts
+não rodou: testes apps/web/tests/sessao.banco.test.ts
+não rodou: testes apps/web/tests/trabalhos.banco.test.ts
+não rodou: testes infra/banco/tests/aceite-das-sinteticas.banco.test.ts
+não rodou: testes infra/banco/tests/conteiner.banco.test.ts
+não rodou: testes infra/banco/tests/falhas.banco.test.ts
+não rodou: testes infra/banco/tests/log-do-postgres.banco.test.ts
+não rodou: testes infra/banco/tests/migrar.banco.test.ts
+não rodou: testes infra/banco/tests/preparar-testes.banco.test.ts
+não rodou: testes infra/banco/tests/trabalhos-migracao.banco.test.ts
+não rodou: testes infra/banco/tests/troca-de-base.banco.test.ts
+não rodou: testes infra/recuperacao/tests/arquivos.banco.test.ts
+não rodou: testes infra/recuperacao/tests/banco.banco.test.ts
+não rodou: testes modules/biblioteca/tests/biblioteca.banco.test.ts
+não rodou: testes modules/conta/tests/aparelhos.banco.test.ts
+não rodou: testes modules/tarefas/tests/comandos.banco.test.ts
+não rodou: testes modules/tarefas/tests/hoje.banco.test.ts
+não rodou: testes modules/tarefas/tests/migracao-mc06-01.banco.test.ts
+não rodou: testes modules/tarefas/tests/servidor-extra-mc06-01.banco.test.ts
+não rodou: testes modules/tarefas/tests/servidor-mc06-01.banco.test.ts
+não rodou: testes modules/tarefas/tests/sincronizacao.banco.test.ts
+não rodou: testes modules/tarefas/tests/titulos.banco.test.ts
+não rodou: testes packages/servidor/tests/abuso-autorizacao.banco.test.ts
+não rodou: testes packages/servidor/tests/anterior.banco.test.ts
+não rodou: testes packages/servidor/tests/aparelhos.banco.test.ts
+não rodou: testes packages/servidor/tests/autorizacao.banco.test.ts
+não rodou: testes packages/servidor/tests/conta-do-pedido.banco.test.ts
+não rodou: testes packages/servidor/tests/derivado.banco.test.ts
+não rodou: testes packages/servidor/tests/disparo.banco.test.ts
+não rodou: testes packages/servidor/tests/entrada.banco.test.ts
+não rodou: testes packages/servidor/tests/exclusao.banco.test.ts
+não rodou: testes packages/servidor/tests/fila-limites.banco.test.ts
+não rodou: testes packages/servidor/tests/fila-posse.banco.test.ts
+não rodou: testes packages/servidor/tests/fila-queda.banco.test.ts
+não rodou: testes packages/servidor/tests/fila-trava.banco.test.ts
+não rodou: testes packages/servidor/tests/fila.banco.test.ts
+não rodou: testes packages/servidor/tests/impedimento.banco.test.ts
+não rodou: testes packages/servidor/tests/jpeg-cores.banco.test.ts
+não rodou: testes packages/servidor/tests/limpeza-identidade.banco.test.ts
+não rodou: testes packages/servidor/tests/limpeza.banco.test.ts
+não rodou: testes packages/servidor/tests/numeracao.banco.test.ts
+não rodou: testes packages/servidor/tests/operacao-privada.banco.test.ts
+não rodou: testes packages/servidor/tests/operacoes-corridas.banco.test.ts
+não rodou: testes packages/servidor/tests/operacoes-desistencia.banco.test.ts
+não rodou: testes packages/servidor/tests/operacoes-estados.banco.test.ts
+não rodou: testes packages/servidor/tests/operacoes-execucao.banco.test.ts
+não rodou: testes packages/servidor/tests/operacoes-prazo.banco.test.ts
+não rodou: testes packages/servidor/tests/operacoes-queda.banco.test.ts
+não rodou: testes packages/servidor/tests/operacoes-reproposta.banco.test.ts
+não rodou: testes packages/servidor/tests/operacoes.banco.test.ts
+não rodou: testes packages/servidor/tests/papeis.banco.test.ts
+não rodou: testes packages/servidor/tests/rotacao.banco.test.ts
+não rodou: testes packages/servidor/tests/segredos.banco.test.ts
+não rodou: testes packages/servidor/tests/sem-conteudo.banco.test.ts
+não rodou: testes packages/servidor/tests/sessao-do-aplicativo.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/autorizacao.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/chave-ativa.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/dados.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/desconexao.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/renovacao.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/sonda-familia.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/sonda-fila.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/sonda-retorno.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/sonda-rev2.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/sonda-rev3.banco.test.ts
+não rodou: testes apps/web/tests/conexoes/sonda-revogacao.banco.test.ts
