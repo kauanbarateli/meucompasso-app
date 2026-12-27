@@ -30,9 +30,11 @@ function lerPagina(valor: unknown) {
     if (deleted === true) continue;
     const nome =
       typeof summaryOverride === "string" && summaryOverride.trim() ? summaryOverride : summary;
-    if (typeof id !== "string" || !id || typeof nome !== "string" || !nome.trim())
-      throw new Error();
-    calendarios.push({ id, nome });
+    if (typeof id !== "string" || !id) throw new Error();
+    calendarios.push({
+      id,
+      nome: typeof nome === "string" && nome.trim() ? nome : "Calendário sem nome",
+    });
   }
   return { calendarios, proxima: nextPageToken };
 }

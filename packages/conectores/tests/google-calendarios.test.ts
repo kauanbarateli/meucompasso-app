@@ -128,3 +128,22 @@ it("o simulador respeita o que a conta concedeu até a expiração ou a revogaç
     { id: "agenda-de-outra-identidade", nome: "Minha agenda" },
   ]);
 });
+
+it("conserva os calendários com nome e substitui só o nome ausente", async () => {
+  const transportar = vi.fn(async () =>
+    Response.json({
+      items: [{ id: "um", summary: "Agenda" }, { id: "dois" }, { id: "tres", summary: "  " }],
+    }),
+  );
+  await expect(
+    listarCalendariosDoGoogle({
+      acesso: "acesso-sintetico",
+      sinal: new AbortController().signal,
+      transportar,
+    }),
+  ).resolves.toEqual([
+    { id: "um", nome: "Agenda" },
+    { id: "dois", nome: "Calendário sem nome" },
+    { id: "tres", nome: "Calendário sem nome" },
+  ]);
+});

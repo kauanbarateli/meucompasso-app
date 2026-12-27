@@ -343,7 +343,7 @@ export default {
           nome: "O nome e o identificador dos calendários da conta Google e quais são visíveis.",
           paraQue: "Mostrar os calendários disponíveis e lembrar suas escolhas ao reconectar.",
           prazo:
-            "Até o calendário sair do Google ou você desconectar a conta. Após trinta dias sem autorização, apagamos os nomes dos calendários e guardamos as escolhas para quando você reconectar.",
+            "Até o calendário sair do Google ou você desconectar a conta. Após trinta dias sem autorização, apagamos os nomes e guardamos os identificadores dos calendários escolhidos para quando você reconectar.",
         },
         {
           nome: "Em forma cifrada, os códigos de autorização e de acesso à conta no outro serviço.",

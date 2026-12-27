@@ -401,3 +401,22 @@ it("só reserva uma vaga Google para o titular quando dois retornos trazem conta
   expect((await bancada.contas(pessoa)).conexoes).toMatchObject([{ id: conexao }]);
   expect((await bancada.iniciarNaApi(pessoa, GOOGLE)).status).toBe(404);
 });
+
+it("mostra os calendários mesmo quando um deles não tem nome", async () => {
+  await bancada.fechar();
+  google = criarGoogleSimulado({
+    endereco: "https://google.exemplo.invalid/consentimento",
+    calendarios: () => [
+      { id: "um", nome: "Agenda" },
+      { id: "dois", nome: "" },
+    ],
+  });
+  bancada = await montarBancada(undefined, [provedorDoGoogle(google, google.transportar)]);
+  const pessoa = await bancada.pessoa();
+  const conexao = await ligar(pessoa, "google-sintetico");
+  await bancada.executor.executar();
+  expect(await listar(pessoa, conexao)).toMatchObject([
+    { nome: "Agenda" },
+    { nome: "Calendário sem nome" },
+  ]);
+});

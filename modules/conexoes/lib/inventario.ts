@@ -107,7 +107,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     guarda: "O nome e o identificador dos calendários da conta Google e quais são visíveis.",
     para: "Mostrar os calendários disponíveis e lembrar suas escolhas ao reconectar.",
     prazo:
-      "Até o calendário sair do Google ou você desconectar a conta. Após trinta dias sem autorização, apagamos os nomes dos calendários e guardamos as escolhas para quando você reconectar.",
+      "Até o calendário sair do Google ou você desconectar a conta. Após trinta dias sem autorização, apagamos os nomes e guardamos os identificadores dos calendários escolhidos para quando você reconectar.",
     recebe: ["hospedagem", "banco"],
   },
   {
