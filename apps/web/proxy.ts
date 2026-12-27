@@ -1,7 +1,7 @@
 /**
- * Antes de cada página: renova a sessão e devolve o cookie. A página pintada no servidor não
- * consegue mandar cookie, e quem só abre o app não faz outro pedido que o faça: sem isto, a
- * sessão renovava no banco e o navegador a descartava no trigésimo dia.
+ * Abrir uma página também é uso. O proxy registra o uso para renovar o prazo no banco.
+ * Só a entrada e a troca de senha em Meu perfil emitem o cookie. Uma leitura atrasada
+ * não pode mudar a conta da aba.
  */
 import { instante } from "@app/base/tempo";
 import { temCookieDeSessao } from "@app/servidor/identidade";
@@ -31,20 +31,17 @@ export async function proxy(pedido: Request): Promise<Response> {
   if (!temCookieDeSessao(cookie)) return resposta;
   resposta.headers.set("cache-control", "private, no-store");
   try {
-    const sessao = await montagem().identidade.sessaoDe(
+    await montagem().identidade.sessaoDe(
       new Request(pedido.url, { headers: { cookie } }),
       instante(new Date().toISOString()),
     );
-    for (const renovado of sessao?.cabecalhos?.getSetCookie() ?? []) {
-      resposta.headers.append("set-cookie", renovado);
-    }
   } catch {
     // Serviço fora do ar: quem diz é a página, e a sessão fica como está.
   }
   return resposta;
 }
 
-/** As páginas. A API renova nas próprias respostas; arquivos não têm sessão. */
+/** As páginas renovam aqui. A API renova ao ler a sessão, e arquivos não têm sessão. */
 export const config = {
   // Os dois textos entram também com ponto no endereço, que a primeira regra deixa de fora.
   matcher: ["/((?!api/|oauth/|_next/|.*\\..*).*)", "/privacidade/:resto*", "/termos/:resto*"],

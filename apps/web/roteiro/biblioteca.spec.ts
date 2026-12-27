@@ -105,8 +105,8 @@ async function guardarLeitura(page: Page, botao: Locator, comando: string) {
 test.describe("leitura entre navegadores", () => {
   test.skip(({ casca }) => casca !== "next", "A casca em memória usa o armazém da aba.");
   let navegador: Browser;
-  // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão vazio.
-  test.beforeAll(async ({}, { project }) => {
+  test.beforeAll(async () => {
+    const { project } = test.info();
     if ((project.use as Partial<OpcoesDoRoteiro>).casca === "memoria") return;
     // O projeto next passa --lang ao Chromium. O WebKit no Linux encerra com esse argumento.
     navegador = await webkit.launch({ args: [] });

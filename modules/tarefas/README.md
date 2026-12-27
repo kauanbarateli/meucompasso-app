@@ -1,13 +1,13 @@
 # `@app/tarefas`
 
-Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A lista e a folha de detalhe abrem pela rota Tarefas.
+Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A Lista, o Quadro e a folha de detalhe abrem pela rota Tarefas.
 
 | Porta | Promete |
 |---|---|
 | `dominio.ts` | o tipo `Tarefa`, o que se recusa, a ordem da lista, o bloco de hoje e as escolhas de prazo |
 | `contrato.ts` | campos aceitos por comando e consulta, e os limites |
-| `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`, `iniciarTarefa`, `pausarTarefa`, `cancelarTarefa`, `restaurarTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
-| `interface.tsx` | `ListaDeTarefas`, com filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
+| `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`, `iniciarTarefa`, `pausarTarefa`, `cancelarTarefa`, `restaurarTarefa`, `moverTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
+| `interface.tsx` | `ListaDeTarefas`, com visão, filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
 
 Capacidades: `tarefas.ler` e `tarefas.escrever`.
 
@@ -21,6 +21,10 @@ Capacidades: `tarefas.ler` e `tarefas.escrever`.
 - Título com texto e até 200 caracteres; descrição até 10 mil; prazo é dia civil.
 - A lista e o Painel usam a mesma classificação no fuso da conta. Atrasadas ainda estão em aberto. Uma concluída com prazo passado fica em Hoje até virar o dia e depois passa a Concluídas antes. Canceladas e excluídas têm filtros próprios.
 - A lista ordena por prazo, hora e identificador. Hora ausente vem por último no dia. A tela mostra até 100 linhas por grupo e pode mostrar mais sob demanda.
+- Lista e Quadro usam a mesma consulta e preservam o filtro no endereço. O Quadro agrupa pausadas em Em andamento e mostra as 20 conclusões mais recentes antes de “Ver mais”.
+- O comando de mover confirma situação e posição juntos. Vale a última gravação confirmada pelo servidor, inclusive entre abas. Prazo e prioridade continuam os mesmos.
+- O aplicativo é o único que move no Quadro, pois o pedido altera a ordem pessoal. Clientes de fora continuam usando os comandos de situação da tarefa.
+- A posição pertence ao titular. Tarefas antigas usam o identificador como posição virtual. Quando as posições vizinhas não deixam espaço, só a coluna de destino é espaçada de novo. A exportação usa números de ordem.
 - A criação manda todos os campos: o serviço não completa o que a tela não mostrou.
 - A tarefa nasce em aberto. Iniciar, pausar, cancelar, concluir, reabrir, excluir e restaurar são comandos próprios, com recibo.
 - Hora é opcional e exige dia; ao limpar o dia, a hora também é limpa.
@@ -51,6 +55,8 @@ A entrega durável de mudanças entre recargas é parte do MC02-04.
 - Limite: Web Locks pedem contexto seguro (https ou localhost). Sem ele, nada é retomado.
 
 ## Banco
+
+A migração `202612261090_posicoes_do_quadro.sql` cria a ordem por titular e tarefa. A posição sobrevive à exclusão recuperável e é apagada junto com a tarefa na exclusão definitiva. A regra e os pedidos concorrentes são exercitados por `tests/quadro.test.ts`, `tests/quadro.banco.test.ts` e o roteiro `tarefas-quadro.spec.ts`.
 
 A migração `202612261000_detalhes_de_tarefas.sql` acrescenta hora e marca de exclusão e expande as situações. O banco exige dia para uma hora, e data de conclusão apenas para tarefa concluída. Os detalhes estão no [ADR 0030](../../docs/adr/0030-ciclo-da-tarefa.md).
 

@@ -613,15 +613,36 @@ test("o alvo da caixa não cobre o título nem a linha vizinha", async ({ page, 
   await criar(page, "Primeira");
   await criar(page, "Segunda");
   const linha = linhas(page).first();
-  const alvo = await linha.locator("label").boundingBox();
-  const titulo = await linha.locator(".item-lista-titulo").boundingBox();
-  if (!alvo || !titulo) throw new Error("linha sem alvo ou sem título");
-  const meio = alvo.y + alvo.height / 2;
   const marcada = caixa(page, "Primeira");
 
-  await page.mouse.click(titulo.x + 0.5, titulo.y + titulo.height / 2);
-  await page.mouse.click(titulo.x + 0.5, meio);
-  await expect(marcada).not.toBeChecked();
+  async function medirAlvos() {
+    await linha.scrollIntoViewIfNeeded();
+    const alvo = await linha.locator("label").boundingBox();
+    const titulo = await linha.locator(".item-lista-titulo").boundingBox();
+    if (!alvo || !titulo) throw new Error("linha sem alvo ou sem título");
+    return { alvo, titulo, meio: alvo.y + alvo.height / 2 };
+  }
+
+  // Com ações registradas, o título leva à folha da tarefa. Cada clique começa no Painel.
+  const abreDetalhes =
+    (await linha.getByRole("button", { name: "Primeira", exact: true }).count()) === 1;
+  for (const altura of ["titulo", "caixa"] as const) {
+    const { titulo, meio } = await medirAlvos();
+    await page.mouse.click(
+      titulo.x + 0.5,
+      altura === "titulo" ? titulo.y + titulo.height / 2 : meio,
+    );
+    if (abreDetalhes) {
+      const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
+      await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue("Primeira");
+      await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(detalhe).toHaveCount(0);
+      await page.getByRole("link", { name: "Painel", exact: true }).click();
+    }
+    await expect(marcada).not.toBeChecked();
+  }
+
+  const { alvo, meio } = await medirAlvos();
 
   // Dentro, junto de cada borda do alvo, o clique marca e desmarca.
   await page.mouse.click(alvo.x + alvo.width - 1, meio);
@@ -883,12 +904,16 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     await expect(caixa(page, "Pagar o condomínio")).toHaveCount(0);
   });
 
-  test("na virada relê tarefasDeHoje uma vez; antes dela não consulta", async ({ page, app }) => {
+  test("na virada relê Tarefas e Agenda uma vez; antes dela não consulta", async ({
+    page,
+    app,
+  }) => {
     await page.clock.install({ time: new Date("2026-03-17T02:40:00Z") });
     await app.abrir("America/Sao_Paulo");
     await criar(page);
     await page.reload();
     await expect(linhas(page)).toContainText("Hoje");
+    await expect(page.getByRole("list", { name: "Dias da semana" })).toBeVisible();
     const antes = await consultas(page);
 
     await page.clock.runFor("15:00");
@@ -899,6 +924,7 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     expect(await consultas(page)).toEqual({
       ...antes,
       tarefasDeHoje: (antes.tarefasDeHoje ?? 0) + 1,
+      agendaDoPainel: (antes.agendaDoPainel ?? 0) + 1,
     });
   });
 
@@ -1300,8 +1326,20 @@ test.describe("só no Next: conta, sessão e serviço", () => {
     await page.getByLabel("Senha").fill("senha-errada-de-teste");
     await page.getByRole("button", { name: "Entrar" }).click();
 
-    await expect(page.locator("main").getByRole("alert")).toContainText("Não foi possível entrar.");
+    const aviso = page.getByRole("main").getByRole("alert");
+    await expect(aviso).toHaveText("E-mail ou senha incorretos.");
     await expect(page.getByLabel("E-mail")).toHaveValue(email);
+    await expect(page).toHaveURL(/\/entrar$/);
+
+    const ausente = email.replace("@exemplo.invalid", "@ausente.exemplo.invalid");
+    await page.getByLabel("E-mail").fill(ausente);
+    await page.getByLabel("Senha").fill("senha-errada-de-teste");
+    const respostaAusente = page.waitForResponse("**/api/entrar");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    expect((await respostaAusente).status()).toBe(401);
+    await expect(aviso).toHaveText("E-mail ou senha incorretos.");
+    await expect(page.getByLabel("E-mail")).toHaveValue(ausente);
     await expect(page).toHaveURL(/\/entrar$/);
   });
 });

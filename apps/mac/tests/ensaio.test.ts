@@ -16,7 +16,19 @@ import { criarIdentidade } from "@app/servidor/identidade";
 import { exigirBancoLocal } from "@app/testes/banco-local";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { textosAtuais } from "../../web/legal/textos.ts";
-import { abertos, abrir, arquivo, binario, capturar, clicar, comTexto, pausa } from "./janela.ts";
+import {
+  type App,
+  abertos,
+  abrir,
+  arquivo,
+  binario,
+  capturar,
+  clicar,
+  comTexto,
+  pausa,
+  pedirAoSistemaParaEncerrar,
+  saiuEm,
+} from "./janela.ts";
 
 const PASTA = process.env.ENSAIO_DO_APP ?? "";
 const RAIZ = fileURLToPath(new URL("../../../", import.meta.url));
@@ -222,6 +234,99 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.fim;
   });
 
+  it("abre a Biblioteca pelo menu do app e relê a página gravada pela ponte nativa", async () => {
+    const app = await abrir(instalada);
+    const atalho = `document.querySelector('nav a[href="/biblioteca"]')`;
+    const titulo = `document.querySelector("main h1")?.textContent === "Biblioteca"`;
+    const janelaAberta = `document.querySelector("dialog[open]")`;
+    const preencher = (campos: Record<string, string>) =>
+      app.js(`
+        const janela = ${janelaAberta};
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        for (const [rotulo, valor] of Object.entries(${JSON.stringify(campos)})) {
+          const rotuloDoCampo = [...janela.querySelectorAll("label")]
+            .find((label) => label.textContent.trim() === rotulo);
+          const campo = rotuloDoCampo.control;
+          set.call(campo, valor);
+          campo.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      `);
+
+    await app.ate(atalho);
+    await app.js(`${atalho}.click();`);
+    await app.ate(`${titulo} && ${comTexto("Adicione um livro para acompanhar sua leitura.")}`);
+    expect((await app.estado()).url).toBe("pacote://app/biblioteca");
+
+    await app.js(clicar("Adicionar livro"));
+    await app.ate(`${janelaAberta}?.querySelector("input")`);
+    await preencher({
+      Título: "Livro do ensaio",
+      "Página atual": "120",
+      "Total de páginas": "240",
+    });
+    await app.js(clicar("Adicionar ao painel"));
+    await app.ate(`!${janelaAberta} && ${comTexto("Página 120 de 240")}`);
+
+    await app.js(clicar("Registrar leitura"));
+    await app.ate(`${janelaAberta}?.querySelector("input")`);
+    await preencher({ "Página em que parou": "90", "Minutos lidos": "7" });
+    await app.js(clicar("Salvar leitura"));
+    // A volta exige que o recibo de confirmação atravesse o Swift e chegue ao diálogo.
+    await app.ate(`${janelaAberta}?.innerText.includes("Confirmar volta")`);
+    await app.js(clicar("Confirmar volta"));
+    await app.ate(`!${janelaAberta} && ${comTexto("Página 90 de 240")}`);
+
+    await app.js('document.documentElement.dataset.antesDeRecarregar = "sim";');
+    await app.menu("Recarregar");
+    await app.ate(`
+      !document.documentElement.dataset.antesDeRecarregar && ${titulo} &&
+      ${comTexto("Página 90 de 240")} && ${comTexto("37,5%")}
+    `);
+    await app.ate(`
+      [...document.querySelectorAll('[aria-label="Registros de leitura"] li')].some(
+        (registro) => registro.innerText.includes("Página 90") && registro.innerText.includes("7 min")
+      )
+    `);
+    expect((await app.estado()).url).toBe("pacote://app/biblioteca");
+    await app.fechar();
+  });
+
+  it("abre o Drive pelo menu, cria uma pasta e a relê ao recarregar o app", async () => {
+    const app = await abrir(instalada);
+    const nome = "Pasta do ensaio de recarga";
+    const menu = `document.querySelector('nav a[href="/drive"]')`;
+    const tela = `document.querySelector("main h1")?.textContent === "Drive"`;
+    const pasta = `[...document.querySelectorAll("main a.drive-pasta")]
+      .filter((link) => link.textContent.trim() === ${JSON.stringify(nome)})`;
+
+    await app.ate(menu);
+    await app.js(`${menu}.click();`);
+    await app.ate(`${tela} && document.querySelector(".drive-botoes")`);
+    expect((await app.estado()).url).toBe("pacote://app/drive");
+
+    await app.js(clicar("Nova pasta"));
+    await app.ate(`document.querySelector("dialog[open] #drive-nome")`);
+    await app.js(`
+      const campo = document.querySelector("dialog[open] #drive-nome");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, ${JSON.stringify(nome)});
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+      ${clicar("Criar pasta")}
+    `);
+    await app.ate(`!document.querySelector("dialog[open]") && (${pasta}).length === 1`);
+    const endereco = await app.js<string>(`return (${pasta})[0].getAttribute("href");`);
+    expect(endereco).toMatch(/^\/drive\?pasta=[0-9a-f-]{36}$/);
+
+    await app.js('document.documentElement.dataset.ensaioDrive = "antes";');
+    await app.menu("Recarregar");
+    // O marcador sumir prova que o resultado veio de outro documento.
+    await app.ate(
+      `${tela} && !document.documentElement.dataset.ensaioDrive && (${pasta}).length === 1`,
+    );
+    expect((await app.estado()).url).toBe("pacote://app/drive");
+    expect(await app.js(`return (${pasta})[0].getAttribute("href");`)).toBe(endereco);
+    await app.fechar();
+  });
+
   it("recarregada com o envio sem recibo, confirma a tarefa em vez de criar outra", async () => {
     const TITULO = "Envio que ficou sem recibo";
     const app = await abrir(instalada);
@@ -276,6 +381,18 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.fechar();
   });
 
+  it("sem texto por salvar, o sinal e o pedido do sistema encerram na hora", async () => {
+    for (const encerrar of [
+      (app: App) => process.kill(app.processo, "SIGTERM"),
+      pedirAoSistemaParaEncerrar,
+    ]) {
+      const app = await abrir(instalada);
+      await app.ate(comTexto("Tarefa do ensaio"));
+      encerrar(app);
+      await saiuEm(app, 3_000);
+    }
+  });
+
   it("com texto por salvar, Ir > Painel e Encerrar perguntam antes", async () => {
     const app = await abrir(instalada);
     await app.ate(comTexto("Tarefa do ensaio"));
@@ -291,8 +408,12 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       `);
     };
     await escrever();
-    for (const item of ["Painel", `Encerrar ${NOME}`]) {
-      await app.menu(item);
+    for (const pedir of [
+      () => app.menu("Painel"),
+      () => app.menu(`Encerrar ${NOME}`),
+      async () => pedirAoSistemaParaEncerrar(app),
+    ]) {
+      await pedir();
       await app.ate(pergunta);
       await app.js(clicar("Continuar editando"));
       await app.ate(`!${pergunta}`);
@@ -311,7 +432,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.fim;
   });
 
-  it("com a página travada, ⌘R recarrega e Encerrar encerra assim mesmo", async () => {
+  it("com a página travada, ⌘R recarrega e o pedido do sistema encerra assim mesmo", async () => {
     const app = await abrir(instalada);
     await app.ate(comTexto("Tarefa do ensaio"));
     // O laço tem fim: um conserto que falhe não deixa um processo preso para sempre.
@@ -327,9 +448,10 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     // A casca espera 2 segundos pela resposta antes de trocar a janela web.
     await pausa(3_000);
     await app.ate(`!window.marcaDoEnsaio && ${comTexto("Tarefa do ensaio")}`);
+    // Travada de novo, o pedido do sistema encerra no prazo da casca, de 2 segundos.
     await travar();
-    await app.menu(`Encerrar ${NOME}`);
-    await app.fim;
+    pedirAoSistemaParaEncerrar(app);
+    await saiuEm(app, 5_000);
   });
 
   it("manda o link externo ao navegador do sistema, sem mudar a janela", async () => {

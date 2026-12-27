@@ -20,7 +20,9 @@
     "roteiro": "node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.roteiro.config.ts"
   },
   "dependencies": {
+    "@app/agenda": "workspace:*",
     "@app/arquivos": "workspace:*",
+    "@app/assistente": "workspace:*",
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
     "@app/cliente": "workspace:*",

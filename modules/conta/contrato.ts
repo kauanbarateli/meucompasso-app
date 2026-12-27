@@ -4,6 +4,18 @@ import { z } from "zod";
 
 export const LIMITES = { nome: 100, email: 254, senhaLida: 1024 } as const;
 
+export const RECUPERACAO_SEGUNDOS = 60 * 60;
+const emailDaConta = z.string().trim().pipe(z.email().max(LIMITES.email));
+const senhaDigitada = z
+  .string()
+  .max(LIMITES.senhaLida)
+  .refine((senha) => !senha.includes("\u0000"));
+const tokenDeRecuperacao = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const pedirRecuperacao = z.object({ email: emailDaConta });
+export const conferirRecuperacao = z.object({ token: tokenDeRecuperacao });
+export const novaSenha = conferirRecuperacao.extend({ senha: senhaDigitada });
+export const trocaDeSenha = z.object({ senhaAtual: senhaDigitada.min(1), senha: senhaDigitada });
+
 export const semEntrada = z.object({});
 
 const semNulo = (valor: string) => !valor.includes("\u0000");
@@ -27,8 +39,8 @@ export const cadastro = z.object({
     .trim()
     .min(1)
     .refine((nome) => semNulo(nome) && [...nome].length <= LIMITES.nome),
-  email: z.string().trim().pipe(z.email().max(LIMITES.email)),
-  senha: z.string().max(LIMITES.senhaLida).refine(semNulo),
+  email: emailDaConta,
+  senha: senhaDigitada,
   /** A versão de cada texto que a pessoa leu na tela e marcou. */
   aceite: z.record(z.string().max(40), z.number().int().positive()),
   fuso: z.string().transform((nome, contexto) => {

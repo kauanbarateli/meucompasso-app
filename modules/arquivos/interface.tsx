@@ -23,6 +23,7 @@ import {
   type FormEvent,
   type MouseEvent,
   type RefObject,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
@@ -30,9 +31,17 @@ import {
 import { type ConsultaDoDrive, type ItemDoDrive, nomeDoDrive } from "./contrato.ts";
 import { type EntradaDaArvore, verificarDestino } from "./dominio.ts";
 import { type PortaDeArquivos, useEnvios } from "./lib/envios.ts";
+import { ContextoDeEnviosNoMac, type PortaNativaDeArquivos, useEnviosNativosCompartilhados, useEnviosNoMac } from "./lib/envios-no-mac.ts";
 import "./lib/drive.css";
 
 export type { PortaDeArquivos } from "./lib/envios.ts";
+export type { PortaNativaDeArquivos } from "./lib/envios-no-mac.ts";
+
+export function ProvedorDeEnviosNoMac({ arquivos, children }: { arquivos: PortaNativaDeArquivos; children: ReactNode }) {
+  const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
+  const envios = useEnviosNoMac(arquivos, () => void consulta.revalidar());
+  return <ContextoDeEnviosNoMac.Provider value={envios}>{children}</ContextoDeEnviosNoMac.Provider>;
+}
 
 export type LugarDoDrive = string | null;
 interface NavegacaoDoDrive {
@@ -366,7 +375,7 @@ export function TelaDoDrive({
   fuso,
   offline = false,
 }: {
-  arquivos: PortaDeArquivos;
+  arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
   offline?: boolean;
@@ -387,7 +396,7 @@ function DriveOnline({
   navegacao,
   fuso,
 }: {
-  arquivos: PortaDeArquivos;
+  arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
 }) {
@@ -450,8 +459,9 @@ function DriveOnline({
     return recibo;
   }
 
-  const envios = useEnvios(
-    arquivos,
+  const nativa = "modo" in arquivos ? arquivos : null;
+  const enviosWeb = useEnvios(
+    "modo" in arquivos ? null : arquivos,
     () => cliente.ids.novo(),
     async (id, name, parent_id) => {
       const operacao =
@@ -474,6 +484,17 @@ function DriveOnline({
     },
     () => void consulta.revalidar(),
   );
+  const compartilhados = useEnviosNativosCompartilhados();
+  const locais = useEnviosNoMac(compartilhados ? null : nativa, () => void consulta.revalidar());
+  const enviosMac = compartilhados ?? locais;
+  const envios = nativa ? enviosMac : enviosWeb;
+
+  function escolherNoMac(pasta: string | null, item?: string) {
+    definirErro(null);
+    void enviosMac.escolher(pasta, item).catch((falha) => {
+      definirErro(falha instanceof Error ? falha.message : "Não foi possível escolher o arquivo.");
+    });
+  }
 
   function modal(atual: DialogoAtual, acionador: HTMLElement) {
     definirJanela({ abertura: ++ultimaAbertura.current, atual, acionador });
@@ -611,34 +632,41 @@ function DriveOnline({
             >
               Nova pasta
             </Botao>
-            <Botao disabled={!envioDisponivel} onClick={() => entrada.current?.click()}>
+            <Botao
+              disabled={!envioDisponivel}
+              onClick={() => (nativa ? escolherNoMac(pasta) : entrada.current?.click())}
+            >
               <Icone nome="mais" tamanho={16} />
               Adicionar arquivo
             </Botao>
-            <input
-              ref={entrada}
-              type="file"
-              hidden
-              multiple
-              aria-label="Adicionar arquivo"
-              onChange={(evento) => {
-                for (const arquivo of evento.currentTarget.files ?? [])
-                  envios.adicionar(arquivo, pasta);
-                evento.currentTarget.value = "";
-              }}
-            />
-            <input
-              ref={retorno}
-              type="file"
-              hidden
-              aria-label="Selecionar arquivo para tentar de novo"
-              onChange={(evento) => {
-                const arquivo = evento.currentTarget.files?.[0];
-                const item = retomar.current;
-                if (arquivo && item) envios.adicionar(arquivo, item.parent_id, item.id);
-                evento.currentTarget.value = "";
-              }}
-            />
+            {!nativa && (
+              <>
+                <input
+                  ref={entrada}
+                  type="file"
+                  hidden
+                  multiple
+                  aria-label="Adicionar arquivo"
+                  onChange={(evento) => {
+                    for (const arquivo of evento.currentTarget.files ?? [])
+                      enviosWeb.adicionar(arquivo, pasta);
+                    evento.currentTarget.value = "";
+                  }}
+                />
+                <input
+                  ref={retorno}
+                  type="file"
+                  hidden
+                  aria-label="Selecionar arquivo para tentar de novo"
+                  onChange={(evento) => {
+                    const arquivo = evento.currentTarget.files?.[0];
+                    const item = retomar.current;
+                    if (arquivo && item) enviosWeb.adicionar(arquivo, item.parent_id, item.id);
+                    evento.currentTarget.value = "";
+                  }}
+                />
+              </>
+            )}
           </div>
         )}
       </header>
@@ -758,7 +786,7 @@ function DriveOnline({
                     <li key={envio.chave}>
                       <strong>{envio.nome}</strong>
                       <span role={envio.falha ? "alert" : undefined}>
-                        {envio.falha ?? `${envio.progresso}%`}
+                        {envio.falha ?? envio.mensagem ?? `${envio.progresso}%`}
                       </span>
                       {!envio.falha && (
                         <progress
@@ -797,6 +825,7 @@ function DriveOnline({
                         variante="texto"
                         disabled={!envioDisponivel}
                         onClick={() => {
+                          if (nativa) return escolherNoMac(item.parent_id, item.id);
                           retomar.current = item;
                           retorno.current?.click();
                         }}
