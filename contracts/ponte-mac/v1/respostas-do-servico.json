@@ -197,7 +197,7 @@
     }
   },
   {
-    "caso": "a conta sai com nome, e-mail e fuso",
+    "caso": "a conta sai com nome, e-mail, fuso e aparência",
     "consulta": "minhaConta",
     "status": 200,
     "servico": {
@@ -205,6 +205,12 @@
         "nome": "Pessoa Sintética",
         "email": "pessoa@exemplo.invalid",
         "fuso": "America/Sao_Paulo",
+        "aparencia": {
+          "theme": "grafite",
+          "transparency": false,
+          "reduce_motion": true,
+          "version": 2
+        },
         "sessao": "texto-do-servico"
       }
     },
@@ -212,7 +218,13 @@
       "dados": {
         "nome": "Pessoa Sintética",
         "email": "pessoa@exemplo.invalid",
-        "fuso": "America/Sao_Paulo"
+        "fuso": "America/Sao_Paulo",
+        "aparencia": {
+          "theme": "grafite",
+          "transparency": false,
+          "reduce_motion": true,
+          "version": 2
+        }
       }
     }
   },
@@ -3085,8 +3097,9 @@
     }
   },
   {
-    "caso": "a ponte do Mac entrega o recibo das duas alterações de autorização da IA",
-    "comandos": ["autorizarFonteDaIa", "alterarFonteDaIa"],
+    "caso": "a ponte do Mac entrega recibos de autorização da IA e aparência",
+    "comandos": ["autorizarFonteDaIa", "alterarFonteDaIa", "mudarAparencia"],
+    "pedido": "pedido.mudar-aparencia.exemplo.json",
     "status": 200,
     "servico": {
       "receipt": {
