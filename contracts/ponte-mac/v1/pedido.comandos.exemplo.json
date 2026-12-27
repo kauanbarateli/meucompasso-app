@@ -1,0 +1,8 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "comandos",
+  "commands": [
+    { "id": "tarefas.nova", "name": "Nova tarefa", "shortcut": "Alt+Shift+KeyT" },
+    { "id": "ir.drive", "name": "Ir para Drive", "shortcut": null }
+  ]
+}
