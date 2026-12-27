@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Recusa sem recibo",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["request_id", "error"],
+  "properties": {
+    "request_id": { "type": "string" },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "enum": [
+            "invalido",
+            "nao_encontrado",
+            "sem_permissao",
+            "modulo_desativado",
+            "modulo_desligado",
+            "app_desatualizado",
+            "limite",
+            "indisponivel",
+            "sem_sessao",
+            "aceite_pendente",
+            "conta_suspensa",
+            "conta_excluida",
+            "conflito_de_recibo",
+            "operacao_anterior_desconhecida"
+          ]
+        },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}
