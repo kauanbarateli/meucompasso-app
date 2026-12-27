@@ -1,0 +1,4 @@
+provas/foco-execucao-273 (643fa28e9d02f943edf2c89ce9e2ee9ba841298f): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 92 s, 1611 passaram, 0 falharam, 0 pulados
