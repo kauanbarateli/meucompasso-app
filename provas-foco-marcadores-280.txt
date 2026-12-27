@@ -1,0 +1,4 @@
+provas/foco-marcadores-280 (aaaee38c320157f69927af8b97a095d58cca3513): VERDE
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 536 s, 8 passaram, 0 falharam, 0 pulados
