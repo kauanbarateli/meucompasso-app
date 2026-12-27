@@ -1,0 +1,4 @@
+provas/foco-leituras-1 (58213b454d758eab55954c1a4eaa56462a585c1c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 39 s, 16 passaram, 0 falharam, 0 pulados
