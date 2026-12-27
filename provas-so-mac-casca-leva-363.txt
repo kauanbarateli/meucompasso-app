@@ -1,0 +1,5 @@
+provas/so-mac-casca-leva-363 (8026b1963fdd5f046258171c5b6792d73d3d0323): VERMELHO
+minutos: 4
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 210 s, 119 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/estudos.spec.ts › Estudos informa a falta de cópia no Mac sem internet e retoma quando ela volta ⇒ Error: expect(locator).toContainText(expected) failed Locator: getByRole('region', { name: 'Aulas e revisões' }).getByRole('alert') Expected substring: "Sem internet" Received string: "Não foi possível carregar os planos ou as sessões. Tentar novamente" Timeout: 5000ms Call log: - Expect "toContainT
