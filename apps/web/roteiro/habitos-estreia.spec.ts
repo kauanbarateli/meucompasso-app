@@ -73,11 +73,17 @@ async function dentroDoCartao(page: Page, onde: string) {
 
 /** No bloco do Painel, nome e situação aparecem inteiros: nada cortado por reticências. */
 async function nomesInteiros(page: Page, onde: string) {
+  // A letra do Linux e do Windows é um pouco mais larga. Abaixo de 1280, o nome tem de aguentar.
+  const estreita = (page.viewportSize()?.width ?? 0) < 1280;
+  const folga = estreita
+    ? await page.addStyleTag({ content: ".habitos-lista-habito { letter-spacing: 0.06em; }" })
+    : null;
   const cortados = await page.evaluate(() =>
     [...document.querySelectorAll(".habitos-lista-habito")]
       .filter((celula) => celula.scrollWidth > celula.clientWidth)
       .map((celula) => celula.textContent),
   );
+  await folga?.evaluate((estilo) => estilo.parentNode?.removeChild(estilo));
   expect.soft(cortados, `${onde}: nomes cortados`).toEqual([]);
 }
 
@@ -91,6 +97,16 @@ async function fotografar(page: Page, nome: string, seletor = "main") {
     await nomesInteiros(page, `${nome} em ${largura}`);
     const inteira = !janela;
     await page.screenshot({ path: `${CAPTURAS}/${nome}-${largura}.png`, fullPage: inteira });
+    if (largura === 768 && nome.startsWith("comeca-em-painel")) {
+      // Como no Linux e no Windows: o nome que não cabe passa para a segunda linha.
+      const larga = await page.addStyleTag({
+        content: ".habitos-lista-habito { letter-spacing: 0.06em; }",
+      });
+      await page
+        .locator(".habitos-do-painel")
+        .screenshot({ path: `${CAPTURAS}/${nome}-${largura}-letra-larga.png` });
+      await larga.evaluate((estilo) => estilo.parentNode?.removeChild(estilo));
+    }
     expect.soft(await auditarPagina(page, seletor), `${nome} em ${largura}`).toEqual([]);
   }
   await page.setViewportSize({ width: 1440, height: 900 });

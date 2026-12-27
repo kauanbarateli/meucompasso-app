@@ -298,6 +298,100 @@ test("ao arquivar, o foco vai para o Desarquivar do mesmo hábito", async ({ pag
   await expect(page.getByRole("button", { name: "Desarquivar Caminhar" })).toBeFocused();
 });
 
+test("editar com mudança pergunta antes de descartar, por qualquer saída", async ({
+  page,
+  app,
+}) => {
+  await abrirComHabito(page, app);
+  await irParaATela(page);
+  await page.getByRole("button", { name: "Caminhar: editar" }).click();
+  const editar = dialogo(page, "Editar hábito");
+  const nome = editar.getByLabel("Nome do hábito");
+  const pergunta = editar.getByRole("heading", { name: "Descartar alterações?" });
+  const continuar = editar.getByRole("button", { name: "Continuar editando" });
+  await nome.fill("Caminhar cedo");
+
+  const saidas = [
+    () => page.keyboard.press("Escape"),
+    () => page.goBack(),
+    () => editar.getByRole("button", { name: "Cancelar" }).click(),
+    () => editar.getByRole("button", { name: "Fechar" }).click(),
+    // Pausar e arquivar também fecham a janela, e levariam o texto junto.
+    () => editar.getByRole("button", { name: "Pausar" }).click(),
+  ];
+  for (const sair of saidas) {
+    await sair();
+    await expect(pergunta).toBeVisible();
+    await expect(continuar).toBeFocused();
+    await continuar.click();
+    await expect(pergunta).toHaveCount(0);
+    await expect(nome).toHaveValue("Caminhar cedo");
+  }
+
+  await editar.getByRole("button", { name: "Cancelar" }).click();
+  await editar.getByRole("button", { name: "Descartar" }).click();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Caminhar: editar" })).toBeVisible();
+
+  // Nada ficou no histórico: voltar já sai da tela.
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Hábitos" })).toHaveCount(0);
+});
+
+test("resposta perdida com desfazer no meio: vale o último pedido", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "A perda é programada na porta em memória.");
+  await abrirComHabito(page, app);
+  const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });
+  const soltar = await app.segurarEnvio();
+  await hoje.click();
+  await hoje.click();
+  await expect(hoje).toHaveAttribute("aria-pressed", "false");
+  await soltar("sem_resposta");
+  await expect
+    .poll(() => page.evaluate(() => window.memoria.enviosPorNome.desmarcarDia ?? 0))
+    .toBe(1);
+  await expect(bloco(page).getByRole("alert")).toHaveCount(0);
+  await page.reload();
+  await expect(hoje).toHaveAttribute("aria-pressed", "false");
+});
+
+test("sem conexão, o desfazer fica na tela com o aviso e vai quando ela volta", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "A perda é programada na porta em memória.");
+  await abrirComHabito(page, app);
+  const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });
+  const soltar = await app.segurarEnvio();
+  await hoje.click();
+  await hoje.click();
+  // Perdem-se a resposta, a da segunda tentativa e a releitura.
+  await page.evaluate(() => {
+    window.memoria.perderRespostas = 1;
+    window.memoria.derrubarConsultas = true;
+  });
+  await soltar("sem_resposta");
+  const aviso = bloco(page).getByText("Não foi possível desmarcar.", { exact: false });
+  await expect(aviso).toBeVisible();
+  await expect(hoje).toHaveAttribute("aria-pressed", "false");
+
+  await page.evaluate(() => {
+    window.memoria.derrubarConsultas = false;
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.memoria.enviosPorNome.desmarcarDia ?? 0))
+    .toBe(1);
+  await expect(aviso).toHaveCount(0);
+  await page.reload();
+  await expect(hoje).toHaveAttribute("aria-pressed", "false");
+});
+
 test("o envio que não chega volta ao que o serviço tem, e diz", async ({ page, app }) => {
   await abrirComHabito(page, app);
   const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });

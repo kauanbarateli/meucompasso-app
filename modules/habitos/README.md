@@ -23,6 +23,8 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 ## Na tela
 
 - A consulta `rotinaDeHabitos` devolve as linhas guardadas, e a tela monta a semana, o mês, a meta e a sequência por `montarRotina`. O Painel e a tela Hábitos leem o mesmo dado, mostram a marca antes da resposta e viram o dia sozinhos.
+- Marcar sem resposta não apaga o que se pediu depois: o envio de antes se resolve pela mesma operação, e vale o último pedido. O aviso só sai quando o que se lê é o pedido. Sem conexão, o pedido fica na tela e sai quando ela volta, enquanto a tela estiver aberta.
+- "Editar hábito" pergunta antes de descartar o que mudou, inclusive ao pausar e arquivar. "Novo hábito" fecha sem perguntar.
 - No Painel só o dia de hoje muda. Os dias passados se marcam na tela Hábitos.
 - A marca se vê pela forma: marcado tem o check; hoje, o anel e o mais; passado sem marca, o menos; pausado, a pausa; o que não chegou fica vazio.
 - O mês é uma grade: cada dia diz a data e quantos registros, e se percorre pelas setas. A cor nunca é o único sinal: o dia com marca traz o número.
@@ -31,7 +33,7 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 
 ## Regras da semana
 
-- A semana começa na segunda, para todas as contas. O dia é o do fuso da conta.
+- A semana começa na segunda, para todas as contas. O dia é o do fuso da conta. O hoje da tela vem do relógio da casca até o MC14-02.
 - A meta é de 1 a 7 vezes e tem vigência por semana. Mudar vale da semana corrente, inteira, em diante. As passadas guardam a delas.
 - Um dia conta uma vez.
 - Marca-se do dia de hoje para trás, até a segunda da semana em que o hábito nasceu. O futuro não se marca.
@@ -43,3 +45,5 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 A regra consultou o módulo de hábitos do projeto anterior, sem copiar código: ele não tem licença declarada.
 
 Testar: `pnpm vitest run modules/habitos` (os testes com banco precisam do Docker).
+
+Cliente de fora do aplicativo, com `habitos.ler` e `habitos.escrever`, lê, cria, edita, marca, pausa e arquiva. Nenhum comando de hábitos apaga de vez, então nada é reservado com `soNoAplicativo` (ADR 0029).

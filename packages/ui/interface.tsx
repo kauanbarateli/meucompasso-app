@@ -346,6 +346,7 @@ export function Dialogo({
   focoAlternativoRef,
   onFocusCapture,
   onClose,
+  onCancel,
   ...props
 }: ComponentProps<"dialog"> &
   NomeDialogo & {
@@ -421,7 +422,11 @@ export function Dialogo({
         }
         onFocusCapture?.(evento);
       }}
+      onCancel={(evento) => {
+        if (evento.target === evento.currentTarget) onCancel?.(evento);
+      }}
       onClose={(evento) => {
+        if (evento.target !== evento.currentTarget) return;
         acabouDeAbrir.current = true;
         let voltou = false;
         const alvo = acionador === undefined ? origem.current : acionador;

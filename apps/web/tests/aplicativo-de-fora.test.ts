@@ -28,17 +28,23 @@ it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
   ]);
 });
 
-it("o que um cliente de fora alcança é o conteúdo de Tarefas, Biblioteca, Drive e Conta", () => {
+it("o que um cliente de fora alcança é o conteúdo de Tarefas, Hábitos, Biblioteca, Drive e Conta", () => {
   expect(nomes(false)).toEqual([
+    "arquivarHabito",
     "cancelarTarefa",
     "concluirTarefa",
     "corrigirRegistroDeLeitura",
+    "criarHabito",
     "criarLivro",
     "criarPasta",
     "criarTarefa",
+    "desarquivarHabito",
     "desfazerExclusaoDeLeitura",
+    "desmarcarDia",
     "detalheDaTarefa",
+    "detalheDoHabito",
     "drive",
+    "editarHabito",
     "editarItemDoDrive",
     "editarTarefa",
     "excluirItemDoDrive",
@@ -47,14 +53,19 @@ it("o que um cliente de fora alcança é o conteúdo de Tarefas, Biblioteca, Dri
     "historicoDeLeitura",
     "iniciarTarefa",
     "leituraAtual",
+    "listaDeHabitos",
     "listaDeTarefas",
+    "marcarDia",
     "minhaConta",
+    "pausarHabito",
     "pausarTarefa",
     "reabrirTarefa",
     "registrarEnvioDoDrive",
     "registrarLeitura",
     "restaurarTarefa",
     "resumoDaBiblioteca",
+    "retomarHabito",
+    "rotinaDeHabitos",
     "tarefasDeHoje",
   ]);
 });

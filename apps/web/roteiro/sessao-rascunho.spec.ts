@@ -1,7 +1,7 @@
 /** Sessão recusada na casca do Painel: uma regra só, pausar sem sair e sem perder o texto. */
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
+import { type Acesso, criarConta, entrar, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
 
 const RASCUNHO = "Rascunho sintético ainda não enviado";
 
@@ -142,4 +142,44 @@ test("consulta sem sessão não tira ninguém da tela, com ou sem texto", async 
       ),
   );
   await expect(page).not.toHaveURL(/#entrada$/);
+});
+
+for (const gatilho of ["outra aba", "Sair desta página"]) {
+  test(`${gatilho} sai com rascunho sem aviso do navegador`, async ({
+    page,
+    context,
+    baseURL,
+    casca,
+  }) => {
+    test.skip(casca !== "next", "A sessão é da casca web.");
+    const pessoa = await comRascunhoDeTarefa(page);
+    const avisos = ouvirAvisosDeSaida(page);
+    if (gatilho === "outra aba") {
+      const outra = await context.newPage();
+      await outra.goto("/privacidade");
+      await sairPorFora(outra, pessoa, baseURL as string);
+      await outra.evaluate(
+        (titular) => new BroadcastChannel("saida").postMessage(titular),
+        pessoa.titular,
+      );
+    } else {
+      await sairPorFora(page, pessoa, baseURL as string);
+      await irEVoltar(page);
+      await expect(aviso(page)).toBeVisible();
+      await page.getByRole("button", { name: gatilho }).click();
+    }
+
+    await expect(page).toHaveURL("/entrar");
+    expect(avisos).toEqual([]);
+    await expect(page.getByLabel("O que você precisa fazer?")).toHaveCount(0);
+  });
+}
+
+test("uma saída pelo navegador ainda avisa quando há rascunho", async ({ page, casca }) => {
+  test.skip(casca !== "next", "A sessão é da casca web.");
+  await comRascunhoDeTarefa(page);
+  const avisos = ouvirAvisosDeSaida(page);
+  await page.evaluate(() => window.location.assign("/privacidade"));
+  await expect.poll(() => avisos).toEqual(["beforeunload"]);
+  await expect(page.getByLabel("O que você precisa fazer?")).toHaveValue(RASCUNHO);
 });

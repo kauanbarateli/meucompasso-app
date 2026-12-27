@@ -793,6 +793,14 @@ button.habito-caixa:focus-visible,
   }
 }
 
+/* Abaixo de 1280 a coluna do nome aperta, e a letra muda de largura entre sistemas: quebra. */
+@media (max-width: 1279px) {
+  .habitos-lista .habitos-lista-habito {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 /* Bloco estreito: ao lado dos sete dias não cabe o nome. Ele passa para cima deles, inteiro. */
 @container habitos-bloco (max-width: 399px) {
   .habitos-lista,

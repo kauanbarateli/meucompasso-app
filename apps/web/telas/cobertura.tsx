@@ -16,6 +16,16 @@ const ESCONDER = [
 
 /** Primeiro liga o que cobre; tirar a marca é o último passo. */
 const DESCOBRIR = `(function () {
+  // Precisa escutar antes do roteador, que já começa a trocar a tela no popstate.
+  if (!window.__appVoltas) {
+    var voltas = window.__appVoltas = new Set();
+    window.addEventListener("popstate", function (evento) {
+      for (var ouvir of voltas) {
+        ouvir(evento);
+        if (evento.cancelBubble) break;
+      }
+    }, true);
+  }
   var tela = document.currentScript.parentElement;
   var cobrir = function () {
     var telas = document.querySelectorAll("[data-com-conta]");
