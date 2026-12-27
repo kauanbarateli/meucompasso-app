@@ -1,0 +1,84 @@
+{
+  "preparo": {
+    "server_version": "18.7 (70668ff2)",
+    "acessoMs": 3573,
+    "migracaoMs": 2955,
+    "ligadosNoModelo": [],
+    "esperaMs": 60,
+    "copiasDoModeloMs": [
+      332,
+      99,
+      99
+    ],
+    "papeis": [
+      {
+        "rolname": "app_migrator",
+        "rolsuper": false,
+        "rolbypassrls": true,
+        "rolcreatedb": false,
+        "rolcreaterole": true
+      },
+      {
+        "rolname": "app_person",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolcreatedb": false,
+        "rolcreaterole": false
+      },
+      {
+        "rolname": "app_service",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolcreatedb": false,
+        "rolcreaterole": false
+      },
+      {
+        "rolname": "postgres",
+        "rolsuper": false,
+        "rolbypassrls": true,
+        "rolcreatedb": true,
+        "rolcreaterole": true
+      }
+    ]
+  },
+  "suites": {
+    "segundos": 91.4,
+    "passaram": 4,
+    "falharam": 1,
+    "puladas": 0,
+    "errosForaDosTestes": [],
+    "casos": [
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "número de mudança > quem grava depois só aparece depois de quem gravou antes",
+        "estado": "passed",
+        "ms": 6926
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "número de mudança > um leitor que acompanha gravações concorrentes não pula número nenhum",
+        "estado": "failed",
+        "ms": 60903,
+        "erro": "Test timed out in 60000ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with \"testTimeout\"."
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "número de mudança > é contado por titular",
+        "estado": "passed",
+        "ms": 4704
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "mesma transação > grava um trabalho para quem acompanha o tipo, só com tipo e identificador",
+        "estado": "passed",
+        "ms": 2248
+      },
+      {
+        "arquivo": "packages/servidor/tests/numeracao.banco.test.ts",
+        "nome": "mesma transação > sem o trabalho, não fica registro, número nem recibo",
+        "estado": "passed",
+        "ms": 14508
+      }
+    ]
+  }
+}
