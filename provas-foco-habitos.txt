@@ -1,4 +1,10 @@
-provas/foco-habitos (11526ff51a9397860991f9bee082510ca577e687): VERDE
-minutos: 5
+provas/foco-habitos (bf756d405442608894de8dbcc076cff751b59dcd): VERMELHO
+minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 294 s, 102 passaram, 0 falharam, 36 pulados
+foco: failure, 63 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  ../../modules/habitos/lib/tela.tsx(242,12): error TS2552: Cannot find name 'Pendencias'. Did you mean 'pendencias'?
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
