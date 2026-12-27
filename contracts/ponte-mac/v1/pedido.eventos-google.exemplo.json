@@ -1,0 +1,9 @@
+{
+  "contract": "ponte-mac/v1",
+  "type": "consultar",
+  "name": "eventosDoGoogle",
+  "params": {
+    "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+    "atualizar": "true"
+  }
+}
