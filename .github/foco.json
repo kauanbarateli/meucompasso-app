@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/copia-drive.banco.test.ts", "apps/web/tests/arquivos.banco.test.ts", "modules/conexoes/tests/copia-interface.test.tsx", "apps/web/tests/conexoes/drive-seletor.banco.test.ts", "apps/web/tests/textos.test.ts", "apps/web/tests/exportacao-aceite.banco.test.ts"]}
