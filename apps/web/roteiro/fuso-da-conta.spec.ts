@@ -72,6 +72,29 @@ test.describe("aparelho em outro fuso", () => {
     await expect(sugestao(page)).toHaveCount(0);
   });
 
+  test("no Painel, a sugestão tem a mesma margem do aviso de e-mail", async ({
+    page,
+    app,
+    casca,
+  }) => {
+    test.skip(casca !== "memoria", "A conta sintética vive na porta em memória.");
+    await app.abrir();
+    const email = page.getByRole("region", { name: "E-mail não confirmado" });
+    await expect(email).toBeVisible();
+    await expect(sugestao(page)).toBeVisible();
+    for (const largura of [1440, 768, 320]) {
+      await page.setViewportSize({ width: largura, height: 900 });
+      const [doEmail, daSugestao] = await Promise.all(
+        [email, sugestao(page)].map(async (aviso) => {
+          const caixa = await aviso.boundingBox();
+          if (!caixa) throw new Error("Aviso sem caixa.");
+          return { x: caixa.x, width: caixa.width };
+        }),
+      );
+      expect(daSugestao, `${largura} px`).toEqual(doEmail);
+    }
+  });
+
   test("Trocar abre com o fuso do aparelho escolhido", async ({ page, app, casca }) => {
     test.skip(casca !== "memoria", "A conta sintética vive na porta em memória.");
     await app.abrir();

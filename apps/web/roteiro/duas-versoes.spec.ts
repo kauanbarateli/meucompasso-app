@@ -15,6 +15,10 @@ test("a edição recusada aparece ao lado da que ficou, e as duas viram notas", 
   page,
   app,
 }) => {
+  // Três gravações esperam a pausa de 5 s de quem escreve, em duas abas: não cabe em 30 s.
+  test.slow();
+  // Um passo que travar diz o nome, em vez de só esgotar o caso.
+  page.setDefaultTimeout(15_000);
   await app.abrir();
   await expect(page.locator("html[data-vigia]")).toBeAttached();
   await page.locator(`a[href="${ENDERECOS.notas}"]`).first().click();
@@ -26,6 +30,7 @@ test("a edição recusada aparece ao lado da que ficou, e as duas viram notas", 
 
   // A outra aba salva primeiro; esta segue com a versão antiga.
   const outra = await page.context().newPage();
+  outra.setDefaultTimeout(15_000);
   await outra.goto(ENDERECOS.notas);
   await outra.getByRole("button", { name: /Reunião sintética/ }).click();
   await texto(outra).click();

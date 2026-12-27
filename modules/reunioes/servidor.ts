@@ -43,6 +43,7 @@ import {
 import { conexoesDeTranscricao, encerrarConexaoDeTranscricao } from "./lib/dispositivos.ts";
 import { inventario } from "./lib/inventario.ts";
 import { FalhaDePublicacao, lerPedido } from "./lib/pedido.ts";
+import { reuniaoVinculavel } from "./lib/vinculavel.ts";
 
 export const CAPACIDADE_DE_PUBLICACAO = "transcricoes.publicar";
 
@@ -445,6 +446,7 @@ export const reunioesNoServidor = definirServidor({
     pausar: SEM_PENDENCIAS,
     retomar: (contexto) => reabrirCancelados(contexto, "reunioes"),
   },
+  vinculaveis: [reuniaoVinculavel],
   inventario,
   rotulosDeCapacidade: {
     "transcricoes.publicar": "Publicar transcrições confirmadas",

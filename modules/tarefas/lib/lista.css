@@ -386,3 +386,23 @@
 .tarefas-envio {
   display: block;
 }
+
+@media (min-width: 721px) {
+  .tarefas-painel[data-origens="sim"] .tarefas-cabecalho,
+  .tarefas-painel[data-origens="sim"] .tarefas-linha {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 140px) minmax(80px, 130px) minmax(
+        120px,
+        143px
+      ) 17px;
+  }
+}
+
+@media (min-width: 721px) {
+  .tarefas-painel[data-origens="sim"][data-coluna-extra] .tarefas-cabecalho,
+  .tarefas-painel[data-origens="sim"][data-coluna-extra] .tarefas-linha {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 160px) minmax(90px, 140px) minmax(
+        80px,
+        130px
+      ) minmax(120px, 143px) 17px;
+  }
+}

@@ -177,7 +177,38 @@ export const reservaMovida = z.strictObject({
   ocorrencia_vista: ocorrenciaVista.optional(),
 });
 
+export const filtroGoogle = z.object({
+  own_visible: z.boolean(),
+  hidden_connections: z
+    .array(z.uuid())
+    .max(3)
+    .refine((ids) => new Set(ids).size === ids.length),
+});
+export const categoriasGoogle = z
+  .record(z.string().min(1).max(2048), z.enum(categorias))
+  .refine((itens) => Object.keys(itens).length <= 5000);
+export const preferenciaGoogleAlterada = z.object({
+  filter: filtroGoogle.optional(),
+  category_change: z
+    .object({
+      key: z.string().min(1).max(2048),
+      category: z.enum(categorias),
+      seen: z.enum(categorias).nullable(),
+    })
+    .optional(),
+});
+
 export const painelPedido = z.strictObject({});
+
+const horarioDeOrigemExterna = z.union([
+  diaInteiro,
+  z.object({
+    date: dia,
+    time_zone: zona,
+    time: hora,
+    duration_minutes: z.number().positive().finite(),
+  }),
+]);
 
 const ocorrenciaLida = z.object({
   event_id: z.uuid(),
@@ -190,9 +221,38 @@ const ocorrenciaLida = z.object({
   has_description: z.boolean().default(false),
   title: z.string(),
   category: z.enum(categorias),
+  external: z
+    .object({
+      original: z.string().nullable(),
+      category_key: z.string(),
+      category_override: z.enum(categorias).nullable(),
+      response: z.enum(["aceito", "talvez", "sem_resposta", "recusado"]),
+      sources: z
+        .array(
+          z.object({
+            connection_id: z.uuid(),
+            connection_label: z.string(),
+            event_id: z.uuid(),
+            title: z.string().nullable(),
+            location: z.string().nullable(),
+            meeting_url: z.string().nullable(),
+            self_response: z.string().nullable(),
+            attendees_incomplete: z.boolean(),
+            attendees: z.array(
+              z.object({
+                name: z.string().nullable(),
+                email: z.string().nullable(),
+                response: z.string().nullable(),
+              }),
+            ),
+          }),
+        )
+        .min(1),
+    })
+    .optional(),
   starts_at: reconhecido(instante),
   ends_at: reconhecido(instante),
-  schedule: horario,
+  schedule: horarioDeOrigemExterna,
 });
 
 const horarioOcupado = z.object({
@@ -203,6 +263,22 @@ const horarioOcupado = z.object({
 
 const horarioLido = z.union([horarioOcupado, ocorrenciaLida]);
 
+export const estadoGoogleDaAgenda = z.object({
+  version: z.number().int().positive(),
+  filter: filtroGoogle,
+  retention_start: z.iso.datetime(),
+  accounts: z.array(
+    z.object({
+      id: z.uuid(),
+      label: z.string(),
+      status: z.enum(["active", "needs_reconnect"]),
+      reason: z.string().nullable(),
+      updated_at: z.iso.datetime().nullable(),
+      delayed_since: z.iso.datetime().nullable(),
+    }),
+  ),
+});
+
 const resumoDaSemana = z.object({
   starts_on: dia,
   ends_before: dia,
@@ -211,15 +287,18 @@ const resumoDaSemana = z.object({
 });
 
 export const respostaAgendaDoPainel = resumoDaSemana.extend({
+  google: estadoGoogleDaAgenda.optional(),
   occurrences: z.array(horarioLido).max(3),
 });
 export const respostaAgendaDoSeuDia = resumoDaSemana.extend({
   occurrences: z.array(horarioLido).max(6),
 });
 export const respostaSemanaDaAgenda = resumoDaSemana.extend({
+  google: estadoGoogleDaAgenda.optional(),
   occurrences: z.array(horarioLido),
   limited: z.boolean(),
   unsupported_time_zone: z.boolean().optional(),
+  google_series_pending: z.boolean().optional(),
 });
 export const respostaDetalheDoEvento = z.object({
   version: z.number().int().positive(),

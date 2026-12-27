@@ -169,3 +169,11 @@ export type ResumoDosCadernos = z.infer<typeof respostaCadernos>;
 export type NotaNaLista = z.infer<typeof notaNaLista>;
 export type NotaLida = z.infer<typeof respostaNota>;
 export type NotasExcluidas = z.infer<typeof respostaExcluidas>;
+
+/** A porta do aparelho que guarda sozinha o texto recusado avisa a nota aberta por aqui. */
+export interface AvisoDeVersaoGuardada {
+  aoGuardarVersao?(
+    nota: string,
+    avisar: (versao: string, texto: { title: string; content: string }) => void,
+  ): void;
+}

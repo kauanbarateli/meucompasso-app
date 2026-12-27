@@ -469,7 +469,22 @@
                             }
                           }
                         },
-                        "else": { "properties": { "params": false } }
+                        "else": {
+                          "if": { "properties": { "name": { "const": "eventosDoGoogle" } } },
+                          "then": {
+                            "properties": {
+                              "params": {
+                                "additionalProperties": false,
+                                "required": ["conexao"],
+                                "properties": {
+                                  "conexao": { "$ref": "#/$defs/id" },
+                                  "atualizar": { "enum": ["true", "false"] }
+                                }
+                              }
+                            }
+                          },
+                          "else": { "properties": { "params": false } }
+                        }
                       }
                     }
                   }

@@ -5,8 +5,10 @@ import {
   LIMITES,
   type RegistroLido,
   respostaBiblioteca,
+  respostaEstante,
   respostaHistorico,
   respostaLeituraAtual,
+  respostaNotasDasObras,
 } from "../contrato.ts";
 
 const CONSULTA_ATUAL = "leituraAtual";
@@ -15,6 +17,12 @@ export const useLeituraAtual = () =>
   useConsulta(CONSULTA_ATUAL, { mudaComDia: false, validar: respostaLeituraAtual.parse });
 export const useBiblioteca = () =>
   useConsulta("resumoDaBiblioteca", { validar: respostaBiblioteca.parse });
+
+export const useEstante = () =>
+  useConsulta("estanteDaBiblioteca", { validar: respostaEstante.parse });
+
+export const useNotasDasObras = () =>
+  useConsulta("notasDasObras", { validar: respostaNotasDasObras.parse });
 
 export function erroDeLeitura(erro: unknown) {
   if (erro instanceof FalhaDeDados) {

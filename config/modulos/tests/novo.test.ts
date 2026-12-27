@@ -35,6 +35,9 @@ describe("criarModulo", () => {
     const raiz = preparar();
     criarModulo("notas-pessoais", true, raiz);
     expect(existsSync(join(raiz, "modules/notas-pessoais/local.ts"))).toBe(true);
+    expect(readFileSync(join(raiz, "modules/notas-pessoais/servidor.ts"), "utf8")).toContain(
+      "desativacao: SO_COMANDOS_E_BLOCOS",
+    );
     expect(existsSync(join(raiz, "modules/notas-pessoais/tests/modulo.test.ts"))).toBe(true);
     expect(readFileSync(join(raiz, "apps/web/telas/painel.ts"), "utf8")).toContain(
       'id: "notas-pessoais"',

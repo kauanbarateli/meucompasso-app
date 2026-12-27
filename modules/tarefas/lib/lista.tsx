@@ -26,6 +26,7 @@ import {
 } from "../dominio.ts";
 import type { AcaoRegistradaDaTarefa, ColunaRegistradaDaTarefa } from "./acoes-registradas.tsx";
 import { Detalhe } from "./detalhe.tsx";
+import { DetalheDeOrigem } from "./detalhe-origem.tsx";
 import { MovimentoRecusado, Quadro } from "./quadro.tsx";
 import { type Acao, acoes, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 import "./lista.css";
@@ -91,8 +92,10 @@ export function ListaDeTarefas({
   somenteLeitura = false,
   motivoIndisponivel,
   avisoDoEnvio,
+  observarAlteracoes,
 }: {
   avisoDoEnvio?: ((tarefa: Tarefa) => ReactNode) | undefined;
+  observarAlteracoes?: ((ouvir: () => void) => () => void) | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   /** Fixa enquanto a tela existir: o `useValor` dela é um hook. */
   colunaExtra?: ColunaRegistradaDaTarefa | undefined;
@@ -113,6 +116,8 @@ export function ListaDeTarefas({
   const valorDaColuna = useColuna();
   const campoFiltro = useRef<HTMLSelectElement>(null);
   const [filtro, setFiltro] = useState("");
+  const [filtroOrigem, setFiltroOrigem] = useState("");
+  const [origens, setOrigens] = useState<readonly { id: string; name: string }[]>([]);
   useAdotarCampo(campoFiltro, (valor) => {
     if (valor) {
       alterarEndereco("situacao", valor);
@@ -133,6 +138,10 @@ export function ListaDeTarefas({
   const emEnvio = useRef(new Set<string>());
   const gravacoes = useRef(0);
   const leiturasEmCurso = useRef(new Map<string, Promise<void>>());
+  useEffect(
+    () => observarAlteracoes?.(() => setRevisao((valor) => valor + 1)),
+    [observarAlteracoes],
+  );
   const filtroAtual = useRef(filtro);
   filtroAtual.current = filtro;
   const focoAposReleitura = useRef<string | null>(null);
@@ -212,7 +221,9 @@ export function ListaDeTarefas({
           filtro ? { status: filtro } : undefined,
         );
         if (!aceitarResposta()) return;
-        setTarefas((valor as { tarefas: Tarefa[] }).tarefas);
+        const resposta = valor as { tarefas: Tarefa[]; sources?: { id: string; name: string }[] };
+        setOrigens(resposta.sources ?? []);
+        setTarefas(resposta.tarefas);
       } catch (falha) {
         if (!aceitarResposta()) return;
         setErroDeLeitura(
@@ -301,8 +312,12 @@ export function ListaDeTarefas({
     }
   }
   function prepararMovimento(tarefa: Tarefa, movimento: MovimentoDoQuadro) {
+    if (tarefa.source && !tarefa.source.move_command)
+      return async () => {
+        throw new MovimentoRecusado("Esta origem não permite ordenar tarefas.");
+      };
     const pedido = {
-      command: "moverTarefa",
+      command: tarefa.source?.move_command ?? "moverTarefa",
       entity_id: tarefa.id,
       observed_version: tarefa.version,
       changes: {
@@ -501,11 +516,19 @@ export function ListaDeTarefas({
   const totalHoje = hoje?.tarefas.length ?? 0;
   const feitasHoje = hoje?.concluidas ?? 0;
   const contagem = `${feitasHoje} de ${totalHoje} concluídas`;
+  const filtradas = tarefas?.filter(
+    (tarefa) =>
+      !filtroOrigem ||
+      (filtroOrigem === "@pessoal" ? !tarefa.source : tarefa.source?.id === filtroOrigem),
+  );
+  const externaAberta = id
+    ? tarefas?.find((tarefa) => tarefa.id === id && tarefa.source)
+    : undefined;
   const colecao =
-    tarefas?.length && hoje
+    filtradas?.length && hoje
       ? filtro === "cancelled" || filtro === "deleted"
-        ? [{ grupo: filtro, tarefas }]
-        : agruparTarefas(tarefas, hoje.hoje, hoje.fuso)
+        ? [{ grupo: filtro, tarefas: filtradas }]
+        : agruparTarefas(filtradas, hoje.hoje, hoje.fuso)
       : [];
   const falhaDaLeitura =
     erroDeLeitura ?? (!hoje && erroDoDia ? "Não foi possível carregar as tarefas." : null);
@@ -524,6 +547,11 @@ export function ListaDeTarefas({
           <Icone nome="mais" /> Nova tarefa
         </Botao>
       </div>
+      {somenteLeitura && origens.length > 0 && (
+        <p role="status">
+          Tarefas de {origens.map((origem) => origem.name).join(", ")} precisam de internet.
+        </p>
+      )}
       <div className="tarefas-barra">
         <fieldset aria-label="Visualização" className="tarefas-visualizacao">
           {(["lista", "quadro"] as const).map((modo) => (
@@ -556,6 +584,22 @@ export function ListaDeTarefas({
             />
             <span aria-hidden="true">{contagem}</span>
           </div>
+        )}
+        {origens.length > 0 && (
+          <CampoEscolha
+            id="filtro-origem"
+            rotulo="Origem"
+            value={filtroOrigem}
+            onChange={(evento) => setFiltroOrigem(evento.currentTarget.value)}
+          >
+            <option value="">Todas as origens</option>
+            <option value="@pessoal">Pessoal</option>
+            {origens.map((origem) => (
+              <option key={origem.id} value={origem.id}>
+                {origem.name}
+              </option>
+            ))}
+          </CampoEscolha>
         )}
         <CampoEscolha
           ref={campoFiltro}
@@ -629,7 +673,7 @@ export function ListaDeTarefas({
         )
       ) : quadroVisivel ? (
         <Quadro
-          tarefas={filtro === "deleted" || filtro === "cancelled" ? [] : tarefas}
+          tarefas={filtro === "deleted" || filtro === "cancelled" ? [] : (filtradas ?? [])}
           filtro={filtro}
           criar={criar}
           abrir={abrir}
@@ -644,11 +688,16 @@ export function ListaDeTarefas({
           }
         />
       ) : (
-        <div className="tarefas-painel" data-coluna-extra={colunaExtra ? "" : undefined}>
+        <div
+          className="tarefas-painel"
+          data-origens={origens.length > 0 ? "sim" : undefined}
+          data-coluna-extra={colunaExtra ? "" : undefined}
+        >
           <div className="tarefas-cabecalho">
             <span>Tarefa</span>
             {colunaExtra && <span>{colunaExtra.titulo}</span>}
             <span>Prazo</span>
+            {origens.length > 0 && <span>Origem</span>}
             <span>Situação</span>
             <span />
           </div>
@@ -662,7 +711,7 @@ export function ListaDeTarefas({
                 {itens.slice(0, quantidade).map((tarefa) => (
                   <li className="tarefas-linha" data-situacao={tarefa.status} key={tarefa.id}>
                     <div className="tarefas-nome">
-                      {filtro !== "deleted" && tarefa.status !== "cancelled" && (
+                      {filtro !== "deleted" && tarefa.status !== "cancelled" && !tarefa.source && (
                         <Selecao
                           somenteCaixa
                           rotulo={`${tarefa.status === "done" ? "Reabrir" : "Concluir"} ${tarefa.title}`}
@@ -699,6 +748,7 @@ export function ListaDeTarefas({
                       {dia && textoDaData(tarefa, dia, grupo === "atrasadas")}
                       {avisoDoEnvio?.(tarefa)}
                     </span>
+                    {origens.length > 0 && <span>{tarefa.source?.name ?? "Pessoal"}</span>}
                     <span
                       className={
                         filtro === "deleted"
@@ -708,9 +758,9 @@ export function ListaDeTarefas({
                     >
                       <span className="tarefas-etiqueta" data-situacao={tarefa.status}>
                         <Icone nome={desenhoDaSituacao[tarefa.status]} />
-                        {nomesDasSituacoes[tarefa.status]}
+                        {tarefa.source?.original_status ?? nomesDasSituacoes[tarefa.status]}
                       </span>
-                      {filtro === "deleted" ? (
+                      {tarefa.source ? null : filtro === "deleted" ? (
                         <Botao
                           variante="texto"
                           disabled={somenteLeitura}
@@ -764,7 +814,10 @@ export function ListaDeTarefas({
           </Botao>
         </div>
       )}
-      {id && (
+      {externaAberta && id && (
+        <DetalheDeOrigem tarefa={externaAberta} aoFechar={() => fechar(id)} />
+      )}
+      {id && tarefas && !externaAberta && (
         <Detalhe
           key={id}
           id={id}

@@ -5,6 +5,7 @@ import {
   capturarGeracaoDeRascunhos,
   confirmarNavegadorAutorizado,
   criarDepositoDeRascunhos,
+  LIMITE_DA_NOTA_NO_RASCUNHO,
   limparRascunhosDoNavegador,
   navegadorAutorizado,
   reservarGeracaoDeRascunhos,
@@ -51,6 +52,34 @@ const rascunho = {
 };
 
 describe("depósito de rascunhos", () => {
+  it("guarda a nota nova e a editada, e recusa a grande demais em vez de cortar", async () => {
+    const memoria = armazenamento();
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: await gerarChave(),
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: criarTrava(),
+      agora,
+    });
+    const nova = { ...rascunho, tela: "nova-nota" as const, descricao: "x".repeat(20_000) };
+    const editada = {
+      ...rascunho,
+      tela: "detalhe-nota" as const,
+      registro: "nota-sintetica",
+      versao: 3,
+    };
+    expect(await deposito.gravar(nova)).toBe(true);
+    expect(await deposito.gravar(editada)).toBe(true);
+    expect(await deposito.ler("nova-nota", null)).toEqual(nova);
+    expect(await deposito.ler("detalhe-nota", "nota-sintetica")).toEqual(editada);
+    expect([...memoria.valores.values()].join()).not.toContain("protegido");
+
+    const grande = { ...editada, descricao: "x".repeat(LIMITE_DA_NOTA_NO_RASCUNHO + 1) };
+    await expect(deposito.gravar(grande)).rejects.toThrow("não pode virar rascunho");
+    expect(await deposito.ler("detalhe-nota", "nota-sintetica")).toEqual(editada);
+  });
+
   it("abre espaço quando 256 marcas antigas de descarte ocupam o depósito", async () => {
     const memoria = armazenamento();
     const deposito = criarDepositoDeRascunhos({

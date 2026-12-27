@@ -140,6 +140,15 @@
   display: none;
 }
 
+/*
+ * Com o menu aberto, o Drive fica acima do Capturar flutuante: no fim de uma tela baixa, a última
+ * opção caía embaixo dele, sem mais o que rolar.
+ */
+.drive:has(.drive-acoes[open]) {
+  position: relative;
+  z-index: 21;
+}
+
 .drive-acoes-opcoes {
   position: absolute;
   z-index: 2;

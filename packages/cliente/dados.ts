@@ -35,6 +35,12 @@ export interface Recibo {
   change_number?: number | null;
 }
 
+/**
+ * Consultas cujo parâmetro é texto digitado pela pessoa. Vão por POST, no corpo, porque o
+ * endereço fica em registro de acesso e em histórico.
+ */
+export const CONSULTAS_NO_CORPO: ReadonlySet<string> = new Set(["buscar"]);
+
 export interface OpcoesDaConsulta {
   /** Usada quando a resposta decide se uma gravação pode seguir. */
   somenteServico?: boolean;

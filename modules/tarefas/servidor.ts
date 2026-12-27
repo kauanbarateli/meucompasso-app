@@ -1,6 +1,6 @@
 /** Comandos, consultas e dados da conta de tarefas. */
 import type { Id } from "@app/base/identificadores";
-import { diaCivilDe, instante, intervaloDoDia } from "@app/base/tempo";
+import { diaCivilDe, type Instante, instante, intervaloDoDia } from "@app/base/tempo";
 import {
   CANAIS,
   type Comando,
@@ -8,6 +8,7 @@ import {
   type Consulta,
   type Contexto,
   definirServidor,
+  type FonteDeBusca,
   parteDaContaPorId,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
@@ -34,14 +35,100 @@ import {
   SITUACOES,
   type Situacao,
   type Tarefa,
+  type TarefaDeOrigem,
   type TarefaDoDia,
   transicaoDaTarefa,
 } from "./dominio.ts";
 import { tarefa, tarefaParaRestaurar } from "./lib/entidade.ts";
 import { inventario } from "./lib/inventario.ts";
 import { tarefasComPosicao, tarefasDoTitular } from "./lib/leitura.ts";
-import { exportarTarefas, moverTarefa } from "./lib/quadro-servidor.ts";
+import { criarComandoMoverTarefa, exportarTarefas, moverTarefa } from "./lib/quadro-servidor.ts";
 import { tabelas } from "./lib/tabelas.ts";
+
+/** A origem lê com a própria transação, sem receber a transação das tarefas pessoais. */
+export interface OrigemDeTarefas {
+  id: string;
+  nome: string;
+  comandoDeOrdem?: string;
+  gravarPosicoes?(
+    contexto: Contexto,
+    posicoes: readonly { id: Id; position: string }[],
+  ): Promise<void>;
+  listar(
+    contexto: Pick<Contexto, "titular" | "fuso" | "agora" | "temCapacidade" | "doAplicativo">,
+    sinal: AbortSignal,
+  ): Promise<
+    readonly {
+      tarefa: Tarefa;
+      situacaoOriginal: string;
+      detalhe?: { space: string; list: string; url: string | null };
+    }[]
+  >;
+}
+
+/** Um erro ou demora de uma origem não impede a leitura das demais. */
+export function criarRegistroDeOrigens(origens: readonly OrigemDeTarefas[], esperaMs = 2000) {
+  const entradas = [...origens];
+  if (new Set(entradas.map(({ id }) => id)).size !== entradas.length)
+    throw new Error("Origem de tarefas repetida.");
+  if (!Number.isFinite(esperaMs) || esperaMs <= 0) throw new Error("Espera inválida.");
+  return {
+    async listar(
+      contexto: Contexto,
+    ): Promise<{ tarefas: TarefaDeOrigem[]; indisponiveis: string[] }> {
+      const { titular, fuso, agora, temCapacidade, doAplicativo } = contexto;
+      const resultados = await Promise.all(
+        entradas.map(async (origem) => {
+          const controle = new AbortController();
+          let prazo: ReturnType<typeof setTimeout> | undefined;
+          try {
+            const limite = new Promise<never>((_, recusar) => {
+              prazo = setTimeout(() => {
+                controle.abort();
+                recusar(new Error("Prazo da origem."));
+              }, esperaMs);
+            });
+            const itens = await Promise.race([
+              origem.listar(
+                {
+                  titular,
+                  fuso,
+                  agora,
+                  ...(temCapacidade && { temCapacidade }),
+                  ...(doAplicativo && { doAplicativo }),
+                },
+                controle.signal,
+              ),
+              limite,
+            ]);
+            return {
+              id: origem.id,
+              tarefas: itens.map(({ tarefa, situacaoOriginal, detalhe }) => ({
+                tarefa,
+                origem: {
+                  id: origem.id,
+                  nome: origem.nome,
+                  situacaoOriginal,
+                  ...(origem.comandoDeOrdem && { comandoDeOrdem: origem.comandoDeOrdem }),
+                  ...(detalhe && { detalhe }),
+                },
+              })),
+              falhou: false,
+            };
+          } catch {
+            return { id: origem.id, tarefas: [], falhou: true };
+          } finally {
+            if (prazo) clearTimeout(prazo);
+          }
+        }),
+      );
+      return {
+        tarefas: resultados.flatMap(({ tarefas }) => tarefas),
+        indisponiveis: resultados.filter(({ falhou }) => falhou).map(({ id }) => id),
+      };
+    },
+  };
+}
 
 const ESCREVER = "tarefas.escrever";
 const LER = "tarefas.ler";
@@ -301,6 +388,17 @@ const resumos = (contexto: Contexto) =>
       sql<string | null>`to_char(due_time, 'HH24:MI')`.as("due_time"),
     ]);
 
+/** As tarefas que a limpeza vai apagar de vez com este corte, para quem guarda algo preso a elas. */
+export async function lerTarefasVencidas(contexto: Contexto, limite: Instante): Promise<Id[]> {
+  const linhas = await tabelas(contexto)
+    .selectFrom("tasks")
+    .select("id")
+    .where("owner_id", "=", contexto.titular)
+    .where("deleted_at", "<", limite)
+    .execute();
+  return linhas.map(({ id }) => id as Id);
+}
+
 /**
  * Tarefas visíveis do titular, para Projetos: as pedidas ou, sem pedido, até 500 em aberto pela
  * ordem do prazo. A excluída e a de outra conta não vêm.
@@ -348,7 +446,56 @@ export async function lerTarefasAbertas(
   return abertas;
 }
 
-export const tarefasNoServidor = definirServidor({
+/** O que a busca acha: o título e a descrição das tarefas que não foram excluídas. */
+const naBusca: FonteDeBusca = {
+  capacidade: LER,
+  tipo: "tarefa",
+  grupo: "Tarefas",
+  ordem: 1,
+  destino: { tela: "/tarefas", parametro: "tarefa" },
+  async ler(contexto, ids) {
+    if (!ids.length) return [];
+    const linhas = await tarefasDoTitular(contexto)
+      .select("changed_at")
+      .where("tasks.id", "in", ids)
+      .execute();
+    return linhas.map((linha) => ({
+      id: linha.id as Id,
+      titulo: linha.title,
+      texto: linha.description,
+      origem: null,
+      mudadoEm: instante(new Date(linha.changed_at).toISOString()),
+    }));
+  },
+  async listar(contexto, depois, limite) {
+    let consulta = tarefasDoTitular(contexto);
+    if (depois) consulta = consulta.where("tasks.id", ">", depois);
+    const linhas = await consulta.orderBy("tasks.id").limit(limite).execute();
+    return linhas.map((linha) => linha.id as Id);
+  },
+};
+
+/** O que vem de outro serviço não tem data de mudança: empata atrás das tarefas daqui. */
+const SEM_DATA = instante(new Date(0).toISOString());
+
+function naBuscaComOrigens(registro: ReturnType<typeof criarRegistroDeOrigens>): FonteDeBusca {
+  return {
+    ...naBusca,
+    async deFora(contexto) {
+      const { tarefas } = await registro.listar(contexto);
+      return tarefas.map(({ tarefa, origem }) => ({
+        id: tarefa.id,
+        titulo: tarefa.title,
+        texto: tarefa.description,
+        origem: origem.nome,
+        mudadoEm: SEM_DATA,
+      }));
+    },
+  };
+}
+
+const tarefasBase = definirServidor({
+  busca: { fontes: [naBusca] },
   id: "tarefas",
   desativacao: {
     desativavel: false,
@@ -413,3 +560,176 @@ export const tarefasNoServidor = definirServidor({
     },
   },
 });
+
+export function criarTarefasNoServidor(origens: readonly OrigemDeTarefas[] = []) {
+  const registro = criarRegistroDeOrigens(origens);
+  const listaComOrigens: typeof listaDeTarefas = {
+    ...listaDeTarefas,
+    montar(linhas) {
+      const resultado = montarListaDeTarefas(linhas);
+      return origens.length
+        ? { ...resultado, sources: origens.map(({ id, nome }) => ({ id, name: nome })) }
+        : resultado;
+    },
+    async carregar(contexto, filtro) {
+      const proprias = await listaDeTarefas.carregar(contexto, filtro);
+      if (!origens.length || filtro.status === "deleted" || filtro.status === "cancelled")
+        return proprias;
+      const externas = await registro.listar(contexto);
+      const ids = new Set(proprias.map(({ id }) => id));
+      return [
+        ...proprias,
+        ...externas.tarefas
+          .filter(({ tarefa }) => {
+            if (ids.has(tarefa.id) || (filtro.status && tarefa.status !== filtro.status))
+              return false;
+            ids.add(tarefa.id);
+            return true;
+          })
+          .map(({ tarefa, origem }) => ({
+            ...tarefa,
+            source: {
+              id: origem.id,
+              name: origem.nome,
+              original_status: origem.situacaoOriginal,
+              ...(origem.comandoDeOrdem && { move_command: origem.comandoDeOrdem }),
+              ...origem.detalhe,
+            },
+          })),
+      ];
+    },
+  };
+  const hojeComOrigens: typeof tarefasDeHoje = {
+    ...tarefasDeHoje,
+    async carregar(contexto, entrada) {
+      const proprias = await tarefasDeHoje.carregar(contexto, entrada);
+      if (!origens.length) return proprias;
+      const externas = await registro.listar(contexto);
+      const ids = new Set(proprias.tarefas.map(({ id }) => id));
+      const unicas = externas.tarefas.filter(({ tarefa }) => {
+        if (ids.has(tarefa.id)) return false;
+        ids.add(tarefa.id);
+        return true;
+      });
+      return {
+        ...proprias,
+        tarefas: [
+          ...proprias.tarefas,
+          ...unicas.map(({ tarefa, origem }) => ({
+            ...tarefa,
+            completed_at: tarefa.completed_at ?? null,
+            source: {
+              id: origem.id,
+              name: origem.nome,
+              original_status: origem.situacaoOriginal,
+              ...(origem.comandoDeOrdem && { move_command: origem.comandoDeOrdem }),
+              ...origem.detalhe,
+            },
+          })),
+        ],
+      };
+    },
+  };
+  const seuDiaComOrigens: typeof tarefasDoSeuDia = {
+    ...tarefasDoSeuDia,
+    async carregar(contexto, entrada) {
+      const proprias = await tarefasDoSeuDia.carregar(contexto, entrada);
+      if (!origens.length) return proprias;
+      const externas = await registro.listar(contexto);
+      const ids = new Set(proprias.tarefas.map(({ id }) => id));
+      const tarefas = externas.tarefas
+        .filter(({ tarefa }) => {
+          if (
+            ids.has(tarefa.id) ||
+            !tarefa.due_on ||
+            tarefa.status === "done" ||
+            tarefa.status === "cancelled"
+          )
+            return false;
+          ids.add(tarefa.id);
+          return true;
+        })
+        .map(({ tarefa, origem }) => ({
+          ...tarefa,
+          completed_at: tarefa.completed_at ?? null,
+          source: {
+            id: origem.id,
+            name: origem.nome,
+            original_status: origem.situacaoOriginal,
+            ...(origem.comandoDeOrdem && { move_command: origem.comandoDeOrdem }),
+            ...origem.detalhe,
+          },
+        }));
+      return { ...proprias, tarefas: [...proprias.tarefas, ...tarefas] };
+    },
+  };
+  return {
+    ...tarefasBase,
+    ...(origens.length > 0 && { busca: { fontes: [naBuscaComOrigens(registro)] } }),
+    comandos: {
+      ...tarefasBase.comandos,
+      moverTarefa: origens.length
+        ? criarComandoMoverTarefa({
+            async ler(contexto) {
+              return (await registro.listar(contexto)).tarefas.map(({ tarefa }) => tarefa);
+            },
+            async gravar(contexto, posicoes) {
+              const atuais = (await registro.listar(contexto)).tarefas;
+              const gravados = new Set<Id>();
+              for (const origem of origens) {
+                const ids = new Set(
+                  atuais
+                    .filter((item) => item.origem.id === origem.id)
+                    .map((item) => item.tarefa.id),
+                );
+                const selecionadas = posicoes.filter((item) => ids.has(item.id));
+                if (!selecionadas.length) continue;
+                if (!origem.gravarPosicoes) throw new Error("Origem indisponível para ordenar.");
+                await origem.gravarPosicoes(contexto, selecionadas);
+                for (const item of selecionadas) gravados.add(item.id);
+              }
+              if (posicoes.some((item) => !gravados.has(item.id)))
+                throw new Error("Origem indisponível para ordenar.");
+            },
+          })
+        : moverTarefa,
+    },
+    consultas: {
+      ...tarefasBase.consultas,
+      listaDeTarefas: listaComOrigens,
+      detalheDaTarefa,
+      tarefasDeHoje: hojeComOrigens,
+      tarefasDoSeuDia: seuDiaComOrigens,
+    },
+  };
+}
+
+export const tarefasNoServidor = tarefasBase;
+
+/** A composição usa a mesma ordenação das tarefas próprias ao posicionar outra origem. */
+export { planejarOrdemNoQuadro } from "./dominio.ts";
+export async function lerQuadroPessoal(contexto: Contexto) {
+  const linhas = await tarefasComPosicao(contexto)
+    .clearSelect()
+    .select(["tasks.id", "tasks.status", "task_positions.position"])
+    .execute();
+  return linhas.map((linha) => ({ ...linha, id: linha.id as Id }));
+}
+export async function gravarPosicoesDoQuadro(
+  contexto: Contexto,
+  posicoes: readonly { id: Id; position: string }[],
+) {
+  if (!posicoes.length) return;
+  await tabelas(contexto)
+    .insertInto("task_positions")
+    .values(
+      posicoes.map(({ id, position }) => ({ owner_id: contexto.titular, task_id: id, position })),
+    )
+    .onConflict((conflito) =>
+      conflito.columns(["owner_id", "task_id"]).doUpdateSet((e) => ({
+        position: e.ref("excluded.position"),
+        version: e("task_positions.version", "+", 1),
+      })),
+    )
+    .execute();
+}

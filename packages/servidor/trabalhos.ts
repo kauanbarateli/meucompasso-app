@@ -436,8 +436,11 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
             if (!dados) return;
             const agora = relogio.agora();
             const contexto = { banco: transacao, titular, fuso: dados.fuso, agora };
-            const corte = await cortes(transacao, agora);
-            await apagarAnteriores(contexto, corte(prazoEmDias));
+            const limite = (await cortes(transacao, agora))(prazoEmDias);
+            // Antes do dono, quem guarda algo preso ao que vai sair.
+            for (const outro of fontes.modulos)
+              await outro.antesDeApagar?.[modulo.id]?.(contexto, limite);
+            await apagarAnteriores(contexto, limite);
           });
         } catch (erro) {
           anotarLimpeza(modulo.id, "indisponivel", inicio, { falha: descreverFalha(erro) });

@@ -6,7 +6,28 @@ export type TelaDeRascunho =
   | "nova-captura"
   | "detalhe-captura"
   | "novo-compromisso"
-  | "detalhe-compromisso";
+  | "detalhe-compromisso"
+  | "nova-nota"
+  | "detalhe-nota";
+/** A nota acima disto não é cortada: fica sem rascunho, e a tela avisa. */
+export const LIMITE_DA_NOTA_NO_RASCUNHO = 200_000;
+const SEM_REGISTRO: readonly string[] = [
+  "primeira-tarefa",
+  "nova-tarefa",
+  "nova-captura",
+  "novo-compromisso",
+  "nova-nota",
+];
+const COM_REGISTRO: readonly string[] = [
+  "detalhe-tarefa",
+  "detalhe-captura",
+  "detalhe-compromisso",
+  "detalhe-nota",
+];
+function limiteDaDescricao(tela: string) {
+  if (tela.endsWith("-nota")) return LIMITE_DA_NOTA_NO_RASCUNHO;
+  return tela.includes("compromisso") ? 80_000 : 10_000;
+}
 export interface RascunhoProtegido {
   tela: TelaDeRascunho;
   registro: string | null;
@@ -65,28 +86,18 @@ function valido(valor: unknown): valor is RascunhoProtegido {
     )
       return false;
   }
-  if (
-    ![
-      "primeira-tarefa",
-      "nova-tarefa",
-      "detalhe-tarefa",
-      "nova-captura",
-      "detalhe-captura",
-      "novo-compromisso",
-      "detalhe-compromisso",
-    ].includes(String(dado.tela))
-  )
+  if (!SEM_REGISTRO.includes(String(dado.tela)) && !COM_REGISTRO.includes(String(dado.tela)))
     return false;
   if (typeof dado.titulo !== "string" || dado.titulo.length > 200) return false;
   if (
     typeof dado.descricao !== "string" ||
-    dado.descricao.length > (String(dado.tela).includes("compromisso") ? 80_000 : 10_000)
+    dado.descricao.length > limiteDaDescricao(String(dado.tela))
   )
     return false;
   if (dado.prazo !== null && (typeof dado.prazo !== "string" || dado.prazo.length > 10))
     return false;
   if (dado.hora !== null && (typeof dado.hora !== "string" || dado.hora.length > 5)) return false;
-  if (["detalhe-tarefa", "detalhe-captura", "detalhe-compromisso"].includes(String(dado.tela))) {
+  if (COM_REGISTRO.includes(String(dado.tela))) {
     return (
       typeof dado.registro === "string" &&
       dado.registro.length > 0 &&
@@ -346,14 +357,11 @@ export function criarDepositoDeRascunhos({
         const tela = item.tela;
         const registro = item.registro;
         const localValido =
-          (["detalhe-tarefa", "detalhe-captura", "detalhe-compromisso"].includes(String(tela)) &&
+          (COM_REGISTRO.includes(String(tela)) &&
             typeof registro === "string" &&
             registro.length > 0 &&
             registro.length <= 128) ||
-          (["primeira-tarefa", "nova-tarefa", "nova-captura", "novo-compromisso"].includes(
-            String(tela),
-          ) &&
-            registro === null);
+          (SEM_REGISTRO.includes(String(tela)) && registro === null);
         if (!localValido) return null;
         if (
           item.rascunho !== null &&

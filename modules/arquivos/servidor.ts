@@ -40,6 +40,7 @@ import {
 } from "./dominio.ts";
 
 import { inventario } from "./lib/inventario.ts";
+import { arquivoVinculavel } from "./lib/vinculavel.ts";
 
 const LER = "arquivos:ler";
 const ESCREVER = "arquivos:escrever";
@@ -409,6 +410,40 @@ export async function trechosDaTranscricaoNoDrive(
   return { items, nextOffset: items.length < rows.length ? offset + items.length : null };
 }
 
+export interface TranscricaoNoDrive {
+  id: Id;
+  nome: string;
+  naLixeira: boolean;
+  iniciadaEm: string | null;
+}
+
+const COLUNAS_DA_TRANSCRICAO = sql`
+  e.id, e.name AS nome, e.trash_id IS NOT NULL AS "naLixeira",
+  t.content->>'startedAt' AS "iniciadaEm"
+`;
+
+/** Só o nome e o começo de cada transcrição fora da lixeira, das mais recentes para as antigas. */
+export async function listarTranscricoesDoDrive({ banco, titular }: Contexto, limite: number) {
+  const { rows } = await sql<TranscricaoNoDrive>`
+    SELECT ${COLUNAS_DA_TRANSCRICAO}
+    FROM drive_transcripts t JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
+    WHERE t.owner_id = ${titular} AND e.trash_id IS NULL
+    ORDER BY e.modified_at DESC, e.id LIMIT ${limite}
+  `.execute(banco);
+  return rows;
+}
+
+/** As pedidas que ainda existem, inclusive as da lixeira. */
+export async function lerTranscricoesDoDrive({ banco, titular }: Contexto, ids: readonly Id[]) {
+  if (!ids.length) return [];
+  const { rows } = await sql<TranscricaoNoDrive>`
+    SELECT ${COLUNAS_DA_TRANSCRICAO}
+    FROM drive_transcripts t JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
+    WHERE t.owner_id = ${titular} AND t.id = ANY(${[...ids]}::uuid[])
+  `.execute(banco);
+  return rows;
+}
+
 export async function existeTranscricaoNoDrive(banco: Transacao, titular: Id, id: string) {
   const { rows } = await sql`
     SELECT id FROM drive_transcripts WHERE owner_id = ${titular} AND id = ${id}
@@ -698,6 +733,7 @@ export function criarArquivosNoServidor(opcoes?: {
     id: "arquivos",
     // A fila do Drive só apaga o que já foi excluído: continua.
     desativacao: { ...SO_COMANDOS_E_BLOCOS, segue: async () => true },
+    vinculaveis: [arquivoVinculavel],
     inventario: [...inventario, inventarioDeTranscricoes],
     rotulosDeCapacidade: {
       [LER]: "Ler o Drive",

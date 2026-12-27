@@ -100,7 +100,7 @@ final class IsolamentoDaCopiaTests: XCTestCase {
         let vigente = try XCTUnwrap(leitura.estado.vigente)
         let conteudo = try JSONSerialization.jsonObject(with: JSONEncoder().encode(tarefa))
         let outraConta = try JSONSerialization.data(withJSONObject: ["titular": "conta-b", "conteudo": conteudo])
-        try banco.gravar(outraConta, id: "\(vigente.uuidString)/\(tarefa.entity_id)")
+        try banco.gravar(outraConta, id: "\(vigente.uuidString)/tarefa~\(tarefa.entity_id)")
 
         let conferida = try armazem.ler()
         XCTAssertFalse(conferida.conferida)

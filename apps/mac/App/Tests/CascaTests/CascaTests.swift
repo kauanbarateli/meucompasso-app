@@ -53,6 +53,22 @@ final class CascaTests: XCTestCase {
         try FileManager.default.removeItem(at: pasta)
     }
 
+    func testJanelaPassivaPertenceAInstalacaoENaoMudaComAJanela() async throws {
+        let nome = "ensaio.janela.\(UUID().uuidString)"
+        let preferencias = try XCTUnwrap(UserDefaults(suiteName: nome))
+        defer { preferencias.removePersistentDomain(forName: nome) }
+        XCTAssertEqual(Casca.deslocamentoDaJanela(preferencias: preferencias, gerar: { 72_000 }), 72_000)
+        XCTAssertEqual(Casca.deslocamentoDaJanela(preferencias: preferencias, gerar: { 10_000 }), 72_000)
+
+        let primeiro = try await js("return globalThis.__janelaPassivaDoMac") as? Int
+        XCTAssertNotNil(primeiro)
+        XCTAssertTrue((0...180_000).contains(primeiro ?? -1))
+        casca.descartarAPagina()
+        try await esperar("window.pronto === true")
+        let depois = try await js("return globalThis.__janelaPassivaDoMac") as? Int
+        XCTAssertEqual(depois, primeiro)
+    }
+
     func testAbreOPacotePeloEsquemaProprio() async throws {
         XCTAssertEqual(casca.webView.url?.absoluteString, "pacote://app/")
         let seguro = try await js("return window.isSecureContext")

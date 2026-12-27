@@ -51,6 +51,9 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  */
 const MES = /^[0-9]{4}-(?:0[1-9]|1[0-2])$/;
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
+  // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
+  buscar: { termo: /^[\s\S]{1,100}$/, grupo: /^[a-z0-9_]{1,40}$/ },
+  eventosDoGoogle: { conexao: ID, atualizar: /^(?:true|false)$/ },
   detalheDaTranscricao: { id: ID },
   trechosDaTranscricao: { id: ID, offset: /^(?:0|[1-9][0-9]{0,5})$/ },
   avisoDoItem: { tipo: /^[a-z]{1,40}$/, id: ID },
@@ -80,6 +83,8 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
 };
 /** Sem estes, o pedido com parâmetros não diz o que ler. */
 const OBRIGATORIOS: Record<string, readonly string[]> = {
+  buscar: ["termo"],
+  eventosDoGoogle: ["conexao"],
   avisoDoItem: ["tipo", "id"],
   historicoDeLeitura: ["id"],
   detalheDaTranscricao: ["id"],
@@ -248,7 +253,8 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
         (ler ||
           mensagem.action === "situacao" ||
           mensagem.action === "recuperar" ||
-          mensagem.action === "capaLer")) ||
+          mensagem.action === "capaLer" ||
+          mensagem.action === "areasLer")) ||
       (ler &&
         campos(mensagem, [...basicos, "leitura", "pagina"]) &&
         texto(mensagem.leitura, ID) &&

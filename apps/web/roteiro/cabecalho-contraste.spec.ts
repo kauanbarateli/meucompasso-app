@@ -253,3 +253,29 @@ test("as ações do canto não cobrem a saudação nem ficam cobertas", async ({
       expect(botao, `${largura} px`).toEqual({ sobreASaudacao: false, coberto: false });
   }
 });
+
+test("o canto segue o quadro 3-190: o sino e depois Capturar, na tela e no teclado", async ({
+  page,
+  app,
+  casca,
+  browserName,
+}) => {
+  test.skip(casca !== "memoria", "A ordem é a mesma nas duas cascas.");
+  await app.abrir();
+  const botoes = page.locator(".painel-acoes button");
+  await expect(botoes).toHaveCount(3);
+  // O quadro não tem Pendentes: ele vem antes, sem separar o sino de Capturar.
+  const nomes = [/^Pendentes/, /^Avisos/, /^Capturar$/];
+  for (const [indice, nome] of nomes.entries())
+    await expect(botoes.nth(indice)).toHaveAccessibleName(nome);
+  const esquerdas = await botoes.evaluateAll((todos) =>
+    todos.map((botao) => botao.getBoundingClientRect().left),
+  );
+  expect(esquerdas).toEqual([...esquerdas].sort((a, b) => a - b));
+  const tecla = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await botoes.first().focus();
+  for (const indice of [1, 2]) {
+    await page.keyboard.press(tecla);
+    await expect(botoes.nth(indice)).toBeFocused();
+  }
+});

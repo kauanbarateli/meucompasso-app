@@ -36,5 +36,6 @@ A cópia da conta inclui compromissos e reservas no retrato da Agenda. **Ameaça
 
 A consulta agendaDoSeuDia retorna até seis compromissos distintos ainda não encerrados; não há leitura local da Agenda.
 
+A semana e o Painel leem eventos Google pela porta de Conexões. A projeção expande séries em um ponto, substitui originais pelas exceções e junta somente identidades e ocorrências iguais. A porta de Conexões expande as séries para sessões sem detalhes e devolve somente a união dos intervalos ocupados, sem identificadores nem conteúdo. Quando uma regra detalhada não puder ser calculada, a semana avisa. O detalhe relê as origens autorizadas antes de mostrar participantes ou links. O filtro de contas e a categoria local são guardados por titular, incluídos na exportação e removidos na exclusão da conta; ocultar uma origem retira seus dados antes de reunir os convites.
 As janelas de criação e edição de compromissos usam a peça comum de rascunho protegido da casca web. Se a versão mudou, a pessoa compara antes de escolher. Reserva, movimento e confirmação não entram no rascunho.
 Para os avisos, `compromissosDaAgenda` entrega eventos próprios e reservas de tarefa aberta, com hora, num intervalo; `compromissosDosConvites` junta os convites das contas por identificador e ocorrência original, sem cancelado, recusado em todas nem dia inteiro.

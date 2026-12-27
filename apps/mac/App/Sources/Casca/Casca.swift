@@ -81,9 +81,27 @@ public final class Casca: NSObject {
         ligar()
     }
 
+    private static let chaveDaJanelaPassiva = "sincronizacao.janelaPassivaMs"
+
+    /// Preferência da instalação, não da conta; só o deslocamento limitado chega à página.
+    static func deslocamentoDaJanela(
+        preferencias: UserDefaults = .standard, gerar: () -> Int = { Int.random(in: 0...180_000) }
+    ) -> Int {
+        if let salvo = preferencias.object(forKey: chaveDaJanelaPassiva) as? Int,
+           (0...180_000).contains(salvo) { return salvo }
+        let novo = gerar()
+        precondition((0...180_000).contains(novo))
+        preferencias.set(novo, forKey: chaveDaJanelaPassiva)
+        return novo
+    }
+
     private static func janelaWeb(_ pacote: Pacote, _ dados: WKWebsiteDataStore) -> WKWebView {
         let configuracao = WKWebViewConfiguration()
         configuracao.websiteDataStore = dados
+        let deslocamento = deslocamentoDaJanela()
+        let script = "Object.defineProperty(globalThis, '__janelaPassivaDoMac', {value: \(deslocamento), writable: false, configurable: false});"
+        configuracao.userContentController.addUserScript(
+            WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuracao.setURLSchemeHandler(ServidorDoPacote(pacote: pacote), forURLScheme: Identidade.esquemaDoPacote)
         configuracao.preferences.javaScriptCanOpenWindowsAutomatically = false
         return WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820), configuration: configuracao)

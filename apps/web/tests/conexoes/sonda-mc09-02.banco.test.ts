@@ -4,8 +4,10 @@
 // Esperado em 3bcb4fd5: P1, P2, P3 e P4 vermelhas (defeitos); P0, P5, P6 e P7 verdes (proteções).
 import type { Id } from "@app/base/identificadores";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
+import { respostaEventosDoGoogle } from "@app/conexoes/contrato";
 import { provedorDoGoogle } from "@app/conexoes/servidor";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { z } from "zod";
 import { type Bancada, conta, montarBancada, type Pessoa } from "./apoio.ts";
 
 const GOOGLE = "google";
@@ -89,14 +91,15 @@ async function ligar(pessoa: Pessoa, identidade: string) {
   return { conexao, calendario };
 }
 
-async function lerEventos(pessoa: Pessoa, conexao: Id) {
+async function lerEventos(pessoa: Pessoa, conexao: Id, atualizar = false) {
   const url = new URL("http://localhost:3000/api/v1/consultas/eventosDoGoogle");
   url.searchParams.set("conexao", conexao);
+  if (atualizar) url.searchParams.set("atualizar", "true");
   const resposta = await bancada.api.tratar(
     new Request(url, { headers: { cookie: pessoa.cookie, "x-app-account": pessoa.titular } }),
   );
   expect(resposta.status).toBe(200);
-  return (await resposta.json()).data as { external_id: string }[];
+  return z.object({ data: respostaEventosDoGoogle }).parse(await resposta.json()).data;
 }
 
 const guardados = async (pessoa: Pessoa) =>
@@ -259,6 +262,7 @@ it("P4 abrir a tela não fura a espera depois de o Google pedir para ir mais dev
     (await trabalhos(p, calendario)).find((linha) => linha.status === "pending")?.run_at as Date;
   const antes = await pendente();
   await lerEventos(p, conexao);
+  await lerEventos(p, conexao, true);
   expect((await pendente()).toISOString()).toBe(antes.toISOString());
 });
 

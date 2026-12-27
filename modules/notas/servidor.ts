@@ -5,16 +5,19 @@
 import type { Id } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
 import {
+  anotarNoDiario,
   CANAIS,
   type Campos,
   type ComandoComImpedimento,
   type Consulta,
   type Contexto,
   definirServidor,
+  type FonteDeBusca,
   type Impedimento,
   type ParteDosDadosDaConta,
   parteDaContaPorId,
   SO_COMANDOS_E_BLOCOS,
+  travarContadorDeMudancas,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
@@ -42,8 +45,10 @@ import {
   PRAZO_DAS_EXCLUIDAS,
 } from "./lib/entidade.ts";
 import { inventario } from "./lib/inventario.ts";
+import { apagarVersoes } from "./lib/saida-de-versoes.ts";
 import { cadernosDoTitular, notasDoTitular, tabelas, versoesDoTitular } from "./lib/tabelas.ts";
 import { comandosDeVersao, consultasDeVersao, versoesQueAcompanham } from "./lib/versoes.ts";
+import { notaVinculavel } from "./lib/vinculavel.ts";
 
 const LER = "notas.ler";
 const ESCREVER = "notas.escrever";
@@ -123,6 +128,8 @@ const desfazerCriacaoDeNota: ComandoComImpedimento = {
   operacao: "excluir",
   entidade: notaRecemCriada,
   capacidade: ESCREVER,
+  // As versões saem junto, e a cópia fica sabendo.
+  tambemMudam: (contexto, id) => versoesQueAcompanham(contexto, [id]),
 };
 
 const restaurarNota: ComandoComImpedimento = {
@@ -357,6 +364,46 @@ export async function lerTitulosDeNotas(
   );
 }
 
+/** O que a busca acha: título e texto das notas que não foram excluídas. */
+const naBusca: FonteDeBusca = {
+  capacidade: LER,
+  tipo: "nota",
+  grupo: "Notas",
+  ordem: 2,
+  destino: { tela: "/notas", parametro: "nota" },
+  async ler(contexto, ids) {
+    if (!ids.length) return [];
+    const linhas = await comCaderno(contexto)
+      .select([
+        "notes.id",
+        "notes.title",
+        "notes.first_line",
+        "notes.content",
+        "notes.changed_at",
+        "notebooks.name as notebook_name",
+      ])
+      .where("notes.id", "in", ids)
+      .where("notes.deleted_at", "is", null)
+      .execute();
+    return linhas.map((linha) => {
+      const lido = lerDocumento(linha.content);
+      return {
+        id: linha.id as Id,
+        titulo: linha.title.trim() || linha.first_line || "Nota sem título",
+        texto: "documento" in lido ? textoDoDocumento(lido.documento) : "",
+        origem: linha.notebook_name ?? "Notas rápidas",
+        mudadoEm: quando(linha.changed_at),
+      };
+    });
+  },
+  async listar(contexto, depois, limite) {
+    let consulta = notasDoTitular(contexto).select("id").where("deleted_at", "is", null);
+    if (depois) consulta = consulta.where("id", ">", depois);
+    const linhas = await consulta.orderBy("id").limit(limite).execute();
+    return linhas.map((linha) => linha.id as Id);
+  },
+};
+
 const canais = {
   web: "Navegador",
   mac: "App do Mac",
@@ -493,7 +540,9 @@ async function tudoDe(contexto: Contexto, parte: ParteDosDadosDaConta) {
 
 export const notasNoServidor = definirServidor({
   id: "notas",
+  busca: { fontes: [naBusca] },
   desativacao: SO_COMANDOS_E_BLOCOS,
+  vinculaveis: [notaVinculavel],
   inventario,
   rotulosDeCapacidade: { [LER]: "Ler notas", [ESCREVER]: "Escrever e organizar notas" },
   comandos: {
@@ -517,12 +566,18 @@ export const notasNoServidor = definirServidor({
   excluidos: {
     prazoEmDias: PRAZO_DAS_EXCLUIDAS,
     async apagarAnteriores(contexto, limite) {
-      // O que sobrou de uma escolha tem o mesmo prazo.
-      await tabelas(contexto)
-        .deleteFrom("note_versions")
-        .where("owner_id", "=", contexto.titular)
-        .where("resolved_at", "<", sql<Date>`${limite}`)
+      // O contador antes das linhas, na ordem de todo comando.
+      await travarContadorDeMudancas(contexto);
+      const vencidas = await notasDoTitular(contexto)
+        .select("id")
+        .where("deleted_at", "<", sql<Date>`${limite}`)
         .execute();
+      // Sem cascata no banco, e o diário conta à cópia o que saiu. O que sobrou de uma escolha
+      // tem o mesmo prazo das Excluídas.
+      await anotarNoDiario(contexto, [
+        ...(await apagarVersoes(contexto, { escolhidasAntesDe: limite })),
+        ...(await apagarVersoes(contexto, { notas: vencidas.map(({ id }) => id as Id) })),
+      ]);
       await tabelas(contexto)
         .deleteFrom("notes")
         .where("owner_id", "=", contexto.titular)

@@ -445,3 +445,73 @@ test("capturas da composição do Painel com Hábitos em prova", async ({ page, 
     });
   }
 });
+
+const adicionarVideo = async (page: Page, preencher: (janela: Locator) => Promise<void>) => {
+  await page.getByRole("button", { name: "Adicionar filme ou série" }).click();
+  const janela = page.getByRole("dialog", { name: "Adicionar filme ou série" });
+  await preencher(janela);
+  await janela.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(janela).toBeHidden();
+};
+
+test("marca o episódio, desfaz e, no último, oferece a próxima temporada ou concluir", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await adicionarVideo(page, async (janela) => {
+    await janela.getByLabel("Título").fill("Entre margens");
+    await janela.getByLabel("1ª temporada (opcional)").fill("8");
+    await janela.getByLabel("Episódios já vistos dela").fill("6");
+  });
+  const series = page.getByRole("list", { name: "Filmes e séries" });
+  await expect(series.getByText("1ª temporada · Próximo episódio 7 de 8")).toBeVisible();
+
+  await series.getByRole("button", { name: "Marcar episódio 7 como visto" }).click();
+  await expect(series.getByText("1ª temporada · Próximo episódio 8 de 8")).toBeVisible();
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(series.getByText("1ª temporada · Próximo episódio 7 de 8")).toBeVisible();
+
+  await series.getByRole("button", { name: "Marcar episódio 7 como visto" }).click();
+  await series.getByRole("button", { name: "Marcar episódio 8 como visto" }).click();
+  const fim = page.getByRole("dialog", { name: "Fim da 1ª temporada" });
+  await expect(fim.getByRole("button", { name: "Cadastrar próxima temporada" })).toBeVisible();
+  await fim.getByRole("button", { name: "Concluir a série" }).click();
+  await expect(fim).toBeHidden();
+  await expect(series.getByText("Série · Concluído")).toBeVisible();
+});
+
+test("recusa o minuto acima da duração, mantém o escrito e exclui com desfazer", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await adicionarVideo(page, async (janela) => {
+    await janela.getByLabel("Tipo").selectOption("film");
+    await janela.getByLabel("Título").fill("Luz de julho");
+    await janela.getByLabel("Duração em minutos").fill("108");
+    await janela.getByLabel("Minuto atual (opcional)").fill("42");
+  });
+  const filmes = page.getByRole("list", { name: "Filmes e séries" });
+  await expect(filmes.getByText("42 de 108 minutos")).toBeVisible();
+
+  await filmes.getByRole("button", { name: "Atualizar progresso de Luz de julho" }).click();
+  const janela = page.getByRole("dialog", { name: "Atualizar progresso" });
+  await janela.getByLabel("Minuto atual").fill("120");
+  await janela.getByRole("button", { name: "Salvar progresso" }).click();
+  await expect(janela.getByRole("alert")).toContainText("não pode passar da duração");
+  await expect(janela.getByLabel("Minuto atual")).toHaveValue("120");
+  await janela.getByRole("button", { name: "Fechar" }).click();
+  await janela.getByRole("button", { name: "Descartar" }).click();
+
+  await filmes.getByRole("button", { name: "Editar Luz de julho" }).click();
+  const edicao = page.getByRole("dialog", { name: "Editar obra" });
+  await edicao.getByRole("button", { name: "Excluir obra" }).click();
+  const exclusao = page.getByRole("dialog", { name: "Excluir obra" });
+  await exclusao.getByRole("button", { name: "Excluir obra" }).click();
+  await expect(filmes).toHaveCount(0);
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(filmes.getByText("42 de 108 minutos")).toBeVisible();
+});

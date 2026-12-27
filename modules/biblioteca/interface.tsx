@@ -1,6 +1,7 @@
 "use client";
 
-import { FalhaDeDados } from "@app/cliente/dados";
+import { type Comando, FalhaDeDados, type Recibo } from "@app/cliente/dados";
+import { useCliente } from "@app/cliente/interface";
 import {
   type Aviso,
   Bloco,
@@ -11,19 +12,48 @@ import {
   PilhaAvisos,
   TelaEstado,
 } from "@app/ui";
-import { type MouseEventHandler, type RefObject, useEffect, useId, useRef, useState } from "react";
-import type { ResumoBiblioteca } from "./contrato.ts";
+import {
+  type ComponentType,
+  type MouseEventHandler,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import type { ObraAssistida, ResumoBiblioteca } from "./contrato.ts";
 import {
   consultaDoBloco,
   erroDeLeitura,
   useBiblioteca,
   useEnvioDeLeitura,
+  useEstante,
   useHistorico,
   useLeituraAtual,
+  useNotasDasObras,
 } from "./lib/cliente.ts";
 import { type AcaoDeLeitura, JanelaBiblioteca } from "./lib/janela.tsx";
 import { LivroAtual, mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./lib/livro.tsx";
+import {
+  type AcaoDeVideo,
+  assistir,
+  type Desfazivel,
+  FilmesESeries,
+  JanelaDeVideo,
+  mudarSituacao,
+  type NoVideo,
+  nomeDaSituacao,
+} from "./lib/video.tsx";
 import "./lib/biblioteca.css";
+
+export { ObrasDaNota, type TrechoDaNota } from "./lib/notas-da-obra.tsx";
+
+import {
+  BlocoDaNota,
+  JanelaDeNotas,
+  type ObraComNotas,
+  type TrechoDaNota,
+} from "./lib/notas-da-obra.tsx";
 
 const diaCurto = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short" });
 const dataCompleta = new Intl.DateTimeFormat("pt-BR", {
@@ -286,10 +316,77 @@ function RitmoDeLeitura({ semana }: { semana: ResumoBiblioteca["semana"] }) {
   );
 }
 
-export function Biblioteca() {
+const DESFAZER = {
+  registro: {
+    comando: "desfazerAssistido",
+    mudancas: { deleted: { seen: false, next: true } },
+    pergunta: "Progresso salvo.",
+    feito: "Progresso desfeito.",
+  },
+  obra: {
+    comando: "desfazerExclusaoDeObra",
+    mudancas: { deleted: { seen: true, next: false } },
+    pergunta: "Obra excluída.",
+    feito: "Obra restaurada.",
+  },
+  vinculo: {
+    comando: "religarNotaAObra",
+    mudancas: { removed: { seen: true, next: false } },
+    pergunta: "Nota desligada.",
+    feito: "Nota ligada de novo.",
+  },
+} as const;
+
+export function Biblioteca({
+  noLivro: NoLivro,
+  noVideo: NoVideo,
+  trechoDaNota: Trecho,
+}: {
+  /** Encaixe junto do livro aberto. Quem monta o aplicativo diz o que entra. */
+  noLivro?: ComponentType<{ livro: { id: string } }> | undefined;
+  /** O mesmo, em cada série e filme. */
+  noVideo?: NoVideo | undefined;
+  /** O começo da nota ligada, no bloco ao lado dos filmes e séries. */
+  trechoDaNota?: TrechoDaNota | undefined;
+}) {
   const leitura = useBiblioteca();
+  const estante = useEstante();
+  const notas = useNotasDasObras();
+  const [janelaDeNotas, setJanelaDeNotas] = useState<{
+    obra: ObraComNotas;
+    acionador: HTMLButtonElement;
+    abertura: number;
+  }>();
+  const { ids } = useCliente();
+  const [acaoDeVideo, setAcaoDeVideo] = useState<AcaoDeVideo & { abertura: number }>();
+  const [desfazivel, setDesfazivel] = useState<Desfazivel>();
   const retorno = useRef<HTMLButtonElement>(null);
   const [escolhido, setEscolhido] = useState<string | null>(null);
+  useEffect(() => {
+    const endereco = new URL(location.href);
+    const pedido = endereco.searchParams.get("livro");
+    if (!pedido) return;
+    endereco.searchParams.delete("livro");
+    history.replaceState(history.state, "", endereco);
+    setEscolhido(pedido);
+  }, []);
+  const tela = useRef<HTMLDivElement>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  // A busca pede uma obra por `?obra=`. O parâmetro é usado uma vez.
+  const [pedida, setPedida] = useState<string | null>(null);
+  useEffect(() => {
+    const ler = () => {
+      const endereco = new URL(location.href);
+      const obra = endereco.searchParams.get("obra");
+      if (!obra) return;
+      endereco.searchParams.delete("obra");
+      history.replaceState(history.state, "", endereco);
+      setPedida(obra);
+    };
+    ler();
+    window.addEventListener("popstate", ler);
+    return () => window.removeEventListener("popstate", ler);
+  }, []);
   const aberturas = useRef(0);
   const [acao, setAcao] = useState<(AcaoDeLeitura & { abertura: number }) | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
@@ -312,6 +409,126 @@ export function Biblioteca() {
   const abrirJanela = (nova: AcaoDeLeitura) => setAcao({ ...nova, abertura: ++aberturas.current });
   const abrir: MouseEventHandler<HTMLButtonElement> = ({ currentTarget }) =>
     abrirJanela({ tipo: "livro", acionador: currentTarget });
+  const abrirVideo = (nova: AcaoDeVideo) =>
+    setAcaoDeVideo({ ...nova, abertura: ++aberturas.current });
+  // Livro vira a leitura mostrada; série e filme recebem o foco onde estão.
+  useEffect(() => {
+    if (!pedida || !dados || !estante.dados) return;
+    setPedida(null);
+    if (estante.dados.livros.some(({ id }) => id === pedida)) {
+      setEscolhido(pedida);
+      titulo.current?.focus();
+      return;
+    }
+    const obras = tela.current?.querySelectorAll<HTMLElement>("[data-obra]") ?? [];
+    [...obras].find((obra) => obra.dataset.obra === pedida)?.focus();
+  }, [pedida, dados, estante.dados]);
+  const videos = estante.dados?.obras ?? [];
+  const doLivro = estante.dados?.livros.find(({ id }) => id === livro?.id);
+  const relerTudo = () =>
+    Promise.all([leitura.revalidar(), estante.revalidar(), notas.revalidar(), historico.reler()]);
+
+  const comNotas = (id: string): ObraComNotas | undefined => {
+    const video = videos.find((obra) => obra.id === id);
+    if (video) {
+      return {
+        id,
+        titulo: video.title,
+        kind: video.kind,
+        page_count: null,
+        season_episodes: video.season_episodes,
+      };
+    }
+    const doCatalogo = dados?.livros.find((item) => item.id === id);
+    return (
+      doCatalogo && {
+        id,
+        titulo: doCatalogo.title,
+        kind: "book",
+        page_count: doCatalogo.page_count,
+        season_episodes: null,
+      }
+    );
+  };
+  const abrirNotas = (id: string, acionador: HTMLButtonElement) => {
+    const obra = comNotas(id);
+    if (obra) setJanelaDeNotas({ obra, acionador, abertura: ++aberturas.current });
+  };
+  // A nota do livro aberto; sem nenhuma, a ligada por último a qualquer obra.
+  const ligacoes = notas.dados?.ligacoes ?? [];
+  const emFoco = ligacoes.find(({ obra }) => obra.id === livro?.id) ?? ligacoes[0];
+
+  /** O que acontece depois de um comando de série, filme ou obra ser aplicado. */
+  function guardouVideo(recibo: Recibo, comando: Comando) {
+    void relerTudo();
+    const versao = recibo.version;
+    if (versao === null) return;
+    if (comando.command === "registrarAssistido") {
+      setDesfazivel({ tipo: "registro", id: recibo.entity_id, versao });
+    } else if (comando.command === "excluirObra") {
+      setDesfazivel({ tipo: "obra", id: recibo.entity_id, versao });
+    } else if (comando.command === "desligarNotaDaObra") {
+      setDesfazivel({ tipo: "vinculo", id: recibo.entity_id, versao });
+    } else {
+      avisar(
+        comando.command === "ligarNotaAObra"
+          ? "Nota ligada."
+          : comando.command === "alterarObra"
+            ? "Obra atualizada."
+            : "Obra adicionada.",
+      );
+    }
+  }
+
+  async function mandarVideo(comando: Comando) {
+    try {
+      const recibo = await enviar(comando);
+      if (!recibo) return false;
+      if (recibo.result !== "applied") {
+        avisar(recibo.message ?? "Não foi possível salvar. Confira e tente de novo.", "erro");
+        void relerTudo();
+        return false;
+      }
+      guardouVideo(recibo, comando);
+      return true;
+    } catch {
+      avisar("Não foi possível salvar. Confira a conexão e tente de novo.", "erro");
+      return false;
+    }
+  }
+
+  async function marcar(obra: ObraAssistida, acionador: HTMLButtonElement) {
+    const proximo = obra.proximo;
+    if (!proximo) return;
+    const marcado = await mandarVideo(
+      assistir(obra, ids.novo(), {
+        season: proximo.temporada,
+        episode: proximo.episodio,
+        minute: null,
+      }),
+    );
+    // O último da temporada abre a escolha do que vem agora; concluir é decisão da pessoa.
+    if (marcado && proximo.episodio === obra.totalDaTemporada) {
+      await estante.revalidar();
+      const atual = estante.ler()?.obras.find(({ id }) => id === obra.id);
+      if (atual) abrirVideo({ tipo: "fim", obra: atual, acionador });
+    }
+  }
+
+  async function desfazerNaEstante() {
+    if (!desfazivel) return;
+    const { tipo, id, versao } = desfazivel;
+    const desfez = await mandarVideo({
+      command: DESFAZER[tipo].comando,
+      entity_id: id,
+      observed_version: versao,
+      changes: DESFAZER[tipo].mudancas,
+    });
+    if (!desfez) return;
+    setDesfazivel(undefined);
+    avisar(DESFAZER[tipo].feito);
+    retorno.current?.focus();
+  }
 
   async function desfazer() {
     if (!excluido) return;
@@ -341,9 +558,21 @@ export function Biblioteca() {
   }
 
   return (
-    <div className="biblioteca-tela">
+    <div className="biblioteca-tela" ref={tela}>
       <header className="biblioteca-titulo">
-        <h1 tabIndex={-1}>Biblioteca</h1>
+        <h1 ref={titulo} tabIndex={-1}>
+          Biblioteca
+        </h1>
+        {dados && (
+          <Botao
+            variante="suave"
+            onClick={({ currentTarget }) =>
+              abrirVideo({ tipo: "cadastrar", acionador: currentTarget })
+            }
+          >
+            <Icone nome="mais" tamanho={16} /> Adicionar filme ou série
+          </Botao>
+        )}
       </header>
       {dados && leitura.erro && (
         <AvisoDeReleitura origem="A Biblioteca" erro={leitura.erro} reler={leitura.tentarDeNovo} />
@@ -360,13 +589,43 @@ export function Biblioteca() {
             className="biblioteca-atual"
             acao={livro ? <Adicionar alvo={retorno} abrir={abrir} /> : undefined}
           >
+            {livro && doLivro && (
+              <p className="biblioteca-situacao">
+                <span>{nomeDaSituacao(doLivro.situacao, "book")}</span>
+                <Botao
+                  variante="texto"
+                  aria-label={`Editar ${livro.title}`}
+                  onClick={({ currentTarget }) =>
+                    abrirVideo({
+                      tipo: "editar",
+                      obra: { ...doLivro, kind: "book", title: livro.title },
+                      acionador: currentTarget,
+                    })
+                  }
+                >
+                  Editar
+                </Botao>
+                {notas.dados && (
+                  <Botao
+                    variante="texto"
+                    aria-label={`Notas de ${livro.title}`}
+                    onClick={({ currentTarget }) => abrirNotas(livro.id, currentTarget)}
+                  >
+                    Notas
+                  </Botao>
+                )}
+              </p>
+            )}
             {livro ? (
-              <LivroAtual
-                livro={livro}
-                registrar={({ currentTarget }) =>
-                  abrirJanela({ tipo: "leitura", livro, acionador: currentTarget })
-                }
-              />
+              <>
+                <LivroAtual
+                  livro={livro}
+                  registrar={({ currentTarget }) =>
+                    abrirJanela({ tipo: "leitura", livro, acionador: currentTarget })
+                  }
+                />
+                {NoLivro && <NoLivro key={livro.id} livro={{ id: livro.id }} />}
+              </>
             ) : (
               <div className="biblioteca-vazio">
                 <p>Adicione um livro para acompanhar sua leitura.</p>
@@ -470,6 +729,45 @@ export function Biblioteca() {
               )}
             </Bloco>
           )}
+          {!estante.dados && Boolean(estante.erro) && (
+            <Bloco titulo="Filmes e séries" className="biblioteca-largura-toda">
+              <FalhaNaBiblioteca erro={estante.erro} reler={estante.tentarDeNovo} />
+            </Bloco>
+          )}
+          {videos.length > 0 && (
+            <FilmesESeries
+              obras={videos}
+              noVideo={NoVideo}
+              ocupado={enviando}
+              abrirNotas={notas.dados ? abrirNotas : undefined}
+              abrir={abrirVideo}
+              marcar={(obra, acionador) => void marcar(obra, acionador)}
+              concluir={(obra) => void mandarVideo(mudarSituacao(obra, "concluido"))}
+              className={emFoco ? "" : "biblioteca-largura-toda"}
+            />
+          )}
+          {emFoco && (
+            <div className={videos.length ? "" : "biblioteca-largura-toda"}>
+              <BlocoDaNota
+                ligacao={emFoco}
+                total={ligacoes.filter(({ obra }) => obra.id === emFoco.obra.id).length}
+                trecho={Trecho}
+                abrirTodas={(acionador) => abrirNotas(emFoco.obra.id, acionador)}
+              />
+            </div>
+          )}
+          {desfazivel && (
+            <div className="biblioteca-desfazer biblioteca-largura-toda">
+              <span role="status">{DESFAZER[desfazivel.tipo].pergunta}</span>
+              <Botao
+                variante="contorno"
+                carregando={enviando}
+                onClick={() => void desfazerNaEstante()}
+              >
+                Desfazer
+              </Botao>
+            </div>
+          )}
           {dados.livros.length > 1 && (
             <Bloco titulo="Livros" className="biblioteca-largura-toda">
               <Lista role="list" className="biblioteca-lista" aria-label="Livros">
@@ -494,6 +792,26 @@ export function Biblioteca() {
         </div>
       )}
       <Avisos origem={retorno} aviso={aviso} dispensar={() => setAviso(null)} />
+      {janelaDeNotas && notas.dados && (
+        <JanelaDeNotas
+          key={janelaDeNotas.abertura}
+          alvo={janelaDeNotas}
+          obra={janelaDeNotas.obra}
+          notas={notas.dados}
+          retorno={retorno}
+          fechou={() => setJanelaDeNotas((atual) => (atual === janelaDeNotas ? undefined : atual))}
+          salvou={guardouVideo}
+        />
+      )}
+      {acaoDeVideo && (
+        <JanelaDeVideo
+          key={acaoDeVideo.abertura}
+          alvo={acaoDeVideo}
+          retorno={retorno}
+          fechou={() => setAcaoDeVideo((atual) => (atual === acaoDeVideo ? undefined : atual))}
+          salvou={guardouVideo}
+        />
+      )}
       {acao && (
         <JanelaBiblioteca
           key={acao.abertura}
@@ -521,6 +839,7 @@ export function Biblioteca() {
                     : "Leitura salva.",
               );
             }
+            void estante.revalidar();
             void leitura.revalidar().then(() => {
               if (
                 feita.tipo === "livro" &&

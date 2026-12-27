@@ -1,5 +1,59 @@
 [
   {
+    "caso": "perfis do Painel ainda não personalizados",
+    "consulta": "perfisDoPainel",
+    "status": 200,
+    "servico": {
+      "data": {
+        "version": 1,
+        "state": null
+      }
+    },
+    "pagina": {
+      "dados": {
+        "version": 1,
+        "state": null
+      }
+    }
+  },
+  {
+    "caso": "a ponte entrega o recibo dos perfis do Painel",
+    "comandos": ["mudarPainel"],
+    "pedido": "pedido.mudar-painel.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null,
+        "segredo": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
     "caso": "o Painel mantém a tarefa em andamento e o horário",
     "consulta": "tarefasDeHoje",
     "status": 200,
@@ -234,6 +288,71 @@
     "pagina": {
       "codigo": "sem_resposta",
       "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "lista preserva posição e detalhe da origem para o Mac",
+    "consulta": "listaDeTarefas",
+    "status": 200,
+    "servico": {
+      "data": {
+        "tarefas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "version": 2,
+            "title": "Tarefa sintética",
+            "description": "",
+            "due_on": null,
+            "status": "open",
+            "position": "50000000000000000000000000000000",
+            "source": {
+              "id": "clickup",
+              "name": "ClickUp",
+              "original_status": "Aberta",
+              "move_command": "moverTarefaClickUp",
+              "space": "Espaço sintético",
+              "list": "Lista sintética",
+              "url": "https://app.clickup.com/t/sintetica"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "id": "clickup",
+            "name": "ClickUp"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "tarefas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "version": 2,
+            "title": "Tarefa sintética",
+            "description": "",
+            "due_on": null,
+            "status": "open",
+            "position": "50000000000000000000000000000000",
+            "source": {
+              "id": "clickup",
+              "name": "ClickUp",
+              "original_status": "Aberta",
+              "move_command": "moverTarefaClickUp",
+              "space": "Espaço sintético",
+              "list": "Lista sintética",
+              "url": "https://app.clickup.com/t/sintetica"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "id": "clickup",
+            "name": "ClickUp"
+          }
+        ]
+      }
     }
   },
   {
@@ -7729,6 +7848,222 @@
     }
   },
   {
+    "caso": "Agenda mostra origem e preferência conectadas",
+    "consulta": "semanaDaAgenda",
+    "status": 200,
+    "servico": {
+      "data": {
+        "starts_on": "2026-12-28",
+        "ends_before": "2027-01-04",
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "limited": false,
+        "google_series_pending": false,
+        "unsupported_time_zone": false,
+        "google": {
+          "version": 1,
+          "retention_start": "2025-12-28T12:00:00.000Z",
+          "filter": {
+            "own_visible": true,
+            "hidden_connections": []
+          },
+          "accounts": [
+            {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "label": "Conta sintética",
+              "status": "active",
+              "reason": null,
+              "updated_at": "2026-12-28T12:00:00.000Z",
+              "delayed_since": null
+            }
+          ]
+        },
+        "occurrences": [
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+            "original_date": "2026-12-28",
+            "title": "Encontro sintético",
+            "category": "meetings",
+            "schedule": {
+              "date": "2026-12-28",
+              "time_zone": "America/Sao_Paulo",
+              "time": "09:00",
+              "duration_minutes": 60
+            },
+            "has_description": false,
+            "starts_at": "2026-12-28T12:00:00.000Z",
+            "ends_at": "2026-12-28T13:00:00.000Z",
+            "external": {
+              "original": "2026-12-28T12:00:00.000Z",
+              "category_key": "chave-sintetica",
+              "category_override": null,
+              "response": "aceito",
+              "sources": [
+                {
+                  "connection_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+                  "connection_label": "Conta sintética",
+                  "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+                  "title": "Encontro sintético",
+                  "location": "Sala sintética",
+                  "meeting_url": "https://reuniao.exemplo.invalid/sala",
+                  "self_response": "accepted",
+                  "attendees_incomplete": false,
+                  "attendees": [
+                    {
+                      "name": "Pessoa sintética",
+                      "email": "pessoa@exemplo.invalid",
+                      "response": "accepted"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "starts_on": "2026-12-28",
+        "ends_before": "2027-01-04",
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "limited": false,
+        "google_series_pending": false,
+        "unsupported_time_zone": false,
+        "google": {
+          "version": 1,
+          "retention_start": "2025-12-28T12:00:00.000Z",
+          "filter": {
+            "own_visible": true,
+            "hidden_connections": []
+          },
+          "accounts": [
+            {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+              "label": "Conta sintética",
+              "status": "active",
+              "reason": null,
+              "updated_at": "2026-12-28T12:00:00.000Z",
+              "delayed_since": null
+            }
+          ]
+        },
+        "occurrences": [
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+            "original_date": "2026-12-28",
+            "title": "Encontro sintético",
+            "category": "meetings",
+            "schedule": {
+              "date": "2026-12-28",
+              "time_zone": "America/Sao_Paulo",
+              "time": "09:00",
+              "duration_minutes": 60
+            },
+            "has_description": false,
+            "starts_at": "2026-12-28T12:00:00.000Z",
+            "ends_at": "2026-12-28T13:00:00.000Z",
+            "external": {
+              "original": "2026-12-28T12:00:00.000Z",
+              "category_key": "chave-sintetica",
+              "category_override": null,
+              "response": "aceito",
+              "sources": [
+                {
+                  "connection_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+                  "connection_label": "Conta sintética",
+                  "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+                  "title": "Encontro sintético",
+                  "location": "Sala sintética",
+                  "meeting_url": "https://reuniao.exemplo.invalid/sala",
+                  "self_response": "accepted",
+                  "attendees_incomplete": false,
+                  "attendees": [
+                    {
+                      "name": "Pessoa sintética",
+                      "email": "pessoa@exemplo.invalid",
+                      "response": "accepted"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "atualização da conta devolve eventos autorizados",
+    "consulta": "eventosDoGoogle",
+    "status": 200,
+    "servico": {
+      "data": [
+        {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+          "calendar_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+          "external_id": "evento-sintetico",
+          "title": "Encontro sintético",
+          "ical_uid": "convite-sintetico",
+          "attendees": [
+            {
+              "name": "Pessoa sintética",
+              "email": "pessoa@exemplo.invalid",
+              "response": "accepted"
+            }
+          ],
+          "attendees_incomplete": false,
+          "self_response": "accepted",
+          "location": "Sala sintética",
+          "meeting_url": "https://reuniao.exemplo.invalid/sala",
+          "cancelled": false,
+          "start_day": null,
+          "start_at": "2026-12-28T12:00:00.000Z",
+          "start_zone": "America/Sao_Paulo",
+          "end_day": null,
+          "end_at": "2026-12-28T13:00:00.000Z",
+          "end_zone": "America/Sao_Paulo",
+          "series_id": null,
+          "original_start": null,
+          "recurrence": []
+        }
+      ]
+    },
+    "pagina": {
+      "dados": [
+        {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+          "calendar_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+          "external_id": "evento-sintetico",
+          "title": "Encontro sintético",
+          "ical_uid": "convite-sintetico",
+          "attendees": [
+            {
+              "name": "Pessoa sintética",
+              "email": "pessoa@exemplo.invalid",
+              "response": "accepted"
+            }
+          ],
+          "attendees_incomplete": false,
+          "self_response": "accepted",
+          "location": "Sala sintética",
+          "meeting_url": "https://reuniao.exemplo.invalid/sala",
+          "cancelled": false,
+          "start_day": null,
+          "start_at": "2026-12-28T12:00:00.000Z",
+          "start_zone": "America/Sao_Paulo",
+          "end_day": null,
+          "end_at": "2026-12-28T13:00:00.000Z",
+          "end_zone": "America/Sao_Paulo",
+          "series_id": null,
+          "original_start": null,
+          "recurrence": []
+        }
+      ]
+    }
+  },
+  {
     "caso": "escolhasDeModulos sai só com os campos dele",
     "consulta": "escolhasDeModulos",
     "status": 200,
@@ -7795,7 +8130,7 @@
         "change_number": 1,
         "recorded_at": "2026-12-27T13:00:00.000Z",
         "conflicts": [],
-        "last_change": 1
+        "last_change": null
       }
     },
     "pagina": {
@@ -7810,7 +8145,7 @@
         "change_number": 1,
         "recorded_at": "2026-12-27T13:00:00.000Z",
         "conflicts": [],
-        "last_change": 1
+        "last_change": null
       }
     }
   },
@@ -7923,6 +8258,847 @@
         "result": "rejected",
         "code": "escolha_existente",
         "message": "Esta área já foi ajustada. Atualize a tela.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "origem de tarefa passa pela ponte sem virar tarefa própria",
+    "consulta": "listaDeTarefas",
+    "status": 200,
+    "servico": {
+      "data": {
+        "tarefas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "version": 1,
+            "title": "Tarefa sintética",
+            "description": "",
+            "due_on": null,
+            "status": "in_progress",
+            "source": {
+              "id": "externa",
+              "name": "Origem de teste",
+              "original_status": "Em curso"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "id": "externa",
+            "name": "Origem de teste"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "tarefas": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "version": 1,
+            "title": "Tarefa sintética",
+            "description": "",
+            "due_on": null,
+            "status": "in_progress",
+            "source": {
+              "id": "externa",
+              "name": "Origem de teste",
+              "original_status": "Em curso"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "id": "externa",
+            "name": "Origem de teste"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "estante da Biblioteca filtra o que não é do contrato",
+    "consulta": "estanteDaBiblioteca",
+    "status": 200,
+    "servico": {
+      "data": {
+        "obras": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+            "version": 1,
+            "kind": "film",
+            "title": "Filme sintético",
+            "release_year": 2024,
+            "season_episodes": null,
+            "duration_minutes": 108,
+            "status": null,
+            "situacao": "em_andamento",
+            "temporada": null,
+            "vistos": null,
+            "totalDaTemporada": null,
+            "proximo": null,
+            "minuto": 42,
+            "percentual": 38.9,
+            "owner_id": "texto-do-servico"
+          },
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1702",
+            "version": 2,
+            "kind": "series",
+            "title": "Série sintética",
+            "release_year": null,
+            "season_episodes": [8, null],
+            "duration_minutes": null,
+            "status": "abandonado",
+            "situacao": "abandonado",
+            "temporada": 1,
+            "vistos": 3,
+            "totalDaTemporada": 8,
+            "proximo": {
+              "temporada": 1,
+              "episodio": 4
+            },
+            "minuto": null,
+            "percentual": 37.5
+          }
+        ],
+        "livros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1703",
+            "version": 1,
+            "status": null,
+            "situacao": "quero_ver"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "obras": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+            "version": 1,
+            "kind": "film",
+            "title": "Filme sintético",
+            "release_year": 2024,
+            "season_episodes": null,
+            "duration_minutes": 108,
+            "status": null,
+            "situacao": "em_andamento",
+            "temporada": null,
+            "vistos": null,
+            "totalDaTemporada": null,
+            "proximo": null,
+            "minuto": 42,
+            "percentual": 38.9
+          },
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1702",
+            "version": 2,
+            "kind": "series",
+            "title": "Série sintética",
+            "release_year": null,
+            "season_episodes": [8, null],
+            "duration_minutes": null,
+            "status": "abandonado",
+            "situacao": "abandonado",
+            "temporada": 1,
+            "vistos": 3,
+            "totalDaTemporada": 8,
+            "proximo": {
+              "temporada": 1,
+              "episodio": 4
+            },
+            "minuto": null,
+            "percentual": 37.5
+          }
+        ],
+        "livros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1703",
+            "version": 1,
+            "status": null,
+            "situacao": "quero_ver"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "recibo de filme, série e obra",
+    "comandos": [
+      "criarSerie",
+      "criarFilme",
+      "registrarAssistido",
+      "desfazerAssistido",
+      "alterarObra",
+      "excluirObra",
+      "desfazerExclusaoDeObra"
+    ],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1710",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1710",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo confirmar_volta leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1720",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "confirmar_volta",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1720",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "confirmar_volta",
+        "message": "Confirme que deseja voltar.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo minuto_acima_da_duracao leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1721",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "minuto_acima_da_duracao",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1721",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "minuto_acima_da_duracao",
+        "message": "O minuto não pode passar da duração do filme.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo episodio_fora_da_temporada leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1722",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "episodio_fora_da_temporada",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1722",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "episodio_fora_da_temporada",
+        "message": "Esse episódio passa do total da temporada.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo temporada_nao_cadastrada leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1723",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "temporada_nao_cadastrada",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1723",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "temporada_nao_cadastrada",
+        "message": "Essa temporada ainda não foi cadastrada.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo duracao_menor_que_o_visto leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1724",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "duracao_menor_que_o_visto",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1724",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "duracao_menor_que_o_visto",
+        "message": "A duração não pode ficar menor que o minuto já visto.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo temporada_menor_que_o_visto leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1725",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "temporada_menor_que_o_visto",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1725",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1701",
+        "result": "rejected",
+        "code": "temporada_menor_que_o_visto",
+        "message": "As temporadas não podem ficar menores que o que já foi visto.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "a busca leva o grupo, o trecho e o que está desativado",
+    "consulta": "buscar",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "grupos": [
+          {
+            "tipo": "nota",
+            "nome": "Notas",
+            "destino": {
+              "tela": "/notas",
+              "parametro": "nota"
+            },
+            "mais": false,
+            "itens": [
+              {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "titulo": [
+                  {
+                    "texto": "Ensaio",
+                    "destaque": false
+                  }
+                ],
+                "trecho": [
+                  {
+                    "texto": "Estudo de ",
+                    "destaque": false
+                  },
+                  {
+                    "texto": "Tipo",
+                    "destaque": true
+                  },
+                  {
+                    "texto": "grafia.",
+                    "destaque": false
+                  }
+                ],
+                "origem": "Notas rápidas"
+              }
+            ]
+          }
+        ],
+        "desativados": [
+          {
+            "nome": "Tarefas",
+            "por": "voce"
+          }
+        ],
+        "preparando": false,
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "grupos": [
+          {
+            "tipo": "nota",
+            "nome": "Notas",
+            "destino": {
+              "tela": "/notas",
+              "parametro": "nota"
+            },
+            "mais": false,
+            "itens": [
+              {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "titulo": [
+                  {
+                    "texto": "Ensaio",
+                    "destaque": false
+                  }
+                ],
+                "trecho": [
+                  {
+                    "texto": "Estudo de ",
+                    "destaque": false
+                  },
+                  {
+                    "texto": "Tipo",
+                    "destaque": true
+                  },
+                  {
+                    "texto": "grafia.",
+                    "destaque": false
+                  }
+                ],
+                "origem": "Notas rápidas"
+              }
+            ]
+          }
+        ],
+        "desativados": [
+          {
+            "nome": "Tarefas",
+            "por": "voce"
+          }
+        ],
+        "preparando": false
+      }
+    }
+  },
+  {
+    "caso": "os acessados recentemente levam o tipo e o destino",
+    "consulta": "buscasRecentes",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "itens": [
+          {
+            "tipo": "tarefa",
+            "grupo": "Tarefas",
+            "destino": {
+              "tela": "/tarefas",
+              "parametro": "tarefa"
+            },
+            "id": "00000000-0000-4000-8000-000000000001",
+            "titulo": "Organizar o quadro"
+          }
+        ],
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "itens": [
+          {
+            "tipo": "tarefa",
+            "grupo": "Tarefas",
+            "destino": {
+              "tela": "/tarefas",
+              "parametro": "tarefa"
+            },
+            "id": "00000000-0000-4000-8000-000000000001",
+            "titulo": "Organizar o quadro"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "recibo aplicado vale para registrar o que foi aberto",
+    "comandos": ["registrarAbertura"],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 1,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 1,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo registro_indisponivel leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+        "result": "rejected",
+        "code": "registro_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+        "result": "rejected",
+        "code": "registro_indisponivel",
+        "message": "Este registro não está mais disponível.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "notas das obras filtra o que não é do contrato",
+    "consulta": "notasDasObras",
+    "status": 200,
+    "servico": {
+      "data": {
+        "ligacoes": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+            "version": 1,
+            "obra": {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1802",
+              "tipo": "book",
+              "titulo": "Livro sintético"
+            },
+            "nota": {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1803",
+              "titulo": "Nota sintética",
+              "destino": "/notas?nota=0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1803"
+            },
+            "chapter": 4,
+            "page": 84,
+            "season": null,
+            "episode": null,
+            "owner_id": "texto-do-servico"
+          }
+        ],
+        "disponiveis": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1803",
+            "titulo": "Nota sintética"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "ligacoes": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+            "version": 1,
+            "obra": {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1802",
+              "tipo": "book",
+              "titulo": "Livro sintético"
+            },
+            "nota": {
+              "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1803",
+              "titulo": "Nota sintética",
+              "destino": "/notas?nota=0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1803"
+            },
+            "chapter": 4,
+            "page": 84,
+            "season": null,
+            "episode": null
+          }
+        ],
+        "disponiveis": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1803",
+            "titulo": "Nota sintética"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "notas das obras sem as notas ao alcance",
+    "consulta": "notasDasObras",
+    "status": 200,
+    "servico": {
+      "data": {
+        "ligacoes": [],
+        "disponiveis": null
+      }
+    },
+    "pagina": {
+      "dados": {
+        "ligacoes": [],
+        "disponiveis": null
+      }
+    }
+  },
+  {
+    "caso": "recibo do vínculo entre nota e obra",
+    "comandos": ["ligarNotaAObra", "desligarNotaDaObra", "religarNotaAObra"],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1810",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1810",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo nota_indisponivel leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1820",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+        "result": "rejected",
+        "code": "nota_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1820",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+        "result": "rejected",
+        "code": "nota_indisponivel",
+        "message": "Esta nota não está disponível.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo nota_ja_ligada leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1821",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+        "result": "rejected",
+        "code": "nota_ja_ligada",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1821",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+        "result": "rejected",
+        "code": "nota_ja_ligada",
+        "message": "Esta nota já está nesta obra.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo referencia_fora_da_obra leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1822",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+        "result": "rejected",
+        "code": "referencia_fora_da_obra",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1822",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1801",
+        "result": "rejected",
+        "code": "referencia_fora_da_obra",
+        "message": "A posição informada não cabe nesta obra.",
         "version": null,
         "change_number": null,
         "recorded_at": "2026-12-27T13:00:00.000Z",

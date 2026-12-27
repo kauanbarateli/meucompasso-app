@@ -232,6 +232,10 @@ for (const tema of ["light", "dark"] as const) {
       .toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await semRolagemDaPagina();
+    // Subpágina sem item no menu: também cabe.
+    await page.goto("/ajustes/areas");
+    await expect(page.locator(".areas-linha").first()).toBeVisible();
+    await semRolagemDaPagina();
   });
 }
 

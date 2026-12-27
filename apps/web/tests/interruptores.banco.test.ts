@@ -83,8 +83,27 @@ const comandar = (nome: string, dados?: Record<string, unknown>) =>
     }),
   );
 
+/** Consulta com texto livre vem por POST; um corpo vazio basta para chegar ao interruptor. */
+const noCorpo = new Set(
+  REGISTRO.flatMap((modulo) =>
+    Object.entries(modulo.consultas).flatMap(([nome, consulta]) =>
+      consulta.entradaNoCorpo ? [nome] : [],
+    ),
+  ),
+);
 const consultar = (nome: string) =>
-  chamar(new Request(`${ORIGEM}/api/v1/consultas/${nome}`, { headers: pessoa.cabecalhos }));
+  chamar(
+    new Request(
+      `${ORIGEM}/api/v1/consultas/${nome}`,
+      noCorpo.has(nome)
+        ? {
+            method: "POST",
+            headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+            body: "{}",
+          }
+        : { headers: pessoa.cabecalhos },
+    ),
+  );
 
 const contar = async (tabela: string) =>
   Number(

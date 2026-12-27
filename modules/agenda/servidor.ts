@@ -1,6 +1,11 @@
 /** Consultas e comandos da Agenda pelo mesmo caminho das demais escritas da conta. */
 import type { Id } from "@app/base/identificadores";
-import { type DiaCivil, diaCivil, diaCivilDe, somarDias } from "@app/base/tempo";
+import { type DiaCivil, diaCivil, diaCivilDe, intervaloDoDia, somarDias } from "@app/base/tempo";
+import {
+  contasGoogleParaAgenda,
+  eventosGoogleParaAgenda,
+  inicioDaJanelaDeEventosGoogle,
+} from "@app/conexoes/servidor";
 import {
   type Campos,
   type Comando,
@@ -20,21 +25,24 @@ import {
   novoEvento,
   ocorrenciaAlterada,
   painelPedido,
+  preferenciaGoogleAlterada,
   reservaMovida,
   semanaPedida,
 } from "./contrato.ts";
 import {
+  expandirSerie,
   horarioDaOcorrencia,
   inicioDaSemana,
   intervaloDoHorario,
+  LIMITE_DA_SEMANA,
   mesmoHorario,
   type Ocorrencia,
   projetarIntervalo,
-  projetarSemana,
   type Quando,
   selecionarAgendaDoSeuDia,
   temOcorrencia,
 } from "./dominio.ts";
+import { expandirEventosGoogle } from "./lib/google-na-semana.ts";
 import {
   compromissosNaJanela,
   DIAS_PARA_DESFAZER,
@@ -51,7 +59,13 @@ import {
   reservaExcluida,
   reservasAtivasDaTarefa,
 } from "./lib/persistencia.ts";
+import {
+  excluirPreferenciasGoogle,
+  preferenciaGoogle,
+  preferenciasGoogle,
+} from "./lib/preferencias-google.ts";
 import { detalheDaReserva, podeLerTitulos, preencherTitulos } from "./lib/titulos.ts";
+import { compromissoVinculavel } from "./lib/vinculavel.ts";
 
 export { type CompromissoProprio, compromissosDaAgenda } from "./lib/para-avisos.ts";
 export { eventoProprioExiste, temCompromissoAdiante } from "./lib/persistencia.ts";
@@ -127,6 +141,34 @@ const restaurarEvento: Comando = {
   entidade: eventoExcluido,
   capacidade: ESCREVER,
   campos: eventoRestaurado,
+};
+
+const alterarPreferenciaGoogle: ComandoComImpedimento = {
+  operacao: "editar",
+  entidade: preferenciaGoogle,
+  soNoAplicativo: true,
+  capacidadeDoAplicativo: "agenda.detalhes",
+  campos: preferenciaGoogleAlterada,
+  sigilosos: ["filter", "category_change"],
+  async impedimento(contexto, _id, campos) {
+    const mudanca = campos.category_change as { key: string; seen: string | null } | undefined;
+    if (mudanca) {
+      const atual = await preferenciasGoogle(contexto);
+      if ((atual.categories[mudanca.key] ?? null) !== mudanca.seen)
+        return { conflito: "category_change" };
+    }
+    if (!campos.filter) return null;
+    const filtro = campos.filter as { hidden_connections: string[] };
+    const contas = await contasGoogleParaAgenda(contexto);
+    const anterior = await preferenciasGoogle(contexto);
+    const permitidas = new Set([
+      ...contas.map((conta) => conta.id),
+      ...anterior.filter.hidden_connections,
+    ]);
+    return filtro.hidden_connections.every((id) => permitidas.has(id))
+      ? null
+      : { code: "invalido", message: "Escolha uma conta conectada." };
+  },
 };
 
 const tarefaAusente = { code: "nao_encontrado", message: "Tarefa não encontrada." } as const;
@@ -249,7 +291,20 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
               excecao.replacement && fusoIncompativel(excecao.replacement.schedule.time_zone),
           ),
       );
+      const preferencias = await preferenciasGoogle(contexto);
+      const contasGoogle = await contasGoogleParaAgenda(contexto);
+      const externos = await eventosGoogleParaAgenda(contexto, {
+        hidden_connections: preferencias.filter.hidden_connections,
+        desde: intervaloDoDia(comeco, fusoDaConta).inicio,
+        ate: intervaloDoDia(somarDias(comeco, 7), fusoDaConta).inicio,
+        expandir: expandirSerie,
+      });
       return {
+        externos,
+        preferencias,
+        contasGoogle,
+        mostrarDetalhesGoogle: contexto.temCapacidade?.("agenda.detalhes") === true,
+        inicioRetencaoGoogle: inicioDaJanelaDeEventosGoogle(contexto.agora),
         fusoIncompativel: eventos.length !== compromissos.length,
         data,
         hoje,
@@ -279,6 +334,7 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
       moverReserva,
       excluirReserva,
       restaurarReserva,
+      alterarPreferenciaGoogle,
     },
     consultas: {
       semanaDaAgenda: {
@@ -286,17 +342,68 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
         entrada: semanaPedida,
         carregar: carregarSemana,
         montar(linhas: Awaited<ReturnType<typeof carregarSemana>>) {
-          const { data, hoje, fusoDaConta, eventos, inicio, mostrarTitulos, fusoIncompativel } =
-            linhas;
+          const {
+            data,
+            hoje,
+            fusoDaConta,
+            eventos,
+            externos,
+            preferencias,
+            contasGoogle,
+            mostrarDetalhesGoogle,
+            inicioRetencaoGoogle,
+            inicio,
+            mostrarTitulos,
+            fusoIncompativel,
+          } = linhas;
           try {
-            const semana = projetarSemana(eventos, data, fusoDaConta);
-            registrarProjecao("semanaDaAgenda", inicio, "ok", semana.occurrences.length);
+            const startsOn = inicioDaSemana(data);
+            const semana = projetarIntervalo(
+              eventos,
+              startsOn,
+              fusoDaConta,
+              undefined,
+              Number.POSITIVE_INFINITY,
+            );
+            const google = expandirEventosGoogle(
+              externos,
+              startsOn,
+              fusoDaConta,
+              preferencias.categories,
+            );
+            const ocorrencias = [
+              ...(preferencias.filter.own_visible
+                ? resumirOcorrencias(semana.occurrences, mostrarTitulos)
+                : []),
+              ...google.externos,
+              ...google.ocupados,
+            ].sort(
+              (a, b) =>
+                a.starts_at.localeCompare(b.starts_at) || b.ends_at.localeCompare(a.ends_at),
+            );
+            registrarProjecao(
+              "semanaDaAgenda",
+              inicio,
+              "ok",
+              Math.min(ocorrencias.length, LIMITE_DA_SEMANA),
+            );
             return {
               ...semana,
+              limited: google.limitada || ocorrencias.length > LIMITE_DA_SEMANA,
               today: hoje,
               time_zone: fusoDaConta,
               unsupported_time_zone: fusoIncompativel,
-              occurrences: resumirOcorrencias(semana.occurrences, mostrarTitulos),
+              ...(google.pendente && { google_series_pending: true }),
+              ...(mostrarDetalhesGoogle &&
+                contasGoogle.length > 0 && {
+                  google: {
+                    version: preferencias.version,
+                    filter: preferencias.filter,
+                    accounts: contasGoogle,
+                    retention_start: inicioRetencaoGoogle,
+                  },
+                }),
+              occurrences: ocorrencias.slice(0, LIMITE_DA_SEMANA),
             };
           } catch (erro) {
             registrarProjecao("semanaDaAgenda", inicio, "indisponivel", 0);
@@ -312,13 +419,42 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
           hoje,
           fusoDaConta,
           eventos,
+          externos,
+          preferencias,
+          contasGoogle,
+          mostrarDetalhesGoogle,
+          inicioRetencaoGoogle,
           agora,
           inicio,
           mostrarTitulos,
         }: Awaited<ReturnType<typeof carregarSemana>>) {
           try {
-            const { occurrences } = projetarIntervalo(eventos, hoje, fusoDaConta, agora);
-            const proximos = occurrences.slice(0, 3);
+            const { occurrences } = projetarIntervalo(
+              eventos,
+              hoje,
+              fusoDaConta,
+              agora,
+              Number.POSITIVE_INFINITY,
+            );
+            const google = expandirEventosGoogle(
+              externos,
+              hoje,
+              fusoDaConta,
+              preferencias.categories,
+            );
+            const proximos = [
+              ...(preferencias.filter.own_visible
+                ? resumirOcorrencias(occurrences, mostrarTitulos)
+                : []),
+              ...google.externos,
+              ...google.ocupados,
+            ]
+              .filter((item) => item.ends_at > agora)
+              .sort(
+                (a, b) =>
+                  a.starts_at.localeCompare(b.starts_at) || b.ends_at.localeCompare(a.ends_at),
+              )
+              .slice(0, 3);
             const starts_on = inicioDaSemana(hoje);
             registrarProjecao("agendaDoPainel", inicio, "ok", proximos.length);
             return {
@@ -326,7 +462,16 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
               ends_before: somarDias(starts_on, 7),
               today: hoje,
               time_zone: fusoDaConta,
-              occurrences: resumirOcorrencias(proximos, mostrarTitulos),
+              ...(mostrarDetalhesGoogle &&
+                contasGoogle.length > 0 && {
+                  google: {
+                    version: preferencias.version,
+                    filter: preferencias.filter,
+                    accounts: contasGoogle,
+                    retention_start: inicioRetencaoGoogle,
+                  },
+                }),
+              occurrences: proximos,
             };
           } catch (erro) {
             registrarProjecao("agendaDoPainel", inicio, "indisponivel", 0);
@@ -407,7 +552,24 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
         montar: (linha) => linha ?? null,
       },
     },
+    vinculaveis: [compromissoVinculavel],
     inventario: [
+      {
+        tabela: "public.agenda_google_preferences",
+        colunas: {
+          owner_id: "identificacao",
+          version: "tecnico",
+          own_visible: "texto",
+          hidden_connections: "identificacao",
+          categories: "texto",
+          changed_at: "tecnico",
+          changed_channel: "tecnico",
+        },
+        guarda: "As contas exibidas na Agenda e as categorias escolhidas para eventos conectados.",
+        para: "Lembrar o filtro e as categorias que você escolheu nos seus acessos.",
+        prazo: "Enquanto a conta existir.",
+        recebe: ["hospedagem", "banco"],
+      },
       {
         tabela: "public.agenda_events",
         colunas: {
@@ -432,6 +594,15 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
     ],
     dadosDaConta: {
       leitura: {
+        preferencias_google: {
+          titulo: "Preferências de eventos conectados",
+          arquivo: "preferencias-agenda-conectada",
+          campos: {
+            version: { rotulo: "Versão" },
+            filter: { rotulo: "Contas exibidas" },
+            categories: { rotulo: "Categorias escolhidas" },
+          },
+        },
         eventos: {
           titulo: "Compromissos da Agenda",
           arquivo: "compromissos-da-agenda",
@@ -455,8 +626,16 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
           },
         },
       },
-      exportar: exportarAgenda,
-      excluir: removerEventos,
+      async exportar(contexto) {
+        return {
+          ...(await exportarAgenda(contexto)),
+          preferencias_google: await preferenciasGoogle(contexto),
+        };
+      },
+      async excluir(contexto) {
+        await excluirPreferenciasGoogle(contexto);
+        await removerEventos(contexto);
+      },
     },
     excluidos: {
       prazoEmDias: DIAS_PARA_DESFAZER,

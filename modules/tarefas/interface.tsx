@@ -364,7 +364,7 @@ function useEstadoDeTarefas(
       ler()?.tarefas.find((tarefa) => tarefa.id === id) ??
       prioridades.ler()?.tarefas.find((tarefa) => tarefa.id === id) ??
       guardadasDoSeuDia.current.get(id);
-    if (!gravada) return;
+    if (!gravada || gravada.source) return;
     guardadasDoSeuDia.current.set(id, gravada);
     setFalha(null);
     querer(id, concluida ? "done" : "open");
@@ -616,6 +616,24 @@ export function TarefasDeHoje() {
         ) : (
           <Lista compacta aria-label={TITULO}>
             {tarefas.map((tarefa) => {
+              if (tarefa.source)
+                return (
+                  <li key={tarefa.id} className="item-lista item-lista--compacta">
+                    <button
+                      type="button"
+                      className="item-lista-conteudo"
+                      onClick={() => abrirNoPainel(tarefa.id)}
+                    >
+                      <span className="item-lista-titulo">{tarefa.title}</span>
+                      <span className="item-lista-origem item-lista-origem--externa">
+                        {tarefa.source.name} · {tarefa.source.original_status}
+                      </span>
+                    </button>
+                    <span className="item-lista-detalhe">
+                      {tarefa.atrasada ? "Atrasada" : (tarefa.due_time ?? "Hoje")}
+                    </span>
+                  </li>
+                );
               return (
                 <ItemLista
                   key={tarefa.id}
@@ -724,6 +742,7 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
   return (
     <>
       <ListaDeTarefasInterna
+        observarAlteracoes={escrita?.observar}
         acoesExtras={acoesExtras ?? acoesDoProvedor}
         colunaExtra={colunaExtra}
         avisoDoEnvio={

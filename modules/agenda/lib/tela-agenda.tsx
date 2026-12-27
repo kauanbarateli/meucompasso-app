@@ -1,15 +1,18 @@
-import { type DiaCivil, diaCivilDe, somarDias } from "@app/base/tempo";
+import { type DiaCivil, diaCivilDe, instante, somarDias } from "@app/base/tempo";
 import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { ocorrenciasNoDia } from "../dominio.ts";
 import { useAbertura } from "./abertura.ts";
+import { DetalheExterno } from "./detalhe-externo.tsx";
 import type { JanelaAberta } from "./edicao.ts";
 import { eventoPendente } from "./eventos-pendentes.ts";
 import { envioIncerto } from "./falhas-de-envio.ts";
+import { FiltroGoogle } from "./filtro-google.tsx";
 import { GradeDaSemana, LegendaDaAgenda } from "./grade.tsx";
 import { JanelaDaAgenda, type NoEvento } from "./janela-evento.tsx";
+import { mascararFiltro, useMascaraDoFiltro } from "./mascara-filtro.ts";
 import {
   diaCurto,
   diaPorExtenso,
@@ -31,6 +34,11 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
   const { dados, erro, reler, irPara } = useSemanaDaAgenda();
   const [agora, setAgora] = useState(() => cliente.relogio.agora());
   const [escolha, escolherDia] = useState<DiaCivil | null>(null);
+  const mascara = useMascaraDoFiltro(cliente.dados.conta);
+  const [externa, setExterna] = useState<{
+    ocorrencia: HorarioDaSemana;
+    acionador: HTMLElement;
+  } | null>(null);
   const { atual: janela, abrir: abrirJanela, encerrar } = useAbertura<JanelaAberta>();
   const [aviso, setAviso] = useState<{ texto: string; desfazer?: Comando; erro?: string } | null>(
     null,
@@ -100,8 +108,24 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
   const dia =
     dados && (dentroDaSemana(escolha) ? escolha : dentroDaSemana(hoje) ? hoje : dados.starts_on);
 
+  const dadosExibidos =
+    dados && mascara
+      ? {
+          ...dados,
+          occurrences: dados.occurrences.filter((item) => {
+            if (item.busy) return false;
+            if (item.external)
+              return !item.external.sources.some((origem) =>
+                mascara.hidden_connections.includes(origem.connection_id),
+              );
+            return mascara.own_visible;
+          }),
+        }
+      : dados;
   const compromissosDoDia =
-    dados && dia ? ocorrenciasNoDia(dados.occurrences, dia, dados.time_zone).length : 0;
+    dadosExibidos && dia
+      ? ocorrenciasNoDia(dadosExibidos.occurrences, dia, dadosExibidos.time_zone).length
+      : 0;
   const quantidade =
     compromissosDoDia === 1 ? "1 compromisso" : `${compromissosDoDia} compromissos`;
 
@@ -170,6 +194,15 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
               >
                 Hoje
               </Botao>
+              {dados.google && (
+                <FiltroGoogle
+                  estado={dados.google}
+                  fuso={dados.time_zone}
+                  reler={reler}
+                  aoFiltrar={(filtro) => mascararFiltro(cliente.dados.conta, filtro)}
+                  aoCancelar={() => mascararFiltro(cliente.dados.conta, null)}
+                />
+              )}
               <p className="agenda-resumo-do-dia">
                 {diaCurto(dia)} · {quantidade}
               </p>
@@ -185,25 +218,58 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
             </div>
           )}
           {dados.limited && <p role="status">A semana mostra os primeiros 500 compromissos.</p>}
+          {dados.google &&
+            dados.google.accounts.length > 0 &&
+            dados.starts_on <
+              diaCivilDe(instante(dados.google.retention_start), dados.time_zone) && (
+              <p role="status">Não há dados do Google anteriores aos últimos 12 meses.</p>
+            )}
+          {dados.google_series_pending && (
+            <p role="status">Alguns compromissos conectados podem não estar completos.</p>
+          )}
           {dados.unsupported_time_zone && (
             <p role="status">Um ou mais compromissos não aparecem por terem fuso incompatível.</p>
           )}
-          {!dados.occurrences.length && (
-            <p className="agenda-semana-vazia">Nenhum compromisso nesta semana.</p>
+          {!dadosExibidos?.occurrences.length && (
+            <p className="agenda-semana-vazia">
+              {dados.google &&
+              !(mascara ?? dados.google.filter).own_visible &&
+              dados.google.accounts.every((conta) =>
+                (mascara ?? dados.google?.filter)?.hidden_connections.includes(conta.id),
+              )
+                ? "Nenhuma conta selecionada. Escolha uma conta para ver compromissos."
+                : "Nenhum compromisso nesta semana."}
+            </p>
           )}
           <GradeDaSemana
-            dados={dados}
+            dados={dadosExibidos ?? dados}
             agora={agora}
             diaSelecionado={dia}
             escolherDia={escolherDia}
             criar={(posicao, acionador) => abrirJanela({ modo: "nova", posicao, acionador })}
-            abrir={(ocorrencia, acionador) =>
-              abrirJanela({ modo: "editar", ocorrencia, acionador })
-            }
-            mover={(ocorrencia, posicao, acionador) =>
-              abrirJanela({ modo: "mover", ocorrencia, posicao, acionador })
-            }
+            abrir={(ocorrencia, acionador) => {
+              if (ocorrencia.external) setExterna({ ocorrencia, acionador });
+              else abrirJanela({ modo: "editar", ocorrencia, acionador });
+            }}
+            mover={(ocorrencia, posicao, acionador) => {
+              if (!ocorrencia.external)
+                abrirJanela({ modo: "mover", ocorrencia, posicao, acionador });
+            }}
           />
+          {externa && (
+            <DetalheExterno
+              key={`${externa.ocorrencia.event_id}:${externa.ocorrencia.original_date}`}
+              ocorrencia={externa.ocorrencia}
+              acionador={externa.acionador}
+              fuso={dados.time_zone}
+              versao={dados.google?.version}
+              aoAtualizar={reler}
+              aoFechar={() => {
+                setExterna(null);
+                reler();
+              }}
+            />
+          )}
           {janela && (
             <JanelaDaAgenda
               key={janela.numero}

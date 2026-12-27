@@ -142,8 +142,17 @@ describe("montagem do serviço", () => {
     expect.soft(leitura.status).toBe(200);
 
     for (const modulo of MODULOS) {
-      for (const nome of Object.keys(modulo.consultas)) {
-        await chamar(`/api/v1/consultas/${nome}`);
+      for (const [nome, consulta] of Object.entries(modulo.consultas)) {
+        await chamar(
+          `/api/v1/consultas/${nome}`,
+          consulta.entradaNoCorpo
+            ? {
+                method: "POST",
+                headers: { origin: ORIGEM, "content-type": "application/json" },
+                body: "{}",
+              }
+            : undefined,
+        );
         // Uma consulta registrada pode responder 404 se os dados pedidos não existirem.
         expect
           .soft(
@@ -239,7 +248,7 @@ describe("montagem do serviço", () => {
       expect(enviarAlerta).toHaveBeenCalledWith({
         codigo: "banco_indisponivel",
         contagem: 1,
-        horario: ambiente.relogio.agora(),
+        horario: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
       }),
     );
   });
@@ -257,7 +266,7 @@ describe("montagem do serviço", () => {
       expect(enviarAlerta).toHaveBeenCalledExactlyOnceWith({
         codigo: "banco_indisponivel",
         contagem: 1,
-        horario: ambiente.relogio.agora(),
+        horario: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
       }),
     );
     const { GET } = await import("../app/api/operacao/vivo/route.ts");

@@ -17,7 +17,7 @@ import {
   type NomeIcone,
   PilhaAvisos,
 } from "@app/ui";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type ComponentType, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { type Contas, type Resultado, respostaContas } from "./contrato.ts";
 import { CalendariosVisiveis } from "./lib/calendarios-visiveis.tsx";
 import "./lib/conexoes.css";
@@ -80,7 +80,13 @@ function ultima(atualizadaEm: string | null, fuso: Fuso) {
   return `Última atualização: ${dataCurta(atualizadaEm, fuso)}`;
 }
 
+export type ConteudoDeServico = ComponentType<{
+  conexao: Item;
+  revalidarConexao: () => Promise<unknown>;
+}>;
+
 interface Propriedades {
+  conteudoDoServico?: Readonly<Record<string, ConteudoDeServico>> | undefined;
   autorizar?: (servico: string, reconectar?: string) => Promise<void>;
   voltar?: { conexao: string | null; resultado: Resultado };
   fuso: Fuso;
@@ -92,6 +98,7 @@ type Abertura = { numero: number; item: Item | null; acionador: HTMLElement };
 
 interface PropriedadesDaJanela {
   item: Item | null;
+  conteudoDoServico: Propriedades["conteudoDoServico"];
   servicos: readonly Servico[];
   autorizar: Propriedades["autorizar"];
   fuso: Fuso;
@@ -104,6 +111,7 @@ interface PropriedadesDaJanela {
 
 function JanelaDeConexao({
   item,
+  conteudoDoServico,
   servicos,
   autorizar,
   fuso,
@@ -130,6 +138,7 @@ function JanelaDeConexao({
     segurar: () => emAndamento.current,
     aoFechar,
   });
+  const ConteudoDoServico = item ? conteudoDoServico?.[item.servico] : undefined;
   const google = item?.servico === "google";
   const temAgenda =
     google &&
@@ -335,6 +344,9 @@ function JanelaDeConexao({
                   </Botao>
                 </div>
               )}
+              {ConteudoDoServico && (
+                <ConteudoDoServico conexao={item} revalidarConexao={revalidar} />
+              )}
               {mostraAgenda && (
                 <CalendariosVisiveis
                   conexao={item.id}
@@ -405,7 +417,7 @@ function JanelaDeConexao({
   );
 }
 
-export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
+export function ContasEConexoes({ autorizar, voltar, fuso, conteudoDoServico }: Propriedades) {
   const consulta = useConsulta("contasConectadas", {
     validar: respostaContas.parse,
     mudaComDia: false,
@@ -584,6 +596,7 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
         <JanelaDeConexao
           key={janela.numero}
           item={item}
+          conteudoDoServico={conteudoDoServico}
           servicos={(item ? dados?.servicos : servicosParaConectar) ?? []}
           autorizar={autorizar}
           fuso={fuso}

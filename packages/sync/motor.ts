@@ -218,6 +218,8 @@ export interface PortasDoMotor {
   relogio: Relogio;
   ids: GeradorDeIds;
   catalogo: Catalogo;
+  /** Registros virtuais que existem antes da primeira gravação da conta. */
+  registrosIniciais?: readonly RegistroLocal[];
 }
 
 const SEGURAM: ReadonlySet<EstadoDaPendencia> = new Set([
@@ -264,11 +266,29 @@ function novosDe(changes: Alteracoes): Campos {
   return Object.fromEntries(Object.entries(changes).map(([campo, { next }]) => [campo, next]));
 }
 
-export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: PortasDoMotor): Motor {
+export function criarMotor({
+  armazem,
+  transporte,
+  relogio,
+  ids,
+  catalogo,
+  registrosIniciais = [],
+}: PortasDoMotor): Motor {
   exigir(armazem.titular === transporte.titular, "A sessão é de outra conta.");
   let emCurso: Promise<Resultado> | null = null;
   let pedidaDeNovo = false;
   let encerrado = false;
+
+  const copiaDe = (tx: Transacao, entityId: string, type?: string) => {
+    const existente = tx.registro(entityId, type);
+    if (existente) return existente;
+    const iniciais = registrosIniciais.filter(
+      (registro) =>
+        registro.entity_id === entityId && (type === undefined || registro.type === type),
+    );
+    exigir(iniciais.length <= 1, "Informe o tipo do registro.");
+    return iniciais[0];
+  };
 
   function acaoDe(command: string): EntradaDoCatalogo {
     const entrada = catalogo[command];
@@ -406,7 +426,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
 
     return armazem.transacao((tx) => {
       exigir(!encerrado, JA_ENCERRADO);
-      const copia = tx.registro(alvo, entrada.type);
+      const copia = copiaDe(tx, alvo, entrada.type);
       const naFila = semRascunho(doRegistro(tx, alvo, entrada.type));
       const visivel = visivelDe(copia, naFila);
       const nada = { entityId: alvo, operationId: null };
@@ -845,7 +865,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
    */
   function outroLado(tx: Transacao, entityId: string, type: string): OutroLado | null {
     const marcos = tx.marcos();
-    const copia = tx.registro(entityId, type);
+    const copia = copiaDe(tx, entityId, type);
     const pendencias = semRascunho(doRegistro(tx, entityId, type));
     const base = visivelDe(
       copia,
@@ -869,6 +889,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const fila = tx.fila();
       const epoca = epocaDosDados(tx.marcos());
       const alvos = new Set([
+        ...registrosIniciais.map((registro) => JSON.stringify([registro.type, registro.entity_id])),
         ...tx.registros().map((registro) => JSON.stringify([registro.type, registro.entity_id])),
         ...semRascunho(fila).map((pendencia) =>
           JSON.stringify([pendencia.type, pendencia.comando.entity_id]),
@@ -876,7 +897,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       ]);
       const registros = [...alvos].flatMap((alvo) => {
         const [type, entityId] = JSON.parse(alvo) as [string, string];
-        const copia = tx.registro(entityId, type);
+        const copia = copiaDe(tx, entityId, type);
         const pendencias = semRascunho(doRegistro(tx, entityId, type));
         const visivel = visivelDe(copia, pendencias);
         if (!visivel) return [];
@@ -942,7 +963,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     }: { visto: OutroLado | null; correcoes?: Campos | undefined; comoNova: boolean },
   ) {
     const type = presas[0]?.type ?? anteriores[0]?.type;
-    const copia = tx.registro(entityId, type);
+    const copia = copiaDe(tx, entityId, type);
     const base = visivelDe(copia, anteriores);
     // A criação que já chegou: o que a pessoa escreveu nela vale como edição do que ela viu.
     const querido = sobrepor(base, presas, base !== null);
@@ -1163,7 +1184,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
         exigir(presa.comando.operation_id === escolha.operacao, MUDOU);
       }
       exigir(visto !== undefined, SEM_TELA);
-      const copia = tx.registro(entityId, tipoDaFila);
+      const copia = copiaDe(tx, entityId, tipoDaFila);
       exigir(visto ? !deOutraEpoca(tx, visto) : !copia, MUDOU);
 
       const comoNova = escolha.tipo === "enviar_como_nova";

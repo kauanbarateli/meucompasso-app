@@ -1,18 +1,29 @@
 "use client";
 
 import { fuso } from "@app/base/tempo";
+import { ConteudoClickUp } from "@app/clickup/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { RESULTADOS, type Resultado } from "@app/conexoes/contrato";
 import { ContasEConexoes } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
-import { useEffect, useState } from "react";
+import { SeAtiva } from "@app/painel/interface";
+import { type ComponentProps, useCallback, useEffect, useState } from "react";
 
 const FALHA_AO_ABRIR = "Não foi possível abrir o serviço. Tente de novo.";
 
 export function ConexoesWeb() {
   const { dados } = useCliente();
   const { dados: conta } = useMinhaConta();
+  const detalheClickUp = useCallback(
+    (props: ComponentProps<typeof ConteudoClickUp>) => (
+      // Desativado, o ClickUp não escolhe nem atualiza nada; o que veio segue em Tarefas.
+      <SeAtiva modulo="clickup">
+        <ConteudoClickUp {...props} fuso={conta?.fuso ?? fuso("UTC")} />
+      </SeAtiva>
+    ),
+    [conta?.fuso],
+  );
   const [volta, voltar] = useState<{ conexao: string | null; resultado: Resultado }>();
 
   useEffect(() => {
@@ -59,6 +70,7 @@ export function ConexoesWeb() {
 
   return (
     <ContasEConexoes
+      conteudoDoServico={{ clickup: detalheClickUp }}
       autorizar={autorizar}
       {...(volta && { voltar: volta })}
       fuso={conta?.fuso ?? fuso("UTC")}

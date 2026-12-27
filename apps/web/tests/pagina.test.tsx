@@ -67,7 +67,8 @@ describe.each([
   ["Entrar", async () => (await abrirPagina()).texto],
   ["Criar conta", abrirCadastro],
 ])("a frase do topo em %s", (_tela, abrir) => {
-  it("não aparece com os módulos de hoje", async () => {
+  it("não aparece sem Projetos", async () => {
+    registrar("conta", "tarefas", "financas");
     expect(await abrir()).not.toContain(arquivo.tagline);
   });
 
@@ -86,10 +87,15 @@ describe.each([
 describe("a descrição do site", () => {
   const descricao = async () => (await import("../app/layout.tsx")).metadata.description;
 
-  it("com os módulos de hoje, fala das tarefas e não promete mais", async () => {
+  it("sem Projetos, fala das tarefas e não promete mais", async () => {
+    registrar("conta", "tarefas", "financas");
     expect(await descricao()).toBe(
       "As tarefas de hoje e as que ficaram para trás aparecem juntas no Painel.",
     );
+  });
+
+  it("com os módulos de hoje, usa a frase ampla", async () => {
+    expect(await descricao()).toBe(arquivo.tagline);
   });
 
   it("sem tarefas, também não as promete", async () => {

@@ -12,14 +12,20 @@ import {
   transferirAvisoParaEmail,
 } from "@app/avisos/servidor";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
-import { identificador } from "@app/base/identificadores";
+import { type Id, identificador } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { instante } from "@app/base/tempo";
-import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
+import { criarBibliotecaNoServidor } from "@app/biblioteca/servidor";
+import { criarBuscaNoServidor } from "@app/busca/servidor";
 import { criarCapturaNoServidor } from "@app/captura/servidor";
+import {
+  clickupNoServidor,
+  criarClickupNoServidor,
+  origemDeTarefasClickUp,
+} from "@app/clickup/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
-import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
+import { conexoesParaIa, criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import {
   contaNoServidor,
   contaPodeReceberAviso,
@@ -29,7 +35,8 @@ import {
 import { contaAPagarAindaAvisa, criarFinancasNoServidor } from "@app/financas/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
 import { notasNoServidor } from "@app/notas/servidor";
-import { projetosNoServidor } from "@app/projetos/servidor";
+import { painelNoServidor } from "@app/painel/servidor";
+import { criarProjetosNoServidor, reunirVinculaveis } from "@app/projetos/servidor";
 import { reunioesNoServidor } from "@app/reunioes/servidor";
 import {
   type Api,
@@ -51,11 +58,16 @@ import {
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import { criarInterruptores } from "@app/servidor/interruptores";
-import { agendar, type ModuloDeclarado, type ModuloNoServidor } from "@app/servidor/modulo";
+import {
+  agendar,
+  type ModuloDeclarado,
+  type ModuloNoServidor,
+  type TipoVinculavel,
+} from "@app/servidor/modulo";
 import { criarEscolhasDeModulos } from "@app/servidor/modulos-da-pessoa";
 import { criarSegredos, lerChaves } from "@app/servidor/segredos";
 import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
-import { tarefasNoServidor } from "@app/tarefas/servidor";
+import { criarTarefasNoServidor, tarefasNoServidor } from "@app/tarefas/servidor";
 // Com a extensão, o Node sem o Next também resolve: o roteiro da autorização monta a rota.
 import { after } from "next/server.js";
 import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
@@ -99,6 +111,7 @@ export const NOMES_DOS_ALVOS = {
   reunioes: "Reuniões",
   conexoes: "Conexões",
   cofre: "Cofre",
+  busca: "Busca",
   assistente: "Assistente",
   conta: "Conta",
   google: "A conexão com o Google",
@@ -116,18 +129,31 @@ export function definirModulos<const M extends readonly ModuloDeclarado[]>(modul
   if (modulos.some((modulo) => modulo.id === "cofre" && versaoDasAcoes([modulo]))) {
     throw new Error("O Cofre não declara ações úteis.");
   }
+  // Falha aqui, e não no primeiro pedido, se algum módulo declarar o que não pode.
+  reunirVinculaveis(modulos);
   return modulos;
 }
 
-export const MODULOS = definirModulos([
+/** O tipo "nota" que os módulos declaram, se este titular o alcança. */
+function notasAoAlcance(titular: Id): TipoVinculavel | undefined {
+  const modulos: readonly ModuloNoServidor[] = MODULOS;
+  const tipo = reunirVinculaveis(modulos).get("nota");
+  return tipo?.modulo.liberado?.(titular) === false ? undefined : tipo;
+}
+
+const AREAS = [
   contaNoServidor,
+  painelNoServidor,
   tarefasNoServidor,
-  projetosNoServidor,
+  clickupNoServidor,
+  // Os tipos vinculáveis saem do próprio registro: quem chega depois só declara os seus.
+  criarProjetosNoServidor({ modulos: (): readonly ModuloNoServidor[] => MODULOS }),
   habitosNoServidor,
   criarFinancasNoServidor({ ids }),
   agendaNoServidor,
   criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, compromissos, ids, registrar }),
-  bibliotecaNoServidor,
+  // A nota chega à Biblioteca pelo registro de vinculáveis: nenhum dos dois importa o outro.
+  criarBibliotecaNoServidor({ notas: notasAoAlcance }),
   capturaNoServidor,
   notasNoServidor,
   arquivosNoServidor,
@@ -151,6 +177,12 @@ export const MODULOS = definirModulos([
     ],
     conexoes: [],
   }),
+] as const;
+
+export const MODULOS = definirModulos([
+  ...AREAS,
+  // Reúne o que as áreas declaram. O Cofre é recusado aqui, na montagem (ADR 0098).
+  criarBuscaNoServidor({ modulos: AREAS, ids }),
   criarEscolhasDeModulos({
     // O tipo dito aqui: o registro se refere a si mesmo, e sem ele tudo viraria `any`.
     modulos: (): readonly ModuloNoServidor[] => MODULOS,
@@ -288,8 +320,41 @@ export function montar(
     registrar({ evento: "email", codigo: envio.desligado, contagem: 1 });
   }
   const bancoDoExecutor = criarBanco({ connectionString, max: MODULOS.length * 5 + 1 });
-  const modulos: ModuloNoServidor[] = comConfigurados(MODULOS, [
+  const autorizadas = async (contexto: Parameters<typeof conexoesParaIa>[0]) =>
+    (await conexoesParaIa(contexto))
+      .filter((item) => item.servico === "clickup" && item.permissoes.includes("consultar_tarefas"))
+      .map((item) => item.id);
+  const transporteClickUp = simulados.find(
+    (item) => item.servico === "clickup",
+  )?.transportarClickUp;
+  const portas = {
+    ...conexoes,
+    servicoValido: async (
+      contexto: Parameters<typeof conexoesParaIa>[0],
+      id: Parameters<typeof conexoes.informarOcorrencia>[1],
+    ) =>
+      (await conexoesParaIa(contexto)).some((item) => item.id === id && item.servico === "clickup"),
+    informarRevogacao: (
+      contexto: Parameters<typeof conexoes.informarOcorrencia>[0],
+      id: Parameters<typeof conexoes.informarOcorrencia>[1],
+      geracao: number,
+    ) =>
+      conexoes.informarOcorrencia(contexto, id, geracao, {
+        tipo: "perdeu_autorizacao",
+        motivo: "revogada",
+      }),
+  };
+  const clickup = criarClickupNoServidor(
+    autorizadas,
+    transporteClickUp ? { portas, ids, transportar: transporteClickUp } : undefined,
+  );
+  const origemClickUp = origemDeTarefasClickUp(autorizadas, (conta, consulta) =>
+    banco.lerComoPessoa(conta.titular, (transacao) => consulta({ ...conta, banco: transacao })),
+  );
+  const configurados: ModuloNoServidor[] = comConfigurados(MODULOS, [
     conexoes.modulo,
+    clickup,
+    criarTarefasNoServidor(transporteClickUp ? [origemClickUp] : []),
     // A pausa e a retomada são as dos módulos já configurados.
     criarEscolhasDeModulos({ modulos: () => modulos, nomes: NOMES_DOS_ALVOS }),
     criarAvisosNoServidor({
@@ -306,6 +371,14 @@ export function montar(
         banco: bancoDoExecutor,
         armazenamento: armazenamento.porta,
       }),
+    }),
+  ]);
+  // Por último: a busca lê o que os módulos já configurados declaram.
+  const modulos = comConfigurados(configurados, [
+    criarBuscaNoServidor({
+      modulos: configurados.filter(({ id }) => id !== "busca"),
+      ids,
+      desligado: (modulo) => interruptores.desligado("module", modulo),
     }),
   ]);
   const diagnostico = montarDiagnostico({

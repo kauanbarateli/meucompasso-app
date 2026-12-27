@@ -165,6 +165,27 @@ final class TravaDaCopiaTests: XCTestCase {
     }
 
     @MainActor
+    func testAsAreasDesativadasSeLeemSemInternetESaemComAConta() async throws {
+        let (copia, mac, _, _) = try montar()
+        let geracao = try XCTUnwrap(try copia.abrir())
+        try AreasEmCopia(banco: geracao.abrirCopia()).guardar(
+            respostaDoServico: Data(#"{"modulos":[{"modulo":"notas","desativado":true}]}"#.utf8))
+        try copia.registrarContato(Date())
+        ServidorDaRecusaDaCopia.ajustar("sem_internet")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+        let resposta = await mac.responder(.areasLer, tela: 1)
+        guard case .dados(let dados) = resposta.resultado,
+              let lido = try JSONSerialization.jsonObject(with: dados) as? [String: Any] else {
+            return XCTFail("A lista guardada deve estar disponível sem internet.")
+        }
+        XCTAssertEqual(lido["desativadas"] as? [String], ["notas"])
+        mac.contaMudou(de: "conta-a", para: nil)
+        let depois = await mac.responder(.areasLer, tela: 1)
+        conferirRecusa(depois, "sair: a lista não pode continuar disponível")
+    }
+
+    @MainActor
     func testApagarAContaNaoDeixaPastaChaveNemFila() async throws {
         let (copia, mac, pasta, cofre) = try montar()
         ServidorDaRecusaDaCopia.ajustar("sem_internet")

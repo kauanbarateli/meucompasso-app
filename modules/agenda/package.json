@@ -11,6 +11,7 @@
   "dependencies": {
     "@app/base": "workspace:*",
     "@app/cliente": "workspace:*",
+    "@app/conexoes": "workspace:*",
     "@app/painel": "workspace:*",
     "@app/servidor": "workspace:*",
     "@app/tarefas": "workspace:*",

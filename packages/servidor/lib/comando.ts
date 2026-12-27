@@ -67,6 +67,8 @@ type Decisao = Pick<Recibo, "result" | "code" | "message" | "version"> &
     tambemMudam?: () => Promise<readonly RegistroMudado[]>;
     /** A mudança partiu do que a pessoa via: não juntou nada que ela não tivesse visto. */
     partiuDoVisto?: boolean;
+    /** O registro nasce aqui: o identificador dele passa a usado. */
+    criou?: true;
   };
 
 const MENSAGENS = {
@@ -157,14 +159,29 @@ async function decidir(
   });
 
   if (comando.operacao === "criar") {
-    if (versaoObservada !== null || atual || (await jaUsado(contexto, entidade.tipo, id))) {
-      return recusado("invalido");
+    // Quem é de fora só cria: regravar o que espera escolha é do aplicativo.
+    const regravavel =
+      contexto.doAplicativo === true && (comando as ComandoComImpedimento).regravavel === true;
+    if (versaoObservada !== null || (atual && !regravavel)) return recusado("invalido");
+    if (!atual && (await jaUsado(contexto, entidade.tipo, id))) {
+      if (!regravavel) return recusado("invalido");
+      const code = "versao_antiga";
+      return { result: "conflict", code, message: MENSAGENS[code], version: null };
     }
     const lido = conferir(comando, valores);
     if (!("campos" in lido)) return recusado("invalido", lido.motivo);
     const impedido = await recusarPorImpedimento(comando, contexto, id, lido.campos);
     if (impedido) return impedido;
-    return aplicado(1, () => entidade.inserir(contexto, id, alteracao(1, lido.campos)));
+    if (atual) {
+      const versao = atual.versao + 1;
+      return aplicado(versao, () =>
+        entidade.atualizar(contexto, id, alteracao(versao, lido.campos)),
+      );
+    }
+    return {
+      ...aplicado(1, () => entidade.inserir(contexto, id, alteracao(1, lido.campos))),
+      criou: true,
+    };
   }
 
   // Antes de validar qualquer coisa: inexistente e de outra conta respondem igual.
@@ -338,7 +355,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     return guardado.receipt as Recibo;
   }
 
-  const { junto, tambemMudam, partiuDoVisto = false, ...decidido } = await seguinte(pedido);
+  const { junto, tambemMudam, criou, partiuDoVisto = false, ...decidido } = await seguinte(pedido);
   let { gravar, ...decisao } = decidido;
   const { entidade } = comando;
   let numero: number | null = null;
@@ -365,7 +382,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     numero = anteriorAoGravar + 1;
     const tambem = (await tambemMudam?.()) ?? [];
     await gravar();
-    if (pedido.comando.operacao === "criar") {
+    if (criou) {
       await banco
         .insertInto("used_identifiers")
         .values({ owner_id: titular, entity_type: entidade.tipo, entity_id: envelope.entity_id })
@@ -406,22 +423,25 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
         )
         .execute();
     }
-    const interessados = fontes.modulos.filter((modulo) =>
-      modulo.acompanha?.includes(entidade.tipo),
+    // O que muda junto sem comando próprio, como as notas de um caderno excluído, também avisa
+    // quem acompanha: sem isso, o índice da busca guardaria o texto do que já saiu.
+    const mudados = [{ tipo: entidade.tipo, id: envelope.entity_id }, ...tambem];
+    const trabalhos = fontes.modulos.flatMap((modulo) =>
+      mudados
+        .filter(({ tipo }) => modulo.acompanha?.includes(tipo))
+        .map(({ tipo, id }) => ({
+          owner_id: titular,
+          id: fontes.ids.novo(),
+          kind: modulo.id,
+          entity_type: tipo,
+          entity_id: id,
+          created_at: agora,
+        })),
     );
-    if (interessados.length) {
+    for (let inicio = 0; inicio < trabalhos.length; inicio += 500) {
       await banco
         .insertInto("jobs")
-        .values(
-          interessados.map((modulo) => ({
-            owner_id: titular,
-            id: fontes.ids.novo(),
-            kind: modulo.id,
-            entity_type: entidade.tipo,
-            entity_id: envelope.entity_id,
-            created_at: agora,
-          })),
-        )
+        .values(trabalhos.slice(inicio, inicio + 500))
         .execute();
     }
   }

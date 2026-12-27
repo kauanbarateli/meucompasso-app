@@ -90,6 +90,17 @@ export const respostaTarefasDeHoje = z.object({
       status: z.enum(["open", "in_progress", "paused", "done", "cancelled"]),
       completed_at: instanteLido.nullable(),
       atrasada: z.boolean(),
+      source: z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          original_status: z.string(),
+          move_command: z.string().optional(),
+          space: z.string().optional(),
+          list: z.string().optional(),
+          url: z.string().nullable().optional(),
+        })
+        .optional(),
     }),
   ),
   abertas: z.number().int().nonnegative(),

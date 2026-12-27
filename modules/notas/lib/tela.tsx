@@ -93,6 +93,24 @@ export function TelaNotas({
     };
   }, [porta, filtro, truncada]);
 
+  // A busca e os endereços pedem uma nota por `?nota=`. O parâmetro é usado uma vez: depois de
+  // fechar a nota, recarregar a tela não a reabre.
+  const abrirPedida = useRef(abrir);
+  abrirPedida.current = abrir;
+  useEffect(() => {
+    const ler = () => {
+      const url = new URL(location.href);
+      const id = url.searchParams.get("nota");
+      if (!id) return;
+      url.searchParams.delete("nota");
+      history.replaceState(history.state, "", url);
+      void abrirPedida.current(id);
+    };
+    ler();
+    window.addEventListener("popstate", ler);
+    return () => window.removeEventListener("popstate", ler);
+  }, []);
+
   // Fechada a nota, o foco volta ao cartão dela.
   useEffect(() => {
     if (!aberta && anterior.current) cartoes.current.get(anterior.current)?.focus();
@@ -164,6 +182,17 @@ export function TelaNotas({
       if (pedida.current === id) setFalha("Não foi possível abrir a nota.");
     }
   }
+
+  // Quem chega por uma ligação traz a nota no endereço; lida, ela sai dele.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só na chegada à tela.
+  useEffect(() => {
+    const endereco = new URL(location.href);
+    const pedidaNoEndereco = endereco.searchParams.get("nota");
+    if (!pedidaNoEndereco) return;
+    endereco.searchParams.delete("nota");
+    history.replaceState(history.state, "", endereco);
+    void abrir(pedidaNoEndereco);
+  }, []);
 
   function criar() {
     const id = ids.novo();
@@ -435,6 +464,16 @@ export function TelaNotas({
               <NotaAberta
                 key={edicao.numero}
                 edicao={edicao}
+                rascunhoOcupado={
+                  edicao.salvamento.versao() === null &&
+                  [...edicoes.notas.values()].some(
+                    (outra) =>
+                      outra !== edicao &&
+                      outra.salvamento.versao() === null &&
+                      outra.salvamento.pendente() &&
+                      outra.noRascunho.guardadas.has("nova-nota"),
+                  )
+                }
                 nome={nomeDoCaderno(edicao.salvamento.caderno())}
                 cadernos={lista}
                 alteradaEm={lidas.find(({ id }) => id === aberta)?.changed_at ?? edicao.alteradaEm}

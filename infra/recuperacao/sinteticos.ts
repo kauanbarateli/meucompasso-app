@@ -6,7 +6,7 @@ import { createHash, randomBytes, randomFillSync } from "node:crypto";
 import { exigidos } from "../../apps/web/legal/textos.ts";
 import { criarAgendaNoServidor } from "../../modules/agenda/servidor.ts";
 import { arquivosNoServidor } from "../../modules/arquivos/servidor.ts";
-import { bibliotecaNoServidor } from "../../modules/biblioteca/servidor.ts";
+import { criarBibliotecaNoServidor } from "../../modules/biblioteca/servidor.ts";
 import { contaNoServidor } from "../../modules/conta/servidor.ts";
 import { tarefasNoServidor } from "../../modules/tarefas/servidor.ts";
 import { criarGeradorDeIds } from "../../packages/base/gerador-de-ids.ts";
@@ -130,7 +130,21 @@ export async function excluirConta(servidor: Servidor, titular: string) {
       "DELETE FROM change_log WHERE owner_id = $1",
       ...(!atividade?.conserva ? ["DELETE FROM operation_receipts WHERE owner_id = $1"] : []),
       "DELETE FROM change_counters WHERE owner_id = $1",
+      // Também sem cascata: o que veio do ClickUp sai antes da conexão, que sai com a conta.
+      "DELETE FROM clickup_status_groups WHERE owner_id = $1",
+      "DELETE FROM clickup_discoveries WHERE owner_id = $1",
+      "DELETE FROM clickup_load_items WHERE owner_id = $1",
+      "DELETE FROM clickup_loads WHERE owner_id = $1",
+      "DELETE FROM clickup_catalog WHERE owner_id = $1",
+      "DELETE FROM clickup_task_access WHERE owner_id = $1",
+      "DELETE FROM clickup_task_positions WHERE owner_id = $1",
+      "DELETE FROM clickup_task_links WHERE owner_id = $1",
+      // Sem cascata: os vínculos saem antes da tarefa e do projeto.
+      "DELETE FROM project_links WHERE owner_id = $1",
+      "DELETE FROM project_tasks WHERE owner_id = $1",
+      "DELETE FROM projects WHERE owner_id = $1",
       "DELETE FROM tasks WHERE owner_id = $1",
+      "DELETE FROM work_notes WHERE owner_id = $1",
       "DELETE FROM progress_entries WHERE owner_id = $1",
       "DELETE FROM works WHERE owner_id = $1",
       "DELETE FROM accounts WHERE owner_id = $1",
@@ -257,7 +271,7 @@ export async function semearDriveELivro(
   await comandosPelaApi(
     banco,
     pessoa,
-    [arquivosNoServidor, bibliotecaNoServidor],
+    [arquivosNoServidor, criarBibliotecaNoServidor({ notas: () => undefined })],
     [
       {
         command: "criarPasta",

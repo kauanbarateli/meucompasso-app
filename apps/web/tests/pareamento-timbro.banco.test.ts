@@ -56,7 +56,10 @@ it("apresenta a conta, a autorização limitada e o que fica no aparelho", async
   expect(texto).not.toContain("Cofre");
 });
 
-async function conectar(pessoa: Awaited<ReturnType<typeof ambiente.pessoa>>) {
+async function conectar(
+  pessoa: Awaited<ReturnType<typeof ambiente.pessoa>>,
+  instalacao = "a".repeat(43),
+) {
   const identidade = criarIdentidade({
     conexoes: ambiente.banco.conexoes,
     segredo: ambiente.fontes.chave,
@@ -106,7 +109,7 @@ async function conectar(pessoa: Awaited<ReturnType<typeof ambiente.pessoa>>) {
         code: codigo,
         redirect_uri: "http://127.0.0.1:43000/retorno",
         code_verifier: "v".repeat(64),
-        installation_id: "a".repeat(43),
+        installation_id: instalacao,
         device_name: "Aparelho sintético",
         app_version: "0.1.0",
       }),
@@ -115,7 +118,12 @@ async function conectar(pessoa: Awaited<ReturnType<typeof ambiente.pessoa>>) {
   );
   expect(resposta.status).toBe(200);
   const dados = await resposta.json();
-  return { identidade, acesso: String(dados.access_token), aparelho: String(dados.device_id) };
+  return {
+    identidade,
+    acesso: String(dados.access_token),
+    renovacao: String(dados.refresh_token),
+    aparelho: String(dados.device_id),
+  };
 }
 
 it("isola a autorização por conta e revoga o aparelho mesmo no meio do envio", async () => {
@@ -356,4 +364,105 @@ it("mostra acesso vencido após trinta dias sem contato", async () => {
   expect(lista.corpo.data.devices).toEqual([
     expect.objectContaining({ id: conectado.aparelho, access_expired: true }),
   ]);
+});
+
+it("desconectar pelo acesso encerra só a própria ligação e preserva transcrições", async () => {
+  const a = await ambiente.pessoa();
+  const b = await ambiente.pessoa();
+  const primeira = await conectar(a, "a".repeat(43));
+  const outra = await conectar(a, "b".repeat(43));
+  const deB = await conectar(b, "a".repeat(43));
+  const macDaConta = await mac(ambiente).entrar(a);
+  const documento = ambiente.novoId();
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_entries (owner_id, id, name, modified_at, channel) VALUES ($1, $2, 'Reunião sintética', now(), 'timbro')",
+    [a.titular, documento],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_transcripts (owner_id, id, content, stored_size) VALUES ($1, $2, '{}'::jsonb, 2)",
+    [a.titular, documento],
+  );
+  const encerrar = () =>
+    primeira.identidade.tratarAutorizacao(
+      new Request(`${ORIGEM}/oauth/aparelho/encerrar`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${primeira.acesso}` },
+      }),
+      ambiente.relogio.agora(),
+    );
+  expect((await encerrar()).status).toBe(204);
+  expect((await encerrar()).status).toBe(204);
+  const { criarApiDoTimbro } = await import("@app/reunioes/servidor");
+  const api = criarApiDoTimbro({ ...ambiente.fontes, sessoes: primeira.identidade });
+  const enviar = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/timbro/transcripts/${ambiente.novoId()}`, {
+      method: "PUT",
+      headers: {
+        authorization: `Bearer ${primeira.acesso}`,
+        "content-type": "application/json",
+        "idempotency-key": ambiente.novoId(),
+      },
+      body: "{}",
+    }),
+  );
+  expect(enviar.status).toBe(401);
+  const renovacao = await primeira.identidade.tratarAutorizacao(
+    new Request(`${ORIGEM}/oauth/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: "timbro",
+        grant_type: "refresh_token",
+        refresh_token: primeira.renovacao,
+      }),
+    }),
+    ambiente.relogio.agora(),
+  );
+  expect(renovacao.status).toBe(400);
+  for (const acesso of [outra.acesso, deB.acesso]) {
+    const pedido = new Request(`${ORIGEM}/api/v1/timbro/account`, {
+      headers: { authorization: `Bearer ${acesso}` },
+    });
+    expect(await primeira.identidade.sessaoDe(pedido, ambiente.relogio.agora())).not.toBeNull();
+  }
+  expect(
+    await primeira.identidade.sessaoDe(
+      new Request(ORIGEM, { headers: { authorization: `Bearer ${macDaConta.acesso}` } }),
+      ambiente.relogio.agora(),
+    ),
+  ).not.toBeNull();
+  expect(
+    await primeira.identidade.sessaoDe(
+      new Request(ORIGEM, { headers: { cookie: a.cookie } }),
+      ambiente.relogio.agora(),
+    ),
+  ).not.toBeNull();
+  expect(
+    await ambiente.comoAdmin("SELECT id FROM drive_transcripts WHERE owner_id = $1 AND id = $2", [
+      a.titular,
+      documento,
+    ]),
+  ).toHaveLength(1);
+});
+
+it("acesso vencido não encerra a ligação", async () => {
+  const pessoa = await ambiente.pessoa();
+  const ligado = await conectar(pessoa);
+  await ambiente.comoAdmin(
+    'UPDATE identity."oauthAccessToken" SET "expiresAt" = $2 WHERE token = $1',
+    [createHash("sha256").update(ligado.acesso).digest("base64url"), "2000-01-01T00:00:00Z"],
+  );
+  const resposta = await ligado.identidade.tratarAutorizacao(
+    new Request(`${ORIGEM}/oauth/aparelho/encerrar`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${ligado.acesso}` },
+    }),
+    ambiente.relogio.agora(),
+  );
+  expect(resposta.status).toBe(401);
+  const dispositivos = await ambiente.comoAdmin<{ ended_at: Date | null }>(
+    "SELECT ended_at FROM identity.device WHERE owner_id = $1 AND client_id = 'timbro' AND id = $2",
+    [pessoa.titular, ligado.aparelho],
+  );
+  expect(dispositivos).toEqual([{ ended_at: null }]);
 });

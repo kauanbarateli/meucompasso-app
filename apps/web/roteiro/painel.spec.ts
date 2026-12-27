@@ -352,9 +352,17 @@ test.describe("cliques enquanto a resposta não chega", () => {
     await caixa(page).click();
     await expect(caixa(page)).toBeChecked();
     await caixa(page).click();
-    await expect(caixa(page)).not.toBeChecked();
+    await expect(caixa(page), "no segundo clique").not.toBeChecked();
     await expect(bloco(page)).toContainText("1 tarefa em aberto");
     if (casca === "next") expect(enviados).toHaveLength(1);
+    const reaberta =
+      casca === "next"
+        ? page.waitForResponse(
+            (resposta) =>
+              resposta.url().endsWith("/api/v1/comandos") &&
+              resposta.request().postDataJSON().command === "reabrirTarefa",
+          )
+        : null;
     await soltar();
 
     // O segundo só sai depois do primeiro, sobre a versão que ele devolveu.
@@ -363,10 +371,12 @@ test.describe("cliques enquanto a resposta não chega", () => {
       expect(enviados.map((envio) => envio.command)).toEqual(["concluirTarefa", "reabrirTarefa"]);
       expect(enviados[1]).toMatchObject({ observed_version: 2 });
     }
-    await expect(caixa(page)).not.toBeChecked();
+    // A tela já mostra a vontade: recarregar antes do recibo pode cortar o segundo comando.
+    if (reaberta) expect((await (await reaberta).json()).receipt.result).toBe("applied");
+    await expect(caixa(page), "com o serviço respondendo").not.toBeChecked();
     await expect(bloco(page).getByRole("alert")).toHaveCount(0);
     await page.reload();
-    await expect(caixa(page)).not.toBeChecked();
+    await expect(caixa(page), "depois de recarregar").not.toBeChecked();
   });
 
   test("intenção que voltou ao que já foi enviado não manda outro comando", async ({

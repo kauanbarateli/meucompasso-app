@@ -31,7 +31,7 @@ import {
 import { consultaDeContas } from "./lib/consulta.ts";
 import { consultaDeEventosDoGoogle } from "./lib/consulta-eventos-google.ts";
 
-export { eventosGoogleParaAgenda } from "./lib/consulta-eventos-google.ts";
+export { contasGoogleParaAgenda, eventosGoogleParaAgenda } from "./lib/consulta-eventos-google.ts";
 export { calendariosGoogleLidos, eventosGoogleDoIntervalo } from "./lib/leitura-para-avisos.ts";
 
 import {
@@ -53,6 +53,7 @@ export { provedorDoGoogle } from "./lib/calendarios-google.ts";
 export type { OcorrenciaDoConector } from "./lib/ciclo.ts";
 export type { AlvoDoConteudo } from "./lib/conteudo.ts";
 export type { FontesDasConexoes } from "./lib/fontes.ts";
+export { inicioDaJanela as inicioDaJanelaDeEventosGoogle } from "./lib/janela-google.ts";
 export type { Provedor, Registrar, Registro } from "./lib/provedor.ts";
 
 export interface Conexoes {

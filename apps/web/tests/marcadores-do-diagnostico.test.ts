@@ -148,6 +148,7 @@ it.each([
   ["/confirmar-email", "confirmar_email"],
   ["/recuperar-conta", "recuperar_conta"],
   ["/ajustes/dispositivos", "dispositivos"],
+  ["/ajustes/areas", "areas"],
   ["/ajustes/suporte", "suporte"],
   ["/situacao", "situacao"],
 ])("o marcador de %s não inclui o segredo", async (caminho, esperado) => {

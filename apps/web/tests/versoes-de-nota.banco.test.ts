@@ -4,9 +4,11 @@
  * os dois comandos está em `modules/notas/tests/salvamento.test.ts`, e a fila do Mac em
  * `apps/mac/tests/notas-fila.test.ts`.
  */
+import { fuso } from "@app/base/tempo";
 import { documentoDoTexto } from "@app/notas/dominio";
+import { criarApi } from "@app/servidor/api";
 import { criarExecutor } from "@app/servidor/trabalhos";
-import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
+import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
@@ -89,6 +91,18 @@ async function criarNota(pessoa: Pessoa) {
   return id;
 }
 
+const guardadasNoBanco = (pessoa: Pessoa) =>
+  ambiente.comoAdmin("SELECT id FROM note_versions WHERE owner_id = $1", [pessoa.titular]);
+/** As últimas mudanças do diário, na ordem em que saíram. */
+const ultimasNoDiario = async (pessoa: Pessoa, quantas: number) =>
+  (
+    await ambiente.comoAdmin(
+      `SELECT entity_type, entity_id FROM change_log
+        WHERE owner_id = $1 ORDER BY change_number DESC LIMIT $2`,
+      [pessoa.titular, quantas],
+    )
+  ).reverse();
+
 /** O navegador salva primeiro; o Mac, sobre a versão antiga, é recusado e guarda à parte. */
 async function conflito() {
   const id = await criarNota(a);
@@ -157,6 +171,66 @@ describe("duas versões", () => {
     expect(await sobras(a)).toEqual([]);
   });
 
+  it("o que se escreve depois grava na mesma versão, e a escolha vê o texto novo", async () => {
+    const { id, versao } = await conflito();
+    const mais = documentoDoTexto("Reunião na terça, às dez");
+
+    expect(await guardar(a, versao, id, mais)).toMatchObject({ result: "applied", version: 2 });
+
+    expect((await versoes(a, id)).items).toMatchObject([{ id: versao, version: 2, content: mais }]);
+    // Quem abriu a comparação antes disso não escolhe sobre o que não viu.
+    expect(await escolher(a, versao, "recusada", 2)).toMatchObject({ code: "versao_antiga" });
+    expect(await escolher(a, versao, "recusada", 2, null, 2)).toMatchObject({
+      result: "applied",
+    });
+    expect(await nota(a, id)).toMatchObject({ content: mais });
+  });
+
+  it("quem é de fora não grava de novo na versão, mesmo com todas as capacidades", async () => {
+    const { id, versao } = await conflito();
+    const deFora = criarApi({
+      ...ambiente.fontes,
+      sessoes: {
+        sessaoDe: async () => ({
+          titular: a.titular,
+          canal: "agente",
+          cliente: "sintetico",
+          doAplicativo: false,
+          capacidades: "todas",
+        }),
+      },
+    });
+
+    const resposta = await deFora.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(
+          a.envelope("guardarVersaoDaNota", {
+            entity_id: versao,
+            observed_version: null,
+            changes: novos({ note_id: id, title: "", content: documentoDoTexto("De fora") }),
+          }),
+        ),
+      }),
+    );
+
+    expect(await resposta.json()).toMatchObject({ receipt: { result: "rejected" } });
+    expect((await versoes(a, id)).items).toMatchObject([{ id: versao, content: NO_MAC }]);
+  });
+
+  it("escolhida a versão, gravar nela responde que mudou, e nada se altera", async () => {
+    for (const escolha of ["nota", "duas"]) {
+      const { id, versao } = await conflito();
+      await escolher(a, versao, escolha, 2, escolha === "duas" ? ambiente.novoId() : null);
+
+      expect(await guardar(a, versao, id, documentoDoTexto("Depois"))).toMatchObject({
+        code: "versao_antiga",
+      });
+      expect((await versoes(a, id)).items).toEqual([]);
+    }
+  });
+
   it("salvar como duas notas", async () => {
     const { id, versao } = await conflito();
     const outra = ambiente.novoId();
@@ -174,7 +248,7 @@ describe("duas versões", () => {
     await salvar(a, id, 2, terceira);
 
     expect(await escolher(a, versao, "recusada", 2)).toMatchObject({
-      result: "conflict",
+      result: "rejected",
       code: "versao_antiga",
     });
 
@@ -214,6 +288,81 @@ describe("duas versões", () => {
     await envelhecer(32);
     await criarExecutor(ambiente.fontes).limpar();
     expect(await linhas()).toBe(0);
+    expect(await ultimasNoDiario(a, 1)).toMatchObject([
+      { entity_type: "versao_de_nota", entity_id: versao },
+    ]);
+  });
+
+  it("a nota que sai de vez leva a versão, e o diário conta à cópia", async () => {
+    const { id, versao } = await conflito();
+    await comandar(a, "excluirNota", id, 2, {});
+    await ambiente.comoAdmin(
+      `UPDATE notes SET deleted_at = $2::timestamptz - interval '32 days' WHERE owner_id = $1`,
+      [a.titular, ambiente.relogio.agora()],
+    );
+
+    await criarExecutor(ambiente.fontes).limpar();
+
+    expect(await guardadasNoBanco(a)).toEqual([]);
+    expect(await ultimasNoDiario(a, 1)).toMatchObject([
+      { entity_type: "versao_de_nota", entity_id: versao },
+    ]);
+  });
+
+  it("desfazer a criação leva a versão e anota as duas saídas", async () => {
+    const id = await criarNota(a);
+    const versao = ambiente.novoId();
+    expect(await guardar(a, versao, id)).toMatchObject({ result: "applied" });
+
+    expect(await comandar(a, "desfazerCriacaoDeNota", id, 1, {})).toMatchObject({
+      result: "applied",
+    });
+
+    expect(await guardadasNoBanco(a)).toEqual([]);
+    expect(await ultimasNoDiario(a, 2)).toMatchObject([
+      { entity_type: "nota", entity_id: id },
+      { entity_type: "versao_de_nota", entity_id: versao },
+    ]);
+  });
+});
+
+describe("os dados da conta", () => {
+  const notas = () => {
+    const dados = MODULOS.find(({ id }) => id === "notas")?.dadosDaConta;
+    if (!dados || !("exportar" in dados) || !dados.exportar) {
+      throw new Error("Notas sem exportação.");
+    }
+    return { exportar: dados.exportar, excluir: dados.excluir };
+  };
+  const da = <Retorno>(pessoa: Pessoa, fazer: (contexto: never) => Promise<Retorno>) =>
+    ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+      fazer({
+        banco,
+        titular: pessoa.titular,
+        agora: ambiente.relogio.agora(),
+        fuso: fuso("America/Sao_Paulo"),
+      } as never),
+    );
+
+  it("a exportação leva o conteúdo da versão que espera escolha", async () => {
+    const { id, versao } = await conflito();
+
+    const exportado = await da(a, (contexto) => notas().exportar(contexto));
+
+    expect(exportado).toHaveProperty("versoes_de_notas", [
+      expect.objectContaining({ id: versao, note_id: id, document: NO_MAC }),
+    ]);
+  });
+
+  it("a exclusão da conta leva as versões, e só as de quem saiu", async () => {
+    await conflito();
+    const deB = await criarNota(b);
+    await guardar(b, ambiente.novoId(), deB);
+
+    await da(a, (contexto) => notas().excluir(contexto));
+
+    expect(await guardadasNoBanco(a)).toEqual([]);
+    expect(await guardadasNoBanco(b)).toHaveLength(1);
   });
 });
 

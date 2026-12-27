@@ -130,8 +130,8 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
   substituir(
     raiz,
     "apps/web/telas/painel.ts",
-    'import { createElement, Fragment } from "react";',
-    `import { ${chave} } from "@app/${id}/interface";\nimport { createElement, Fragment } from "react";`,
+    'import { type ComponentProps, createElement, Fragment } from "react";',
+    `import { ${chave} } from "@app/${id}/interface";\nimport { type ComponentProps, createElement, Fragment } from "react";`,
   );
   substituir(
     raiz,
@@ -142,8 +142,8 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
   substituir(
     raiz,
     "apps/web/telas/painel.ts",
-    '  { id: "drive", titulo: "Drive", endereco: ENDERECOS.drive, icone: "drive", Tela: DriveWeb },',
-    `  { id: "drive", titulo: "Drive", endereco: ENDERECOS.drive, icone: "drive", Tela: DriveWeb },\n  { id: "${id}", titulo: "${titulo}", endereco: "/${id}", icone: "painel", Tela: ${chave} },`,
+    '  {\n    id: "drive",\n    modulo: "arquivos",',
+    `  { id: "${id}", titulo: "${titulo}", endereco: "/${id}", icone: "painel", Tela: ${chave} },\n  {\n    id: "drive",\n    modulo: "arquivos",`,
   );
   substituir(
     raiz,
@@ -160,8 +160,8 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
   substituir(
     raiz,
     "apps/mac/pacote/painel.tsx",
-    '  { id: "drive", titulo: "Drive", endereco: "/drive", icone: "drive", Tela: DriveMac },',
-    `  { id: "drive", titulo: "Drive", endereco: "/drive", icone: "drive", Tela: DriveMac },\n  { id: "${id}", titulo: "${titulo}", endereco: "/${id}", icone: "painel", Tela: ${chave} },`,
+    '  {\n    id: "drive",\n    modulo: "arquivos",',
+    `  { id: "${id}", titulo: "${titulo}", endereco: "/${id}", icone: "painel", Tela: ${chave} },\n  {\n    id: "drive",\n    modulo: "arquivos",`,
   );
   const mapa = join(raiz, "config/fronteiras/mapa-de-modulos.json");
   const relacoes = JSON.parse(readFileSync(mapa, "utf8")) as Record<string, string[]>;

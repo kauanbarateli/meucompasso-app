@@ -20,6 +20,8 @@ export interface Contexto {
   titular: Id;
   fuso: Fuso;
   agora: Instante;
+  /** A sessão pertence ao aplicativo; ausente vale como falso. */
+  doAplicativo?: boolean;
   cadastro?: Instante | undefined;
   /** Capacidade da sessão deste pedido. Ausente vale como falso, inclusive em trabalhos. */
   temCapacidade?(capacidade: string): boolean;
@@ -35,6 +37,29 @@ export async function travarContadorDeMudancas({ banco, titular }: Contexto): Pr
     RETURNING last_change
   `.execute(banco);
   return Number(contador.rows[0]?.last_change);
+}
+
+/**
+ * O que muda fora de um comando, como o que o expurgo apaga, também entra no diário: sem isto, a
+ * cópia guardaria o que já saiu. O número de cada mudança segue o contador do titular.
+ */
+export async function anotarNoDiario(contexto: Contexto, mudancas: readonly RegistroMudado[]) {
+  if (!mudancas.length) return;
+  const { banco, titular, agora } = contexto;
+  const anterior = await travarContadorDeMudancas(contexto);
+  await sql`
+    INSERT INTO change_log
+      (owner_id, change_number, entity_type, entity_id, entity_version, operation_id, changed_at)
+    SELECT ${titular}, ${anterior}::bigint + m.posicao, m.tipo, m.id, m.versao,
+           gen_random_uuid(), ${agora}::timestamptz
+    FROM unnest(
+      ${mudancas.map(({ tipo }) => tipo)}::text[],
+      ${mudancas.map(({ id }) => id)}::uuid[],
+      ${mudancas.map(({ versao }) => versao)}::int[]
+    ) WITH ORDINALITY AS m(tipo, id, versao, posicao)
+  `.execute(banco);
+  await sql`UPDATE change_counters SET last_change = ${anterior + mudancas.length}
+    WHERE owner_id = ${titular}`.execute(banco);
 }
 
 export type Campos = Record<string, unknown>;
@@ -109,6 +134,13 @@ export interface RegistroMudado {
 }
 
 export type ComandoComImpedimento = Comando & {
+  /**
+   * Só na criação: o mesmo identificador, com o registro ainda ali, grava por cima dele, e o
+   * impedimento recusa o que já se encerrou. Para o que um aparelho escreve sozinho e cuja
+   * versão só se confere em outro comando. Identificador usado e sem registro responde que o
+   * registro mudou, e não que o pedido está errado. Vindo de aplicativo de fora, a marca não vale.
+   */
+  regravavel?: true;
   /** Na mesma transação, após validar os campos e verificar conflitos. Na exclusão, campos é vazio. */
   impedimento?(contexto: Contexto, id: Id, campos: Campos): Promise<Impedimento | null>;
   /**
@@ -139,6 +171,11 @@ export type ComandoComImpedimento = Comando & {
 };
 
 export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
+  /**
+   * A entrada vem no corpo, por POST, e nunca no endereço: é o texto que a pessoa digitou, que
+   * não pode parar em registro de acesso nem em histórico (ADR 0098).
+   */
+  entradaNoCorpo?: true;
   entrada: ZodType<Entrada>;
   /** Onde estão as linhas. */
   carregar(contexto: Contexto, entrada: Entrada): Promise<Linhas>;
@@ -369,6 +406,71 @@ export interface FinalidadeDeArquivo {
   ): Promise<{ nome: string; cancelada: boolean } | null>;
 }
 
+/** O que a busca mostra de um registro, lido na fonte na hora de mostrar. */
+export interface ItemDaBusca {
+  id: Id;
+  titulo: string;
+  /** Onde o trecho é procurado. Vazio quando só o título se procura. */
+  texto: string;
+  /** De onde é, como o caderno. Nulo quando não há. */
+  origem: string | null;
+  /** Desempata a ordem: o mudado há menos tempo vem antes. */
+  mudadoEm: Instante;
+}
+
+/** Um tipo de registro que se pode achar. A busca não conhece quem o declara (ADR 0098). */
+export type FonteDeBusca = AcessoDaOperacao & {
+  /** O tipo do registro, o mesmo dos comandos que o mudam. */
+  tipo: string;
+  /** O nome do grupo na tela. */
+  grupo: string;
+  /** A posição do grupo entre os outros. */
+  ordem: number;
+  /** A tela e o parâmetro do endereço que abrem o registro. */
+  destino: { tela: string; parametro: string };
+  /** Só o que existe agora para o titular. O que saiu não volta. */
+  ler(contexto: Contexto, ids: readonly Id[]): Promise<readonly ItemDaBusca[]>;
+  /** Identificadores que existem, depois de `depois`, em ordem: é por onde o índice se monta. */
+  listar(contexto: Contexto, depois: Id | null, limite: number): Promise<readonly Id[]>;
+  /**
+   * O que o tipo mostra e não é do módulo, como o que vem de outro serviço. Não passa pelo índice:
+   * é lido inteiro a cada busca, já com a permissão do pedido.
+   */
+  deFora?(contexto: Contexto): Promise<readonly ItemDaBusca[]>;
+};
+
+/** De onde é um registro de outro módulo, como o projeto de uma tarefa. */
+export interface OrigemDaBusca {
+  /** Ausente, vale para registro de qualquer tipo. */
+  tipo?: string;
+  ler(contexto: Contexto, ids: readonly Id[]): Promise<ReadonlyMap<Id, string>>;
+}
+
+/** O que aparece de um registro ligado. O endereço é o caminho do original nas telas. */
+export type RegistroVinculado =
+  | { titulo: string; situacao: string | null; destino: string }
+  | { indisponivel: "excluido" | "sem_acesso" };
+
+/**
+ * Um tipo de registro que pode ser ligado a outro, como a um projeto (ADR 0099). Quem liga guarda
+ * só o tipo e o identificador, e lê o resto por aqui. Toda leitura filtra por `titular`.
+ */
+export interface TipoVinculavel {
+  /** Gravado no vínculo: não muda depois. */
+  tipo: string;
+  /** No plural, para o grupo e para a escolha. */
+  titulo: string;
+  /** Nome de um ícone do design. */
+  icone: string;
+  /** Os que o titular pode ligar agora, do mais recente para o mais antigo. */
+  listar(
+    contexto: Contexto,
+    limite: number,
+  ): Promise<readonly { id: Id; titulo: string; situacao: string | null }[]>;
+  /** Dos pedidos, o que este titular ainda enxerga. O que faltar foi apagado de vez. */
+  ler(contexto: Contexto, ids: readonly Id[]): Promise<ReadonlyMap<Id, RegistroVinculado>>;
+}
+
 export interface ModuloNoServidor {
   id: string;
   /** O que a pessoa autorizou outro aplicativo a fazer, em linguagem de gente. */
@@ -379,7 +481,15 @@ export interface ModuloNoServidor {
   desativacao?: Desativacao;
   /** Se faltar, segue o acesso usual. Se recusar o titular, suas operações ficam invisíveis. */
   liberado?(titular: Id): boolean;
+  /**
+   * O que este módulo prende a registros de outro e sai antes deles, na mesma transação em que o
+   * dono os apaga pelo prazo, e com o mesmo corte. A chave é o módulo dono. O banco não tem
+   * cascata, e a saída é anotada no diário.
+   */
+  antesDeApagar?: Readonly<Record<string, Excluidos["apagarAnteriores"]>>;
   finalidadesDeArquivo?: Readonly<Record<string, FinalidadeDeArquivo>>;
+  /** Os registros deste módulo que podem ser ligados a um projeto. O Cofre nunca declara. */
+  vinculaveis?: readonly TipoVinculavel[];
   comandos: Record<string, Comando>;
   // biome-ignore lint/suspicious/noExplicitAny: cada consulta tem os próprios tipos.
   consultas: Record<string, Consulta<any, any>>;
@@ -389,6 +499,8 @@ export interface ModuloNoServidor {
   acompanha?: readonly string[];
   /** Executa os trabalhos gravados para este módulo. */
   trabalho?: Trabalho;
+  /** O que a pessoa pode achar deste módulo pela busca. O Cofre não declara. */
+  busca?: { fontes?: readonly FonteDeBusca[]; origens?: readonly OrigemDaBusca[] };
   excluidos?: Excluidos;
   /** Obrigatório: cada tabela do módulo, coluna por coluna. Sem ele, não compila. */
   inventario: readonly DeclaracaoDeTabela[];

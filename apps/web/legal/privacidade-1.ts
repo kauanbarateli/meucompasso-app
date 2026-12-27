@@ -106,10 +106,11 @@ export default {
             "Enquanto a conta existir. Você pode restaurar um compromisso da Agenda até o 30º dia após a exclusão. A limpeza diária apaga o compromisso em até 33 dias após a exclusão.",
         },
         {
-          nome: "Seus livros e seu histórico de leitura",
-          paraQue: "Retomar o livro e acompanhar a página, o tempo e o ritmo de leitura.",
+          nome: "Seus livros, filmes, séries e o histórico da Biblioteca",
+          paraQue:
+            "Retomar a obra e acompanhar a página, o episódio, o minuto e o ritmo de leitura.",
           prazo:
-            "Enquanto a conta existir. Registros que você exclui saem na limpeza diária em até 93 dias.",
+            "Enquanto a conta existir. Obras e registros que você exclui saem na limpeza diária em até 93 dias.",
         },
         {
           nome: "Seus arquivos e pastas no Drive",
@@ -205,7 +206,7 @@ export default {
     {
       titulo: "No aplicativo para Mac",
       paragrafos: [
-        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos e notas, para você ler sem internet. A chave fica no Chaveiro do Mac.",
+        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos, notas e perfis do Painel, para você ler sem internet. A chave fica no Chaveiro do Mac.",
         "Também ficam ali, cifradas, as mudanças feitas sem internet que ainda não foram enviadas, inclusive o texto das capturas e das notas.",
         "A cópia não entra no backup do Mac. Ela é apagada quando você sai da conta pelo aplicativo ou quando o serviço confirma que a conta foi excluída. Se outra conta entrar sem você sair, a cópia da anterior continua no Mac, separada.",
         "Com os alertas ligados, o app guarda ali, cifrada, a relação dos seus próximos avisos, e o macOS guarda a hora de cada um e o texto: “Você tem um aviso”, ou o título, se você escolher mostrar. Os alertas agendados saem quando você sai da conta, quando outra conta entra ou quando você os desliga.",
@@ -310,6 +311,11 @@ export default {
             "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
         },
         {
+          nome: "Os perfis do Painel, seus nomes e a disposição dos blocos.",
+          paraQue: "Lembrar como você organizou o Painel.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "As escolhas de tema, transparência e movimento.",
           paraQue: "Aplicar a aparência escolhida nos aparelhos.",
           prazo: "Enquanto a conta existir.",
@@ -350,14 +356,73 @@ export default {
             "Até a sua escolha. Depois dela, o que sobrou pode ser recuperado até o 30º dia e a limpeza diária o apaga em até 33 dias. Excluir a nota leva junto as versões dela.",
         },
         {
+          nome: "A posição escolhida para uma tarefa externa.",
+          paraQue: "Manter a ordem pessoal no Quadro.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "Os nomes das situações encontradas e o agrupamento escolhido.",
+          paraQue: "Apresentar as situações externas na coluna escolhida pela pessoa.",
+          prazo:
+            "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
+        },
+        {
+          nome: "Pedidos de descoberta de espaços em andamento.",
+          paraQue: "Retomar a atualização dos espaços autorizados.",
+          prazo:
+            "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
+        },
+        {
+          nome: "Identificadores que vinculam uma tarefa externa às anotações e reservas próprias.",
+          paraQue: "Manter a identidade da tarefa entre conexões e reconexões.",
+          prazo:
+            "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
+        },
+        {
+          nome: "O conteúdo das tarefas atribuídas e a conexão que permite lê-las.",
+          paraQue: "Mostrar as tarefas autorizadas.",
+          prazo:
+            "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
+        },
+        {
+          nome: "Os espaços e listas autorizados e as escolhas feitas para a carga.",
+          paraQue: "Trazer tarefas apenas dos espaços e listas escolhidos.",
+          prazo:
+            "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
+        },
+        {
+          nome: "As listas escolhidas e o progresso de uma carga.",
+          paraQue: "Retomar a leitura sem repetir nem perder tarefas.",
+          prazo:
+            "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
+        },
+        {
+          nome: "Tarefas recebidas em uma carga ainda não concluída.",
+          paraQue: "Confirmar somente uma carga completa.",
+          prazo:
+            "Até a desconexão da origem ou a exclusão da conta; o vínculo local permanece para preservar anotações.",
+        },
+        {
+          nome: "Quais áreas você tirou do menu e quais desativou.",
+          paraQue: "Montar o seu menu e parar o que você desativou.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "Os seus projetos: o nome, se está arquivado e o dia em que começou.",
           paraQue: "Mostrar os projetos que você criou e quanto falta em cada um.",
-          prazo: "Enquanto a conta existir. Excluído, por mais 30 dias, para desfazer.",
+          prazo:
+            "Enquanto a conta existir. Você pode desfazer a exclusão até o 30º dia. A limpeza diária apaga o projeto em até 33 dias.",
         },
         {
           nome: "Em que projeto você colocou cada tarefa.",
           paraQue: "Contar o progresso de cada projeto pelas tarefas dele.",
           prazo: "Enquanto a tarefa e a conta existirem.",
+        },
+        {
+          nome: "Que notas, compromissos, arquivos, livros, séries, filmes e reuniões você ligou a cada projeto.",
+          paraQue: "Reunir no projeto o que tem a ver com ele e levar você ao original.",
+          prazo:
+            "Enquanto o projeto e a conta existirem. Você pode desfazer a desvinculação até o 30º dia. A limpeza diária apaga o vínculo em até 33 dias.",
         },
         {
           nome: "Os seus hábitos: o nome, o ícone e o dia em que começaram.",
@@ -480,21 +545,33 @@ export default {
           prazo: "Até a tarefa ser apagada de vez ou a conta ser excluída.",
         },
         {
+          nome: "As contas exibidas na Agenda e as categorias escolhidas para eventos conectados.",
+          paraQue: "Lembrar o filtro e as categorias que você escolheu nos seus acessos.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "Título, local, descrição, categoria, horário, repetição e exceções de eventos na Agenda. Nas reservas, horário e identificador da tarefa ligada.",
           paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar um compromisso da Agenda até o 30º dia após a exclusão. A limpeza diária apaga o compromisso em até 33 dias após a exclusão.",
         },
         {
-          nome: "Os livros que você cadastrou: título, autor, edição e total de páginas.",
-          paraQue: "Organizar a Biblioteca e mostrar a sua leitura atual.",
-          prazo: "Até você excluir a conta.",
+          nome: "Os livros, filmes e séries que você cadastrou: título, autor, edição, ano, total de páginas, duração, episódios por temporada e situação.",
+          paraQue: "Organizar a Biblioteca e mostrar onde você parou.",
+          prazo:
+            "Até você excluir a conta ou a obra. Quando você exclui uma obra, ela sai do banco na limpeza diária em até 93 dias.",
         },
         {
-          nome: "A página em que você parou, os minutos lidos e o dia que ficou no histórico.",
-          paraQue: "Retomar o livro e mostrar a posição, o tempo e o ritmo de leitura.",
+          nome: "A página, o episódio ou o minuto em que você parou, os minutos lidos e o dia que ficou no histórico.",
+          paraQue: "Retomar a obra e mostrar a posição, o tempo e o ritmo de leitura.",
           prazo:
             "Até você excluir a conta ou o registro. Quando você exclui um registro, ele sai do banco na limpeza diária em até 93 dias.",
+        },
+        {
+          nome: "As notas que você ligou a livros, filmes e séries, com o capítulo, a página, a temporada ou o episódio.",
+          paraQue: "Mostrar a nota junto da obra e a obra junto da nota.",
+          prazo:
+            "Até você excluir a conta ou a obra. Desligada, a ligação sai na limpeza diária em até 93 dias; a nota não é apagada.",
         },
         {
           nome: "O seu nome e o seu e-mail.",
@@ -751,6 +828,16 @@ export default {
           nome: "Identificadores de configurações antigas do Cofre.",
           paraQue: "Impedir que uma configuração antiga volte a aceitar pedidos.",
           prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "O índice da busca: as palavras dos títulos e textos das suas tarefas, notas, projetos e obras da Biblioteca, sem acento. É uma cópia que se refaz a partir dos originais e não vai no arquivo dos seus dados.",
+          paraQue: "Encontrar o que você procura.",
+          prazo: "Enquanto o registro e a conta existirem.",
+        },
+        {
+          nome: "Os dez últimos registros que você abriu pela busca: tipo, identificador e hora.",
+          paraQue: "Mostrar os acessados recentemente.",
+          prazo: "Enquanto o registro e a conta existirem, no máximo os dez últimos.",
         },
       ],
     },

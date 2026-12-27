@@ -1,4 +1,11 @@
 /* Gastos acumulados, dos quadros 21-5788 (semana) e 21-2447 (mês). */
+/* Em tela estreita o período desce para a própria linha, sem cortar o título. */
+.bloco.gastos .bloco-cabecalho {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--mc-size-61);
+  padding-block: var(--mc-space-8);
+}
 .gastos-periodo {
   display: flex;
   margin: 0;

@@ -100,7 +100,14 @@ public final class ArmazemDaCopia {
             }
             let pasta = prefixo(destino)
             for mudanca in pagina.changes {
-                let id = pasta + mudanca.entity_id
+                // A versão anterior usava somente o UUID. Remova a linha antiga apenas se
+                // ela for do mesmo tipo, sem tocar outro registro com o mesmo identificador.
+                let legado = pasta + mudanca.entity_id
+                if let dados = try banco.procurar(id: legado),
+                   try decifrado(MudancaDaCopia.self, dados).type == mudanca.type {
+                    try banco.apagar(id: legado)
+                }
+                let id = pasta + mudanca.type + "~" + mudanca.entity_id
                 if mudanca.operation == "delete" {
                     try banco.apagar(id: id)
                 } else {

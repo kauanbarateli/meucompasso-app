@@ -17,8 +17,14 @@ Cadernos, notas e o documento de uma nota. Decisões em [ADR 0059](../../docs/ad
 - O documento só entra pela lista do que pode, e é conferido de novo ao ler.
 - Versão antiga nunca grava por cima do texto.
 - O texto recusado só sai do aparelho depois do recibo do segundo comando, que o guarda à parte.
+- Um aparelho tem no máximo uma versão pendente por nota: o que se escreve depois grava nela.
+- Versão de nota sai sem cascata do banco, e a saída entra no diário da cópia.
 - Título, texto e nome de caderno não entram em recibo, diário, erro nem diagnóstico.
 - Nenhuma nota aponta para caderno de outra conta. Só em Excluídas uma nota aponta para caderno excluído.
+
+## Limite conhecido
+
+Escolher entre as duas versões no instante em que a rede volta pode aceitar uma terceira edição que a pessoa ainda não viu. O texto que sai da nota fica recuperável por 30 dias.
 
 ## Testar
 
@@ -27,4 +33,5 @@ pnpm vitest run modules/notas                        # documento, editor e salva
 pnpm vitest run apps/web/tests/notas.banco.test.ts   # API
 pnpm vitest run apps/web/tests/versoes-de-nota.banco.test.ts   # duas versões
 pnpm vitest run apps/mac/tests/notas-copia.banco.test.ts apps/mac/tests/notas-fila.test.ts   # cópia e fila do Mac
+pnpm vitest run apps/mac/tests/versao-na-nota-aberta.test.tsx   # recusa pela fila com a nota aberta
 ```

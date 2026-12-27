@@ -197,6 +197,10 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
   }
 
   function mover(tarefa: Tarefa, destino: MovimentoDoQuadro) {
+    if (tarefa.source && colunaDoQuadro(tarefa.status) !== destino.coluna) {
+      setAnuncio("A situação desta tarefa é definida na origem.");
+      return;
+    }
     setFixados(new Set([tarefa.id]));
     const pedido = { tarefa, destino, enviar: preparar(tarefa, destino) };
     const fila = filas.current.get(tarefa.id);
@@ -287,6 +291,10 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
     const vertical = evento.key === "ArrowUp" ? -1 : evento.key === "ArrowDown" ? 1 : 0;
     if (!horizontal && !vertical) return;
     evento.preventDefault();
+    if (tarefa.source && horizontal) {
+      setAnuncio("A situação desta tarefa é definida na origem.");
+      return;
+    }
     const coluna = COLUNAS_DO_QUADRO[posicao + horizontal] ?? arraste.destino.coluna;
     indicar(arraste, coluna, indice + vertical);
   }
@@ -297,6 +305,7 @@ export function Quadro({ tarefas, filtro, criar, abrir, preparar, agora, prazo }
     if (!secao || !raiz.current?.contains(secao)) return false;
     const coluna = COLUNAS_DO_QUADRO.find((item) => item === secao.dataset.colunaQuadro);
     if (!coluna) return false;
+    if (p.arraste.tarefa.source && coluna !== p.arraste.origem) return false;
     const lista = candidatos(p.arraste.tarefa, coluna);
     const cartao = alvo?.closest<HTMLElement>("[data-cartao-quadro]");
     if (cartao?.dataset.cartaoQuadro === p.arraste.tarefa.id || alvo?.closest(".quadro-destino"))
@@ -522,14 +531,16 @@ function Cartao({
         data-movendo={movendo || undefined}
       >
         <div className="quadro-cartao-topo">
-          <Selecao
-            somenteCaixa
-            superficie="janela"
-            rotulo={`${concluida ? "Reabrir" : "Concluir"} ${tarefa.title}`}
-            checked={concluida}
-            tabIndex={coluna === "open" ? 0 : -1}
-            onChange={() => mover(concluida ? "open" : "done")}
-          />
+          {!tarefa.source && (
+            <Selecao
+              somenteCaixa
+              superficie="janela"
+              rotulo={`${concluida ? "Reabrir" : "Concluir"} ${tarefa.title}`}
+              checked={concluida}
+              tabIndex={coluna === "open" ? 0 : -1}
+              onChange={() => mover(concluida ? "open" : "done")}
+            />
+          )}
           <button
             type="button"
             className="quadro-titulo"
@@ -563,15 +574,24 @@ function Cartao({
             </span>
           </Botao>
         </div>
+        {tarefa.source && (
+          <span>
+            {tarefa.source.name} · {tarefa.source.original_status} · Ordem só aqui
+          </span>
+        )}
         {tarefa.status === "paused" && <span className="quadro-pausa">Pausada</span>}
         <div className="quadro-cartao-rodape">
           <span className="quadro-prazo">
             <Icone nome="calendario" tamanho={16} />
             {prazo}
           </span>
-          <Botao variante="texto" onClick={() => mover(destino)}>
-            {acao}
-          </Botao>
+          {tarefa.source ? (
+            <span>A situação é da origem.</span>
+          ) : (
+            <Botao variante="texto" onClick={() => mover(destino)}>
+              {acao}
+            </Botao>
+          )}
         </div>
       </li>
     </>

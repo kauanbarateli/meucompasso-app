@@ -3,7 +3,7 @@
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Campo, TelaEstado } from "@app/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BlocoDaLeitura,
   type CabecalhoDaLeitura,
@@ -153,10 +153,13 @@ export function TelaDeTranscricao({
   id,
   fuso,
   voltar,
+  noTopo,
 }: {
   id: string;
   fuso: string;
   voltar(): void;
+  /** O que quem monta acrescenta sob o título. */
+  noTopo?: ReactNode;
 }) {
   const { dados: porta } = useCliente();
   const [carregada, definir] = useState<{ cabecalho: CabecalhoDaLeitura; linhas: Linha[] } | null>(
@@ -255,6 +258,7 @@ export function TelaDeTranscricao({
         Início: <time dateTime={cabecalho.startedAt}>{inicio}</time> · Duração:{" "}
         {tempo(cabecalho.durationMs)}
       </p>
+      {noTopo}
       <div className="transcricao-grade">
         <Bloco titulo="Transcrição" icone="lista">
           <p>Só texto, sem áudio.</p>

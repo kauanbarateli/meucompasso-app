@@ -644,3 +644,49 @@ button.agenda-evento {
   margin: 0;
   padding-inline-start: var(--mc-space-20);
 }
+
+.agenda-externa {
+  inline-size: min(520px, calc(100vw - var(--mc-space-32)));
+}
+
+.agenda-detalhe-externo {
+  display: grid;
+  gap: var(--mc-space-12);
+  overflow-wrap: anywhere;
+}
+
+.agenda-detalhe-externo p,
+.agenda-detalhe-externo ul {
+  margin: 0;
+}
+
+.agenda-externo-no-painel {
+  border: 0;
+  text-align: start;
+  cursor: pointer;
+}
+
+.agenda-filtro-google,
+.agenda-filtro-conta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+
+.agenda-filtro-google p {
+  margin: 0;
+}
+
+.agenda-filtro-lista {
+  display: grid;
+  gap: var(--mc-space-8);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.agenda-evento[data-recusado],
+.agenda-externo-no-painel[data-recusado] {
+  color: var(--mc-texto-apoio);
+  background: var(--mc-superficie-botao);
+}

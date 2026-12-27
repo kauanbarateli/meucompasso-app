@@ -47,6 +47,17 @@ const VERSAO_INTERNA = "Controla concorrência e sincronização no serviço.";
 
 const PROJECOES = [
   {
+    modulo: "painel",
+    tipo: "perfis",
+    tabela: "public.panel_profiles",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle de alteração.",
+      changed_channel: "Canal da alteração.",
+    },
+  },
+  {
     modulo: "conta",
     tipo: "aparelhos",
     tabela: "identity.device",
@@ -100,6 +111,12 @@ const PROJECOES = [
     },
   },
   {
+    modulo: "busca",
+    tipo: "acessados_recentemente",
+    tabela: "public.search_recents",
+    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+  },
+  {
     modulo: "tarefas",
     tipo: "tarefas",
     tabela: "public.tasks",
@@ -139,6 +156,13 @@ const PROJECOES = [
     modulo: "biblioteca",
     tipo: "registros",
     tabela: "public.progress_entries",
+    omitidas: { owner_id: VINCULO_INTERNO },
+    complementares: ["work_title"],
+  },
+  {
+    modulo: "biblioteca",
+    tipo: "vinculos",
+    tabela: "public.work_notes",
     omitidas: { owner_id: VINCULO_INTERNO },
     complementares: ["work_title"],
   },
@@ -193,6 +217,7 @@ const TABELAS_TECNICAS = {
   "public.connection_account_deletions": "Controle técnico da etapa de desconexão na exclusão.",
   "connection_private.connection_secrets": "Credenciais de acesso a serviços externos.",
   "public.account_exports": "Andamento e retomada do próprio pedido de cópia.",
+  "public.search_entries": "Índice da busca: cópia derivada, que se refaz dos originais.",
   "public.account_export_files": "Endereços privados das partes temporárias e prontas da cópia.",
   "public.account_export_file_plan":
     "Plano transitório das versões selecionadas para montar a cópia.",
@@ -238,9 +263,11 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.money_preferences",
       "public.module_settings",
       "public.agenda_events",
+      "public.agenda_google_preferences",
       "public.task_positions",
       "public.projects",
       "public.project_tasks",
+      "public.project_links",
       "public.ai_permissions",
       "public.ai_usage",
       "public.captures",
@@ -280,6 +307,9 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
       "version",
       "display_name",
       "photo_id",
+      "panel_cover_id",
+      "panel_focus_x",
+      "panel_focus_y",
       "links",
       "changed_at",
       "changed_channel",
@@ -287,7 +317,9 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
   );
   const perfil = dados.filter((entrada) => entrada.modulo === "conta" && entrada.tipo === "perfil");
   expect(perfil).toHaveLength(1);
-  expect(Object.keys(perfil[0]?.registro ?? {}).sort()).toEqual(["name", "photo_id"]);
+  expect(Object.keys(perfil[0]?.registro ?? {}).sort()).toEqual(
+    ["name", "photo_id", "panel_cover_id", "panel_focus_x", "panel_focus_y"].sort(),
+  );
   const atalhos = dados.filter(
     (entrada) => entrada.modulo === "conta" && entrada.tipo === "atalhos",
   );
@@ -324,6 +356,21 @@ afterAll(() => ambiente?.fechar());
 it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas", async () => {
   const pessoa = await ambiente.pessoa();
   await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
+  const perfis = JSON.stringify({
+    selected: "01990000-0000-7000-8000-000000000001",
+    profiles: [
+      { id: "01990000-0000-7000-8000-000000000001", name: "Visão geral", blocks: [], defaults: [] },
+    ],
+  });
+  expect(
+    (
+      await pessoa.comando("mudarPainel", {
+        entity_id: "01990000-0000-7000-8000-000000000002",
+        observed_version: 1,
+        changes: { state: { seen: null, next: perfis } },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
   const tarefa = ambiente.novoId();
   const instanteDaCriacao = ambiente.relogio.agora();
   const criada = await pessoa.comando("criarTarefa", {
@@ -343,6 +390,10 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   });
   expect(concluida.corpo.receipt.result).toBe("applied");
   const instanteDaConclusao = ambiente.relogio.agora();
+  const aberta = await pessoa.comando("registrarAbertura", {
+    changes: { record_type: { next: "tarefa" }, record_id: { next: tarefa } },
+  });
+  expect(aberta.corpo.receipt.result).toBe("applied");
 
   const obra = ambiente.novoId();
   const livro = await pessoa.comando("criarLivro", {

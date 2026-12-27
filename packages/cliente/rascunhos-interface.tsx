@@ -47,6 +47,7 @@ export function useRascunhoProtegido({
   registro,
   atual,
   aoContinuar,
+  oferecer,
   ativo = true,
   queda = false,
 }: {
@@ -56,6 +57,8 @@ export function useRascunhoProtegido({
   registro: string | null;
   atual: RascunhoProtegido | null;
   aoContinuar: (rascunho: RascunhoProtegido) => boolean | undefined;
+  /** Falso quando a tela já tem o que foi guardado: não há o que perguntar. */
+  oferecer?: (rascunho: RascunhoProtegido) => boolean;
 }) {
   const porta = usePortaDeRascunhos();
   const versao = useSyncExternalStore(porta?.observar ?? naoObservar, porta?.versao ?? zero, zero);
@@ -70,6 +73,8 @@ export function useRascunhoProtegido({
   const persistiu = useRef(false);
   const callback = useRef(aoContinuar);
   callback.current = aoContinuar;
+  const perguntar = useRef(oferecer);
+  perguntar.current = oferecer;
   const texto = atual ? JSON.stringify(atual) : "";
   useEffect(() => {
     const caiu = () => setSemRede(true);
@@ -102,7 +107,7 @@ export function useRascunhoProtegido({
         if (!ativa) return;
         aberta.current = identidade;
         if (salvo) persistiu.current = true;
-        setOferta(salvo);
+        setOferta(salvo && (perguntar.current?.(salvo) ?? true) ? salvo : null);
         setPronto(true);
       })
       .catch(() => {

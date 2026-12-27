@@ -13,7 +13,7 @@ Como o app de Mac, e depois o Timbro e os agentes, ganham acesso a uma conta: c�
 
 ## Encerrar o próprio aparelho
 
-`POST /oauth/aparelho/encerrar`, com `Authorization: Bearer <acesso>` e sem cookie nem corpo. Encerra o aparelho dono daquele acesso e nenhum outro. `204`: encerrado. `401`: o acesso não vale, o cliente não tem aparelho, ou houve entrada mais nova no mesmo aparelho (o pedido é de antes dela), e nada mudou.
+`POST /oauth/aparelho/encerrar`, com `Authorization: Bearer <acesso>` e sem cookie. O pedido não precisa de corpo, e o que vier nele é ignorado. Aceita somente o Mac e o Timbro e encerra a ligação dona daquele acesso, sem afetar outras ligações ou transcrições. `204`: encerrada, inclusive na repetição com o mesmo acesso válido. `401`: acesso inválido ou vencido, cliente de fora, cookie presente, ou entrada mais nova no mesmo aparelho; nada muda. Com acesso vencido, o Timbro apaga sua credencial local mesmo assim; a pessoa pode encerrar a ligação pela página Dispositivos.
 
 ## Regras
 

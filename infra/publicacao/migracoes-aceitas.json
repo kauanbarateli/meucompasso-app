@@ -66,6 +66,11 @@
       "motivo": "Aceita antes da primeira publicação: nada foi publicado. Apaga só as cargas em andamento, que são refeitas; a cópia publicada dos eventos continua até a nova carga terminar."
     },
     {
+      "arquivo": "202612271140_capa_do_painel.sql",
+      "sha256": "77c47b70c9255007e47b471ffedf7c3cac3ce2883c15cdf0f572b9fd3d2bd792",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. A referência usa só a coluna criada no mesmo arquivo, vazia nas linhas antigas."
+    },
+    {
       "arquivo": "202612271170_repeticoes.sql",
       "sha256": "e59ff8c86e6fa6b2b9dcfe2f60f2c4157ca823cf0845c83c8bb8c064059822ed",
       "motivo": "Aceita antes da primeira publicação: nada foi publicado. Troca a regra da origem do lançamento por uma mais larga e cria índice sobre colunas novas, vazias nas linhas antigas."
@@ -79,6 +84,11 @@
       "arquivo": "202612271220_escolhas_de_modulo.sql",
       "sha256": "6b90193f66b8aa2fdcf68d32d913a90cb6fb533bd04124af04c28fa4967537be",
       "motivo": "Aceita antes da primeira publicação: nada foi publicado. A regra nova proíbe desligar um alvo que não existia antes deste arquivo; nenhuma linha antiga o cita."
+    },
+    {
+      "arquivo": "202612271320_series_e_filmes.sql",
+      "sha256": "9a5234bce2f1855fe08785e7d5e86f4cb1399527be6db41bd69b9765c8dd2527",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. As regras trocadas ficam mais largas, e livro segue com a mesma exigência de página ou minutos. O texto montado só cita o nome da regra lido do catálogo."
     }
   ],
   "horarioRepetido": [

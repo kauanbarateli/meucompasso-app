@@ -1,5 +1,13 @@
 import { type DiaCivil, diaCivil, somarDias } from "@app/base/tempo";
 
+export {
+  posicaoNaSerie,
+  recusaDaNovaMedida,
+  recusaDoEpisodio,
+  recusaDoMinuto,
+  situacaoDaObra,
+} from "./lib/assistir.ts";
+
 interface MedidasDeLeitura {
   pagina: number | null;
   minutos: number | null;

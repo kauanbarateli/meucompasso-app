@@ -102,6 +102,9 @@ public actor ClienteDaAPI: Servico {
             configuration: finalizacao, delegate: SemRedirecionar(), delegateQueue: nil)
     }
 
+    /// Consultas cujo parâmetro é texto digitado. A mesma lista está no cliente da web.
+    static let consultasNoCorpo: Set<String> = ["buscar"]
+
     public func consultar(_ nome: String, parametros: [String: String] = [:], tela: Int) async
         -> RespostaDoServico
     {
@@ -109,6 +112,13 @@ public actor ClienteDaAPI: Servico {
             return RespostaDoServico(Self.semResposta)
         }
         var caminho = "/api/v1/consultas/\(nome)"
+        // Texto digitado vai no corpo: o endereço fica em registro de acesso.
+        if Self.consultasNoCorpo.contains(nome) {
+            guard let corpo = try? JSONSerialization.data(withJSONObject: parametros)
+            else { return RespostaDoServico(Self.semResposta) }
+            return await autenticado(
+                pedido("POST", caminho, corpo), tela: tela, leitura: .consulta(formato)).resposta
+        }
         if !parametros.isEmpty {
             var busca = URLComponents()
             busca.queryItems = parametros.sorted { $0.key < $1.key }.map {

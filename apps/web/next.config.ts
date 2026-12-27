@@ -38,6 +38,7 @@ const configuracao = (fase: string): NextConfig => ({
     "@app/assistente",
     "@app/base",
     "@app/biblioteca",
+    "@app/busca",
     "@app/cliente",
     "@app/cofre",
     "@app/conectores",

@@ -1,7 +1,8 @@
 /**
  * O salvamento automático de uma nota, sem tela: um envio por vez, o que se digita durante o
- * envio vai no seguinte, e versão antiga nunca grava por cima. O controlador vive na memória da
- * conta, e por isso sair da nota ou da tela não leva o texto.
+ * envio vai no seguinte, e versão antiga nunca grava por cima. Recusado o texto, o que se escreve
+ * depois grava na mesma outra versão. O controlador vive na memória da conta, e por isso sair da
+ * nota ou da tela não leva o texto.
  */
 import {
   type Comando,
@@ -72,6 +73,12 @@ export function criarSalvamento({
   let salvo: Rascunho = { title: nota.title, content: nota.content };
   let atual = salvo;
   let versao = nota.version;
+  /** A versão foi contada aqui, com o envio ainda na fila: não se compara com a do serviço. */
+  let estimada = false;
+  /** A outra versão que este aparelho guardou e ainda espera escolha: uma por nota. */
+  let outraVersao: string | null = null;
+  /** O texto que está indo agora. */
+  let indo: Rascunho | null = null;
   let caderno = nota.notebook_id;
   let depoisDe: string | null = nota.fila?.ultima ?? null;
   let semResposta: { operacao: Operacao; rascunho: Rascunho } | null = null;
@@ -164,6 +171,7 @@ export function criarSalvamento({
         return recibo.message ?? MENSAGEM_MUDOU;
       }
       versao = recibo.version ?? (versao ?? 0) + 1;
+      estimada = false;
       // A próxima parte desta versão, e não da operação que veio antes da organização.
       depoisDe = null;
       problema = null;
@@ -174,6 +182,7 @@ export function criarSalvamento({
       if (erro instanceof FalhaGuardadaNaFila) {
         organizacao = null;
         versao = (versao ?? 0) + 1;
+        estimada = true;
         depoisDe = operacao.operation_id;
         naFila = true;
         aplicar();
@@ -193,7 +202,7 @@ export function criarSalvamento({
       const rascunho = atual;
       const comando: Comando = {
         command: "guardarVersaoDaNota",
-        entity_id: novaVersao(),
+        entity_id: outraVersao ?? novaVersao(),
         observed_version: null,
         changes: {
           note_id: { next: nota.id },
@@ -207,29 +216,34 @@ export function criarSalvamento({
     const guardada = () => {
       recusada = null;
       salvo = rascunho;
+      outraVersao = operacao.entity_id;
       aParte = true;
       problema = { tipo: "mudou", mensagem: MENSAGEM_MUDOU };
     };
-    /** O que foi digitado enquanto o comando ia sai em outra versão. */
-    const oResto = () => (textoPendente() ? guardarAParte() : undefined);
     try {
       const recibo = await enviar(operacao);
       if (recibo.result === "applied") {
         guardada();
-        await oResto();
-      } else {
-        // Recusado, o mesmo pedido teria a mesma resposta: a próxima tentativa é outra.
-        recusada = null;
-        problema = { tipo: "mudou", mensagem: recibo.message ?? MENSAGEM_NAO_GUARDOU };
+        return;
       }
+      // Recusado, o mesmo pedido teria a mesma resposta: a próxima tentativa é outra.
+      recusada = null;
+      // Escolhida a versão em que se gravava, o texto novo é outra, com outro identificador.
+      if (recibo.code === "versao_antiga" && outraVersao) {
+        outraVersao = null;
+        return guardarAParte();
+      }
+      problema = { tipo: "mudou", mensagem: recibo.message ?? MENSAGEM_NAO_GUARDOU };
     } catch (erro) {
       if (erro instanceof FalhaGuardadaNaFila) {
         naFila = true;
         guardada();
-        await oResto();
       } else problema = { tipo: "mudou", mensagem: MENSAGEM_NAO_GUARDOU };
     }
   }
+
+  /** O texto recusado está guardado, e há texto novo por cima dele. */
+  const restoAGuardar = () => problema?.mensagem === MENSAGEM_MUDOU && !!outraVersao;
 
   async function enviarPendencia() {
     // Sem nada a organizar, o texto sai na mesma hora: ao fechar, não há passo seguinte garantido.
@@ -237,6 +251,7 @@ export function criarSalvamento({
     if (organizacao || !textoPendente()) return;
     const pedido = semResposta ?? montar();
     if (!pedido) return;
+    indo = pedido.rascunho;
     try {
       const recibo = await enviar(pedido.operacao);
       semResposta = null;
@@ -247,6 +262,7 @@ export function criarSalvamento({
         // versão, ela seria criada de novo sem fim.
         if (recibo.change_number !== null || versao === null) {
           versao = recibo.version ?? (versao ?? 0) + 1;
+          estimada = false;
         }
         depoisDe = null;
         naFila = false;
@@ -257,8 +273,9 @@ export function criarSalvamento({
           salvo = pedido.rascunho;
           aParte = true;
         }
-        // O que foi digitado enquanto a resposta vinha vai junto.
-        if (textoPendente()) await guardarAParte();
+        // O que foi digitado enquanto a resposta vinha vai junto. Já havendo a outra versão,
+        // ele sai na pausa, como qualquer texto.
+        if (textoPendente() && !restoAGuardar()) await guardarAParte();
       } else if (recibo.code === "nao_encontrado") {
         problema = { tipo: "excluida", mensagem: MENSAGEM_EXCLUIDA };
       } else {
@@ -269,6 +286,7 @@ export function criarSalvamento({
         semResposta = null;
         salvo = pedido.rascunho;
         versao = (versao ?? 0) + 1;
+        estimada = true;
         depoisDe = pedido.operacao.operation_id;
         naFila = true;
         problema = null;
@@ -277,6 +295,8 @@ export function criarSalvamento({
         const mensagem = erro instanceof FalhaDeDados ? erro.message : "Não foi possível salvar.";
         problema = { tipo: "sem_resposta", mensagem };
       }
+    } finally {
+      indo = null;
     }
   }
 
@@ -290,6 +310,8 @@ export function criarSalvamento({
       envio = null;
       // O tempo de um texto novo venceu durante o envio: ele vai agora.
       if (!problema && !parado && pendente()) void disparar();
+      // Depois da recusa não há reenvio imediato: o resto sai na pausa.
+      if (restoAGuardar() && !parado && textoPendente()) armar();
       aoMudar();
     });
     aoMudar();
@@ -340,6 +362,7 @@ export function criarSalvamento({
     id: nota.id,
     rascunho: () => atual,
     versao: () => versao,
+    estimada: () => estimada,
     caderno: () => caderno,
     problema: () => problema,
     aParte: () => aParte,
@@ -356,6 +379,9 @@ export function criarSalvamento({
         // Texto mudado é outra tentativa; sem resposta, a operação anterior sai antes.
         if (problema && problema.tipo !== "sem_resposta") problema = null;
         if (pendente()) armar();
+        else desarmar();
+      } else if (restoAGuardar()) {
+        if (textoPendente()) armar();
         else desarmar();
       }
       aoMudar();
@@ -376,10 +402,42 @@ export function criarSalvamento({
         "Salve a nota antes de arquivar.",
       );
     },
+    /**
+     * Texto guardado de antes, escrito sobre uma versão que a nota já deixou: sai como se a tela
+     * ainda a visse, e o serviço o recusa em vez de gravar por cima.
+     */
+    retomar(texto: Rascunho, versaoVista: number): Promise<void> {
+      versao = versaoVista;
+      this.digitar(texto);
+      return this.salvarJa();
+    },
+    /**
+     * O aparelho guardou como outra versão o texto recusado que a fila levava. Vale só para quem
+     * escreveu esse texto: uma edição aberta depois mostra outro, e gravaria por cima dele.
+     */
+    guardadaPelaFila(versaoGuardada: string, texto: Rascunho) {
+      const meu = indo ?? salvo;
+      if (meu.title !== texto.title || meu.content !== texto.content) return;
+      outraVersao = versaoGuardada;
+      naFila = true;
+      // Indo agora, a resposta do envio conta o resto.
+      if (indo) return;
+      // O envio que ficou sem resposta levava um texto que agora vai para a outra versão: guardado,
+      // ele continuaria pendente, e a mesma versão seria regravada sem fim.
+      semResposta = null;
+      salvo = texto;
+      aParte = true;
+      problema = { tipo: "mudou", mensagem: MENSAGEM_MUDOU };
+      if (textoPendente()) armar();
+      else desarmar();
+      aoMudar();
+    },
     /** Ao sair da nota, da tela ou do app, e no "Tentar de novo". */
     async salvarJa() {
       await disparar();
       while (!problema && pendente()) await disparar();
+      // Depois da recusa, o que se digitou durante o envio também sai antes de a nota fechar.
+      if (restoAGuardar() && textoPendente()) await disparar();
     },
   };
 }

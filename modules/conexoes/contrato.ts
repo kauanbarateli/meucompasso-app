@@ -97,7 +97,10 @@ export const respostaCalendariosDoGoogle = z.array(
 );
 
 /** A cópia disponível é entregue enquanto a atualização acontece em segundo plano. */
-export const pedidoDeEventosDoGoogle = z.object({ conexao: z.uuid().toLowerCase() });
+export const pedidoDeEventosDoGoogle = z.object({
+  conexao: z.uuid().toLowerCase(),
+  atualizar: z.enum(["true", "false"]).optional(),
+});
 export const respostaEventosDoGoogle = z.array(
   z.object({
     id: z.uuid(),

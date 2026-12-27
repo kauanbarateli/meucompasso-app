@@ -5,6 +5,8 @@ Autoriza contas de serviços externos, mantém as permissões concedidas e revog
 | Porta | Promete |
 |---|---|
 | `dominio.ts` | Situações, passagens, uso do conteúdo e alcance concedido. |
+| `contrato.ts` | Consultas `contasConectadas` e `calendariosDoGoogle`, comandos `desconectarServico` e `escolherCalendarioDoGoogle`, limites e resultados de autorização. |
+| `interface.tsx` | Seção de Ajustes com concessões, situação, reconexão, desconexão, escolha imediata dos calendários do Google e uma propriedade genérica para detalhes de serviços montados pela aplicação. |
 | `contrato.ts` | Consultas `contasConectadas`, `calendariosDoGoogle` e `eventosDoGoogle`, comandos `desconectarServico`, `desligarAgendaDoGoogle` e `escolherCalendarioDoGoogle`, limites e resultados de autorização. |
 | `interface.tsx` | Seção de Ajustes com concessões, situação, reconexão, desconexão e escolha imediata dos calendários do Google. |
 | `servidor.ts` | `criarConexoes`, autorização, trabalhos, exportação, exclusão e conferência da geração da cópia. |

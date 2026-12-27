@@ -95,6 +95,40 @@ public struct TarefaEmCopia: Codable, Sendable {
     }
 }
 
+public struct PerfisDoPainelEmCopia: Codable, Sendable {
+    public let state: String
+
+    private struct Bloco: Decodable {
+        let id: String
+        let visible: Bool
+        let size: String
+        var valido: Bool { !id.isEmpty && id.count <= 100 && ["larga", "estreita"].contains(size) }
+    }
+    private struct Perfil: Decodable {
+        let id: String
+        let name: String
+        let blocks: [Bloco]
+        let defaults: [Bloco]
+        var valido: Bool {
+            UUID(uuidString: id) != nil && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            name.count <= 80 && [blocks, defaults].allSatisfy { lista in
+                lista.count <= 200 && lista.allSatisfy(\.valido) && Set(lista.map(\.id)).count == lista.count
+            }
+        }
+    }
+    private struct Estado: Decodable { let selected: String; let profiles: [Perfil] }
+
+    var valido: Bool {
+        guard state.utf8.count <= 400_000, let dados = state.data(using: .utf8),
+              let estado = try? JSONDecoder().decode(Estado.self, from: dados),
+              !estado.profiles.isEmpty, estado.profiles.count <= 50,
+              estado.profiles.allSatisfy(\.valido)
+        else { return false }
+        let ids = estado.profiles.map(\.id)
+        return Set(ids).count == ids.count && ids.contains(estado.selected)
+    }
+}
+
 public struct MudancaDaCopia: Codable, Sendable {
     public let type: String
     public let entity_id: String
@@ -106,6 +140,7 @@ public struct MudancaDaCopia: Codable, Sendable {
     public let habito: HabitoEmCopia?
     public let caderno: CadernoEmCopia?
     public let nota: NotaEmCopia?
+    public let perfisDoPainel: PerfisDoPainelEmCopia?
     public let versaoDeNota: VersaoEmCopia?
 
     private enum Campo: String, CodingKey { case type, entity_id, version, operation, fields }
@@ -120,6 +155,7 @@ public struct MudancaDaCopia: Codable, Sendable {
         habito = type == "habito" ? try campos.decodeIfPresent(HabitoEmCopia.self, forKey: .fields) : nil
         caderno = type == "caderno" ? try campos.decodeIfPresent(CadernoEmCopia.self, forKey: .fields) : nil
         nota = type == "nota" ? try campos.decodeIfPresent(NotaEmCopia.self, forKey: .fields) : nil
+        perfisDoPainel = type == "perfis_painel" ? try campos.decodeIfPresent(PerfisDoPainelEmCopia.self, forKey: .fields) : nil
         versaoDeNota = type == "versao_de_nota"
             ? try campos.decodeIfPresent(VersaoEmCopia.self, forKey: .fields) : nil
     }
@@ -134,6 +170,7 @@ public struct MudancaDaCopia: Codable, Sendable {
         try campos.encodeIfPresent(habito, forKey: .fields)
         try campos.encodeIfPresent(caderno, forKey: .fields)
         try campos.encodeIfPresent(nota, forKey: .fields)
+        try campos.encodeIfPresent(perfisDoPainel, forKey: .fields)
         try campos.encodeIfPresent(versaoDeNota, forKey: .fields)
     }
 
@@ -142,6 +179,7 @@ public struct MudancaDaCopia: Codable, Sendable {
         "caderno": { $0.caderno?.valido == true },
         "habito": { $0.habito?.valido == true },
         "nota": { $0.nota?.valido == true },
+        "perfis_painel": { $0.perfisDoPainel?.valido == true },
         "tarefa": { $0.fields.map(validarTarefa) ?? false },
         "versao_de_nota": { $0.versaoDeNota?.valido == true },
     ]
@@ -169,7 +207,7 @@ public struct MudancaDaCopia: Codable, Sendable {
         else { return false }
         switch operation {
         case "delete":
-            return fields == nil && habito == nil && caderno == nil && nota == nil && versaoDeNota == nil
+            return fields == nil && habito == nil && caderno == nil && nota == nil && perfisDoPainel == nil && versaoDeNota == nil
         case "upsert": return validar(self)
         default: return false
         }
@@ -190,7 +228,7 @@ public struct PaginaDaCopia: Codable, Sendable {
     fileprivate var valida: Bool {
         !cursor.isEmpty && cursor.utf8.count <= 1024 &&
         changes.count <= 500 && changes.allSatisfy(\.valida) &&
-        Set(changes.map(\.entity_id)).count == changes.count
+        Set(changes.map { "\($0.type):\($0.entity_id)" }).count == changes.count
     }
 }
 

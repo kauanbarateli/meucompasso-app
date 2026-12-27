@@ -78,7 +78,78 @@ final class ArmazemDoMotorTests: XCTestCase {
 
         let motor = try ArmazemDoMotor(geracao: publicada)
         XCTAssertEqual(try chavesDaPagina(abrir(motor, geracao: publicada)).sorted(),
-                       ["copia." + tarefa, "copia." + habito, "marcos"])
+                       ["copia.habito~" + habito, "copia.tarefa~" + tarefa, "marcos"])
+    }
+
+    func testCopiaPreservaPerfisEOutroTipoComMesmoIdentificador() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var chaves: [String: Data] = [:]
+        let copia = try CopiaPorTitular(pasta: pasta, titular: "a", chaves: ChavesDaCopia(
+            ler: { chaves[$0] }, abrir: { chaves[$0] }, guardar: { chaves[$1] = $0 },
+            apagar: { chaves[$0] = nil }, nomes: { Array(chaves.keys) }))
+        let geracao = try copia.preparar()
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let id = "01990000-0000-7000-8000-000000000002"
+        let estado = #"{"selected":"01990000-0000-7000-8000-000000000001","profiles":[{"id":"01990000-0000-7000-8000-000000000001","name":"Visão geral","blocks":[],"defaults":[]}]}"#
+        let mudancas: [[String: Any]] = [
+            ["type": "perfis_painel", "entity_id": id, "version": 2, "operation": "upsert", "fields": ["state": estado]],
+            ["type": "tarefa", "entity_id": id, "version": 1, "operation": "upsert", "fields": ["title": "Tarefa sintética", "description": "", "status": "open", "due_on": NSNull(), "due_time": NSNull(), "completed_at": NSNull()]],
+        ]
+        let resposta: [String: Any] = ["contract": "sync/v1", "request_id": pedido.request_id, "status": "ok", "server_time": "2026-03-16T14:00:00.000Z", "epoch": "epoca", "snapshot": true, "cursor": "ponto", "has_more": false, "changes": mudancas]
+        let dados = try JSONSerialization.data(withJSONObject: resposta)
+        guard case .pagina(let pagina) = LeitorDaCopia.interpretar(dados, pedido: pedido) else {
+            return XCTFail("A página de dois tipos foi recusada")
+        }
+        try ArmazemDaCopia(banco: geracao.abrirCopia()).gravar(pagina, titular: "a", depoisDe: 0)
+        try copia.publicar(geracao)
+        let publicada = try XCTUnwrap(try copia.abrir())
+        let motor = try ArmazemDoMotor(geracao: publicada)
+        let linhas = try abrir(motor, geracao: publicada)
+        XCTAssertEqual(try chavesDaPagina(linhas).sorted(), ["copia.perfis_painel~" + id, "copia.tarefa~" + id, "marcos"])
+        let registros = try XCTUnwrap(linhas["linhas"] as? [[String: Any]])
+        let perfil = try XCTUnwrap(registros.first { ($0["id"] as? String)?.hasPrefix("copia.perfis_painel~") == true }?["valor"] as? [String: Any])
+        let campos = try XCTUnwrap(perfil["fields"] as? [String: Any])
+        XCTAssertEqual(campos["state"] as? String, estado)
+    }
+
+    /// Registro que ficasse só na cópia voltaria ao motor apenas quando mudasse: a versão que
+    /// espera escolha precisa nascer nele junto com a nota.
+    func testNasceDaCopiaComAVersaoDaNota() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var chaves: [String: Data] = [:]
+        let copia = try CopiaPorTitular(
+            pasta: pasta, titular: "a",
+            chaves: ChavesDaCopia(
+                ler: { chaves[$0] }, abrir: { chaves[$0] }, guardar: { chaves[$1] = $0 },
+                apagar: { chaves[$0] = nil }, nomes: { Array(chaves.keys) }))
+        let geracao = try copia.preparar()
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let nota = "01990000-0000-7000-8000-000000000041"
+        let versao = "01990000-0000-7000-8000-000000000042"
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[
+             {"type":"nota","entity_id":"\(nota)","version":2,"operation":"upsert",
+              "fields":{"title":"Ata","content":"{}","first_line":"","notebook_id":null,
+              "archived":false,"created_at":"2026-03-16T12:00:00.000Z",
+              "changed_at":"2026-03-16T13:00:00.000Z"}},
+             {"type":"versao_de_nota","entity_id":"\(versao)","version":1,"operation":"upsert",
+              "fields":{"note_id":"\(nota)","title":"Ata","content":"{}","written_channel":"mac",
+              "created_at":"2026-03-16T13:30:00.000Z"}}]}
+            """
+        guard case .pagina(let pagina) = LeitorDaCopia.interpretar(Data(json.utf8), pedido: pedido) else {
+            return XCTFail("A página sintética foi recusada")
+        }
+        try ArmazemDaCopia(banco: geracao.abrirCopia()).gravar(pagina, titular: "a", depoisDe: 0)
+        try copia.publicar(geracao)
+        let publicada = try XCTUnwrap(try copia.abrir())
+
+        let motor = try ArmazemDoMotor(geracao: publicada)
+        XCTAssertEqual(try chavesDaPagina(abrir(motor, geracao: publicada)).sorted(),
+                       ["copia." + nota, "copia." + versao, "marcos"])
     }
 
     private func abrir(_ armazem: ArmazemDoMotor, geracao: GeracaoDaCopia) throws -> [String: Any] {

@@ -71,6 +71,29 @@ export interface Tarefa {
   completed_at?: Instante | null;
   position?: string | null;
   status: Situacao;
+  source?:
+    | {
+        id: string;
+        name: string;
+        original_status: string;
+        move_command?: string | undefined;
+        space?: string | undefined;
+        list?: string | undefined;
+        url?: string | null | undefined;
+      }
+    | undefined;
+}
+
+/** Projeção de uma origem: a identidade externa e sua situação continuam sob o domínio dela. */
+export interface TarefaDeOrigem {
+  tarefa: Tarefa;
+  origem: {
+    id: string;
+    nome: string;
+    situacaoOriginal: string;
+    comandoDeOrdem?: string;
+    detalhe?: { space: string; list: string; url: string | null };
+  };
 }
 
 export interface ListaDeTarefas {

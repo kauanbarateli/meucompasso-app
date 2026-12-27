@@ -19,13 +19,15 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { novaReserva, respostaAgendaDoPainel, respostaAgendaDoSeuDia } from "./contrato.ts";
 import { DURACAO_MAXIMA_MINUTOS } from "./dominio.ts";
 import { useAbertura } from "./lib/abertura.ts";
+import { DetalheExterno } from "./lib/detalhe-externo.tsx";
+import { filtrosIguais, mascararFiltro, useMascaraDoFiltro } from "./lib/mascara-filtro.ts";
 import { HorariosJaReservados, useReservasDaTarefa } from "./lib/reservas-da-tarefa.tsx";
 import {
   avisoDaReservaIncerta,
   prepararReserva,
   reservaPendente,
 } from "./lib/reservas-pendentes.ts";
-import { faltaRespostaDaAgenda } from "./lib/semana.ts";
+import { faltaRespostaDaAgenda, type HorarioDaSemana } from "./lib/semana.ts";
 import { solicitarAberturaDoPainel, telaDaAgenda } from "./lib/tela-agenda.tsx";
 
 export { telaDaAgenda };
@@ -147,7 +149,16 @@ function useLeituraDoBloco() {
 
 function AgendaDoPainel() {
   const { dados, erro, tentarDeNovo } = useAgendaDoPainel();
-  const { navegacao } = useCliente();
+  const { navegacao, dados: clienteDados } = useCliente();
+  const mascara = useMascaraDoFiltro(clienteDados.conta);
+  useEffect(() => {
+    if (mascara && dados?.google && filtrosIguais(mascara, dados.google.filter))
+      mascararFiltro(clienteDados.conta, null);
+  }, [clienteDados.conta, dados, mascara]);
+  const [externa, setExterna] = useState<{
+    ocorrencia: HorarioDaSemana;
+    acionador: HTMLElement;
+  } | null>(null);
   if (!dados && !erro) {
     return (
       <Bloco titulo="Agenda" icone="calendario">
@@ -175,6 +186,16 @@ function AgendaDoPainel() {
       </Bloco>
     );
   }
+  const ocorrencias = mascara
+    ? dados.occurrences.filter((item) => {
+        if ("busy" in item) return false;
+        if (item.external)
+          return !item.external.sources.some((origem) =>
+            mascara.hidden_connections.includes(origem.connection_id),
+          );
+        return mascara.own_visible;
+      })
+    : dados.occurrences;
   const semana = Array.from({ length: 7 }, (_, indice) => somarDias(dados.starts_on, indice));
   const horario = new Intl.DateTimeFormat("pt-BR", {
     timeZone: dados.time_zone,
@@ -198,6 +219,24 @@ function AgendaDoPainel() {
   );
   return (
     <Bloco titulo="Agenda" icone="calendario" className="agenda-do-painel" acao={verAgenda}>
+      {dados.google?.accounts
+        .filter(
+          (conta) => !(mascara ?? dados.google?.filter)?.hidden_connections.includes(conta.id),
+        )
+        .map((conta) =>
+          conta.status === "needs_reconnect" ? (
+            <p role="status" key={conta.id}>
+              {conta.label}: precisa reconectar.{" "}
+              <Botao variante="texto" onClick={() => navegacao.irPara("/ajustes/conexoes")}>
+                Reconectar
+              </Botao>
+            </p>
+          ) : conta.delayed_since ? (
+            <p role="status" key={conta.id}>
+              {conta.label} sem atualizar desde {horario.format(new Date(conta.delayed_since))}.
+            </p>
+          ) : null,
+        )}
       {erro && (
         <p role="status">
           {semConexao
@@ -219,11 +258,11 @@ function AgendaDoPainel() {
           );
         })}
       </ol>
-      {dados.occurrences.length === 0 ? (
+      {ocorrencias.length === 0 ? (
         <p>Nenhum compromisso próximo.</p>
       ) : (
         <ol className="agenda-proximos" aria-label="Próximos compromissos">
-          {dados.occurrences.map((ocorrencia, indice) => {
+          {ocorrencias.map((ocorrencia, indice) => {
             const ocupado = "busy" in ocorrencia;
             const inicio = new Date(ocorrencia.starts_at);
             const dia = diaCivilDe(ocorrencia.starts_at, dados.time_zone);
@@ -249,23 +288,63 @@ function AgendaDoPainel() {
                     <span>{horario.format(new Date(ocorrencia.ends_at))}</span>
                   )}
                 </time>
-                <div
-                  className="agenda-compromisso"
-                  data-categoria={ocupado ? undefined : ocorrencia.category}
-                >
-                  <strong>{ocupado ? "Ocupado" : ocorrencia.title}</strong>
-                  {!ocupado && (
+                {!ocupado && ocorrencia.external ? (
+                  <button
+                    type="button"
+                    className="agenda-compromisso agenda-externo-no-painel"
+                    data-categoria={ocorrencia.category}
+                    data-recusado={ocorrencia.external.response === "recusado" || undefined}
+                    onClick={(evento) =>
+                      setExterna({
+                        ocorrencia: ocorrencia as HorarioDaSemana,
+                        acionador: evento.currentTarget,
+                      })
+                    }
+                  >
+                    <strong>{ocorrencia.title}</strong>
                     <span>
-                      {ocorrencia.task_id
-                        ? "Reserva de tempo"
-                        : nomesDasCategorias[ocorrencia.category]}
+                      {ocorrencia.external.sources
+                        .map((origem) => origem.connection_label)
+                        .join(", ")}{" "}
+                      ·{" "}
+                      {ocorrencia.external.response === "sem_resposta"
+                        ? "Sem resposta"
+                        : ocorrencia.external.response}
                     </span>
-                  )}
-                </div>
+                  </button>
+                ) : (
+                  <div
+                    className="agenda-compromisso"
+                    data-categoria={ocupado ? undefined : ocorrencia.category}
+                  >
+                    <strong>{ocupado ? "Ocupado" : ocorrencia.title}</strong>
+                    {!ocupado && (
+                      <span>
+                        {ocorrencia.task_id
+                          ? "Reserva de tempo"
+                          : nomesDasCategorias[ocorrencia.category]}
+                      </span>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}
         </ol>
+      )}
+      {externa && (
+        <DetalheExterno
+          key={`${externa.ocorrencia.event_id}:${externa.ocorrencia.original_date}`}
+          ocorrencia={externa.ocorrencia}
+          acionador={externa.acionador}
+          fuso={dados.time_zone}
+          versao={dados.google?.version}
+          aoAtualizar={tentarDeNovo}
+          aoFechar={() => {
+            setExterna(null);
+            tentarDeNovo();
+          }}
+        />
       )}
     </Bloco>
   );

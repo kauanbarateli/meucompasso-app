@@ -1,8 +1,9 @@
 /** A nota aberta: caderno, título, situação do salvamento e o editor. */
-import { useHistoricoDaJanela } from "@app/cliente/interface";
+import { useCliente, useHistoricoDaJanela } from "@app/cliente/interface";
+import { AvisoDeRascunho } from "@app/cliente/rascunhos-interface";
 import { Botao, CampoEscolha, Icone } from "@app/ui";
 import { type ComponentType, useEffect, useId, useRef, useState } from "react";
-import { LIMITES } from "../contrato.ts";
+import { LIMITES, respostaVersoes } from "../contrato.ts";
 import {
   type Documento,
   emUmaLinha,
@@ -12,7 +13,8 @@ import {
 } from "../dominio.ts";
 import type { Edicao } from "./edicoes.ts";
 import { Editor } from "./editor.tsx";
-import type { Situacao } from "./salvamento.ts";
+import { useRascunhoDaNota } from "./rascunho-da-nota.ts";
+import type { Rascunho, Situacao } from "./salvamento.ts";
 import { quando } from "./textos.ts";
 
 /** O que quem monta acrescenta no topo da nota, como a captura de onde ela veio. */
@@ -58,6 +60,7 @@ export function NotaAberta({
   aoVerAtual,
   aoGuardarAParte,
   aoComparar,
+  rascunhoOcupado = false,
 }: {
   edicao: Edicao;
   /** O nome do caderno em que ela está. */
@@ -76,6 +79,8 @@ export function NotaAberta({
   aoGuardarAParte: () => void;
   /** Só quando há duas versões esperando escolha. */
   aoComparar?: (() => void) | undefined;
+  /** Outra nota nova, ainda por salvar, já ocupa o rascunho de nota nova. */
+  rascunhoOcupado?: boolean;
 }) {
   const base = useId();
   const { salvamento } = edicao;
@@ -90,9 +95,43 @@ export function NotaAberta({
   const [copiado, setCopiado] = useState("");
   const tituloRef = useRef<HTMLInputElement>(null);
   // O editor lê o documento ao montar; o que se digita depois é dele.
-  const [inicial] = useState(() => {
+  const [partida, setPartida] = useState(() => {
     const lido = lerDocumento(rascunho.content);
-    return "documento" in lido ? lido.documento : (JSON.parse(rascunho.content) as Documento);
+    const documento =
+      "documento" in lido ? lido.documento : (JSON.parse(rascunho.content) as Documento);
+    return { numero: 0, documento };
+  });
+  const { dados } = useCliente();
+  /** O editor é remontado com o texto retomado. */
+  function mostrar(texto: Rascunho) {
+    const lido = lerDocumento(texto.content);
+    if ("documento" in lido) {
+      setPartida(({ numero }) => ({ numero: numero + 1, documento: lido.documento }));
+    }
+  }
+  const protegido = useRascunhoDaNota({
+    salvamento,
+    noRascunho: edicao.noRascunho,
+    ativo: !rascunhoOcupado,
+    async aoRetomar(texto, versaoVista) {
+      if (versaoVista === null || versaoVista === salvamento.versao()) {
+        salvamento.digitar(texto);
+        mostrar(texto);
+        return;
+      }
+      // Já guardado à parte, com o recibo perdido: não se guarda de novo.
+      const guardadas = await dados
+        .consultar("versoesDaNota", { id: salvamento.id })
+        .then((valor) => respostaVersoes.parse(valor).items)
+        .catch(() => null);
+      if (guardadas?.some((v) => v.title === texto.title && v.content === texto.content)) {
+        void protegido.estado.porta?.remover("detalhe-nota", salvamento.id);
+        comparar.current();
+        return;
+      }
+      mostrar(texto);
+      await salvamento.retomar(texto, versaoVista);
+    },
   });
 
   // Sair da nota, da tela ou do app grava o que falta.
@@ -217,13 +256,25 @@ export function NotaAberta({
           </Botao>
         </div>
       )}
+      {protegido.estado.porta && protegido.grande && (
+        <p className="nota-problema" role="status">
+          Esta nota é grande demais para o rascunho protegido. O texto depende desta aba aberta até
+          ser salvo.
+        </p>
+      )}
+      {protegido.estado.porta &&
+        !protegido.grande &&
+        (protegido.estado.oferta || salvamento.pendente()) && (
+          <AvisoDeRascunho estado={protegido.estado} />
+        )}
       {!problema && pertoDoLimite(rascunho.content) && (
         <p className="nota-problema" role="status">
           Esta nota está perto do limite de tamanho. Continue em outra para não perder o salvamento.
         </p>
       )}
       <Editor
-        documento={inicial}
+        key={partida.numero}
+        documento={partida.documento}
         rotulo="Texto da nota"
         aoMudar={(content) => salvamento.digitar({ ...salvamento.rascunho(), content })}
       />

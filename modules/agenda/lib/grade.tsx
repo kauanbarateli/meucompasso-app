@@ -33,8 +33,8 @@ type Abrir = {
   mover: (ocorrencia: HorarioDaSemana, posicao: PosicaoNaSemana, acionador: HTMLElement) => void;
 };
 
-function chave({ event_id, original_date }: HorarioDaSemana) {
-  return `${event_id}-${original_date}`;
+function chave({ event_id, original_date, external }: HorarioDaSemana) {
+  return `${event_id}-${external?.original ?? original_date}`;
 }
 
 function horaDoTrecho(instante: Instante, dia: DiaCivil, fuso: Fuso) {
@@ -85,6 +85,7 @@ function Compromisso({
 
   function moverPeloTeclado(evento: KeyboardEvent<HTMLButtonElement>) {
     const tecla = evento.key;
+    if (ocorrencia.external && (tecla === " " || tecla.startsWith("Arrow"))) return;
     if (tecla === " " && !evento.repeat) {
       evento.preventDefault();
       if (movimento) {
@@ -160,6 +161,7 @@ function Compromisso({
       type="button"
       className="agenda-evento"
       data-categoria={ocorrencia.category}
+      data-recusado={ocorrencia.external?.response === "recusado" || undefined}
       data-curto={compacto || undefined}
       data-simultaneo={simultaneo || undefined}
       style={{
@@ -169,9 +171,11 @@ function Compromisso({
         "--agenda-faixas": estilo?.faixas,
       }}
       data-movendo={Boolean(movimento) || undefined}
-      aria-label={`${ocorrencia.title}, ${horario}, ${categoria}${descricao}`}
+      aria-label={`${ocorrencia.title}, ${horario}, ${categoria}${descricao}${ocorrencia.external ? `, ${ocorrencia.external.response === "sem_resposta" ? "Sem resposta" : ocorrencia.external.response}, ${ocorrencia.external.sources.map((origem) => origem.connection_label).join(", ")}` : ""}`}
       title={`${ocorrencia.title} · ${horario} · ${categoria}${descricao}`}
-      aria-keyshortcuts="Space ArrowLeft ArrowRight ArrowUp ArrowDown Escape"
+      aria-keyshortcuts={
+        ocorrencia.external ? undefined : "Space ArrowLeft ArrowRight ArrowUp ArrowDown Escape"
+      }
       onClick={(evento) => abrir(ocorrencia, evento.currentTarget)}
       onKeyDown={moverPeloTeclado}
       onBlur={() => setMovimento(null)}
@@ -181,11 +185,14 @@ function Compromisso({
           <Icone nome={ocorrencia.task_id ? "calendario-marcado" : icones[ocorrencia.category]} />
         )}
         {ocorrencia.title}
+        {ocorrencia.external?.response === "recusado" && " · Recusado"}
       </strong>
       <span className="agenda-hora-evento">{horarioVisivel}</span>
       {!compacto && (
         <span>
           {categoria}
+          {ocorrencia.external &&
+            ` · ${ocorrencia.external.response === "sem_resposta" ? "Sem resposta" : ocorrencia.external.response} · ${ocorrencia.external.sources.map((origem) => origem.connection_label).join(", ")}`}
           {ocorrencia.has_description && <Icone nome="lista-simples" />}
         </span>
       )}

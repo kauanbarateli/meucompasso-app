@@ -9,7 +9,7 @@ import {
 } from "@app/agenda/interface";
 import { AjustesDeIa } from "@app/assistente/interface";
 import { AjustesDeAvisos, AvisoNoEvento, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
-import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/interface";
 import {
   AtalhoDePendentes,
   BotaoCapturar,
@@ -30,12 +30,13 @@ import {
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
-import { TelaNotas } from "@app/notas/interface";
+import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
   type BlocoDoPainel,
   CabecalhoDoPainel,
   Painel,
+  ProvedorDePerfis,
   SeAtiva,
   type SecaoDeAjustes,
   SeuDia,
@@ -45,6 +46,7 @@ import {
   blocoDeProjetos,
   campoDoProjeto,
   colunaDoProjeto,
+  ProjetosDoRegistro,
   TelaProjetos,
 } from "@app/projetos/interface";
 import {
@@ -65,10 +67,10 @@ import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
   blocoDeHabitos,
-  blocoDeContasAPagar,
-  blocoDeOrcamento,
+  { ...blocoDeContasAPagar, modelos: ["trabalho"] },
+  { ...blocoDeOrcamento, modelos: ["trabalho"] },
   blocoDoDrive,
-  blocoDeLeituraAtual,
+  { ...blocoDeLeituraAtual, modelos: ["faculdade"] },
   blocoDaAgenda,
   blocoDeProjetos,
 ];
@@ -78,6 +80,37 @@ const campoDoProjetoSeAtivo = {
   Acao: (props: ComponentProps<typeof campoDoProjeto.Acao>) =>
     createElement(SeAtiva, { modulo: "projetos" }, createElement(campoDoProjeto.Acao, props)),
 };
+/** "Projetos" junto de um registro que não é tarefa; sai com a área desativada. */
+const projetosDo = (tipo: string, id: string) =>
+  createElement(SeAtiva, { modulo: "projetos" }, createElement(ProjetosDoRegistro, { tipo, id }));
+const projetosDaNota = {
+  id: "projetos",
+  Acao: ({ nota }: { nota: { id: string } }) => projetosDo("nota", nota.id),
+};
+const NoEventoDaAgenda = ({ evento }: { evento: { id: string } }) =>
+  createElement(
+    Fragment,
+    null,
+    createElement(AvisoNoEvento, { evento }),
+    projetosDo("compromisso", evento.id),
+  );
+const ProjetosNoLivro = ({ livro }: { livro: { id: string } }) => projetosDo("livro", livro.id);
+const ProjetosNoVideo = ({ obra }: { obra: { id: string; tipo: "series" | "film" } }) =>
+  projetosDo(obra.tipo === "series" ? "serie" : "filme", obra.id);
+/** O trecho é desenhado por Notas, e de qual obra a nota é, pela Biblioteca: nenhum importa o outro. */
+const TrechoNaBiblioteca = ({ nota }: { nota: { id: string } }) =>
+  createElement(SeAtiva, { modulo: "notas" }, createElement(TrechoDaNota, { nota }));
+const obrasDaNota = {
+  id: "biblioteca",
+  Acao: ({ nota }: { nota: { id: string } }) =>
+    createElement(SeAtiva, { modulo: "biblioteca" }, createElement(ObrasDaNota, { nota })),
+};
+const TelaDaBiblioteca = () =>
+  createElement(Biblioteca, {
+    noLivro: ProjetosNoLivro,
+    noVideo: ProjetosNoVideo,
+    trechoDaNota: TrechoNaBiblioteca,
+  });
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
   campoDoProjetoSeAtivo,
   acaoDeReservarTempo,
@@ -101,15 +134,15 @@ const SeuDiaDaCasca = () => {
     fuso: pessoa?.fuso ?? tarefas.fuso ?? agenda.fuso,
   });
 };
-const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: AvisoNoEvento });
+const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: NoEventoDaAgenda });
 
 const TelaPainel = () => {
   const { pessoa, erro } = usePessoaDoPerfil();
   const capa = useImagemDaCapa();
   const { relogio } = useCliente();
   return createElement(
-    "div",
-    null,
+    ProvedorDePerfis,
+    { registros: BLOCOS },
     createElement(CabecalhoDoPainel, {
       pessoa,
       capa,
@@ -118,17 +151,14 @@ const TelaPainel = () => {
       acoes: createElement(
         Fragment,
         null,
-        createElement(
-          SeAtiva,
-          { modulo: "captura" },
-          createElement(AtalhoDePendentes),
-          createElement(BotaoCapturar),
-        ),
+        createElement(SeAtiva, { modulo: "captura" }, createElement(AtalhoDePendentes)),
         createElement(
           SeAtiva,
           { modulo: "avisos" },
           createElement(SinoDeAvisos, { enderecoDoItem }),
         ),
+        // Quadro 3-190: Capturar fica no canto, logo depois do sino.
+        createElement(SeAtiva, { modulo: "captura" }, createElement(BotaoCapturar)),
       ),
     }),
     createElement(AvisoDeEmailPendente),
@@ -146,7 +176,10 @@ const TelaDasCapturas = () => {
 };
 const TelaDasNotas = () => {
   const { dados } = useMinhaConta();
-  return createElement(TelaNotas, { fuso: dados?.fuso ?? undefined, extras: [origemDaNota] });
+  return createElement(TelaNotas, {
+    fuso: dados?.fuso ?? undefined,
+    extras: [origemDaNota, obrasDaNota, projetosDaNota],
+  });
 };
 /** Aberta pelo Painel: entra no menu só enquanto se está nela. */
 export const CAPTURAS: TelaRegistrada = {
@@ -294,7 +327,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     titulo: "Biblioteca",
     endereco: ENDERECOS.biblioteca,
     icone: "biblioteca",
-    Tela: Biblioteca,
+    Tela: TelaDaBiblioteca,
   },
   {
     id: "drive",

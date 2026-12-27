@@ -635,18 +635,18 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       }
       // Ela derrubaria a renovação de todos os aparelhos da pessoa. Quem encerra é `aparelhos`.
       if (url.pathname === "/oauth/oauth2/revoke") return new Response(null, { status: 404 });
-      // Quem sai pelo aplicativo encerra o próprio aparelho, com o acesso dele (ADR 0074).
+      // Só a credencial do Mac ou do cliente de transcrição encerra a própria ligação (ADR 0074).
       if (url.pathname === "/oauth/aparelho/encerrar") {
         if (pedido.method !== "POST") return new Response(null, { status: 404 });
+        // O corpo não é lido nem conferido: o Next entrega um fluxo vazio mesmo sem nada na rede.
         const token = tokenDoPedido(pedido);
+        const clientes = [
+          ...Object.keys(APLICATIVOS),
+          ...Object.keys(fontes.clientesNativosDelegados ?? {}),
+        ];
         const encerrou =
           token !== undefined &&
-          (await encerrarAparelhoDoAcesso(
-            fontes.conexoes,
-            resumoDe(token),
-            agora,
-            Object.keys(APLICATIVOS),
-          ));
+          (await encerrarAparelhoDoAcesso(fontes.conexoes, resumoDe(token), agora, clientes));
         return new Response(null, {
           status: encerrou ? 204 : 401,
           headers: { "cache-control": "no-store" },

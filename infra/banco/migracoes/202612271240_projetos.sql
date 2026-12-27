@@ -13,7 +13,8 @@ CREATE TABLE projects (
 );
 
 -- A chave é a garantia de um projeto por tarefa. A linha fica quando a tarefa é desligada, para a
--- versão não voltar atrás. A limpeza definitiva de uma tarefa leva o vínculo dela junto.
+-- versão não voltar atrás. Sem cascata: antes de uma tarefa sair de vez, a limpeza de Projetos
+-- apaga a linha dela e anota a saída no diário.
 CREATE TABLE project_tasks (
   owner_id uuid NOT NULL,
   task_id uuid NOT NULL,
@@ -22,7 +23,7 @@ CREATE TABLE project_tasks (
   changed_at timestamptz NOT NULL,
   changed_channel text NOT NULL,
   PRIMARY KEY (owner_id, task_id),
-  FOREIGN KEY (owner_id, task_id) REFERENCES tasks (owner_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (owner_id, task_id) REFERENCES tasks (owner_id, id),
   FOREIGN KEY (owner_id, project_id) REFERENCES projects (owner_id, id)
 );
 CREATE INDEX project_tasks_por_projeto ON project_tasks (owner_id, project_id);

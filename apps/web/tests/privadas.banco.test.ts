@@ -61,7 +61,8 @@ const PUBLICAS: Record<string, string> = {
   "/oauth/entrada": "é a entrada de quem chega por outro aplicativo",
   "/oauth/oauth2/authorize": "só encaminha para a entrada ou para a tela de autorização",
   "/oauth/oauth2/token": "troca de código, sem cookie",
-  "/oauth/aparelho/encerrar": "vale o acesso do aplicativo, sem cookie, e encerra só o dele",
+  "/oauth/aparelho/encerrar":
+    "exige o acesso do Mac ou Timbro, sem cookie, e encerra só a ligação dele",
   "/oauth/.well-known/oauth-authorization-server": "metadados públicos",
 };
 
@@ -250,10 +251,15 @@ describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
     },
   );
 
-  const consultas = MODULOS.flatMap((modulo) => Object.keys(modulo.consultas));
-  it.each(consultas)("a consulta %s recusa", async (nome) => {
+  const consultas = MODULOS.flatMap((modulo) =>
+    Object.entries(modulo.consultas).map(
+      ([nome, consulta]) => [nome, consulta.entradaNoCorpo ? "POST" : "GET"] as const,
+    ),
+  );
+  it.each(consultas)("a consulta %s recusa", async (nome, method) => {
     const resposta = await ambiente.api.tratar(
       new Request(`${ORIGEM}/api/v1/consultas/${nome}`, {
+        method,
         headers: valor ? { cookie: valor } : {},
       }),
     );

@@ -24,7 +24,7 @@ import type { TarefaNaTela } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { tarefasSemProjeto } from "./textos.ts";
 
-function Moldura({
+export function Moldura({
   titulo,
   acionador,
   noAr,

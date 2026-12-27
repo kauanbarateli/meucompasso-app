@@ -20,6 +20,10 @@ Abaixo do mínimo, o macOS recusa abrir o app e diz a versão pedida; a imagem d
 
 O Safari 16.4 do macOS 13.3 não tem tudo o que a interface usa: `pacote/compatibilidade.ts` completa o que falta, antes de o resto carregar. Só o que o app usa hoje foi procurado, por leitura do código.
 
+## Sincronização passiva
+
+Com o app aberto e sem mudanças, a próxima sincronização fica em uma janela comum por hora, com deslocamento aleatório estável de até três minutos guardado nas preferências da instalação, não na conta. O atraso nunca passa de uma hora; abertura, ação, foco e reconexão continuam pedindo uma rodada imediatamente. O relógio usa a correção da última resposta do serviço. A contagem simulada e seus limites estão no [ADR 0084](../../docs/adr/0084-consumo-e-cotas.md).
+
 ## Envio e conflitos
 
 Com alguma coisa a dizer, o menu mostra acima da conta um indicador: sem internet, esperando, enviando ou precisa de você. Em dia, não mostra nada. A janela que ele abre traz a última atualização, quantas mudanças esperam, a próxima tentativa e "Tentar agora".

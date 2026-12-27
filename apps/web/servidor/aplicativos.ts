@@ -12,7 +12,7 @@ export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
   {
     nome: "conta.escrever",
     texto:
-      "Alterar a aparência, a imagem do Painel, as áreas que você usa e os dispositivos conectados à sua conta",
+      "Alterar a aparência, a imagem e os perfis do Painel, as áreas que você usa e os dispositivos conectados à sua conta",
   },
   { nome: "tarefas.ler", texto: "Ver as suas tarefas" },
   { nome: "tarefas.escrever", texto: "Criar e alterar as suas tarefas" },
@@ -25,8 +25,11 @@ export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
   { nome: "financas.escrever", texto: "Lançar, pagar e alterar as suas finanças" },
   { nome: "avisos.ler", texto: "Ver os seus avisos" },
   { nome: "avisos.escrever", texto: "Marcar, adiar e desligar os seus avisos" },
-  { nome: "biblioteca.ler", texto: "Ver os seus livros e registros de leitura" },
-  { nome: "biblioteca.escrever", texto: "Cadastrar livros e alterar seus registros de leitura" },
+  { nome: "biblioteca.ler", texto: "Ver os seus livros, filmes, séries e o progresso deles" },
+  {
+    nome: "biblioteca.escrever",
+    texto: "Cadastrar e alterar livros, filmes, séries e o progresso",
+  },
   { nome: "arquivos:ler", texto: "Ver e baixar os seus arquivos do Drive" },
   { nome: "arquivos:escrever", texto: "Enviar e organizar os seus arquivos do Drive" },
 ];

@@ -141,8 +141,9 @@ for (const largura of [320, 390, 1280]) {
     await pasta.getByRole("button", { name: "Criar pasta" }).click();
     await expect(pasta).toBeHidden();
     for (const nome of ["Renomear", "Mover", "Excluir"]) {
-      await page.getByLabel("Ações de Pasta para a medida").click();
-      await botao(nome).click();
+      await page.getByLabel("Ações de Pasta para a medida").click({ timeout: 5_000 });
+      // Prazo curto: se algo cobrir a opção, o relatório diz qual clique parou e o que a cobre.
+      await botao(nome).click({ timeout: 5_000 });
       const aberta = await registrar(nome, `Drive: ${nome}`);
       if (nome === "Excluir") {
         await aberta.getByRole("button", { name: "Excluir", exact: true }).click();

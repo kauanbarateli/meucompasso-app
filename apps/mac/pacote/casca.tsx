@@ -2,6 +2,7 @@
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
 import type { Instante } from "@app/base/tempo";
+import { Busca } from "@app/busca/interface";
 import { ProvedorDeCaptura } from "@app/captura/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
@@ -47,14 +48,16 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { AvisoDeAtualizacao } from "./atualizacao.tsx";
 import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
+import { criarProcuraNaCopia, type ProcuraNaCopia } from "./busca-local.ts";
 import { CapaDoMac } from "./capa.tsx";
 import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
-import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
+import { canalComCopia, lerAreasDaCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
 import type { EnvioNaTela } from "./envio.ts";
@@ -69,6 +72,7 @@ import {
   SECOES,
   TELAS,
 } from "./painel.tsx";
+import { ligarPainelAoMotor } from "./painel-do-motor.ts";
 import { relogioDoServico } from "./relogio.ts";
 import { TelaDeSaida } from "./saida.tsx";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
@@ -303,6 +307,13 @@ function RodapeDoMac(props: ComponentProps<typeof RodapeDaConta>) {
   );
 }
 
+const ICONES_NA_BUSCA = {
+  tarefa: "tarefas",
+  nota: "nota",
+  projeto: "pastas",
+  obra: "biblioteca",
+} as const;
+
 /** A mesma estrutura do navegador, com as telas registradas aqui. */
 function Telas({
   telas = TELAS,
@@ -310,8 +321,10 @@ function Telas({
   somenteLeitura,
   escrita,
   escritaDosHabitos,
+  procuraNaCopia,
 }: TelasDaCasca & {
   somenteLeitura: boolean;
+  procuraNaCopia?: ProcuraNaCopia | undefined;
   escrita?: EscritaDeTarefasNoPainel | undefined;
   escritaDosHabitos?: EscritaDeHabitosNoMac | undefined;
 }) {
@@ -320,7 +333,14 @@ function Telas({
   const { dados } = useMinhaConta();
   const cofre = useCofreLiberado();
   useDiaDeHoje(dados?.fuso ?? null);
-  const semCaptura = useAreas().desativadas.has("captura");
+  const { desativadas } = useAreas();
+  const semCaptura = desativadas.has("captura");
+  const procurarNoAparelho = useMemo(
+    () =>
+      procuraNaCopia &&
+      ((termo: string, grupo: string | null) => procuraNaCopia(termo, grupo, desativadas)),
+    [procuraNaCopia, desativadas],
+  );
   if (location.pathname === "/cofre" && !cofre) {
     return (
       <main className="painel">
@@ -357,6 +377,7 @@ function Telas({
         )
       }
       navegacao={navegacao}
+      busca={<Busca icones={ICONES_NA_BUSCA} {...(procurarNoAparelho && { procurarNoAparelho })} />}
     />
   );
   return (
@@ -650,6 +671,8 @@ function Aplicacao({
   const [cliente, setCliente] = useState<(Cliente & { dados: PortaDeDadosDoMac }) | null>(null);
   const [tarefasLocais, setTarefasLocais] = useState<ReturnType<typeof ligarTarefasAoMotor>>();
   const [habitosLocais, setHabitosLocais] = useState<ReturnType<typeof ligarHabitosAoMotor>>();
+  const [dadosDoPainel, setDadosDoPainel] = useState<ReturnType<typeof ligarPainelAoMotor>>();
+  const [procuraNaCopia, setProcuraNaCopia] = useState<ProcuraNaCopia>();
   const semRede = useRef(false);
   // Diz, sem guardar o conteúdo, se há texto por salvar em alguma janela ou tela.
   const [janelas] = useState(criarRegistroDeJanelas);
@@ -872,6 +895,14 @@ function Aplicacao({
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );
+    const painel = ligarPainelAoMotor(
+      habitos.dados,
+      ligacao.motor,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+      ligacao.observar,
+    );
+    setDadosDoPainel(painel);
     setTarefasLocais({
       ...ligacao,
       dados,
@@ -879,15 +910,25 @@ function Aplicacao({
       retomar: () => {
         void comCaptura.retomar().catch(() => {});
         void dados.retomar().catch(() => {});
+        void painel.retomar().catch(() => {});
         return ligacao.retomar();
       },
     });
     setHabitosLocais(habitos);
+    setProcuraNaCopia(() =>
+      criarProcuraNaCopia(
+        ligacao.motor,
+        () => !coberta.current && !versaoRecusada.current,
+        () => lerAreasDaCopia(canal),
+      ),
+    );
     return () => {
+      setDadosDoPainel(undefined);
+      painel.encerrarPainel();
       habitos.encerrar();
       ligacao.encerrar();
     };
-  }, [cliente, comFilaDeTarefas, titular]);
+  }, [canal, cliente, comFilaDeTarefas, titular]);
   // A cópia só limita a tela quando o serviço ficou fora de alcance.
   const somenteLeitura = falha?.codigo === "sem_internet";
   const estadoDaCopia = useSituacaoDaCopia(
@@ -962,7 +1003,7 @@ function Aplicacao({
         {cliente && (
           <ProvedorDoCliente
             {...cliente}
-            dados={habitosLocais?.dados ?? tarefasLocais?.dados ?? cliente.dados}
+            dados={dadosDoPainel ?? habitosLocais?.dados ?? tarefasLocais?.dados ?? cliente.dados}
             aceitesConfirmados={anunciados}
           >
             <GerenteDaTransparenciaDoMac />
@@ -975,6 +1016,7 @@ function Aplicacao({
                       somenteLeitura={somenteLeitura}
                       escrita={escrita}
                       escritaDosHabitos={filaDisponivel ? habitosLocais?.escrita : undefined}
+                      procuraNaCopia={procuraNaCopia}
                     />
                   </ContextoDoEnvio>
                 </ProvedorDaReferenciaDoPainel>

@@ -9,6 +9,8 @@ import {
 } from "@app/cliente/mac";
 import { catalogoLocalDeHabitos } from "@app/habitos/local";
 import { catalogoLocalDeNotas } from "@app/notas/local";
+import { ID_DO_ESTADO_DO_PAINEL } from "@app/painel/dominio";
+import { catalogoLocalDoPainel } from "@app/painel/local";
 import { armazemPersistente, type LinhaDoArmazem } from "@app/sync/armazem";
 import { criarCicloDeSincronizacao } from "@app/sync/ciclo";
 import { criarMotor, type Resultado } from "@app/sync/motor";
@@ -173,11 +175,27 @@ export function criarSincronizacaoDoMac(
       ...catalogoLocalDeCaptura,
       ...catalogoLocalDeHabitos,
       ...catalogoLocalDeNotas,
+      ...catalogoLocalDoPainel,
     },
+    registrosIniciais: [
+      {
+        type: "perfis_painel",
+        entity_id: ID_DO_ESTADO_DO_PAINEL,
+        version: 1,
+        fields: { state: null },
+      },
+    ],
     transporte: { titular: dados.conta, enviar, receber },
   });
   // O ciclo avisa já na abertura, antes de quem o criou ter a referência: o aviso espera um passo.
+  const deslocamento = (
+    globalThis as typeof globalThis & {
+      __janelaPassivaDoMac?: unknown;
+    }
+  ).__janelaPassivaDoMac;
   const ciclo = criarCicloDeSincronizacao(motor, aoAtualizar, {
+    horaComum: () => Date.parse(fontes.relogio.agora()),
+    ...(typeof deslocamento === "number" && { deslocamentoDoAparelhoMs: deslocamento }),
     aoMudar: () => queueMicrotask(aoMudar),
   });
   return {

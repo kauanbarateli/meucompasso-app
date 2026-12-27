@@ -410,7 +410,9 @@ it("a falha da contagem não desfaz a consulta da pessoa", async () => {
       }),
     );
     expect(resposta.status).toBe(200);
-    expect((await resposta.json()).data.anotacoes).toEqual([]);
+    expect(await resposta.json()).toEqual(
+      expect.objectContaining({ data: expect.objectContaining({ anotacoes: [] }) }),
+    );
   } finally {
     await ambiente.comoAdmin(
       "GRANT EXECUTE ON FUNCTION operation_diagnostics.contar_visita(text, date) TO app_person",

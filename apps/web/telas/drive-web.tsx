@@ -5,9 +5,11 @@ import { type LugarDoDrive, type PortaDeArquivos, TelaDoDrive } from "@app/arqui
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { useMinhaConta } from "@app/conta/interface";
+import { useAreas } from "@app/painel/interface";
+import { JanelaDoRegistro, ProjetosDoRegistro } from "@app/projetos/interface";
 import { TelaDeTranscricao } from "@app/reunioes/interface";
 import { Bloco } from "@app/ui";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ENDERECOS } from "./enderecos.ts";
 
 const MUDANCA = "drive:navegacao";
@@ -130,6 +132,22 @@ export function DriveWeb() {
   const arquivos = useMemo(() => criarPorta(dados.conta), [dados.conta]);
   const atual = useSyncExternalStore(observar, lugar, () => null);
   const [transcricao, abrirTranscricao] = useState<string | null>(null);
+  // Quem chega por uma ligação traz a transcrição no endereço; lida, ela sai dele.
+  useEffect(() => {
+    const busca = new URL(window.location.href);
+    const pedida = idDoDrive.safeParse(busca.searchParams.get("transcricao")).data;
+    if (!pedida) return;
+    busca.searchParams.delete("transcricao");
+    window.history.replaceState(window.history.state, "", busca);
+    abrirTranscricao(pedida);
+  }, []);
+  const [janela, abrirJanela] = useState<{
+    tipo: string;
+    id: string;
+    nome: string;
+    acionador: HTMLElement;
+  } | null>(null);
+  const projetos = !useAreas().desativadas.has("projetos");
   if (transcricao)
     return (
       <TelaDeTranscricao
@@ -137,15 +155,33 @@ export function DriveWeb() {
         id={transcricao}
         fuso={conta?.fuso ?? "UTC"}
         voltar={() => abrirTranscricao(null)}
+        noTopo={projetos ? <ProjetosDoRegistro tipo="reuniao" id={transcricao} /> : undefined}
       />
     );
   return (
-    <TelaDoDrive
-      abrirTranscricao={abrirTranscricao}
-      arquivos={arquivos}
-      fuso={conta?.fuso ?? "UTC"}
-      navegacao={{ lugar: atual, endereco, irPara }}
-    />
+    <>
+      <TelaDoDrive
+        abrirTranscricao={abrirTranscricao}
+        arquivos={arquivos}
+        fuso={conta?.fuso ?? "UTC"}
+        navegacao={{ lugar: atual, endereco, irPara }}
+        acaoNoArquivo={
+          projetos
+            ? {
+                rotulo: "Projetos",
+                abrir: (item, acionador) =>
+                  abrirJanela({
+                    tipo: item.origin === "timbro" ? "reuniao" : "arquivo",
+                    id: item.id,
+                    nome: item.name,
+                    acionador,
+                  }),
+              }
+            : undefined
+        }
+      />
+      {janela && <JanelaDoRegistro {...janela} aoFechar={() => abrirJanela(null)} />}
+    </>
   );
 }
 

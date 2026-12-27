@@ -19,6 +19,7 @@
     "@app/avisos": "workspace:*",
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
+    "@app/busca": "workspace:*",
     "@app/captura": "workspace:*",
     "@app/cliente": "workspace:*",
     "@app/cofre": "workspace:*",

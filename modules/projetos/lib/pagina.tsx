@@ -4,6 +4,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { fraseDasCanceladas, fraseDoProgresso } from "../dominio.ts";
 import { type ProjetoLido, useProjeto } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
+import { ItensLigados } from "./itens.tsx";
 import { JanelaDeExclusao, JanelaDeLigar, JanelaDeNovaTarefa, JanelaDoNome } from "./janelas.tsx";
 import { LinhaDeTarefa } from "./linhas.tsx";
 import { Avanco, AvisoDeFalha, classeDaCor } from "./pecas.tsx";
@@ -172,6 +173,7 @@ function Aberto({
           )}
         </Bloco>
       </div>
+      <ItensLigados projeto={projeto.id} arquivado={projeto.arquivado} />
       {janela?.de === "nome" && (
         <JanelaDoNome
           projeto={projeto}

@@ -20,6 +20,10 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `banco.ts` | `criarBanco` e `comoPessoa`, a única forma de chegar a dado de pessoa, e `lerComoPessoa`, sem escrita; `comoExecutor`, o papel da fila |
 | `identidade.ts` | sessão a partir do pedido, por cookie ou `Bearer`, com a biblioteca de login por trás; a pergunta se há cookie de sessão, sem banco; as telas e a troca de código de `/oauth` para Mac, Timbro e agentes |
 
+## Encerramento da própria ligação
+
+O POST de encerramento aceita somente o acesso do Mac ou do cliente nativo de transcrição configurado, sem cookie nem corpo. A ligação é identificada pela credencial e sua geração; repetição com acesso ainda válido não altera outras ligações. Acesso vencido não encerra no serviço: o cliente apaga sua credencial e a pessoa pode encerrar em Dispositivos. A ameaça e os limites estão no [ADR 0074](../../docs/adr/0074-sair-da-conta-no-mac.md).
+
 ## Versão mínima do app instalado
 
 O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`). Abaixo de `versoesMinimas`, a resposta é 426 `app_desatualizado`, sem recibo e antes do banco. Só um dos dois cabeçalhos, ou um ilegível, é 400 `invalido`. Sem os dois, como no navegador, nada muda. As rotas fora de `/api/v1` usam `recusarPorVersao`.

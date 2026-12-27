@@ -419,3 +419,25 @@
   padding: var(--mc-space-12);
   border-radius: var(--mc-radius-12);
 }
+
+.nota-trecho {
+  display: grid;
+  gap: var(--mc-space-6);
+}
+
+.nota-trecho time {
+  color: var(--mc-texto-discreto);
+  font: var(--mc-type-controle);
+}
+
+.nota-trecho blockquote {
+  margin: 0;
+  padding: var(--mc-space-12) var(--mc-space-18);
+  border-left: var(--mc-stroke-2) solid var(--mc-acao-horizonte);
+  border-radius: var(--mc-radius-11);
+  background: var(--mc-superficie-campo);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-chamada);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

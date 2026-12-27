@@ -1,13 +1,16 @@
 # `@app/painel`
 
-Promete mostrar, numa tela só, os blocos que os módulos registram. Não lê dado nenhum e não conhece módulo: quem monta o aplicativo entrega a lista de blocos.
+Mostra os blocos que as cascas registram, com perfis de apresentação por conta. Não conhece os módulos nem altera seus dados.
 
 | Porta | Promete |
 |---|---|
 | `dominio.ts` | saudação e data no fuso, sem ler o relógio |
+| `contrato.ts` | formato validado do estado dos perfis |
+| `servidor.ts` | leitura, comando, cópia, exportação e exclusão dos perfis |
+| `local.ts` | catálogo e leitura dos perfis na cópia do Mac |
 | `interface.tsx` | `Painel`, `Estrutura` e os formatos de registro de telas, blocos e seções de Ajustes |
 
-Ainda não existe: perfis, posição dos blocos e uso sem internet.
+As regras puras de perfis preservam a ordem e as escolhas de blocos ausentes; blocos novos entram como opção oculta. A seleção e as alterações seguem o comando e o diário; no Mac, a fila cifrada conserva o pedido sem rede.
 
 Testar: o roteiro de navegador de `@app/web`.
 

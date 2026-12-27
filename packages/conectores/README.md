@@ -10,6 +10,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 | `ia.ts` | transporte de inteligência artificial, com reserva máxima e chamada única |
 | `simulador-ia.ts` | resposta sintética, demora, recusa e registro do que o teste enviou |
 | `simulador.ts` | o provedor de faz de conta, com roteiro de falhas |
+| `clickup/tarefas.ts` | leitura de espaços, pastas, listas e páginas de tarefas pelo transporte recebido |
+| `clickup/simulador.ts` | contas, páginas, revogação e limite de pedidos em memória, sem rede |
 | `autorizacao.ts` | o que um conector entrega para uma conta ser conectada: endereço, troca com PKCE, renovação e revogação |
 | `simulador-autorizacao.ts` | provedor sintético de autorização: concessão parcial, recusa, revogação, demora, resposta perdida e troca de identidade |
 | `armazenamento.ts` | porta e adaptadores de armazenamento privado, com limites e assinaturas S3 |
@@ -45,3 +47,5 @@ Não reconhece pedido repetido: duas chamadas, duas gravações. É assim que um
 `programar` recebe o que as próximas escritas fazem: responder, recusar por permissão, por limite de uso ou por versão, gravar sem responder, não gravar nem responder, gravar tarde (`gravarAtrasadas`) ou esperar uma promessa antes de gravar. `programarConferencia` faz a conferência não saber, falhar ou demorar.
 
 O armazenamento usa `aws4fetch` 1.0.20 (MIT) para assinar pedidos. O simulador confere assinatura, prazo, método e tamanho; por padrão também aplica a condição de não sobrescrever, mas pode ignorá-la para provar a cópia de bytes conferidos. Ele não comprova interoperabilidade com um provedor real.
+
+O adaptador ClickUp não reenvia pedidos: retorna limite ou revogação e deixa a retomada ao chamador. A leitura de cada página confirma a atribuição e o prazo de tarefas fechadas; erro não repete conteúdo do provedor. A interoperabilidade com o serviço real ainda não foi medida. Testar: `pnpm vitest run packages/conectores/tests/clickup.test.ts`.

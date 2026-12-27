@@ -1,5 +1,6 @@
+import { expandirSerie } from "@app/agenda/dominio";
 import type { Id } from "@app/base/identificadores";
-import { fuso } from "@app/base/tempo";
+import { fuso, instante } from "@app/base/tempo";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { eventosGoogleParaAgenda, provedorDoGoogle } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
@@ -647,19 +648,28 @@ it("guarda detalhes mínimos do convite somente para o titular e os inclui na c�
   expect(await lerEventos(b, conexao)).toEqual([]);
   const lerNaAgenda = (pessoa: Pessoa, capacidade: boolean) =>
     bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-      eventosGoogleParaAgenda({
-        banco,
-        titular: pessoa.titular,
-        fuso: fuso("America/Sao_Paulo"),
-        agora: bancada.ambiente.relogio.agora(),
-        temCapacidade: (nome) => capacidade && nome === "agenda.detalhes",
-      }),
+      eventosGoogleParaAgenda(
+        {
+          banco,
+          titular: pessoa.titular,
+          fuso: fuso("America/Sao_Paulo"),
+          agora: bancada.ambiente.relogio.agora(),
+          temCapacidade: (nome) => capacidade && nome === "agenda.detalhes",
+        },
+        {
+          desde: instante("2026-09-01T00:00:00Z"),
+          ate: instante("2026-11-01T00:00:00Z"),
+          expandir: expandirSerie,
+        },
+      ),
     );
   expect(await lerNaAgenda(a, true)).toMatchObject([
     { ...detalhes, busy: false, connection_id: conexao },
   ]);
   const ocupado = await lerNaAgenda(a, false);
-  expect(ocupado).toMatchObject([{ busy: true, start_day: "2026-10-01", end_day: "2026-10-02" }]);
+  expect(ocupado).toMatchObject([
+    { busy: true, start_at: "2026-10-01T03:00:00.000Z", end_at: "2026-10-02T03:00:00.000Z" },
+  ]);
   expect(JSON.stringify(ocupado)).not.toMatch(
     /convite-comum|Pessoa sintética|pessoa@exemplo|Sala sintética|reuniao\.exemplo|accepted/,
   );

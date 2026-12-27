@@ -116,14 +116,22 @@ function LinkDoDrive({
   );
 }
 
+/** O que quem monta acrescenta ao menu de um arquivo. */
+export interface AcaoNoArquivo {
+  rotulo: string;
+  abrir(item: ItemDoDrive, acionador: HTMLElement): void;
+}
+
 function Acoes({
   item,
   abrir,
   selecionar,
+  extra,
 }: {
   item: ItemDoDrive;
   abrir(): void;
   selecionar(acao: "mover" | "renomear" | "excluir", acionador: HTMLElement): void;
+  extra?: AcaoNoArquivo | undefined;
 }) {
   const detalhes = useRef<HTMLDetailsElement>(null);
   function escolher(acao: () => void) {
@@ -150,6 +158,17 @@ function Acoes({
         {item.origin !== "timbro" && (
           <Botao variante="texto" onClick={() => escolher(abrir)}>
             Abrir
+          </Botao>
+        )}
+        {extra && item.kind === "file" && (
+          <Botao
+            variante="texto"
+            onClick={() => {
+              const resumo = detalhes.current?.querySelector("summary");
+              if (resumo) escolher(() => extra.abrir(item, resumo));
+            }}
+          >
+            {extra.rotulo}
           </Botao>
         )}
         <Botao variante="texto" onClick={() => abrirAcao("mover")}>
@@ -388,12 +407,14 @@ export function TelaDoDrive({
   fuso,
   offline = false,
   abrirTranscricao,
+  acaoNoArquivo,
 }: {
   arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
   offline?: boolean;
   abrirTranscricao?: (id: string) => void;
+  acaoNoArquivo?: AcaoNoArquivo | undefined;
 }) {
   if (offline)
     return (
@@ -409,6 +430,7 @@ export function TelaDoDrive({
       navegacao={navegacao}
       fuso={fuso}
       abrirTranscricao={abrirTranscricao}
+      acaoNoArquivo={acaoNoArquivo}
     />
   );
 }
@@ -418,11 +440,13 @@ function DriveOnline({
   navegacao,
   fuso,
   abrirTranscricao,
+  acaoNoArquivo,
 }: {
   arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
   fuso: string;
   abrirTranscricao?: ((id: string) => void) | undefined;
+  acaoNoArquivo?: AcaoNoArquivo | undefined;
 }) {
   const cliente = useCliente();
   const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
@@ -797,6 +821,7 @@ function DriveOnline({
                       <strong>{item.name}</strong>
                     </LinkDoDrive>
                     <Acoes
+                      extra={acaoNoArquivo}
                       item={item}
                       abrir={() => void abrir(item)}
                       selecionar={(tipo, acionador) => modal({ tipo, item }, acionador)}
@@ -931,6 +956,7 @@ function DriveOnline({
                         </td>
                         <td>
                           <Acoes
+                            extra={acaoNoArquivo}
                             item={item}
                             abrir={() => void abrir(item)}
                             selecionar={(tipo, acionador) => modal({ tipo, item }, acionador)}

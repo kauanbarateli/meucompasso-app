@@ -19,7 +19,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "Os seus projetos: o nome, se está arquivado e o dia em que começou.",
     para: "Mostrar os projetos que você criou e quanto falta em cada um.",
-    prazo: "Enquanto a conta existir. Excluído, por mais 30 dias, para desfazer.",
+    prazo:
+      "Enquanto a conta existir. Você pode desfazer a exclusão até o 30º dia. A limpeza diária apaga o projeto em até 33 dias.",
     recebe,
   },
   {
@@ -35,6 +36,27 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     guarda: "Em que projeto você colocou cada tarefa.",
     para: "Contar o progresso de cada projeto pelas tarefas dele.",
     prazo: "Enquanto a tarefa e a conta existirem.",
+    recebe,
+  },
+  {
+    tabela: "public.project_links",
+    colunas: {
+      owner_id: "identificacao",
+      id: "tecnico",
+      version: "tecnico",
+      project_id: "tecnico",
+      kind: "tecnico",
+      target_id: "tecnico",
+      removed_at: "tecnico",
+      created_at: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda:
+      "Que notas, compromissos, arquivos, livros, séries, filmes e reuniões você ligou a cada projeto.",
+    para: "Reunir no projeto o que tem a ver com ele e levar você ao original.",
+    prazo:
+      "Enquanto o projeto e a conta existirem. Você pode desfazer a desvinculação até o 30º dia. A limpeza diária apaga o vínculo em até 33 dias.",
     recebe,
   },
 ];

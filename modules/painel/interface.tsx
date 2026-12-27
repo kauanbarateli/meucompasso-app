@@ -33,6 +33,7 @@ import {
   useState,
 } from "react";
 import {
+  blocosDeAreasAtivas,
   calcularVeu,
   enquadrarCapa,
   type ItemDoDia,
@@ -40,6 +41,9 @@ import {
   selecionarPrioridadesDoDia,
 } from "./dominio.ts";
 import { AreasDoMenu, useAreas } from "./lib/areas.tsx";
+import { ProvedorDePerfis, usePerfisDoPainel } from "./lib/perfis.tsx";
+
+export { ProvedorDePerfis };
 
 import foto from "./lib/ceu.webp";
 import "./lib/painel.css";
@@ -61,6 +65,7 @@ export function CabecalhoDoPainel({
   acoes?: ReactNode;
 }) {
   const cabecalho = pessoa ? montarCabecalho({ agora, ...pessoa }) : null;
+  const perfis = usePerfisDoPainel();
   const fotoRef = useRef<HTMLImageElement>(null);
   const [posicao, definirPosicao] = useState({ x: 50, y: 50 });
   const [veu, definirVeu] = useState(1);
@@ -196,6 +201,7 @@ export function CabecalhoDoPainel({
         </p>
       )}
       {!cabecalho && !erro && <div aria-hidden="true" className="painel-cabecalho-espera" />}
+      {perfis?.controles}
       {acoes && <div className="painel-acoes">{acoes}</div>}
     </header>
   );
@@ -210,6 +216,8 @@ export interface BlocoDoPainel {
   titulo: string;
   Bloco: ComponentType;
   lugar: { coluna: "larga" | "estreita"; ordem: number };
+  /** Modelos em que o bloco aparece inicialmente; ausente vale para todos. */
+  modelos?: readonly ("trabalho" | "faculdade")[];
   acompanhamento: {
     consulta: string;
     useLeitura: () => {
@@ -746,20 +754,37 @@ export function Painel({
   blocos: readonly BlocoDoPainel[];
   seuDia?: ReactNode;
 }) {
+  const perfis = usePerfisDoPainel();
+  const selecionados = perfis
+    ? perfis.blocos.flatMap((escolha, indice) => {
+        const registro = blocos.find((item) => item.id === escolha.id);
+        return registro
+          ? [{ ...registro, lugar: { coluna: escolha.tamanho, ordem: indice + 1 } }]
+          : [];
+      })
+    : blocos;
   const lugares = new Set<string>();
-  for (const bloco of blocos) {
+  for (const bloco of selecionados) {
     validarBloco(bloco);
     const chave = `${bloco.lugar.coluna}:${bloco.lugar.ordem}`;
     if (lugares.has(chave)) throw new Error(`Dois blocos ocupam o mesmo lugar: ${chave}.`);
     lugares.add(chave);
   }
-  return <Colunas blocos={blocos} seuDia={seuDia} />;
+  return <Colunas blocos={selecionados} seuDia={seuDia} temPerfil={!!perfis} />;
 }
 
-function Colunas({ blocos, seuDia }: { blocos: readonly BlocoDoPainel[]; seuDia?: ReactNode }) {
-  // Ocultar é só do menu: o bloco sai apenas com a área desativada.
+function Colunas({
+  blocos,
+  seuDia,
+  temPerfil,
+}: {
+  blocos: readonly BlocoDoPainel[];
+  seuDia?: ReactNode;
+  temPerfil: boolean;
+}) {
+  // A área desativada não altera a posição guardada no perfil.
   const { desativadas } = useAreas();
-  const ativos = blocos.filter((bloco) => !desativadas.has(bloco.modulo ?? bloco.id));
+  const ativos = blocosDeAreasAtivas(blocos, desativadas);
   const larga = ativos
     .filter((bloco) => bloco.lugar.coluna === "larga")
     .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
@@ -767,19 +792,23 @@ function Colunas({ blocos, seuDia }: { blocos: readonly BlocoDoPainel[]; seuDia?
     .filter((bloco) => bloco.lugar.coluna === "estreita")
     .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
   const classe =
-    larga.length && estreita.length
+    (larga.length || seuDia) && estreita.length
       ? "painel-blocos--duas"
       : estreita.length
         ? "painel-blocos--estreita"
         : "";
   return (
     <div className="painel">
+      {temPerfil && ativos.length === 0 && (
+        <p role="status">Nenhum bloco está visível neste perfil.</p>
+      )}
       <div className={`painel-blocos ${classe}`}>
         {[larga, estreita]
-          .filter((coluna) => coluna.length > 0)
-          .map((coluna) => (
-            <div className="painel-coluna" key={coluna[0]?.lugar.coluna}>
-              {coluna[0]?.lugar.coluna === "larga" && seuDia}
+          .map((coluna, indice) => ({ coluna, larga: indice === 0 }))
+          .filter(({ coluna, larga }) => coluna.length > 0 || (larga && seuDia))
+          .map(({ coluna, larga }) => (
+            <div className="painel-coluna" key={larga ? "larga" : "estreita"}>
+              {larga && seuDia}
               {coluna.map((registro) => (
                 <div
                   key={registro.id}
@@ -839,6 +868,7 @@ export function Estrutura({
   navegacao,
   primeiroAcesso,
   semInternet = false,
+  busca,
 }: {
   telas: readonly TelaRegistrada[];
   nome: string;
@@ -852,6 +882,8 @@ export function Estrutura({
   navegacao: { endereco: string; irPara(destino: string): void };
   primeiroAcesso?: ReactNode;
   semInternet?: boolean;
+  /** A busca do aplicativo, no alto do menu. Quem monta o app entrega: o Painel não a conhece. */
+  busca?: ReactNode;
 }) {
   const { endereco } = navegacao;
   const conteudo = useRef<HTMLElement>(null);
@@ -946,6 +978,7 @@ export function Estrutura({
           <MenuLateral
             titulo={nome}
             marca={marca}
+            busca={busca && <FronteiraDaParte reserva={null}>{busca}</FronteiraDaParte>}
             rotuloNavegacao="Navegação principal"
             navegacao={LinkDoMenu}
             itens={noMenu.map((tela) => ({

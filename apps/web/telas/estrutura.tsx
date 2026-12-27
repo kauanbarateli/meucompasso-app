@@ -1,6 +1,7 @@
 "use client";
 
 import { lerProduto } from "@app/base/produto";
+import { Busca } from "@app/busca/interface";
 import { ProvedorDeCaptura } from "@app/captura/interface";
 import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import { useCliente, useDiaDeHoje } from "@app/cliente/interface";
@@ -64,6 +65,13 @@ function CofreSobDemanda() {
   );
 }
 
+const ICONES_NA_BUSCA = {
+  tarefa: "tarefas",
+  nota: "nota",
+  projeto: "pastas",
+  obra: "biblioteca",
+} as const;
+
 const COFRE: TelaRegistrada = {
   id: "cofre",
   titulo: "Cofre",
@@ -100,6 +108,7 @@ export function EstruturaDaCasca({
       nome={produto.nome}
       marca={<Assinatura nome={produto.nome} endereco={produto.marca.assinatura} />}
       navegacao={navegacao}
+      busca={<Busca icones={ICONES_NA_BUSCA} />}
     />
   );
   return (

@@ -268,9 +268,17 @@ const ENTIDADES = [
   },
 ] as const;
 
-const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
+const ENTIDADES_BIBLIOTECA = [
+  "obra",
+  "registro_de_leitura",
+  "registro_assistido",
+  "nota_da_obra",
+] as const;
 const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
-const ENTIDADES_DOS_PROJETOS = ["projeto", "projeto_da_tarefa"] as const;
+// Não tem detalhe nem edição comum: A e B se provam em versoes-de-nota.banco.test.ts, e a
+// linha de A entra na conferência das tabelas.
+const ENTIDADES_DE_VERSAO = ["versao_de_nota"] as const;
+const ENTIDADES_DOS_PROJETOS = ["projeto", "projeto_da_tarefa", "vinculo_de_projeto"] as const;
 const ENTIDADES_DOS_AVISOS = ["aviso", "escolha_de_aviso", "preferencia_de_aviso"] as const;
 const ENTIDADES_DO_DINHEIRO = [
   "conta_bancaria",
@@ -331,7 +339,11 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   expect([...registradas].sort()).toEqual(
     [
       "aparencia",
+      // A abertura pela busca se prova em busca.banco.test.ts, com duas pessoas.
+      "busca_abertura",
       "calendarioDoGoogle",
+      // A capa do Painel se prova em capa-painel.banco.test.ts, com duas pessoas.
+      "capaDoPainel",
       "cofre",
       "conexao",
       // O fuso da conta se prova em fuso-da-conta.banco.test.ts: ela não nasce por comando.
@@ -339,15 +351,45 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "encerramentoDeTranscricao",
       // A escolha por área se prova em escolhas-de-modulo.banco.test.ts, com duas pessoas.
       "modulo",
+      // A ordem da tarefa externa se prova em clickup-integracao.banco.test.ts, com duas pessoas.
+      "ordemClickUp",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,
+      ...ENTIDADES_DE_VERSAO,
       ...ENTIDADES_DOS_AVISOS,
       ...ENTIDADES_DO_DINHEIRO,
       ...ENTIDADES_DOS_PROJETOS,
     ].sort(),
   );
+});
+
+it("os perfis do Painel ficam separados mesmo com identificador fixo", async () => {
+  const id = "01990000-0000-7000-8000-000000000002";
+  const perfil = "01990000-0000-7000-8000-000000000001";
+  const estado = (nome: string) =>
+    JSON.stringify({
+      selected: perfil,
+      profiles: [{ id: perfil, name: nome, blocks: [], defaults: [] }],
+    });
+  const antesA = (await a.consulta("perfisDoPainel")).corpo.data;
+  const antesB = (await b.consulta("perfisDoPainel")).corpo.data;
+  const escritaA = await a.comando("mudarPainel", {
+    entity_id: id,
+    observed_version: antesA.version,
+    changes: { state: { seen: antesA.state, next: estado("Somente A") } },
+  });
+  expect(escritaA.corpo.receipt.result).toBe("applied");
+  expect((await b.consulta("perfisDoPainel")).corpo.data).toEqual(antesB);
+  const escritaB = await b.comando("mudarPainel", {
+    entity_id: id,
+    observed_version: antesB.version,
+    changes: { state: { seen: antesB.state, next: estado("Somente B") } },
+  });
+  expect(escritaB.corpo.receipt.result).toBe("applied");
+  expect((await a.consulta("perfisDoPainel")).corpo.data.state).toBe(estado("Somente A"));
+  expect((await b.consulta("perfisDoPainel")).corpo.data.state).toBe(estado("Somente B"));
 });
 
 it("B não altera a aparência de A nem obtém seu recibo", async () => {
@@ -630,6 +672,145 @@ it("B não vê nem altera o projeto de A, nem o projeto das tarefas de A", async
   }
   expect((await b.consulta("projetos")).corpo.data).toMatchObject({ projetos: [], entregas: [] });
   expect((await b.consulta("projetosDasTarefas")).corpo.data).toEqual({ vinculos: [] });
+  expect(await deA()).toEqual(antes);
+});
+
+it("B não vê, não desliga e não usa os vínculos de A", async () => {
+  const projeto = ambiente.novoId();
+  const livro = ambiente.novoId();
+  const vinculo = ambiente.novoId();
+  const doB = ambiente.novoId();
+  await semearBiblioteca(a, livro);
+  const ligar = (project: string, target: string) => ({
+    project: { next: project },
+    kind: { next: "livro" },
+    target: { next: target },
+  });
+  for (const [pessoa, comando, entity_id, changes] of [
+    [a, "criarProjeto", projeto, { name: { next: "De A" } }],
+    [a, "vincularRegistro", vinculo, ligar(projeto, livro)],
+    [b, "criarProjeto", doB, { name: { next: "De B" } }],
+  ] as const) {
+    const feito = await pessoa.comando(comando, { entity_id, changes });
+    expect(feito.corpo.receipt.result, comando).toBe("applied");
+  }
+  const deA = () => linhasDe("project_links", a.titular);
+  const antes = await deA();
+
+  for (const [comando, changes] of [
+    ["desvincularRegistro", {}],
+    ["refazerVinculo", { removed: { seen: true, next: false } }],
+  ] as const) {
+    const feito = await b.comando(comando, { entity_id: vinculo, observed_version: 1, changes });
+    expect(feito.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  // O livro de A e um que não existe respondem igual, também por pedido direto.
+  const respostas = [];
+  for (const alvo of [livro, ambiente.novoId()]) {
+    const feito = await b.comando("vincularRegistro", {
+      entity_id: ambiente.novoId(),
+      changes: ligar(doB, alvo),
+    });
+    const { result, code, message } = feito.corpo.receipt;
+    respostas.push({ result, code, message });
+    expect((await b.consulta("projetosDoRegistro", { tipo: "livro", alvo })).corpo.data).toBe(
+      undefined,
+    );
+  }
+  expect(respostas[0]).toEqual(respostas[1]);
+  expect(respostas[0]).toMatchObject({ result: "rejected", code: "registro_indisponivel" });
+  const noDeA = await b.comando("vincularRegistro", {
+    entity_id: ambiente.novoId(),
+    changes: ligar(projeto, livro),
+  });
+  expect(noDeA.corpo.receipt).toMatchObject({ code: "projeto_indisponivel" });
+  for (const consulta of ["itensDoProjeto", "registrosVinculaveis"]) {
+    expect((await b.consulta(consulta, { id: projeto })).corpo.data).toBeUndefined();
+  }
+  expect(await deA()).toEqual(antes);
+});
+
+it("série e filme de A não se ligam a projeto de B", async () => {
+  const projeto = ambiente.novoId();
+  const criado = await b.comando("criarProjeto", {
+    entity_id: projeto,
+    changes: { name: { next: "De B" } },
+  });
+  expect(criado.corpo.receipt.result).toBe("applied");
+  for (const [comando, tipo, medida] of [
+    ["criarSerie", "serie", { season_episodes: [8], season: 1, episode: 0 }],
+    ["criarFilme", "filme", { duration_minutes: 90, initial_minute: null }],
+  ] as const) {
+    const obra = ambiente.novoId();
+    const campos = { title: "Sintético", release_year: null, ...medida };
+    const feita = await a.comando(comando, {
+      entity_id: obra,
+      changes: Object.fromEntries(Object.entries(campos).map(([nome, next]) => [nome, { next }])),
+    });
+    expect(feita.corpo.receipt.result, comando).toBe("applied");
+    const ligar = await b.comando("vincularRegistro", {
+      entity_id: ambiente.novoId(),
+      changes: { project: { next: projeto }, kind: { next: tipo }, target: { next: obra } },
+    });
+    expect(ligar.corpo.receipt, tipo).toMatchObject({ code: "registro_indisponivel" });
+  }
+});
+
+it("B não vê, não desliga e não usa as notas ligadas às obras de A", async () => {
+  const obra = ambiente.novoId();
+  const nota = ambiente.novoId();
+  const vinculo = ambiente.novoId();
+  const obraDeB = ambiente.novoId();
+  await semearBiblioteca(a, obra);
+  await semearBiblioteca(b, obraDeB);
+  const ligar = (work: string) => ({
+    work_id: { next: work },
+    note_id: { next: nota },
+    chapter: { next: null },
+    page: { next: null },
+    season: { next: null },
+    episode: { next: null },
+  });
+  for (const [comando, entity_id, changes] of [
+    [
+      "criarNota",
+      nota,
+      {
+        title: { next: "De A" },
+        content: { next: documentoDoTexto("De A") },
+        notebook_id: { next: null },
+      },
+    ],
+    ["ligarNotaAObra", vinculo, ligar(obra)],
+  ] as const) {
+    const feito = await a.comando(comando, { entity_id, changes });
+    expect(feito.corpo.receipt.result, comando).toBe("applied");
+  }
+  const deA = () => linhasDe("work_notes", a.titular);
+  const antes = await deA();
+
+  expect((await b.consulta("notasDasObras")).corpo.data.ligacoes).toEqual([]);
+  for (const [comando, changes] of [
+    ["desligarNotaDaObra", {}],
+    ["religarNotaAObra", { removed: { seen: true, next: false } }],
+  ] as const) {
+    const feito = await b.comando(comando, { entity_id: vinculo, observed_version: 1, changes });
+    expect(feito.corpo.receipt, comando).toMatchObject({ code: "nao_encontrado" });
+  }
+  // A nota de A não se liga à obra de B, e a obra de A não existe para B.
+  for (const [work, code] of [
+    [obraDeB, "nota_indisponivel"],
+    [obra, "nao_encontrado"],
+  ] as const) {
+    const feito = await b.comando("ligarNotaAObra", {
+      entity_id: ambiente.novoId(),
+      changes: ligar(work),
+    });
+    expect(feito.corpo.receipt, code).toMatchObject({ result: "rejected", code });
+  }
   expect(await deA()).toEqual(antes);
 });
 
@@ -1049,6 +1230,36 @@ describe("toda tabela com dado de pessoa", () => {
     expect(semTitular).toEqual([]);
   });
 
+  /** Uma linha em cada tabela do ClickUp, sem simulador: aqui só importa de quem ela é. */
+  async function semearClickUp(pessoa: Pessoa) {
+    const conexao = ambiente.novoId();
+    const tarefaExterna = ambiente.novoId();
+    const dono = pessoa.titular;
+    await contexto(pessoa, async ({ banco }) => {
+      for (const linha of [
+        sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
+          VALUES (${dono}, ${conexao}, 'clickup', 'externa', 'Conta de A', now(), now(), 'web')`,
+        sql`INSERT INTO clickup_task_links (owner_id, id, workspace_id, external_id)
+          VALUES (${dono}, ${tarefaExterna}, 'espaco', 'externa')`,
+        sql`INSERT INTO clickup_task_access (owner_id, task_id, connection_id, content)
+          VALUES (${dono}, ${tarefaExterna}, ${conexao}, '{}'::jsonb)`,
+        sql`INSERT INTO clickup_task_positions (owner_id, task_id, position)
+          VALUES (${dono}, ${tarefaExterna}, repeat('4', 32))`,
+        sql`INSERT INTO clickup_catalog (owner_id, id, connection_id, workspace_id, kind, external_id, space_id, name, changed_at, changed_channel)
+          VALUES (${dono}, ${ambiente.novoId()}, ${conexao}, 'espaco', 'list', 'lista', 'area', 'De A', now(), 'web')`,
+        sql`INSERT INTO clickup_loads (owner_id, id, connection_id, workspace_id, generation, assignee_id, selected_lists, closed_since, started_at)
+          VALUES (${dono}, ${ambiente.novoId()}, ${conexao}, 'espaco', 1, 'pessoa', '[]'::jsonb, now(), now())`,
+        sql`INSERT INTO clickup_load_items (owner_id, connection_id, workspace_id, external_id, content)
+          VALUES (${dono}, ${conexao}, 'espaco', 'externa', '{}'::jsonb)`,
+        sql`INSERT INTO clickup_discoveries (owner_id, id, connection_id, generation, started_at)
+          VALUES (${dono}, ${ambiente.novoId()}, ${conexao}, 1, now())`,
+        sql`INSERT INTO clickup_status_groups (owner_id, id, connection_id, workspace_id, original_status, local_group, changed_at, changed_channel)
+          VALUES (${dono}, ${ambiente.novoId()}, ${conexao}, 'espaco', 'aberta', 'open', now(), 'web')`,
+      ])
+        await linha.execute(banco);
+    });
+  }
+
   it("não mostra a B nem deixa B mexer em linha de A", async () => {
     const tarefa = ambiente.novoId();
     await a.comando("criarTarefa", {
@@ -1123,10 +1334,32 @@ describe("toda tabela com dado de pessoa", () => {
     expect(capturada.corpo.receipt.result).toBe("applied");
     // Um aviso pedido e um tipo mexido, para as três tabelas de avisos terem linha de A.
     const comPrazo = ambiente.novoId();
+    const notaDeA = ambiente.novoId();
     const contaDeA = ambiente.novoId();
     const metaDeA = ambiente.novoId();
     const cartaoDeA = ambiente.novoId();
     for (const [comando, dados] of [
+      [
+        "criarNota",
+        {
+          entity_id: notaDeA,
+          changes: {
+            title: { next: "De A" },
+            content: { next: documentoDoTexto("De A") },
+            notebook_id: { next: null },
+          },
+        },
+      ],
+      [
+        "guardarVersaoDaNota",
+        {
+          changes: {
+            note_id: { next: notaDeA },
+            title: { next: "De A" },
+            content: { next: documentoDoTexto("Outra de A") },
+          },
+        },
+      ],
       [
         "criarTarefa",
         {
@@ -1314,6 +1547,10 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${ambiente.novoId()}, ${calendarioGoogle}, 'evento-sintetico', 'Evento sintético', '2026-03-16', '2026-03-17', now())`.execute(
         banco,
       );
+      await sql`INSERT INTO agenda_google_preferences (owner_id,version,own_visible,hidden_connections,categories,changed_at,changed_channel)
+        VALUES (${a.titular}, 2, true, ARRAY[${conexao}]::uuid[], '{"convite-sintetico":"work"}'::jsonb, now(), 'web')`.execute(
+        banco,
+      );
       await sql`INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, full_reload, since_at, page_token, payload, started_at)
         VALUES (${a.titular}, ${calendarioGoogle}, ${ambiente.novoId()}, 1, true, now(), 'pagina-sintetica', '[{"title":"Evento temporário"}]'::jsonb, now())`.execute(
         banco,
@@ -1375,17 +1612,53 @@ describe("toda tabela com dado de pessoa", () => {
     });
     expect(escolha.corpo.receipt.result).toBe("applied");
     const projetoDeA = ambiente.novoId();
+    const livroDeA = ambiente.novoId();
+    await semearBiblioteca(a, livroDeA);
     for (const [comando, entity_id, dados] of [
+      [
+        "criarEscolhaDeModulo",
+        ambiente.novoId(),
+        {
+          changes: {
+            module: { next: "habitos" },
+            hidden: { next: true },
+            disabled: { next: false },
+          },
+        },
+      ],
       ["criarProjeto", projetoDeA, { changes: { name: { next: "De A" } } }],
       [
         "vincularTarefa",
         comPrazo,
         { observed_version: 1, changes: { project: { seen: null, next: projetoDeA } } },
       ],
+      [
+        "vincularRegistro",
+        ambiente.novoId(),
+        {
+          changes: {
+            project: { next: projetoDeA },
+            kind: { next: "livro" },
+            target: { next: livroDeA },
+          },
+        },
+      ],
     ] as const) {
       const feito = await a.comando(comando, { entity_id, ...dados });
       expect(feito.corpo.receipt.result, comando).toBe("applied");
     }
+    // O índice da busca nasce na fila; a linha dos abertos, no comando.
+    await contexto(a, ({ banco }) =>
+      sql`INSERT INTO search_entries (owner_id, entity_type, entity_id, title_words, words, changed_at)
+          VALUES (${a.titular}, 'tarefa', ${comPrazo}, ' com aviso', ' com aviso', now())`.execute(
+        banco,
+      ),
+    );
+    const aberta = await a.comando("registrarAbertura", {
+      changes: { record_type: { next: "tarefa" }, record_id: { next: comPrazo } },
+    });
+    expect(aberta.corpo.receipt.result).toBe("applied");
+    await semearClickUp(a);
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
       expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);
@@ -1635,6 +1908,37 @@ async function semearBiblioteca(
   expect(leitura.corpo.receipt.result).toBe("applied");
   return { obra, registro };
 }
+
+it("isola filme, registro assistido e a estante entre as contas", async () => {
+  const obra = ambiente.novoId();
+  const criado = await a.comando("criarFilme", {
+    entity_id: obra,
+    changes: {
+      title: { next: "Filme sintético" },
+      release_year: { next: null },
+      duration_minutes: { next: 100 },
+      initial_minute: { next: 10 },
+    },
+  });
+  expect(criado.corpo.receipt.result).toBe("applied");
+  const assistir = await b.comando("registrarAssistido", {
+    changes: {
+      work_id: { next: obra },
+      season: { next: null },
+      episode: { next: null },
+      minute: { next: 20 },
+      confirmed_rewind: { next: false },
+    },
+  });
+  expect(assistir.corpo.receipt.code).toBe("nao_encontrado");
+  const excluir = await b.comando("excluirObra", {
+    entity_id: obra,
+    observed_version: 1,
+    changes: { deleted: { seen: false, next: true } },
+  });
+  expect(excluir.corpo.receipt.code).toBe("nao_encontrado");
+  expect((await b.consulta("estanteDaBiblioteca")).corpo.data.obras).toEqual([]);
+});
 
 it("isola livro e registro, inclusive com os mesmos identificadores nas duas contas", async () => {
   const { obra, registro } = await semearBiblioteca(a);

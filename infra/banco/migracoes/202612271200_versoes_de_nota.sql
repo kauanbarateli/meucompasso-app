@@ -15,8 +15,9 @@ CREATE TABLE note_versions (
   changed_at timestamptz NOT NULL,
   changed_channel text NOT NULL,
   PRIMARY KEY (owner_id, id),
-  -- A referência leva o titular, e a versão sai junto quando a nota é apagada de vez.
-  FOREIGN KEY (owner_id, note_id) REFERENCES notes (owner_id, id) ON DELETE CASCADE
+  -- A referência leva o titular. Sem cascata: quem apaga a nota apaga antes as versões e anota
+  -- no diário, para a cópia do Mac não ficar com o que já saiu.
+  FOREIGN KEY (owner_id, note_id) REFERENCES notes (owner_id, id)
 );
 CREATE INDEX note_versions_por_nota ON note_versions (owner_id, note_id);
 

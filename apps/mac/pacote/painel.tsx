@@ -7,7 +7,7 @@ import {
 } from "@app/agenda/interface";
 import { AjustesDeIa } from "@app/assistente/interface";
 import { AjustesDeAvisos, AvisoNoEvento, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
-import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/interface";
 import {
   AtalhoDePendentes,
   BotaoCapturar,
@@ -29,12 +29,13 @@ import {
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
-import { TelaNotas } from "@app/notas/interface";
+import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
   type BlocoDoPainel,
   CabecalhoDoPainel,
   Painel,
+  ProvedorDePerfis,
   type ReferenciaDaLeitura,
   SeAtiva,
   type SecaoDeAjustes,
@@ -71,10 +72,10 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
     },
   },
   blocoDeHabitos,
-  blocoDeContasAPagar,
-  blocoDeOrcamento,
+  { ...blocoDeContasAPagar, modelos: ["trabalho"] },
+  { ...blocoDeOrcamento, modelos: ["trabalho"] },
   blocoDoDriveNoMac,
-  blocoDeLeituraAtual,
+  { ...blocoDeLeituraAtual, modelos: ["faculdade"] },
   blocoDaAgenda,
 ];
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
@@ -108,8 +109,8 @@ const TelaPainel = () => {
   const capa = useImagemDaCapa();
   const { relogio } = useCliente();
   return createElement(
-    "div",
-    null,
+    ProvedorDePerfis,
+    { registros: BLOCOS },
     createElement(CabecalhoDoPainel, {
       pessoa,
       capa,
@@ -118,17 +119,14 @@ const TelaPainel = () => {
       acoes: createElement(
         Fragment,
         null,
-        createElement(
-          SeAtiva,
-          { modulo: "captura" },
-          createElement(AtalhoDePendentes),
-          createElement(BotaoCapturar),
-        ),
+        createElement(SeAtiva, { modulo: "captura" }, createElement(AtalhoDePendentes)),
         createElement(
           SeAtiva,
           { modulo: "avisos" },
           createElement(SinoDeAvisos, { enderecoDoItem }),
         ),
+        // Quadro 3-190: Capturar fica no canto, logo depois do sino.
+        createElement(SeAtiva, { modulo: "captura" }, createElement(BotaoCapturar)),
       ),
     }),
     createElement(AvisoDeEmailNoMac),
@@ -259,10 +257,15 @@ export const SECOES: readonly SecaoDeAjustes[] = [
   },
 ];
 
+const obrasDaNota = { id: "biblioteca", Acao: ObrasDaNota };
 const TelaDasNotas = () => {
   const { dados } = useMinhaConta();
-  return createElement(TelaNotas, { fuso: dados?.fuso ?? undefined, extras: [origemDaNota] });
+  return createElement(TelaNotas, {
+    fuso: dados?.fuso ?? undefined,
+    extras: [origemDaNota, obrasDaNota],
+  });
 };
+const TelaDaBiblioteca = () => createElement(Biblioteca, { trechoDaNota: TrechoDaNota });
 
 export const TELAS: readonly TelaRegistrada[] = [
   { id: "painel", titulo: "Painel", endereco: "/", icone: "painel", Tela: TelaPainel },
@@ -294,7 +297,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     titulo: "Biblioteca",
     endereco: "/biblioteca",
     icone: "biblioteca",
-    Tela: Biblioteca,
+    Tela: TelaDaBiblioteca,
   },
   {
     id: "drive",

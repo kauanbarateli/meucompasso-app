@@ -49,6 +49,7 @@ A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJ
 | `avisoDoItem` | `tipo`, `id` | os dois juntos: tipo em letras minúsculas, até 40, e identificador |
 | `previaDosAvisos` | `fuso` | nome de fuso, até 64 caracteres |
 | `listaDeTarefas` | `status` | `open`, `in_progress`, `paused`, `done`, `cancelled` ou `deleted` |
+| `eventosDoGoogle` | `conexao`, `atualizar` | identificador da conexão obrigatório e `atualizar` opcional como `true` ou `false` |
 | `semanaDaAgenda` | `date` | dia civil em `AAAA-MM-DD`, opcional; sem ele, o serviço usa o dia da conta |
 
 Consulta fora da tabela não leva `params`. Parâmetro desconhecido, `params` vazio ou valor fora do formato são `campo_invalido`, decidido no app. A tabela está em `Ponte.swift` e em `packages/cliente/mac.ts`; consulta nova com parâmetro muda os dois.
@@ -131,3 +132,5 @@ No pedido `diagnostico`, a página envia somente `code` e `screen` das listas do
 O canal `temaDaJanela` também aceita um objeto com `theme` (`sistema`, `claro` ou `grafite`), `transparency` e `reduce_motion` (booleanos). O app valida os três campos e guarda somente essas escolhas para a primeira pintura; mensagens no formato anterior continuam aceitas.
 
 A cópia aceita `capaLer` sem identificador de conta e `capaGuardar` com identificador da imagem, versão, foco, tipo e miniatura em base64 de até 512.000 bytes. A gravação confere novamente a capa atual da conta no serviço; a cópia valida e cifra a miniatura. A sessão e a conta ativa limitam a leitura.
+
+A cada leitura de `escolhasDeModulos` que o serviço responde, o app guarda cifrados na cópia os identificadores das áreas desativadas. A cópia aceita `areasLer`, sem parâmetro, e responde `{"desativadas": [...]}`: é o que a busca respeita sem internet.

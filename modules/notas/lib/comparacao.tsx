@@ -4,6 +4,7 @@
  * tela relê.
  */
 import { useCliente, useRevalidar } from "@app/cliente/interface";
+import { usePortaDeRascunhos } from "@app/cliente/rascunhos-interface";
 import { Botao, Esqueleto } from "@app/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { respostaVersoes, type VersoesDaNota } from "../contrato.ts";
@@ -150,6 +151,21 @@ export function Comparacao({
       vigente = false;
     };
   }, [porta, id, marca, leitura]);
+
+  // O texto que o serviço já guardou à parte sai do rascunho, mesmo com o recibo perdido.
+  const rascunhos = usePortaDeRascunhos();
+  useEffect(() => {
+    if (!lidas || rascunhos?.estado() !== "ligado") return;
+    void rascunhos
+      .ler("detalhe-nota", id)
+      .then((salvo) => {
+        const guardado = lidas.items.some(
+          (item) => item.title === salvo?.titulo && item.content === salvo.descricao,
+        );
+        return guardado ? rascunhos.remover("detalhe-nota", id) : false;
+      })
+      .catch(() => false);
+  }, [rascunhos, lidas, id]);
 
   const nota = lidas?.nota;
   const versao = lidas?.items[0];

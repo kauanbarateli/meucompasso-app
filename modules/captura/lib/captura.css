@@ -14,9 +14,21 @@
   box-shadow: 0 0 0 var(--mc-stroke-1) var(--mc-superficie-linha);
 }
 
-/* Com o botão no canto, o fim da página passa por cima dele. */
+/* Com o botão no canto, o fim da página passa por cima dele, e da área segura onde ele sobe. */
 body:has(.captura-flutuante) main {
-  padding-bottom: calc(var(--mc-size-40) + 2 * var(--mc-space-16));
+  padding-bottom: calc(var(--mc-size-40) + 2 * var(--mc-space-16) + env(safe-area-inset-bottom));
+}
+
+/* Menu aberto passa do fim do conteúdo: o espaço cresce até caber o maior, de seis opções. */
+body:has(.captura-flutuante) main:has(details[open]) {
+  padding-bottom: calc(
+    6 *
+    var(--mc-size-44) +
+    var(--mc-size-40) +
+    2 *
+    var(--mc-space-16) +
+    env(safe-area-inset-bottom)
+  );
 }
 
 .captura-aviso {

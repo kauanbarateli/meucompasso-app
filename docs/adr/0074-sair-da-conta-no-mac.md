@@ -20,8 +20,11 @@
 
 ## No serviço
 
-- **`POST /oauth/aparelho/encerrar` encerra o aparelho do próprio acesso,** e nenhum outro. Só vale o acesso de um aplicativo da lista, sem cookie, e só o da entrada mais nova daquele aparelho: o pedido que chega depois de a pessoa entrar de novo é ignorado. A geração do pedido é a do próprio acesso, e o app não a informa. `/oauth/oauth2/revoke` continua sem atendimento: a biblioteca derrubaria todos os aparelhos da pessoa.
+- **`POST /oauth/aparelho/encerrar` encerra o aparelho do próprio acesso,** e nenhum outro. Só vale o acesso de um aplicativo da lista, sem cookie, e só o da entrada mais nova daquele aparelho: o pedido que chega depois de a pessoa entrar de novo é ignorado. A geração do pedido é a do próprio acesso, e o app não a informa. O corpo não é lido: o serviço publicado entrega um fluxo vazio mesmo quando nada veio na rede, e exigir a falta dele recusava todo pedido. `/oauth/oauth2/revoke` continua sem atendimento: a biblioteca derrubaria todos os aparelhos da pessoa.
 - **Sem resposta, a saída local acontece mesmo assim,** e o app diz que o aparelho continua na lista até ser encerrado em Ajustes. O acesso apagado deste Mac não é usado de novo, e o aparelho perde o acesso em 30 dias sem contato.
+- **O cliente de transcrição também encerra a própria ligação** pelo mesmo POST, sem cookie. A lista de clientes é fechada: Mac e o cliente nativo de transcrição configurado. A chave do acesso identifica conta, cliente, aparelho e geração; não se aceita um identificador escolhido pelo pedido. A repetição com o mesmo acesso válido, mesmo ao mesmo tempo, responde `204`, sem modificar outra ligação, sessão ou transcrição já recebida. Um acesso anterior a nova entrada não encerra a entrada nova.
+- **Acesso vencido ou inválido recebe `401` e não encerra a ligação.** O cliente de transcrição apaga a credencial local mesmo assim; a pessoa pode encerrar a ligação pela página Dispositivos. Uma falha de rede tem o mesmo limite: a ligação continua até ser encerrada ou vencer.
+- **Ameaça e limite:** uma credencial roubada pode encerrar sua própria ligação enquanto válida, mas não escolhe outra conta ou aparelho. A validação de geração protege contra um pedido atrasado; a rota não autentica um acesso vencido.
 
 ## Limites
 

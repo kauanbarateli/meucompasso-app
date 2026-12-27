@@ -3,6 +3,8 @@ import { identificador } from "@app/base/identificadores";
 import { z } from "zod";
 
 export const LIMITES = { nome: 200 } as const;
+/** Por tipo: o que a página mostra de início, o que mostra aberto e o que a escolha oferece. */
+export const VINCULOS = { pagina: 20, inteiro: 500, escolha: 200 } as const;
 
 // Conta caracteres como o banco: um emoji vale um. O Postgres não guarda o nulo.
 const nome = z
@@ -82,3 +84,68 @@ export const respostaDoVinculo = z
 export const respostaDosVinculos = z.object({
   vinculos: z.array(z.object({ tarefa: id, projeto: id, nome: z.string() })),
 });
+
+const tipoDeRegistro = z.string().regex(/^[a-z][a-z_]{0,39}$/);
+/** Só o tipo e o identificador: título e conteúdo não entram no vínculo. */
+export const novoVinculo = z.object({ project: id, kind: tipoDeRegistro, target: id });
+export const refazimentoDeVinculo = z.object({ removed: z.literal(false) });
+export const itensPedidos = z.object({
+  id: z.uuid().toLowerCase(),
+  /** O tipo que a pessoa pediu para ver por inteiro. */
+  tipo: tipoDeRegistro.optional(),
+});
+export const registrosPedidos = z.object({
+  id: z.uuid().toLowerCase(),
+  tipo: tipoDeRegistro.optional(),
+});
+export const registroPedido = z.object({ tipo: tipoDeRegistro, alvo: z.uuid().toLowerCase() });
+
+const motivo = z.enum(["excluido", "sem_acesso"]);
+const itemLigado = z.object({
+  id,
+  version: versao,
+  alvo: id,
+  /** Nulos quando o original está indisponível. */
+  titulo: z.string().nullable(),
+  situacao: z.string().nullable(),
+  destino: z.string().nullable(),
+  indisponivel: motivo.nullable(),
+});
+
+export const respostaDosItens = z
+  .object({
+    grupos: z.array(
+      z.object({
+        tipo: z.string(),
+        titulo: z.string(),
+        icone: z.string(),
+        total: contagem,
+        itens: z.array(itemLigado),
+      }),
+    ),
+  })
+  .nullable();
+
+export const respostaDosRegistros = z
+  .object({
+    tipos: z.array(z.object({ tipo: z.string(), titulo: z.string() })),
+    /** O tipo a que os registros pertencem. */
+    tipo: z.string().nullable(),
+    registros: z.array(
+      z.object({ id, titulo: z.string(), situacao: z.string().nullable(), ligado: z.boolean() }),
+    ),
+  })
+  .nullable();
+
+export const respostaDoRegistro = z
+  .object({
+    projetos: z.array(
+      z.object({
+        id,
+        nome: z.string(),
+        arquivado: z.boolean(),
+        ligacao: z.object({ id, version: versao }).nullable(),
+      }),
+    ),
+  })
+  .nullable();

@@ -2074,6 +2074,21 @@
     }
   },
   {
+    "caso": "a página lê da própria cópia as áreas desativadas",
+    "recusa": null,
+    "pedido": { "contract": "ponte-mac/v1", "type": "copia", "action": "areasLer" }
+  },
+  {
+    "caso": "a página não escolhe a conta das áreas",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "areasLer",
+      "account": "outra"
+    }
+  },
+  {
     "caso": "a página entrega miniatura limitada para a cópia da conta ativa",
     "recusa": null,
     "pedido": {
@@ -2215,6 +2230,61 @@
       "type": "alertas",
       "action": "ligar",
       "texto": "R$ 1"
+    }
+  },
+  {
+    "caso": "Agenda atualiza uma conexão Google",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "eventosDoGoogle",
+      "params": {
+        "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "atualizar": "true"
+      }
+    }
+  },
+  {
+    "caso": "Agenda recusa identificador inválido de conexão",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "eventosDoGoogle",
+      "params": {
+        "conexao": "invalido",
+        "atualizar": "true"
+      }
+    }
+  },
+  {
+    "caso": "Agenda guarda o filtro de contas",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "alterarPreferenciaGoogle",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "observed_version": 1,
+        "after": null,
+        "created_at": "2026-12-28T12:00:00.000Z",
+        "changes": {
+          "filter": {
+            "seen": {
+              "own_visible": true,
+              "hidden_connections": []
+            },
+            "next": {
+              "own_visible": true,
+              "hidden_connections": ["0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"]
+            }
+          }
+        }
+      }
     }
   }
 ]

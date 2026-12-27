@@ -3,6 +3,7 @@ import { instante } from "@app/base/tempo";
 import type { Contexto, Entidade } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { lerDocumento, primeiraLinha } from "../dominio.ts";
+import { apagarVersoes } from "./saida-de-versoes.ts";
 import { cadernosDoTitular, notasDoTitular, tabelas } from "./tabelas.ts";
 
 export const PRAZO_DAS_EXCLUIDAS = 30;
@@ -112,6 +113,8 @@ export const nota: Entidade = {
 export const notaRecemCriada: Entidade = {
   ...nota,
   async remover(contexto, id) {
+    // Sem cascata no banco: o que espera escolha sai antes da nota.
+    await apagarVersoes(contexto, { notas: [id] });
     await tabelas(contexto)
       .deleteFrom("notes")
       .where("owner_id", "=", contexto.titular)

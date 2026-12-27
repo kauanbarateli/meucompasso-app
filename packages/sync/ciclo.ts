@@ -3,6 +3,7 @@ import type { Motor, Resultado } from "./motor.ts";
 const EM_USO = 5 * 60_000;
 const EM_REPOUSO = 60 * 60_000;
 const EM_SEGUNDO_PLANO = 60 * 60_000;
+const ESPALHAMENTO_MAXIMO = 3 * 60_000;
 const REPETIR = new Set(["indisponivel", "limite", "muitas_tentativas", "sem_resposta"]);
 
 export interface CicloDeSincronizacao {
@@ -19,6 +20,10 @@ export interface CicloDeSincronizacao {
 /** O que a tela usa para saber que o estado do ciclo mudou. Nada aqui muda quando ele roda. */
 export interface AvisosDoCiclo {
   agora?: () => number;
+  /** Hora comum obtida do serviço; a próxima tentativa continua informada no relógio local. */
+  horaComum?: () => number;
+  /** Deslocamento estável deste aparelho, de zero a três minutos. */
+  deslocamentoDoAparelhoMs?: number;
   aoMudar?: () => void;
 }
 
@@ -26,7 +31,12 @@ export interface AvisosDoCiclo {
 export function criarCicloDeSincronizacao(
   motor: Motor,
   aoTerminar: (resultado: Resultado) => void = () => {},
-  { agora = Date.now, aoMudar = () => {} }: AvisosDoCiclo = {},
+  {
+    agora = Date.now,
+    horaComum = agora,
+    deslocamentoDoAparelhoMs,
+    aoMudar = () => {},
+  }: AvisosDoCiclo = {},
 ): CicloDeSincronizacao {
   let proxima: number | null = null;
   let encerrado = false;
@@ -38,16 +48,33 @@ export function criarCicloDeSincronizacao(
   let retomadaSolicitada = false;
   let agendada: ReturnType<typeof setTimeout> | undefined;
   let rodada: Promise<void> | undefined;
+  let ultimaRodadaConcluida: number | undefined;
 
   function agendar() {
     clearTimeout(agendada);
     proxima = null;
     if (encerrado || pausado || rodada) return;
-    const intervalo =
-      fundo && !gravou
+    const local = agora();
+    const comum = horaComum();
+    const deslocamento = deslocamentoDoAparelhoMs ?? -1;
+    const alinha =
+      !gravou &&
+      espera === 0 &&
+      Number.isFinite(comum) &&
+      Number.isSafeInteger(deslocamento) &&
+      deslocamento >= 0 &&
+      deslocamento <= ESPALHAMENTO_MAXIMO;
+    const fase = alinha ? (((comum - deslocamento) % EM_REPOUSO) + EM_REPOUSO) % EM_REPOUSO : 0;
+    const prazo =
+      ultimaRodadaConcluida === undefined
+        ? EM_REPOUSO
+        : Math.max(0, Math.min(EM_REPOUSO, EM_REPOUSO - (local - ultimaRodadaConcluida)));
+    const intervalo = alinha
+      ? Math.min(EM_REPOUSO - fase, prazo)
+      : fundo && !gravou
         ? EM_SEGUNDO_PLANO
         : espera || (fundo ? EM_SEGUNDO_PLANO : gravou ? EM_USO : EM_REPOUSO);
-    proxima = agora() + intervalo;
+    proxima = local + intervalo;
     agendada = setTimeout(() => void pedir(), intervalo);
   }
 
@@ -81,6 +108,7 @@ export function criarCicloDeSincronizacao(
       return rodada;
     }
     rodada = executar().finally(() => {
+      ultimaRodadaConcluida = agora();
       rodada = undefined;
       agendar();
       if (!encerrado) aoMudar();

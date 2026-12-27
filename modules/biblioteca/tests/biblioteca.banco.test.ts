@@ -2,7 +2,10 @@ import { fuso } from "@app/base/tempo";
 import { contaNoServidor } from "@app/conta/servidor";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { bibliotecaNoServidor } from "../servidor.ts";
+import { criarBibliotecaNoServidor } from "../servidor.ts";
+
+// Sem Notas neste ambiente: o vínculo é provado no serviço montado, em apps/web/tests.
+const bibliotecaNoServidor = criarBibliotecaNoServidor({ notas: () => undefined });
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -252,4 +255,154 @@ it("reserva o identificador da página inicial mesmo depois do expurgo", async (
       .corpo.receipt,
   ).toMatchObject({ result: "rejected", code: "invalido" });
   expect(await historico(obra)).toEqual([]);
+});
+
+async function estante(pessoa = a) {
+  return (await pessoa.consulta("estanteDaBiblioteca")).corpo.data;
+}
+
+async function criarObra(
+  comando: "criarSerie" | "criarFilme",
+  dados: Record<string, unknown>,
+  pessoa = a,
+) {
+  const id = ambiente.novoId();
+  const resposta = await pessoa.comando(comando, { entity_id: id, changes: campos(dados) });
+  expect(resposta.corpo.receipt.result).toBe("applied");
+  return id;
+}
+
+const serie = (mais: Record<string, unknown> = {}) =>
+  criarObra("criarSerie", {
+    title: "Entre margens",
+    release_year: null,
+    season_episodes: [8, 8],
+    season: 2,
+    episode: 3,
+    ...mais,
+  });
+
+const filme = (mais: Record<string, unknown> = {}) =>
+  criarObra("criarFilme", {
+    title: "Luz de julho",
+    release_year: null,
+    duration_minutes: 108,
+    initial_minute: 42,
+    ...mais,
+  });
+
+const assistido = (
+  work_id: string,
+  medida: { season?: number; episode?: number; minute?: number },
+  confirmed_rewind = false,
+) =>
+  campos({
+    work_id,
+    season: medida.season ?? null,
+    episode: medida.episode ?? null,
+    minute: medida.minute ?? null,
+    confirmed_rewind,
+  });
+
+const obra = async (id: string) =>
+  (await estante()).obras.find((item: { id: string }) => item.id === id);
+
+it("marcar o episódio passa ao seguinte, e o 8 de 8 oferece a temporada ou a conclusão", async () => {
+  const id = await serie();
+  expect(await obra(id)).toMatchObject({ vistos: 3, proximo: { temporada: 2, episodio: 4 } });
+  const marcar = async (season: number, episode: number) =>
+    (await a.comando("registrarAssistido", { changes: assistido(id, { season, episode }) })).corpo
+      .receipt.result;
+  expect(await marcar(2, 4)).toBe("applied");
+  expect((await obra(id)).proximo).toEqual({ temporada: 2, episodio: 5 });
+  expect(await marcar(2, 8)).toBe("applied");
+  // Sem temporada seguinte não há próximo, e a série não se conclui sozinha.
+  expect(await obra(id)).toMatchObject({ proximo: null, situacao: "em_andamento" });
+
+  const primeira = await serie({ season: 1, episode: 8 });
+  expect((await obra(primeira)).proximo).toEqual({ temporada: 2, episodio: 1 });
+});
+
+it("recusa o minuto acima da duração e reduzir a duração abaixo do que foi visto", async () => {
+  const id = await filme();
+  const acima = await a.comando("registrarAssistido", { changes: assistido(id, { minute: 109 }) });
+  expect(acima.corpo.receipt).toMatchObject({
+    result: "rejected",
+    code: "minuto_acima_da_duracao",
+  });
+  const menor = await a.comando("alterarObra", {
+    entity_id: id,
+    observed_version: 1,
+    changes: { duration_minutes: { seen: 108, next: 41 } },
+  });
+  expect(menor.corpo.receipt).toMatchObject({ code: "duracao_menor_que_o_visto" });
+  expect(await obra(id)).toMatchObject({ minuto: 42, duration_minutes: 108 });
+});
+
+it("voltar pede confirmação, e desfazer o registro devolve a posição e a situação", async () => {
+  const id = await filme();
+  const abandonar = await a.comando("alterarObra", {
+    entity_id: id,
+    observed_version: 1,
+    changes: { status: { seen: null, next: "abandonado" } },
+  });
+  expect(abandonar.corpo.receipt.result).toBe("applied");
+  const volta = await a.comando("registrarAssistido", { changes: assistido(id, { minute: 10 }) });
+  expect(volta.corpo.receipt).toMatchObject({ code: "confirmar_volta" });
+  const registro = ambiente.novoId();
+  const retomou = await a.comando("registrarAssistido", {
+    entity_id: registro,
+    changes: assistido(id, { minute: 50 }),
+  });
+  expect(retomou.corpo.receipt.result).toBe("applied");
+  expect(await obra(id)).toMatchObject({ minuto: 50 });
+  const desfeito = await a.comando("desfazerAssistido", {
+    entity_id: registro,
+    observed_version: 1,
+    changes: { deleted: { seen: false, next: true } },
+  });
+  expect(desfeito.corpo.receipt.result).toBe("applied");
+  expect(await obra(id)).toMatchObject({ minuto: 42, situacao: "abandonado" });
+});
+
+it("duas obras de mesmo título têm progressos separados", async () => {
+  const antiga = await filme({ release_year: 1999, initial_minute: 5 });
+  const nova = await filme({ release_year: 2024, initial_minute: null });
+  await a.comando("registrarAssistido", { changes: assistido(nova, { minute: 90 }) });
+  expect(await obra(antiga)).toMatchObject({ minuto: 5, release_year: 1999 });
+  expect(await obra(nova)).toMatchObject({ minuto: 90, release_year: 2024 });
+});
+
+it("excluir a obra a tira da estante, e desfazer a devolve com o progresso", async () => {
+  const id = await serie();
+  const excluir = await a.comando("excluirObra", {
+    entity_id: id,
+    observed_version: 1,
+    changes: { deleted: { seen: false, next: true } },
+  });
+  expect(excluir.corpo.receipt.result).toBe("applied");
+  expect(await obra(id)).toBeUndefined();
+  const marcar = await a.comando("registrarAssistido", {
+    changes: assistido(id, { season: 2, episode: 4 }),
+  });
+  expect(marcar.corpo.receipt.code).toBe("nao_encontrado");
+  const voltar = await a.comando("desfazerExclusaoDeObra", {
+    entity_id: id,
+    observed_version: 2,
+    changes: { deleted: { seen: true, next: false } },
+  });
+  expect(voltar.corpo.receipt.result).toBe("applied");
+  expect(await obra(id)).toMatchObject({ temporada: 2, vistos: 3 });
+});
+
+it("o livro excluído sai da leitura atual e da semana", async () => {
+  const id = await criarLivro(200, 20);
+  expect((await estante()).livros).toMatchObject([{ id, situacao: "em_andamento" }]);
+  const excluir = await a.comando("excluirObra", {
+    entity_id: id,
+    observed_version: 1,
+    changes: { deleted: { seen: false, next: true } },
+  });
+  expect(excluir.corpo.receipt.result).toBe("applied");
+  expect(await resumo()).toMatchObject({ livros: [], leituraAtual: null });
 });

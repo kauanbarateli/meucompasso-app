@@ -7,9 +7,11 @@ import { ENDERECO } from "./tela.tsx";
 
 const NO_BLOCO = 3;
 const TITULO = "Projetos";
+/** O cartão mostra nome e progresso: a virada do dia não muda nenhum dos dois. */
+const NO_PAINEL = { mudaComDia: false };
 
 export function ProjetosDoPainel() {
-  const { dados, erro, tentarDeNovo } = useProjetos();
+  const { dados, erro, tentarDeNovo } = useProjetos(NO_PAINEL);
   const { navegacao } = useCliente();
   function abrir(id?: string) {
     navegacao.irPara(ENDERECO);
@@ -55,7 +57,7 @@ export function ProjetosDoPainel() {
 
 /** O registro leva a leitura que o Painel acompanha sem conhecer projetos. */
 function useLeituraDoBloco() {
-  const { dados, demorado, tentarDeNovo, atualizadoEm } = useProjetos();
+  const { dados, demorado, tentarDeNovo, atualizadoEm } = useProjetos(NO_PAINEL);
   return { disponivel: Boolean(dados), fuso: null, demorado, tentarDeNovo, atualizadoEm };
 }
 

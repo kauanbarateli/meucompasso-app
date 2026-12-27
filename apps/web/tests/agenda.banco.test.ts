@@ -1,7 +1,9 @@
+import { respostaSemanaDaAgenda } from "@app/agenda/contrato";
 import { fuso } from "@app/base/tempo";
 import { criarApi } from "@app/servidor/api";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 import { camposParaCriarEvento, definicaoAgendaSintetica as definicao } from "./fixtures/agenda.ts";
 
@@ -704,4 +706,307 @@ it("uma série antiga com fuso de deslocamento fixo não impede a leitura da sem
       (ocorrencia: { event_id?: string }) => ocorrencia.event_id === id,
     ),
   ).toBe(false);
+});
+
+it("junta origens da série na semana e retira só a conta que precisa reconectar", async () => {
+  const b = await ambiente.pessoa({ fuso: "America/New_York" });
+  const conexoes = [ambiente.novoId(), ambiente.novoId(), ambiente.novoId()];
+  const calendarios = [ambiente.novoId(), ambiente.novoId(), ambiente.novoId()];
+  const mestres = [ambiente.novoId(), ambiente.novoId(), ambiente.novoId()];
+  for (const [indice, titular] of [a.titular, a.titular, b.titular].entries()) {
+    await ambiente.comoAdmin(
+      `INSERT INTO connections (owner_id,id,service,external_id,label,connected_at,changed_at,changed_channel)
+       VALUES ($1,$2,'google',$3,$4,now(),now(),'web')`,
+      [titular, conexoes[indice], `origem-${indice}`, `Conta ${indice}`],
+    );
+    await ambiente.comoAdmin(
+      "INSERT INTO connection_permissions (owner_id,connection_id,permission,granted) VALUES ($1,$2,'consultar_eventos',true)",
+      [titular, conexoes[indice]],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO google_calendars (owner_id,id,connection_id,external_id,name,visible,changed_at,changed_channel)
+       VALUES ($1,$2,$3,'calendario','Agenda',true,now(),'web')`,
+      [titular, calendarios[indice], conexoes[indice]],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_at,end_at,start_zone,end_zone,ical_uid,recurrence,changed_at)
+       VALUES ($1,$2,$3,'serie','Encontro sintético','2026-03-09T15:00:00Z','2026-03-09T16:00:00Z',
+         'America/New_York','America/New_York','uid-comum',ARRAY['RRULE:FREQ=WEEKLY;COUNT=3'],now())`,
+      [titular, mestres[indice], calendarios[indice]],
+    );
+  }
+  await ambiente.comoAdmin(
+    `UPDATE google_events SET location='Sala da origem oculta',
+      attendees='[{"name":"Pessoa da origem oculta","email":"oculta@exemplo.invalid","response":"accepted"}]'::jsonb,
+      meeting_url='https://oculta.exemplo.invalid/sala' WHERE owner_id=$1 AND id=$2`,
+    [a.titular, mestres[0]],
+  );
+  await ambiente.comoAdmin(
+    "UPDATE google_calendars SET synced_at='2026-03-16T12:00:00Z', sync_failures=1 WHERE owner_id=$1 AND id=$2",
+    [a.titular, calendarios[0]],
+  );
+  const semanaInicial = await a.consulta("semanaDaAgenda", { date: "2026-03-16" });
+  expect(semanaInicial.corpo.data.occurrences).toMatchObject([
+    {
+      title: "Encontro sintético",
+      starts_at: "2026-03-16T15:00:00.000Z",
+      external: {
+        sources: expect.arrayContaining([
+          expect.objectContaining({ connection_id: conexoes[0] }),
+          expect.objectContaining({ connection_id: conexoes[1] }),
+        ]),
+      },
+    },
+  ]);
+  const painel = await a.consulta("agendaDoPainel");
+  expect(painel.corpo.data.occurrences).toMatchObject([
+    {
+      title: "Encontro sintético",
+      external: {
+        sources: expect.arrayContaining([
+          expect.objectContaining({ connection_id: conexoes[0] }),
+          expect.objectContaining({ connection_id: conexoes[1] }),
+        ]),
+      },
+    },
+  ]);
+  expect(JSON.stringify(semanaInicial.corpo)).not.toContain(conexoes[2]);
+  const lida = respostaSemanaDaAgenda.parse(semanaInicial.corpo.data);
+  expect(lida.google?.accounts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: conexoes[0], delayed_since: "2026-03-16T12:00:00.000Z" }),
+    ]),
+  );
+  if (!lida.google) throw new Error("Faltou o filtro da Agenda.");
+  const filtro = { own_visible: true, hidden_connections: [conexoes[0] as string] };
+  const alteracao = await a.comando("alterarPreferenciaGoogle", {
+    entity_id: a.titular,
+    observed_version: lida.google.version,
+    changes: { filter: { seen: lida.google.filter, next: filtro } },
+  });
+  expect(alteracao.corpo.receipt.result).toBe("applied");
+  const filtrada = respostaSemanaDaAgenda.parse(
+    (await a.consulta("semanaDaAgenda", { date: "2026-03-16" })).corpo.data,
+  );
+  const visivel = filtrada.occurrences.find((item) => !("busy" in item) && item.external);
+  if (!visivel || "busy" in visivel || !visivel.external || !filtrada.google)
+    throw new Error("Faltou o convite visível.");
+  expect(visivel.external.sources).toMatchObject([{ connection_id: conexoes[1] }]);
+  expect(JSON.stringify(visivel.external)).not.toMatch(
+    /Sala da origem oculta|Pessoa da origem oculta|oculta@exemplo|oculta\.exemplo/,
+  );
+  expect(JSON.stringify(visivel.external)).not.toContain(conexoes[0]);
+  const escolha = await a.comando("alterarPreferenciaGoogle", {
+    entity_id: a.titular,
+    observed_version: filtrada.google.version,
+    changes: {
+      category_change: {
+        seen: null,
+        next: { key: visivel.external.category_key, category: "work", seen: null },
+      },
+    },
+  });
+  expect(escolha.corpo.receipt.result).toBe("applied");
+  const concorrente = await a.comando("alterarPreferenciaGoogle", {
+    entity_id: a.titular,
+    observed_version: filtrada.google.version,
+    changes: {
+      category_change: {
+        seen: null,
+        next: { key: visivel.external.category_key, category: "study", seen: null },
+      },
+    },
+  });
+  expect(concorrente.corpo.receipt.result).toBe("conflict");
+  await ambiente.comoAdmin("UPDATE google_events SET id=$3 WHERE owner_id=$1 AND id=$2", [
+    a.titular,
+    mestres[1],
+    ambiente.novoId(),
+  ]);
+  const refeita = respostaSemanaDaAgenda.parse(
+    (await a.consulta("semanaDaAgenda", { date: "2026-03-16" })).corpo.data,
+  );
+  expect(refeita.occurrences).toMatchObject([{ category: "work" }]);
+  expect(refeita.google?.filter).toEqual(filtro);
+  const moduloAgenda = MODULOS.find((modulo) => modulo.id === "agenda");
+  if (!moduloAgenda || moduloAgenda.dadosDaConta.soNoAplicativo)
+    throw new Error("Agenda não disponível para cópia.");
+  const naConta = <T>(
+    titular: typeof a.titular,
+    fazer: (contexto: import("@app/servidor/modulo").Contexto) => Promise<T>,
+  ) =>
+    ambiente.banco.comoPessoa(titular, (banco) =>
+      fazer({ banco, titular, fuso: fuso("America/New_York"), agora: ambiente.relogio.agora() }),
+    );
+  const copia = await naConta(a.titular, moduloAgenda.dadosDaConta.exportar);
+  expect(copia).toMatchObject({
+    preferencias_google: {
+      filter: filtro,
+      categories: { [visivel.external.category_key]: "work" },
+    },
+  });
+  const indevida = await b.comando("alterarPreferenciaGoogle", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { filter: { seen: { own_visible: true, hidden_connections: [] }, next: filtro } },
+  });
+  expect(indevida.corpo.receipt.result).not.toBe("applied");
+  if (!refeita.google) throw new Error("Faltou a preferência salva.");
+  const volta = await a.comando("alterarPreferenciaGoogle", {
+    entity_id: a.titular,
+    observed_version: refeita.google.version,
+    changes: { filter: { seen: filtro, next: { own_visible: true, hidden_connections: [] } } },
+  });
+  expect(volta.corpo.receipt.result).toBe("applied");
+  await ambiente.comoAdmin(
+    "UPDATE connections SET status='needs_reconnect', reason='expired', needs_since=now() WHERE owner_id=$1 AND id=$2",
+    [a.titular, conexoes[0]],
+  );
+  const depois = await a.consulta("semanaDaAgenda", { date: "2026-03-16" });
+  expect(depois.corpo.data.occurrences).toMatchObject([
+    {
+      title: "Encontro sintético",
+      external: { sources: [expect.objectContaining({ connection_id: conexoes[1] })] },
+    },
+  ]);
+  expect(JSON.stringify(depois.corpo.data.occurrences)).not.toContain(conexoes[0]);
+  await ambiente.comoAdmin(
+    "INSERT INTO agenda_google_preferences (owner_id,version,own_visible,hidden_connections,categories,changed_at,changed_channel) VALUES ($1,2,true,'{}','{}',now(),'web')",
+    [b.titular],
+  );
+  await naConta(a.titular, moduloAgenda.dadosDaConta.excluir);
+  const preferencias = await ambiente.comoAdmin(
+    "SELECT owner_id FROM agenda_google_preferences WHERE owner_id IN ($1,$2)",
+    [a.titular, b.titular],
+  );
+  expect(preferencias).toEqual([{ owner_id: b.titular }]);
+});
+
+it("substitui a ocorrência movida, descarta a cancelada e separa convites diferentes", async () => {
+  const conexao = ambiente.novoId();
+  const calendario = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO connections (owner_id,id,service,external_id,label,connected_at,changed_at,changed_channel)
+     VALUES ($1,$2,'google','origem','Conta sintética',now(),now(),'web')`,
+    [a.titular, conexao],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO connection_permissions (owner_id,connection_id,permission,granted) VALUES ($1,$2,'consultar_eventos',true)",
+    [a.titular, conexao],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_calendars (owner_id,id,connection_id,external_id,name,visible,changed_at,changed_channel)
+     VALUES ($1,$2,$3,'calendario','Agenda',true,now(),'web')`,
+    [a.titular, calendario, conexao],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_at,end_at,start_zone,end_zone,ical_uid,recurrence,changed_at)
+     VALUES ($1,$2,$3,'serie','Encontro','2026-03-09T15:00Z','2026-03-09T16:00Z',
+       'America/New_York','America/New_York','uid-serie',ARRAY['RRULE:FREQ=WEEKLY;COUNT=3'],now())`,
+    [a.titular, ambiente.novoId(), calendario],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_at,end_at,start_zone,end_zone,series_id,original_start,ical_uid,changed_at)
+     VALUES ($1,$2,$3,'movida','Encontro','2026-03-17T15:00Z','2026-03-17T16:00Z',
+       'America/New_York','America/New_York','serie','{"date_time":"2026-03-16T15:00:00.000Z"}'::jsonb,'uid-serie',now())`,
+    [a.titular, ambiente.novoId(), calendario],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_at,end_at,start_zone,end_zone,ical_uid,changed_at)
+     VALUES ($1,$2,$3,'outra','Encontro','2026-03-17T15:00Z','2026-03-17T16:00Z',
+       'America/New_York','America/New_York','outro-uid',now())`,
+    [a.titular, ambiente.novoId(), calendario],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_at,end_at,start_zone,end_zone,ical_uid,recurrence,changed_at)
+     VALUES ($1,$2,$3,'serie-cancelada','Não exibir','2026-03-18T15:00Z','2026-03-18T16:00Z',
+       'America/New_York','America/New_York','uid-cancelada',ARRAY['RRULE:FREQ=WEEKLY;COUNT=1'],now())`,
+    [a.titular, ambiente.novoId(), calendario],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,cancelled,series_id,original_start,changed_at)
+     VALUES ($1,$2,$3,'instancia-cancelada',true,'serie-cancelada','{"date_time":"2026-03-18T15:00:00.000Z"}'::jsonb,now())`,
+    [a.titular, ambiente.novoId(), calendario],
+  );
+  const resposta = await a.consulta("semanaDaAgenda", { date: "2026-03-16" });
+  expect(resposta.corpo.data.occurrences).toHaveLength(2);
+  expect(
+    resposta.corpo.data.occurrences.map((item: { starts_at: string }) => item.starts_at),
+  ).toEqual(["2026-03-17T15:00:00.000Z", "2026-03-17T15:00:00.000Z"]);
+});
+
+it("uma sessão só de ocupado não recebe os detalhes da origem conectada", async () => {
+  const conexao = ambiente.novoId();
+  const calendario = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO connections (owner_id,id,service,external_id,label,connected_at,changed_at,changed_channel)
+     VALUES ($1,$2,'google','origem','Conta confidencial',now(),now(),'web')`,
+    [a.titular, conexao],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO connection_permissions (owner_id,connection_id,permission,granted) VALUES ($1,$2,'consultar_eventos',true)",
+    [a.titular, conexao],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_calendars (owner_id,id,connection_id,external_id,name,visible,changed_at,changed_channel)
+     VALUES ($1,$2,$3,'calendario','Agenda',true,now(),'web')`,
+    [a.titular, calendario, conexao],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_at,end_at,start_zone,end_zone,ical_uid,location,attendees,meeting_url,recurrence,changed_at)
+     VALUES ($1,$2,$3,'evento','Título reservado','2026-03-09T15:00Z','2026-03-09T16:00Z',
+       'America/New_York','America/New_York','uid-reservado','Sala reservada',
+       '[{"name":"Participante sintético","email":"pessoa@exemplo.invalid","response":"accepted"}]'::jsonb,
+       'https://reuniao.exemplo.invalid/sala',ARRAY['RRULE:FREQ=WEEKLY;COUNT=4'],now())`,
+    [a.titular, ambiente.novoId(), calendario],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,cancelled,series_id,original_start,changed_at)
+     VALUES ($1,$2,$3,'cancelada',true,'evento','{"date_time":"2026-03-23T15:00:00.000Z"}'::jsonb,now())`,
+    [a.titular, ambiente.novoId(), calendario],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_at,end_at,start_zone,end_zone,ical_uid,changed_at)
+     VALUES ($1,$2,$3,'outro','Outro segredo','2026-03-16T15:00Z','2026-03-16T16:00Z','America/New_York','America/New_York','outro-uid',now())`,
+    [a.titular, ambiente.novoId(), calendario],
+  );
+  const soOcupado = criarApi({
+    ...ambiente.fontes,
+    sessoes: {
+      sessaoDe: async () => ({
+        titular: a.titular,
+        canal: "mac",
+        cliente: "sintetico",
+        doAplicativo: true,
+        capacidades: new Set(["agenda.ler"]),
+      }),
+    },
+  });
+  const url = new URL(`${ORIGEM}/api/v1/consultas/semanaDaAgenda`);
+  url.searchParams.set("date", "2026-03-16");
+  const resposta = await soOcupado.tratar(new Request(url));
+  expect(resposta.status).toBe(200);
+  const corpo = z.object({ data: respostaSemanaDaAgenda }).parse(await resposta.json());
+  expect(corpo.data.occurrences).toMatchObject([
+    { busy: true, starts_at: "2026-03-16T15:00:00.000Z" },
+  ]);
+  expect(corpo.data.occurrences).toHaveLength(1);
+  expect(JSON.stringify(corpo)).not.toMatch(
+    /RRULE|uid-reservado|outro-uid|Outro segredo|Título reservado|Conta confidencial|Sala reservada|Participante sintético|pessoa@exemplo|reuniao\.exemplo/,
+  );
+  url.searchParams.set("date", "2026-03-23");
+  const cancelada = z
+    .object({ data: respostaSemanaDaAgenda })
+    .parse(await (await soOcupado.tratar(new Request(url))).json());
+  expect(cancelada.data.occurrences).toEqual([]);
+  url.searchParams.set("date", "2026-03-30");
+  const seguinte = z
+    .object({ data: respostaSemanaDaAgenda })
+    .parse(await (await soOcupado.tratar(new Request(url))).json());
+  expect(seguinte.data.occurrences).toMatchObject([
+    { busy: true, starts_at: "2026-03-30T15:00:00.000Z" },
+  ]);
+  expect(JSON.stringify([cancelada, seguinte])).not.toMatch(
+    /RRULE|uid-reservado|Título reservado|Participante sintético|pessoa@exemplo/,
+  );
 });

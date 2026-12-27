@@ -6,7 +6,20 @@ final class RecebimentoDaCopiaTests: XCTestCase {
     func testPedidoAnunciaTiposEntendidos() throws {
         let pedido = PedidoDeCopia(cursor: nil, titular: "a")
         let corpo = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(pedido)) as? [String: Any])
-        XCTAssertEqual(corpo["types"] as? [String], ["caderno", "habito", "nota", "tarefa"])
+        XCTAssertEqual(corpo["types"] as? [String], ["caderno", "habito", "nota", "perfis_painel", "tarefa", "versao_de_nota"])
+    }
+
+    func testPaginaDosPerfisConservaEstadoNaCopia() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let estado = #"{"selected":"01990000-0000-7000-8000-000000000001","profiles":[{"id":"01990000-0000-7000-8000-000000000001","name":"Visão geral","blocks":[],"defaults":[]}]}"#
+        let mudanca: [String: Any] = ["type": "perfis_painel", "entity_id": "01990000-0000-7000-8000-000000000002", "version": 2, "operation": "upsert", "fields": ["state": estado]]
+        let resposta: [String: Any] = ["contract": "sync/v1", "request_id": pedido.request_id, "status": "ok", "server_time": "2026-03-16T14:00:00.000Z", "epoch": "epoca", "snapshot": true, "cursor": "ponto", "has_more": false, "changes": [mudanca]]
+        let dados = try JSONSerialization.data(withJSONObject: resposta)
+        let resultado = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(dados, pedido: pedido))
+        let objeto = try XCTUnwrap(JSONSerialization.jsonObject(with: resultado) as? [String: Any])
+        let mudancas = try XCTUnwrap(objeto["changes"] as? [[String: Any]])
+        let campos = try XCTUnwrap(mudancas.first?["fields"] as? [String: Any])
+        XCTAssertEqual(campos["state"] as? String, estado)
     }
 
     func testPaginaAceitaCadernoENotaEDevolveOsCamposAoMotor() throws {

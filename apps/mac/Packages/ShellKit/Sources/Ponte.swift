@@ -29,6 +29,7 @@ public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
     case motor(PedidoDoMotorNaPonte)
     case situacao
     case capaLer
+    case areasLer
     case capaGuardar(id: UUID, versao: Int, focoX: Int, focoY: Int, tipo: String, bytes: Data)
     case ler(leitura: UUID?, pagina: Int)
     case recuperar
@@ -98,12 +99,16 @@ public enum Ponte {
     private static let formatoDeMes = "[0-9]{4}-(?:0[1-9]|1[0-2])"
     /// Sem estes, o pedido com parâmetros não diz o que ler.
     private static let parametrosObrigatorios = [
+        "eventosDoGoogle": ["conexao"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
-        "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"],
+        "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "buscar": ["termo"],
     ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
+        "buscar": ["termo": "(?s:.{1,100})", "grupo": "[a-z0-9_]{1,40}"],
+        "eventosDoGoogle": ["conexao": formatoDeIdentificador, "atualizar": "true|false"],
         "detalheDaTranscricao": ["id": formatoDeIdentificador],
         "trechosDaTranscricao": ["id": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,5}"],
         "avisoDoItem": ["tipo": "[a-z]{1,40}", "id": formatoDeIdentificador],
@@ -270,6 +275,7 @@ public enum Ponte {
             else { throw RecusaDaPonte.campoInvalido }
             return .capaGuardar(id: id, versao: versao, focoX: x.intValue, focoY: y.intValue, tipo: tipo, bytes: bytes)
         case "capaLer" where campos(pedido, basicos): return .capaLer
+        case "areasLer" where campos(pedido, basicos): return .areasLer
         case "situacao" where campos(pedido, basicos): return .situacao
         case "recuperar" where campos(pedido, basicos): return .recuperar
         case "ler" where campos(pedido, basicos): return .ler(leitura: nil, pagina: 0)

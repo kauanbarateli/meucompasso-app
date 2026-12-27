@@ -31,6 +31,9 @@ _Evitar_: consentimento
 A seleção e a posição dos resumos na Home, como Visão geral, Trabalho ou Faculdade. Trocar de perfil preserva os registros e seus vínculos.
 _Evitar_: perfil
 
+**Bloco do Painel**:
+Um resumo registrado por uma área do produto. Cada **Perfil do Painel** guarda se o bloco aparece, seu tamanho e sua posição, mesmo quando ele deixa de estar disponível temporariamente.
+
 **Módulo**:
 Uma área do produto, como Estudos. Ocultar o atalho preserva a atividade; desativar o módulo suspende as operações e conexões dele.
 
@@ -129,7 +132,7 @@ O texto de uma reunião que a pessoa escolheu disponibilizar no Drive do produto
 Um possível compromisso identificado em uma reunião. Vira tarefa por confirmação ou por regra pessoal autorizada.
 
 **Tarefa de origem externa**:
-Tarefa cujo sistema de origem controla o estado compartilhado. Pode ter anotações e reservas de tempo particulares.
+Tarefa cujo sistema de origem controla o estado compartilhado. Pode ter anotações e reservas de tempo particulares. A origem de tarefas publica uma projeção de leitura registrada pela aplicação; falha na origem não impede a lista própria.
 
 **Sessão de estudo**:
 Um período de estudo planejado ou concluído, que pode contribuir para um hábito vinculado.
@@ -146,6 +149,9 @@ O espaço individual de credenciais com desbloqueio próprio, fora da busca gera
 Chave única gerada no aparelho durante a configuração. A pessoa a guarda separada da senha do **Cofre** e confirma que guardou antes do primeiro item. Retomar uma configuração interrompida gera outra chave.
 
 ## Agenda
+
+**Convite conectado**:
+Um compromisso recebido de uma conta conectada. Dois convites representam a mesma ocorrência somente quando coincidem o identificador comum e a ocorrência original; o título e o horário não bastam.
 
 **Evento próprio**:
 Um compromisso pessoal criado na Agenda, com título e, se a pessoa quiser, local e descrição. Pode ocupar um horário ou o dia inteiro e pode se repetir.

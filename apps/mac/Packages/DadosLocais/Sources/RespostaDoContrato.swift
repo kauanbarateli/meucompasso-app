@@ -30,6 +30,7 @@ enum RespostaDoContrato {
 
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
+        "registro_indisponivel": "Este registro não está mais disponível.",
         "nota_grande": "A nota passou do limite. Divida o texto em mais de uma nota.",
         "documento_invalido": "Não foi possível guardar esta formatação.",
         "nota_vazia": "Escreva alguma coisa para guardar a nota.",
@@ -60,10 +61,20 @@ enum RespostaDoContrato {
         "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
         "pagina_acima_do_total": "A página não pode passar do total do livro.",
         "livro_com_registros": "Este livro já tem leitura registrada.",
+        "nota_indisponivel": "Esta nota não está disponível.",
+        "nota_ja_ligada": "Esta nota já está nesta obra.",
+        "referencia_fora_da_obra": "A posição informada não cabe nesta obra.",
+        "confirmar_volta": "Confirme que deseja voltar.",
+        "minuto_acima_da_duracao": "O minuto não pode passar da duração do filme.",
+        "episodio_fora_da_temporada": "Esse episódio passa do total da temporada.",
+        "temporada_nao_cadastrada": "Essa temporada ainda não foi cadastrada.",
+        "duracao_menor_que_o_visto": "A duração não pode ficar menor que o minuto já visto.",
+        "temporada_menor_que_o_visto": "As temporadas não podem ficar menores que o que já foi visto.",
         "ja_convertida": "Esta captura já foi convertida.",
         "destino_indisponivel": "Este destino não está disponível.",
         "destino_mudou": "O que a captura virou já mudou ou foi excluído. Nada foi desfeito.",
         "situacao_invalida": "Essa mudança de situação não está disponível.",
+        "situacao_externa": "A situação é definida na origem.",
         "pagamento_no_futuro": "A data do pagamento não pode ser no futuro.",
         "ja_paga": "Esta conta já está paga.",
         "conta_indisponivel": "Esta conta bancária não está disponível.",
@@ -188,19 +199,22 @@ enum RespostaDoContrato {
         "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
         "due_on": .nulavel(dia), "status": .um(TarefaEmCopia.situacoesConhecidas),
     ]
+    private static let origemDaTarefa = Formato.objeto(
+        ["id": .texto, "name": .texto, "original_status": .texto],
+        opcionais: ["move_command": .texto, "space": .texto, "list": .texto, "url": .nulavel(.texto)])
     /// A conclusão falta no detalhe de quem não concluiu.
     private static let tarefa = Formato.objeto(
-        camposDaTarefa, opcionais: ["due_time": .nulavel(hora), "completed_at": .nulavel(instante)])
+        camposDaTarefa, opcionais: ["due_time": .nulavel(hora), "completed_at": .nulavel(instante), "source": origemDaTarefa])
     /// Só a lista leva a posição: é por ela que o Quadro guarda a ordem dos cartões.
     private static let tarefaDaLista = Formato.objeto(
         camposDaTarefa,
         opcionais: [
             "due_time": .nulavel(hora), "completed_at": .nulavel(instante),
-            "position": .nulavel(.como("[0-9a-f]{32}")),
+            "position": .nulavel(.como("[0-9a-f]{32}")), "source": origemDaTarefa,
         ])
     private static let tarefaDeHoje = Formato.objeto(
         camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 },
-        opcionais: ["due_time": .nulavel(hora)])
+        opcionais: ["due_time": .nulavel(hora), "source": origemDaTarefa])
 
     private static let hora = Formato.como("([01][0-9]|2[0-3]):[0-5][0-9]")
     private static let baseDoHorario = ["date": dia, "time_zone": fuso]
@@ -220,13 +234,50 @@ enum RespostaDoContrato {
     private static let substituto = Formato.nulavel(compromisso)
     private static let quando = Formato.objeto(["schedule": horario, "recurrence": regra])
     private static let intervalo = ["starts_at": instante, "ends_at": instante]
+    private static let convidadoGoogle = Formato.objeto([
+        "name": .nulavel(.texto), "email": .nulavel(.texto), "response": .nulavel(.texto),
+    ])
+    private static let origemGoogle = Formato.objeto([
+        "connection_id": identificador, "connection_label": .texto, "event_id": identificador,
+        "title": .nulavel(.texto), "location": .nulavel(.texto), "meeting_url": .nulavel(.texto),
+        "self_response": .nulavel(.texto), "attendees_incomplete": .logico,
+        "attendees": .lista(convidadoGoogle),
+    ])
+    private static let externoGoogle = Formato.objeto([
+        "original": .nulavel(.texto), "category_key": .texto, "category_override": .nulavel(categoria),
+        "response": .um(["aceito", "talvez", "sem_resposta", "recusado"]), "sources": .lista(origemGoogle),
+    ])
+    private static let contaGoogle = Formato.objeto([
+        "id": identificador, "label": .texto, "status": .um(["active", "needs_reconnect"]),
+        "reason": .nulavel(.texto), "updated_at": .nulavel(instante), "delayed_since": .nulavel(instante),
+    ])
+    private static let estadoGoogle = Formato.objeto([
+        "version": .positivo, "retention_start": instante,
+        "filter": .objeto(["own_visible": .logico, "hidden_connections": .lista(identificador)]),
+        "accounts": .lista(contaGoogle),
+    ])
+    private static let horarioExterno = Formato.alternativas([
+        diaInteiro,
+        .objeto(baseDoHorario.merging(["time": hora, "duration_minutes": .numero(0...1_000_000_000)]) { $1 }),
+    ])
+    private static let inicioOriginalGoogle = Formato.objeto([:], opcionais: [
+        "date": .nulavel(dia), "date_time": .nulavel(instante), "time_zone": .nulavel(.texto),
+    ])
+    private static let eventoGoogle = Formato.objeto([
+        "id": identificador, "calendar_id": identificador, "external_id": .texto, "title": .nulavel(.texto),
+        "ical_uid": .nulavel(.texto), "attendees": .lista(convidadoGoogle), "attendees_incomplete": .logico,
+        "self_response": .nulavel(.texto), "location": .nulavel(.texto), "meeting_url": .nulavel(.texto),
+        "cancelled": .logico, "start_day": .nulavel(dia), "start_at": .nulavel(instante), "start_zone": .nulavel(.texto),
+        "end_day": .nulavel(dia), "end_at": .nulavel(instante), "end_zone": .nulavel(.texto),
+        "series_id": .nulavel(.texto), "original_start": .nulavel(inicioOriginalGoogle), "recurrence": .lista(.texto),
+    ])
     private static let ocorrencia = Formato.alternativas([
         .objeto(intervalo.merging(["busy": .verdadeiro]) { $1 }),
         .objeto(
             intervalo.merging([
                 "event_id": identificador, "original_date": dia, "title": .texto,
-                "category": categoria, "schedule": horario, "has_description": .logico,
-            ]) { $1 }, opcionais: ["task_id": identificador, "location": .texto]),
+                "category": categoria, "schedule": horarioExterno, "has_description": .logico,
+            ]) { $1 }, opcionais: ["task_id": identificador, "location": .texto, "external": externoGoogle]),
     ])
     private static let resumoDaAgenda = [
         "starts_on": dia, "ends_before": dia, "today": dia, "time_zone": fuso,
@@ -240,6 +291,25 @@ enum RespostaDoContrato {
     private static let livro = Formato.objeto([
         "id": identificador, "version": .positivo, "title": .texto, "author": .nulavel(.texto),
         "edition": .nulavel(.texto), "page_count": .nulavel(.positivo), "progresso": progressoDaLeitura,
+    ])
+    private static let situacaoDaObra = Formato.um(["quero_ver", "em_andamento", "concluido", "abandonado"])
+    private static let obraAssistida = Formato.objeto([
+        "id": identificador, "version": .positivo, "kind": .um(["series", "film"]), "title": .texto,
+        "release_year": .nulavel(.positivo), "season_episodes": .nulavel(.lista(.nulavel(.positivo))),
+        "duration_minutes": .nulavel(.positivo), "status": .nulavel(situacaoDaObra), "situacao": situacaoDaObra,
+        "temporada": .nulavel(.positivo), "vistos": .nulavel(.inteiro), "totalDaTemporada": .nulavel(.positivo),
+        "proximo": .nulavel(.objeto(["temporada": .positivo, "episodio": .positivo])),
+        "minuto": .nulavel(.inteiro), "percentual": .nulavel(.numero(0...100)),
+    ])
+    private static let livroNaEstante = Formato.objeto([
+        "id": identificador, "version": .positivo, "status": .nulavel(situacaoDaObra), "situacao": situacaoDaObra,
+    ])
+    private static let notaDaObra = Formato.objeto([
+        "id": identificador, "version": .positivo,
+        "obra": .objeto(["id": identificador, "tipo": .um(["book", "series", "film"]), "titulo": .texto]),
+        "nota": .objeto(["id": identificador, "titulo": .texto, "destino": .texto]),
+        "chapter": .nulavel(.positivo), "page": .nulavel(.positivo),
+        "season": .nulavel(.positivo), "episode": .nulavel(.positivo),
     ])
     private static let diaDaSemanaDeLeitura = Formato.objeto([
         "dia": dia, "minutos": .inteiro, "temRegistro": .logico,
@@ -435,7 +505,31 @@ enum RespostaDoContrato {
     ])
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
+    private static let tipoNaBusca = Formato.como("[a-z0-9_]{1,40}")
+    private static let destinoDaBusca = Formato.objeto([
+        "tela": .como("/[a-z-]*"), "parametro": .como("[a-z]{1,20}"),
+    ])
+    private static let trechoComDestaque = Formato.lista(.objeto(["texto": .texto, "destaque": .logico]))
+
     static let consultas: [String: Formato] = [
+        "perfisDoPainel": .objeto(["version": .positivo, "state": .nulavel(.texto)]),
+        "buscar": .objeto([
+            "grupos": .lista(.objeto([
+                "tipo": tipoNaBusca, "nome": .texto, "destino": destinoDaBusca, "mais": .logico,
+                "itens": .lista(.objeto([
+                    "id": identificador, "titulo": trechoComDestaque, "trecho": trechoComDestaque,
+                    "origem": .nulavel(.texto),
+                ])),
+            ])),
+            "desativados": .lista(.objeto(["nome": .texto, "por": .um(["voce", "operacao"])])),
+            "preparando": .logico,
+        ]),
+        "buscasRecentes": .objeto([
+            "itens": .lista(.objeto([
+                "tipo": tipoNaBusca, "grupo": .texto, "destino": destinoDaBusca, "id": identificador,
+                "titulo": .texto,
+            ])),
+        ]),
         "detalheDaTranscricao": .objeto([
             "title": .texto, "startedAt": instante, "durationMs": .inteiro,
             "speakers": .lista(.objeto([
@@ -605,7 +699,7 @@ enum RespostaDoContrato {
         ]),
         "tarefasDoSeuDia": .objeto(["hoje": dia, "fuso": fuso, "tarefas": .lista(tarefa)]),
         "detalheDaTarefa": .nulavel(tarefa),
-        "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
+        "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)], opcionais: ["sources": .lista(.objeto(["id": .texto, "name": .texto]))]),
         "minhaConta": .nulavel(.objeto([
             "nome": .texto, "email": .nulavel(.texto), "emailConfirmado": .logico, "trocaEmailPendente": .logico, "fuso": fuso,
             "aparencia": .objeto(["theme": .um(["sistema", "claro", "grafite"]),
@@ -626,8 +720,10 @@ enum RespostaDoContrato {
             "id": identificador, "version": .positivo, "fuso": fuso, "reconhecido": .logico,
             "recusados": .lista(fuso),
         ])),
-        "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
-        "agendaDoPainel": .objeto(resumoDaAgenda),
+        "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 },
+                                   opcionais: ["google": estadoGoogle, "google_series_pending": .logico, "unsupported_time_zone": .logico]),
+        "agendaDoPainel": .objeto(resumoDaAgenda, opcionais: ["google": estadoGoogle]),
+        "eventosDoGoogle": .lista(eventoGoogle),
         "agendaDoSeuDia": .objeto(resumoDaAgenda),
         "detalheDoEvento": .objeto([
             "version": .positivo, "exceptions_version": .inteiro,
@@ -646,6 +742,11 @@ enum RespostaDoContrato {
             "occurrences": .lista(.objeto(intervalo.merging(["event_id": identificador]) { $1 })),
         ]),
         "leituraAtual": .objeto(["livro": .nulavel(livro), "fuso": fuso]),
+        "estanteDaBiblioteca": .objeto(["obras": .lista(obraAssistida), "livros": .lista(livroNaEstante)]),
+        "notasDasObras": .objeto([
+            "ligacoes": .lista(notaDaObra),
+            "disponiveis": .nulavel(.lista(.objeto(["id": identificador, "titulo": .texto]))),
+        ]),
         "resumoDaBiblioteca": .objeto([
             "livros": .lista(livro), "leituraAtual": .nulavel(identificador), "semana": semanaDeLeitura,
         ]),

@@ -79,13 +79,15 @@ public final class ArmazemDoMotor {
             func semear<Campos: Codable>(_ lido: MudancaDaCopia, _ campos: Campos) throws {
                 let registro = RegistroInicial(type: lido.type, entity_id: lido.entity_id,
                                                version: lido.version, fields: campos)
-                try banco.gravar(gravar.encode(registro), id: LinhasDoMotor.copia + lido.entity_id)
+                try banco.gravar(gravar.encode(registro), id: LinhasDoMotor.copia + lido.type + "~" + lido.entity_id)
             }
             for lido in (confirmada?.tarefas ?? []) + (confirmada?.outros ?? []) {
                 if let campos = lido.fields { try semear(lido, campos) }
                 if let campos = lido.habito { try semear(lido, campos) }
                 if let campos = lido.caderno { try semear(lido, campos) }
                 if let campos = lido.nota { try semear(lido, campos) }
+                if let campos = lido.perfisDoPainel { try semear(lido, campos) }
+                if let campos = lido.versaoDeNota { try semear(lido, campos) }
             }
             let marcos = MarcosIniciais(cursor: confirmada?.estado.cursor, epoca: confirmada?.estado.epoca,
                                         horaDoServidor: confirmada?.estado.ultimaAtualizacao,

@@ -247,6 +247,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                 if sessao.recebeuDados(do: pedido) {
                     if nome == "tarefasDeHoje" || nome == "minhaConta" { guardarFuso(dados, sessao) }
                     if nome == "capaDoPainel" { reconciliarCapa(dados, na: sessao) }
+                    if nome == "escolhasDeModulos" { guardarAreas(dados, na: sessao) }
                     atualizar(sessao, agora: voltou)
                 } else if let recusa = sessao.recusa {
                     return Self.responderRecusa(recusa, de: sessao)
@@ -373,6 +374,12 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             versao: lida.version, focoX: lida.cover.focus_x, focoY: lida.cover.focus_y)
     }
 
+    /// O que o serviço acabou de dizer sobre as áreas vale também sem internet.
+    private func guardarAreas(_ dados: Data, na sessao: Sessao) {
+        guard let geracao = try? sessao.copia.abrir(), let banco = try? geracao.abrirCopia() else { return }
+        try? AreasEmCopia(banco: banco).guardar(respostaDoServico: dados)
+    }
+
     func responder(_ pedido: PedidoDaCopiaNaPonte, tela: Int) async -> RespostaDoServico {
         if case .situacao = pedido {
             guard let sessao = ativa, await corresponde(sessao, tela: tela) else {
@@ -436,6 +443,23 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                     "type": registro.tipo, "bytes": registro.miniatura.base64EncodedString(),
                 ]
                 return RespostaDoServico(.dados(try JSONSerialization.data(withJSONObject: valor)))
+            } catch {
+                anotarFalhaLocal(error, na: sessao)
+                return Self.falha("sem_resposta", "A cópia deste Mac ainda não está disponível.")
+            }
+        case .areasLer:
+            await conferirPrazo(sessao, tela: tela)
+            guard await corresponde(sessao, tela: tela) else {
+                return Self.falha("sem_sessao", "Entre de novo para continuar.")
+            }
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
+            guard !sessao.coberta else { return Self.falha("sem_sessao", "Entre de novo para continuar.") }
+            do {
+                let desativadas = try sessao.copia.abrir().map {
+                    try AreasEmCopia(banco: $0.abrirCopia()).ler()
+                } ?? []
+                return RespostaDoServico(.dados(
+                    try JSONSerialization.data(withJSONObject: ["desativadas": desativadas])))
             } catch {
                 anotarFalhaLocal(error, na: sessao)
                 return Self.falha("sem_resposta", "A cópia deste Mac ainda não está disponível.")

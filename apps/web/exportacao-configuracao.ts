@@ -7,4 +7,5 @@ export const FORA_DA_EXPORTACAO = [
   "Falhas, alertas e totais de diagnóstico. São registros técnicos que podem reunir informações de várias contas e servem para operar o serviço.",
   "A imagem como foi enviada. Guardamos a versão tratada, sem os metadados da imagem original.",
   "Versões de arquivos que já foram removidas.",
+  "O índice da busca. É uma cópia das palavras dos seus registros e se refaz a partir deles.",
 ] as const;

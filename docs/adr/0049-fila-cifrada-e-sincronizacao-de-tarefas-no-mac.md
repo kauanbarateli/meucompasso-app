@@ -19,8 +19,8 @@ antes de aplicar mudanças. Depois de uma resposta local perdida, o motor relê 
 revisão e as linhas antes de tentar outra transação.
 
 Ao abrir, gravar, voltar ao foco ou reconectar, o ciclo chama o motor. Parado
-sem mudanças, espera cinco minutos em uso e uma hora em segundo plano. O aceite
-pendente pausa o ciclo. Uma indisponibilidade usa espera crescente.
+sem mudanças, espera no máximo uma hora e usa a janela comum descrita no ADR 0084.
+O aceite pendente pausa o ciclo. Uma indisponibilidade usa espera crescente.
 
 A geração anterior conserva seu armazém quando há comandos pendentes ou a
 contagem não pode ser lida. Preparar outra cópia nunca confirma nem apaga os

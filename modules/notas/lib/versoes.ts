@@ -25,9 +25,8 @@ import {
 } from "../contrato.ts";
 import { lerDocumento, primeiraLinha } from "../dominio.ts";
 import { nota, PRAZO_DAS_EXCLUIDAS } from "./entidade.ts";
+import { TIPO_DA_VERSAO } from "./saida-de-versoes.ts";
 import { notasDoTitular, tabelas, versoesDoTitular } from "./tabelas.ts";
-
-export const TIPO_DA_VERSAO = "versao_de_nota";
 
 const quando = (valor: Date | string) => instante(new Date(valor).toISOString());
 /** Documento que não passa na conferência não é mostrado, como na nota. */
@@ -100,6 +99,24 @@ const versao: Entidade = {
       .execute();
   },
   async atualizar(contexto, id, { versao: numero, campos, agora, canal }) {
+    // Sem escolha, é o aparelho que a guardou escrevendo mais nela.
+    if (!("escolha" in campos)) {
+      const { title, content } = campos as { title: string; content: string };
+      await tabelas(contexto)
+        .updateTable("note_versions")
+        .set({
+          title,
+          content,
+          written_channel: canal,
+          version: numero,
+          changed_at: agora,
+          changed_channel: canal,
+        })
+        .where("owner_id", "=", contexto.titular)
+        .where("id", "=", id)
+        .execute();
+      return;
+    }
     const { escolha } = campos as unknown as Escolha;
     // Em duas notas não sobra nada: o texto já é uma nota, criada na mesma transação.
     if (escolha === "duas") {
@@ -154,14 +171,24 @@ const notaMudou: Impedimento = {
   message: "A nota mudou enquanto você escolhia. Confira a mais recente e escolha de novo.",
 };
 
+/**
+ * Um aparelho tem no máximo uma versão pendente por nota: o que se escreve depois da recusa
+ * grava por cima dela, com o mesmo identificador, até a escolha.
+ */
 const guardarVersaoDaNota: ComandoComImpedimento = {
   operacao: "criar",
+  regravavel: true,
   entidade: versao,
   capacidade: "notas.escrever",
   campos: novaVersaoDaNota,
   sigilosos: ["title", "content"],
   corpoMaximo: CORPO_MAXIMO_DA_NOTA,
-  async impedimento(contexto, _id, campos) {
+  async impedimento(contexto, id, campos) {
+    const guardada = await lerVersao(contexto, id);
+    // Escolhida a versão, o texto novo é outra: quem escreve guarda com outro identificador.
+    if (guardada && (guardada.resolved_at !== null || guardada.note_id !== campos.note_id)) {
+      return notaMudou;
+    }
     const conteudo = lerDocumento(campos.content as string);
     if ("motivo" in conteudo) {
       return conteudo.motivo === "grande"

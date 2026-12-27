@@ -15,6 +15,7 @@
     "estilo:corrigir": "biome check --write .",
     "fronteiras": "node config/fronteiras/verificar.ts",
     "testes": "vitest run",
+    "medir:busca": "MEDIR_BUSCA=1 vitest run apps/web/tests/busca-medida.banco.test.ts",
     "banco:recriar": "node infra/banco/recriar.ts",
     "banco:subir": "node infra/banco/comandos.ts subir",
     "banco:parar": "node infra/banco/comandos.ts parar",

@@ -19,12 +19,27 @@ final class ImagemParaRecorteTests: XCTestCase {
         return dados as Data
     }
 
+    private func conferirSemMetadadosOriginais(_ propriedades: [CFString: Any], file: StaticString = #filePath, line: UInt = #line) {
+        // ImageIO sintetiza dimensões e espaço de cor a partir dos novos pixels.
+        let exif = propriedades[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
+        let permitidos: Set<CFString> = [kCGImagePropertyExifPixelXDimension, kCGImagePropertyExifPixelYDimension,
+                                         kCGImagePropertyExifColorSpace]
+        XCTAssertTrue(Set(exif.keys).isSubset(of: permitidos), "EXIF original permaneceu", file: file, line: line)
+        XCTAssertNil(propriedades[kCGImagePropertyGPSDictionary], file: file, line: line)
+        XCTAssertNil(propriedades[kCGImagePropertyIPTCDictionary], file: file, line: line)
+    }
+
     func testMiniaturaLimitadaSemMetadadosERecortesDeProporcoesDiferentes() throws {
-        let preparada = try ImagemParaRecorte(dados: imagem(largura: 1200, altura: 800))
+        let original = try imagem(largura: 1200, altura: 800)
+        let fonte = try XCTUnwrap(CGImageSourceCreateWithData(original as CFData, nil))
+        let antes = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(fonte, 0, nil) as? [CFString: Any])
+        let exif = try XCTUnwrap(antes[kCGImagePropertyExifDictionary] as? [CFString: Any])
+        XCTAssertEqual(exif[kCGImagePropertyExifUserComment] as? String, "privado")
+        let preparada = try ImagemParaRecorte(dados: original)
         XCTAssertLessThanOrEqual(preparada.miniatura.count, 128_000)
         let miniatura = try XCTUnwrap(CGImageSourceCreateWithData(preparada.miniatura as CFData, nil))
         let propriedades = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(miniatura, 0, nil) as? [CFString: Any])
-        XCTAssertNil(propriedades[kCGImagePropertyExifDictionary])
+        conferirSemMetadadosOriginais(propriedades)
         XCTAssertLessThanOrEqual(propriedades[kCGImagePropertyPixelWidth] as? Int ?? 9999, 512)
         let quadrado = try preparada.recortar(x: 0, y: 0, largura: 0.5, altura: 0.75)
         let largo = try preparada.recortar(x: 0, y: 0, largura: 1, altura: 0.5)
@@ -33,7 +48,7 @@ final class ImagemParaRecorteTests: XCTestCase {
             let props = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(origem, 0, nil) as? [CFString: Any])
             XCTAssertEqual(props[kCGImagePropertyPixelWidth] as? Int, largura)
             XCTAssertEqual(props[kCGImagePropertyPixelHeight] as? Int, altura)
-            XCTAssertNil(props[kCGImagePropertyExifDictionary])
+            conferirSemMetadadosOriginais(props)
         }
     }
 

@@ -13,6 +13,18 @@ interface Tabelas {
     changed_at: Date | string;
     changed_channel: Canal;
   };
+  project_links: {
+    owner_id: string;
+    id: string;
+    version: number;
+    project_id: string;
+    kind: string;
+    target_id: string;
+    removed_at: Date | string | null;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+  };
   project_tasks: {
     owner_id: string;
     task_id: string;

@@ -345,6 +345,64 @@ test("informa o risco de e-mail pendente e permite dispensar o aviso", async ({ 
   await expect(page.getByRole("region", { name: "E-mail não confirmado" })).toBeVisible();
 });
 
+test("o aviso de e-mail segue a margem dos blocos, com altura contida", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "A geometria é a mesma nas duas cascas.");
+  await app.abrir();
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await expect(aviso).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  // A foto e a névoa não recebem clique: aqui recebem, para mostrar se cobrem o aviso.
+  await page.addStyleTag({
+    content: ".painel-foto, .painel-cabecalho::before { pointer-events: auto !important }",
+  });
+  for (const [largura, teto] of [
+    [1440, 150],
+    [768, 230],
+    [320, 290],
+  ] as const) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const medida = await aviso.evaluate((elemento) => {
+      const blocos = document.querySelector(".painel-blocos");
+      const cabecalho = document.querySelector(".painel-cabecalho");
+      const painel = blocos?.parentElement;
+      if (!blocos || !cabecalho || !painel) throw new Error("Painel ausente.");
+      // A capa escolhida é mais alta que a foto padrão: é o pior caso.
+      cabecalho.classList.add("painel-cabecalho--capa");
+      window.scrollTo(0, 0);
+      const caixa = elemento.getBoundingClientRect();
+      const borda = painel.getBoundingClientRect();
+      const coberto = !elemento.contains(
+        document.elementFromPoint(caixa.left + caixa.width / 2, caixa.top + 2),
+      );
+      cabecalho.classList.remove("painel-cabecalho--capa");
+      return {
+        esquerda: caixa.left - borda.left - Number.parseFloat(getComputedStyle(painel).paddingLeft),
+        direita:
+          borda.right - caixa.right - Number.parseFloat(getComputedStyle(painel).paddingRight),
+        altura: caixa.height,
+        vao: blocos.getBoundingClientRect().top - caixa.bottom,
+        sobra: Math.max(
+          ...[...elemento.querySelectorAll("*")].map(
+            (filho) => filho.getBoundingClientRect().right - caixa.right,
+          ),
+        ),
+        coberto,
+      };
+    });
+    const onde = `${largura} px ${JSON.stringify(medida)}`;
+    expect(Math.abs(medida.esquerda), onde).toBeLessThanOrEqual(1);
+    expect(Math.abs(medida.direita), onde).toBeLessThanOrEqual(1);
+    expect(medida.altura, onde).toBeLessThanOrEqual(teto);
+    expect(medida.vao, onde).toBeLessThanOrEqual(18.5);
+    expect(medida.sobra, onde).toBeLessThanOrEqual(0);
+    expect(medida.coberto, onde).toBe(false);
+  }
+});
+
 test("o aviso envia o código e mostra a confirmação", async ({ page, app }) => {
   await app.abrir();
   await page.route("**/api/confirmar-email", async (rota) => {

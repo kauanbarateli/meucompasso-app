@@ -1,8 +1,12 @@
+import type { TransporteClickUp } from "@app/conectores/clickup/tarefas";
 import { criarAutorizadorGoogle } from "@app/conectores/google/autorizacao";
 import type { ProvedorSimulado } from "@app/conectores/simulador-autorizacao";
 import { type Provedor, provedorDoGoogle } from "@app/conexoes/servidor";
 
-export type ProvedorDeDesenvolvimento = Provedor & { autorizador: ProvedorSimulado };
+export type ProvedorDeDesenvolvimento = Provedor & {
+  autorizador: ProvedorSimulado;
+  transportarClickUp?: TransporteClickUp;
+};
 
 type CadastroDeDesenvolvimento = (origem: string) => readonly ProvedorDeDesenvolvimento[];
 

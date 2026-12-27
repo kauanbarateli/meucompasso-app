@@ -4,10 +4,30 @@ import { useCliente } from "@app/cliente/interface";
 import { useCallback, useEffect, useState } from "react";
 import type { z } from "zod";
 import { respostaSemanaDaAgenda } from "../contrato.ts";
-import { inicioDaSemana, type Ocorrencia } from "../dominio.ts";
+import { type Categoria, inicioDaSemana, type Ocorrencia } from "../dominio.ts";
 
 type SemanaLida = z.infer<typeof respostaSemanaDaAgenda>;
-export type HorarioDaSemana = Ocorrencia & { has_description: boolean; busy?: true };
+export type HorarioDaSemana = Ocorrencia & {
+  has_description: boolean;
+  busy?: true;
+  external?: {
+    original: string | null;
+    category_key: string;
+    category_override: Categoria | null;
+    response: "aceito" | "talvez" | "sem_resposta" | "recusado";
+    sources: {
+      connection_id: string;
+      connection_label: string;
+      event_id: string;
+      title: string | null;
+      location: string | null;
+      meeting_url: string | null;
+      self_response: string | null;
+      attendees_incomplete: boolean;
+      attendees: { name: string | null; email: string | null; response: string | null }[];
+    }[];
+  };
+};
 export type Semana = Omit<SemanaLida, "occurrences"> & { occurrences: HorarioDaSemana[] };
 
 function normalizar(semana: SemanaLida): Semana {

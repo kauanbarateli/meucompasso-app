@@ -120,11 +120,13 @@ export const haNotaPorSair = (visao: Visao) =>
 const versoesPorSair = ({ pendencias }: Visao) =>
   pendencias.filter(({ command, estado }) => command === GUARDAR_VERSAO && estado !== "recebido");
 
-/** As versões da cópia e as que ainda estão na fila deste Mac. */
+/**
+ * As versões da cópia e as que ainda estão na fila deste Mac. A mesma versão pode ter mais de um
+ * envio por sair: vale o último texto.
+ */
 function versoesDoMotor(visao: Visao): VersaoNoAparelho[] {
   const daCopia = visao.registros.filter(({ type }) => type === "versao_de_nota");
   const conhecidas = new Set(daCopia.map(({ entity_id }) => entity_id));
-  const daFila = versoesPorSair(visao).filter(({ entityId }) => !conhecidas.has(entityId));
   const ler = (
     id: string,
     version: number,
@@ -140,29 +142,42 @@ function versoesDoMotor(visao: Visao): VersaoNoAparelho[] {
     written_channel: texto(campos.written_channel, "mac"),
     created_at: texto(campos.created_at, criada),
   });
-  return [
-    ...daCopia.map((r) => ler(r.entity_id, r.version, r.fields, "")),
-    ...daFila.map(({ entityId, changes, criadaEm }) =>
-      ler(
-        entityId,
-        1,
-        Object.fromEntries(Object.entries(changes).map(([campo, { next }]) => [campo, next])),
-        criadaEm,
-      ),
-    ),
-  ];
+  const todas = new Map(
+    daCopia.map((r) => [r.entity_id, ler(r.entity_id, r.version, r.fields, "")]),
+  );
+  for (const { entityId, changes, criadaEm } of versoesPorSair(visao)) {
+    const campos = Object.fromEntries(
+      Object.entries(changes).map(([campo, { next }]) => [campo, next]),
+    );
+    const antes = todas.get(entityId);
+    // Sobre a que já chegou, só o texto muda.
+    todas.set(
+      entityId,
+      antes && conhecidas.has(entityId)
+        ? {
+            ...antes,
+            title: texto(campos.title, antes.title),
+            content: typeof campos.content === "string" ? campos.content : antes.content,
+          }
+        : ler(entityId, 1, campos, antes?.created_at ?? criadaEm),
+    );
+  }
+  return [...todas.values()];
 }
+
+const ESCREVE = new Set(["salvarNota", "criarNota"]);
 
 /**
  * O texto que o serviço recusou porque a nota mudou: o que se escreveu aqui por cima do que a
- * cópia tem. Nulo quando algo além do texto está junto, ou quando o documento não está à mão.
+ * cópia tem. Mover e arquivar na mesma fila vêm junto, para saírem depois. Nulo quando há outra
+ * coisa por sair, ou quando o documento não está à mão.
  */
 export function textoRecusado(visao: Visao, id: string) {
   const dela = visao.pendencias.filter(
     (p) => ehDeNota(p.command) && p.entityId === id && p.estado !== "recebido",
   );
-  const ultima = dela.at(-1);
-  if (!ultima || dela.some((p) => p.command !== "salvarNota" && p.command !== "criarNota")) {
+  const ultima = dela.findLast((p) => ESCREVE.has(p.command));
+  if (!ultima || dela.some((p) => !ESCREVE.has(p.command) && p.command !== "organizarNota")) {
     return null;
   }
   const registro = visao.registros.find((r) => r.type === "nota" && r.entity_id === id);
@@ -172,9 +187,21 @@ export function textoRecusado(visao: Visao, id: string) {
   };
   const [title, content] = [escrito("title"), escrito("content")];
   return typeof title === "string" && typeof content === "string"
-    ? { title, content, operacao: ultima.operationId, criadaEm: ultima.criadaEm }
+    ? {
+        title,
+        content,
+        operacao: ultima.operationId,
+        criadaEm: ultima.criadaEm,
+        organizacoes: dela.filter((p) => p.command === "organizarNota"),
+        versaoNaCopia: registro?.version ?? null,
+      }
     : null;
 }
+
+/** A nota mudou antes do envio, ou o que vinha antes na fila não entrou. */
+const MUDOU_ANTES = new Set(["versao_antiga", "operacao_anterior_sem_efeito"]);
+export const recusaPorMudanca = (codigo: string | null | undefined) =>
+  MUDOU_ANTES.has(codigo ?? "");
 
 /** As notas com um texto que a fila levou e o serviço recusou por a nota ter mudado. */
 export const notasRecusadas = ({ pendencias }: Visao) => [
@@ -182,9 +209,7 @@ export const notasRecusadas = ({ pendencias }: Visao) => [
     pendencias
       .filter(
         (p) =>
-          p.command === "salvarNota" &&
-          p.estado === "conflito" &&
-          p.recibo?.code === "versao_antiga",
+          p.command === "salvarNota" && p.estado === "conflito" && recusaPorMudanca(p.recibo?.code),
       )
       .map((p) => p.entityId),
   ),
@@ -235,6 +260,36 @@ function aplicar(
     };
   }
   return item;
+}
+
+/**
+ * O texto que ia para uma outra versão já escolhida em outro aparelho: o serviço não grava nela,
+ * e ele precisa de um identificador novo. Um por versão, o último texto.
+ */
+export function versoesRecusadas(visao: Visao) {
+  const recusadas = new Map(
+    versoesPorSair(visao)
+      .filter(({ recibo }) => recibo?.code === "versao_antiga")
+      .map(({ entityId }) => [
+        entityId,
+        versoesPorSair(visao).filter((p) => p.entityId === entityId),
+      ]),
+  );
+  return [...recusadas].flatMap(([versao, dela]) => {
+    const ultima = dela.at(-1) as Pendente;
+    const { note_id, title, content } = ultima.changes;
+    if (typeof content?.next !== "string") return [];
+    return [
+      {
+        versao,
+        nota: texto(note_id?.next),
+        title: texto(title?.next),
+        content: content.next,
+        operacao: ultima.operationId,
+        criadaEm: ultima.criadaEm,
+      },
+    ];
+  });
 }
 
 /** Para onde foram as notas dos cadernos excluídos aqui e ainda não enviados. */
@@ -410,11 +465,17 @@ export function comAsPorSair(
   if (!haNotaPorSair(visao)) return resposta;
   const filas = porSair(visao);
   const daqui = notasDoMotor(visao);
-  const novas = versoesPorSair(visao).map(({ entityId }) => entityId);
+  const naCopia = new Set(
+    visao.registros.filter(({ type }) => type === "versao_de_nota").map((r) => r.entity_id),
+  );
+  const novas = versoesPorSair(visao)
+    .map(({ entityId }) => entityId)
+    .filter((id) => !naCopia.has(id));
   const daFila = daqui.versoes.filter(({ id }) => novas.includes(id));
-  const somarVersoes = <T extends { id: string; versoes: number }>(item: T) => ({
+  // Resposta guardada antes de existirem versões vem sem o campo, e a falta vale zero.
+  const somarVersoes = <T extends { id: string; versoes?: number }>(item: T) => ({
     ...item,
-    versoes: item.versoes + quantas(daFila, item.id),
+    versoes: (item.versoes ?? 0) + quantas(daFila, item.id),
   });
 
   if (nome === "versoesDaNota") {

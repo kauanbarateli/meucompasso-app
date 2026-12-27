@@ -9,7 +9,7 @@ import {
 import type { CanalDaPonte, FalhaDaPonte, PortaDeDadosDoMac } from "@app/cliente/mac";
 import type { Visao } from "@app/sync/motor";
 import type { Comando, Recibo } from "@app/sync/protocolo";
-import { prazoDaEscolha } from "@app/tarefas/dominio";
+import { montarTarefasDoSeuDia, prazoDaEscolha, type TarefaDoDia } from "@app/tarefas/dominio";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "@app/tarefas/interface";
 import {
   detalheDaTarefa,
@@ -67,6 +67,109 @@ export function ligarTarefasAoMotor(
       for (const ouvir of ouvintesDeRecibo) ouvir(comando, recibo);
     },
   );
+  // O catálogo de origens é metadado da conta; não guarda tarefas nem conteúdo externo.
+  const chaveDasOrigens = `tarefas.origens.${base.conta}`;
+  type Origem = { id: string; name: string };
+  let origens: Origem[] = [];
+  try {
+    const valor: unknown = JSON.parse(localStorage.getItem(chaveDasOrigens) ?? "[]");
+    if (Array.isArray(valor))
+      origens = valor.filter(
+        (item): item is Origem =>
+          typeof item?.id === "string" &&
+          typeof item?.name === "string" &&
+          item.id.length <= 100 &&
+          item.name.length <= 100,
+      );
+  } catch {
+    /* Se o armazenamento estiver indisponível, a lista continua funcionando. */
+  }
+  const registrarOrigens = (resposta: unknown) => {
+    const valor =
+      resposta && typeof resposta === "object" && "sources" in resposta ? resposta.sources : [];
+    origens = Array.isArray(valor)
+      ? valor.filter(
+          (item): item is Origem =>
+            typeof item?.id === "string" &&
+            typeof item?.name === "string" &&
+            item.id.length <= 100 &&
+            item.name.length <= 100,
+        )
+      : [];
+    try {
+      localStorage.setItem(chaveDasOrigens, JSON.stringify(origens));
+    } catch {
+      /* Sem cache, a lista permanece disponível. */
+    }
+  };
+  const incluirOrigens = (nome: string, resposta: unknown) =>
+    nome === "listaDeTarefas" && origens.length && resposta && typeof resposta === "object"
+      ? { ...resposta, sources: origens }
+      : resposta;
+  const externasRecentes = new Map<string, { resposta: unknown; ate: number }>();
+  const buscasExternas = new Set<string>();
+  const chaveDaLeitura = (nome: string, parametros?: Record<string, string>) =>
+    JSON.stringify([nome, parametros ?? {}]);
+  function mesclarOrigem(nome: string, local: unknown, remoto: unknown) {
+    if (
+      !local ||
+      typeof local !== "object" ||
+      !("tarefas" in local) ||
+      !Array.isArray(local.tarefas) ||
+      !remoto ||
+      typeof remoto !== "object" ||
+      !("tarefas" in remoto) ||
+      !Array.isArray(remoto.tarefas)
+    )
+      return local;
+    const ids = new Set(local.tarefas.map((item: { id?: string }) => item.id));
+    const externas = remoto.tarefas.filter(
+      (item: { id?: string; source?: unknown }) => item.source && !ids.has(item.id),
+    );
+    const tarefas = [...local.tarefas, ...externas] as TarefaDoDia[];
+    if (nome === "listaDeTarefas") return incluirOrigens(nome, { ...local, tarefas });
+    if (nome === "tarefasDeHoje")
+      return {
+        ...local,
+        tarefas,
+        abertas: tarefas.filter((item) => item.status !== "done").length,
+        concluidas: tarefas.filter((item) => item.status === "done").length,
+      };
+    if (nome === "tarefasDoSeuDia")
+      return {
+        ...local,
+        tarefas: montarTarefasDoSeuDia(tarefas, fontes.relogio.agora(), motor.fuso()),
+      };
+    return local;
+  }
+  function atualizarOrigens(
+    nome: string,
+    parametros: Record<string, string> | undefined,
+    chave: string,
+  ) {
+    if (buscasExternas.has(chave) || encerrada) return;
+    buscasExternas.add(chave);
+    setTimeout(() => {
+      if (encerrada || semRede() || !aceitaDadosLocais()) {
+        buscasExternas.delete(chave);
+        return;
+      }
+      void base
+        .consultar(nome, parametros)
+        .then(
+          (resposta) => {
+            if (encerrada || semRede() || !aceitaDadosLocais()) return;
+            if (nome === "listaDeTarefas") registrarOrigens(resposta);
+            externasRecentes.set(chave, { resposta, ate: performance.now() + 5_000 });
+            for (const ouvir of ouvintes) ouvir();
+          },
+          () => {
+            externasRecentes.delete(chave);
+          },
+        )
+        .finally(() => buscasExternas.delete(chave));
+    }, 0);
+  }
   const envio = criarEnvioNaTela(motor, semRede, () => atualizar());
   const atualizarEnvio = () =>
     envio.atualizar().catch(() => {
@@ -173,18 +276,35 @@ export function ligarTarefasAoMotor(
       await primeiraLeitura;
       if (aceitaDadosLocais() && (semRede() || temAlteracaoLocal)) {
         const local = await lerSeDisponivel(nome, parametros);
-        if (local !== undefined) return local;
+        if (local !== undefined) {
+          if (!semRede() && ["listaDeTarefas", "tarefasDeHoje", "tarefasDoSeuDia"].includes(nome)) {
+            const chave = chaveDaLeitura(nome, parametros);
+            const recente = externasRecentes.get(chave);
+            if (!recente || recente.ate <= performance.now())
+              atualizarOrigens(nome, parametros, chave);
+            if (recente && recente.ate > performance.now())
+              return mesclarOrigem(nome, local, recente.resposta);
+          }
+          return incluirOrigens(nome, local);
+        }
       }
       try {
         const resposta = await base.consultar(nome, parametros);
+        if (nome === "listaDeTarefas") registrarOrigens(resposta);
+        if (["listaDeTarefas", "tarefasDeHoje", "tarefasDoSeuDia"].includes(nome))
+          externasRecentes.set(chaveDaLeitura(nome, parametros), {
+            resposta,
+            ate: performance.now() + 5_000,
+          });
         conferirRede();
-        if (semRede()) return (await lerSeDisponivel(nome, parametros)) ?? resposta;
+        if (semRede())
+          return incluirOrigens(nome, (await lerSeDisponivel(nome, parametros)) ?? resposta);
         return resposta;
       } catch (erro) {
         conferirRede();
         if (semRede()) {
           const local = await lerSeDisponivel(nome, parametros);
-          if (local !== undefined) return local;
+          if (local !== undefined) return incluirOrigens(nome, local);
         }
         throw erro;
       }
@@ -309,6 +429,8 @@ export function ligarTarefasAoMotor(
     },
     encerrar() {
       encerrada = true;
+      externasRecentes.clear();
+      buscasExternas.clear();
       ouvintes.clear();
       ouvintesDeRecibo.clear();
       window.removeEventListener("focus", retomar);

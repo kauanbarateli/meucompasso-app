@@ -1,6 +1,6 @@
 /** A porta de dados pela API, na mesma origem: o navegador manda o cookie sozinho. */
 import { type Instante, instante } from "@app/base/tempo";
-import { FalhaDeDados, type PortaDeDados, type Recibo } from "./dados.ts";
+import { CONSULTAS_NO_CORPO, FalhaDeDados, type PortaDeDados, type Recibo } from "./dados.ts";
 import { idDoPedido } from "./diagnostico.ts";
 
 /** Sem resposta neste tempo, a tela devolve o controle. Reenviar é seguro. */
@@ -63,6 +63,14 @@ export function criarDadosHttp(
   return {
     conta,
     async consultar(nome, parametros) {
+      if (CONSULTAS_NO_CORPO.has(nome)) {
+        const resposta = await pedir(`/api/v1/consultas/${nome}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(parametros ?? {}),
+        });
+        return resposta.data;
+      }
       const busca = parametros ? `?${new URLSearchParams(parametros)}` : "";
       return (await pedir(`/api/v1/consultas/${nome}${busca}`)).data;
     },

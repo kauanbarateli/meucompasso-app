@@ -32,6 +32,10 @@ const servico = comContaSintetica(porta, pedido ? fuso(pedido) : null);
  * sessão do navegador, para valerem depois de uma recarga, como no app.
  */
 const busca = new URLSearchParams(location.search);
+if (busca.has("consumo")) {
+  // No app, o Swift entrega a preferência anônima da instalação antes de carregar a página.
+  Object.defineProperty(globalThis, "__janelaPassivaDoMac", { value: 90_000 });
+}
 type SituacaoSimulada = { status: string; notice?: string };
 const lerAcesso = (): SituacaoSimulada => {
   const guardado = sessionStorage.getItem("acesso-simulado");

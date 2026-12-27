@@ -694,6 +694,14 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO project_tasks (owner_id, task_id, project_id, version, changed_at, changed_channel)
        SELECT t.owner_id, t.id, p.id, 2, now(), 'web'
          FROM tasks t JOIN projects p ON p.owner_id = t.owner_id ORDER BY t.id LIMIT 1`,
+    `INSERT INTO project_links
+         (owner_id, id, project_id, kind, target_id, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, 'nota', gen_random_uuid(), now(), now(), 'web'
+         FROM projects ORDER BY owner_id, id LIMIT 1`,
+    `INSERT INTO work_notes
+         (owner_id, id, version, work_id, note_id, chapter, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, id, gen_random_uuid(), 4, now(), now(), 'web'
+         FROM works ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
        SELECT owner_id, gen_random_uuid(), 'ensaio', 'tarefa', id, now() FROM tasks LIMIT 1`,
     `INSERT INTO external_operations
@@ -726,6 +734,12 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          changed_channel)
        SELECT owner_id, gen_random_uuid(), 'habitos', TRUE, FALSE, now(), now(), 'web'
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO search_entries (owner_id, entity_type, entity_id, title_words, words, changed_at)
+       SELECT owner_id, 'tarefa', id, ' sintetica', ' sintetica', now()
+         FROM tasks ORDER BY owner_id, id LIMIT 1`,
+    `INSERT INTO search_recents (owner_id, id, entity_type, entity_id, opened_at)
+       SELECT owner_id, gen_random_uuid(), 'tarefa', id, now()
+         FROM tasks ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO habit_marks (owner_id, habit_id, marked_on, created_at)
        SELECT owner_id, id, '2026-03-18', now() FROM habits`,
     `INSERT INTO habit_pauses (owner_id, habit_id, reason, starts_on)
@@ -846,6 +860,33 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
        VALUES ($1, gen_random_uuid(), 'google', 'conta-da-copia',
                'Conta sintética para a cópia', now(), now(), 'web')`,
+    // ClickUp: aqui só importa cada tabela levar uma linha, e a conexão já criada serve a todas.
+    `INSERT INTO clickup_task_links (owner_id, id, workspace_id, external_id)
+       VALUES ($1, gen_random_uuid(), 'espaco-sintetico', 'tarefa-externa')`,
+    `INSERT INTO clickup_task_access (owner_id, task_id, connection_id, content)
+       SELECT l.owner_id, l.id, c.id, '{}'::jsonb
+         FROM clickup_task_links l JOIN connections c USING (owner_id) WHERE l.owner_id = $1`,
+    `INSERT INTO clickup_task_positions (owner_id, task_id, position)
+       SELECT owner_id, id, repeat('4', 32) FROM clickup_task_links WHERE owner_id = $1`,
+    `INSERT INTO clickup_catalog
+       (owner_id, id, connection_id, workspace_id, kind, external_id, space_id, name, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, 'espaco-sintetico', 'list', 'lista-sintetica',
+              'area-sintetica', 'Lista sintética', now(), 'web'
+         FROM connections WHERE owner_id = $1`,
+    `INSERT INTO clickup_loads
+       (owner_id, id, connection_id, workspace_id, generation, assignee_id, selected_lists, closed_since, started_at)
+       SELECT owner_id, gen_random_uuid(), id, 'espaco-sintetico', 1, 'pessoa-sintetica', '[]'::jsonb,
+              now(), now()
+         FROM connections WHERE owner_id = $1`,
+    `INSERT INTO clickup_load_items (owner_id, connection_id, workspace_id, external_id, content)
+       SELECT owner_id, connection_id, workspace_id, 'tarefa-externa', '{}'::jsonb
+         FROM clickup_loads WHERE owner_id = $1`,
+    `INSERT INTO clickup_discoveries (owner_id, id, connection_id, generation, started_at)
+       SELECT owner_id, gen_random_uuid(), id, 1, now() FROM connections WHERE owner_id = $1`,
+    `INSERT INTO clickup_status_groups
+       (owner_id, id, connection_id, workspace_id, original_status, local_group, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, 'espaco-sintetico', 'aberta', 'open', now(), 'web'
+         FROM connections WHERE owner_id = $1`,
     `INSERT INTO connection_permissions (owner_id, connection_id, permission)
        SELECT owner_id, id, 'consultar_calendarios' FROM connections WHERE owner_id = $1`,
     `INSERT INTO google_calendars
@@ -856,6 +897,8 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
        SELECT owner_id, gen_random_uuid(), id, 'evento-da-copia', 'Evento sintético', '2026-03-16', '2026-03-17', now()
          FROM google_calendars WHERE owner_id = $1`,
+    `INSERT INTO agenda_google_preferences (owner_id,version,own_visible,hidden_connections,categories,changed_at,changed_channel)
+       SELECT owner_id, 2, true, ARRAY[id], '{"convite-sintetico":"work"}'::jsonb, now(), 'web' FROM connections WHERE owner_id = $1 LIMIT 1`,
     `INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, full_reload, since_at, page_token, payload, started_at)
        SELECT owner_id, id, gen_random_uuid(), 1, true, now(), 'pagina-sintetica', '[{"title":"Evento temporário"}]'::jsonb, now()
          FROM google_calendars WHERE owner_id = $1`,
@@ -877,6 +920,8 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM connection_requests WHERE owner_id = $1`,
     `INSERT INTO connection_account_deletions (owner_id, started_at)
        SELECT owner_id, now() FROM accounts WHERE owner_id <> $1 LIMIT 1`,
+    `INSERT INTO panel_profiles (owner_id, state, version, changed_at, changed_channel)
+     VALUES ($1, '{"selected":"01990000-0000-7000-8000-000000000001","profiles":[]}', 2, now(), 'web')`,
     `INSERT INTO appearance
        (owner_id, theme, transparency, reduce_motion, version, changed_at, changed_channel)
      VALUES ($1, 'grafite', false, true, 2, now(), 'web')`,

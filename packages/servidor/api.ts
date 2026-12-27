@@ -147,6 +147,13 @@ export function criarApi(fontes: FontesDaApi): Api {
     ...modulos.flatMap((m) => Object.values(m.comandos).map((c) => c.corpoMaximo ?? 0)),
   );
   const serieDaAtividade = versaoDasAcoes(modulos);
+  const consultasNoCorpo = new Set(
+    modulos.flatMap((modulo) =>
+      Object.entries(modulo.consultas).flatMap(([nome, consulta]) =>
+        consulta.entradaNoCorpo ? [nome] : [],
+      ),
+    ),
+  );
   let semSessao = 0;
   const catalogo = catalogoDeDiagnostico(modulos);
   const registrar = protegerRegistro(fontes.registrar, catalogo, fontes.diagnostico);
@@ -201,6 +208,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         fuso: dados.fuso,
         cadastro: dados.cadastro,
         agora: relogio.agora(),
+        doAplicativo: sessao.doAplicativo,
         temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
         alcanca: (acesso) => podeAlcancar(sessao, acesso),
       });
@@ -253,7 +261,19 @@ export function criarApi(fontes: FontesDaApi): Api {
     return { receipt: recibo };
   }
 
+  /** O corpo de uma consulta com texto livre: um objeto de textos, e mais nada no endereço. */
+  async function lerEntradaDoCorpo(pedido: Request, url: URL, sessao: Sessao) {
+    // Cookie vai junto em pedido de outra origem; o navegador sempre diz de onde pede.
+    if (sessao.canal === "web" && pedido.headers.get("origin") !== fontes.origem)
+      throw new Recusa("sem_permissao");
+    const { valor } = await lerCorpo(pedido);
+    if (url.search || typeof valor !== "object" || valor === null || Array.isArray(valor))
+      throw new Recusa("invalido");
+    return valor;
+  }
+
   async function consultar(
+    pedido: Request,
     url: URL,
     nome: string,
     sessao: Sessao,
@@ -266,6 +286,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       return consulta;
     };
     const consultaPrincipal = encontrar(nome);
+    const noCorpo = consultaPrincipal.operacao.entradaNoCorpo === true;
     nota.nome = nome;
     nota.modulo = consultaPrincipal.modulo;
     autorizar(sessao, consultaPrincipal.operacao);
@@ -279,7 +300,10 @@ export function criarApi(fontes: FontesDaApi): Api {
       if (!entrada.success) throw new Recusa("invalido");
       return { dono, consulta, entrada: entrada.data };
     };
-    const principal = preparar(consultaPrincipal, Object.fromEntries(url.searchParams));
+    const principal = preparar(
+      consultaPrincipal,
+      noCorpo ? await lerEntradaDoCorpo(pedido, url, sessao) : Object.fromEntries(url.searchParams),
+    );
     const outras = adicionais.map((nomeAdicional) => ({
       nome: nomeAdicional,
       ...preparar(encontrar(nomeAdicional), {}),
@@ -358,7 +382,9 @@ export function criarApi(fontes: FontesDaApi): Api {
         // Antes da sessão: a recusa não chega ao banco.
         const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
         if (antigo) throw new Recusa(antigo);
-        const rota = escrita || recebimento ? "POST" : consulta ? "GET" : null;
+        // Cada caminho tem um só método. A consulta com texto livre vem por POST, as outras por GET.
+        const porCorpo = Boolean(consulta) && consultasNoCorpo.has(consulta as string);
+        const rota = escrita || recebimento || porCorpo ? "POST" : consulta ? "GET" : null;
         if (pedido.method !== rota) throw new Recusa("nao_encontrado");
         let sessao: Sessao | null;
         try {
@@ -433,7 +459,14 @@ export function criarApi(fontes: FontesDaApi): Api {
           corpo = pagina;
         } else {
           corpo = consulta
-            ? await consultar(url, consulta, sessao, nota, opcoes?.consultasAdicionais ?? [])
+            ? await consultar(
+                pedido,
+                url,
+                consulta,
+                sessao,
+                nota,
+                opcoes?.consultasAdicionais ?? [],
+              )
             : await comandar(pedido, sessao, nota);
         }
       } catch (erro) {

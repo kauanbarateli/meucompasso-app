@@ -1,5 +1,6 @@
 /** Cadernos e notas sem rede no Mac: o envio guardado e a leitura sobre a cópia. */
 import type { PortaDeDados } from "@app/cliente/dados";
+import type { AvisoDeVersaoGuardada } from "@app/notas/contrato";
 import {
   cadernos,
   catalogoLocalDeNotas,
@@ -11,8 +12,10 @@ import {
   notas,
   notasDoMotor,
   notasRecusadas,
+  recusaPorMudanca,
   textoRecusado,
   versoesDaNota,
+  versoesRecusadas,
 } from "@app/notas/local";
 import { criarEnvioGuardado, type MotorDoEnvio, semServico } from "./envio-guardado.ts";
 
@@ -30,6 +33,12 @@ function identificadorDaVersao(operacao: string) {
   const digito = operacao[14] === "8" ? "7" : "8";
   return `${operacao.slice(0, 14)}${digito}${operacao.slice(15)}`;
 }
+/**
+ * O identificador de um comando refeito. Muda outro dígito: refeito sobre um já derivado, o da
+ * versão voltaria a ser o da operação de origem, que o serviço já conhece.
+ */
+const refeito = (id: string) =>
+  `${id.slice(0, 9)}${((Number.parseInt(id[9] as string, 16) + 1) % 16).toString(16)}${id.slice(10)}`;
 const outroDe = (id: string) =>
   `${id.slice(0, -1)}${(Number.parseInt(id.slice(-1), 16) ^ 1).toString(16)}`;
 
@@ -38,7 +47,12 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
   motor: MotorDoEnvio & { temLeituraConferida(): Promise<boolean> },
   aceitaDadosLocais: () => boolean,
   semRede: () => boolean,
-): PortaDeDados & { retomar(): Promise<void> } {
+): PortaDeDados & AvisoDeVersaoGuardada & { retomar(): Promise<void> } {
+  /** Quem está com cada nota aberta, para saber em que versão o texto dele ficou. */
+  const abertas = new Map<
+    string,
+    Parameters<NonNullable<AvisoDeVersaoGuardada["aoGuardarVersao"]>>[1]
+  >();
   const { retomar, tentarSoltar, soltar, enviar } = criarEnvioGuardado({
     base,
     motor,
@@ -49,23 +63,23 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
     textoParado: "Há um texto desta nota esperando você em Envio deste Mac. Resolva lá primeiro.",
     emOrdem: true,
     async aoRecusar(operacao, recibo) {
-      if (operacao.command !== "salvarNota" || recibo.code !== "versao_antiga") return null;
+      if (operacao.command !== "salvarNota" || !recusaPorMudanca(recibo.code)) return null;
       return (await separar(operacao.entity_id)) ? { ...recibo, code: GUARDADA_A_PARTE } : null;
     },
   });
 
   /**
-   * O texto recusado vira um comando próprio, guardado na fila antes de o recusado sair dela: o
-   * texto só deixa este Mac depois do recibo do segundo (ADR 0093).
+   * O segundo comando na fila, com identificadores derivados da operação recusada. Depois de uma
+   * queda no meio, ele já está lá.
    */
-  async function separar(noteId: string) {
-    const visao = await motor.visao();
-    const texto = textoRecusado(visao, noteId);
-    if (!texto) return false;
-    const id = identificadorDaVersao(texto.operacao);
+  async function guardarNaFila(
+    nota: string,
+    id: string,
+    texto: { title: string; content: string; criadaEm: string },
+  ) {
     const operacao = outroDe(id);
-    // Depois de uma queda no meio, a versão já está na fila e só falta soltar a nota.
-    if (!visao.pendencias.some(({ operationId }) => operationId === operacao)) {
+    const { pendencias } = await motor.visao();
+    if (!pendencias.some(({ operationId }) => operationId === operacao)) {
       await motor.adotar(base.conta, {
         contract: "sync/v1",
         command: GUARDAR_VERSAO,
@@ -74,18 +88,62 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
         observed_version: null,
         after: null,
         changes: {
-          note_id: { next: noteId },
+          note_id: { next: nota },
           title: { next: texto.title },
           content: { next: texto.content },
         },
         created_at: texto.criadaEm,
       } as Parameters<typeof motor.adotar>[1]);
     }
-    await motor.resolver(noteId, { tipo: "descartar" });
-    // Já guardada, a versão sai nesta ou na próxima retomada.
-    await soltar(id).catch(() => {});
+    return id;
+  }
+
+  /** A versão sai nesta ou na próxima retomada, e a nota aberta fica sabendo onde escrever. */
+  async function entregar(
+    nota: string,
+    versao: string,
+    { title, content }: { title: string; content: string },
+  ) {
+    await soltar(versao).catch(() => {});
+    abertas.get(nota)?.(versao, { title, content });
     void motor.retomar();
+  }
+
+  /**
+   * O texto recusado vira um comando próprio, guardado na fila antes de o recusado sair dela: o
+   * texto só deixa este Mac depois do recibo do segundo (ADR 0093). Mover e arquivar que estavam
+   * na mesma fila saem depois, sobre a nota como está; não entrando, aparecem em Envio deste Mac.
+   */
+  async function separar(noteId: string) {
+    const texto = textoRecusado(await motor.visao(), noteId);
+    if (!texto) return false;
+    const versao = await guardarNaFila(noteId, identificadorDaVersao(texto.operacao), texto);
+    await motor.resolver(noteId, { tipo: "descartar" });
+    let anterior: string | null = null;
+    for (const organizacao of texto.organizacoes) {
+      const operacao = refeito(organizacao.operationId);
+      await motor.adotar(base.conta, {
+        contract: "sync/v1",
+        command: "organizarNota",
+        operation_id: operacao,
+        entity_id: noteId,
+        observed_version: Math.max(1, texto.versaoNaCopia ?? 1),
+        after: anterior,
+        changes: organizacao.changes,
+        created_at: organizacao.criadaEm,
+      } as Parameters<typeof motor.adotar>[1]);
+      anterior = operacao;
+    }
+    if (anterior) await soltar(noteId).catch(() => {});
+    await entregar(noteId, versao, texto);
     return true;
+  }
+
+  /** A outra versão em que se gravava já tinha sido escolhida: o texto ganha uma nova. */
+  async function guardarDeNovo(recusada: ReturnType<typeof versoesRecusadas>[number]) {
+    const versao = await guardarNaFila(recusada.nota, refeito(recusada.operacao), recusada);
+    await motor.resolver(recusada.versao, { tipo: "descartar" });
+    await entregar(recusada.nota, versao, recusada);
   }
 
   let separando: Promise<void> | null = null;
@@ -94,6 +152,9 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
     separando ??= (async () => {
       if (!aceitaDadosLocais()) return;
       for (const id of notasRecusadas(await motor.visao())) await separar(id).catch(() => false);
+      for (const recusada of versoesRecusadas(await motor.visao())) {
+        await guardarDeNovo(recusada).catch(() => {});
+      }
     })().finally(() => {
       separando = null;
     });
@@ -132,6 +193,9 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
 
   return {
     ...base,
+    aoGuardarVersao(nota, avisar) {
+      abertas.set(nota, avisar);
+    },
     async retomar() {
       await separarAsRecusadas().catch(() => {});
       await retomar();

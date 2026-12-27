@@ -76,6 +76,33 @@ const restaurar = (id: string, versao = 2) =>
     changes: { deleted: { seen: true, next: false } },
   });
 
+/** O prazo do aviso mais o dia de folga da limpeza. */
+async function passarOPrazoELimpar() {
+  ambiente.relogio.avancar(32 * 86_400_000);
+  await criarExecutor({ ...ambiente.fontes, modulos: MODULOS }).limpar();
+}
+async function sobram(tabela: string, coluna: string, id: string) {
+  const [linha] = await ambiente.comoAdmin<{ total: string }>(
+    `SELECT count(*) AS total FROM ${tabela} WHERE ${coluna} = $1`,
+    [id],
+  );
+  return Number(linha?.total);
+}
+async function ultimaMudanca() {
+  const [linha] = await ambiente.comoAdmin<{ numero: string }>(
+    "SELECT coalesce(max(change_number), 0)::text AS numero FROM change_log WHERE owner_id = $1",
+    [a.titular],
+  );
+  return linha?.numero;
+}
+async function mudadosDepoisDe(numero: string | undefined) {
+  const linhas = await ambiente.comoAdmin<{ entity_type: string; entity_id: string }>(
+    "SELECT entity_type, entity_id FROM change_log WHERE owner_id = $1 AND change_number > $2",
+    [a.titular, numero],
+  );
+  return linhas.map((linha) => `${linha.entity_type} ${linha.entity_id}`);
+}
+
 describe("progresso pelas tarefas", () => {
   it("6 de 8 são 75% na lista, no Painel e na página, e cancelar muda a conta", async () => {
     const id = await projeto();
@@ -184,15 +211,34 @@ describe("excluir e arquivar", () => {
   it("a limpeza apaga o projeto excluído há mais de 30 dias e a tarefa fica sem projeto", async () => {
     const id = await projeto();
     const etapa = await ligada(id);
+    const nota = await criar("criarNota", {
+      title: "Ata",
+      content: '{"version":1,"blocks":[]}',
+      notebook_id: null,
+    });
+    const vinculo = await criar("vincularRegistro", { project: id, kind: "nota", target: nota });
     await excluir(id);
-    ambiente.relogio.avancar(31 * 86_400_000);
-    await criarExecutor({ ...ambiente.fontes, modulos: MODULOS }).limpar();
-    const [{ total } = { total: "" }] = await ambiente.comoAdmin<{ total: string }>(
-      "SELECT count(*) AS total FROM projects WHERE id = $1",
-      [id],
-    );
-    expect(Number(total)).toBe(0);
+    const antes = await ultimaMudanca();
+    await passarOPrazoELimpar();
+    expect(await sobram("projects", "id", id)).toBe(0);
+    expect(await sobram("project_links", "id", vinculo)).toBe(0);
     expect((await vinculoDe(etapa))?.projeto).toBeNull();
+    // Sem cascata, o que saiu junto com o projeto chega à cópia pelo diário.
+    expect(await mudadosDepoisDe(antes)).toEqual(
+      expect.arrayContaining([`vinculo_de_projeto ${vinculo}`, `projeto_da_tarefa ${etapa}`]),
+    );
+  });
+
+  it("a limpeza de Tarefas solta antes o projeto da tarefa excluída há mais de 30 dias", async () => {
+    const id = await projeto();
+    const etapa = await ligada(id);
+    await aplicar("excluirTarefa", { entity_id: etapa, observed_version: 1 });
+    const antes = await ultimaMudanca();
+    await passarOPrazoELimpar();
+    expect(await sobram("tasks", "id", etapa)).toBe(0);
+    expect(await sobram("project_tasks", "task_id", etapa)).toBe(0);
+    expect(await mudadosDepoisDe(antes)).toContain(`projeto_da_tarefa ${etapa}`);
+    expect((await naLista(id))?.progresso).toMatchObject({ contam: 0 });
   });
 });
 

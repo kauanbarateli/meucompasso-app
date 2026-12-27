@@ -25,9 +25,10 @@ const objeto = (valor: unknown): valor is Record<string, unknown> =>
 const linhaDaCopia = respostaTarefasDeHoje.shape.tarefas.element.omit({ atrasada: true });
 
 function lerTarefa(valor: unknown): TarefaDoDia {
-  const linha = linhaDaCopia.parse(valor);
+  const { source, ...linha } = linhaDaCopia.parse(valor);
   return {
     ...linha,
+    ...(source && { source }),
     id: identificador(linha.id),
     due_on: linha.due_on ? diaCivil(linha.due_on) : null,
     due_time: linha.due_time ?? null,
@@ -100,6 +101,14 @@ export async function lerCapaDaCopia(canal: CanalDaPonte, conta: string) {
     cover: { image_id: dado.image_id, focus_x: dado.focus_x, focus_y: dado.focus_y },
   });
   return { resposta, imagem: `data:${dado.type};base64,${dado.bytes}` };
+}
+
+/** As áreas desativadas como o serviço disse por último; o app as guarda cifradas na cópia. */
+export async function lerAreasDaCopia(canal: CanalDaPonte): Promise<string[]> {
+  const dado = await pedir(canal, "areasLer");
+  if (!objeto(dado) || !Array.isArray(dado.desativadas))
+    throw new Error("A lista de áreas não está disponível.");
+  return dado.desativadas.filter((modulo): modulo is string => typeof modulo === "string");
 }
 
 const CONSULTAS_LOCAIS = new Set([

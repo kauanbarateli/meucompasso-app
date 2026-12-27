@@ -47,6 +47,7 @@ import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./dados-ia.ts";
 import { aplicarAoHabito, type HabitoEmMemoria } from "./habitos.ts";
 
 interface Estado {
+  perfisDoPainel?: { version: number; state: string | null };
   aparencia?: {
     theme: "sistema" | "claro" | "grafite";
     transparency: boolean;
@@ -110,6 +111,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const estado: Estado = guardado
     ? JSON.parse(guardado)
     : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], habitos: [], recibos: {} };
+  estado.perfisDoPainel ??= { version: 1, state: null };
   estado.aparencia ??= { theme: "sistema", transparency: true, reduce_motion: false, version: 1 };
   estado.habitos ??= [];
   estado.biblioteca ??= { livros: [], registros: [] };
@@ -227,6 +229,20 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     const novos = Object.fromEntries(
       Object.entries(changes).map(([campo, { next }]) => [campo, next]),
     );
+    if (command === "mudarPainel") {
+      const atual = estado.perfisDoPainel;
+      const mudanca = changes.state;
+      if (
+        !atual ||
+        entity_id !== "01990000-0000-7000-8000-000000000002" ||
+        observed_version !== atual.version ||
+        mudanca?.seen !== atual.state ||
+        typeof mudanca.next !== "string"
+      )
+        return null;
+      estado.perfisDoPainel = { version: atual.version + 1, state: mudanca.next };
+      return estado.perfisDoPainel.version;
+    }
     if (command === "mudarAparencia") {
       const atual = estado.aparencia;
       if (!atual || entity_id !== porta.conta || observed_version !== atual.version) return null;
@@ -405,6 +421,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "perfisDoPainel") return structuredClone(estado.perfisDoPainel);
       if (nome === "ajustesDeIa") {
         if (cenarioDaIa === "sem_permissao")
           throw new FalhaDeDados("sem_permissao", "Sem permissão.");
@@ -529,6 +546,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (nome === "projetos") return { hoje: "2026-03-16", projetos: [], entregas: [] };
       if (nome === "projetosDasTarefas") return { vinculos: [] };
       if (nome === "projetoDaTarefa") return { version: 1, projeto: null, projetos: [] };
+      // Nulo: a nota, o compromisso e o livro em memória não mostram a parte de Projetos.
+      if (nome === "projetosDoRegistro") return null;
       // Sem cartão em memória: a faixa não aparece.
       if (nome === "cartoes") {
         return {
@@ -573,7 +592,13 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (
         controle.falhaDaBiblioteca &&
-        ["resumoDaBiblioteca", "historicoDeLeitura", "leituraAtual"].includes(nome)
+        [
+          "resumoDaBiblioteca",
+          "historicoDeLeitura",
+          "leituraAtual",
+          "estanteDaBiblioteca",
+          "notasDasObras",
+        ].includes(nome)
       ) {
         throw new FalhaDeDados(controle.falhaDaBiblioteca, "Falha sintética da Biblioteca.");
       }

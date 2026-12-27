@@ -119,7 +119,7 @@ final class RetomadaDaCargaTests: XCTestCase {
 
     private static func danificarParcial(_ banco: BancoLocal) throws {
         let parcial = try XCTUnwrap(try ArmazemDaCopia(banco: banco).marcos().emPreparo)
-        try banco.gravar(Data("Conteúdo inválido".utf8), id: "\(parcial.uuidString)/\(primeira)")
+        try banco.gravar(Data("Conteúdo inválido".utf8), id: "\(parcial.uuidString)/tarefa~\(primeira)")
     }
 
     private static func pagina(id: String, cursor: String, mais: Bool, snapshot: Bool = true) throws -> PaginaDaCopia {

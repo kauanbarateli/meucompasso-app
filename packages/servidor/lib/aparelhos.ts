@@ -143,7 +143,8 @@ export async function encerrarAparelho(
  * Encerra o aparelho que apresentou este acesso, e só ele: é o que o aplicativo pede ao sair da
  * conta (ADR 0074). A geração do pedido é a entrada que emitiu o acesso: havendo entrada mais nova
  * no mesmo aparelho, o pedido é de antes dela, chegou atrasado e é ignorado.
- * Falso: o acesso não vale ou ficou para trás, e nada mudou.
+ * Repetição com o mesmo acesso válido também é aceita. Falso: acesso inválido, vencido ou
+ * anterior a uma entrada mais nova; nada muda.
  */
 export async function encerrarAparelhoDoAcesso(
   conexoes: Pool,
@@ -151,7 +152,8 @@ export async function encerrarAparelhoDoAcesso(
   agora: Instante,
   clientes: readonly string[],
 ): Promise<boolean> {
-  const { rowCount } = await conexoes.query(
+  const valores = [resumoDoAcesso, agora, clientes];
+  const encerrado = await conexoes.query(
     `UPDATE identity.device d SET ended_at = now(), generation = d.generation + 1
        FROM identity."oauthAccessToken" t
        JOIN identity.authorized_client a ON a.owner_id = t."userId" AND a.client_id = t."clientId"
@@ -164,10 +166,31 @@ export async function encerrarAparelhoDoAcesso(
         AND NOT EXISTS (
           SELECT 1 FROM identity.authorization_code_grant n
            WHERE n.owner_id = g.owner_id AND n.client_id = g.client_id AND n.device_id = g.device_id
-             AND n.device_generation = d.generation AND n.created_at > g.created_at)`,
-    [resumoDoAcesso, agora, clientes],
+             AND n.device_generation = d.generation AND n.created_at > g.created_at)
+       RETURNING 1`,
+    valores,
   );
-  return rowCount === 1;
+  if (encerrado.rows.length) return true;
+  // Outra repetição pode ter encerrado enquanto esta esperava a linha. Esta leitura é uma
+  // consulta nova, depois da trava: na mesma consulta da escrita, ela ainda veria a ligação viva.
+  const { rows } = await conexoes.query<{ aceito: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM identity."oauthAccessToken" t
+       JOIN identity.authorized_client a ON a.owner_id = t."userId" AND a.client_id = t."clientId"
+       JOIN identity.authorization_code_grant g ON g.code_hash = t."authorizationCodeId"
+        AND g.owner_id = a.owner_id AND g.client_id = a.client_id AND g.generation = a.generation
+       JOIN identity.device d ON d.owner_id = g.owner_id AND d.client_id = g.client_id AND d.id = g.device_id
+       WHERE t.token = $1 AND t."expiresAt" > $2 AND t.revoked IS NULL AND a.revoked_at IS NULL
+         AND t."clientId" = ANY($3::text[]) AND d.ended_at IS NOT NULL
+         AND d.generation = g.device_generation + 1
+         AND NOT EXISTS (
+           SELECT 1 FROM identity.authorization_code_grant n
+            WHERE n.owner_id = g.owner_id AND n.client_id = g.client_id AND n.device_id = g.device_id
+              AND n.device_generation = g.device_generation AND n.created_at > g.created_at)
+     ) AS aceito`,
+    valores,
+  );
+  return rows[0]?.aceito === true;
 }
 
 /** Devolve quantos estavam ativos. Serve à troca de senha e à operação. */

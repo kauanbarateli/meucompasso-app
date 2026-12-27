@@ -11,6 +11,7 @@ Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titu
 
 Capacidades: `tarefas.ler` e `tarefas.escrever`.
 
+- A composição pode registrar origens de tarefas pela porta `servidor.ts`. Cada origem lê em sua própria transação; falha ou demora não impede a lista própria. Itens externos são identificados por origem e situação original e são somente de leitura na origem. A composição pode fornecer o comando de ordem pessoal e a gravação das posições de uma origem; o Quadro usa a mesma regra de posição para itens próprios e externos.
 `interface.tsx` entrega as duas telas do que a fila do Mac deixa para a pessoa, `ResolverConflito` e `RascunhoRecuperado`, com os tipos de `@app/cliente/envio`: quem lê a fila é a casca. Nenhum lado vem marcado, e nada se descarta antes da escolha.
 
 - `acoesExtras` registra ações na folha na ordem recebida. Cada ação recebe só identificador e título.

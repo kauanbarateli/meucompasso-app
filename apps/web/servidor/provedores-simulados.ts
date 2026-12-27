@@ -1,3 +1,5 @@
+import { apagarCopiaDaConexao } from "@app/clickup/servidor";
+import { criarClickUpSimulado } from "@app/conectores/clickup/simulador";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
 import { type Provedor, provedorDoGoogle } from "@app/conexoes/servidor";
@@ -56,5 +58,77 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
           ]
         : [],
   });
-  return [...genericos, { ...provedorDoGoogle(google, google.transportar), autorizador: google }];
+  const simulado = criarClickUpSimulado();
+  const autorizador = criarProvedorSimulado({ endereco: `${origem}/simulacao-conexoes/clickup` });
+  const renovacoes = new Map<string, string>();
+  const registrarAcesso = (acesso: string, identidade: string) =>
+    simulado.registrar(acesso, {
+      workspace: "workspace-sintetico",
+      identidade,
+      spaces: [{ id: "espaco-sintetico", name: "Espaço de exemplo" }],
+      folders: {},
+      lists: { "espaco-sintetico": [{ id: "lista-sintetica", name: "Lista de exemplo" }] },
+      tasks: [
+        {
+          id: "tarefa-sintetica",
+          name: "Tarefa de exemplo",
+          url: "https://app.clickup.com/t/sintetica",
+          space: { id: "espaco-sintetico" },
+          list: { id: "lista-sintetica" },
+          status: { status: "Aberta", type: "open" },
+          assignees: [{ id: identidade }],
+        },
+      ],
+    });
+  const clickup: ProvedorDeDesenvolvimento = {
+    servico: "clickup",
+    nome: "ClickUp",
+    descricao: "Tarefas atribuídas a mim",
+    icone: "plug",
+    permissoes: [
+      {
+        id: "consultar_tarefas",
+        nome: "Consultar tarefas atribuídas a mim",
+        escopos: ["tarefas.ler"],
+        acesso: "consultar",
+      },
+    ],
+    autorizador: {
+      ...autorizador,
+      async trocar(...args) {
+        const resultado = await autorizador.trocar(...args);
+        if (resultado.situacao === "concedido") {
+          registrarAcesso(resultado.acesso, resultado.identidade.id);
+          if (resultado.renovacao) renovacoes.set(resultado.renovacao, resultado.identidade.id);
+        }
+        return resultado;
+      },
+      async renovar(credencial, sinal) {
+        const identidade = renovacoes.get(credencial);
+        const resultado = await autorizador.renovar(credencial, sinal);
+        if (identidade && resultado.situacao === "renovado") {
+          registrarAcesso(resultado.acesso, identidade);
+          if (resultado.renovacao) renovacoes.set(resultado.renovacao, identidade);
+        }
+        return resultado;
+      },
+      async revogar(credencial, sinal) {
+        await autorizador.revogar(credencial, sinal);
+        simulado.revogar(credencial.acesso);
+      },
+    },
+    transportarClickUp: async (pedido) =>
+      autorizador.aceita(pedido.headers.get("authorization") ?? "")
+        ? simulado.transportar(pedido)
+        : new Response(null, { status: 401 }),
+    async apagarConteudo(contexto, { conexao, permissoes }) {
+      if (permissoes === null || permissoes.includes("consultar_tarefas"))
+        await apagarCopiaDaConexao(contexto, conexao);
+    },
+  };
+  return [
+    ...genericos,
+    { ...provedorDoGoogle(google, google.transportar), autorizador: google },
+    clickup,
+  ];
 }
