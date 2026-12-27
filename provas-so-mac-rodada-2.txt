@@ -1,0 +1,12 @@
+provas/so-mac-rodada-2 (c48587474009352002d5d8af1bd8ae935793a90b): VERMELHO
+minutos: 16
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 143 s, 39 passaram, 4 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › aceite pendente e depois sessão recusada: a trava só solta sem as duas coberturas ⇒ Error: expect(locator).toBeVisible() failed Locator: getByLabel('O que você precisa fazer?') Expected: visible Received: hidden Timeout: 5000ms Call log: - Expect "toBeVisible" getByLabel('O que você precisa fazer?') with timeout 5000ms - waiting for getByLabel('O que você precisa fazer?') 14 × loca
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › sessão recusada e depois aceite pendente: a trava só solta sem as duas coberturas ⇒ Error: expect(locator).toBeVisible() failed Locator: getByLabel('O que você precisa fazer?') Expected: visible Received: hidden Timeout: 5000ms Call log: - Expect "toBeVisible" getByLabel('O que você precisa fazer?') with timeout 5000ms - waiting for getByLabel('O que você precisa fazer?') 14 × loca
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › Voltar entre a resposta de Entrar de novo e a retirada da cobertura não fecha a janela ⇒ Error: expect(received).toBe(expected) // Object.is equality Expected: "true" Received: "false" Call Log: - Timeout 5000ms exceeded while waiting on the predicate
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › coberta e sem janela aberta, Voltar não troca a tela por baixo do aviso ⇒ Test timeout of 30000ms exceeded.
+swift: success, 84 s, 129 passaram, 0 falharam, 0 pulados
+testes-mac: success, 632 s, 134 passaram, 0 falharam, 54 pulados
+sem relatório: roteiro-mac-chromium
+sem relatório: roteiro-mac-webkit
