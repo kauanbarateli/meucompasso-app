@@ -1,0 +1,21 @@
+provas/foco-tipos-habitos-mac (dae76af35046eb7fdb7023aa1448c4e49872b6b6): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 27 s
+  $ tsc -b
+  packages/sync/motor.ts(422,9): error TS2367: This comparison appears to be unintentional because the types '"editar" | "excluir"' and '"criar"' have no overlap.
+  packages/sync/motor.ts(422,9): error TS2367: This comparison appears to be unintentional because the types '"editar" | "excluir"' and '"criar"' have no overlap.
+  packages/sync/motor.ts(422,9): error TS2367: This comparison appears to be unintentional because the types '"editar" | "excluir"' and '"criar"' have no overlap.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1184 files in 1245ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
