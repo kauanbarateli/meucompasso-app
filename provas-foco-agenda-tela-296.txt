@@ -1,0 +1,4 @@
+provas/foco-agenda-tela-296 (253e32e309a3cf12c0d587aa67b67d02cb70c6c1): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 187 s, 60 passaram, 0 falharam, 0 pulados
