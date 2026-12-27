@@ -64,11 +64,17 @@ async function googleProtegido(
   return resultado.rows[0]?.protegida !== false;
 }
 
-function anotarDescarte(fontes: FontesDoModulo, servico: string) {
+function anotarDescarte(
+  fontes: FontesDoModulo,
+  servico: string,
+  codigo:
+    | "concessao_protegida_descartada"
+    | "concessao_sem_identidade_descartada" = "concessao_protegida_descartada",
+) {
   fontes.registrar({
     evento: "conexao",
     nome: servico,
-    codigo: "concessao_protegida_descartada",
+    codigo,
     duracao_ms: 0,
     contagem: 1,
   });
@@ -269,7 +275,7 @@ export async function descartarConcessaoSemIdentidade(
   await travarContas(contexto);
   if (provedor.servico === "google") {
     if (await googleProtegido(contexto, null, pedido)) {
-      anotarDescarte(fontes, provedor.servico);
+      anotarDescarte(fontes, provedor.servico, "concessao_sem_identidade_descartada");
     } else if (!(await confirmarRevogacao(fontes, provedor, credencial))) {
       anotarRevogacaoIncerta(fontes, provedor.servico);
     }
