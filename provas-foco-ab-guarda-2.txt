@@ -1,0 +1,4 @@
+provas/foco-ab-guarda-2 (3de916b583dd442e278ee55d864e8b8babe282d8): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 40 s, 11 passaram, 0 falharam, 0 pulados
