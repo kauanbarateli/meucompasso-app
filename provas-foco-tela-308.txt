@@ -1,0 +1,5 @@
+provas/foco-tela-308 (73c4c4b44f0022abd8eefac6b40955bc79515f67): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 325 s, 110 passaram, 2 falharam, 8 pulados
+  2x [next] rasc-assistente.spec.ts › pergunta recebida fecha sem pedir descarte ⇒ linha 52: Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog', { name: 'Timbro' }).getByText('A resposta ainda está sendo preparada.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog', { name: 'Timbro' }).getByText(
