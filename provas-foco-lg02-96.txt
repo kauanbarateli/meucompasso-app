@@ -1,0 +1,36 @@
+provas/foco-lg02-96 (c90cf16f25cdd79985cd37763ceef5203555feb7): VERMELHO
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 535 s, 1149 passaram, 17 falharam, 0 pulados
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ Array(112) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ AssertionError: Cliente não autorizado: expected 403 to be 200 // Object.is equality at confirmarAceite (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/autorizacao-apoio.ts:13:32) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async codig
+  1x o registro fora do ar por oito dias não gasta o prazo das revogações ⇒ AssertionError: expected [ 'exclusao_marcador:repetir', …(7) ] to not include 'exclusao_revogacoes:revogacao_abandon…' at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9
+  1x queda em cada etapa e retomada caindo em marcador, a etapa fica gravada e a exclusão termina depois ⇒ AssertionError: expected { conta: +0, acesso: +0, etapa: null } to deeply equal { conta: 1, acesso: 1, …(1) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/eliminacao-da-conta.banco.test.ts:232:39 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at
+  1x queda em cada etapa e retomada caindo em revogacoes, a etapa fica gravada e a exclusão termina depois ⇒ AssertionError: expected [ { exclusao: { …(2) }, …(1) }, …(1) ] to have a length of 1 but got 2 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest
+  1x excluir durante renovações acima do pool não deixa linha sem dono ⇒ AssertionError: Cliente não autorizado: expected 403 to be 200 // Object.is equality at confirmarAceite (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/autorizacao-apoio.ts:13:32) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async codig
+  1x o app de uma conta excluída ouve conta_excluida, na API e na renovação ⇒ AssertionError: Cliente não autorizado: expected 403 to be 200 // Object.is equality at confirmarAceite (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/autorizacao-apoio.ts:13:32) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async codig
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: public.work_notes: expected [] to not have a length of +0 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5j
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(43) ] to deeply equal [ 'aparencia', 'aporte', …(42) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:339:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_erasures', …(82) ] to deeply equal [ 'account_erasures', …(84) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1173:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///ho
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: statement_import_batches sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1712:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wo
+  1x a limpeza diária dos códigos vencidos mantém as 30 rodadas em trecho ⇒ TestTimeoutError: Test timed out in 120000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types
+  1x responde com o código do pedido antes de um destino demorado e depois permite localizá-lo ⇒ AssertionError: expected 200 to be 503 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/guarda-diagnostica.banco.test.ts:155:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompas
+  1x pausa comandos sem recibo, preserva leitura e exclusão e retoma pelo interruptor ⇒ error: permission denied for function delete_current_account at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async PostgresConnection.executeQuery 
+  1x um pedido autorizado conserva a autorização e não inicia consulta após o prazo ⇒ Recusa: As gravações estão temporariamente pausadas. Tente novamente em instantes. at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/banco.ts:223:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/m
+  1x recusa uma consulta que esperou conexão além do prazo do pedido ⇒ Recusa: As gravações estão temporariamente pausadas. Tente novamente em instantes. at comPrazoDaCopia (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/banco.ts:95:11) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucomp
+  1x o trabalho após a resposta não herda o prazo do pedido ⇒ Recusa: As gravações estão temporariamente pausadas. Tente novamente em instantes. at comPrazoDaCopia (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/banco.ts:95:11) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucomp
+  diferença: - 200
+  diferença: + 403
+  diferença: -   "acesso": 1,
+  diferença: -   "conta": 1,
+  diferença: -   "etapa": "marcador",
+  diferença: +   "acesso": 0,
+  diferença: +   "conta": 0,
+  diferença: +   "etapa": null,
+  diferença: - 1
+  diferença: + 2
+  diferença: +   "preferencia_agenda_google",
+  diferença: -   "statement_import_maps",
+  diferença: -   "statement_import_rows",
+  diferença: - 503
+  diferença: + 200
