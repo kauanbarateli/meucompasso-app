@@ -1,8 +1,4 @@
-provas/foco-sessao (1f5852764f7f68fc0d93d8b83c10a032056e3f81): VERMELHO
+provas/foco-sessao (5d5646aa7e4d250b51eee3be1ab7e4568f88ac2e): VERDE
 minutos: 4
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 239 s, 204 passaram, 4 falharam, 1 pulados
-  1x origem de rede confiável usa só o cabeçalho configurado e nunca retorna o endereço ⇒ ReferenceError: chave is not defined at origemDeRede (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/servidor/origem-de-rede.ts:12:54) at origem (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/origem-de-rede.test.ts:7:3) at /home/runner/work/meucompasso-app/meucompasso-
-  1x origem de rede confiável conta IPv6 pelo mesmo bloco /64 e reconhece IPv4 mapeado ⇒ ReferenceError: chave is not defined at origemDeRede (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/servidor/origem-de-rede.ts:12:54) at origem (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/origem-de-rede.test.ts:7:3) at /home/runner/work/meucompasso-app/meucompasso-
-  1x origem de rede confiável não confia em configuração ausente, valor inválido ou lista de endereços ⇒ ReferenceError: chave is not defined at origemDeRede (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/servidor/origem-de-rede.ts:12:54) at origem (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/origem-de-rede.test.ts:7:3) at /home/runner/work/meucompasso-app/meucompasso-
-  1x origem de rede confiável separa os resumos por dia e por chave ⇒ ReferenceError: chave is not defined at origemDeRede (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/servidor/origem-de-rede.ts:12:54) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/origem-de-rede.test.ts:40:12 at file:///home/runner/work/meucompasso-app/meucompasso-
+foco: success, 199 s, 180 passaram, 0 falharam, 1 pulados
