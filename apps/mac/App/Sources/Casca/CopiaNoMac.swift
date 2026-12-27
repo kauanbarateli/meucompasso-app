@@ -166,7 +166,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         let sessao = ativa
         if let sessao, sessao.tela == tela, sessao.offline {
             atualizar(sessao)
-            return Self.falha("sem_internet", "Sem internet, você pode consultar as tarefas. Criar e editar precisam de conexão.")
+            return Self.falha("sem_internet", "Essa ação precisa de internet.")
         }
         let pedido = sessao?.registrarPedido()
         let resposta = await cliente.enviar(operacao, tela: tela)
@@ -176,7 +176,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                 if sessao.recebeuDados(do: pedido) { atualizar(sessao, agora: true) }
             case .falha("sem_internet", _):
                 sessao.offline = true
-                return Self.falha("sem_internet", "Sem internet, você pode consultar as tarefas. Criar e editar precisam de conexão.")
+                return Self.falha("sem_internet", "Essa ação precisa de internet.")
             default:
                 await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela)
             }

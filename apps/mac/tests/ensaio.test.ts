@@ -649,7 +649,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.ate(comTexto("Dados de "));
     await app.ate(`[...document.querySelectorAll("button")].some((botao) =>
       botao.disabled && botao.textContent.trim() === "Nova tarefa" &&
-      document.getElementById(botao.getAttribute("aria-describedby"))?.textContent.includes("É preciso internet para salvar."))`);
+      document.getElementById(botao.getAttribute("aria-describedby"))?.textContent.includes("Para criar pela Lista ou editar, conecte-se à internet."))`);
     await app.js(`[...document.querySelectorAll("button")].find((botao) =>
       botao.textContent.trim() === ${JSON.stringify(marca)}).click();`);
     await app.ate(`document.querySelector('dialog[open] h2')?.textContent === "Detalhes da tarefa" &&

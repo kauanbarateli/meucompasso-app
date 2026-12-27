@@ -131,7 +131,11 @@ function useEstadoDeTarefas(
       validar: validarTarefasDeHoje,
     });
   useEffect(() => {
-    if (escrita) return escrita.observar(() => void revalidar());
+    if (!escrita) return;
+    const parar = escrita.observar(() => void revalidar());
+    // A fila pode terminar a primeira leitura antes de o Painel começar a observá-la.
+    void revalidar();
+    return parar;
   }, [escrita, revalidar]);
   useEffect(() => {
     if (!observarRetomada) {
