@@ -1,0 +1,401 @@
+import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Id } from "@app/base/identificadores";
+import { instante } from "@app/base/tempo";
+import type { Autorizador } from "@app/conectores/autorizacao";
+import {
+  type CalendarioDoGoogle,
+  CredencialRejeitadaPeloGoogle,
+  ESCOPO_DE_CALENDARIOS_GOOGLE,
+  listarCalendariosDoGoogle,
+} from "@app/conectores/google/calendarios";
+import {
+  ESCOPO_DE_EVENTOS_GOOGLE,
+  listarPaginaDeEventosDoGoogle,
+  proximaOcorrenciaDoGoogle,
+} from "@app/conectores/google/eventos";
+import type { Canal, Comando, Consulta, Contexto, Ler } from "@app/servidor/modulo";
+import { sql } from "kysely";
+import { z } from "zod";
+import {
+  escolhaDeCalendarioDoGoogle,
+  pedidoDeCalendariosDoGoogle,
+  respostaCalendariosDoGoogle,
+} from "../contrato.ts";
+import { comAcessoDoConector, geracaoDoConteudo, publicarConteudo } from "./conteudo.ts";
+import { calendariosAtrasados, cancelarEventos, planejarEventos } from "./eventos-google.ts";
+import { planejar, temTrabalhoVivo, travarTrabalhos } from "./fila.ts";
+import type { FontesDoModulo } from "./fontes.ts";
+import {
+  CONSULTAR_CALENDARIOS,
+  CONSULTAR_EVENTOS,
+  GOOGLE,
+  LISTAR_CALENDARIOS,
+} from "./google-constantes.ts";
+import { lerConexao, type NaConta } from "./linhas.ts";
+import { chamar, type Provedor } from "./provedor.ts";
+
+export function provedorDoGoogle(
+  autorizador: Autorizador,
+  transportar: (pedido: Request) => Promise<Response>,
+): Provedor {
+  return {
+    servico: GOOGLE,
+    nome: "Google",
+    descricao: "Agenda",
+    icone: "calendar-days",
+    permissoes: [
+      {
+        id: CONSULTAR_CALENDARIOS,
+        nome: "Consultar a Agenda",
+        escopos: [ESCOPO_DE_CALENDARIOS_GOOGLE],
+        acesso: "consultar",
+      },
+      {
+        id: CONSULTAR_EVENTOS,
+        nome: "Consultar eventos",
+        escopos: [ESCOPO_DE_EVENTOS_GOOGLE],
+        acesso: "consultar",
+      },
+    ],
+    aceitaSomenteIdentidade: true,
+    autorizador,
+    listarCalendarios: (acesso, sinal) => listarCalendariosDoGoogle({ acesso, sinal, transportar }),
+    listarEventos: (acesso, calendario, cursor, desde, pagina, sinal) =>
+      listarPaginaDeEventosDoGoogle({
+        acesso,
+        calendario,
+        cursor,
+        desde,
+        pagina,
+        sinal,
+        transportar,
+      }),
+    proximaOcorrencia: (acesso, calendario, serie, desde, sinal) =>
+      proximaOcorrenciaDoGoogle({ acesso, calendario, serie, desde, sinal, transportar }),
+  };
+}
+
+export async function vagasGoogle({ banco, titular, agora }: NaConta) {
+  const contas = await banco
+    .selectFrom("connections")
+    .select((e) => e.fn.countAll<number>().as("total"))
+    .where("owner_id", "=", titular)
+    .where("service", "=", GOOGLE)
+    .where("status", "!=", "disconnected")
+    .executeTakeFirstOrThrow();
+  const pedidos = await banco
+    .selectFrom("connection_requests")
+    .select((e) => e.fn.countAll<number>().as("total"))
+    .where("owner_id", "=", titular)
+    .where("service", "=", GOOGLE)
+    .where("connection_id", "is", null)
+    .where((e) => e.or([e("expires_at", ">", agora), e("consumed_at", "is not", null)]))
+    .executeTakeFirstOrThrow();
+  return { contas: Number(contas.total), pedidos: Number(pedidos.total) };
+}
+
+export async function planejarListaDoGoogle(fontes: FontesDoModulo, contexto: Contexto, id: Id) {
+  const provedor = fontes.provedores.get(GOOGLE);
+  if (!provedor?.listarCalendarios) return;
+  const geracao = await geracaoDoConteudo(contexto, {
+    conexao: id,
+    permissao: CONSULTAR_CALENDARIOS,
+  });
+  if (geracao !== null && !(await temTrabalhoVivo(contexto, id, LISTAR_CALENDARIOS)))
+    await planejar(fontes, contexto, LISTAR_CALENDARIOS, id);
+}
+
+export async function substituirListaDoGoogle(fontes: FontesDoModulo, contexto: Contexto, id: Id) {
+  const { banco, titular, agora } = contexto;
+  // A reautorização muda a geração. A lista anterior pode estar a caminho do Google.
+  await banco
+    .updateTable("jobs")
+    .set((e) => ({
+      status: "canceled",
+      finished_at: agora,
+      lease_until: null,
+      version: e("version", "+", 1),
+    }))
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", id)
+    .where("kind", "=", "conexoes")
+    .where("entity_type", "=", LISTAR_CALENDARIOS)
+    .where("status", "in", ["pending", "running"])
+    .execute();
+  await planejarListaDoGoogle(fontes, contexto, id);
+}
+
+export type ListaPreparada = {
+  tipo: typeof LISTAR_CALENDARIOS;
+  geracao: number;
+  lista: CalendarioDoGoogle[] | null;
+  credencialRejeitada: boolean;
+};
+
+const respostaDaLista = z.discriminatedUnion("situacao", [
+  z.object({
+    situacao: z.literal("lista"),
+    lista: z.array(z.object({ id: z.string().min(1), nome: z.string().min(1) })),
+  }),
+  z.object({ situacao: z.literal("credencial_rejeitada") }),
+]);
+
+export async function prepararListaDoGoogle(
+  fontes: FontesDoModulo,
+  id: Id,
+  ler: Ler,
+): Promise<ListaPreparada | null> {
+  const provedor = fontes.provedores.get(GOOGLE);
+  const listar = provedor?.listarCalendarios;
+  if (!provedor || !listar) return null;
+  let preparada: ListaPreparada | null = null;
+  await comAcessoDoConector(
+    fontes.segredos,
+    ler,
+    {
+      conexao: id,
+      permissao: CONSULTAR_CALENDARIOS,
+    },
+    async (acesso, geracao) => {
+      const lista = await chamar(
+        provedor,
+        "listar_calendarios",
+        fontes,
+        async (sinal) => {
+          try {
+            return { situacao: "lista", lista: await listar(acesso, sinal) };
+          } catch (erro) {
+            if (erro instanceof CredencialRejeitadaPeloGoogle)
+              return { situacao: "credencial_rejeitada" };
+            throw erro;
+          }
+        },
+        respostaDaLista,
+      );
+      preparada = {
+        tipo: LISTAR_CALENDARIOS,
+        geracao,
+        lista: lista?.situacao === "lista" ? lista.lista : null,
+        credencialRejeitada: lista?.situacao === "credencial_rejeitada",
+      };
+    },
+    fontes.exigirConector,
+  );
+  return preparada;
+}
+
+async function apagarFilhosDeCalendarios(
+  { banco, titular }: NaConta,
+  conexao: Id,
+  manter?: readonly string[],
+) {
+  const remover = sql`SELECT id FROM google_calendars WHERE owner_id = ${titular}::uuid
+    AND connection_id = ${conexao}::uuid
+    AND (${manter === undefined} OR external_id <> ALL(${manter ?? []}::text[]))`;
+  await sql`DELETE FROM google_event_loads WHERE owner_id = ${titular}::uuid AND calendar_id IN (${remover})`.execute(
+    banco,
+  );
+  await sql`DELETE FROM google_events WHERE owner_id = ${titular}::uuid AND calendar_id IN (${remover})`.execute(
+    banco,
+  );
+}
+
+export async function publicarCalendariosDoGoogle(
+  ids: GeradorDeIds,
+  contexto: Contexto,
+  conexao: Id,
+  geracao: number,
+  calendarios: readonly CalendarioDoGoogle[],
+) {
+  if ((await lerConexao(contexto, conexao))?.servico !== GOOGLE) return false;
+  return publicarConteudo(
+    contexto,
+    { conexao, geracao, permissao: CONSULTAR_CALENDARIOS },
+    async ({ banco, titular, agora }) => {
+      const porIdentidade = new Map(calendarios.map(({ id, nome }) => [id, nome]));
+      const externos = [...porIdentidade.keys()];
+      if (externos.length) {
+        const locais = externos.map(() => ids.novo());
+        const nomes = [...porIdentidade.values()];
+        await sql`
+          INSERT INTO google_calendars
+            (owner_id, id, connection_id, external_id, name, changed_at, changed_channel)
+          SELECT ${titular}::uuid, id, ${conexao}::uuid, external_id, name, ${agora}::timestamptz, 'trabalho'
+            FROM unnest(${locais}::uuid[], ${externos}::text[], ${nomes}::text[])
+              AS origem(id, external_id, name)
+          ON CONFLICT (owner_id, connection_id, external_id) DO UPDATE
+            SET name = excluded.name
+            WHERE google_calendars.name IS DISTINCT FROM excluded.name
+        `.execute(banco);
+      }
+      await apagarFilhosDeCalendarios({ banco, titular }, conexao, externos);
+      await banco
+        .deleteFrom("google_calendars")
+        .where("owner_id", "=", titular)
+        .where("connection_id", "=", conexao)
+        .where(sql<boolean>`external_id <> ALL(${externos}::text[])`)
+        .execute();
+    },
+  );
+}
+
+export async function apagarCalendariosDoGoogle(contexto: NaConta, conexao: Id) {
+  const { banco, titular } = contexto;
+  await apagarFilhosDeCalendarios(contexto, conexao);
+  return banco
+    .deleteFrom("google_calendars")
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", conexao)
+    .execute();
+}
+
+/** As escolhas duram até a desconexão ou até o calendário sair da lista do Google. */
+export async function apagarNomesDeCalendariosDoGoogle(contexto: NaConta, conexao: Id) {
+  const { banco, titular } = contexto;
+  await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id IN
+    (SELECT id FROM google_calendars WHERE owner_id=${titular}::uuid AND connection_id=${conexao}::uuid)`.execute(
+    banco,
+  );
+  await banco
+    .deleteFrom("google_events")
+    .where("owner_id", "=", titular)
+    .where(
+      "calendar_id",
+      "in",
+      banco
+        .selectFrom("google_calendars")
+        .select("id")
+        .where("owner_id", "=", titular)
+        .where("connection_id", "=", conexao),
+    )
+    .execute();
+  await banco
+    .deleteFrom("google_calendars")
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", conexao)
+    .where("visible", "=", false)
+    .execute();
+  await banco
+    .updateTable("google_calendars")
+    .set({ name: null, sync_cursor: null, synced_at: null, sync_failures: 0 })
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", conexao)
+    .where("visible", "=", true)
+    .execute();
+}
+
+type Entrada = { conexao: string };
+type Calendarios = ReturnType<typeof respostaCalendariosDoGoogle.parse>;
+export const consultaDeCalendariosDoGoogle: Consulta<Entrada, Calendarios> = {
+  soNoAplicativo: true,
+  entrada: pedidoDeCalendariosDoGoogle,
+  async carregar(contexto, { conexao }) {
+    const geracao = await geracaoDoConteudo(contexto, {
+      conexao: conexao as Id,
+      permissao: CONSULTAR_CALENDARIOS,
+    });
+    if (geracao === null) return [];
+    const { banco, titular } = contexto;
+    const linhas = await banco
+      .selectFrom("google_calendars")
+      .select(["id", "name as nome", "visible", "version", "synced_at"])
+      .where("owner_id", "=", titular)
+      .where("connection_id", "=", conexao)
+      .where("name", "is not", null)
+      .orderBy("name")
+      .orderBy("id")
+      .execute();
+    const atrasados = new Map(
+      (await calendariosAtrasados(contexto)).map(({ id, desde }) => [id as string, desde]),
+    );
+    return respostaCalendariosDoGoogle.parse(
+      linhas.map(({ synced_at, ...linha }) => {
+        const atrasadaDesde = atrasados.get(linha.id as string) ?? null;
+        return {
+          ...linha,
+          carregando: linha.visible && synced_at === null && atrasadaDesde === null,
+          atrasadaDesde,
+        };
+      }),
+    );
+  },
+  montar: (lista) => lista,
+};
+
+export const comandoDeEscolhaDeCalendarioDoGoogle = (fontes: FontesDoModulo): Comando => ({
+  operacao: "editar",
+  soNoAplicativo: true,
+  campos: escolhaDeCalendarioDoGoogle,
+  entidade: {
+    tipo: "calendarioDoGoogle",
+    async ler(contexto, id) {
+      await travarTrabalhos(contexto, id);
+      const { banco, titular } = contexto;
+      const linha = await banco
+        .selectFrom("google_calendars as g")
+        .innerJoin("connections as c", (juntar) =>
+          juntar.onRef("c.id", "=", "g.connection_id").onRef("c.owner_id", "=", "g.owner_id"),
+        )
+        .innerJoin("connection_permissions as p", (juntar) =>
+          juntar.onRef("p.connection_id", "=", "c.id").onRef("p.owner_id", "=", "c.owner_id"),
+        )
+        .select(["g.visible", "g.version", "g.changed_at", "g.changed_channel"])
+        .where("g.owner_id", "=", titular)
+        .where("g.id", "=", id)
+        .where("g.name", "is not", null)
+        .where("c.status", "=", "active")
+        .where("p.permission", "=", CONSULTAR_CALENDARIOS)
+        .where("p.disabled_at", "is", null)
+        .where("p.granted", "=", true)
+        .forUpdate("g")
+        .executeTakeFirst();
+      return linha
+        ? {
+            versao: linha.version as number,
+            campos: { visible: linha.visible as boolean },
+            alteradoEm: instante((linha.changed_at as Date).toISOString()),
+            canal: linha.changed_channel as Canal,
+          }
+        : null;
+    },
+    async atualizar(contexto, id, { campos, canal }) {
+      const { banco, titular, agora } = contexto;
+      await banco
+        .updateTable("google_calendars")
+        .set((e) => ({
+          visible: campos.visible,
+          version: e("version", "+", 1),
+          changed_at: agora,
+          changed_channel: canal,
+        }))
+        .where("owner_id", "=", titular)
+        .where("id", "=", id)
+        .execute();
+      if (campos.visible === true) {
+        await planejarEventos(fontes, contexto, id);
+      } else {
+        await cancelarEventos(contexto, id);
+        await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid`.execute(
+          banco,
+        );
+        await banco
+          .deleteFrom("google_events")
+          .where("owner_id", "=", titular)
+          .where("calendar_id", "=", id)
+          .execute();
+        await banco
+          .updateTable("google_calendars")
+          .set({ sync_cursor: null, synced_at: null, sync_failures: 0 })
+          .where("owner_id", "=", titular)
+          .where("id", "=", id)
+          .execute();
+      }
+    },
+    async inserir() {
+      throw new Error("A lista do Google inclui o calendário.");
+    },
+    async remover() {
+      throw new Error("A lista do Google informa que o calendário saiu.");
+    },
+  },
+});
