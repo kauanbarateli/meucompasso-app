@@ -32,11 +32,13 @@ export class CadastroRecusado extends Error {
 }
 
 export function CriarConta({
+  numero,
   nome,
   frase,
   textos,
   criar,
 }: {
+  numero?: string | undefined;
   nome: string;
   /** Nulo enquanto a frase prometer o que não existe. */
   frase: string | null;
@@ -123,8 +125,9 @@ export function CriarConta({
         <Bloco titulo="Criar conta">
           {/* `post` para a senha nunca ir para o endereço se o código da página não carregar. */}
           {/* A restauração do navegador não é aceite: só um gesto nesta página conta. */}
-          {/* biome-ignore lint/security/noDangerouslySetInnerHtml: trecho fixo sem dados pessoais. */}
           <script
+            nonce={numero}
+            data-protecao-aceite=""
             dangerouslySetInnerHTML={{
               __html: `document.addEventListener("click",function(e){var c=e.target;if(e.isTrusted&&c instanceof HTMLInputElement&&c.name==="aceite")c.setAttribute("data-marcado-pela-pessoa","")},true);window.addEventListener("pagehide",function(){var c=document.querySelector('input[name="aceite"]');if(c)c.removeAttribute("data-marcado-pela-pessoa")});window.addEventListener("pageshow",function(){var c=document.querySelector('input[name="aceite"]');if(c&&!c.hasAttribute("data-marcado-pela-pessoa"))c.checked=false});`,
             }}

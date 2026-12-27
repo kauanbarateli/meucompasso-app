@@ -235,6 +235,7 @@ async function criarConta(dados: DadosDoCadastro) {
 }
 
 export function CriarContaWeb(props: {
+  numero?: string | undefined;
   nome: string;
   frase: string | null;
   textos: Record<string, number>;
