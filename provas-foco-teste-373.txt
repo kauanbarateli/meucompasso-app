@@ -1,0 +1,34 @@
+provas/foco-teste-373 (c3bb0db736d8636e8b7701e3d21f58221092848c): VERMELHO
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 480 s, 295 passaram, 4 falharam, 0 pulados
+  1x não acrescenta rota sem registrar sua prova ou a lacuna ⇒ AssertionError: expected [ '/api', '/api/[...caminho]', …(37) ] to deeply equal [ …(42) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario-mc30-02.test.ts:150:22 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6
+  1x excluir durante renovações acima do pool não deixa linha sem dono ⇒ AssertionError: expected 500 to be 200 // Object.is equality at Object.entrar (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/aparelhos-apoio.ts:80:29) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app
+  1x o app de uma conta excluída ouve conta_excluida, na API e na renovação ⇒ AssertionError: expected 500 to be 200 // Object.is equality at Object.entrar (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/aparelhos-apoio.ts:80:29) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app
+  1x exclusões e revogações posteriores à cópia reaplica a exclusão de uma conta com exemplares dos módulos depois de restaurar ⇒ Error: Falha de recuperação. Passo restaurar. Código 23503. at diagnosticarBanco (/home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/diagnostico.ts:31:14) at restaurar (/home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/restauracao.ts:291:11) at process.processTicks
+  diferença: -   "/.well-known/oauth-authorization-server/oauth",
+  diferença: -   "/.well-known/oauth-protected-resource",
+  diferença: -   "/.well-known/oauth-protected-resource/api/mcp",
+  diferença: - 200
+  diferença: + 500
+  medida 1x {"medida":"mc30-02","modulo":"tarefas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"clickup","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"projetos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"habitos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"estudos","tabelas_sem_massa":[],"consultas_sem_massa":["previaDoPlano"],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"financas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"agenda","tabelas_sem_massa":[],"consultas_sem_massa":["semanaDaAgenda"],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"avisos","tabelas_sem_massa":[],"consultas_sem_massa":["previaDosAvisos"],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"biblioteca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"captura","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"notas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"arquivos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"reunioes","tabelas_sem_massa":[],"consultas_sem_massa":["candidatosDeVinculoDeTranscricao","detalheDaTranscricao","resumoDaReuniao","sugestoesDaReuniao","transcricaoDaOcorrencia","trechosDaTranscricao"],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"exportacao","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"operacoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"conexoes","tabelas_sem_massa":["public.connection_account_deletions"],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"cofre","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"assistente","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"painel","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"busca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  (mais 2 medidas diferentes)
