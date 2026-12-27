@@ -1,0 +1,1 @@
+{"testes": ["modules/tarefas/tests", "apps/web/tests/aplicativo-de-fora.test.ts", "apps/web/tests/isolamento.banco.test.ts"]}
