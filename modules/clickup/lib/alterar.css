@@ -1,0 +1,20 @@
+.clickup-alterar form {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+
+/* A descrição vai com a formatação: cada linha continua onde estava. */
+.clickup-alterar .confirmacao dd {
+  white-space: pre-wrap;
+}
+
+.clickup-lados {
+  display: grid;
+  gap: var(--mc-space-12);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.clickup-lados p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
