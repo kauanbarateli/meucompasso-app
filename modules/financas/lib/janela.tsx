@@ -34,7 +34,7 @@ import {
   FOLGA_DA_FILA_MS,
   ResumoDaRepeticao,
 } from "./repeticao-na-janela.tsx";
-import { situacao, vencimentoPorExtenso } from "./textos.ts";
+import { nomeDoMes, situacao, vencimentoPorExtenso } from "./textos.ts";
 
 const MANUAL = "O registro é manual. Nenhum dinheiro será transferido.";
 
@@ -59,11 +59,13 @@ export function JanelaDaConta({
   aoMudar,
   reler: relerTela,
   sentido: sentidoNovo = "pagar",
+  mesDeReferencia,
 }: {
   /** Nulo: conta nova. */
   id: string | null;
   /** Só na nova: a pagar ou a receber. */
   sentido?: "pagar" | "receber";
+  mesDeReferencia?: string | undefined;
   /** Depois de mexer numa repetição, a tela relê de novo quando a fila tiver passado. */
   reler: () => void;
   acionador: HTMLElement;
@@ -481,7 +483,11 @@ export function JanelaDaConta({
               <div className="financas-cadastro-data">
                 <Campo
                   id={`${base}-vencimento`}
-                  rotulo={receber ? "Previsto para" : "Vencimento"}
+                  rotulo={
+                    receber
+                      ? "Previsto para"
+                      : `Vencimento${nomeDoMes(vencimento || mesDeReferencia || conta?.hoje || "") ? ` em ${nomeDoMes(vencimento || mesDeReferencia || conta?.hoje || "")}` : ""}`
+                  }
                   type="date"
                   value={vencimento}
                   erro={conferido ? faltas.vencimento : undefined}

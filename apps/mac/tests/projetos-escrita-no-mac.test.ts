@@ -317,3 +317,23 @@ it("o vínculo de tarefa externa exige rede e não entra na fila local", async (
   ).rejects.toMatchObject({ codigo: "sem_internet" });
   expect((await motor.visao()).pendencias).toEqual([]);
 });
+
+it("preserva a descrição criada sem rede na projeção e no envio", async () => {
+  const { porta, motor, ids, enviar, rede } = await montar();
+  rede(false);
+  const novo = ids.novo();
+  await expect(
+    enviar("criarProjeto", novo, null, {
+      name: { next: "Boreal" },
+      description: { next: "Texto do projeto" },
+    }),
+  ).rejects.toMatchObject(guardado);
+  expect(await porta.consultar("projetos")).toMatchObject({
+    projetos: expect.arrayContaining([{ nome: "Boreal", descricao: "Texto do projeto" }]),
+  });
+  rede(true);
+  await motor.sincronizar();
+  expect(
+    (await motor.visao()).registros.find((item) => item.entity_id === novo)?.fields.description,
+  ).toBe("Texto do projeto");
+});

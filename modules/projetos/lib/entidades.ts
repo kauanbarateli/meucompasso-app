@@ -18,7 +18,7 @@ export const projeto: Entidade = {
     if (!lido || lido.deleted_at) return null;
     return {
       versao: lido.version,
-      campos: { name: lido.name, archived: lido.archived },
+      campos: { name: lido.name, description: lido.description, archived: lido.archived },
       alteradoEm: momento(lido.changed_at),
       canal: lido.changed_channel,
     };
@@ -31,6 +31,7 @@ export const projeto: Entidade = {
         id,
         version: versao,
         name: campos.name as string,
+        description: (campos.description as string | undefined) ?? "",
         archived: false,
         cover_id: null,
         pending_cover_id: null,

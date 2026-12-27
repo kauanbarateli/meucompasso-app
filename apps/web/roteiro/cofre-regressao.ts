@@ -282,6 +282,36 @@ for (const campo of await pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).a
 await botao("Confirmar chave").click();
 await expect(pagina.getByText("Chave confirmada")).toBeVisible();
 
+await provar("o item aberto explica o bloqueio e abre a proteção por teclado", async () => {
+  await abrir();
+  await guardar("Item sintético de proteção");
+  const detalhe = pagina.getByRole("region", { name: "Detalhe do item" });
+  await expect(detalhe.getByText("Bloqueio após 5 minutos sem uso", { exact: true })).toBeVisible();
+  const protecao = detalhe.getByRole("button", { name: "Ver proteção", exact: true });
+  await protecao.focus();
+  await pagina.keyboard.press("Enter");
+  const janela = pagina.getByRole("dialog", { name: "Proteção do Cofre" });
+  await expect(janela).toBeVisible();
+  await expect(
+    janela.getByText("O bloqueio está previsto ao sair ou após 5 minutos sem uso."),
+  ).toBeVisible();
+  await pagina.keyboard.press("Escape");
+  await expect(janela).toBeHidden();
+  await expect(protecao).toBeFocused();
+});
+
+await provar("o bloqueio por inatividade fecha a proteção aberta sobre o item", async () => {
+  await abrir();
+  await guardar("Item sintético para bloqueio com proteção");
+  const detalhe = pagina.getByRole("region", { name: "Detalhe do item" });
+  await detalhe.getByRole("button", { name: "Ver proteção", exact: true }).click();
+  await expect(pagina.getByRole("dialog", { name: "Proteção do Cofre" })).toBeVisible();
+  await pagina.clock.fastForward(301_000);
+  await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+  await expect(pagina.locator("dialog")).toHaveCount(0);
+  await expect(pagina.getByText("Item sintético para bloqueio com proteção")).toHaveCount(0);
+});
+
 await provar("trancar limpa o último campo lembrado sem expor seu conteúdo", async () => {
   await abrir();
   await botao("Novo item").click();

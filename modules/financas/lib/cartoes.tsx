@@ -1,9 +1,7 @@
-/** A faixa do cartão, logo abaixo do resumo: o que falta da próxima fatura e o saldo depois. */
+/** Detalhes e ações dos cartões; os totais aparecem no resumo do mês. */
 import { formatarReais } from "@app/base/dinheiro";
 import { Botao, Icone } from "@app/ui";
-import type { CartaoLido, CartoesLidos, ExtratoLido } from "../contrato.ts";
-import { useCartoes } from "./leitura-de-cartao.ts";
-import { Quantia } from "./quantia.tsx";
+import type { CartaoLido, CartoesLidos } from "../contrato.ts";
 import { dataPorExtenso, nomeDoMes } from "./textos.ts";
 
 export type AbrirDoCartao =
@@ -33,13 +31,16 @@ function fraseDoDesconto({ cartoes, oculto }: CartoesLidos) {
 }
 
 export function Cartoes({
-  extrato,
+  lido,
+  falhou,
+  reler,
   abrir,
 }: {
-  extrato: ExtratoLido;
+  lido?: CartoesLidos | undefined;
+  falhou: boolean;
+  reler: () => void;
   abrir: (janela: AbrirDoCartao, acionador: HTMLElement) => void;
 }) {
-  const { lido, falhou, reler } = useCartoes(extrato);
   if (falhou) {
     return (
       <section className="bloco" aria-label="Cartões" role="alert">
@@ -56,11 +57,8 @@ export function Cartoes({
     <section className="bloco cartoes-faixa" aria-label="Cartões">
       <div>
         <h3>
-          <Icone nome="credit-card" tamanho={16} /> Fatura do cartão
+          <Icone nome="credit-card" tamanho={16} /> Cartões
         </h3>
-        <p className="financas-grande">
-          <Quantia valor={lido.faltaPagar} />
-        </p>
         <ul className="cartoes-lista">
           {lido.cartoes.map((cartao) => (
             <li key={cartao.id}>
@@ -96,10 +94,6 @@ export function Cartoes({
         </Botao>
       </div>
       <div>
-        <h3>Saldo após a fatura</h3>
-        <p className="financas-grande">
-          {lido.temContasBancarias ? <Quantia valor={lido.saldoApos} /> : "Sem saldo"}
-        </p>
         <p className="cartoes-apoio">{fraseDoDesconto(lido)}</p>
       </div>
     </section>

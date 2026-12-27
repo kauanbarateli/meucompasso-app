@@ -1,11 +1,20 @@
 import { expect, test } from "./casca.ts";
 
-test("edita o perfil e só mostra no Painel atalhos HTTPS configurados", async ({ app, page }) => {
+test("edita o perfil e só mostra no Painel atalhos HTTPS configurados", async ({
+  app,
+  page,
+  casca,
+}) => {
   await app.abrir();
   await expect(page.getByRole("navigation", { name: "Atalhos pessoais" })).toHaveCount(0);
   await page.getByRole("link", { name: /minha conta/i }).click();
   await page.getByRole("button", { name: "Editar perfil e foto" }).click();
   const perfil = page.getByRole("dialog", { name: "Editar perfil" });
+  await expect(perfil.getByRole("button", { name: "Alterar foto" })).toBeVisible();
+  await expect(perfil.getByRole("button", { name: "Cancelar" })).toBeVisible();
+  // Quadro 21-6646: 484 × 383. O nome é um campo, sem a altura de um formulário de janela inteira.
+  // Onde o aparelho não troca foto, a janela ganha a linha que diz isso, e a medida é outra.
+  if (casca === "next") expect((await perfil.boundingBox())?.height ?? 0).toBeLessThanOrEqual(400);
   await perfil.getByLabel("Nome de exibição").fill("Lia Sintética");
   await perfil.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(perfil).toBeHidden();

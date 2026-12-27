@@ -95,3 +95,30 @@ export function conferirGravacaoNaLista(
     throw new Error("Gravação confirmada ausente ou duplicada");
   }
 }
+
+export interface Amostra {
+  inicio: number;
+  ms: number;
+}
+
+/** O que os outros pedidos levaram enquanto algo pesado rodava: conta quem se sobrepôs à janela. */
+export function duranteAJanela(amostras: readonly Amostra[], inicio: number, fim: number) {
+  const dentro = amostras.filter((a) => a.inicio < fim && a.inicio + a.ms > inicio);
+  const tempos = dentro.map((a) => a.ms);
+  return {
+    pedidos: dentro.length,
+    p50_ms: percentil(tempos, 0.5),
+    p95_ms: percentil(tempos, 0.95),
+    maximo_ms: tempos.length ? Math.max(...tempos) : null,
+  };
+}
+
+/** Um CSV sintético em que toda linha é um gasto distinto e leva a marca da conta. */
+export function extratoSintetico(marca: string, linhas: number, ultimoDia: Date): string {
+  const corpo = Array.from({ length: linhas }, (_, n) => {
+    const dia = new Date(ultimoDia.getTime() - (n % 28) * 86_400_000).toISOString().slice(0, 10);
+    const [ano, mes, numero] = dia.split("-");
+    return `${numero}/${mes}/${ano};${marca} linha ${n + 1};-${Math.floor(n / 100) + 1},${String(n % 100).padStart(2, "0")}`;
+  });
+  return `data;descricao;valor\n${corpo.join("\n")}\n`;
+}

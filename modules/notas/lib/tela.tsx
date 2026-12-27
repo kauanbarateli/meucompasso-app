@@ -10,6 +10,7 @@ import {
 } from "@app/cliente/interface";
 import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
 import {
+  AcaoDoCabecalho,
   avisoSemServico,
   Botao,
   CampoEscolha,
@@ -197,6 +198,11 @@ export function TelaNotas({
     }
     setComparando(null);
     setAberta(null);
+  }
+
+  // Ao mudar para tela larga, desmontar o botão não deve fechar a nota.
+  function fecharSeEstreita() {
+    if (window.matchMedia(ESTREITA).matches) fechar();
   }
 
   /** O que ainda não foi salvo vale mais que o que está no serviço. */
@@ -601,6 +607,7 @@ export function TelaNotas({
           <h1 tabIndex={-1}>Notas</h1>
           <p>Conhecimento e cadernos</p>
         </div>
+        <AcaoDoCabecalho />
         <Botao data-comando="notas.nova" onClick={criar}>
           <Icone nome="mais" /> Nova nota
         </Botao>
@@ -792,7 +799,7 @@ export function TelaNotas({
         <section className="bloco notas-painel" aria-label="Nota aberta">
           {emComparacao ? (
             <>
-              {estreita && <VoltaDaNota aoFechar={fechar} />}
+              {estreita && <VoltaDaNota aoFechar={fecharSeEstreita} />}
               <Comparacao
                 key={aberta}
                 id={aberta}
@@ -808,7 +815,7 @@ export function TelaNotas({
             </>
           ) : edicao ? (
             <>
-              {estreita && <VoltaDaNota aoFechar={fechar} />}
+              {estreita && <VoltaDaNota aoFechar={fecharSeEstreita} />}
               <NotaAberta
                 key={edicao.numero}
                 edicao={edicao}

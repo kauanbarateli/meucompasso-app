@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { comConfigurados, MODULOS } from "../../apps/web/servidor/montagem.ts";
 import { contaNoServidor } from "../../modules/conta/servidor.ts";
+import { criarFinancasNoServidor } from "../../modules/financas/servidor.ts";
 import { tarefasNoServidor } from "../../modules/tarefas/servidor.ts";
 import type { Id } from "../../packages/base/identificadores.ts";
 import type { Fuso } from "../../packages/base/tempo.ts";
@@ -39,6 +40,7 @@ import {
   restosDaConta,
   retratoDaConta,
 } from "./exercicio-conferencia.ts";
+import { conferirNaVolta, importarNaOrigem } from "./exercicio-extrato.ts";
 import { criarMacDoExercicio, ids, relogio, servicoSobre } from "./exercicio-mac.ts";
 import { CabecaMudou } from "./ponto.ts";
 import { CopiaRecusada, IDADE_MAXIMA_MINUTOS, restaurar } from "./restauracao.ts";
@@ -119,6 +121,26 @@ const executorSobre = (
     ...mais,
   });
 
+/**
+ * Os exemplares e o volume caem na conta de menor identificador, e as contas sintéticas ganham
+ * identificador aleatório. A que sobrevive é a A: se ela não sair na frente, a origem é refeita.
+ */
+async function origemComANaFrente(principal: Ambiente) {
+  for (let tentativa = 0; tentativa < 20; tentativa += 1) {
+    const origem = await principal.novo();
+    await criarBase(origem.administrador, origem.banco.banco);
+    await instalarCaptura(origem.servidor);
+    await semear({ ...origem.banco, usuario: "app_service" });
+    const [a] = await sintetico.titulares(origem.servidor);
+    const [primeira] = await sintetico.sql<{ owner_id: string }>(
+      origem.servidor,
+      "SELECT owner_id FROM accounts ORDER BY owner_id LIMIT 1",
+    );
+    if (primeira?.owner_id === a) return origem;
+  }
+  throw new Error("Não saiu uma origem com a conta A na frente.");
+}
+
 async function ensaiarCenario(
   cenario: Cenario,
   {
@@ -135,11 +157,8 @@ async function ensaiarCenario(
 
   try {
     // --- A origem, com uma linha em cada tabela ---
-    const origem = await principal.novo();
+    const origem = await origemComANaFrente(principal);
     const oficina = (await destino.novo()).servidor;
-    await criarBase(origem.administrador, origem.banco.banco);
-    await instalarCaptura(origem.servidor);
-    await semear({ ...origem.banco, usuario: "app_service" });
     await sintetico.volume(origem.servidor, tarefas);
     const [a, b] = (await sintetico.titulares(origem.servidor)) as [string, string];
     const cliente = await sintetico.aparelho(origem.servidor, a);
@@ -160,11 +179,12 @@ async function ensaiarCenario(
     const operacoes = operacoesCom(externo, chave, () => servico.banco);
     const servico = servicoSobre(
       origem.banco,
-      [contaNoServidor, tarefasNoServidor, operacoes.modulo],
+      [contaNoServidor, tarefasNoServidor, criarFinancasNoServidor({ ids }), operacoes.modulo],
       chave,
     );
     fechar.push(servico.fechar);
     const sessao = await servico.entrar(A, a);
+    const extrato = await importarNaOrigem(sessao, origem.servidor, a);
     const operacao = ids.novo();
     await servico.banco.comoPessoa(a as Id, (banco) =>
       operacoes.propor(
@@ -268,7 +288,15 @@ async function ensaiarCenario(
     });
     const aindaExiste = () =>
       contar(origem.servidor, "SELECT count(*)::int AS n FROM accounts WHERE owner_id = $1", [b]);
-    for (let passo = 0; passo < 5 && (await aindaExiste()); passo += 1) await exclusao.executar();
+    // Conta vencida só é apagada na visita do agendador (LG-02): é ela que o exercício faz.
+    const visita = () =>
+      exclusao.atender(
+        new Request("http://localhost:3000/api/trabalhos", {
+          headers: { authorization: `Bearer ${chave}` },
+        }),
+        chave,
+      );
+    for (let passo = 0; passo < 5 && (await aindaExiste()); passo += 1) await visita();
     conferir("o serviço excluiu a conta B na origem", (await aindaExiste()) === 0);
     // A revogação do aparelho ainda não é anotada pelo serviço: o exercício anota.
     await sintetico.revogar(origem.servidor, cliente);
@@ -362,6 +390,21 @@ async function ensaiarCenario(
       `${conferidos.presentes} de ${conferidos.esperados} arquivos da lista de versões presentes`,
       conferidos.faltando.length === 0 && volta.arquivos.linhasSemArquivo === 0,
     );
+    const falas = await contar(
+      novo.servidor,
+      "SELECT count(*)::int AS n FROM meeting_search_entries",
+    );
+    const aRefazer = await contar(
+      novo.servidor,
+      `SELECT count(*)::int AS n FROM drive_transcripts t WHERE t.owner_id = $1 AND NOT EXISTS (
+         SELECT 1 FROM jobs j WHERE j.owner_id = t.owner_id AND j.kind = 'reunioes'
+            AND j.entity_type = 'transcricao' AND j.entity_id = t.id AND j.status = 'pending')`,
+      [a],
+    );
+    conferir(
+      "o índice de falas das reuniões saiu, e cada transcrição ficou na fila para refazê-lo",
+      falas === 0 && aRefazer === 0,
+    );
     const porSair = await contar(
       novo.servidor,
       `SELECT ((SELECT count(*) FROM notices WHERE email_pending)
@@ -387,7 +430,12 @@ async function ensaiarCenario(
     const operacoesDepois = operacoesCom(depois, chave, () => restaurado.banco);
     const restaurado = servicoSobre(
       novo.banco,
-      [contaNoServidor, tarefasNoServidor, operacoesDepois.modulo],
+      [
+        contaNoServidor,
+        tarefasNoServidor,
+        criarFinancasNoServidor({ ids }),
+        operacoesDepois.modulo,
+      ],
       chave,
     );
     fechar.push(restaurado.fechar);
@@ -415,8 +463,10 @@ async function ensaiarCenario(
         () => false,
       )),
     );
-    mac.reconectar(await restaurado.entrar(A, a));
+    const sessaoNova = await restaurado.entrar(A, a);
+    mac.reconectar(sessaoNova);
     conferir("a conta A entra de novo com a mesma senha", true);
+    conferencias.push(...(await conferirNaVolta(sessaoNova, novo.servidor, extrato)));
     await mac.motor.sincronizar();
     await mac.motor.sincronizar();
     const visao = await mac.motor.visao();

@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
 import type { QuadroDoPercurso } from "./percurso-dos-quadros.ts";
 
-/** Limita o relato ao primeiro erro e evita registrar endereços ou e-mails. */
+/** Preserva os detalhes de asserções e oculta endereços ou credenciais. */
 export function motivoDaFalha(erro: unknown): string {
   const texto = erro instanceof Error ? erro.message : String(erro);
   const linhas = stripVTControlCharacters(texto)
@@ -16,11 +16,18 @@ export function motivoDaFalha(erro: unknown): string {
     localizador && localizador !== primeiro
       ? `${primeiro.slice(0, 95)} · ${localizador.slice(0, 100)}`
       : primeiro;
-  return resumo
+  const detalhes = linhas.filter((item) =>
+    /^(?:Expected(?:\s+[^:]*)?:|Received(?:\s+[^:]*)?:|Error:)/i.test(item),
+  );
+  const completo = detalhes.length
+    ? [...new Set([primeiro, ...(localizador ? [localizador] : []), ...detalhes])].join("\n")
+    : resumo;
+  const seguro = completo
     .replace(/https?:\/\/[^\s)]+/gi, "[endereço]")
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[e-mail]")
-    .trim()
-    .slice(0, 200);
+    .replace(/\bBearer\s+\S+/gi, "Bearer [oculto]")
+    .trim();
+  return detalhes.length ? seguro : seguro.slice(0, 200);
 }
 
 /** Resposta do simulador para diagnóstico, sem credenciais ou endereços. */
@@ -100,6 +107,7 @@ export function dependenciasDoQuadro(quadro: QuadroDoPercurso): string[] {
     "primeiro-painel": ["primeira tarefa"],
     painel: ["primeira tarefa"],
     tarefas: ["primeira tarefa"],
+    avisos: ["finanças"],
     "detalhe-tarefa": ["primeira tarefa"],
     reservar: ["primeira tarefa"],
     "tarefa-concluida": ["tarefas", "projetos"],

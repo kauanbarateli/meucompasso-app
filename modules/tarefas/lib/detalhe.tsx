@@ -50,6 +50,7 @@ const texto = (valor: string | null) => valor || "Vazio";
 
 type Props = {
   id: string;
+  projeto?: string | undefined;
   indisponivel?: boolean;
   motivoIndisponivel?: string | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
@@ -67,6 +68,7 @@ type Props = {
 
 export function Detalhe({
   id,
+  projeto,
   indisponivel = false,
   motivoIndisponivel,
   acoesExtras,
@@ -589,6 +591,9 @@ export function Detalhe({
                     />
                   </div>
                 </div>
+                <p className="tarefa-origem-projeto">
+                  {["Pessoal", projeto].filter(Boolean).join(" · ")}
+                </p>
                 <div className="campo">
                   <label htmlFor={`${nome}-descricao`}>Descrição</label>
                   <textarea

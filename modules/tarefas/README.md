@@ -7,7 +7,7 @@ Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titu
 | `dominio.ts` | o tipo `Tarefa`, o que se recusa, a ordem da lista, o bloco de hoje e as escolhas de prazo |
 | `contrato.ts` | campos aceitos por comando e consulta, e os limites |
 | `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`, `iniciarTarefa`, `pausarTarefa`, `cancelarTarefa`, `restaurarTarefa`, `moverTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
-| `interface.tsx` | `ListaDeTarefas`, com visão, filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
+| `interface.tsx` | `JanelaDeTarefasDoPainel`, resumo com abertura para tarefas reais e criação; `ListaDeTarefas`, com visão, filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
 
 Capacidades: `tarefas.ler` e `tarefas.escrever`.
 
@@ -41,7 +41,7 @@ Capacidades: `tarefas.ler` e `tarefas.escrever`.
 - "Hoje" é o dia do fuso da conta, nunca o do computador.
 - Com o Painel aberto, o bloco vira o dia à meia-noite da conta. Sem resposta do serviço, vira com o que já tem e avisa que não atualizou.
 - "Hoje" e "Amanhã" viram um dia no envio, com o relógio que a casca corrige pelo do serviço. Reenviar não muda o dia, e a confirmação diz o que foi gravado.
-- O bloco de hoje traz o que vence hoje e o que venceu antes e segue em aberto, com "Atrasada". A atrasada concluída hoje, no fuso da conta, fica no lugar como "Feita" e pode ser reaberta até o dia virar; concluída em outro dia, não aparece. A contagem de concluídas soma as de hoje e essas.
+- O bloco de hoje traz o que vence hoje e o que venceu antes e segue em aberto, com "Atrasada". A atrasada concluída hoje, no fuso da conta, fica no lugar como "Feita" e pode ser reaberta até o dia virar; concluída em outro dia, não aparece. A fração de concluídas no Painel soma as conclusões feitas hoje no fuso da conta, inclusive as atrasadas.
 
 Ao recarregar, a releitura pode chegar antes de uma conclusão ainda em trânsito; a tela mostra o que o serviço respondeu e atualiza na próxima leitura.
 A entrega durável de mudanças entre recargas é parte do MC02-04.

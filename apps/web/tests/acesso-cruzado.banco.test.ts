@@ -18,6 +18,7 @@ import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { semearExclusaoDasConexoes } from "../../../packages/testes/tests/exemplares.ts";
 import { textosAtuais } from "../legal/textos.ts";
 import { CAPACIDADES_DOS_AGENTES } from "../servidor/aplicativos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -35,7 +36,7 @@ import { ligarAgente } from "./agentes-apoio.ts";
 
 const PRAZO = 600_000;
 /** Linhas que só existem com um processo no meio do caminho: não há o que ler delas. */
-const SEM_LINHA = new Set(["public.account_erasures", "public.connection_account_deletions"]);
+const SEM_LINHA = new Set(["public.account_erasures"]);
 
 const modulos: readonly ModuloNoServidor[] = MODULOS;
 let ambiente: Ambiente;
@@ -58,6 +59,11 @@ beforeAll(async () => {
     propostas: criarPropostas({ modulos }),
   });
   arquivo = await semearConta(ambiente, a);
+  // Só esta bateria mantém a exclusão em andamento para provar a tabela de conexões.
+  await semearExclusaoDasConexoes(
+    (texto, valores) => ambiente.comoAdmin(texto, valores),
+    a.titular,
+  );
   tabelas = await tabelasComTitular(ambiente);
   // A outra conta nasce depois: parte dos exemplares vai para "a primeira conta que houver".
   b = await ambiente.pessoa();
@@ -181,7 +187,8 @@ it(
         .sort();
       const semEntrada = Object.entries(modulo.consultas)
         .filter(
-          ([, consulta]) => !consulta.entrada.safeParse(entradaDe(consulta.entrada, id)).success,
+          ([nome, consulta]) =>
+            !consulta.entrada.safeParse(entradaDe(consulta.entrada, id, nome)).success,
         )
         .map(([nome]) => nome)
         .sort();
@@ -189,7 +196,7 @@ it(
     }
     // Até existir uma correspondência demonstrada por rota, não se dá ausência de prova por coberta.
     const rotas = Object.keys(
-      import.meta.glob(["../app/**/route.ts", "../app/**/.well-known/**/route.ts"]),
+      import.meta.glob(["../app/**/route.ts", "../app/.well-known/**/route.ts"]),
     )
       .map((arquivo) => arquivo.replace("../app", "").replace(/\/route\.ts$/, ""))
       .sort();
@@ -203,6 +210,29 @@ it(
   PRAZO,
 );
 
+it("as consultas apontadas na matriz aceitam a massa sintética", () => {
+  const nomes = [
+    "previaDoPlano",
+    "semanaDaAgenda",
+    "previaDosAvisos",
+    "candidatosDeVinculoDeTranscricao",
+    "detalheDaTranscricao",
+    "resumoDaReuniao",
+    "sugestoesDaReuniao",
+    "transcricaoDaOcorrencia",
+    "trechosDaTranscricao",
+  ];
+  const consultas = modulos.flatMap((modulo) => Object.entries(modulo.consultas));
+  const id = ambiente.novoId();
+  for (const nome of nomes) {
+    const consulta = consultas.find(([chave]) => chave === nome)?.[1];
+    if (!consulta) throw new Error(`Consulta ausente: ${nome}`);
+    expect(consulta.entrada.safeParse(entradaDe(consulta.entrada, id, nome)).success, nome).toBe(
+      true,
+    );
+  }
+});
+
 it("a massa cobre toda tabela que os módulos declaram com titular", async () => {
   const deA = await linhasDe(ambiente, tabelas, a.titular);
   const declaradas = modulos.flatMap((modulo) => modulo.inventario.map(({ tabela }) => tabela));
@@ -210,6 +240,32 @@ it("a massa cobre toda tabela que os módulos declaram com titular", async () =>
   expect(vazias).toEqual([]);
   expect(alvos.length).toBeGreaterThan(30);
   expect(frases.length).toBeGreaterThan(10);
+});
+
+it("o lote não revela a B a tarefa de A nem distingue um identificador ausente", async () => {
+  const [tarefa] = await ambiente.comoAdmin<{ id: string }>(
+    "SELECT id FROM tasks WHERE owner_id = $1 AND title = $2",
+    [a.titular, "Zircônio: tarefa da conta A"],
+  );
+  if (!tarefa) throw new Error("Tarefa sintética ausente.");
+  const pedir = async (pessoa: Pessoa, id: string) => {
+    const resposta = await ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/lote-de-consultas`, {
+        method: "POST",
+        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify({ consultas: [{ nome: "detalheDaTarefa", params: { id } }] }),
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    return await resposta.json();
+  };
+  const deA = await pedir(a, tarefa.id);
+  expect(JSON.stringify(deA)).toContain("Zircônio: tarefa da conta A");
+  const inexistente = ambiente.novoId();
+  const vistoPorB = await pedir(b, tarefa.id);
+  const nadaPorB = await pedir(b, inexistente);
+  expect(JSON.stringify(vistoPorB)).not.toContain("Zircônio");
+  expect(semEco(vistoPorB, tarefa.id)).toBe(semEco(nadaPorB, inexistente));
 });
 
 it(
@@ -303,7 +359,7 @@ it(
           if (consulta.deFora) continue;
           const porFora = !consulta.soNoAplicativo && !consulta.entradaNoCorpo;
           const perguntar = async (id: string) => {
-            const entrada = entradaDe(consulta.entrada, id);
+            const entrada = entradaDe(consulta.entrada, id, nome);
             const lida = consulta.entrada.safeParse(entrada);
             const porDentro = lida.success
               ? await comoB(async (contexto) =>
@@ -319,7 +375,7 @@ it(
             feitas += 1;
             return { porDentro, pelaRota };
           };
-          const temIdentificador = pedeIdentificador(consulta.entrada);
+          const temIdentificador = pedeIdentificador(consulta.entrada, nome);
           const nada = ambiente.novoId();
           const semNada = await perguntar(nada);
           for (const id of temIdentificador ? alvos : [nada]) {
@@ -352,7 +408,7 @@ it(
         for (const modulo of modulos) {
           for (const [nome, consulta] of Object.entries(modulo.consultas)) {
             if (!consulta.deFora && !consulta.entradaNoCorpo) continue;
-            const entrada = (id: string) => entradaDe(consulta.entrada, id);
+            const entrada = (id: string) => entradaDe(consulta.entrada, id, nome);
             const pedir = async (id: string) => {
               const dados = entrada(id);
               const url = new URL(`/api/v1/consultas/${nome}`, ORIGEM);
@@ -380,13 +436,13 @@ it(
               continue;
             }
             const semNada = await pedir(nada);
-            const ids = pedeIdentificador(consulta.entrada) ? alvos : [nada];
+            const ids = pedeIdentificador(consulta.entrada, nome) ? alvos : [nada];
             for (const id of ids) {
               const resultado = await pedir(id);
               for (const valor of vazou(resultado, [id]))
                 achados.push(`${modulo.id}.${nome}: ${valor}`);
               if (
-                pedeIdentificador(consulta.entrada) &&
+                pedeIdentificador(consulta.entrada, nome) &&
                 semEco(resultado, id) !== semEco(semNada, nada)
               )
                 achados.push(`${modulo.id}.${nome}: resposta distingue a conta A`);

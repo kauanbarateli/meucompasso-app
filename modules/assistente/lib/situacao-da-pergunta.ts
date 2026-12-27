@@ -5,7 +5,6 @@ const AVISOS: Readonly<Record<string, string>> = {
   teto_atingido: TETO,
   sem_teto: "A inteligência artificial aguarda a definição do limite mensal.",
   sem_fontes: "Não há fonte autorizada para responder.",
-  sem_resultado: "Não encontrei registros nas fontes consultadas.",
   aceite_pendente: "Há um aceite pendente na sua conta.",
 };
 
@@ -17,7 +16,8 @@ export type DepoisDaPergunta =
   | { tipo: "aviso"; texto: string };
 
 export function depoisDaPergunta(situacao: string): DepoisDaPergunta {
-  if (situacao === "gravado" || situacao === "respondida") return { tipo: "respondida" };
+  if (situacao === "gravado" || situacao === "respondida" || situacao === "sem_resultado")
+    return { tipo: "respondida" };
   if (situacao === "preparando") return { tipo: "preparando" };
   return { tipo: "aviso", texto: AVISOS[situacao] ?? "Não consegui responder agora." };
 }

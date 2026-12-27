@@ -1059,3 +1059,24 @@ button.item-lista-conteudo {
   padding: 0;
   border: 0;
 }
+
+/* A ação entregue pela casca fica junto das ações da tela. */
+.acao-do-cabecalho {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+.bloco-titulo-botao {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.bloco-titulo-botao:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}

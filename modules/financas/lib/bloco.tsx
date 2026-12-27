@@ -74,23 +74,40 @@ export function ContasAPagarDoPainel() {
         {mostrar ? (
           <>
             {erro ? <p role="status">Não foi possível atualizar.</p> : null}
-            <p className="financas-situacao">Saldo em contas</p>
-            {/* Três estados: sem saldo, zero e oculto. */}
-            <p className="financas-grande">
-              {mostrar.temContasBancarias ? <Quantia valor={mostrar.saldo} /> : "Sem saldo"}
-            </p>
-            <h4>{LISTA}</h4>
-            {mostrar.linhas.length ? (
-              <Linhas contas={mostrar.linhas} hoje={mostrar.hoje} abrir={abrir} rotulo={LISTA} />
+            {!mostrar.temContasBancarias && mostrar.linhas.length === 0 && mostrar.faltam === 0 ? (
+              <div className="financas-painel-vazio">
+                <p>Qual é a próxima conta?</p>
+                <p>Escolha se quer receber um lembrete.</p>
+                <Botao variante="suave" onClick={(evento) => abrir(null, evento.currentTarget)}>
+                  <Icone nome="mais" tamanho={16} /> Adicionar conta
+                </Botao>
+              </div>
             ) : (
-              <p>Nenhuma conta a pagar.</p>
-            )}
-            {mostrar.faltam > 0 && (
-              <p>
-                {mostrar.faltam === 1
-                  ? "Falta mais 1 conta a pagar."
-                  : `Faltam mais ${mostrar.faltam} contas a pagar.`}
-              </p>
+              <>
+                <p className="financas-situacao">Saldo em contas</p>
+                {/* Três estados: sem saldo, zero e oculto. */}
+                <p className="financas-grande">
+                  {mostrar.temContasBancarias ? <Quantia valor={mostrar.saldo} /> : "Sem saldo"}
+                </p>
+                <h4>{LISTA}</h4>
+                {mostrar.linhas.length ? (
+                  <Linhas
+                    contas={mostrar.linhas}
+                    hoje={mostrar.hoje}
+                    abrir={abrir}
+                    rotulo={LISTA}
+                  />
+                ) : (
+                  <p>Nenhuma conta a pagar.</p>
+                )}
+                {mostrar.faltam > 0 && (
+                  <p>
+                    {mostrar.faltam === 1
+                      ? "Falta mais 1 conta a pagar."
+                      : `Faltam mais ${mostrar.faltam} contas a pagar.`}
+                  </p>
+                )}
+              </>
             )}
           </>
         ) : erro ? (
@@ -106,6 +123,7 @@ export function ContasAPagarDoPainel() {
       </Bloco>
       {janela.montar(({ id, acionador }, fechar) => (
         <JanelaDaConta
+          mesDeReferencia={dados?.hoje}
           id={id}
           acionador={acionador}
           aoFechar={fechar}

@@ -92,6 +92,6 @@ export const blocoDeOrcamento = {
   modulo: "financas",
   titulo: TITULO,
   Bloco: OrcamentoDoPainel,
-  lugar: { coluna: "estreita" as const, ordem: 4 },
+  lugar: { coluna: "estreita" as const, ordem: 5 },
   acompanhamento: { consulta: CONSULTA, useLeitura: useLeituraDoBloco },
 };

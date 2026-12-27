@@ -7,6 +7,7 @@ interface Tabelas {
     id: string;
     version: number;
     name: string;
+    description: string;
     archived: boolean;
     cover_id: string | null;
     pending_cover_id: string | null;

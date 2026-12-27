@@ -1,14 +1,20 @@
 /* Medidas dos quadros 21-2818 (lista), 3-345 (Painel), 22-2483 (cadastro) e 6-74 (detalhe). */
 .financas {
+  min-width: 0;
   display: grid;
   gap: var(--mc-space-18);
 }
 .financas-cabecalho {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--mc-space-12);
+}
+.financas-cabecalho > div {
+  min-inline-size: 0;
 }
 .financas-cabecalho h1 {
   margin: 0;
@@ -114,6 +120,8 @@
   font: var(--mc-type-chamada);
 }
 .financas-criar {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   position: relative;
 }
 .financas-criar summary {
@@ -136,18 +144,42 @@
   border-radius: var(--mc-radius-10);
   background: var(--mc-superficie-painel);
 }
-/* Três partes iguais, com o botão de ocultar numa linha só dele para não tocar no rótulo. */
+/* Os valores do quadro vêm primeiro; o total a pagar completa a mesma faixa. */
 .financas-resumo {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--mc-space-12);
 }
-.financas-resumo-acao {
-  grid-column: 1 / -1;
+.financas-resumo > div {
+  min-inline-size: 0;
+}
+.financas-resumo > div + div {
+  border-left: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding-inline-start: var(--mc-space-12);
+}
+.financas-resumo-titulo {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+}
+.financas-resumo-titulo .botao-icone {
+  position: absolute;
+  inset-inline-start: calc(100% + var(--mc-space-4));
+  inset-block-start: calc(-1 * var(--mc-space-6));
+}
+.financas-saldo-apos {
+  color: var(--mc-acao-horizonte);
+}
+.financas-cabecalho-acoes {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--mc-space-8);
+  max-inline-size: 100%;
+}
+.financas-janela .dialogo-rodape {
+  flex-wrap: wrap;
 }
 .financas-resumo h3 {
   margin: 0;
@@ -226,6 +258,19 @@
 @media (max-width: 599px) {
   .financas-resumo {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .financas-resumo > div + div {
+    border-left: 0;
+    border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+    padding-inline-start: 0;
+    padding-block-start: var(--mc-space-8);
+  }
+  .financas-cabecalho-acoes {
+    justify-content: flex-start;
+  }
+  .financas-criar-opcoes {
+    right: 0;
+    max-width: calc(100vw - 2 * var(--mc-space-16));
   }
   .financas-linha {
     grid-template-columns: 44px minmax(0, 1fr) 16px;
@@ -366,4 +411,8 @@
 .financas-aviso-do-dia {
   padding-top: var(--mc-space-18);
   border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+
+.financas-janela .dialogo-rodape .botao {
+  white-space: nowrap;
 }

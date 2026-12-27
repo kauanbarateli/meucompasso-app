@@ -68,6 +68,7 @@ type Props = {
   preparar: (tarefa: Tarefa, movimento: MovimentoDoQuadro) => () => Promise<void>;
   agora: () => Instante;
   prazo: (tarefa: Tarefa) => string;
+  projeto: (tarefa: Tarefa) => string;
   selecao: ReturnType<typeof useSelecaoMultipla>;
   motivoDeBloqueio?: (tarefa: Tarefa) => string | undefined;
   /**
@@ -124,6 +125,7 @@ export function Quadro({
   preparar,
   agora,
   prazo,
+  projeto,
   moverNaOrigem,
   selecao,
   motivoDeBloqueio,
@@ -478,6 +480,7 @@ export function Quadro({
                   movendo={arraste?.tarefa.id === tarefa.id}
                   abrir={abrir}
                   prazo={prazo(tarefa)}
+                  projeto={projeto(tarefa)}
                   mover={(novo) => mover(tarefa, { coluna: novo, antesDe: null })}
                   destino={destino}
                   teclado={(evento) => teclado(evento, tarefa, coluna)}
@@ -536,6 +539,7 @@ function Cartao({
   movendo,
   abrir,
   prazo,
+  projeto,
   mover,
   teclado,
   clicar,
@@ -554,6 +558,7 @@ function Cartao({
   movendo: boolean;
   abrir: Props["abrir"];
   prazo: string;
+  projeto: string;
   mover: (coluna: ColunaDoQuadro) => void;
   teclado: (evento: KeyboardEvent<HTMLButtonElement>) => void;
   clicar: () => void;
@@ -573,6 +578,17 @@ function Cartao({
         data-concluida={concluida || undefined}
         data-movendo={movendo || undefined}
       >
+        <div className="quadro-cartao-metadados">
+          {projeto ? (
+            <span>
+              <Icone nome="pasta" tamanho={16} />
+              {projeto}
+            </span>
+          ) : (
+            <span />
+          )}
+          <span>{tarefa.source?.name ?? "Pessoal"}</span>
+        </div>
         <div className="quadro-cartao-topo">
           <span className="tarefas-selecionar">
             <Selecao
@@ -664,7 +680,7 @@ function Cartao({
         {motivoDeBloqueio && <span id={motivoId}>{motivoDeBloqueio}</span>}
         {tarefa.source && (
           <span>
-            {tarefa.source.name} · {tarefa.source.original_status}
+            {tarefa.source.original_status}
             {tarefa.source.pending && " · Delegação pendente"} · Ordem só aqui
           </span>
         )}

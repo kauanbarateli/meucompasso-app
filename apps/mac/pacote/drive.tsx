@@ -190,6 +190,6 @@ export const blocoDoDriveNoMac: BlocoDoPainel = {
   modulo: "arquivos",
   titulo: "Drive",
   Bloco: UsoDoDrive,
-  lugar: { coluna: "estreita", ordem: 1 },
+  lugar: { coluna: "estreita", ordem: 4 },
   acompanhamento: { consulta: "drive", useLeitura: useAcompanhamento },
 };

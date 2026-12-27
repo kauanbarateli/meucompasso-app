@@ -18,6 +18,7 @@ export interface ProjetoGuardado {
   id: string;
   version: number;
   name: string;
+  description?: string;
   archived: boolean;
   cover_id: string | null;
   pending_cover_id: string | null;
@@ -67,6 +68,7 @@ function resumo(
     id: projeto.id,
     version: projeto.version,
     nome: projeto.name,
+    descricao: projeto.description ?? "",
     arquivado: projeto.archived,
     capa_id: projeto.cover_id,
     capa_pendente_id: projeto.pending_cover_id,

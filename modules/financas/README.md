@@ -29,6 +29,7 @@ Orçamento, metas, gastos por semana e por mês, cartão com parcelas e faturas.
 - **Paga não muda de valor**, e a baixa leva o valor que a pessoa viu.
 - **Repetição:** a regra gera contas comuns, até 12 meses adiante, pela fila. O paga e o ajustado à mão não mudam.
 - **A receber** é previsão: a baixa cria a entrada. Não avisa.
+- **Resumo:** mostra a próxima fatura e o saldo após ela pela consulta de cartões; sem cartão a fatura é zero, sem conta bancária não há saldo e valores ocultos continuam ocultos.
 - **Cartão:** compra não é gasto; o gasto nasce do pagamento, pelas categorias das compras. A fatura se calcula dos itens e das partes dos pagamentos, sem total guardado.
 - **Fatura** leva o nome do mês em que vence. Compra no dia do fechamento cai na seguinte. Dia 29 a 31 em mês curto é o último dia.
 

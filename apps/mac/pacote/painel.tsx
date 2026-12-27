@@ -29,6 +29,7 @@ import {
 } from "@app/clickup/interface";
 import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { useCliente } from "@app/cliente/interface";
+import { ConviteDeConexoes } from "@app/conexoes/interface";
 import {
   AjustesDeAgentes,
   AjustesDeAparencia,
@@ -57,6 +58,7 @@ import {
   AjustesDeAreas,
   type BlocoDoPainel,
   CabecalhoDoPainel,
+  LinhaDoPerfilDoPainel,
   Painel,
   ProvedorDePerfis,
   type ReferenciaDaLeitura,
@@ -86,6 +88,7 @@ import {
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
   ContadorDeTarefas,
+  JanelaDeTarefasDoPainel,
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
@@ -224,6 +227,9 @@ const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?
 };
 const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 
+export const SinoDaCasca = () =>
+  createElement(SeAtiva, { modulo: "avisos" }, createElement(SinoDeAvisos, { enderecoDoItem }));
+
 const SeuDiaDaCasca = () => {
   const tarefas = useItensDeTarefasDoSeuDia();
   const agenda = useItensDaAgendaDoSeuDia();
@@ -262,18 +268,19 @@ const TelaPainel = () => {
         Fragment,
         null,
         createElement(SeAtiva, { modulo: "captura" }, createElement(AtalhoDePendentes)),
-        createElement(
-          SeAtiva,
-          { modulo: "avisos" },
-          createElement(SinoDeAvisos, { enderecoDoItem }),
-        ),
+        createElement(SinoDaCasca),
         // Quadro 3-190: Capturar fica no canto, logo depois do sino.
         createElement(SeAtiva, { modulo: "captura" }, createElement(BotaoCapturar)),
       ),
     }),
     createElement(AvisoDeEmailNoMac),
     createElement(SugestaoDeFuso, { Previa: PreviaNaTroca }),
-    createElement(Painel, { blocos: BLOCOS, seuDia: createElement(SeuDiaDaCasca) }),
+    createElement(Painel, {
+      blocos: BLOCOS,
+      seuDia: createElement(SeuDiaDaCasca),
+      JanelaDeTarefasDoPainel,
+    }),
+    createElement(SeAtiva, { modulo: "conexoes" }, createElement(ConviteDeConexoes)),
     createElement(AtalhosDoPerfil),
   );
 };
@@ -359,6 +366,10 @@ export function useComandosDaCasca(
 
 const SecaoDeAtalhos = () => createElement(AjustesDeAtalhos, { comandos: useComandosDaCasca() });
 
+/** "Perfil do painel" abre a lista de Aparência (20-1176): a linha é do Painel, a seção, da Conta. */
+const AparenciaComPerfil = () =>
+  createElement(AjustesDeAparencia, { perfil: createElement(LinhaDoPerfilDoPainel) });
+
 export const SECOES: readonly SecaoDeAjustes[] = [
   {
     id: "perfil",
@@ -418,7 +429,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/aparencia",
     lugar: { coluna: "larga", ordem: 4 },
     precisaDeInternet: false,
-    Secao: AjustesDeAparencia,
+    Secao: AparenciaComPerfil,
   },
   {
     id: "avisos",

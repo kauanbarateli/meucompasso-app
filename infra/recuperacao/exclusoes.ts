@@ -459,20 +459,63 @@ async function reaplicarRetirada(
   return mudou;
 }
 
-/** As outras tabelas com titular, das que ninguém mais aponta para as que todas apontam. */
-async function tabelasDoTitular(conexao: pg.Client): Promise<string[]> {
+interface TabelaDoTitular {
+  /** `esquema.tabela`, como no inventário. */
+  nome: string;
+  /** O nome e a condição já com aspas, para o `DELETE`. `$1` é o titular. */
+  alvo: string;
+  onde: string;
+}
+
+/**
+ * ADR 0070, "Arquivos": a fila guarda as chaves que ainda faltam remover do armazenamento.
+ * Apagar a linha deixaria o arquivo lá para sempre; o gatilho da conta só desfaz o vínculo.
+ */
+const FICAM = ["storage_private.removal_queue"];
+
+/**
+ * ADR 0038: o gatilho da conta lê estas antes de ela sair, para os totais sem titular, e depois
+ * elas saem com a conta. A marca de conta de teste apagada antes faria a conta sintética contar.
+ */
+const SAEM_COM_A_CONTA = [
+  "public.operation_receipts",
+  "activity_private.useful_activity",
+  "activity_private.test_accounts",
+];
+
+/**
+ * As tabelas com linha da pessoa, em qualquer esquema, das que ninguém mais aponta para as que
+ * todas apontam. Saem do catálogo, pela coluna do titular ou pelo vínculo com a conta: tabela
+ * nova, mesmo em esquema novo, entra sozinha.
+ */
+async function tabelasDoTitular(conexao: pg.Client): Promise<TabelaDoTitular[]> {
   // Só tabelas. As visões da cópia do Mac também têm titular: apagar por elas falha quando há
   // junção e, quando não há, apaga o registro fora da ordem das referências.
-  const { rows: tabelas } = await conexao.query(`
-    SELECT c.relname AS nome FROM pg_class c
-      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'owner_id' AND NOT a.attisdropped
-     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') ORDER BY 1`);
-  const { rows: referencias } = await conexao.query(`
-    SELECT f.relname AS de, p.relname AS para
-      FROM pg_constraint c
-      JOIN pg_class f ON f.oid = c.conrelid JOIN pg_class p ON p.oid = c.confrelid
-     WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace
-       AND c.conrelid <> c.confrelid`);
+  const { rows: tabelas } = await conexao.query<
+    Omit<TabelaDoTitular, "onde"> & { onde: string | null }
+  >(`
+    SELECT n.nspname || '.' || c.relname AS nome, format('%I.%I', n.nspname, c.relname) AS alvo,
+           coalesce(
+             (SELECT format('%I = $1', a.attname) FROM pg_attribute a
+               WHERE a.attrelid = c.oid AND a.attname = 'owner_id' AND NOT a.attisdropped),
+             (SELECT string_agg(DISTINCT format('%I = $1', a.attname), ' OR ')
+                FROM pg_constraint k
+                CROSS JOIN LATERAL unnest(k.conkey, k.confkey) AS par(de, para)
+                JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = par.de
+                JOIN pg_attribute d ON d.attrelid = k.confrelid AND d.attnum = par.para
+               WHERE k.contype = 'f' AND k.conrelid = c.oid
+                 AND k.confrelid = to_regclass('public.accounts') AND d.attname = 'owner_id')
+           ) AS onde
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relkind IN ('r', 'p') AND left(n.nspname, 3) <> 'pg_'
+       AND n.nspname NOT IN ('information_schema', 'migrations')
+     ORDER BY 1`);
+  const { rows: referencias } = await conexao.query<{ de: string; para: string }>(`
+    SELECT DISTINCT fn.nspname || '.' || f.relname AS de, pn.nspname || '.' || p.relname AS para
+      FROM pg_constraint k
+      JOIN pg_class f ON f.oid = k.conrelid JOIN pg_namespace fn ON fn.oid = f.relnamespace
+      JOIN pg_class p ON p.oid = k.confrelid JOIN pg_namespace pn ON pn.oid = p.relnamespace
+     WHERE k.contype = 'f' AND k.conrelid <> k.confrelid`);
   const {
     rows: [atividade],
   } = await conexao.query<{ conserva: boolean }>(`
@@ -482,16 +525,20 @@ async function tabelasDoTitular(conexao: pg.Client): Promise<string[]> {
         AND tgname = 'archive_activity_before_deletion' AND tgenabled IN ('O', 'A')
     ) AS conserva
   `);
-  // Com a projeção instalada, o gatilho da conta lê e apaga os recibos depois das outras tabelas.
-  let restam = tabelas
-    .map((t) => t.nome as string)
-    .filter(
-      (t) => !DE_ARQUIVOS.includes(t) && !(atividade?.conserva && t === "operation_receipts"),
-    );
-  const ordem: string[] = [];
+  // Os arquivos saem à parte, por `apagarArquivos`. Com a projeção instalada, o que o gatilho da
+  // conta lê fica para ele.
+  const depois = [...FICAM, ...(atividade?.conserva ? SAEM_COM_A_CONTA : [])];
+  let restam = tabelas.filter(
+    (t): t is TabelaDoTitular =>
+      t.onde !== null &&
+      !depois.includes(t.nome) &&
+      !DE_ARQUIVOS.some((arquivo) => t.nome === `public.${arquivo}`),
+  );
+  const ordem: TabelaDoTitular[] = [];
   while (restam.length) {
+    const nomes = new Set(restam.map((t) => t.nome));
     const livres = restam.filter(
-      (t) => !referencias.some((r) => r.para === t && restam.includes(r.de)),
+      (t) => !referencias.some((r) => r.para === t.nome && nomes.has(r.de)),
     );
     if (!livres.length) throw new Error("Referências em círculo entre as tabelas com titular.");
     ordem.push(...livres);
@@ -500,27 +547,33 @@ async function tabelasDoTitular(conexao: pg.Client): Promise<string[]> {
   return ordem;
 }
 
-async function reaplicarUma(conexao: pg.Client, e: Exclusao, doTitular: string[]) {
+async function reaplicarUma(conexao: pg.Client, e: Exclusao, tabelas: TabelaDoTitular[]) {
+  // Os outros marcadores só alcançam o esquema dos módulos, pelo nome curto.
+  const doTitular = tabelas
+    .filter((t) => t.nome.startsWith("public."))
+    .map((t) => t.nome.slice("public.".length));
   let mudou = false;
   if (e.kind === "account") {
     mudou = await emTransacaoDeExclusao(conexao, async () => {
       let apagou = false;
-      for (const tabela of doTitular) {
+      for (const { nome, alvo, onde } of tabelas) {
         // As entradas do Drive já saíram quando é a vez de apagar os arquivos da conta.
-        if (tabela === "accounts" && (await apagarArquivos(conexao, e.owner_id, null))) {
+        if (nome === "public.accounts" && (await apagarArquivos(conexao, e.owner_id, null))) {
           apagou = true;
         }
-        const { rowCount } = await conexao.query(
-          `DELETE FROM public."${tabela}" WHERE owner_id = $1`,
-          [e.owner_id],
-        );
+        const { rowCount } = await conexao.query(`DELETE FROM ${alvo} WHERE ${onde}`, [e.owner_id]);
         if (rowCount) apagou = true;
       }
-      // A identidade cai em cascata; os links pendentes não têm referência à conta.
+      // Como na exclusão normal: os códigos curtos levam o titular no valor, sem coluna própria,
+      // e o resto da identidade cai em cascata com o acesso.
+      const codigos = await conexao.query(
+        "DELETE FROM identity.verification WHERE position($1 in value) > 0",
+        [e.owner_id],
+      );
       const { rowCount } = await conexao.query('DELETE FROM identity."user" WHERE id = $1', [
         e.owner_id,
       ]);
-      return apagou || Boolean(rowCount);
+      return apagou || Boolean(codigos.rowCount) || Boolean(rowCount);
     });
   } else if (e.kind === "session") {
     for (const tabela of ["oauthAccessToken", "oauthRefreshToken"]) {
@@ -652,14 +705,14 @@ async function reaplicarUma(conexao: pg.Client, e: Exclusao, doTitular: string[]
 
 /** Como superusuário, com os gatilhos ligados: revogar um aparelho derruba seus tokens. */
 export async function reaplicar(conexao: pg.Client, exclusoes: Exclusao[]) {
-  const doTitular = await tabelasDoTitular(conexao);
+  const tabelas = await tabelasDoTitular(conexao);
   let reaplicadas = 0;
   let pendentes = exclusoes;
   while (pendentes.length) {
     const adiadas: { exclusao: Exclusao; erro: unknown }[] = [];
     for (const exclusao of pendentes) {
       try {
-        if (await reaplicarUma(conexao, exclusao, doTitular)) reaplicadas += 1;
+        if (await reaplicarUma(conexao, exclusao, tabelas)) reaplicadas += 1;
       } catch (erro) {
         if (
           exclusao.kind !== "record" ||

@@ -1,6 +1,7 @@
 import { diaCivil, fuso, instante } from "@app/base/tempo";
 import { describe, expect, it } from "vitest";
 import {
+  contarConcluidasHoje,
   montarListaDeTarefas,
   montarTarefasDeHoje,
   prazoDaEscolha,
@@ -105,6 +106,15 @@ describe("tarefas de hoje", () => {
     ]);
 
     expect(montado).toMatchObject({ concluidas: 2, abertas: 2, hoje: "2026-03-16" });
+  });
+
+  it("no progresso do Painel conta só as conclusões feitas hoje", () => {
+    const montado = doDia([
+      com("1", "2026-03-16", "done", DIA_ANTERIOR),
+      com("2", "2026-03-16"),
+      com("3", "2026-03-15", "done"),
+    ]);
+    expect(contarConcluidasHoje(montado)).toBe(1);
   });
 
   it("decide o dia da conclusão pelo fuso da conta", () => {

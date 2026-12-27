@@ -1,6 +1,6 @@
 /** A página de um projeto: o que falta, as datas e as tarefas dele. */
 import { useJanelaAberta } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import { AcaoDoCabecalho, Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { fraseDasCanceladas } from "../dominio.ts";
 import {
@@ -142,6 +142,7 @@ function Aberto({
           </h1>
           <p>Projetos</p>
         </div>
+        <AcaoDoCabecalho />
         {!projeto.arquivado && (
           <Botao onClick={abrir("nova")}>
             <Icone nome="mais" tamanho={16} />

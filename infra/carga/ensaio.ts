@@ -5,8 +5,11 @@ import { connect } from "node:net";
 import { setTimeout as esperar } from "node:timers/promises";
 import pg from "pg";
 import {
+  type Amostra,
   conferirGravacaoNaLista,
   conferirMarcas,
+  duranteAJanela,
+  extratoSintetico,
   type LinhaDaLista,
   montarRelatorio,
   percentil,
@@ -14,8 +17,9 @@ import {
 } from "./medidas.ts";
 
 type Papel = "painel" | "tarefas" | "notas" | "mac";
-type Comando = "criarNota" | "criarHabito" | "criarTarefa";
-type Valor = string | number | null;
+type Comando =
+  "criarNota" | "criarHabito" | "criarTarefa" | "criarContaBancaria" | "importarExtrato";
+type Valor = string | number | null | object;
 type Operacao = {
   contract: "sync/v1";
   command: Comando;
@@ -47,6 +51,7 @@ type Dados = {
   items?: Registro[];
   mais?: boolean;
   habitos?: Registro[];
+  lotes?: { gravados: number }[];
 };
 type Resposta = {
   data?: Dados | null;
@@ -115,6 +120,10 @@ const pessoas: Pessoa[] = perfis.map((papel) => ({
 }));
 const marcas = pessoas.map((pessoa) => pessoa.marca);
 const duracoes: number[] = [];
+/** Uma das contas importa um extrato grande enquanto as outras usam o produto. */
+const LINHAS_DO_EXTRATO = 5_000;
+const outros: Amostra[] = [];
+let janelaDoExtrato: { inicio: number; fim: number } | null = null;
 let erros = 0,
   pedidos = 0,
   bytes = 0;
@@ -147,7 +156,11 @@ const documento = (texto: string): string =>
 async function requisitar(
   pessoa: Pessoa,
   caminho: string,
-  { corpo, semSessao = false }: { corpo?: unknown; semSessao?: boolean } = {},
+  {
+    corpo,
+    semSessao = false,
+    anuncia,
+  }: { corpo?: unknown; semSessao?: boolean; anuncia?: string } = {},
 ) {
   const inicio = performance.now();
   try {
@@ -159,6 +172,8 @@ async function requisitar(
         origin: origem.origin,
         ...(corpo !== undefined && { "content-type": "application/json" }),
         ...(!semSessao && { cookie: pessoa.cookie, "x-app-account": pessoa.conta }),
+        // O corpo grande só é aceito no pedido que diz o comando no cabeçalho.
+        ...(anuncia && { "x-app-command": anuncia }),
       },
       ...(corpo !== undefined && { body: JSON.stringify(corpo) }),
     });
@@ -174,7 +189,9 @@ async function requisitar(
     } catch {
       throw new Error("Resposta não é JSON");
     }
-    return { dados, resposta, duracao: performance.now() - inicio };
+    const duracao = performance.now() - inicio;
+    if (!anuncia) outros.push({ inicio, ms: duracao });
+    return { dados, resposta, duracao };
   } catch (erro) {
     erros++;
     throw erro;
@@ -287,6 +304,7 @@ async function painel(pessoa: Pessoa): Promise<void> {
     pedidos++;
     if (primeiro === null) throw new Error("Primeiro bloco útil não apareceu no HTML do Painel");
     duracoes.push(primeiro);
+    outros.push({ inicio, ms: performance.now() - inicio });
   } catch (erro) {
     erros++;
     throw erro;
@@ -320,6 +338,42 @@ async function ciclo(pessoa: Pessoa): Promise<void> {
     await copia(pessoa);
     await criar(pessoa, "tarefa", true);
   }
+}
+/** Cria a conta bancária, importa o extrato e confere o lote gravado. */
+async function importarExtratoGrande(pessoa: Pessoa): Promise<{ inicio: number; fim: number }> {
+  const contaBancaria = novaOperacao("criarContaBancaria", {
+    name: `${pessoa.marca} banco`,
+    kind: "corrente",
+    initial_cents: 0,
+  });
+  await comando(pessoa, contaBancaria);
+  pessoa.confirmadas.pop();
+  const arquivo = extratoSintetico(pessoa.marca, LINHAS_DO_EXTRATO, new Date());
+  const pedido = novaOperacao("importarExtrato", {
+    account_id: contaBancaria.entity_id,
+    format: "csv",
+    content: Buffer.from(arquivo).toString("base64"),
+    mapping: {
+      colunas: { dia: 0, descricao: 1, valor: 2 },
+      data: "dia_mes_ano",
+      decimal: ",",
+      sinalPositivo: "entrada",
+      primeiraLinha: "cabecalho",
+      separador: ";",
+    },
+    choices: [],
+  });
+  const inicio = performance.now();
+  const { dados } = await requisitar(pessoa, "/api/v1/comandos", {
+    corpo: pedido,
+    anuncia: "importarExtrato",
+  });
+  const janela = { inicio, fim: performance.now() };
+  if (dados.receipt?.result !== "applied") throw new Error("Extrato não aplicado");
+  const lidos = await consultar(pessoa, "importacoesDeExtrato", { id: contaBancaria.entity_id });
+  if (lidos.dados.data?.lotes?.[0]?.gravados !== LINHAS_DO_EXTRATO)
+    throw new Error("O lote do extrato não gravou todas as linhas");
+  return janela;
 }
 function textoDaOperacao(op: Operacao): string {
   const valor = op.changes.title?.next ?? op.changes.name?.next;
@@ -446,6 +500,11 @@ try {
     for (let n = 0; n < (prova ? 1 : i % 2 ? 20 : 1); n++) await criar(p, "tarefa");
   });
   const inicio = performance.now();
+  const importadora = pessoas.find((p) => p.papel === "painel") as Pessoa;
+  const extrato = esperar(subida + estavel / 3, undefined, { signal: interrupcao.signal }).then(
+    () => importarExtratoGrande(importadora),
+  );
+  extrato.catch((erro: unknown) => interrupcao.abort(erro));
   await paralelo(pessoas, async (p, i) => {
     await esperar(Math.round((subida * i) / Math.max(1, pessoas.length - 1)), undefined, {
       signal: interrupcao.signal,
@@ -457,6 +516,8 @@ try {
     }
     if (interrupcao.signal.aborted) throw interrupcao.signal.reason;
   });
+  // Atribuída aqui, e não dentro da função: ali o compilador não a vê e a dá por sempre nula.
+  janelaDoExtrato = await extrato;
   // As 25 reaberturas partem da mesma barreira, depois da carga estável.
   await paralelo(pessoas, painel);
   await paralelo(pessoas, verificar);
@@ -525,6 +586,15 @@ try {
       cotas: consumo,
     }),
     falha,
+    extrato_grande: janelaDoExtrato && {
+      linhas: LINHAS_DO_EXTRATO,
+      confirmar_ms: Math.round(janelaDoExtrato.fim - janelaDoExtrato.inicio),
+      outros_pedidos_ao_mesmo_tempo: duranteAJanela(
+        outros,
+        janelaDoExtrato.inicio,
+        janelaDoExtrato.fim,
+      ),
+    },
     medida_primeiro_bloco:
       "tempo até o HTML conter o título Tarefas de hoje e uma tarefa sintética; não mede pintura no navegador",
   };

@@ -42,6 +42,17 @@ it("lê somente a transcrição da conta, preserva o texto e recusa outra conta"
   );
   expect((await b.consulta("detalheDaTranscricao", { id })).status).toBe(404);
   expect((await b.consulta("trechosDaTranscricao", { id, offset: "0" })).status).toBe(404);
+  // O identificador de A e um inexistente têm o mesmo resultado para B, sem revelar o título.
+  const ausente = ambiente.novoId();
+  for (const nome of ["detalheDaTranscricao", "trechosDaTranscricao"] as const) {
+    const params: Record<string, string> = nome === "trechosDaTranscricao" ? { offset: "0" } : {};
+    const deAParaB = await b.consulta(nome, { ...params, id });
+    const semDono = await b.consulta(nome, { ...params, id: ausente });
+    expect(deAParaB.status).toBe(semDono.status);
+    expect(deAParaB.corpo.error?.code).toBe(semDono.corpo.error?.code);
+    expect(JSON.stringify(deAParaB.corpo)).not.toContain(conteudo.title);
+    expect(JSON.stringify(deAParaB.corpo)).not.toContain("texto sintético");
+  }
   const aparelho = "a".repeat(43);
   await ambiente.comoAdmin(
     `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)

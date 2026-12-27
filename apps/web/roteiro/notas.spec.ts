@@ -150,7 +150,14 @@ test("a tela de notas mantém margens, controles e conteúdo visível na largura
   await expect(janela).toHaveCount(0);
   const caixa = page.getByRole("checkbox", { name: "Selecionar Nota visual sintética" });
   await expect(caixa.locator("xpath=ancestor::label[contains(@class, 'selecao')]")).toHaveCount(1);
-  await cartaoDaNota(page, "Nota visual sintética").click();
+  const cartao = cartaoDaNota(page, "Nota visual sintética");
+  const caderno = cartao.locator(".notas-cartao-caderno");
+  const linhas = await caderno.evaluate((elemento) => {
+    const estilo = getComputedStyle(elemento);
+    return elemento.getBoundingClientRect().height / Number.parseFloat(estilo.lineHeight);
+  });
+  expect(linhas).toBeLessThan(1.5);
+  await cartao.click();
   const titulo = page.getByRole("textbox", { name: "Título" });
   await expect(titulo).toBeVisible();
   await expect(barra(page).getByRole("button", { name: "Negrito" })).toHaveClass(/botao--suave/);
@@ -168,4 +175,10 @@ test("a tela de notas mantém margens, controles e conteúdo visível na largura
   await expect(tela).toHaveCSS("padding-left", "16px");
   await expect(tela).toHaveCSS("padding-right", "16px");
   await expect(texto(page)).toBeVisible();
+  await page.evaluate(() => document.documentElement.setAttribute("data-mc-theme", "grafite"));
+  await expect(texto(page)).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(texto(page)).toBeVisible();
+  await expect(texto(page)).toContainText("Nota visual sintética");
+  await expect(page.getByRole("heading", { name: "Nenhuma nota aberta" })).toHaveCount(0);
 });

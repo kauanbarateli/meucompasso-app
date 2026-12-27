@@ -154,28 +154,34 @@ async function protegerBanco() {
     console.log("O banco pede senha para quem chega pela porta.");
   } catch (erro) {
     const motivo = (erro as Error).message.split("\n")[0];
-    console.log(
-      jaPedeSenha()
-        ? `ATENÇÃO: o banco pede senha, mas a conferência dela falhou. Motivo: ${motivo}`
-        : `ATENÇÃO: a senha do banco NÃO foi ligada, e o ambiente continua entrando como antes. Motivo: ${motivo}`,
-    );
+    const pede = jaPedeSenha();
+    const frase =
+      pede === null
+        ? "não deu para conferir a senha do banco"
+        : pede
+          ? "o banco pede senha, mas a conferência dela falhou"
+          : "a senha do banco NÃO foi ligada, e o ambiente continua entrando como antes";
+    console.log(`ATENÇÃO: ${frase}. Motivo: ${motivo}`);
   }
 }
 
-/** Se o arquivo de regras já exige senha. Sem conseguir ler, não se afirma que exige. */
-function jaPedeSenha() {
+/** Se o arquivo de regras já exige senha; `null` quando não deu para ler. */
+function jaPedeSenha(): boolean | null {
   try {
     return !confiaPelaRede(lerHba(noBanco));
   } catch {
-    return false;
+    return null;
   }
 }
 
 /** Em toda subida, enquanto a conversão não tiver terminado. */
 function avisarSemSenha() {
-  if (jaPedeSenha()) return;
+  const pede = jaPedeSenha();
+  if (pede) return;
   console.log(
-    "ATENÇÃO: o banco ainda aceita entrar sem senha. Rode `pnpm uso:atualizar`, que copia antes de ligar a senha.",
+    pede === null
+      ? "ATENÇÃO: não deu para conferir a senha do banco. Veja `pnpm uso:situacao`."
+      : "ATENÇÃO: o banco ainda aceita entrar sem senha. Rode `pnpm uso:atualizar`, que copia antes de ligar a senha.",
   );
 }
 

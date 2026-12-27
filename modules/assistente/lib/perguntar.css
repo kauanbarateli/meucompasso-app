@@ -60,7 +60,7 @@ body:has(.assistente-flutuante):has(.captura-flutuante) main {
 }
 .assistente-sugestoes button {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--mc-space-12);
   text-align: left;
@@ -155,6 +155,8 @@ body:has(.assistente-flutuante):has(.captura-flutuante) main {
 }
 
 .assistente-janela > .dialogo-corpo {
+  /* Sem isto a coluna cresce até o tamanho do campo somado ao botão, e a janela corta o resto. */
+  grid-template-columns: minmax(0, 1fr);
   padding-bottom: var(--mc-space-24);
 }
 
@@ -175,4 +177,14 @@ body:has(.assistente-flutuante):has(.captura-flutuante) main {
   list-style: none;
   font: var(--mc-type-linha);
   letter-spacing: var(--mc-type-linha-tracking);
+}
+
+/* Janela estreita: o campo e a ação, um embaixo do outro (6-199). */
+@media (max-width: 480px) {
+  .assistente-janela .assistente-livre {
+    flex-direction: column;
+  }
+  .assistente-janela .assistente-livre input {
+    flex: none;
+  }
 }

@@ -205,6 +205,7 @@ test("S5 um dia de evento repetido não oferece rascunho de outro dia", async ({
     .click();
   const nova = janela(page, "Novo evento");
   await nova.getByLabel("Título", { exact: true }).fill("Série sintética");
+  await nova.getByRole("button", { name: "Mais opções" }).click();
   await nova.getByLabel("Repetição", { exact: true }).selectOption("daily");
   await nova.getByRole("button", { name: "Salvar compromisso" }).click();
   await expect(nova).toBeHidden();
@@ -311,6 +312,8 @@ test("S3 compromisso salvo sem retomar não apaga a oferta anterior", async ({ p
   await page.getByRole("button", { name: "Novo evento" }).click();
   const primeira = janela(page, "Novo evento");
   await primeira.getByLabel("Título", { exact: true }).fill("Compromisso antigo sintético");
+  await primeira.getByRole("button", { name: "Mais opções" }).click();
+  await primeira.getByLabel("Local (opcional)").fill("Sala guardada");
   await expect(primeira.getByText(PROTEGIDO)).toBeVisible();
   await page.close({ runBeforeUnload: false });
   const segunda = await context.newPage();
@@ -328,6 +331,11 @@ test("S3 compromisso salvo sem retomar não apaga a oferta anterior", async ({ p
   await expect(reaberta.getByLabel("Título", { exact: true })).toHaveValue(
     "Compromisso antigo sintético",
   );
+  await expect(reaberta.getByRole("button", { name: "Mais opções" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(reaberta.getByLabel("Local (opcional)")).toHaveValue("Sala guardada");
 });
 
 test("nova edição continua protegida quando a folha permanece aberta após salvar", async ({

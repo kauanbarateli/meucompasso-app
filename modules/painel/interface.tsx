@@ -8,6 +8,7 @@ import {
   useAvisosDeDesligamento,
   useCliente,
   useConsultaDesligada,
+  useJanelaAberta,
   useRegistrarConsultaDoBloco,
 } from "@app/cliente/interface";
 import {
@@ -42,9 +43,9 @@ import {
   selecionarPrioridadesDoDia,
 } from "./dominio.ts";
 import { AreasDoMenu, useAreas } from "./lib/areas.tsx";
-import { ProvedorDePerfis, usePerfisDoPainel } from "./lib/perfis.tsx";
+import { LinhaDoPerfilDoPainel, ProvedorDePerfis, usePerfisDoPainel } from "./lib/perfis.tsx";
 
-export { ProvedorDePerfis };
+export { LinhaDoPerfilDoPainel, ProvedorDePerfis };
 
 import foto from "./lib/ceu.webp";
 import "./lib/painel.css";
@@ -215,7 +216,7 @@ export interface BlocoDoPainel {
   /** O módulo dono, quando não tem o mesmo nome do bloco. */
   modulo?: string;
   titulo: string;
-  Bloco: ComponentType;
+  Bloco: ComponentType<{ aoAbrir?: ((acionador: HTMLButtonElement) => void) | undefined }>;
   lugar: { coluna: "larga" | "estreita"; ordem: number };
   /** Modelos em que o bloco aparece inicialmente; ausente vale para todos. */
   modelos?: readonly ("trabalho" | "faculdade")[];
@@ -296,12 +297,27 @@ class FronteiraDoBloco extends Component<
   }
 }
 
+function CabecalhoDosAjustes() {
+  const perfis = usePerfisDoPainel();
+  return (
+    <div className="ajustes-cabecalho">
+      <div>
+        <h1 tabIndex={-1}>Ajustes</h1>
+        <p>Conta e preferências</p>
+      </div>
+      {perfis && <div className="ajustes-acoes">{perfis.controles}</div>}
+    </div>
+  );
+}
+
 function Ajustes({
   secoes,
   semInternet,
+  blocos,
 }: {
   secoes: readonly SecaoDeAjustes[];
   semInternet: boolean;
+  blocos: readonly BlocoDoPainel[] | undefined;
 }) {
   const colunas = (["estreita", "larga"] as const).map((coluna) => ({
     coluna,
@@ -310,10 +326,9 @@ function Ajustes({
       .sort((a, b) => (a.lugar?.ordem ?? 1) - (b.lugar?.ordem ?? 1)),
   }));
 
-  return (
+  const pagina = (
     <div className="ajustes">
-      <h1 tabIndex={-1}>Ajustes</h1>
-      <p>Conta e preferências</p>
+      <CabecalhoDosAjustes />
       <div className="ajustes-grade">
         {colunas.map(({ coluna, secoes: secoesDaColuna }) =>
           secoesDaColuna.length > 0 ? (
@@ -342,6 +357,12 @@ function Ajustes({
         )}
       </div>
     </div>
+  );
+  if (!blocos) return pagina;
+  return (
+    <ProvedorDePerfis registros={blocos} emAjustes>
+      {pagina}
+    </ProvedorDePerfis>
   );
 }
 
@@ -449,9 +470,11 @@ function AvisosDeDesligamento() {
 function ComAcompanhamento({
   bloco,
   acompanhamento,
+  aoAbrir,
 }: {
-  bloco: ComponentType;
+  bloco: BlocoDoPainel["Bloco"];
   acompanhamento: BlocoDoPainel["acompanhamento"];
+  aoAbrir?: ((acionador: HTMLButtonElement) => void) | undefined;
 }) {
   useRegistrarConsultaDoBloco(acompanhamento.consulta);
   const leitura = acompanhamento.useLeitura();
@@ -476,7 +499,7 @@ function ComAcompanhamento({
   const desligado = useConsultaDesligada(acompanhamento.consulta);
   return (
     <div className="bloco-registrado" hidden={desligado}>
-      <Bloco />
+      <Bloco aoAbrir={aoAbrir} />
       {leitura.demorado && (
         <div role="status">
           Ainda carregando.{" "}
@@ -518,14 +541,20 @@ function validarBloco(registro: BlocoDoPainel) {
 }
 
 /** Aplica o acompanhamento e a fronteira a qualquer bloco registrado. */
-export function BlocoRegistrado({ registro }: { registro: BlocoDoPainel }) {
+export function BlocoRegistrado({
+  registro,
+  aoAbrir,
+}: {
+  registro: BlocoDoPainel;
+  aoAbrir?: ((acionador: HTMLButtonElement) => void) | undefined;
+}) {
   validarBloco(registro);
   const { titulo, Bloco, acompanhamento } = registro;
   return (
     <ProvedorDeConsultasDoBloco>
       {(reler) => (
         <FronteiraDoBloco titulo={titulo} reler={reler}>
-          <ComAcompanhamento bloco={Bloco} acompanhamento={acompanhamento} />
+          <ComAcompanhamento bloco={Bloco} acompanhamento={acompanhamento} aoAbrir={aoAbrir} />
         </FronteiraDoBloco>
       )}
     </ProvedorDeConsultasDoBloco>
@@ -770,10 +799,15 @@ export function SeuDia({ fontes, fuso }: { fontes: readonly FonteDoSeuDia[]; fus
 export function Painel({
   blocos,
   seuDia,
+  JanelaDeTarefasDoPainel,
 }: {
   blocos: readonly BlocoDoPainel[];
   seuDia?: ReactNode;
+  JanelaDeTarefasDoPainel?:
+    | ComponentType<{ acionador: HTMLButtonElement; aoFechar: () => void }>
+    | undefined;
 }) {
+  const janelaDasTarefas = useJanelaAberta<HTMLButtonElement>();
   const perfis = usePerfisDoPainel();
   const selecionados = perfis
     ? perfis.blocos.flatMap((escolha, indice) => {
@@ -790,17 +824,34 @@ export function Painel({
     if (lugares.has(chave)) throw new Error(`Dois blocos ocupam o mesmo lugar: ${chave}.`);
     lugares.add(chave);
   }
-  return <Colunas blocos={selecionados} seuDia={seuDia} temPerfil={!!perfis} />;
+  return (
+    <>
+      <Colunas
+        blocos={selecionados}
+        seuDia={seuDia}
+        temPerfil={!!perfis}
+        abrirTarefas={
+          JanelaDeTarefasDoPainel ? (acionador) => janelaDasTarefas.abrir(acionador) : undefined
+        }
+      />
+      {JanelaDeTarefasDoPainel &&
+        janelaDasTarefas.montar((acionador, fechar) => (
+          <JanelaDeTarefasDoPainel acionador={acionador} aoFechar={fechar} />
+        ))}
+    </>
+  );
 }
 
 function Colunas({
   blocos,
   seuDia,
   temPerfil,
+  abrirTarefas,
 }: {
   blocos: readonly BlocoDoPainel[];
   seuDia?: ReactNode;
   temPerfil: boolean;
+  abrirTarefas?: ((acionador: HTMLButtonElement) => void) | undefined;
 }) {
   // A área desativada não altera a posição guardada no perfil.
   const { desativadas } = useAreas();
@@ -811,6 +862,7 @@ function Colunas({
   const estreita = ativos
     .filter((bloco) => bloco.lugar.coluna === "estreita")
     .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
+  const ordemDoSeuDia = Math.max(0, ...ativos.map((bloco) => bloco.lugar.ordem)) + 1;
   const classe =
     (larga.length || seuDia) && estreita.length
       ? "painel-blocos--duas"
@@ -828,7 +880,6 @@ function Colunas({
           .filter(({ coluna, larga }) => coluna.length > 0 || (larga && seuDia))
           .map(({ coluna, larga }) => (
             <div className="painel-coluna" key={larga ? "larga" : "estreita"}>
-              {larga && seuDia}
               {coluna.map((registro) => (
                 <div
                   key={registro.id}
@@ -837,9 +888,17 @@ function Colunas({
                     "--coluna-do-bloco": registro.lugar.coluna === "estreita" ? 1 : 0,
                   }}
                 >
-                  <BlocoRegistrado registro={registro} />
+                  <BlocoRegistrado
+                    registro={registro}
+                    aoAbrir={registro.id === "tarefas" ? abrirTarefas : undefined}
+                  />
                 </div>
               ))}
+              {larga && seuDia && (
+                <div style={{ "--ordem-do-bloco": ordemDoSeuDia, "--coluna-do-bloco": 0 }}>
+                  {seuDia}
+                </div>
+              )}
             </div>
           ))}
       </div>
@@ -887,6 +946,7 @@ export function Estrutura({
   secoes,
   navegacao,
   primeiroAcesso,
+  blocosDosAjustes,
   semInternet = false,
   busca,
 }: {
@@ -901,6 +961,8 @@ export function Estrutura({
   secoes: readonly SecaoDeAjustes[];
   navegacao: { endereco: string; irPara(destino: string): void };
   primeiroAcesso?: ReactNode;
+  /** Os blocos do Painel, para Ajustes abrir os perfis. Sem eles, a tela não oferece a troca. */
+  blocosDosAjustes?: readonly BlocoDoPainel[];
   semInternet?: boolean;
   /** A busca do aplicativo, no alto do menu. Quem monta o app entrega: o Painel não a conhece. */
   busca?: ReactNode;
@@ -1084,7 +1146,7 @@ export function Estrutura({
           primeiroAcesso
         ) : ajustes ? (
           <AreasDoMenu.Provider value={areasDoMenu}>
-            <Ajustes secoes={secoes} semInternet={semInternet} />
+            <Ajustes secoes={secoes} semInternet={semInternet} blocos={blocosDosAjustes} />
           </AreasDoMenu.Provider>
         ) : atual ? (
           <FronteiraDaTela

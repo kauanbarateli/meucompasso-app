@@ -318,3 +318,12 @@ button.conexoes-linha:hover {
   outline-offset: var(--mc-foco-distancia);
   border-radius: var(--mc-radius-4);
 }
+
+.conexoes-convite-painel {
+  padding: 0 var(--mc-space-34);
+}
+@media (width < 900px) {
+  .conexoes-convite-painel {
+    padding-inline: var(--mc-space-16);
+  }
+}

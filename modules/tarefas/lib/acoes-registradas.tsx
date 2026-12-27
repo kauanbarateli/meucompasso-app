@@ -11,6 +11,7 @@ export interface AcaoRegistradaDaTarefa {
   Acao: ComponentType<{
     tarefa: Pick<Tarefa, "id" | "title"> & Partial<Pick<Tarefa, "source">>;
     aposFechar?: ((acao: () => void) => void) | undefined;
+    contexto?: "painel" | undefined;
   }>;
 }
 

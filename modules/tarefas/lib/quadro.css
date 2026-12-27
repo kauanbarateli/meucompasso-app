@@ -219,3 +219,19 @@
     opacity: 1;
   }
 }
+
+.quadro-cartao-metadados {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+.quadro-cartao-metadados span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-6);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

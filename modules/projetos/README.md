@@ -11,6 +11,7 @@ Projeto com as tarefas ligadas a ele, o quanto falta, com a conta à mostra, e o
 
 ## Regras
 
+- A descrição opcional tem até 280 caracteres, aparece na cópia sem internet e na exportação, e não vai para diagnóstico.
 - **Um projeto por tarefa,** guardado aqui, com a referência pelo titular. Ligar a mesma tarefa a dois ao mesmo tempo dá conflito. A tarefa concluída oferece abrir o projeto quando ele está acessível.
 - **Uma conta só:** concluídas sobre não canceladas. Curso ligado registra as aulas como base; sem curso, contam as tarefas. Sem unidades é "Sem aulas" ou "Sem etapas", sem 0% e sem barra.
 - **Excluir preserva as tarefas** e pode ser desfeito por 30 dias; volta só o que ninguém ligou a outro depois.

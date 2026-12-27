@@ -1,8 +1,8 @@
 import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
 import { useCliente, useProtegerRascunho } from "@app/cliente/interface";
 import { criarOperacoesPrivadas } from "@app/cliente/privadas";
-import { AreaDeTexto, Botao, Campo, CampoEscolha, Icone, PerguntaDeDescarte } from "@app/ui";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { AreaDeTexto, Botao, Campo, CampoEscolha, Grupo, Icone, PerguntaDeDescarte } from "@app/ui";
+import { type MouseEventHandler, type RefObject, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { type ConteudoDoItem, conteudoDoItem } from "../contrato.ts";
 import { cifrarItem, decifrarItem } from "./formato.ts";
@@ -38,12 +38,16 @@ export function CofreAbertoNaTela({
   aberto,
   edicao,
   aoAvisarCopia,
+  minutosParaBloquear,
+  aoAbrirProtecao,
   reautenticar,
   aoRecusarPasse,
 }: {
   aberto: CofreAberto;
   edicao: RefObject<() => boolean>;
   aoAvisarCopia: (aviso: string) => void;
+  minutosParaBloquear: number;
+  aoAbrirProtecao: MouseEventHandler<HTMLButtonElement>;
   reautenticar: (senha: string) => Promise<void>;
   aoRecusarPasse: () => void;
 }) {
@@ -365,7 +369,7 @@ export function CofreAbertoNaTela({
           <Icone nome="cofre" tamanho={20} />
           Itens privados
         </h2>
-        <fieldset className="cofre-filtros">
+        <Grupo className="cofre-filtros">
           <legend className="leitor">Filtrar itens</legend>
           {(
             [
@@ -383,7 +387,7 @@ export function CofreAbertoNaTela({
               {texto}
             </Botao>
           ))}
-        </fieldset>
+        </Grupo>
         {carregando && <p role="status">Carregando itens…</p>}
         {!carregando && itens.length === 0 && <p>Ainda não há itens. Crie o primeiro.</p>}
         <ul>
@@ -434,7 +438,7 @@ export function CofreAbertoNaTela({
         {rascunho ? (
           <>
             <h2>{atual ? "Editar item" : "Novo item"}</h2>
-            <fieldset disabled={aguardaRecibo || enviando}>
+            <Grupo disabled={aguardaRecibo || enviando}>
               <legend>Dados do item</legend>
               <CampoEscolha
                 id="cofre-tipo"
@@ -528,7 +532,7 @@ export function CofreAbertoNaTela({
                   onChange={(e) => setRascunho({ ...rascunho, note: e.target.value })}
                 />
               )}
-            </fieldset>
+            </Grupo>
             <div className="cofre-acoes">
               <Botao
                 variante="contorno"
@@ -640,6 +644,15 @@ export function CofreAbertoNaTela({
                 </div>
               </div>
             )}
+            <div className="cofre-detalhe-protecao">
+              <span>
+                <Icone nome="relogio-leitura" tamanho={17} />
+                Bloqueio após {minutosParaBloquear} minutos sem uso
+              </span>
+              <Botao variante="texto" onClick={aoAbrirProtecao}>
+                Ver proteção
+              </Botao>
+            </div>
             <div className="cofre-acoes">
               <Botao
                 disabled={aguardaRecibo || enviando || carregando}

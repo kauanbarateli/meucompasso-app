@@ -111,6 +111,7 @@ export interface Controle {
     projetos: { id: string; nome: string }[];
   };
   falhaDoProjetoDaTarefa?: "sem_permissao";
+  tarefasExternasDeProva?: { id: string; titulo: string }[];
   delegacoesDeProva?: unknown;
 
   resumoDaReuniao?: ResumoDaReuniao;
@@ -874,7 +875,17 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         );
         // Como o serviço, que responde com uma cópia: o comando seguinte muda o guardado, e não
         // a tarefa que a tela já leu.
-        return structuredClone(montarListaDeTarefas(tarefas));
+        const externas = (controle.tarefasExternasDeProva ?? []).map(({ id, titulo }) => ({
+          id: id as TarefaDoDia["id"],
+          version: 1,
+          title: titulo,
+          description: "",
+          due_on: null,
+          completed_at: null,
+          status: "open" as const,
+          source: { id: "clickup", name: "ClickUp", original_status: "Aberta" },
+        }));
+        return structuredClone(montarListaDeTarefas(filtro ? tarefas : [...tarefas, ...externas]));
       }
       if (nome === "rotinaDeHabitos") {
         return structuredClone({ hoje: hoje(), fuso: estado.fuso, habitos: estado.habitos });

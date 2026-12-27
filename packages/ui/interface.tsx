@@ -78,7 +78,9 @@ import {
 } from "lucide-react";
 import type { ComponentProps, ComponentType, ReactNode, RefObject } from "react";
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -86,6 +88,24 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+
+const ContextoDaAcaoDoCabecalho = createContext<ReactNode>(null);
+
+/** A casca fornece a ação sem ligar um módulo de produto a outro. */
+export function ProvedorDaAcaoDoCabecalho({
+  acao,
+  children,
+}: {
+  acao: ReactNode;
+  children: ReactNode;
+}) {
+  return <ContextoDaAcaoDoCabecalho value={acao}>{children}</ContextoDaAcaoDoCabecalho>;
+}
+
+export function AcaoDoCabecalho() {
+  const acao = useContext(ContextoDaAcaoDoCabecalho);
+  return acao ? <div className="acao-do-cabecalho">{acao}</div> : null;
+}
 
 declare module "react" {
   interface CSSProperties {
@@ -538,6 +558,7 @@ export function Bloco({
   contador,
   progresso,
   acao,
+  aoAbrirTitulo,
   className = "",
 }: {
   titulo: string;
@@ -546,13 +567,26 @@ export function Bloco({
   contador?: string;
   progresso?: { valor: number; total: number; rotulo: string };
   acao?: ReactNode;
+  aoAbrirTitulo?: ((acionador: HTMLButtonElement) => void) | undefined;
   className?: string;
 }) {
   return (
     <section className={`bloco${icone ? " bloco--cabecalho" : ""} ${className}`}>
       <header className="bloco-cabecalho">
         {icone && <Icone nome={icone} />}
-        <h3>{titulo}</h3>
+        <h3>
+          {aoAbrirTitulo ? (
+            <button
+              type="button"
+              className="bloco-titulo-botao"
+              onClick={(evento) => aoAbrirTitulo(evento.currentTarget)}
+            >
+              {titulo}
+            </button>
+          ) : (
+            titulo
+          )}
+        </h3>
         {contador && <span className="bloco-contador">{contador}</span>}
         {progresso && (
           <progress value={progresso.valor} max={progresso.total} aria-label={progresso.rotulo} />

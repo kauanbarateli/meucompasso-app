@@ -158,7 +158,7 @@ export const blocoDeHabitos = {
   id: "habitos",
   titulo: TITULO,
   Bloco: HabitosDoPainel,
-  // No quadro 3-34, depois da Agenda e da Leitura atual. O 4 fica para o Orçamento.
-  lugar: { coluna: "estreita" as const, ordem: 5 },
+  // A terceira linha acompanha Projetos na coluna larga.
+  lugar: { coluna: "estreita" as const, ordem: 3 },
   acompanhamento: { consulta: CONSULTA, useLeitura: useLeituraDoBloco },
 };

@@ -6,7 +6,10 @@ import { documentoDoTexto } from "@app/notas/dominio";
 import type { Ambiente, Pessoa } from "@app/testes/ambiente";
 import { sql as query } from "kysely";
 import { z } from "zod";
-import { semearExemplares } from "../../../packages/testes/tests/exemplares.ts";
+import {
+  entradaSinteticaDaConsulta,
+  semearExemplares,
+} from "../../../packages/testes/tests/exemplares.ts";
 import { camposParaCriarEvento, definicaoAgendaSintetica } from "./fixtures/agenda.ts";
 
 /** A palavra que só a conta A escreve. Sem acento, é o que a outra digita na busca. */
@@ -30,7 +33,9 @@ interface Esquema {
 }
 
 const ehIdentificador = (esquema: Esquema) =>
-  esquema.format === "uuid" || Boolean(esquema.pattern?.includes("[0-9a-fA-F]{4}"));
+  esquema.format === "uuid" ||
+  Boolean(esquema.pattern?.includes("[0-9a-fA-F]{4}")) ||
+  Boolean(esquema.pattern?.includes("[0-9a-f]{8}"));
 
 /** Um valor que o contrato aceita, sempre que dá; o identificador é o que se pede. */
 function amostra(esquema: Esquema, id: string): unknown {
@@ -75,14 +80,15 @@ function objeto(esquema: Esquema, id: string): Record<string, unknown> {
 export const esquemaDe = (tipo: z.ZodType) =>
   z.toJSONSchema(tipo, { io: "input", unrepresentable: "any" }) as unknown as Esquema;
 
-export const entradaDe = (tipo: z.ZodType, id: string) => objeto(esquemaDe(tipo), id);
+export const entradaDe = (tipo: z.ZodType, id: string, nome?: string) =>
+  (nome && entradaSinteticaDaConsulta(nome, id)) || objeto(esquemaDe(tipo), id);
 
 /** O mesmo, para o esquema que a ferramenta de um agente publica. */
 export const entradaDoEsquema = (esquema: object, id: string) => objeto(esquema as Esquema, id);
 
 /** A entrada tem lugar para um identificador: vale a pena tentar com os da outra conta. */
-export const pedeIdentificador = (tipo: z.ZodType) =>
-  Object.values(esquemaDe(tipo).properties ?? {}).some(ehIdentificador);
+export const pedeIdentificador = (tipo: z.ZodType, nome?: string) =>
+  nome === "previaDoPlano" || Object.values(esquemaDe(tipo).properties ?? {}).some(ehIdentificador);
 
 /** Toda tabela com dado de uma conta, venha ela de módulo ou do serviço. */
 export async function tabelasComTitular(ambiente: Ambiente) {

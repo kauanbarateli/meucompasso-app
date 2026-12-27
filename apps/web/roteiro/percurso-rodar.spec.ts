@@ -129,11 +129,14 @@ test("aguarda pedido e indicador antes de considerar a página pronta", async ({
     if (new URL(rota.request().url()).pathname === "/api/prova") {
       await respostaLiberada;
       await rota.fulfill({ json: { ok: true } });
-    } else await rota.fulfill({ contentType: "text/html", body: "<p>Carregando…</p>" });
+    } else
+      await rota.fulfill({ contentType: "text/html", body: "<p id=indicador>Carregando…</p>" });
   });
   const avisos: string[] = [];
   const observacao = observarPagina(page, (aviso) => avisos.push(aviso));
   await page.goto("https://exemplo.invalid/");
+  await page.setContent("<p id=indicador>Carregando…</p>");
+  await expect(page.locator("#indicador")).toBeVisible();
   const pedido = page.waitForRequest("**/api/prova");
   await page.evaluate(() => {
     void fetch("/api/prova");
@@ -146,11 +149,23 @@ test("aguarda pedido e indicador antes de considerar a página pronta", async ({
   try {
     await page.waitForTimeout(600);
     expect(terminou).toBe(false);
-    await page.getByText("Carregando…").evaluate((elemento) => elemento.remove());
+    await page.locator("#indicador").evaluate((elemento) => elemento.remove());
   } finally {
     liberar();
   }
   await pronta;
   expect(terminou).toBe(true);
   expect(avisos).toEqual([]);
+});
+
+test("o relatório conserva Expected, Received e Error inteiros sem endereço ou e-mail", () => {
+  const detalhe = "detalhe ".repeat(40);
+  const motivo = motivoDaFalha(
+    new Error(
+      `falha\nExpected: ${detalhe}\nReceived: pessoa@exemplo.invalid\nError: seletor duplicado https://exemplo.invalid/x`,
+    ),
+  );
+  expect(motivo).toContain(`Expected: ${detalhe.trim()}`);
+  expect(motivo).toContain("Received: [e-mail]");
+  expect(motivo).toContain("Error: seletor duplicado [endereço]");
 });

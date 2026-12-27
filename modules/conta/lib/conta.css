@@ -313,7 +313,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--mc-space-8);
-  padding-top: var(--mc-space-22);
+  padding: var(--mc-space-22) var(--mc-space-34) var(--mc-space-24);
+}
+
+@media (width < 900px) {
+  .conta-atalhos-rodape {
+    padding-inline: var(--mc-space-16);
+  }
 }
 
 .conta-atalhos-rodape a {
@@ -341,4 +347,25 @@
   .conta-perfil .conta-perfil-dados dd {
     text-align: start;
   }
+}
+
+/* "Editar perfil" (21-6646): o nome é um campo só, não um formulário da altura de uma janela. */
+.conta-editar .conta-perfil-identidade {
+  margin: 0 0 var(--mc-space-34);
+  gap: var(--mc-space-16);
+}
+.dialogo form.conta-editar-nome {
+  min-height: 0;
+  padding-bottom: var(--mc-space-48);
+}
+.conta-editar .conta-editar-salvar.botao {
+  min-width: 170px;
+}
+
+/* Portfólio, LinkedIn e Instagram (22-2547, 26-2511, 26-2531): a janela tem a altura do conteúdo. */
+.dialogo.conta-janela-link form {
+  min-height: 0;
+}
+.conta-janela-link form .dialogo-corpo {
+  padding-block-end: var(--mc-size-44);
 }

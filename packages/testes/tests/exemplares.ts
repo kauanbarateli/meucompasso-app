@@ -7,6 +7,53 @@ import transcricaoSintetica from "../../../contracts/timbro/v1/transcricao.exemp
   type: "json",
 };
 
+/** Entradas válidas para consultas cujo contrato não se reduz a tipos JSON simples. */
+export function entradaSinteticaDaConsulta(
+  nome: string,
+  id: string,
+): Record<string, unknown> | null {
+  switch (nome) {
+    case "previaDoPlano":
+      return {
+        pedido: JSON.stringify({
+          course_id: id,
+          subject_id: id,
+          exam_on: "2026-03-20",
+          minutes_per_day: 30,
+          weekdays: [1],
+          from: 540,
+          to: 600,
+          removed: [],
+          plan_id: null,
+        }),
+      };
+    case "semanaDaAgenda":
+      return { date: "2026-03-16" };
+    case "previaDosAvisos":
+      return { fuso: "America/Sao_Paulo" };
+    case "transcricaoDaOcorrencia":
+      return { calendario: id, ocorrencia: "ocorrencia-sintetica" };
+    case "trechosDaTranscricao":
+      return { id, offset: 0 };
+    case "candidatosDeVinculoDeTranscricao":
+    case "detalheDaTranscricao":
+    case "resumoDaReuniao":
+    case "sugestoesDaReuniao":
+      return { id };
+    default:
+      return null;
+  }
+}
+
+/** A conexão entra nessa tabela durante a exclusão; sua linha pertence à conta. */
+export async function semearExclusaoDasConexoes(sql: Executar, titular: string) {
+  await sql(
+    `INSERT INTO connection_account_deletions (owner_id, started_at)
+    VALUES ($1, now()) ON CONFLICT (owner_id) DO NOTHING`,
+    [titular],
+  );
+}
+
 /** Marcador sintético independente de uma transcrição, para provar a separação dos titulares. */
 export const EXEMPLAR_DE_RETIRADA = `INSERT INTO meeting_withdrawals (owner_id, session_id, withdrawn_at)
   VALUES ($1, gen_random_uuid(), now())`;
@@ -267,8 +314,8 @@ export async function semearExemplares(sql: Executar, titular: string) {
        SELECT owner_id, id, 2, now(), 'web' FROM study_courses ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO study_plans (owner_id, id, version, state, deleted, created_at, changed_at, changed_channel)
        SELECT owner_id, id, 1, '{}', false, now(), now(), 'web' FROM study_courses ORDER BY owner_id, id LIMIT 1`,
-    `INSERT INTO projects (owner_id, id, name, created_at, changed_at, changed_channel)
-       SELECT owner_id, gen_random_uuid(), 'Projeto sintético', now(), now(), 'web'
+    `INSERT INTO projects (owner_id, id, name, description, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Projeto sintético', 'Descrição sintética', now(), now(), 'web'
          FROM tasks ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO project_tasks (owner_id, task_id, project_id, version, changed_at, changed_channel)
        SELECT t.owner_id, t.id, p.id, 2, now(), 'web'
@@ -525,8 +572,8 @@ export async function semearExemplares(sql: Executar, titular: string) {
      VALUES ($1, 'grafite', false, true, 2, now(), 'web')`,
     ...EXEMPLARES_DO_ESTUDO,
     // A recuperação recebe um titular específico, que pode não ser o dono da primeira tarefa.
-    `INSERT INTO projects (owner_id, id, name, created_at, changed_at, changed_channel)
-       SELECT owner_id, gen_random_uuid(), 'Projeto do titular sintético', now(), now(), 'web'
+    `INSERT INTO projects (owner_id, id, name, description, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Projeto do titular sintético', 'Descrição sintética', now(), now(), 'web'
          FROM accounts WHERE owner_id = $1
            AND NOT EXISTS (SELECT 1 FROM projects WHERE owner_id = $1)`,
     // Por último: apoiam-se na conexão, no calendário e no vínculo do ClickUp de cima.

@@ -50,6 +50,7 @@ import {
   avisoSemServico,
   Botao,
   COMO_LIGAR,
+  ProvedorDaAcaoDoCabecalho,
   servicoDesteMac,
   TelaEstado,
   tituloSemServico,
@@ -88,11 +89,13 @@ import { ligarNotasAoMotor } from "./notas-do-motor.ts";
 import {
   ACOES_DA_BARRA_DE_TAREFAS,
   ACOES_DAS_TAREFAS,
+  BLOCOS,
   CAPTURAS,
   COLUNA_DAS_TAREFAS,
   janelaDaOrigem,
   ProvedorDaReferenciaDoPainel,
   SECOES,
+  SinoDaCasca,
   TELAS,
   useComandosDaCasca,
 } from "./painel.tsx";
@@ -393,42 +396,45 @@ function Telas({
   }
   const assinatura = produto.marca.assinatura;
   const estrutura = (
-    <Estrutura
-      telas={[
-        ...telas,
-        ...(cofre ? [COFRE] : []),
-        // Aberta pelo Painel: entra no menu só enquanto se está nela.
-        ...(navegacao.endereco === CAPTURAS.endereco ? [CAPTURAS] : []),
-      ]}
-      secoes={secoes}
-      Rodape={RodapeDoMac}
-      nome={produto.nome}
-      marca={
-        assinatura ? (
-          <span className="menu-marca">
-            {/* O pacote leva o arquivo da marca na raiz, ao lado da página. */}
-            <img
-              className="menu-assinatura"
-              src={assinatura.replace(/^\.?\//, "/")}
-              alt={produto.nome}
-              width={170}
-              height={35.2381}
-            />
-          </span>
-        ) : (
-          <strong className="menu-marca">{produto.nome}</strong>
-        )
-      }
-      navegacao={navegacao}
-      busca={
-        <Busca
-          icones={ICONES_NA_BUSCA}
-          comandos={comandos}
-          publicarNoMenu={publicarNoMenu}
-          {...(procurarNoAparelho && { procurarNoAparelho })}
-        />
-      }
-    />
+    <ProvedorDaAcaoDoCabecalho acao={<SinoDaCasca />}>
+      <Estrutura
+        telas={[
+          ...telas,
+          ...(cofre ? [COFRE] : []),
+          // Aberta pelo Painel: entra no menu só enquanto se está nela.
+          ...(navegacao.endereco === CAPTURAS.endereco ? [CAPTURAS] : []),
+        ]}
+        secoes={secoes}
+        blocosDosAjustes={BLOCOS}
+        Rodape={RodapeDoMac}
+        nome={produto.nome}
+        marca={
+          assinatura ? (
+            <span className="menu-marca">
+              {/* O pacote leva o arquivo da marca na raiz, ao lado da página. */}
+              <img
+                className="menu-assinatura"
+                src={assinatura.replace(/^\.?\//, "/")}
+                alt={produto.nome}
+                width={170}
+                height={35.2381}
+              />
+            </span>
+          ) : (
+            <strong className="menu-marca">{produto.nome}</strong>
+          )
+        }
+        navegacao={navegacao}
+        busca={
+          <Busca
+            icones={ICONES_NA_BUSCA}
+            comandos={comandos}
+            publicarNoMenu={publicarNoMenu}
+            {...(procurarNoAparelho && { procurarNoAparelho })}
+          />
+        }
+      />
+    </ProvedorDaAcaoDoCabecalho>
   );
   return (
     <FronteiraDoProvedor reserva={estrutura}>

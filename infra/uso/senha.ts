@@ -114,7 +114,11 @@ export function aplicarSenhas(pasta: string, noBanco: NoBanco): string[] {
   );
   // A mesma trava das migrações: a senha não muda enquanto outro comando migra.
   const existe = psql(noBanco, "SELECT 1 FROM pg_database WHERE datname = 'app'") === "1";
-  comandos.unshift("SELECT pg_advisory_xact_lock(hashtext('migracoes'));");
+  // Com prazo: migração presa noutro comando não segura este para sempre.
+  comandos.unshift(
+    "SET LOCAL lock_timeout = '60s';",
+    "SELECT pg_advisory_xact_lock(hashtext('migracoes'));",
+  );
   psql(noBanco, comandos.join("\n"), existe ? "app" : "postgres");
   return papeis;
 }

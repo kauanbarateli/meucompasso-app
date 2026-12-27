@@ -25,8 +25,10 @@ function Janela({
   acao,
   aoEnviar,
   aoFechar,
+  className,
   children,
 }: {
+  className?: string;
   titulo: string;
   sujo: boolean;
   enviando: boolean;
@@ -65,6 +67,7 @@ function Janela({
   return (
     <Dialogo
       ref={dialogoRef}
+      className={className}
       aria-labelledby={`${id}-titulo`}
       onCancel={(evento) => {
         evento.preventDefault();
@@ -169,6 +172,7 @@ export function JanelaDeNotaRapida({
 
   return (
     <Janela
+      className="notas-nota-rapida"
       titulo="Nova nota"
       acao="Salvar"
       sujo={texto.trim() !== ""}

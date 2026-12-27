@@ -11,6 +11,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       id: "tecnico",
       version: "tecnico",
       name: "texto",
+      description: "texto",
       archived: "tecnico",
       cover_id: "identificacao",
       pending_cover_id: "identificacao",
@@ -19,7 +20,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       changed_at: "tecnico",
       changed_channel: "tecnico",
     },
-    guarda: "Os seus projetos: nome, situação, início e referências à capa e ao envio pendente.",
+    guarda:
+      "Os seus projetos: nome, descrição, situação, início e referências à capa e ao envio pendente.",
     para: "Mostrar os projetos que você criou e quanto falta em cada um.",
     prazo:
       "Enquanto a conta existir. Você pode desfazer a exclusão até o 30º dia. A limpeza diária apaga o projeto em até 33 dias.",

@@ -26,8 +26,6 @@ const excecoes: Record<string, number> = {
   "modules/captura/lib/janela.tsx:fieldset": 1,
   "modules/clickup/lib/alterar.tsx:fieldset": 1,
   "modules/clickup/lib/publicar.tsx:fieldset": 2,
-  // Dois grupos nativos ainda estão presentes na base; a alteração do Cofre pertence à sua frente.
-  "modules/cofre/lib/aberto.tsx:fieldset": 2,
   "modules/conexoes/lib/escolha-da-copia-google.tsx:fieldset": 1,
   "modules/financas/lib/gastos.tsx:fieldset": 1,
   "modules/financas/lib/janela-de-extrato.tsx:fieldset": 1,

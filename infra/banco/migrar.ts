@@ -35,8 +35,10 @@ export async function migrar(
     const novas: string[] = [];
 
     // A que disputou foi desfeita inteira, então é só repetir o que ainda não entrou.
+    let emCurso = "";
     const repetir = async (erro: unknown, vez: number) => {
       if (vez >= 5 || !disputouPapel(erro)) throw erro;
+      console.log(`Repetindo a migração ${emCurso}: disputou um papel (tentativa ${vez + 1}).`);
       await new Promise((pronto) => setTimeout(pronto, vez * 100));
     };
     const aplicar = async () => {
@@ -53,6 +55,7 @@ export async function migrar(
           }
           continue;
         }
+        emCurso = nome;
         for (let vez = 1; ; vez += 1) {
           try {
             if (!tudoOuNada) await conexao.query("BEGIN");

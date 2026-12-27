@@ -313,7 +313,7 @@ test("voltar da edição da conta preserva os campos escritos", async ({ page, a
   let janela = page.getByRole("dialog", { name: "Adicionar conta", exact: true });
   await janela.getByLabel("Nome da conta", { exact: true }).fill("Conta sintética");
   await janela.getByLabel("Valor em R$", { exact: true }).fill("10,00");
-  await janela.getByLabel("Vencimento", { exact: true }).fill(hoje);
+  await janela.getByLabel(/^Vencimento(?: em |$)/).fill(hoje);
   await janela.getByRole("button", { name: "Salvar conta", exact: true }).click();
   await expect(janela).toHaveCount(0);
   await expect

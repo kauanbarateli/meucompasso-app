@@ -206,32 +206,69 @@ function CamposDoCompromisso({
   mudar,
   modo,
   checagem,
+  temErro,
 }: {
   id: string;
   dados: Rascunho;
   mudar: (campos: Partial<Rascunho>) => void;
   modo: JanelaAberta["modo"];
   checagem?: ReactNode;
+  temErro: boolean;
 }) {
   const reserva = dados.tipo === "reserva";
   const mover = modo === "mover";
   const diasMarcados = diasDoRascunho(dados);
+  const [maisOpcoes, setMaisOpcoes] = useState(false);
+  const compacto = modo === "nova" && !reserva;
+  const extrasPreenchidos = Boolean(
+    dados.diaInteiro ||
+      dados.duracao !== "30" ||
+      dados.minutos !== "30" ||
+      dados.category !== "work" ||
+      dados.repeticao ||
+      dados.ate ||
+      dados.dias?.length ||
+      dados.location ||
+      dados.description,
+  );
+  const opcoesAbertas = !compacto || maisOpcoes || extrasPreenchidos || temErro;
+  const campoHorario = !dados.diaInteiro && (
+    <Campo
+      id={`${id}-horario`}
+      rotulo="Horário"
+      type="time"
+      required
+      value={dados.time}
+      onChange={(evento) => mudar({ time: evento.currentTarget.value })}
+    />
+  );
+  const campoData = (
+    <Campo
+      id={`${id}-data`}
+      rotulo="Data"
+      type="date"
+      required
+      value={dados.date}
+      onChange={(evento) => mudar({ date: evento.currentTarget.value })}
+    />
+  );
+  const seletorDeTipo = (
+    <CampoEscolha
+      id={`${id}-tipo`}
+      rotulo="Tipo"
+      value={dados.tipo}
+      onChange={(evento) => {
+        const tipo = evento.currentTarget.value as Rascunho["tipo"];
+        mudar(tipo === "reserva" ? { tipo, diaInteiro: false } : { tipo });
+      }}
+    >
+      <option value="evento">Evento</option>
+      <option value="reserva">Reserva de tempo</option>
+    </CampoEscolha>
+  );
   return (
     <>
-      {modo === "nova" && (
-        <CampoEscolha
-          id={`${id}-tipo`}
-          rotulo="Tipo"
-          value={dados.tipo}
-          onChange={(evento) => {
-            const tipo = evento.currentTarget.value as Rascunho["tipo"];
-            mudar(tipo === "reserva" ? { tipo, diaInteiro: false } : { tipo });
-          }}
-        >
-          <option value="evento">Evento</option>
-          <option value="reserva">Reserva de tempo</option>
-        </CampoEscolha>
-      )}
+      {checagem && modo === "nova" && seletorDeTipo}
       {reserva && modo === "nova" && (
         <TarefaDaReserva
           id={`${id}-tarefa`}
@@ -252,143 +289,149 @@ function CamposDoCompromisso({
               onChange={(evento) => mudar({ title: evento.currentTarget.value })}
             />
           )}
-          <div className="agenda-campos-lado">
-            <Campo
-              id={`${id}-data`}
-              rotulo="Data"
-              type="date"
-              required
-              value={dados.date}
-              onChange={(evento) => mudar({ date: evento.currentTarget.value })}
-            />
-            {!dados.diaInteiro && (
-              <Campo
-                id={`${id}-horario`}
-                rotulo="Horário"
-                type="time"
-                required
-                value={dados.time}
-                onChange={(evento) => mudar({ time: evento.currentTarget.value })}
-              />
-            )}
-          </div>
-          {!reserva && (
-            <Selecao
-              rotulo="Dia inteiro"
-              superficie="janela"
-              checked={dados.diaInteiro}
-              onChange={(evento) => mudar({ diaInteiro: evento.currentTarget.checked })}
-            />
-          )}
-          {!dados.diaInteiro && (
+          {compacto ? (
+            <>
+              {campoHorario}
+              {campoData}
+            </>
+          ) : (
             <div className="agenda-campos-lado">
-              <CampoEscolha
-                id={`${id}-duracao`}
-                rotulo="Duração"
-                value={dados.duracao}
-                onChange={(evento) => mudar({ duracao: evento.currentTarget.value })}
-              >
-                {duracoes.map((minutos) => (
-                  <option key={minutos} value={minutos}>
-                    {minutos} minutos
-                  </option>
-                ))}
-                <option value="custom">Outra duração</option>
-              </CampoEscolha>
-              {dados.duracao === "custom" && (
-                <Campo
-                  id={`${id}-minutos`}
-                  rotulo="Duração em minutos"
-                  type="number"
-                  min={1}
-                  max={DURACAO_MAXIMA_MINUTOS}
-                  required
-                  value={dados.minutos}
-                  onChange={(evento) => mudar({ minutos: evento.currentTarget.value })}
-                />
-              )}
+              {campoData}
+              {campoHorario}
             </div>
           )}
-          {reserva && <p>A reserva fica na sua agenda pessoal, sem convites.</p>}
-          {!reserva && !mover && (
-            <>
+          {compacto && (
+            <Botao
+              variante="texto"
+              className="agenda-mais-opcoes"
+              aria-expanded={opcoesAbertas}
+              aria-controls={`${id}-opcoes`}
+              aria-disabled={extrasPreenchidos || temErro}
+              onClick={() => setMaisOpcoes((abertas) => !abertas)}
+            >
+              Mais opções
+            </Botao>
+          )}
+          <div id={`${id}-opcoes`} className="agenda-opcoes" hidden={!opcoesAbertas}>
+            {modo === "nova" && seletorDeTipo}
+            {!reserva && (
+              <Selecao
+                rotulo="Dia inteiro"
+                superficie="janela"
+                checked={dados.diaInteiro}
+                onChange={(evento) => mudar({ diaInteiro: evento.currentTarget.checked })}
+              />
+            )}
+            {!dados.diaInteiro && (
               <div className="agenda-campos-lado">
                 <CampoEscolha
-                  id={`${id}-categoria`}
-                  rotulo="Categoria"
-                  value={dados.category}
-                  onChange={(evento) =>
-                    mudar({ category: evento.currentTarget.value as Rascunho["category"] })
-                  }
+                  id={`${id}-duracao`}
+                  rotulo="Duração"
+                  value={dados.duracao}
+                  onChange={(evento) => mudar({ duracao: evento.currentTarget.value })}
                 >
-                  {Object.entries(nomesDasCategorias).map(([chave, nome]) => (
-                    <option key={chave} value={chave}>
-                      {nome}
+                  {duracoes.map((minutos) => (
+                    <option key={minutos} value={minutos}>
+                      {minutos} minutos
                     </option>
                   ))}
+                  <option value="custom">Outra duração</option>
                 </CampoEscolha>
-                <CampoEscolha
-                  id={`${id}-repeticao`}
-                  rotulo="Repetição"
-                  value={dados.repeticao}
-                  onChange={(evento) =>
-                    mudar({ repeticao: evento.currentTarget.value as Rascunho["repeticao"] })
-                  }
-                >
-                  <option value="">Não repetir</option>
-                  <option value="daily">Todo dia</option>
-                  <option value="weekly">Toda semana</option>
-                  <option value="monthly">Todo mês</option>
-                </CampoEscolha>
+                {dados.duracao === "custom" && (
+                  <Campo
+                    id={`${id}-minutos`}
+                    rotulo="Duração em minutos"
+                    type="number"
+                    min={1}
+                    max={DURACAO_MAXIMA_MINUTOS}
+                    required
+                    value={dados.minutos}
+                    onChange={(evento) => mudar({ minutos: evento.currentTarget.value })}
+                  />
+                )}
               </div>
-              {dados.repeticao === "weekly" && (
-                <Grupo className="agenda-dias-de-repeticao">
-                  <legend>Dias da semana</legend>
-                  {[1, 2, 3, 4, 5, 6, 0].map((dia) => (
-                    <Selecao
-                      key={dia}
-                      rotulo={diasDaSemana[dia] ?? ""}
-                      superficie="janela"
-                      checked={diasMarcados.includes(dia)}
-                      onChange={(evento) =>
-                        mudar({
-                          dias: evento.currentTarget.checked
-                            ? [...diasMarcados, dia]
-                            : diasMarcados.filter((atual) => atual !== dia),
-                        })
-                      }
-                    />
-                  ))}
-                </Grupo>
-              )}
-              {dados.repeticao && (
+            )}
+            {reserva && <p>A reserva fica na sua agenda pessoal, sem convites.</p>}
+            {!reserva && !mover && (
+              <>
+                <div className="agenda-campos-lado">
+                  <CampoEscolha
+                    id={`${id}-categoria`}
+                    rotulo="Categoria"
+                    value={dados.category}
+                    onChange={(evento) =>
+                      mudar({ category: evento.currentTarget.value as Rascunho["category"] })
+                    }
+                  >
+                    {Object.entries(nomesDasCategorias).map(([chave, nome]) => (
+                      <option key={chave} value={chave}>
+                        {nome}
+                      </option>
+                    ))}
+                  </CampoEscolha>
+                  <CampoEscolha
+                    id={`${id}-repeticao`}
+                    rotulo="Repetição"
+                    value={dados.repeticao}
+                    onChange={(evento) =>
+                      mudar({ repeticao: evento.currentTarget.value as Rascunho["repeticao"] })
+                    }
+                  >
+                    <option value="">Não repetir</option>
+                    <option value="daily">Todo dia</option>
+                    <option value="weekly">Toda semana</option>
+                    <option value="monthly">Todo mês</option>
+                  </CampoEscolha>
+                </div>
+                {dados.repeticao === "weekly" && (
+                  <Grupo className="agenda-dias-de-repeticao">
+                    <legend>Dias da semana</legend>
+                    {[1, 2, 3, 4, 5, 6, 0].map((dia) => (
+                      <Selecao
+                        key={dia}
+                        rotulo={diasDaSemana[dia] ?? ""}
+                        superficie="janela"
+                        checked={diasMarcados.includes(dia)}
+                        onChange={(evento) =>
+                          mudar({
+                            dias: evento.currentTarget.checked
+                              ? [...diasMarcados, dia]
+                              : diasMarcados.filter((atual) => atual !== dia),
+                          })
+                        }
+                      />
+                    ))}
+                  </Grupo>
+                )}
+                {dados.repeticao && (
+                  <Campo
+                    id={`${id}-fim`}
+                    rotulo="Repetir até (opcional)"
+                    type="date"
+                    value={terminoDoRascunho(dados)}
+                    onChange={(evento) => mudar({ ate: evento.currentTarget.value })}
+                  />
+                )}
                 <Campo
-                  id={`${id}-fim`}
-                  rotulo="Repetir até (opcional)"
-                  type="date"
-                  value={terminoDoRascunho(dados)}
-                  onChange={(evento) => mudar({ ate: evento.currentTarget.value })}
+                  id={`${id}-local`}
+                  rotulo="Local (opcional)"
+                  maxLength={200}
+                  value={dados.location}
+                  onChange={(evento) => mudar({ location: evento.currentTarget.value })}
                 />
-              )}
-              <Campo
-                id={`${id}-local`}
-                rotulo="Local (opcional)"
-                maxLength={200}
-                value={dados.location}
-                onChange={(evento) => mudar({ location: evento.currentTarget.value })}
-              />
-              <label className="agenda-descricao" htmlFor={`${id}-descricao`}>
-                Descrição (opcional)
-                <textarea
-                  id={`${id}-descricao`}
-                  rows={3}
-                  maxLength={10_000}
-                  value={dados.description}
-                  onChange={(evento) => mudar({ description: evento.currentTarget.value })}
-                />
-              </label>
-            </>
-          )}
+                <label className="agenda-descricao" htmlFor={`${id}-descricao`}>
+                  Descrição (opcional)
+                  <textarea
+                    id={`${id}-descricao`}
+                    rows={3}
+                    maxLength={10_000}
+                    value={dados.description}
+                    onChange={(evento) => mudar({ description: evento.currentTarget.value })}
+                  />
+                </label>
+              </>
+            )}
+          </div>
         </>
       )}
     </>
@@ -826,9 +869,10 @@ function FormularioDoCompromisso({
   return (
     <form onSubmit={salvar}>
       <DialogoCorpo>
-        {janela.modo !== "mover" && dados.tipo === "evento" && protegido.porta && (
-          <AvisoDeRascunho estado={protegido} Botao={Botao} />
-        )}
+        {janela.modo !== "nova" &&
+          janela.modo !== "mover" &&
+          dados.tipo === "evento" &&
+          protegido.porta && <AvisoDeRascunho estado={protegido} Botao={Botao} />}
         {naAgenda === "existe" && (
           <div role="status">
             <p>Este evento já está na Agenda.</p>
@@ -897,6 +941,7 @@ function FormularioDoCompromisso({
             dados={dados}
             mudar={mudar}
             modo={janela.modo}
+            temErro={Boolean(falha)}
             checagem={
               conferirAntes ? (
                 <HorariosJaReservados
@@ -907,6 +952,9 @@ function FormularioDoCompromisso({
             }
           />
         </Grupo>
+        {janela.modo === "nova" && dados.tipo === "evento" && protegido.porta && (
+          <AvisoDeRascunho estado={protegido} Botao={Botao} />
+        )}
         {NoEvento && janela.modo === "editar" && evento && (
           <NoEvento evento={{ id: janela.ocorrencia.event_id }} />
         )}
@@ -989,7 +1037,7 @@ function FormularioDoCompromisso({
             </Botao>
           )}
           <Botao
-            variante="horizonte"
+            variante="texto"
             disabled={ocupada || semRecibo}
             onClick={acaoPendente ? () => setAcaoPendente(null) : pedirFechar}
           >

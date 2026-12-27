@@ -1,7 +1,15 @@
 import { type DiaCivil, diaCivilDe, fuso, instante, somarDias } from "@app/base/tempo";
 import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useJanelaAberta } from "@app/cliente/interface";
-import { avisoSemServico, Botao, Esqueleto, Icone, TelaEstado, tituloSemServico } from "@app/ui";
+import {
+  AcaoDoCabecalho,
+  avisoSemServico,
+  Botao,
+  Esqueleto,
+  Icone,
+  TelaEstado,
+  tituloSemServico,
+} from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { ocorrenciasNoDia } from "../dominio.ts";
 import { useAbertura } from "./abertura.ts";
@@ -154,6 +162,7 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
           <h1 id="agenda-titulo">Agenda</h1>
           {dia && <p>{diaPorExtenso(dia)}</p>}
         </div>
+        <AcaoDoCabecalho />
         <div className="agenda-cabecalho-acoes">
           {dia && (
             <Botao

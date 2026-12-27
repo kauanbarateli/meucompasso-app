@@ -12,8 +12,11 @@ export function SecaoDeAparencia({
   ocupada,
   erro,
   aoMudar,
+  perfil,
   children,
 }: {
+  /** A linha "Perfil do painel", que é do Painel: a casca a entrega. */
+  perfil?: ReactNode;
   escolha: Aparencia;
   sistemaEscuro: boolean;
   sistemaReduzMovimento: boolean;
@@ -25,6 +28,7 @@ export function SecaoDeAparencia({
 }) {
   return (
     <Bloco titulo="Aparência" icone="aparencia" className="conta-aparencia">
+      {perfil}
       <div className="conta-aparencia-linha">
         <label htmlFor="aparencia-tema" aria-hidden="true">
           Tema

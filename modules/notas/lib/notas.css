@@ -122,7 +122,7 @@
 }
 
 .notas-cartao-caderno {
-  grid-column: 2;
+  grid-column: 1 / 3;
 }
 
 .notas-cartao-data {
@@ -155,7 +155,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--mc-space-12);
   padding-block-end: var(--mc-space-12);
   border-bottom: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
@@ -469,4 +468,9 @@
 
 .notas-cartoes > li > .selecao {
   flex: none;
+}
+
+/* "Nova nota" (21-6792) é mais baixa que o formulário comum em janela. */
+.dialogo.notas-nota-rapida form {
+  min-height: calc(var(--mc-altura-dialogo) - 2 * var(--mc-space-15));
 }

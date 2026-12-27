@@ -23,7 +23,22 @@ test("cria um evento pelo teclado, move o horário e reconhece sua categoria sem
   await expect(page.getByRole("button", { name: /Criar evento às 08:30/ }).first()).toBeFocused();
   await page.keyboard.press("Enter");
   const janela = page.getByRole("dialog", { name: "Novo evento" });
+  await expect(janela.getByLabel("Título", { exact: true })).toBeVisible();
+  await expect(janela.getByLabel("Horário", { exact: true })).toBeVisible();
+  const tituloCaixa = await janela.getByLabel("Título", { exact: true }).boundingBox();
+  const horarioCaixa = await janela.getByLabel("Horário", { exact: true }).boundingBox();
+  const dataCaixa = await janela.getByLabel("Data", { exact: true }).boundingBox();
+  if (!tituloCaixa || !horarioCaixa || !dataCaixa) throw new Error("Campos sem caixa visível.");
+  expect(tituloCaixa.y).toBeLessThan(horarioCaixa.y);
+  expect(horarioCaixa.y).toBeLessThan(dataCaixa.y);
+  expect(Math.abs(tituloCaixa.width - horarioCaixa.width)).toBeLessThanOrEqual(1);
+  const mais = janela.getByRole("button", { name: "Mais opções" });
+  await expect(mais).toHaveAttribute("aria-expanded", "false");
+  await expect(janela.getByLabel("Categoria", { exact: true })).toBeHidden();
   await janela.getByLabel("Título", { exact: true }).fill("Evento de estudo sintético");
+  await mais.focus();
+  await page.keyboard.press("Enter");
+  await expect(mais).toHaveAttribute("aria-expanded", "true");
   await janela.getByLabel("Categoria", { exact: true }).selectOption("study");
   await janela.getByRole("button", { name: "Salvar compromisso" }).click();
   await expect(janela).toBeHidden();
@@ -38,6 +53,21 @@ test("cria um evento pelo teclado, move o horário e reconhece sua categoria sem
   await mover.getByRole("button", { name: "Mover compromisso" }).click();
   await expect(mover).toBeHidden();
   await expect(evento).toHaveAccessibleName(/08:45.*Estudos/);
+});
+
+test("abre as opções quando a criação recebe erro", async ({ page, app }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await page.getByRole("button", { name: "Novo evento", exact: true }).click();
+  const janela = page.getByRole("dialog", { name: "Novo evento" });
+  const mais = janela.getByRole("button", { name: "Mais opções" });
+  await expect(mais).toHaveAttribute("aria-expanded", "false");
+  await janela.getByLabel("Título", { exact: true }).fill("Evento com resposta perdida");
+  await app.perderProximaResposta();
+  await janela.getByRole("button", { name: "Salvar compromisso" }).click();
+  await expect(janela.getByRole("alert")).toBeVisible();
+  await expect(mais).toHaveAttribute("aria-expanded", "true");
+  await expect(janela.getByLabel("Categoria", { exact: true })).toBeVisible();
 });
 
 test("a janela de edição pede confirmação para descartar e a releitura falha conserva o rascunho", async ({
@@ -167,6 +197,7 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
     const janela = page.getByRole("dialog", { name: "Novo evento" });
     await janela.getByLabel("Título", { exact: true }).fill(titulo);
     await janela.getByLabel("Horário", { exact: true }).fill(hora);
+    await janela.getByRole("button", { name: "Mais opções" }).click();
     await janela.getByLabel("Duração", { exact: true }).selectOption("90");
     await janela.getByLabel("Categoria", { exact: true }).selectOption(categoria);
     if (categoria === "study") {
@@ -239,6 +270,7 @@ test("move só uma ocorrência, avisa a perda ao aplicar a série e permite desf
     .click();
   const nova = page.getByRole("dialog", { name: "Novo evento" });
   await nova.getByLabel("Título", { exact: true }).fill("Série sintética");
+  await nova.getByRole("button", { name: "Mais opções" }).click();
   await nova.getByLabel("Repetição", { exact: true }).selectOption("daily");
   await nova.getByRole("button", { name: "Salvar compromisso" }).click();
   const serie = page.getByRole("button", { name: /^Série sintética/ });
@@ -279,6 +311,7 @@ test("reserva pela Agenda e move a reserva pelo detalhe", async ({ page, app }) 
   await page.getByRole("link", { name: "Agenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo evento" }).click();
   const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByRole("button", { name: "Mais opções" }).click();
   await nova.getByLabel("Tipo", { exact: true }).selectOption("reserva");
   await nova.getByLabel("Tarefa", { exact: true }).selectOption({ label: "Tarefa para reservar" });
   await nova.getByLabel("Horário", { exact: true }).fill("10:15");

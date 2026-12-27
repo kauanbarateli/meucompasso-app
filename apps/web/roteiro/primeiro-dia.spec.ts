@@ -165,7 +165,7 @@ test("aceita o primeiro acesso e acha a tarefa no Painel e em Tarefas", async ({
     await botao(page, "Salvar no painel").press("Enter");
     await expect(page).toHaveURL(ENDERECOS.painel);
     await expect(noPainel()).toContainText([TITULO]);
-    await expect(bloco(page, "Tarefas de hoje")).toContainText("1 tarefa em aberto");
+    await expect(bloco(page, "Tarefas de hoje")).toContainText("0 de 1 concluídas");
   });
   await passo("recarregar o Painel", async () => {
     await page.reload();
@@ -189,10 +189,12 @@ test("pula o primeiro acesso: cada área vazia diz o próximo passo", async ({ p
   await passo("Painel vazio", async () => {
     await vazio("Nenhuma tarefa para hoje.");
     await vazio("Nenhum hábito ainda.");
-    await vazio("Nenhuma conta a pagar.");
+    await vazio("Qual é a próxima conta?");
     await vazio("Nenhum projeto em andamento.");
-    await vazio("Adicione um livro para acompanhar sua leitura.");
-    await vazio("Nenhum compromisso próximo.");
+    await vazio("Você pode registrar só o tempo.");
+    await expect(
+      bloco(page, "Agenda").getByRole("button", { name: "Adicionar compromisso" }),
+    ).toBeVisible();
     await expect(menu(page).getByRole("link", { name: "Cofre" })).toHaveCount(EM_USO ? 1 : 0);
   });
   await passo("Tarefas vazia", async () => {
@@ -340,7 +342,8 @@ test("cria tarefas e projetos, recarrega e confere o Painel", async ({ page }) =
     await recarregarOPainel(page);
     const contador = await page.locator(".menu-contador").getAttribute("aria-label");
     expect(contador).toMatch(/\d+ tarefas em aberto/);
-    await expect(bloco(page, "Tarefas de hoje")).toContainText(contador as string);
+    const abertas = Number(contador?.match(/\d+/)?.[0]);
+    await expect(bloco(page, "Tarefas de hoje")).toContainText(`0 de ${abertas} concluídas`);
     await expect(bloco(page, "Tarefas de hoje")).toContainText("Entregar o relatório");
     await expect(bloco(page, "Projetos")).toContainText("Jardim de inverno");
     await expect(bloco(page, "Projetos")).toContainText("Mudança de casa");
@@ -493,7 +496,7 @@ test("cria a conta bancária, o lançamento e a conta a pagar e recarrega", asyn
       "Mercado da semana",
     );
 
-    await page.locator("summary", { hasText: "Criar" }).press("Enter");
+    await page.locator('summary[aria-label="Outras opções de criação"]').press("Enter");
     await botao(page, "Conta a pagar").press("Enter");
     const conta = janela(page, "Adicionar conta");
     await conta.getByLabel("Nome da conta").fill("Internet de casa");

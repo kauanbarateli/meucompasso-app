@@ -433,6 +433,7 @@ function DialogoDoPerfil({
     <Dialogo
       ref={dialogo}
       aria-label="Editar perfil"
+      className="conta-editar"
       acionador={acionador}
       onClose={protecao.finalizar}
       onCancel={(evento) => {
@@ -517,7 +518,7 @@ function DialogoDoPerfil({
               )}
             </div>
           </div>
-          <form id="conta-editar-perfil" onSubmit={nomear}>
+          <form id="conta-editar-perfil" className="conta-editar-nome" onSubmit={nomear}>
             <Campo
               id="conta-nome-exibicao"
               rotulo="Nome de exibição"
@@ -539,7 +540,12 @@ function DialogoDoPerfil({
           <Botao type="button" variante="texto" onClick={protecao.fechar} disabled={ocupado}>
             Cancelar
           </Botao>
-          <Botao type="submit" form="conta-editar-perfil" carregando={ocupado}>
+          <Botao
+            type="submit"
+            form="conta-editar-perfil"
+            className="conta-editar-salvar"
+            carregando={ocupado}
+          >
             Salvar alterações
           </Botao>
         </DialogoRodape>
@@ -662,6 +668,7 @@ function DialogoDoAtalho({
   return (
     <Dialogo
       ref={dialogo}
+      className="conta-janela-link"
       aria-label={ROTULOS_DOS_ATALHOS[atalho.type]}
       acionador={acionador}
       onClose={protecao.finalizar}
@@ -724,10 +731,16 @@ function DialogoDoAtalho({
               Excluir link
             </Botao>
           )}
-          <Botao type="button" variante="texto" disabled={ocupado} onClick={protecao.fechar}>
+          <Botao
+            type="button"
+            variante="texto"
+            className="dialogo-cancelar"
+            disabled={ocupado}
+            onClick={protecao.fechar}
+          >
             Cancelar
           </Botao>
-          <Botao type="submit" carregando={ocupado}>
+          <Botao type="submit" className="dialogo-salvar" carregando={ocupado}>
             Guardar link
           </Botao>
         </DialogoRodape>
@@ -983,7 +996,7 @@ function usePreferenciaDoSistema(consulta: string) {
 }
 
 /** A tela só guarda uma escolha depois de o serviço confirmar seu recibo. */
-export function AjustesDeAparencia() {
+export function AjustesDeAparencia({ perfil }: { perfil?: ReactNode }) {
   const cliente = useCliente();
   const consulta = useMinhaConta();
   const [provisoria, definirProvisoria] = useState<Aparencia | null>(null);
@@ -1095,6 +1108,7 @@ export function AjustesDeAparencia() {
       ocupada={ocupada}
       erro={erro}
       aoMudar={(valor) => void mudar(valor)}
+      perfil={perfil}
     >
       <AjusteDaCapa />
     </SecaoDeAparencia>

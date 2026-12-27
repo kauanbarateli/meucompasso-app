@@ -127,6 +127,12 @@ test("Ajustes preserva posição e cabeçalho do perfil", async ({ page, app }) 
   perto(icone?.x, 273);
   perto(icone?.y, 135);
   perto(icone?.width, 20);
+  const personalizar = await page
+    .getByRole("button", { name: "Personalizar", exact: true })
+    .boundingBox();
+  perto(personalizar?.y, 34);
+  perto(personalizar?.width, 177);
+  perto(personalizar?.height, 40);
 });
 
 const NOME = "Pessoa Sintética de Nome Muito Comprido";

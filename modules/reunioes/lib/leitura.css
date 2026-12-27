@@ -12,8 +12,31 @@
 .transcricao-grade {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
+  grid-template-areas: "falas apoio" "falas resto";
+  grid-template-rows: auto 1fr;
   gap: var(--mc-space-18);
   align-items: start;
+}
+.transcricao-principal {
+  grid-area: falas;
+  min-width: 0;
+}
+.transcricao-apoio {
+  grid-area: apoio;
+  display: grid;
+  gap: var(--mc-space-18);
+  min-width: 0;
+}
+.transcricao-resto {
+  grid-area: resto;
+  min-width: 0;
+}
+.transcricao-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
 }
 .transcricao-falas,
 .transcricao-participantes {
@@ -71,6 +94,8 @@
 @media (max-width: 800px) {
   .transcricao-grade {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "apoio" "falas" "resto";
+    grid-template-rows: none;
   }
 }
 

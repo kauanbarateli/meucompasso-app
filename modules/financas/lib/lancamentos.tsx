@@ -1,6 +1,6 @@
 /** O resumo do mês e a lista dos lançamentos. */
 import { Bloco, Botao, Icone, type NomeIcone } from "@app/ui";
-import type { ExtratoLido, LancamentoLido } from "../contrato.ts";
+import type { CartoesLidos, ExtratoLido, LancamentoLido } from "../contrato.ts";
 import { ROTULOS_DAS_CATEGORIAS } from "../dominio.ts";
 import { Coberto, Quantia } from "./quantia.tsx";
 import { diaCurto, nomeDoMes } from "./textos.ts";
@@ -8,56 +8,92 @@ import { BotaoDeValores } from "./valores.tsx";
 
 export function Resumo({
   extrato,
+  cartoes,
+  cartoesFalharam,
   aPagar,
   aoMudar,
-  adicionarBanco,
-  editarBanco,
 }: {
   extrato: ExtratoLido;
+  cartoes?: CartoesLidos | undefined;
+  cartoesFalharam: boolean;
   aPagar: number | null;
   aoMudar: (oculto: boolean) => void;
-  adicionarBanco: (acionador: HTMLElement) => void;
-  editarBanco: (id: string, acionador: HTMLElement) => void;
 }) {
   const { resultado, oculto } = extrato;
   const mes = nomeDoMes(extrato.mes);
+  const valorDoCartao = (valor: number | null | undefined, semSaldo = false) => {
+    if (oculto) return <Quantia valor={null} />;
+    if (cartoesFalharam) return "Indisponível";
+    if (!cartoes) return "Carregando…";
+    if (semSaldo && !cartoes.temContasBancarias) return "Sem saldo";
+    return <Quantia valor={valor ?? null} />;
+  };
   return (
     <section className="bloco financas-resumo" aria-label="Resumo do mês">
-      <header className="financas-resumo-acao">
-        <BotaoDeValores oculto={oculto} versao={extrato.versaoDaPreferencia} aoMudar={aoMudar} />
-      </header>
       <div>
-        <h3>Saldo em contas</h3>
-        {/* Três estados: sem saldo, zero e oculto. */}
+        <div className="financas-resumo-titulo">
+          <h3>Saldo em contas</h3>
+          <BotaoDeValores oculto={oculto} versao={extrato.versaoDaPreferencia} aoMudar={aoMudar} />
+        </div>
         <p className="financas-grande">
-          {extrato.temContasBancarias ? <Quantia valor={extrato.saldo} /> : "Sem saldo"}
+          {oculto || extrato.temContasBancarias ? (
+            <Quantia valor={oculto ? null : extrato.saldo} />
+          ) : (
+            "Sem saldo"
+          )}
         </p>
-        <ul className="financas-bancos">
-          {extrato.contasBancarias.map((conta) => (
-            <li key={conta.id}>
-              <Botao variante="texto" onClick={(e) => editarBanco(conta.id, e.currentTarget)}>
-                {conta.nome}: <Quantia valor={conta.saldo} />
-              </Botao>
-            </li>
-          ))}
-        </ul>
-        <Botao variante="suave" onClick={(e) => adicionarBanco(e.currentTarget)}>
-          Adicionar conta bancária
-        </Botao>
+      </div>
+      <div>
+        <h3>Fatura do cartão</h3>
+        <p className="financas-grande">{valorDoCartao(cartoes?.faltaPagar)}</p>
+      </div>
+      <div>
+        <h3>Saldo após a fatura</h3>
+        <p className={`financas-grande${oculto ? "" : " financas-saldo-apos"}`}>
+          {valorDoCartao(cartoes?.saldoApos, true)}
+        </p>
       </div>
       <div>
         <h3>Resultado de {mes}</h3>
         <p className={`financas-grande${!oculto && (resultado ?? 0) > 0 ? " financas-ganho" : ""}`}>
-          <Quantia valor={resultado} sinal />
+          <Quantia valor={oculto ? null : resultado} sinal />
         </p>
       </div>
       <div>
         <h3>A pagar em {mes}</h3>
         <p className="financas-grande">
-          <Quantia valor={aPagar} />
+          <Quantia valor={oculto ? null : aPagar} />
         </p>
       </div>
     </section>
+  );
+}
+
+/** Contas bancárias e suas ações não alongam o resumo. */
+export function ContasBancarias({
+  extrato,
+  adicionarBanco,
+  editarBanco,
+}: {
+  extrato: ExtratoLido;
+  adicionarBanco: (acionador: HTMLElement) => void;
+  editarBanco: (id: string, acionador: HTMLElement) => void;
+}) {
+  return (
+    <Bloco titulo="Contas bancárias" icone="carteira">
+      <ul className="financas-bancos">
+        {extrato.contasBancarias.map((conta) => (
+          <li key={conta.id}>
+            <Botao variante="texto" onClick={(e) => editarBanco(conta.id, e.currentTarget)}>
+              {conta.nome}: <Quantia valor={conta.saldo} />
+            </Botao>
+          </li>
+        ))}
+      </ul>
+      <Botao variante="suave" onClick={(e) => adicionarBanco(e.currentTarget)}>
+        Adicionar conta bancária
+      </Botao>
+    </Bloco>
   );
 }
 

@@ -443,7 +443,7 @@ test("bloco cheio em 320 mantém título, contador e ação dentro do cartão", 
   await page.reload();
   const bloco = page.locator(".tarefas-de-hoje");
   await expect(bloco.getByRole("listitem")).toHaveCount(12);
-  await expect(bloco.locator(".bloco-contador")).toHaveText("12 tarefas em aberto");
+  await expect(bloco.locator(".bloco-contador")).toHaveText("0 de 12 concluídas");
   const medidas = await bloco.evaluate((el) => {
     const cabecalho = el.querySelector<HTMLElement>(".bloco-cabecalho");
     const titulo = cabecalho?.querySelector<HTMLElement>("h3");

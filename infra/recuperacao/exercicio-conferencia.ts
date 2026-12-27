@@ -13,7 +13,12 @@ const qualificada = (tabela: string) =>
   (tabela.includes(".") ? tabela : `public.${tabela}`).split(".").map(identificador).join(".");
 
 /** A restauração muda estas de propósito; cada mudança tem a conferência dela no exercício. */
-const MUDAM_NA_RESTAURACAO = new Set(["public.external_operations", "public.notices"]);
+const MUDAM_NA_RESTAURACAO = new Set([
+  "public.external_operations",
+  // Índice derivado das falas: sai na restauração e um trabalho o refaz (`busca.ts`).
+  "public.meeting_search_entries",
+  "public.notices",
+]);
 
 /**
  * Linhas que só existem com um processo no meio do caminho: o exercício as deixa na conta que

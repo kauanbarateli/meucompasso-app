@@ -108,30 +108,44 @@ async function comTarefa(pessoa: Pessoa) {
 }
 
 it("exclui exemplares dos módulos pelo serviço sem tocar na outra conta", async () => {
-  const a = await ambiente.pessoa();
-  await aceitar(ambiente.banco, a.titular, textosAtuais());
-  await semearConta(ambiente, a);
-  const b = await ambiente.pessoa();
-  await comTarefa(b);
-  const tabelas = await tabelasComTitular(ambiente);
-  const antesA = await linhasDe(ambiente, tabelas, a.titular);
-  const antesB = await linhasDe(ambiente, tabelas, b.titular);
-  expect(Object.values(antesA).filter((linhas) => linhas.length > 0).length).toBeGreaterThan(30);
-  await pedirExclusao(a.titular);
-  vencerOPrazo();
-  const servico = eliminacao();
-  await servico.executar();
-  // A autorização externa pode ficar indisponível: após seu prazo, o serviço retoma.
-  ambiente.relogio.avancar(8 * DIA);
-  await servico.executar();
-  await servico.executar();
-  expect(await situacao(a.titular)).toEqual(APAGADA);
-  const depoisA = await linhasDe(ambiente, tabelas, a.titular);
-  for (const tabela of tabelas) expect(depoisA[tabela], tabela).toEqual([]);
-  expect(await linhasDe(ambiente, tabelas, b.titular)).toEqual(antesB);
-  expect(servico.registro.anotadas.map(({ exclusao }) => exclusao)).toEqual([
-    { kind: "account", owner_id: a.titular },
-  ]);
+  const compartilhado = ambiente;
+  ambiente = await abrirAmbiente({
+    conta: CONTA,
+    modulos: MODULOS,
+    capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
+  });
+  try {
+    const a = await ambiente.pessoa();
+    await aceitar(ambiente.banco, a.titular, textosAtuais());
+    await semearConta(ambiente, a);
+    const b = await ambiente.pessoa();
+    await comTarefa(b);
+    const tabelas = await tabelasComTitular(ambiente);
+    const antesA = await linhasDe(ambiente, tabelas, a.titular);
+    const antesB = await linhasDe(ambiente, tabelas, b.titular);
+    expect(Object.values(antesA).filter((linhas) => linhas.length > 0).length).toBeGreaterThan(30);
+    await pedirExclusao(a.titular);
+    vencerOPrazo();
+    const servico = eliminacao();
+    await servico.executar();
+    // A autorização externa pode ficar indisponível: após seu prazo, o serviço retoma.
+    ambiente.relogio.avancar(8 * DIA);
+    await servico.executar();
+    await servico.executar();
+    expect(await situacao(a.titular)).toEqual(APAGADA);
+    const depoisA = await linhasDe(ambiente, tabelas, a.titular);
+    for (const tabela of tabelas) expect(depoisA[tabela], tabela).toEqual([]);
+    expect(await linhasDe(ambiente, tabelas, b.titular)).toEqual(antesB);
+    expect(servico.registro.anotadas.map(({ exclusao }) => exclusao)).toEqual([
+      { kind: "account", owner_id: a.titular },
+    ]);
+  } finally {
+    try {
+      await ambiente.fechar();
+    } finally {
+      ambiente = compartilhado;
+    }
+  }
 }, 300_000);
 
 it("nada acontece antes do prazo; depois, a conta sai, anotada fora do banco, e B fica", async () => {

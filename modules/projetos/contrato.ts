@@ -2,7 +2,7 @@
 import { identificador } from "@app/base/identificadores";
 import { z } from "zod";
 
-export const LIMITES = { nome: 200 } as const;
+export const LIMITES = { nome: 200, descricao: 280 } as const;
 /** Por tipo: o que a página mostra de início, o que mostra aberto e o que a escolha oferece. */
 export const VINCULOS = { pagina: 20, inteiro: 500, escolha: 200 } as const;
 
@@ -14,8 +14,13 @@ const nome = z
   );
 const id = z.uuid().transform(identificador);
 
-export const novoProjeto = z.object({ name: nome });
-export const edicaoDeProjeto = z.object({ name: nome });
+const descricao = z
+  .string()
+  .refine((valor) => !valor.includes("\u0000") && [...valor].length <= LIMITES.descricao);
+export const novoProjeto = z.object({ name: nome, description: descricao.optional() });
+export const edicaoDeProjeto = z
+  .object({ name: nome.optional(), description: descricao.optional() })
+  .refine((campos) => Object.keys(campos).length > 0);
 export const arquivamentoDeProjeto = z.object({ archived: z.literal(true) });
 export const desarquivamentoDeProjeto = z.object({ archived: z.literal(false) });
 export const restauracaoDeProjeto = z.object({ deleted: z.literal(false) });
@@ -47,6 +52,7 @@ const projetoNaLista = z.object({
   id,
   version: versao,
   nome: z.string(),
+  descricao: z.string().default(""),
   arquivado: z.boolean(),
   capa_id: z.uuid().nullable(),
   capa_pendente_id: z.uuid().nullable(),

@@ -1,9 +1,9 @@
 /* Medidas do quadro "Próximos avisos" (6-98): janela de 484, linhas de 450×54 com passo 56. */
-.avisos-sino {
+.botao.avisos-sino {
   position: relative;
-  min-height: var(--mc-size-32);
-  width: 38px;
-  height: 38px;
+  min-height: var(--mc-size-40);
+  width: var(--mc-size-40);
+  height: var(--mc-size-40);
   padding: 0;
   border-radius: var(--mc-radius-9);
   background: var(--mc-superficie-painel);

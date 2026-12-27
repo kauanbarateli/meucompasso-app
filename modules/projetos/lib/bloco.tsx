@@ -74,7 +74,7 @@ export const blocoDeProjetos = {
   id: "projetos",
   titulo: TITULO,
   Bloco: ProjetosDoPainel,
-  // No quadro 3-418, na coluna larga, depois dos demais.
-  lugar: { coluna: "larga" as const, ordem: 6 },
+  // No quadro 3-418, na terceira linha da coluna larga.
+  lugar: { coluna: "larga" as const, ordem: 3 },
   acompanhamento: { consulta: "projetos", useLeitura: useLeituraDoBloco },
 };

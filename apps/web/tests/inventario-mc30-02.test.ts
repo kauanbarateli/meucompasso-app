@@ -69,7 +69,7 @@ it("emite a matriz de tabelas, operações, rotas e pedidos da ponte, sem dados 
     })),
   );
   const rotas = Object.keys(
-    import.meta.glob(["../app/**/route.ts", "../app/**/.well-known/**/route.ts"]),
+    import.meta.glob(["../app/**/route.ts", "../app/.well-known/**/route.ts"]),
   )
     .map((arquivo) => ({
       caminho: arquivo.replace("../app", "").replace(/\/route\.ts$/, ""),
@@ -141,11 +141,16 @@ const ROTAS_COM_PROVA: Record<string, string> = {};
 
 it("não acrescenta rota sem registrar sua prova ou a lacuna", () => {
   const existentes = Object.keys(
-    import.meta.glob(["../app/**/route.ts", "../app/**/.well-known/**/route.ts"]),
+    import.meta.glob(["../app/**/route.ts", "../app/.well-known/**/route.ts"]),
   )
     .map((arquivo) => arquivo.replace("../app", "").replace(/\/route\.ts$/, ""))
     .sort();
   // A lista explicita pendências; não é uma afirmação de que o isolamento passou.
   expect(Object.values(ROTAS_COM_PROVA).every((teste) => teste.length > 0)).toBe(true);
-  expect(existentes).toEqual([...ROTAS_AINDA_SEM_PROVA, ...Object.keys(ROTAS_COM_PROVA)].sort());
+  const classificadas = new Set<string>([
+    ...ROTAS_AINDA_SEM_PROVA,
+    ...Object.keys(ROTAS_COM_PROVA),
+  ]);
+  // A fotografia pública pode omitir rotas internas; toda rota presente precisa de classificação.
+  expect(existentes.filter((rota) => !classificadas.has(rota))).toEqual([]);
 });

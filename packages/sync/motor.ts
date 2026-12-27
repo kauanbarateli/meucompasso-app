@@ -1102,9 +1102,12 @@ export function criarMotor({
       const entrada = acaoDe(criacao.command);
       exigir(entrada.acao === "criar", "Comando desconhecido.");
       const alvo = comoNova ? ids.novo() : entityId;
-      const camposDaCriacao = new Set(entrada.campos);
+      const camposDaCriacao = new Set([
+        ...entrada.campos,
+        ...(entrada.camposOpcionais ?? []).filter((campo) => fields[campo] !== undefined),
+      ]);
       const changes = Object.fromEntries(
-        entrada.campos.map((campo) => [campo, { next: fields[campo] ?? null }]),
+        [...camposDaCriacao].map((campo) => [campo, { next: fields[campo] ?? null }]),
       );
       // Cada ação mantém seu comando. O recibo anterior fornece a versão nova à próxima.
       let after = enfileirar(tx, {

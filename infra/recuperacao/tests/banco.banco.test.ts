@@ -23,8 +23,9 @@ import { migrar } from "../../banco/migrar.ts";
 import { semear } from "../../banco/sementes.ts";
 import { contextoDoEnsaio } from "../ambiente.ts";
 import { criarArmazem } from "../armazem.ts";
+import { ACESSOS_DESCARTADOS_NA_RESTAURACAO } from "../catalogo.ts";
 import { consolidar, copiar as copiarNoDestino } from "../copia.ts";
-import { lerExclusoes, registrarExclusao, registroNoArmazem } from "../exclusoes.ts";
+import { lerExclusoes, reaplicar, registrarExclusao, registroNoArmazem } from "../exclusoes.ts";
 import { montar } from "../montagem.ts";
 import { lerPonto, numeroDoUltimoPonto } from "../ponto.ts";
 import { restaurar } from "../restauracao.ts";
@@ -68,6 +69,44 @@ async function restaurarEmBaseNova(armazem: ReturnType<typeof destino>["armazem"
     agora: () => DEPOIS(minutos),
   });
   return base;
+}
+
+/**
+ * Reaplica a exclusão direto numa base já restaurada, para a falha dizer a tabela e o vínculo,
+ * que o diagnóstico do produto não leva. A mensagem do Postgres não traz os valores da linha.
+ */
+async function dizerOVinculo(base: string, titular: string) {
+  const conexao = await cenario.servidor(base).administrar();
+  try {
+    await reaplicar(conexao, [{ kind: "account", owner_id: titular }]);
+  } catch (erro) {
+    const { code, table, constraint, message } = erro as Record<string, string | undefined>;
+    throw new Error(`Exclusão recusada (${code}) em ${table}, vínculo ${constraint}: ${message}`);
+  } finally {
+    await conexao.end();
+  }
+}
+
+/** Quantas linhas de cada tabela, de qualquer esquema, dizem o titular, mesmo sem coluna dele. */
+async function linhasQueDizem(base: string, titular: string) {
+  // As anotações da captura são da cópia, e a restauração as esvazia.
+  const tabelas = await cenario.sql<{ tabela: string }>(
+    base,
+    `SELECT format('%I.%I', n.nspname, c.relname) AS tabela
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind IN ('r', 'p') AND left(n.nspname, 3) <> 'pg_'
+        AND n.nspname NOT IN ('information_schema', 'recovery') ORDER BY 1`,
+  );
+  const achadas: Record<string, number> = {};
+  for (const { tabela } of tabelas) {
+    const [linha] = await cenario.sql<{ total: number }>(
+      base,
+      `SELECT count(*)::int AS total FROM ${tabela} t WHERE position($1 in t::text) > 0`,
+      [titular],
+    );
+    if (linha?.total) achadas[tabela] = linha.total;
+  }
+  return achadas;
 }
 
 const titulos = async (base: string) =>
@@ -1475,6 +1514,19 @@ describe("exclusões e revogações posteriores à cópia", () => {
     });
     await semearExemplares((texto, valores) => cenario.sql(origem.base, texto, valores), a);
     await cenario.sql(origem.base, "DELETE FROM account_erasures WHERE owner_id = $1", [a]);
+    // Quem fica também tem linha fora do esquema dos módulos, para a exclusão não a levar.
+    for (const texto of [
+      `INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
+           changed_at, changed_channel)
+         VALUES ($1, gen_random_uuid(), 'google', 'conta-de-quem-fica', 'Conta sintética', now(),
+           now(), 'web')`,
+      `INSERT INTO connection_private.connection_secrets (owner_id, id, key_number, sealed)
+         SELECT owner_id, id, 1, decode(repeat('cd', 32), 'hex') FROM connections WHERE owner_id = $1`,
+      `INSERT INTO activity_private.useful_activity (owner_id, day, series)
+         VALUES ($1, (now() AT TIME ZONE 'UTC')::date, repeat('a', 64)) ON CONFLICT DO NOTHING`,
+    ]) {
+      await cenario.sql(origem.base, texto, [b]);
+    }
     const catalogo = await cenario.sql<{ tabela: string }>(
       origem.base,
       `
@@ -1494,27 +1546,40 @@ describe("exclusões e revogações posteriores à cópia", () => {
       if ((linha?.total ?? 0) > 0) povoadas.push(tabela);
     }
     expect(povoadas.length).toBeGreaterThan(30);
+    expect(povoadas).toEqual(
+      expect.arrayContaining([
+        "activity_private.useful_activity",
+        "connection_private.connection_secrets",
+      ]),
+    );
     await copiar({
       origem: origem.servidor,
       armazem,
       armazenamento: cenario.arquivos,
       agora: () => AGORA,
     });
+    // Sem exclusão no meio, a massa de todos os módulos volta inteira.
+    const semExclusao = await restaurarEmBaseNova(armazem, 20);
+    // A restauração esvazia os acessos e o índice de falas de propósito.
+    const esvaziadas = [...ACESSOS_DESCARTADOS_NA_RESTAURACAO, "public.meeting_search_entries"];
+    for (const tabela of povoadas.filter((nome) => !esvaziadas.includes(nome))) {
+      const linhas = await cenario.sql(semExclusao, `SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [
+        a,
+      ]);
+      expect.soft(linhas, `sem exclusão: ${tabela}`).not.toEqual([]);
+    }
+    const deQuemFica = await linhasQueDizem(semExclusao, b);
+    expect(deQuemFica["connection_private.connection_secrets"]).toBe(1);
+    await dizerOVinculo(semExclusao, a);
     // O registro externo representa a exclusão já confirmada após o ponto da cópia.
     await registrarExclusao(armazem, { kind: "account", owner_id: a }, DEPOIS(5));
     const restaurada = await restaurarEmBaseNova(armazem, 20);
-    for (const tabela of povoadas) {
-      const linhas = await cenario.sql(restaurada, `SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [
-        a,
-      ]);
-      expect(linhas, tabela).toEqual([]);
-    }
-    expect(
-      await cenario.sql(restaurada, "SELECT owner_id FROM accounts WHERE owner_id = $1", [b]),
-    ).toEqual([{ owner_id: b }]);
-    expect(
-      await cenario.sql(restaurada, "SELECT 1 FROM tasks WHERE owner_id = $1", [b]),
-    ).not.toEqual([]);
+    expect(await linhasQueDizem(restaurada, a)).toEqual({});
+    const ficou = await linhasQueDizem(restaurada, b);
+    // A apuração da atividade, chamada pela saída de A, pode publicar mais dias de B.
+    const projecao = "activity_private.useful_activity";
+    expect(ficou[projecao]).toBeGreaterThanOrEqual(deQuemFica[projecao] ?? 0);
+    expect({ ...ficou, [projecao]: 0 }).toEqual({ ...deQuemFica, [projecao]: 0 });
   });
 
   it("apagam a conta com nota em caderno, sem passar pelas visões da cópia", async () => {

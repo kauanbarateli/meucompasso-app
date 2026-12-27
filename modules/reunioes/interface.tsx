@@ -195,6 +195,8 @@ export function TelaDeTranscricao({
   const [busca, buscar] = useState("");
   const [integral, mostrarIntegral] = useState(false);
   const [falaAlvo, selecionarFala] = useState<string | null>(null);
+  const [porRevisar, contarPorRevisar] = useState(0);
+  const abrirRevisao = useRef<(acionador: HTMLElement) => void>(() => {});
   useEffect(() => {
     if (!carregada || !falaInicial) return;
     mostrarIntegral(true);
@@ -315,7 +317,14 @@ export function TelaDeTranscricao({
   };
   return (
     <div className="transcricao">
-      <h1>{cabecalho.title}</h1>
+      <div className="transcricao-topo">
+        <h1>{cabecalho.title}</h1>
+        {porRevisar > 0 && (
+          <Botao onClick={(evento) => abrirRevisao.current(evento.currentTarget)}>
+            Revisar tarefas
+          </Botao>
+        )}
+      </div>
       <p>
         <Botao variante="texto" onClick={voltar}>
           Drive / Reuniões
@@ -326,22 +335,27 @@ export function TelaDeTranscricao({
         · Duração: {tempo(cabecalho.durationMs)}
       </p>
       {noTopo}
-      <Resumo
-        id={id}
-        revisao={cabecalho.revision}
-        atualizarTranscricao={() => tentar((valor) => valor + 1)}
-        tempos={tempos}
-        irParaFala={irParaFala}
-      />
-      <Sugestoes
-        id={id}
-        revisao={cabecalho.revision}
-        atualizarTranscricao={() => tentar((valor) => valor + 1)}
-        tempos={tempos}
-        irParaFala={irParaFala}
-      />
       <div className="transcricao-grade">
-        <Bloco titulo="Transcrição" icone="lista">
+        {/* Na ordem de leitura vem antes; na tela larga fica à direita, como no quadro 21-4896. */}
+        <div className="transcricao-apoio">
+          <Resumo
+            id={id}
+            revisao={cabecalho.revision}
+            atualizarTranscricao={() => tentar((valor) => valor + 1)}
+            tempos={tempos}
+            irParaFala={irParaFala}
+          />
+          <Sugestoes
+            id={id}
+            revisao={cabecalho.revision}
+            atualizarTranscricao={() => tentar((valor) => valor + 1)}
+            tempos={tempos}
+            irParaFala={irParaFala}
+            abrirRevisaoRef={abrirRevisao}
+            aoContar={contarPorRevisar}
+          />
+        </div>
+        <Bloco titulo="Transcrição" icone="lista" className="transcricao-principal">
           <p>Só texto, sem áudio.</p>
           <Campo
             id="busca-transcricao"
@@ -378,7 +392,7 @@ export function TelaDeTranscricao({
             ))
           )}
         </Bloco>
-        <div>
+        <div className="transcricao-resto">
           <VinculoDeTranscricao id={id} />
           <Bloco titulo="Participantes" icone="perfil">
             {cabecalho.speakers.length === 0 ? (
@@ -621,7 +635,6 @@ export function AjustesDeTranscricao() {
         )}
         {mensagem && <p role="status">{mensagem}</p>}
       </Bloco>
-      <DispositivosDeTranscricao />
     </div>
   );
 }

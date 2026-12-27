@@ -18,14 +18,14 @@ test("mostra a escolha de valor a receber e a repetição de uma conta", async (
   await page.locator('nav a[href="/financas"]').first().click();
   await expect(page.getByText("Nenhuma conta a pagar neste mês.")).toBeVisible();
   await capturarVariantes(page, { ...dados, estado: "vazio" }, [1440, 768, 320]);
-  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.locator('summary[aria-label="Outras opções de criação"]').click();
   await capturarVariantes(page, { ...dados, estado: "escolher-tipo" }, [1440, 768, 320]);
   await page.getByRole("button", { name: "Valor a receber" }).click();
   const receber = page.getByRole("dialog", { name: "Adicionar valor a receber" });
   await expect(receber).toBeVisible();
   await capturarVariantes(page, { ...dados, estado: "valor-a-receber" }, [1440, 768, 320]);
   await receber.getByRole("button", { name: "Cancelar" }).click();
-  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.locator('summary[aria-label="Outras opções de criação"]').click();
   await page.getByRole("button", { name: "Conta a pagar" }).click();
   const conta = page.getByRole("dialog", { name: "Adicionar conta" });
   await conta.getByLabel("Nome da conta").fill("Conta sintética");

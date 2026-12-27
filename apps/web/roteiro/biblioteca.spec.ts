@@ -313,9 +313,7 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
     await expect(registrar).toBeHidden();
   };
 
-  await expect(
-    page.getByText("Adicione um livro para acompanhar sua leitura.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Qual livro você está lendo?", { exact: true })).toBeVisible();
   await capturar("primeira-leitura-painel");
   await ir("Biblioteca");
   await expect(

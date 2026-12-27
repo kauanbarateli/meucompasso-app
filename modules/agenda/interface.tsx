@@ -1,6 +1,13 @@
 "use client";
 
-import { type DiaCivil, diaCivilDe, type Fuso, paredeDe, somarDias } from "@app/base/tempo";
+import {
+  type DiaCivil,
+  diaCivil,
+  diaCivilDe,
+  type Fuso,
+  paredeDe,
+  somarDias,
+} from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import {
   useCliente,
@@ -27,6 +34,7 @@ import { novaReserva, respostaAgendaDoPainel, respostaAgendaDoSeuDia } from "./c
 import { DURACAO_MAXIMA_MINUTOS } from "./dominio.ts";
 import { useAbertura } from "./lib/abertura.ts";
 import { DetalheExterno } from "./lib/detalhe-externo.tsx";
+import { JanelaDaAgenda } from "./lib/janela-evento.tsx";
 
 export {
   type EscritaDaAgendaNoMac,
@@ -176,6 +184,8 @@ function AgendaDoPainel() {
     if (mascara && dados?.google)
       reconhecerFiltroLido(clienteDados.conta, dados.google.filter, dados.google.version);
   }, [clienteDados.conta, dados, mascara]);
+  const nova = useJanelaAberta<HTMLElement>();
+  const acaoNova = useRef<HTMLButtonElement>(null);
   const externa = useJanelaAberta<{
     ocorrencia: HorarioDaSemana;
     acionador: HTMLElement;
@@ -280,7 +290,13 @@ function AgendaDoPainel() {
         })}
       </ol>
       {ocorrencias.length === 0 ? (
-        <p>Nenhum compromisso próximo.</p>
+        <Botao
+          ref={acaoNova}
+          variante="texto"
+          onClick={(evento) => nova.abrir(evento.currentTarget)}
+        >
+          <Icone nome="mais" tamanho={16} /> Adicionar compromisso
+        </Botao>
       ) : (
         <ol className="agenda-proximos" aria-label="Próximos compromissos">
           {ocorrencias.map((ocorrencia, indice) => {
@@ -354,6 +370,17 @@ function AgendaDoPainel() {
           })}
         </ol>
       )}
+      {nova.montar((acionador, fechar) => (
+        <JanelaDaAgenda
+          janela={{ modo: "nova", posicao: { dia: diaCivil(dados.today), minuto: 480 }, acionador }}
+          fuso={dados.time_zone}
+          avisoDaSemana={null}
+          focoAlternativo={acaoNova}
+          aoFechar={fechar}
+          aoSalvar={() => tentarDeNovo()}
+          aoReler={tentarDeNovo}
+        />
+      ))}
       {externa.montar(({ ocorrencia, acionador }, fechar) => (
         <DetalheExterno
           ocorrencia={ocorrencia}
@@ -376,7 +403,7 @@ export const blocoDaAgenda = {
   titulo: "Agenda",
   Bloco: AgendaDoPainel,
   acompanhamento: { consulta: CONSULTA_DO_PAINEL, useLeitura: useLeituraDoBloco },
-  lugar: { coluna: "estreita" as const, ordem: 3 },
+  lugar: { coluna: "estreita" as const, ordem: 1 },
 };
 
 type TarefaDaReserva = { id: string; title: string };
@@ -649,7 +676,13 @@ function JanelaDaReserva({
   );
 }
 
-function ReservarNaTarefa({ tarefa }: { tarefa: TarefaDaReserva }) {
+function ReservarNaTarefa({
+  tarefa,
+  contexto,
+}: {
+  tarefa: TarefaDaReserva;
+  contexto?: "painel" | undefined;
+}) {
   const { atual: abertura, abrir, encerrar } = useAbertura<HTMLButtonElement>();
   const [salva, setSalva] = useState(false);
   return (
@@ -662,7 +695,7 @@ function ReservarNaTarefa({ tarefa }: { tarefa: TarefaDaReserva }) {
         }}
       >
         <Icone nome="calendario-marcado" />
-        Reservar tempo
+        {contexto === "painel" ? "Reservar um horário" : "Reservar tempo"}
       </Botao>
       {salva && <span role="status">Horário reservado.</span>}
       {abertura && (

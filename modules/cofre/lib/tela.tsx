@@ -50,6 +50,7 @@ type Configuracao = {
 };
 
 const ANOTADA = "Anotei a chave e vou guardá-la longe deste aparelho.";
+const PRAZO_DE_INATIVIDADE_MS = 300_000;
 
 function useSituacaoDoCofre() {
   return useConsulta("situacaoDoCofre", {
@@ -134,7 +135,10 @@ function SobreAProtecao({ acionador, aoFechar }: { acionador: HTMLElement; aoFec
       </DialogoCabecalho>
       <DialogoCorpo>
         <p>O acesso é separado da sua conta do {lerProduto().nome}.</p>
-        <p>O bloqueio está previsto ao sair ou após 5 minutos sem uso.</p>
+        <p>
+          O bloqueio está previsto ao sair ou após {PRAZO_DE_INATIVIDADE_MS / 60_000} minutos sem
+          uso.
+        </p>
         <p>A busca geral e o Timbro ficam fora do Cofre.</p>
       </DialogoCorpo>
       <DialogoRodape>
@@ -163,6 +167,10 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
   const [retomada, setRetomada] = useState(false);
   const [configurado, setConfigurado] = useState(false);
   const sobreAProtecao = useJanelaAberta<HTMLElement>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a janela fecha na mudança de passo, não ao ser aberta.
+  useEffect(() => {
+    sobreAProtecao.fechar();
+  }, [passo]);
   const [aberto, setAberto] = useState<CofreAberto | null>(null);
   const abertoAtual = useRef<CofreAberto | null>(null);
   const trocaIncerta = useRef(false);
@@ -284,7 +292,10 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
     ultimaAtividade.current = Date.now();
     const verificar = () => {
       const agora = Date.now();
-      if (agora < ultimaAtividade.current || agora - ultimaAtividade.current >= 300_000) {
+      if (
+        agora < ultimaAtividade.current ||
+        agora - ultimaAtividade.current >= PRAZO_DE_INATIVIDADE_MS
+      ) {
         const perdeu = edicao.current();
         const incerta = trocaIncerta.current;
         const trocando = passoAtual.current === "trocar";
@@ -769,6 +780,8 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
               aberto={aberto}
               edicao={edicao}
               aoAvisarCopia={setAviso}
+              minutosParaBloquear={PRAZO_DE_INATIVIDADE_MS / 60_000}
+              aoAbrirProtecao={abrirProtecao}
               reautenticar={reautenticar}
               aoRecusarPasse={() => {
                 void situacao.revalidar();

@@ -7,7 +7,16 @@ import {
   useRevalidar,
 } from "@app/cliente/interface";
 import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
-import { avisoSemServico, Bloco, Botao, Esqueleto, Icone, Selecao, TelaEstado } from "@app/ui";
+import {
+  AcaoDoCabecalho,
+  avisoSemServico,
+  Bloco,
+  Botao,
+  Esqueleto,
+  Icone,
+  Selecao,
+  TelaEstado,
+} from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
 import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
@@ -174,6 +183,7 @@ function Todos({
           <h1 tabIndex={-1}>Projetos</h1>
           <p>Trabalho e estudos</p>
         </div>
+        <AcaoDoCabecalho />
         <Botao
           data-comando="projetos.novo"
           onClick={(evento) => janelaDoNovo.abrir(evento.currentTarget)}

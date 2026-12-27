@@ -735,3 +735,18 @@ button.agenda-evento {
   padding: 0;
   list-style: none;
 }
+
+.agenda-opcoes:not([hidden]) {
+  display: grid;
+  gap: var(--mc-space-12);
+  min-inline-size: 0;
+}
+.agenda-mais-opcoes {
+  justify-self: start;
+}
+
+.agenda-detalhe-externo .agenda-horario-externo {
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}

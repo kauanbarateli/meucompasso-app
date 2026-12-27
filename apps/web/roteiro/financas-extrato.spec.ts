@@ -7,6 +7,7 @@ test.skip(({ casca }) => casca !== "next", "A conferência precisa do serviço a
 test("CSV com erro: confirma, reconhece repetição e desfaz", async ({ page, app }) => {
   await app.abrir();
   await page.locator('nav a[href="/financas"]').first().click();
+  const mesDoResumo = await page.locator(".financas-cabecalho p").textContent();
   await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
   const banco = page.getByRole("dialog", { name: "Adicionar conta bancária" });
   await banco.getByLabel("Nome da conta bancária").fill("Banco sintético");
@@ -32,6 +33,9 @@ test("CSV com erro: confirma, reconhece repetição e desfaz", async ({ page, ap
     [1440, 768, 320],
   );
   await janela.getByRole("button", { name: "Ver prévia" }).click();
+  await expect(
+    janela.getByText(`${mesDoResumo} · OFX ou CSV · CSV`, { exact: true }),
+  ).toBeVisible();
   await expect(janela.getByText("Compra sintética")).toBeVisible();
   await expect(janela.getByText(/linha 3/i)).toBeVisible();
   await expect(janela.getByRole("button", { name: "Confirmar importação" })).toBeEnabled();

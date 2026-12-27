@@ -656,3 +656,35 @@ it("revogar a fonte durante a resposta sem registros descarta a proposta", async
   expect(await propostasDe(p)).toEqual([]);
   expect(await usosDe(p)).toHaveLength(1);
 });
+
+it("uma resposta sem resultados continua disponível ao repetir o mesmo pedido", async () => {
+  const p = await ambiente.pessoa();
+  const app = montar(() => ({ texto: "Nada encontrado.", referencias: [], contagem: null }));
+  await app.autorizar(p, NOTAS);
+  await criarNota(p, "Tipografia", "Uma família só.");
+  const id = ambiente.novoId();
+  const primeira = await app.perguntar(p, "Qual tipografia escolheu?", id);
+  const [antes] = await app.conversas(p);
+  const repetida = await app.perguntar(p, "Qual tipografia escolheu?", id);
+  const [depois] = await app.conversas(p);
+  expect(primeira.situacao).toBe("sem_resultado");
+  expect(repetida.situacao).toBe("respondida");
+  expect(antes?.resposta?.texto).toBe("Não encontrei resultados nas fontes consultadas.");
+  expect(depois?.resposta).toEqual(antes?.resposta);
+  expect(app.chamadas).toHaveLength(1);
+});
+
+it("uma busca vazia também guarda a resposta para o mesmo pedido", async () => {
+  const p = await ambiente.pessoa();
+  const app = montar(() => ({ texto: "Nada encontrado.", referencias: [], contagem: null }));
+  await app.autorizar(p, NOTAS);
+  const id = ambiente.novoId();
+  const primeira = await app.perguntar(p, "Qual tipografia escolheu?", id);
+  const [antes] = await app.conversas(p);
+  const repetida = await app.perguntar(p, "Qual tipografia escolheu?", id);
+  const [depois] = await app.conversas(p);
+  expect(primeira.situacao).toBe("sem_resultado");
+  expect(repetida.situacao).toBe("respondida");
+  expect(antes?.resposta?.texto).toBe("Não encontrei resultados nas fontes consultadas.");
+  expect(depois?.resposta).toEqual(antes?.resposta);
+});

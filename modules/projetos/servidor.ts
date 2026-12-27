@@ -80,7 +80,7 @@ export async function projetoRecebeCurso(
 /** Reservado ao aplicativo: a leitura traz títulos de tarefas junto. */
 const RESERVADO = { soNoAplicativo: true } as const;
 // O nome não vai para recibo, diário nem diagnóstico.
-const noProjeto = { ...RESERVADO, entidade: projeto, sigilosos: ["name"] };
+const noProjeto = { ...RESERVADO, entidade: projeto, sigilosos: ["name", "description"] };
 
 const editar = (campos: NonNullable<Comando["campos"]>): Comando => ({
   ...noProjeto,
@@ -343,6 +343,7 @@ export function criarProjetosNoServidor({
           omitir: ["pending_cover_id"],
           campos: {
             name: { rotulo: "Nome" },
+            description: { rotulo: "Descrição" },
             archived: { rotulo: "Arquivado" },
             cover_id: { rotulo: "Capa", formato: "arquivo-da-copia" },
             created_at: { rotulo: "Criado em", formato: "instante" },
@@ -390,7 +391,16 @@ export function criarProjetosNoServidor({
         return {
           projetos: await banco
             .selectFrom("projects")
-            .select(["id", "version", "name", "archived", "cover_id", "created_at", "deleted_at"])
+            .select([
+              "id",
+              "version",
+              "name",
+              "description",
+              "archived",
+              "cover_id",
+              "created_at",
+              "deleted_at",
+            ])
             .where("owner_id", "=", titular)
             .orderBy("id")
             .execute(),

@@ -694,6 +694,8 @@ jobs:
                 if (teste.status === "unexpected") caiu(`[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`, `linha ${(teste.results?.at(-1)?.errors ?? []).find((um) => um.location)?.location.line ?? "?"}: ${(teste.results?.at(-1)?.errors ?? []).map((um) => um.message ?? "").join(" · ")}`);
                 // Medidas que o roteiro imprime em JSON, juntas quando iguais e separadas por desfecho.
                 for (const resultado of teste.results ?? []) for (const { text = "" } of resultado.stdout ?? []) for (const linha of text.split("\n")) {
+                  // Fases que o próprio caso escreve, com o tempo: "[clickup] 12.3 s: tarefa aberta".
+                  if (/^\[[a-z-]{2,20}\] \d+\.\d s: /.test(linha)) percurso.push(`fase: ${umaLinha(linha)}`);
                   if (!/^\{.*\}$|^\[diagnóstico /.test(linha.trim())) continue;
                   const chave = `${resultado.status === "passed" ? "passou" : "caiu"} ${linha.trim().slice(0, 1200)}`;
                   impressas.set(chave, (impressas.get(chave) ?? 0) + 1);
@@ -856,6 +858,8 @@ jobs:
             for (const grupo of suites) andar(grupo, []);
             for (const erro of errors) caiu("(erro fora de qualquer teste)", erro.message ?? "");
           }
+          const fora = join(RUNNER_TEMP, "tempo-fora.txt");
+          if (existsSync(fora)) parte.nomes.push(`medida fora do ar: ${umaLinha(readFileSync(fora, "utf8"))}`);
           const testes = join(RUNNER_TEMP, "vitest.json");
           if (existsSync(testes)) {
             const { numPassedTests, numFailedTests, numPendingTests, testResults } = JSON.parse(readFileSync(testes, "utf8"));

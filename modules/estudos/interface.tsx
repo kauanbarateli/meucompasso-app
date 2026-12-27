@@ -14,7 +14,17 @@ import {
   useJanelaAberta,
   useProtegerRascunho,
 } from "@app/cliente/interface";
-import { avisoSemServico, Botao, Campo, CampoEscolha, Dialogo, Icone, Selecao } from "@app/ui";
+import {
+  AcaoDoCabecalho,
+  avisoSemServico,
+  BarraDeProgresso,
+  Botao,
+  Campo,
+  CampoEscolha,
+  Dialogo,
+  Icone,
+  Selecao,
+} from "@app/ui";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
 import { estadoDoCurso } from "./contrato.ts";
@@ -636,6 +646,7 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
           <h1>Estudos</h1>
           <p>{curso?.name ?? "Cursos e matérias"}</p>
         </div>
+        <AcaoDoCabecalho />
         <Botao data-comando="estudos.novo" onClick={() => janela.abrir("curso")}>
           <Icone nome="mais" /> Novo curso
         </Botao>
@@ -680,10 +691,10 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
               <header className="bloco-cabecalho">
                 <h2>Matérias</h2>
                 {progresso && progresso.contam > 0 && (
-                  <progress
+                  <BarraDeProgresso
                     aria-label="Progresso do curso"
-                    value={progresso.concluidas}
-                    max={progresso.contam}
+                    valor={progresso.concluidas}
+                    total={progresso.contam}
                   />
                 )}
                 {progresso && (
@@ -734,10 +745,10 @@ export function TelaEstudos({ fuso }: { fuso: Fuso | null }) {
                     )}
                     {p.contam > 0 && (
                       <div className="bloco-cabecalho">
-                        <progress
+                        <BarraDeProgresso
                           aria-label={`Progresso de ${materia.name}`}
-                          value={p.concluidas}
-                          max={p.contam}
+                          valor={p.concluidas}
+                          total={p.contam}
                         />
                       </div>
                     )}

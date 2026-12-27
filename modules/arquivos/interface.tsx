@@ -8,6 +8,7 @@ import {
   useProtegerRascunho,
 } from "@app/cliente/interface";
 import {
+  AcaoDoCabecalho,
   avisoSemServico,
   BarraDeProgresso,
   Bloco,
@@ -722,6 +723,7 @@ function DriveOnline({
             </LinkDoDrive>
           </p>
         </div>
+        <AcaoDoCabecalho />
         {!lixeira && !pastaIndisponivel && (
           <div className="drive-botoes">
             <Botao

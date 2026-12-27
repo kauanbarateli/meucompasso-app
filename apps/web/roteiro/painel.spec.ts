@@ -61,7 +61,7 @@ test("uma tarefa para hoje aparece depois de salvar e depois de recarregar", asy
     await expect(linhas(page)).toHaveCount(1);
     await expect(linhas(page)).toContainText(TITULO);
     await expect(linhas(page)).toContainText("Hoje");
-    await expect(bloco(page)).toContainText("1 tarefa em aberto");
+    await expect(bloco(page)).toContainText("0 de 1 concluídas");
     await page.reload();
   }
 });
@@ -98,7 +98,7 @@ test("a de ontem em aberto vem antes, com a palavra Atrasada", async ({ page, ap
   await expect(linhas(page).first()).toContainText("Pagar o condomínio");
   await expect(linhas(page).first()).toContainText("Atrasada");
   await expect(linhas(page).last()).toContainText("Hoje");
-  await expect(bloco(page)).toContainText("2 tarefas em aberto");
+  await expect(bloco(page)).toContainText("0 de 2 concluídas");
 });
 
 test("concluir e reabrir mudam a situação e continuam certos ao recarregar", async ({
@@ -114,7 +114,7 @@ test("concluir e reabrir mudam a situação e continuam certos ao recarregar", a
     // Quadro 3-261: a concluída troca o prazo por "Feita".
     await expect(linhas(page)).toContainText("Feita");
     await expect(linhas(page)).not.toContainText("Hoje");
-    await expect(bloco(page)).toContainText("Nenhuma tarefa em aberto");
+    await expect(bloco(page)).toContainText("1 de 1 concluídas");
     await expect(page.getByRole("progressbar", { name: "1 de 1 concluídas" })).toBeVisible();
     await page.reload();
   }
@@ -123,7 +123,7 @@ test("concluir e reabrir mudam a situação e continuam certos ao recarregar", a
   for (const _vez of ["na tela", "recarregada"]) {
     await expect(caixa(page)).not.toBeChecked();
     await expect(linhas(page)).toContainText("Hoje");
-    await expect(bloco(page)).toContainText("1 tarefa em aberto");
+    await expect(bloco(page)).toContainText("0 de 1 concluídas");
     await page.reload();
   }
 });
@@ -144,7 +144,7 @@ test("a atrasada concluída hoje fica no lugar, e reabrir a devolve como Atrasad
     await expect(linhas(page).first()).toContainText("Pagar o condomínio");
     await expect(linhas(page).first()).toContainText("Feita");
     await expect(marcada).toBeChecked();
-    await expect(bloco(page)).toContainText("1 tarefa em aberto");
+    await expect(bloco(page)).toContainText("1 de 2 concluídas");
     await expect(page.getByRole("progressbar", { name: "1 de 2 concluídas" })).toBeVisible();
     await page.reload();
   }
@@ -153,7 +153,7 @@ test("a atrasada concluída hoje fica no lugar, e reabrir a devolve como Atrasad
   await page.reload();
   await expect(linhas(page).first()).toContainText("Atrasada");
   await expect(marcada).not.toBeChecked();
-  await expect(bloco(page)).toContainText("2 tarefas em aberto");
+  await expect(bloco(page)).toContainText("0 de 2 concluídas");
 });
 
 test("título vazio ou longo é recusado no campo, sem perder o que foi escrito", async ({
@@ -353,7 +353,7 @@ test.describe("cliques enquanto a resposta não chega", () => {
     await expect(caixa(page)).toBeChecked();
     await caixa(page).click();
     await expect(caixa(page), "no segundo clique").not.toBeChecked();
-    await expect(bloco(page)).toContainText("1 tarefa em aberto");
+    await expect(bloco(page)).toContainText("0 de 1 concluídas");
     if (casca === "next") expect(enviados).toHaveLength(1);
     const reaberta =
       casca === "next"
@@ -923,7 +923,7 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     // Cada bloco lê uma vez, ao abrir e na virada.
     await expect(page.getByText("Nenhum hábito ainda.")).toBeVisible();
     await expect(page.getByRole("list", { name: "Dias da semana" })).toBeVisible();
-    await expect(page.getByText("Nenhuma conta a pagar.")).toBeVisible();
+    await expect(page.getByText("Qual é a próxima conta?")).toBeVisible();
     await expect(page.getByText("Carregando o orçamento…")).toHaveCount(0);
     const antes = await consultas(page);
     expect(antes.orcamentoDoMes).toBe(1);

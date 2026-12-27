@@ -93,3 +93,51 @@ test("falha no envio conserva a pergunta", async ({ app, casca, page }) => {
   await janela.getByRole("button", { name: "Fechar" }).click();
   await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
 });
+
+test("resultado vazio gravado aparece ao receber o pedido", async ({ app, casca, page }) => {
+  test.skip(casca !== "next", "O serviço sintético é simulado na casca web.");
+  await page.route("**/api/v1/consultas/ajustesDeIa", (rota) =>
+    rota.fulfill({ json: { data: ajustesDeIaDeProva(true) } }),
+  );
+  let id = "";
+  let envios = 0;
+  await page.route("**/api/v1/consultas/perguntaLivre", (rota) => {
+    const pedido = rota.request().postDataJSON() as { id: string };
+    id = pedido.id;
+    envios++;
+    return rota.fulfill({
+      json: { data: { situacao: envios === 1 ? "sem_resultado" : "respondida" } },
+    });
+  });
+  await page.route("**/api/v1/consultas/conversasDoAssistente", (rota) =>
+    rota.fulfill({
+      json: {
+        data: {
+          conversas: [
+            {
+              id,
+              pergunta: "Pergunta sintética",
+              estado: "respondida",
+              version: 2,
+              criadaEm: "2026-03-18T15:00:00.000Z",
+              resposta: {
+                texto: "Não encontrei resultados nas fontes consultadas.",
+                referencias: [],
+                contagem: null,
+              },
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await app.abrir();
+  await page.getByRole("button", { name: "Perguntar ao Timbro" }).click();
+  const janela = page.getByRole("dialog", { name: "Timbro" });
+  await janela.getByLabel("Sua pergunta").fill("Pergunta sintética");
+  await janela.getByRole("button", { name: "Perguntar", exact: true }).click();
+  await expect(janela.locator(".assistente-resposta")).toHaveText(
+    "Não encontrei resultados nas fontes consultadas.",
+  );
+  expect(envios).toBe(1);
+});

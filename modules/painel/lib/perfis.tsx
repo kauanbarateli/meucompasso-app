@@ -32,7 +32,16 @@ import "./perfis.css";
 
 type Dados = { version: number; state: string | null; conflito?: { outro: string | null } };
 type Estado = { selecionado: string; perfis: PerfilDoPainel[] };
-type Contexto = { blocos: BlocoNoPerfil[]; controles: ReactNode };
+type Contexto = {
+  blocos: BlocoNoPerfil[];
+  controles: ReactNode;
+  /** Para quem abre as janelas de fora dos controles, como a tela de Ajustes. */
+  perfil: {
+    nome: string;
+    disponivel: boolean;
+    abrir: (janela: "escolher" | "editar", alvo: HTMLElement) => void;
+  };
+};
 const contexto = createContext<Contexto | null>(null);
 export const usePerfisDoPainel = () => useContext(contexto);
 
@@ -75,11 +84,48 @@ function ler(texto: string): Estado {
   };
 }
 
+/** "Personalizar", no cabeçalho de Ajustes (20-854). */
+function BotaoPersonalizar() {
+  const perfis = usePerfisDoPainel();
+  return (
+    <Botao
+      className="perfis-personalizar"
+      disabled={!perfis?.perfil.disponivel}
+      onClick={(e) => perfis?.perfil.abrir("editar", e.currentTarget)}
+    >
+      <Icone nome="ajustes" tamanho={16} /> Personalizar
+    </Botao>
+  );
+}
+
+/** A primeira linha de Aparência em Ajustes (20-1176). */
+export function LinhaDoPerfilDoPainel() {
+  const perfis = usePerfisDoPainel();
+  if (!perfis) return null;
+  return (
+    <button
+      type="button"
+      className="perfis-linha"
+      aria-haspopup="dialog"
+      disabled={!perfis.perfil.disponivel}
+      onClick={(e) => perfis.perfil.abrir("escolher", e.currentTarget)}
+    >
+      <span>Perfil do painel</span>
+      <span className="perfis-linha-valor">
+        {perfis.perfil.nome} <Icone nome="avancar" tamanho={17} />
+      </span>
+    </button>
+  );
+}
+
 export function ProvedorDePerfis({
   registros,
+  emAjustes = false,
   children,
 }: {
   registros: readonly RegistroDeBloco[];
+  /** Em Ajustes o cabeçalho leva só "Personalizar"; a escolha do perfil fica em Aparência. */
+  emAjustes?: boolean;
   children?: ReactNode;
 }) {
   const cliente = useCliente();
@@ -261,25 +307,29 @@ export function ProvedorDePerfis({
   const controles = (
     <>
       {!janela && avisoDeConflito}
-      <div className="perfis-controles">
-        <Botao
-          variante="suave"
-          disabled={!consulta.dados || !dadosValidos || ocupado}
-          onClick={(e) => abrir("escolher", e.currentTarget)}
-          aria-label={`Escolher perfil: ${atual.nome}`}
-        >
-          <Icone nome="perfis" tamanho={16} /> <span>{atual.nome}</span>{" "}
-          <Icone nome="detalhe" tamanho={14} />
-        </Botao>
-        <Botao
-          variante="suave"
-          disabled={!consulta.dados || !dadosValidos || ocupado}
-          onClick={(e) => abrir("editar", e.currentTarget)}
-          aria-label="Personalizar painel"
-        >
-          <Icone nome="aparencia" tamanho={16} />
-        </Botao>
-      </div>
+      {emAjustes ? (
+        <BotaoPersonalizar />
+      ) : (
+        <div className="perfis-controles">
+          <Botao
+            variante="suave"
+            disabled={!consulta.dados || !dadosValidos || ocupado}
+            onClick={(e) => abrir("escolher", e.currentTarget)}
+            aria-label={`Escolher perfil: ${atual.nome}`}
+          >
+            <Icone nome="perfis" tamanho={16} /> <span>{atual.nome}</span>{" "}
+            <Icone nome="detalhe" tamanho={14} />
+          </Botao>
+          <Botao
+            variante="suave"
+            disabled={!consulta.dados || !dadosValidos || ocupado}
+            onClick={(e) => abrir("editar", e.currentTarget)}
+            aria-label="Personalizar painel"
+          >
+            <Icone nome="aparencia" tamanho={16} />
+          </Botao>
+        </div>
+      )}
       {erro && !janela && !conflito && !consulta.dados?.conflito && (
         <p role="alert" className="perfis-situacao">
           {erro}
@@ -534,7 +584,17 @@ export function ProvedorDePerfis({
     </>
   );
   return (
-    <contexto.Provider value={{ blocos: blocosVisiveis(atual, registros), controles }}>
+    <contexto.Provider
+      value={{
+        blocos: blocosVisiveis(atual, registros),
+        controles,
+        perfil: {
+          nome: atual.nome,
+          disponivel: !!consulta.dados && dadosValidos && !ocupado,
+          abrir,
+        },
+      }}
+    >
       {children}
     </contexto.Provider>
   );

@@ -53,8 +53,10 @@ test("encerra uma conexão de transcrição e informa que os documentos permanec
   else await page.getByRole("link", { name: /minha conta/i }).click();
   const secao = page
     .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Dispositivos", exact: true }) })
-    .last();
+    .filter({ has: page.getByRole("heading", { name: "Dispositivos", exact: true }) });
+  // Uma lista só em Ajustes: o mesmo aparelho não aparece duas vezes (20-854).
+  await expect(page.getByRole("heading", { name: "Dispositivos", exact: true })).toHaveCount(1);
+  await expect(page.getByText("Aparelho sintético")).toHaveCount(1);
   await expect(secao.getByText("Aparelho sintético")).toBeVisible();
   await secao.getByRole("button", { name: "Encerrar conexão" }).focus();
   await page.keyboard.press("Enter");

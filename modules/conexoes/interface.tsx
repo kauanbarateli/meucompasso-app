@@ -682,6 +682,23 @@ function JanelaDeConexao({
   );
 }
 
+/** O convite não expõe dados de conexões e desaparece quando há uma conta conectada. */
+export function ConviteDeConexoes() {
+  const { navegacao } = useCliente();
+  const { dados, erro } = useConsulta("contasConectadas", {
+    validar: respostaContas.parse,
+    mudaComDia: false,
+  });
+  if (!dados || erro || dados.conexoes.length > 0) return null;
+  return (
+    <div className="conexoes-convite-painel">
+      <Botao variante="texto" onClick={() => navegacao.irPara("/ajustes/conexoes")}>
+        Configurar conexões quando quiser
+      </Botao>
+    </div>
+  );
+}
+
 export function ContasEConexoes(props: Propriedades) {
   const { autorizar, voltar, fuso, conteudoDoServico, aviso } = props;
   const consulta = useConsulta("contasConectadas", {

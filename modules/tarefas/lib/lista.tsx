@@ -9,6 +9,7 @@ import {
 import { useCliente, useJanelaAberta, useProtegerRascunho } from "@app/cliente/interface";
 import { executarLote, type TrabalhoDeLote } from "@app/cliente/lote";
 import {
+  AcaoDoCabecalho,
   avisoSemServico,
   Botao,
   CampoEscolha,
@@ -994,9 +995,15 @@ export function ListaDeTarefas({
   return (
     <section className="tarefas-lista" data-visao={visao} ref={lista}>
       <div className="tarefas-topo">
-        <h1 ref={cabecalho} tabIndex={-1}>
-          Tarefas
-        </h1>
+        <div>
+          <h1 ref={cabecalho} tabIndex={-1}>
+            Tarefas
+          </h1>
+          {origens.some((origem) => origem.id === "clickup") && (
+            <p className="tarefas-subtitulo">Pessoais e do ClickUp</p>
+          )}
+        </div>
+        <AcaoDoCabecalho />
         <Botao
           variante="principal"
           data-comando="tarefas.nova"
@@ -1236,6 +1243,7 @@ export function ListaDeTarefas({
         <Quadro
           tarefas={filtro === "deleted" || filtro === "cancelled" ? [] : (filtradas ?? [])}
           filtro={filtro}
+          projeto={(tarefa) => valorDaColuna(tarefa.id)}
           selecao={selecao}
           motivoDeBloqueio={(tarefa) =>
             somenteLeitura && (bloqueada || Boolean(tarefa.source))
@@ -1328,6 +1336,11 @@ export function ListaDeTarefas({
                               id: "abrir",
                               texto: "Abrir",
                               executar: () => selecao.elementos.current.get(tarefa.id)?.click(),
+                            },
+                            {
+                              id: "selecionar",
+                              texto: "Selecionar",
+                              executar: () => selecao.escolher(tarefa.id, { adicionar: true }),
                             },
                             ...(!tarefa.source
                               ? acoesDisponiveis(tarefa.status).map((acao) => ({
@@ -1485,6 +1498,7 @@ export function ListaDeTarefas({
         <Detalhe
           key={`${id}:${vez}`}
           id={id}
+          projeto={valorDaColuna(id)}
           indisponivel={bloqueada}
           salvarLocal={
             usarFila(id) && escritaLocal?.alterarLocal

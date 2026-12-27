@@ -1,7 +1,7 @@
 /** A tela Finanças: o resumo, as contas a pagar do mês e os lançamentos. */
 import type { Fuso } from "@app/base/tempo";
 import { useCliente, useDiaDeHoje, useEsquecer, useJanelaAberta } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import { AcaoDoCabecalho, Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type ExtratoLido,
@@ -24,8 +24,9 @@ import { JanelaDeLancamento } from "./janela-de-lancamento.tsx";
 import { JanelaDaMeta, JanelaDoAporte } from "./janela-de-meta.tsx";
 import { JanelaDeLimites } from "./janela-de-orcamento.tsx";
 import { JanelaDaCompra, JanelaDoCartao } from "./janelas-do-cartao.tsx";
-import { Lancamentos, Resumo } from "./lancamentos.tsx";
+import { ContasBancarias, Lancamentos, Resumo } from "./lancamentos.tsx";
 import { motivoDaFalha, semInternet } from "./leitura-da-tela.ts";
+import { useCartoes } from "./leitura-de-cartao.ts";
 import { Linhas } from "./linha.tsx";
 import { type AbertaDaMeta, Metas } from "./metas.tsx";
 import { type AbertaDoOrcamento, Orcamento } from "./orcamento.tsx";
@@ -139,9 +140,12 @@ function Criar({ escolher }: { escolher: (janela: Janela) => void }) {
         acionador.current?.focus();
       }}
     >
-      <summary ref={acionador} className="botao botao--principal">
-        <Icone nome="mais" tamanho={16} />
-        Criar
+      <summary
+        ref={acionador}
+        className="botao botao--principal botao-icone"
+        aria-label="Outras opções de criação"
+      >
+        <Icone nome="detalhe" tamanho={16} />
       </summary>
       <div className="financas-criar-opcoes">
         {OPCOES.map(([rotulo, janela]) => (
@@ -165,6 +169,7 @@ function Criar({ escolher }: { escolher: (janela: Janela) => void }) {
 export function TelaFinancas() {
   const [mes, setMes] = useState<string | null>(null);
   const { dados, erro, hoje, recarregar, cobrir } = useMes(mes);
+  const cartoes = useCartoes(dados?.extrato);
   const janela = useJanelaAberta<Janela>();
   const janelaDoOrcamento = useJanelaAberta<AbertaDoOrcamento>();
   const janelaDaMeta = useJanelaAberta<AbertaDaMeta>();
@@ -250,7 +255,13 @@ export function TelaFinancas() {
           </h1>
           {mostrar && <p>{mesComAno(mostrar.mes.mes)}</p>}
         </div>
-        <Criar escolher={abrirJanela} />
+        <div className="financas-cabecalho-acoes">
+          <AcaoDoCabecalho />
+          <Botao variante="principal" onClick={(e) => abrirConta(null, e.currentTarget)}>
+            <Icone nome="mais" tamanho={16} /> Nova conta
+          </Botao>
+          <Criar escolher={abrirJanela} />
+        </div>
       </header>
       {aviso}
       {mostrar ? (
@@ -261,16 +272,10 @@ export function TelaFinancas() {
           <Resumo
             extrato={mostrar.extrato}
             aPagar={mostrar.mes.aPagar}
+            cartoes={cartoes.lido}
+            cartoesFalharam={cartoes.falhou}
             aoMudar={mudouOculto}
-            adicionarBanco={(acionador) => abrirJanela({ de: "banco", id: null, acionador })}
-            editarBanco={(id, acionador) => abrirJanela({ de: "banco", id, acionador })}
           />
-          <Cartoes
-            extrato={mostrar.extrato}
-            abrir={(aberta, acionador) => abrirJanela({ ...aberta, acionador })}
-          />
-          <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
-          <Previsao dados={mostrar.previsao} abrir={abrirConta} />
           <div className="financas-acompanhamento">
             <Gastos extrato={mostrar.extrato} />
             <div className="financas-planos">
@@ -287,20 +292,33 @@ export function TelaFinancas() {
               />
             </div>
           </div>
-          <Lancamentos
+          <div className="financas-acompanhamento">
+            <Lancamentos
+              extrato={mostrar.extrato}
+              importar={(acionador) => abrirJanela({ de: "extrato", acionador })}
+              novo={(acionador) =>
+                abrirJanela({ de: "lancamento", id: null, transferencia: false, acionador })
+              }
+              abrir={(lancamento, acionador) =>
+                abrirJanela({
+                  de: "lancamento",
+                  id: lancamento.id,
+                  transferencia: lancamento.tipo === "transferencia",
+                  acionador,
+                })
+              }
+            />
+            <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
+          </div>
+          <Previsao dados={mostrar.previsao} abrir={abrirConta} />
+          <Cartoes
+            {...cartoes}
+            abrir={(aberta, acionador) => abrirJanela({ ...aberta, acionador })}
+          />
+          <ContasBancarias
             extrato={mostrar.extrato}
-            importar={(acionador) => abrirJanela({ de: "extrato", acionador })}
-            novo={(acionador) =>
-              abrirJanela({ de: "lancamento", id: null, transferencia: false, acionador })
-            }
-            abrir={(lancamento, acionador) =>
-              abrirJanela({
-                de: "lancamento",
-                id: lancamento.id,
-                transferencia: lancamento.tipo === "transferencia",
-                acionador,
-              })
-            }
+            adicionarBanco={(acionador) => abrirJanela({ de: "banco", id: null, acionador })}
+            editarBanco={(id, acionador) => abrirJanela({ de: "banco", id, acionador })}
           />
         </>
       ) : erro ? (
@@ -348,6 +366,7 @@ export function TelaFinancas() {
           {aberta.de === "conta" && (
             <JanelaDaConta
               id={aberta.id}
+              mesDeReferencia={dados?.mes.mes}
               {...(aberta.sentido && { sentido: aberta.sentido })}
               acionador={aberta.acionador}
               aoFechar={fechar}
@@ -374,6 +393,7 @@ export function TelaFinancas() {
           )}
           {aberta.de === "extrato" && dados && (
             <JanelaDeExtrato
+              mes={dados.mes.mes}
               contas={contas}
               oculto={dados.extrato.oculto}
               aoMudar={recarregar}
@@ -436,6 +456,14 @@ function ContasDoMes({
       className="financas-do-mes"
       acao={
         <>
+          <Botao
+            variante="suave"
+            className="botao-icone"
+            aria-label="Adicionar conta a pagar"
+            onClick={(e) => abrir(null, e.currentTarget)}
+          >
+            <Icone nome="mais" tamanho={18} />
+          </Botao>
           <Botao variante="suave" onClick={() => irPara(somarMeses(dados.mes, -1))}>
             Mês anterior
           </Botao>

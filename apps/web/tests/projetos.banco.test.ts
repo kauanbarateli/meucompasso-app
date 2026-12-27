@@ -303,3 +303,34 @@ it("ao apagar projeto elimina histórico e preserva proposta externa ainda pende
   ]);
   expect(linhas).toEqual([{ id: pendente, project_id: null, recipients: [] }]);
 });
+
+it("guarda a descrição só na conta dona, com limite e padrão compatíveis", async () => {
+  const b = await ambiente.pessoa();
+  const id = await criar("criarProjeto", {
+    name: "Projeto sintético",
+    description: "Texto sintético",
+  });
+  expect((await pagina(id))?.projeto.descricao).toBe("Texto sintético");
+  expect((await lista(b)).projetos.some((item) => item.id === id)).toBe(false);
+  expect(
+    respostaDoProjeto.parse((await b.consulta("detalheDoProjeto", { id })).corpo.data),
+  ).toBeNull();
+  await aplicar("editarProjeto", {
+    entity_id: id,
+    observed_version: 1,
+    changes: { description: { seen: "Texto sintético", next: "Outro texto" } },
+  });
+  expect((await pagina(id))?.projeto.descricao).toBe("Outro texto");
+  const copia = await ambiente.comoAdmin<{ fields: { description: string } }>(
+    "SELECT fields FROM sync_project_records WHERE owner_id = $1 AND id = $2",
+    [a.titular, id],
+  );
+  expect(copia[0]?.fields.description).toBe("Outro texto");
+  const antigo = await projeto("Sem descrição");
+  expect((await pagina(antigo))?.projeto.descricao).toBe("");
+  const recusado = await recibo("criarProjeto", {
+    entity_id: ambiente.novoId(),
+    changes: novos({ name: "Projeto", description: "x".repeat(281) }),
+  });
+  expect(recusado.result).not.toBe("applied");
+});

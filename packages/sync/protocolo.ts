@@ -177,7 +177,7 @@ export type Acao = "criar" | "editar" | "excluir";
  * isso, a edição seguinte diria ter visto vazio onde o serviço gravou o padrão.
  */
 export type EntradaDoCatalogo = { type: string } & (
-  | { acao: "criar"; campos: readonly string[] }
+  | { acao: "criar"; campos: readonly string[]; camposOpcionais?: readonly string[] }
   | {
       acao: "editar" | "excluir";
       /** Campos independentes só se apoiam em mudanças do mesmo campo. */

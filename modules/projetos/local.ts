@@ -28,7 +28,12 @@ import {
  * antes de sair, desfaz-se a própria operação; depois, é o serviço que restaura.
  */
 export const catalogoLocalDeProjetos: Catalogo = {
-  criarProjeto: { type: "projeto", acao: "criar", campos: ["name"] },
+  criarProjeto: {
+    type: "projeto",
+    acao: "criar",
+    campos: ["name"],
+    camposOpcionais: ["description"],
+  },
   editarProjeto: { type: "projeto", acao: "editar" },
   arquivarProjeto: { type: "projeto", acao: "editar" },
   desarquivarProjeto: { type: "projeto", acao: "editar" },
@@ -109,6 +114,7 @@ export async function leituraDosProjetosDoMotor(visao: Visao): Promise<LeituraLo
         id,
         version: versao,
         name,
+        description: texto(fields.description) ?? "",
         archived: fields.archived === true,
         cover_id: texto(fields.cover_id),
         pending_cover_id: texto(fields.pending_cover_id),

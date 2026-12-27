@@ -9,7 +9,7 @@ test("mostra cadastro, parcelas e faturas", async ({ page, app, casca }) => {
   await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
   await app.abrir();
   await page.locator('nav a[href="/financas"]').first().click();
-  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.locator('summary[aria-label="Outras opções de criação"]').click();
   await page.getByRole("button", { name: "Cartão", exact: true }).click();
   const cartao = page.getByRole("dialog", { name: "Adicionar cartão" });
   await expect(cartao).toBeVisible();
@@ -20,6 +20,13 @@ test("mostra cadastro, parcelas e faturas", async ({ page, app, casca }) => {
   await cartao.getByRole("button", { name: "Salvar" }).click();
   await expect(cartao).toBeHidden();
   await expect(page.getByRole("region", { name: "Cartões" })).toBeVisible();
+  const resumo = page.getByRole("region", { name: "Resumo do mês" });
+  await expect(
+    resumo.getByRole("heading", { name: "Fatura do cartão" }).locator(".."),
+  ).toContainText("R$ 0,00");
+  await expect(
+    resumo.getByRole("heading", { name: "Saldo após a fatura" }).locator(".."),
+  ).toContainText("Sem saldo");
   await capturarVariantes(page, { ...dados, estado: "fatura-no-resumo" }, [1440, 768, 320]);
   await page.getByRole("button", { name: "Compra no cartão", exact: true }).click();
   const compra = page.getByRole("dialog", { name: "Compra no cartão" });
@@ -31,6 +38,9 @@ test("mostra cadastro, parcelas e faturas", async ({ page, app, casca }) => {
   await capturarVariantes(page, { ...dados, estado: "compra-e-parcelas" }, [1440, 768, 320]);
   await compra.getByRole("button", { name: "Salvar" }).click();
   await expect(compra).toBeHidden();
+  await expect(
+    resumo.getByRole("heading", { name: "Fatura do cartão" }).locator(".."),
+  ).toContainText("R$ 0,01");
   await page.getByRole("button", { name: "Ver faturas de Cartão sintético" }).click();
   await capturarVariantes(page, { ...dados, estado: "faturas" }, [1440, 768, 320]);
   const faturas = page.getByRole("dialog", { name: "Faturas de Cartão sintético" });
@@ -73,7 +83,7 @@ test("apresenta espera e falhas da leitura dos cartões", async ({ page, app, ca
     });
   });
   await page.goto("/financas");
-  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.locator('summary[aria-label="Outras opções de criação"]').click();
   await page.getByRole("button", { name: "Compra no cartão", exact: true }).click();
   const compra = page.getByRole("dialog", { name: "Compra no cartão" });
   await expect(compra.getByText("Carregando os cartões…")).toBeVisible();

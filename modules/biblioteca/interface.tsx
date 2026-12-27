@@ -3,6 +3,7 @@
 import { type Comando, FalhaDeDados, type Recibo } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import {
+  AcaoDoCabecalho,
   type Aviso,
   Bloco,
   Botao,
@@ -189,7 +190,8 @@ function LeituraAtual() {
         />
       ) : (
         <div className="biblioteca-vazio">
-          <p>Adicione um livro para acompanhar sua leitura.</p>
+          <p>Qual livro você está lendo?</p>
+          <p>Você pode registrar só o tempo.</p>
           <Botao ref={retorno} variante="suave" onClick={abrir}>
             <Icone nome="mais" tamanho={16} /> Adicionar livro
           </Botao>
@@ -572,6 +574,7 @@ export function Biblioteca({
         <h1 ref={titulo} tabIndex={-1}>
           Biblioteca
         </h1>
+        <AcaoDoCabecalho />
         {dados && (
           <Botao
             variante="suave"

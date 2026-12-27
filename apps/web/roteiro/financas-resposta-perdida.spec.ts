@@ -44,7 +44,7 @@ test("uma conta a pagar salva de novo é uma só", async ({ page, app }) => {
   await abrirFinancas(page, app);
   const { hoje } = await consultar(page, app, "contasDoMes");
   await page.goto("/");
-  await page.getByRole("button", { name: "Adicionar conta", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar conta", exact: true }).first().click();
   const janela = page.getByRole("dialog", { name: "Adicionar conta" });
   await janela.getByLabel("Nome da conta").fill("Internet");
   await janela.getByLabel("Valor em R$").fill("119,90");
@@ -92,7 +92,7 @@ test("a janela antiga não oferece desfazer um pagamento feito por outro aparelh
 }) => {
   await abrirFinancas(page, app);
   const mes = await consultar(page, app, "contasDoMes");
-  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.locator('summary[aria-label="Outras opções de criação"]').click();
   await page.getByRole("button", { name: "Conta a pagar", exact: true }).click();
   const nova = page.getByRole("dialog", { name: "Adicionar conta" });
   await nova.getByLabel("Nome da conta").fill("Conta sintética");
@@ -137,7 +137,7 @@ test("o desfazer usa a versão do recibo quando a conta mudou em outra tela", as
 }) => {
   await abrirFinancas(page, app);
   const mes = await consultar(page, app, "contasDoMes");
-  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.locator('summary[aria-label="Outras opções de criação"]').click();
   await page.getByRole("button", { name: "Conta a pagar", exact: true }).click();
   const nova = page.getByRole("dialog", { name: "Adicionar conta" });
   await nova.getByLabel("Nome da conta").fill("Conta sintética");

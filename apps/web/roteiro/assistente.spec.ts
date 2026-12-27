@@ -39,3 +39,34 @@ test("o botão não cobre a captura em telas estreitas", async ({ page, app }) =
     ).toBe(true);
   }
 });
+
+test("em 320 o campo e a ação ficam um embaixo do outro, e nada é cortado", async ({
+  page,
+  app,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await app.abrir();
+  await page.getByRole("button", { name: "Perguntar ao Timbro" }).click();
+  const janela = page.getByRole("dialog", { name: "Timbro" });
+  const limite = await janela.boundingBox();
+  if (!limite) throw new Error("Janela sem caixa.");
+  const acoes = [
+    "Revisar os custos da campanha",
+    "Ver meus próximos avisos",
+    "Registrar a leitura de hoje",
+    "O que falta fazer hoje?",
+    "Perguntar",
+  ];
+  for (const nome of acoes) {
+    const caixa = await janela.getByRole("button", { name: nome, exact: true }).boundingBox();
+    expect(caixa, nome).not.toBeNull();
+    expect((caixa?.x ?? 0) + (caixa?.width ?? 0), nome).toBeLessThanOrEqual(
+      limite.x + limite.width,
+    );
+  }
+  const campo = await janela.getByLabel("Sua pergunta").boundingBox();
+  const perguntar = await janela
+    .getByRole("button", { name: "Perguntar", exact: true })
+    .boundingBox();
+  expect(perguntar?.y ?? 0).toBeGreaterThanOrEqual((campo?.y ?? 0) + (campo?.height ?? 0));
+});

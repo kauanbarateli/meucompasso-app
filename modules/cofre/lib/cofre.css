@@ -122,7 +122,7 @@
 .cofre-protecao .dialogo-rodape {
   min-height: 0;
   justify-content: flex-end;
-  margin-top: var(--mc-space-40);
+  margin-top: calc(var(--mc-space-40) + var(--mc-space-24) + var(--mc-space-2));
   padding: 0 var(--mc-space-28) var(--mc-space-24);
   border: 0;
 }
@@ -271,7 +271,7 @@
   font: var(--mc-type-corpo);
 }
 
-.cofre-filtros {
+.cofre-lista .cofre-filtros {
   display: flex;
   min-width: 0;
   gap: var(--mc-space-4);
@@ -359,6 +359,23 @@
   gap: var(--mc-space-8);
   color: var(--mc-estado-confirmado);
   font: var(--mc-type-acao);
+}
+
+/* A orientação acompanha o detalhe também quando a coluna fica estreita. */
+.cofre-detalhe-protecao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
+.cofre-detalhe-protecao > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-12);
 }
 
 .cofre-dado {

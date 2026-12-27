@@ -89,8 +89,18 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     test.setTimeout(180_000);
     await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
     await fixarHoraDasConsultas(page.context());
-  } else test.setTimeout(120_000);
+  } else {
+    test.setTimeout(120_000);
+    // Cada ação tem prazo próprio: numa queda, o relatório traz a linha em que o caso parou.
+    page.context().setDefaultTimeout(10_000);
+    page.context().setDefaultNavigationTimeout(30_000);
+  }
+  // Os segundos de cada fase dizem se o caso parou em um passo ou só somou tempo demais.
+  const inicio = Date.now();
+  const marco = (fase: string) =>
+    console.log(`[clickup] ${((Date.now() - inicio) / 1000).toFixed(1)} s: ${fase}`);
   const tarefa = await abrirTarefaDoClickUp(page);
+  marco("tarefa trazida e aberta");
   if (process.env.CAPTURAS !== "1") {
     await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
     const alteracao = page.getByRole("dialog", { name: "Alterar no ClickUp" });
@@ -107,6 +117,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await alteracao.getByRole("button", { name: "Descartar alterações" }).click();
     await expect(alteracao).toBeHidden();
     await expect(tarefa).toBeVisible();
+    marco("alteração descartada");
     await tarefa.getByRole("button", { name: "Comentário e anotação" }).click();
     const escrita = page.getByRole("dialog", { name: "Comentário e anotação" });
     await escrita.getByLabel("Sua anotação").fill("Somente minha");
@@ -137,6 +148,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
       );
       await expect(tarefa).toBeAttached();
     }
+    marco("anotação guardada e comentário escrito");
     await escrita.getByRole("button", { name: "Revisar" }).click();
     const confirmacao = page.getByRole("dialog", { name: "Comentário no ClickUp" });
     await expect(confirmacao.getByText("Primeira linha", { exact: false })).toBeVisible();
@@ -161,6 +173,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await tarefa.getByRole("button", { name: "Comentário e anotação" }).click();
     await expect(escrita.getByLabel("Comentário", { exact: true })).toHaveValue("");
 
+    marco("comentário publicado");
     // Depois de uma falha no envio, o texto editado segue como envio novo.
     await page.route("**/api/v1/comandos", (rota) =>
       rota.request().postDataJSON()?.command === "proporComentarioClickUp"
@@ -187,6 +200,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await expect(escrita).toBeHidden();
     await expect(tarefa.getByRole("button", { name: "Comentário e anotação" })).toBeFocused();
 
+    marco("envio que falhou e cancelamento");
     // A anotação mudada em outro lugar mostra as duas versões, e nada se perde até a escolha.
     await tarefa.getByRole("button", { name: "Comentário e anotação" }).click();
     await expect(escrita.getByLabel("Sua anotação")).toHaveValue("Somente minha");
@@ -215,6 +229,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await escrita.getByRole("button", { name: "Voltar", exact: true }).click();
     await expect(escrita).toBeHidden();
 
+    marco("duas versões da anotação");
     // A leitura que falha oferece tentar de novo.
     await page.route("**/api/v1/consultas/pessoasComentarioClickUp**", (rota) =>
       rota.abort("connectionfailed"),
@@ -238,6 +253,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await expect(escrita.getByRole("button", { name: "Revisar" })).toBeDisabled();
     await expect(escrita.getByLabel("Sua anotação")).toHaveValue("Escrita nesta aba");
 
+    marco("leitura que falhou e pendência");
     // Pessoas que mudaram pedem olhar de novo antes de o botão publicar. A mudança é a única
     // parte sintética: a operação é a que o serviço guardou.
     await page.route("**/api/v1/consultas/detalheDaOperacao**", async (rota) => {
@@ -267,6 +283,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await escrita.getByRole("button", { name: "Descartar alterações" }).click();
     await expect(escrita).toBeHidden();
 
+    marco("pessoas que mudaram");
     // A escolha única aparece pelo rótulo, na janela e na confirmação.
     await tarefa.getByRole("button", { name: "Voltar", exact: true }).click();
     await page.route("**/api/v1/consultas/configuracaoCriacaoClickUp**", (rota) =>
@@ -308,6 +325,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await expect(criacao.getByText(/opcao-alta/)).toHaveCount(0);
     await criacao.getByRole("button", { name: "Cancelar", exact: true }).click();
     await expect(nova.getByLabel("Título")).toHaveValue("Tarefa sintética nova");
+    marco("criação revista, fim");
   }
   if (process.env.CAPTURAS === "1" && test.info().project.name === "claro") {
     const dados = {

@@ -80,3 +80,24 @@ test("protege alterações do perfil antes de fechar", async ({ page, app }) => 
   await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela).toHaveCount(0);
 });
+
+test("Ajustes abre os perfis por Personalizar e por Perfil do painel", async ({ page, app }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  const personalizar = page.getByRole("button", { name: "Personalizar", exact: true });
+  await personalizar.click();
+  const gestao = page.getByRole("dialog", { name: "Personalizar painel" });
+  await expect(gestao).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(gestao).toHaveCount(0);
+  await expect(personalizar).toBeFocused();
+
+  const linha = page.getByRole("button", { name: /^Perfil do painel/ });
+  await expect(linha).toContainText("Visão geral");
+  await linha.click();
+  const perfis = page.getByRole("dialog", { name: "Perfis do painel" });
+  await expect(perfis.getByRole("button", { name: /Visão geral/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(perfis).toHaveCount(0);
+  await expect(linha).toBeFocused();
+});

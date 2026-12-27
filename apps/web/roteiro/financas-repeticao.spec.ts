@@ -19,7 +19,7 @@ function mes(dia: string, adiante: number) {
   return new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(data);
 }
 async function criar(page: Page, opcao: string) {
-  await page.locator("summary", { hasText: "Criar" }).click();
+  await page.locator('summary[aria-label="Outras opções de criação"]').click();
   await page.getByRole("button", { name: opcao }).click();
 }
 

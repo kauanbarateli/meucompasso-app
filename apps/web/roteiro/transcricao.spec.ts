@@ -582,6 +582,15 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   const servico = await prepararSugestoes(page, casca);
   await abrirReuniao(page);
   await page.getByRole("button", { name: "Procurar tarefas", exact: true }).click();
+  await expect(page.getByText("Você escolhe quais tarefas entram na sua lista.")).toBeVisible();
+  await page.getByRole("button", { name: "Revisar e cadastrar" }).click();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("button", { name: "Revisar e cadastrar" })).toBeFocused();
+  await page.getByRole("button", { name: "Revisar tarefas" }).click();
+  const revisao = page.getByRole("dialog", { name: "Tarefas da reunião" });
+  await expect(revisao.getByText("Sugestões da transcrição autorizada do Timbro.")).toBeVisible();
+  await expect(revisao.getByRole("button", { name: "Cancelar" })).toBeInViewport({ ratio: 1 });
+  const cadastradas = page.getByRole("dialog", { name: "Tarefas cadastradas" });
   const primeira = page
     .locator("li.sugestao")
     .filter({ has: page.getByRole("checkbox", { name: /Enviar proposta|Proposta revisada/ }) });
@@ -590,9 +599,16 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   await primeira.getByLabel("Título", { exact: true }).fill("Proposta revisada");
   await primeira.getByLabel("Prazo", { exact: true }).fill("2099-02-10");
   await primeira.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Cadastrar selecionadas (1)" }).click();
+  await revisao.getByRole("button", { name: "Cadastrar tarefas" }).click();
   await expect(primeira).toHaveCount(0);
+  await expect(cadastradas.getByText("Proposta revisada", { exact: true })).toBeVisible();
+  await expect(
+    cadastradas.getByText("A origem da reunião fica salva em cada tarefa."),
+  ).toBeVisible();
+  await expect(cadastradas.getByRole("link", { name: "Consultar tarefas" })).toBeVisible();
+  await cadastradas.getByRole("button", { name: "Voltar à reunião" }).click();
   await expect(page.getByText("Proposta revisada", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Revisar tarefas" }).click();
   await page
     .locator("li.sugestao")
     .filter({ hasText: "Ligar depois" })
@@ -606,13 +622,15 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   await desfeita.getByRole("button", { name: "Editar" }).click();
   await desfeita.getByLabel("Título", { exact: true }).fill("Tarefa restaurada editada");
   await desfeita.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Cadastrar selecionadas (1)" }).click();
+  await revisao.getByRole("button", { name: "Cadastrar tarefas" }).click();
   await expect(desfeita).toHaveCount(0);
+  await cadastradas.getByRole("button", { name: "Voltar à reunião" }).click();
   await expect(page.getByText("Tarefa restaurada editada", { exact: true })).toBeVisible();
   await servico.falharProcura();
   await page.getByRole("button", { name: "Procurar de novo" }).click();
   await expect(page.getByText("Não foi possível procurar tarefas. Tente de novo.")).toBeVisible();
-  await expect(page.getByText("Revisar ata", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Revisar tarefas" }).click();
+  await expect(revisao.getByText("Revisar ata", { exact: true })).toBeVisible();
   const operacoes = await servico.operacoes();
   const aceite = operacoes.find((o) => o.command === "aceitarSugestao");
   expect(aceite?.changes.title?.next).toBe("Proposta revisada");
@@ -701,6 +719,7 @@ test("desfaz uma tarefa da regra e a sugestão volta à reunião", async ({ app,
   await page.getByRole("button", { name: "Desfazer", exact: true }).click();
   await expect(page.getByText("Desfeito.", { exact: true })).toBeVisible();
   await abrirReuniao(page);
+  await page.getByRole("button", { name: "Revisar tarefas" }).click();
   const item = page
     .locator("li.sugestao")
     .filter({ has: page.getByRole("checkbox", { name: "Reabrir tarefa" }) });
@@ -736,18 +755,27 @@ test("sugestão editada e selecionada volta ao retornar à reunião", async ({ a
   await prepararSugestoes(page, casca);
   await abrirReuniao(page);
   await page.getByRole("button", { name: "Procurar tarefas", exact: true }).click();
+  await page.getByRole("button", { name: "Revisar tarefas" }).click();
   const sugestao = page
     .locator("li.sugestao")
     .filter({ has: page.getByRole("checkbox", { name: /Enviar proposta|Proposta conservada/ }) });
   await sugestao.getByRole("button", { name: "Editar" }).click();
   await sugestao.getByLabel("Título", { exact: true }).fill("Proposta conservada");
   await sugestao.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Cancelar" }).click();
   await page.getByRole("link", { name: "Tarefas", exact: true }).first().click();
   await abrirReuniao(page);
+  await page.getByRole("button", { name: "Revisar tarefas" }).click();
   await expect(sugestao.getByLabel("Título", { exact: true })).toHaveValue("Proposta conservada");
   await expect(sugestao.getByRole("checkbox")).toBeChecked();
-  await page.getByRole("button", { name: "Cadastrar selecionadas (1)" }).click();
+  await page.getByRole("button", { name: "Cadastrar tarefas" }).click();
   await expect(sugestao).toHaveCount(0);
+  await page
+    .getByRole("dialog", { name: "Tarefas cadastradas" })
+    .getByRole("link", { name: "Consultar tarefas" })
+    .click();
+  await expect(page).toHaveURL(/\/tarefas$/);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
 });
 
 test("rascunho da fala resiste à virtualização na reunião longa", async ({ app, casca, page }) => {

@@ -1,6 +1,6 @@
 # Incidentes
 
-Para quem responde. O nome e o telefone de quem responde e do substituto ficam **fora do repositório**, onde os dois alcancem. **Ainda não foram definidos.** Nenhum roteiro daqui foi ensaiado: os tempos serão anotados na fase final de testes.
+Para quem responde. O nome e o telefone de quem responde e do substituto ficam **fora do repositório**, onde os dois alcancem. **Ainda não foram definidos.** Para ensaiar de novo, com os tempos: `node infra/banco/com-base.ts node infra/operacao/ensaio-de-incidentes.ts`, com o serviço compilado. O registro do último ensaio está em [provas](../provas/OP-04/ensaios.md).
 
 ## Sempre, antes de qualquer roteiro
 
@@ -114,4 +114,12 @@ Limites lidos em 27/12/2026. Confira de novo no dia: eles mudam.
 
 ## Cópia atrasada
 
-O roteiro é do OP-11 e ainda não existe.
+A cópia independente parou de acompanhar o banco. Aos 45 minutos de mudança sem cópia sai o alerta (**hoje sem destino configurado**); aos 54, com a proteção ligada, o serviço **pausa as gravações** e avisa quem usa. Ler, baixar os dados e pedir a exclusão continuam.
+
+1. Veja por que a rodada parou: o agendador, o armazenamento ou a credencial da cópia.
+2. Rode uma rodada à mão: `node infra/recuperacao/comando.ts <módulo-de-configuração>`. Saindo bem, as gravações voltam sozinhas.
+3. Só se a cópia não puder voltar logo, e sabendo que o que for gravado daí em diante pode se perder: `node infra/recuperacao/comando.ts --desativar <módulo-de-configuração>`. **É decisão do responsável pelo produto.**
+4. Voltando a cópia, publique um ponto, confira e ligue a proteção de novo: `--ativar`.
+5. Anote quanto tempo ficou sem cópia. Se houve falha do banco nesse intervalo, siga [recuperação](recuperacao.md).
+
+O agendador e o módulo de configuração de produção ainda não existem.

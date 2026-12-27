@@ -16,7 +16,7 @@ import {
   useAreas,
 } from "@app/painel/interface";
 import { ProvedorDeTarefas } from "@app/tarefas/interface";
-import { TelaEstado } from "@app/ui";
+import { ProvedorDaAcaoDoCabecalho, TelaEstado } from "@app/ui";
 import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { paginaTemNonce } from "../nonce-da-pagina.ts";
 import { ACOES_DA_AGENDA } from "./acoes-da-agenda.tsx";
@@ -27,10 +27,12 @@ import { ENDERECOS } from "./enderecos.ts";
 import {
   ACOES_DA_BARRA_DE_TAREFAS,
   ACOES_DAS_TAREFAS,
+  BLOCOS,
   CAPTURAS,
   COLUNA_DAS_TAREFAS,
   janelaDaOrigem,
   SECOES,
+  SinoDaCasca,
   TELAS,
   useComandosDaCasca,
 } from "./painel.ts";
@@ -122,16 +124,19 @@ export function EstruturaDaCasca({
   const nasCapturas = navegacao.endereco === ENDERECOS.capturas;
   const comCofre = abrirCofre ? [...telas, COFRE] : telas;
   const estrutura = (
-    <Estrutura
-      telas={nasCapturas ? [...comCofre, CAPTURAS] : comCofre}
-      primeiroAcesso={primeiroAcesso}
-      secoes={secoes}
-      Rodape={RodapeDaConta}
-      nome={produto.nome}
-      marca={<Assinatura nome={produto.nome} endereco={produto.marca.assinatura} />}
-      navegacao={navegacao}
-      busca={<Busca icones={ICONES_NA_BUSCA} comandos={comandos} />}
-    />
+    <ProvedorDaAcaoDoCabecalho acao={<SinoDaCasca />}>
+      <Estrutura
+        telas={nasCapturas ? [...comCofre, CAPTURAS] : comCofre}
+        primeiroAcesso={primeiroAcesso}
+        secoes={secoes}
+        blocosDosAjustes={BLOCOS}
+        Rodape={RodapeDaConta}
+        nome={produto.nome}
+        marca={<Assinatura nome={produto.nome} endereco={produto.marca.assinatura} />}
+        navegacao={navegacao}
+        busca={<Busca icones={ICONES_NA_BUSCA} comandos={comandos} />}
+      />
+    </ProvedorDaAcaoDoCabecalho>
   );
   return (
     <FronteiraDoProvedor reserva={estrutura}>

@@ -200,10 +200,15 @@ export function consultaDaPerguntaLivre(
       } catch {
         resultado = { codigo: "indisponivel", fontes: [] };
       }
-      if (resultado.codigo === "sem_fontes" && preparacao.consultadasEmParte.length) {
+      if (
+        resultado.codigo === "sem_fontes" &&
+        (preparacao.disponiveis.length > 0 || preparacao.consultadasEmParte.length > 0)
+      ) {
         const gravada = await naConta((contexto) =>
           concluirConversa(contexto, id, {
-            texto: "Não encontrei resultados nas fontes consultadas em parte.",
+            texto: preparacao.consultadasEmParte.length
+              ? "Não encontrei resultados nas fontes consultadas em parte."
+              : "Não encontrei resultados nas fontes consultadas.",
             referencias: [],
             contagem: null,
           }),
@@ -211,7 +216,7 @@ export function consultaDaPerguntaLivre(
         if (gravada) {
           semResultado = true;
           resultado = { codigo: "gravado", fontes: [] };
-        }
+        } else resultado = { codigo: "descartado", fontes: [] };
       }
       if (resultado.codigo !== "gravado")
         await naConta((contexto) => marcarConversaIndisponivel(contexto, id));

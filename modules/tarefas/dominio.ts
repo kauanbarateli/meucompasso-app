@@ -183,6 +183,16 @@ export function montarTarefasDeHoje({ hoje, fuso, tarefas }: LinhasDeHoje): Tare
   };
 }
 
+/** A fração do Painel conta apenas as conclusões feitas no dia da conta. */
+export function contarConcluidasHoje(dados: TarefasDeHoje): number {
+  return dados.tarefas.filter(
+    (tarefa) =>
+      tarefa.status === "done" &&
+      tarefa.completed_at !== null &&
+      diaCivilDe(tarefa.completed_at, dados.fuso) === dados.hoje,
+  ).length;
+}
+
 export const COLUNAS_DO_QUADRO = ["open", "in_progress", "done"] as const;
 export type ColunaDoQuadro = (typeof COLUNAS_DO_QUADRO)[number];
 

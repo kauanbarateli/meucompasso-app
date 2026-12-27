@@ -16,7 +16,17 @@ import {
   useHistoricoDoDialogo,
   useJanelaAberta,
 } from "@app/cliente/interface";
-import { avisoSemServico, Botao, Campo, Dialogo, Icone, Selecao } from "@app/ui";
+import {
+  avisoSemServico,
+  Botao,
+  Campo,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Icone,
+  Selecao,
+} from "@app/ui";
 import {
   type FormEvent,
   type ReactNode,
@@ -113,6 +123,10 @@ function porSemana<T extends { date: string }>(sessoes: readonly T[]) {
   return [...semanas];
 }
 
+function Cabecalho({ comRodape, children }: { comRodape: boolean; children: ReactNode }) {
+  return comRodape ? <DialogoCabecalho>{children}</DialogoCabecalho> : <header>{children}</header>;
+}
+
 function Caixa({
   titulo,
   fechar,
@@ -121,6 +135,7 @@ function Caixa({
   concluirRef,
   fecharAoConcluir,
   pedirAcaoRef,
+  comRodape = false,
   children,
 }: {
   titulo: string;
@@ -130,7 +145,9 @@ function Caixa({
   concluirRef?: { current: () => void } | undefined;
   fecharAoConcluir?: (() => void) | undefined;
   pedirAcaoRef?: { current: (acao: () => void) => void } | undefined;
-  children: ReactNode;
+  /** O conteúdo traz o corpo e o rodapé: o cabeçalho e as ações ficam parados, o corpo rola. */
+  comRodape?: boolean;
+  children: ReactNode | ((cancelar: () => void) => ReactNode);
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const descarte = useDescarteDeSessao();
@@ -178,7 +195,7 @@ function Caixa({
     <Dialogo
       ref={ref}
       aria-label={titulo}
-      className="plano-janela"
+      className={`plano-janela${comRodape ? " plano-criar" : ""}`}
       acionador={acionador}
       onClose={finalizar}
       onCancel={(evento) => {
@@ -186,7 +203,7 @@ function Caixa({
         pedirFechar();
       }}
     >
-      <header>
+      <Cabecalho comRodape={comRodape}>
         <h2>{titulo}</h2>
         <Botao
           variante="texto"
@@ -196,8 +213,10 @@ function Caixa({
         >
           <Icone nome="fechar" tamanho={18} />
         </Botao>
-      </header>
-      <div inert={descarte.perguntando}>{children}</div>
+      </Cabecalho>
+      <div className="plano-conteudo-da-janela" inert={descarte.perguntando}>
+        {typeof children === "function" ? children(pedirFechar) : children}
+      </div>
       {descarte.pergunta}
     </Dialogo>
   );
@@ -243,22 +262,37 @@ function CamposDaJanela({
   janela,
   mudar,
   materia,
+  ajustesAbertos,
+  abrirAjustes,
 }: {
   janela: Janela;
   mudar: (janela: Janela) => void;
   materia: MateriaComPlano;
+  ajustesAbertos: boolean;
+  abrirAjustes: (abertos: boolean) => void;
 }) {
   const id = useId();
   const alternar = <T,>(lista: T[], item: T) =>
     lista.includes(item) ? lista.filter((outro) => outro !== item) : [...lista, item];
   const abertas = materia.lessons.filter((aula) => !aula.completed);
+  const escolhidas = abertas.filter((aula) => !janela.tiradas.includes(aula.id)).length;
+  const resumo = [
+    janela.dias.length === DIAS.length
+      ? "Todos os dias"
+      : DIAS.filter((_, numero) => janela.dias.includes(numero)).join(", ") || "Nenhum dia",
+    `${janela.de} às ${janela.ate}`,
+    abertas.length > 0 &&
+      `${escolhidas} de ${abertas.length} ${abertas.length === 1 ? "aula" : "aulas"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <>
       <div className="campo">
         <span className="plano-rotulo">Matéria</span>
         <div className="plano-materia">{materia.name}</div>
       </div>
-      <div className="plano-faixa">
+      <div className="plano-faixa plano-prova">
         <Campo
           id={`${id}-prova`}
           rotulo="Data da prova"
@@ -278,48 +312,66 @@ function CamposDaJanela({
           onChange={(e) => mudar({ ...janela, minutos: e.currentTarget.value })}
         />
       </div>
-      <fieldset>
-        <legend>Dias da semana</legend>
-        {DIAS.map((nome, numero) => (
-          <Selecao
-            key={nome}
-            rotulo={nome}
-            checked={janela.dias.includes(numero)}
-            onChange={() => mudar({ ...janela, dias: alternar(janela.dias, numero) })}
-          />
-        ))}
-      </fieldset>
-      <div className="plano-faixa">
-        <Campo
-          id={`${id}-de`}
-          rotulo="Das"
-          type="time"
-          required
-          value={janela.de}
-          onChange={(e) => mudar({ ...janela, de: e.currentTarget.value })}
-        />
-        <Campo
-          id={`${id}-ate`}
-          rotulo="Às"
-          type="time"
-          required
-          value={janela.ate}
-          onChange={(e) => mudar({ ...janela, ate: e.currentTarget.value })}
-        />
-      </div>
-      {abertas.length > 0 && (
-        <fieldset className="plano-conteudo">
-          <legend>Aulas no plano</legend>
-          {abertas.map((aula) => (
-            <Selecao
-              key={aula.id}
-              rotulo={`${aula.name} (${aula.minutes} min)`}
-              checked={!janela.tiradas.includes(aula.id)}
-              onChange={() => mudar({ ...janela, tiradas: alternar(janela.tiradas, aula.id) })}
+      <details
+        className="plano-ajustes"
+        // Em estado, e não em referência: o redesenho do erro não pode fechar o que o erro abriu.
+        open={ajustesAbertos}
+        onToggle={(e) => abrirAjustes(e.currentTarget.open)}
+        // Campo recusado dentro de um bloco fechado não mostraria o aviso do navegador.
+        onInvalidCapture={(e) => {
+          e.currentTarget.open = true;
+        }}
+      >
+        <summary>
+          <Icone nome="detalhe" tamanho={18} />
+          <span>Ajustar dias e aulas</span>
+          <span className="plano-ajustes-resumo">{resumo}</span>
+        </summary>
+        <div className="plano-ajustes-campos">
+          <fieldset>
+            <legend>Dias da semana</legend>
+            {DIAS.map((nome, numero) => (
+              <Selecao
+                key={nome}
+                rotulo={nome}
+                checked={janela.dias.includes(numero)}
+                onChange={() => mudar({ ...janela, dias: alternar(janela.dias, numero) })}
+              />
+            ))}
+          </fieldset>
+          <div className="plano-faixa">
+            <Campo
+              id={`${id}-de`}
+              rotulo="Das"
+              type="time"
+              required
+              value={janela.de}
+              onChange={(e) => mudar({ ...janela, de: e.currentTarget.value })}
             />
-          ))}
-        </fieldset>
-      )}
+            <Campo
+              id={`${id}-ate`}
+              rotulo="Às"
+              type="time"
+              required
+              value={janela.ate}
+              onChange={(e) => mudar({ ...janela, ate: e.currentTarget.value })}
+            />
+          </div>
+          {abertas.length > 0 && (
+            <fieldset className="plano-conteudo">
+              <legend>Aulas no plano</legend>
+              {abertas.map((aula) => (
+                <Selecao
+                  key={aula.id}
+                  rotulo={`${aula.name} (${aula.minutes} min)`}
+                  checked={!janela.tiradas.includes(aula.id)}
+                  onChange={() => mudar({ ...janela, tiradas: alternar(janela.tiradas, aula.id) })}
+                />
+              ))}
+            </fieldset>
+          )}
+        </div>
+      </details>
     </>
   );
 }
@@ -438,6 +490,7 @@ export function PlanoDaMateria({
   const acionadorDaCaixa = useRef<HTMLElement | null>(null);
   const acionadorExterno = useRef<HTMLElement | null>(null);
   const botaoPrevia = useRef<HTMLButtonElement>(null);
+  const [ajustesAbertos, abrirAjustes] = useState(false);
   const botaoRemover = useRef<HTMLButtonElement>(null);
   const focoPendente = useRef<"previa" | "remover" | null>(null);
   const caixaAtual = useRef(caixa.aberta);
@@ -489,6 +542,7 @@ export function PlanoDaMateria({
   }
   function abrirJanela(replanejar: boolean) {
     fechar();
+    abrirAjustes(false);
     setReplanejando(replanejar);
     setJanela(janelaInicial(materia, replanejar ? (atual?.plano ?? null) : null));
     caixa.abrir("janela");
@@ -513,10 +567,12 @@ export function PlanoDaMateria({
       return null;
     }
     if (!usada.dias.length) {
+      abrirAjustes(true);
       setAviso("Escolha ao menos um dia da semana.");
       return null;
     }
     if (minutoDe(usada.ate) - minutoDe(usada.de) < 10) {
+      abrirAjustes(true);
       setAviso("O horário do dia precisa caber uma sessão de 10 minutos.");
       return null;
     }
@@ -695,25 +751,49 @@ export function PlanoDaMateria({
         <>
           {aberta === "janela" && (
             <Caixa
-              titulo={replanejando ? "Replanejar" : "Criar plano"}
+              titulo={replanejando ? "Replanejar" : "Criar plano de estudos"}
               acionador={acionadorDaCaixa.current}
               fechar={() => fecharSeAtual("janela")}
+              comRodape
             >
-              <form
-                onSubmit={(e: FormEvent) => {
-                  e.preventDefault();
-                  acionadorDaCaixa.current = botaoPrevia.current;
-                  void verPrevia(janela);
-                }}
-              >
-                <CamposDaJanela janela={janela} mudar={setJanela} materia={materia} />
-                {falhas}
-                <div className="plano-acoes">
-                  <Botao ref={botaoPrevia} type="submit" carregando={calculando}>
-                    Ver prévia
-                  </Botao>
-                </div>
-              </form>
+              {(cancelar) => (
+                <form
+                  onSubmit={(e: FormEvent) => {
+                    e.preventDefault();
+                    acionadorDaCaixa.current = botaoPrevia.current;
+                    void verPrevia(janela);
+                  }}
+                >
+                  <DialogoCorpo>
+                    <CamposDaJanela
+                      janela={janela}
+                      mudar={setJanela}
+                      materia={materia}
+                      ajustesAbertos={ajustesAbertos}
+                      abrirAjustes={abrirAjustes}
+                    />
+                    {falhas}
+                  </DialogoCorpo>
+                  <DialogoRodape>
+                    <Botao
+                      type="button"
+                      variante="texto"
+                      className="dialogo-cancelar"
+                      onClick={cancelar}
+                    >
+                      Cancelar
+                    </Botao>
+                    <Botao
+                      ref={botaoPrevia}
+                      type="submit"
+                      className="dialogo-salvar"
+                      carregando={calculando}
+                    >
+                      Ver prévia
+                    </Botao>
+                  </DialogoRodape>
+                </form>
+              )}
             </Caixa>
           )}
 
@@ -752,7 +832,13 @@ export function PlanoDaMateria({
                     </li>
                     <li>
                       Tirar conteúdo.{" "}
-                      <Botao variante="texto" onClick={() => voltarPara("previa")}>
+                      <Botao
+                        variante="texto"
+                        onClick={() => {
+                          abrirAjustes(true);
+                          voltarPara("previa");
+                        }}
+                      >
                         Escolher aulas
                       </Botao>
                     </li>

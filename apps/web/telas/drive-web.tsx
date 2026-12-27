@@ -268,6 +268,6 @@ export const blocoDoDrive = {
   modulo: "arquivos",
   titulo: "Drive",
   Bloco: DriveNoPainel,
-  lugar: { coluna: "estreita" as const, ordem: 1 },
+  lugar: { coluna: "estreita" as const, ordem: 4 },
   acompanhamento: { consulta: "drive", useLeitura: useAcompanhamentoDoDrive },
 };

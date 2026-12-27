@@ -22,3 +22,35 @@
   flex-wrap: wrap;
   gap: var(--mc-space-12);
 }
+.sugestoes-resumo {
+  display: grid;
+  justify-items: start;
+  gap: var(--mc-space-12);
+}
+.sugestoes-resumo p,
+.sugestoes-resumo h3 {
+  margin: 0;
+}
+/* Cabeçalho e ações ficam parados; só o corpo rola. */
+.dialogo.reuniao-dialogo[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - var(--mc-space-32));
+}
+/* "Tarefas da reunião" (21-6893) é mais larga que as outras janelas. */
+.dialogo.reuniao-dialogo--revisao {
+  width: min(
+    calc(var(--mc-tamanho-dialogo) + var(--mc-space-32)),
+    calc(100vw - var(--mc-space-32))
+  );
+}
+.reuniao-dialogo > .dialogo-corpo {
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding-block-end: var(--mc-space-16);
+  overflow-wrap: anywhere;
+}
+.reuniao-dialogo a.botao {
+  text-decoration: none;
+}

@@ -240,7 +240,13 @@ export async function conferirTitulares(page: Page, token: string) {
 /** A leitura do aparelho é independente da publicação já concluída. */
 export async function conferirAparelho(page: Page) {
   await page.goto("/ajustes/dispositivos");
-  await expect(page.getByText("Aparelho sintético do percurso", { exact: true })).toBeVisible({
+  const dispositivos = page.locator("#ajustes-dispositivos");
+  await expect(
+    dispositivos.getByRole("heading", { name: "Dispositivos", exact: true }),
+  ).toBeVisible();
+  await expect(
+    dispositivos.getByText("Aparelho sintético do percurso", { exact: true }),
+  ).toBeVisible({
     timeout: 30_000,
   });
 }
@@ -435,11 +441,24 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
       return nenhuma;
     case "6-53":
     case "6-229":
-    case "12-32":
+    case "12-32": {
       await page.goto("/tarefas");
       await page.getByText("Tarefa de exemplo", { exact: true }).first().click();
-      await expect(janela(page, "Tarefa de ClickUp")).toBeVisible();
-      return nenhuma;
+      const tarefa = janela(page, "Tarefa de ClickUp");
+      await expect(tarefa).toBeVisible();
+      await tarefa.getByRole("button", { name: "Alterar no ClickUp", exact: true }).click();
+      const alteracao = janela(page, "Alterar no ClickUp");
+      await alteracao.getByLabel("Situação no ClickUp", { exact: true }).selectOption("complete");
+      await alteracao.getByRole("button", { name: "Revisar mudança", exact: true }).click();
+      const confirmacao = janela(page, "Tarefa do ClickUp");
+      await expect(
+        confirmacao.getByRole("button", { name: "Concluir nos dois", exact: true }),
+      ).toBeVisible();
+      return async () => {
+        if (await confirmacao.isVisible())
+          await confirmacao.getByRole("button", { name: "Cancelar", exact: true }).click();
+      };
+    }
     case "21-6501":
       await page.goto("/drive");
       await expect(page.getByLabel("Conta Google")).toBeVisible();
@@ -461,24 +480,31 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
       );
       return limpar;
     }
-    case "21-6607":
+    case "21-6607": {
       await page.goto("/ajustes/timbro");
-      await expect(page.getByRole("heading", { name: "Timbro", exact: true })).toBeVisible();
+      const timbro = page
+        .locator("#ajustes-timbro")
+        .getByRole("heading", { name: "Timbro", exact: true });
+      await expect(timbro).toBeVisible();
+      await timbro.evaluate((titulo) => titulo.scrollIntoView({ block: "start" }));
       return nenhuma;
+    }
     case "21-4896":
       await abrirReuniao(page);
       await expect(page.getByText("Vou revisar a proposta sintética amanhã.")).toBeVisible();
       return nenhuma;
     case "21-6893":
       await abrirReuniao(page);
+      await botao(page, "Revisar tarefas").click();
       await page.getByRole("checkbox", { name: /Vou revisar a proposta sintética/ }).check();
-      await expect(page.getByRole("button", { name: "Cadastrar selecionadas (1)" })).toBeEnabled();
+      await expect(botao(page, "Cadastrar tarefas")).toBeEnabled();
       return nenhuma;
     case "21-6918":
       await abrirReuniao(page);
+      await botao(page, "Revisar tarefas").click();
       await page.getByRole("checkbox", { name: /Vou revisar a proposta sintética/ }).check();
-      await botao(page, "Cadastrar selecionadas (1)").click();
-      await expect(page.getByRole("heading", { name: "Cadastradas desta reunião" })).toBeVisible();
+      await botao(page, "Cadastrar tarefas").click();
+      await expect(janela(page, "Tarefas cadastradas")).toBeVisible();
       return nenhuma;
     case "21-5575":
       await page.goto("/cofre");

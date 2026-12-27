@@ -1,4 +1,4 @@
-import type { Fuso } from "@app/base/tempo";
+import { diaCivilDe, type Fuso, instante } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useRevalidar } from "@app/cliente/interface";
 import {
@@ -234,6 +234,23 @@ export function DetalheExterno({
     timeStyle: "short",
     timeZone: fuso,
   });
+  const data = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", timeZone: fuso });
+  const hora = new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: fuso,
+  });
+  const inicio = new Date(ocorrencia.starts_at);
+  const fim = new Date(ocorrencia.ends_at);
+  const mesmoDia =
+    diaCivilDe(instante(ocorrencia.starts_at), fuso) ===
+    diaCivilDe(instante(ocorrencia.ends_at), fuso);
+  const intervalo =
+    ocorrencia.schedule.time === null
+      ? "Dia inteiro"
+      : mesmoDia
+        ? `${data.format(inicio)} · ${hora.format(inicio)} – ${hora.format(fim)}`
+        : `${formato.format(inicio)} – ${formato.format(fim)}`;
   return (
     <Dialogo
       ref={dialogo}
@@ -262,23 +279,14 @@ export function DetalheExterno({
           <Esqueleto rotulo="Carregando compromisso…" />
         ) : principal ? (
           <div className="agenda-detalhe-externo">
-            <p>
-              {ocorrencia.schedule.time === null
-                ? "Dia inteiro"
-                : `${formato.format(new Date(ocorrencia.starts_at))} – ${formato.format(new Date(ocorrencia.ends_at))}`}
-            </p>
+            <p className="agenda-horario-externo">{intervalo}</p>
+            {local && <p>{local}</p>}
             {estado.fontes.map((fonte) => (
               <p key={fonte.id}>
                 <strong>Sua resposta: </strong>
                 {resposta(fonte.evento.self_response)} · {fonte.nome}
               </p>
             ))}
-            {local && (
-              <p>
-                <strong>Local: </strong>
-                {local}
-              </p>
-            )}
             {convidados.length > 0 && (
               <div>
                 <strong>Participantes</strong>

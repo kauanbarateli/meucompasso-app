@@ -3,6 +3,8 @@ import { test } from "node:test";
 import {
   conferirGravacaoNaLista,
   conferirMarcas,
+  duranteAJanela,
+  extratoSintetico,
   montarRelatorio,
   percentil,
   relatorioTexto,
@@ -50,4 +52,28 @@ test("releitura recusa ausência e duplicação, inclusive com identificador dif
     conferirGravacaoNaLista([...lista, { id: "dois", title: "marca-um" }], "um", "marca-um"),
   );
   assert.throws(() => conferirGravacaoNaLista([...lista, ...lista], "um", "marca-um"));
+});
+
+test("conta só os pedidos que se sobrepõem à janela do trabalho pesado", () => {
+  const amostras = [
+    { inicio: 0, ms: 50 },
+    { inicio: 90, ms: 20 },
+    { inicio: 150, ms: 400 },
+    { inicio: 300, ms: 10 },
+  ];
+  assert.deepEqual(duranteAJanela(amostras, 100, 200), {
+    pedidos: 2,
+    p50_ms: 20,
+    p95_ms: 400,
+    maximo_ms: 400,
+  });
+});
+
+test("o extrato sintético tem uma linha distinta por gasto, com a marca", () => {
+  const linhas = extratoSintetico("marca", 250, new Date("2026-03-16T12:00:00Z"))
+    .trim()
+    .split("\n");
+  assert.equal(linhas.length, 251);
+  assert.equal(linhas[1], "16/03/2026;marca linha 1;-1,00");
+  assert.equal(new Set(linhas).size, 251);
 });

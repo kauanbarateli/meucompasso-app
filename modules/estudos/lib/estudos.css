@@ -322,3 +322,13 @@
 .sessao-de-estudo .campo :where(input, select) {
   min-width: 0;
 }
+
+.estudos-materias > header progress {
+  flex: 1 1 var(--mc-size-64);
+}
+.estudos-materias .bloco-cabecalho progress {
+  width: 100%;
+}
+.estudos-resumo > .estudos-habito {
+  margin-block-end: var(--mc-space-12);
+}

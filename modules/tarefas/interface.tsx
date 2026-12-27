@@ -1,7 +1,7 @@
 "use client";
 
 /** O bloco "Tarefas de hoje" do Painel e o formulário da primeira tarefa. */
-import { diaCivil, instante, fuso as lerFuso } from "@app/base/tempo";
+import { diaCivil, instante, fuso as lerFuso, somarDias } from "@app/base/tempo";
 import {
   criarOperacao,
   FalhaDeDados,
@@ -12,6 +12,9 @@ import { useCliente, useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import {
   Bloco,
   Botao,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
   Esqueleto,
   Icone,
   ItemLista,
@@ -31,6 +34,7 @@ import {
 } from "react";
 import { respostaTarefasDeHoje, respostaTarefasDoSeuDia } from "./contrato.ts";
 import {
+  contarConcluidasHoje,
   type TarefasDeHoje as Hoje,
   montarTarefasDeHoje,
   montarTarefasDoSeuDia,
@@ -38,10 +42,11 @@ import {
   type Tarefa,
   type TarefaDoDia,
 } from "./dominio.ts";
-import type {
-  AcaoRegistradaDaBarra,
-  AcaoRegistradaDaTarefa,
-  ColunaRegistradaDaTarefa,
+import {
+  type AcaoRegistradaDaBarra,
+  type AcaoRegistradaDaTarefa,
+  type ColunaRegistradaDaTarefa,
+  LimiteDaAcaoRegistrada,
 } from "./lib/acoes-registradas.tsx";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
 import { type AcoesDaOrigem, ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
@@ -491,6 +496,131 @@ export function useItensDeTarefasDoSeuDia() {
   };
 }
 
+/** Resumo aberto pelo Painel; a origem das tarefas continua sendo o provedor compartilhado. */
+export function JanelaDeTarefasDoPainel({
+  acionador,
+  aoFechar,
+}: {
+  acionador: HTMLButtonElement | null;
+  aoFechar: () => void;
+}) {
+  const { navegacao } = useCliente();
+  const { prioridades, dados, escrita, somenteLeitura, motivoIndisponivel, mostrar, revalidar } =
+    useTarefasDeHoje();
+  const lista = useConsulta<{ tarefas: Tarefa[] }>("listaDeTarefas");
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const nome = useId();
+  const retorno = useRef<HTMLButtonElement | null>(acionador);
+  const [prazo, setPrazo] = useState<"hoje" | "amanha" | null>(null);
+  useEffect(() => {
+    if (prazo === null && dialogo.current && !dialogo.current.open) dialogo.current.showModal();
+  }, [prazo]);
+  const bloqueada = somenteLeitura && !escrita;
+  const abertas = (lista.dados?.tarefas ?? []).filter(
+    (tarefa) => tarefa.status !== "done" && tarefa.status !== "cancelled",
+  );
+  const externas = abertas.filter((tarefa) => tarefa.source?.id === "clickup").slice(0, 2);
+  const dia = prioridades.dados?.hoje;
+  const amanha = dia && abertas.find((tarefa) => tarefa.due_on === somarDias(dia, 1));
+  function abrirTarefa(id: Tarefa["id"]) {
+    aoFechar();
+    navegacao.irPara("/tarefas");
+    const endereco = new URL(location.href);
+    endereco.searchParams.set("tarefa", id);
+    history.replaceState(history.state, "", endereco);
+  }
+  if (prazo !== null && dados) {
+    return (
+      <NovaTarefa
+        prazoInicial={prazo}
+        fuso={dados.fuso}
+        voltar="Voltar ao painel"
+        acionador={acionador}
+        retorno={retorno}
+        indisponivel={bloqueada}
+        motivoIndisponivel={motivoIndisponivel}
+        salvarNesteMac={
+          escrita && somenteLeitura
+            ? (pedido, zona, manterPrazo) => escrita.salvar(pedido, zona, undefined, manterPrazo)
+            : undefined
+        }
+        aoSalvar={(salva) => mostrar({ ...salva, completed_at: salva.completed_at ?? null })}
+        aoMudar={() => void revalidar()}
+        aoFechar={aoFechar}
+      />
+    );
+  }
+  return (
+    <Dialogo
+      ref={dialogo}
+      acionador={acionador}
+      aria-labelledby={nome}
+      className="resumo-tarefas"
+      onClose={aoFechar}
+    >
+      <DialogoCabecalho>
+        <h2 id={nome}>Tarefas</h2>
+        <Botao
+          variante="suave"
+          className="botao-icone dialogo-fechar"
+          aria-label="Fechar"
+          onClick={() => dialogo.current?.close()}
+        >
+          <Icone nome="fechar" />
+        </Botao>
+      </DialogoCabecalho>
+      <DialogoCorpo>
+        <p>Tarefas do ClickUp e próximos prazos.</p>
+        {!lista.dados && !lista.erro && <Esqueleto rotulo="Carregando tarefas…" />}
+        {lista.erro && (
+          <p role="status">
+            Não foi possível atualizar as tarefas.{" "}
+            <Botao variante="texto" onClick={lista.tentarDeNovo}>
+              Tentar de novo
+            </Botao>
+          </p>
+        )}
+        <ul className="resumo-tarefas-lista">
+          {externas.map((tarefa) => (
+            <li key={tarefa.id}>
+              <Botao variante="texto" onClick={() => abrirTarefa(tarefa.id)}>
+                <Icone nome="vinculo" />
+                <span>{tarefa.title}</span>
+                <Icone nome="avancar" />
+              </Botao>
+            </li>
+          ))}
+          <li>
+            <Botao
+              variante="texto"
+              disabled={bloqueada || !dados}
+              aria-describedby={bloqueada ? motivoIndisponivel : undefined}
+              onClick={() => setPrazo("hoje")}
+            >
+              <Icone nome="mais" />
+              <span>Nova tarefa</span>
+              <Icone nome="avancar" />
+            </Botao>
+          </li>
+        </ul>
+        {amanha && (
+          <Botao variante="texto" onClick={() => abrirTarefa(amanha.id)}>
+            Amanhã · {amanha.title}
+          </Botao>
+        )}
+        <Botao
+          variante="texto"
+          disabled={bloqueada || !dados}
+          aria-describedby={bloqueada ? motivoIndisponivel : undefined}
+          onClick={() => setPrazo("amanha")}
+        >
+          Adicionar para amanhã
+        </Botao>
+      </DialogoCorpo>
+    </Dialogo>
+  );
+}
+
 export function ContadorDeTarefas() {
   const { hoje, erro } = useTarefasDeHoje();
   if (!hoje || erro) return null;
@@ -502,7 +632,12 @@ export function ContadorDeTarefas() {
   ) : null;
 }
 
-export function TarefasDeHoje() {
+export function TarefasDeHoje({
+  aoAbrir,
+}: {
+  aoAbrir?: ((acionador: HTMLButtonElement) => void) | undefined;
+} = {}) {
+  const [ocultarReserva, setOcultarReserva] = useState(false);
   const { abrirEntradaAoPerderSessao, navegacao } = useCliente();
   const {
     dados,
@@ -561,7 +696,10 @@ export function TarefasDeHoje() {
     );
   }
 
-  const { fuso, tarefas, abertas, concluidas } = hoje;
+  const { fuso, tarefas } = hoje;
+  const concluidas = contarConcluidasHoje(hoje);
+  const paraReserva = tarefas.find((tarefa) => !tarefa.source && tarefa.status !== "done");
+  const reserva = acoesExtras?.find((acao) => acao.id === "reservar-tempo");
   // Compara com o gravado: a leitura seguinte pode mostrar que o pedido chegou.
   const gravada = dados.tarefas.find((tarefa) => tarefa.id === falha?.id);
   const negada =
@@ -580,9 +718,10 @@ export function TarefasDeHoje() {
         titulo={TITULO}
         icone="tarefas"
         className="tarefas-de-hoje"
+        aoAbrirTitulo={aoAbrir}
         acao={botaoAdicionar}
         {...(tarefas.length > 0 && {
-          contador: emAberto(abertas),
+          contador: `${concluidas} de ${tarefas.length} concluídas`,
           progresso: {
             valor: concluidas,
             total: tarefas.length,
@@ -671,6 +810,23 @@ export function TarefasDeHoje() {
             })}
           </Lista>
         )}
+        {!bloqueada &&
+          !erro &&
+          !ocultarReserva &&
+          tarefas.length === 1 &&
+          paraReserva &&
+          reserva && (
+            <div className="tarefas-sugestao-reserva">
+              <p>Quer reservar um horário para essa tarefa?</p>
+              <p>Separe 30 minutos na sua agenda pessoal.</p>
+              <LimiteDaAcaoRegistrada>
+                <reserva.Acao tarefa={paraReserva} contexto="painel" />
+              </LimiteDaAcaoRegistrada>
+              <Botao variante="texto" onClick={() => setOcultarReserva(true)}>
+                Agora não
+              </Botao>
+            </div>
+          )}
       </Bloco>
       {janela !== null && (
         <NovaTarefa

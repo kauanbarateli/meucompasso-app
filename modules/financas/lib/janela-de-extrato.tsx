@@ -15,6 +15,7 @@ import { CATEGORIAS, type Categoria, ROTULOS_DAS_CATEGORIAS } from "../dominio.t
 import { useEnvio } from "./envio.ts";
 import { Moldura } from "./moldura.tsx";
 import { Coberto, Quantia } from "./quantia.tsx";
+import { mesComAno } from "./textos.ts";
 
 type OpcaoDoExtrato = Extract<
   PreviaDeExtrato["linhas"][number],
@@ -31,12 +32,14 @@ const ERROS = {
 export function JanelaDeExtrato({
   contas,
   oculto,
+  mes,
   acionador,
   aoFechar,
   aoMudar,
 }: {
   contas: readonly ContaBancariaLida[];
   oculto: boolean;
+  mes: string;
   acionador: HTMLElement;
   aoFechar: () => void;
   aoMudar: () => void;
@@ -542,6 +545,9 @@ export function JanelaDeExtrato({
           <Coberto />
         ) : previa ? (
           <section aria-label="Prévia do extrato">
+            <p>
+              {mesComAno(mes)} · OFX ou CSV · {formato.toUpperCase()}
+            </p>
             <h3 ref={tituloDaPrevia} tabIndex={-1}>
               Prévia de {previa.linhas.length}{" "}
               {previa.linhas.length === 1 ? "lançamento" : "lançamentos"}

@@ -2,7 +2,7 @@
 // biome-ignore-all lint/a11y/noRedundantRoles: a tabela se reorganiza no estreito, e sem os papéis escritos há navegador que deixa de anunciá-la como tabela.
 import { criarOperacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import { AcaoDoCabecalho, Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { HabitoNaRotina, Rotina } from "../dominio.ts";
 import { PRECISA_DE_INTERNET, useHabitosNoMac } from "./escrita-no-mac.tsx";
@@ -240,6 +240,7 @@ export function TelaHabitos() {
           <h1 tabIndex={-1}>Hábitos</h1>
           {semana && <p>Semana de {intervaloDaSemana(semana)}</p>}
         </div>
+        <AcaoDoCabecalho />
         {rotina && (
           <Botao
             variante="horizonte"

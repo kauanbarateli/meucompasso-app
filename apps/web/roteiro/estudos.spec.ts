@@ -114,6 +114,18 @@ test("cria curso, matérias e aulas e mostra a base por aulas", async ({ page, a
   await aulas.getByLabel("Quantidade").fill("2");
   await aulas.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByText("0 de 2 aulas").first()).toBeVisible();
+  const barraDoCurso = page.getByRole("progressbar", { name: "Progresso do curso" });
+  const barraDaMateria = page.getByRole("progressbar", {
+    name: "Progresso de Tipografia sintética",
+  });
+  for (const barra of [barraDoCurso, barraDaMateria]) {
+    const proporcao = await barra.evaluate((elemento) => {
+      const largura = elemento.getBoundingClientRect().width;
+      const disponivel = elemento.parentElement?.getBoundingClientRect().width ?? 0;
+      return largura / disponivel;
+    });
+    expect(proporcao).toBeGreaterThan(0.2);
+  }
   const proximas = page.getByRole("region", { name: "Aulas e revisões" });
   await expect(proximas.getByText("Aula 1", { exact: true })).toBeVisible();
   await expect(proximas.getByText("Aula 2", { exact: true })).toBeVisible();
@@ -159,12 +171,39 @@ test("cria o plano e confere a prévia e os blocos", async ({ page, app, casca }
   await page.goto("/estudos");
   const criarPlano = page.getByRole("button", { name: "Criar plano" });
   await criarPlano.click();
-  const janela = page.getByRole("dialog", { name: "Criar plano" });
+  const janela = page.getByRole("dialog", { name: "Criar plano de estudos" });
   await janela.getByRole("button", { name: "Fechar" }).click();
   await expect(criarPlano).toBeFocused();
   await criarPlano.click();
+  // O quadro 21-6840 tem Cancelar já aqui, e as ações aparecem sem rolar, também em 320.
+  const tela = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const nome of ["Cancelar", "Ver prévia"])
+    await expect(janela.getByRole("button", { name: nome })).toBeInViewport({ ratio: 1 });
+  if (tela) await page.setViewportSize(tela);
+  await janela.getByRole("button", { name: "Cancelar" }).click();
+  await expect(criarPlano).toBeFocused();
+  await criarPlano.click();
+  // Dias, horário e aulas ficam recolhidos, e abrem quando há erro.
+  const ajustes = janela.getByText("Ajustar dias e aulas");
+  const dias = janela.getByRole("group", { name: "Dias da semana" });
+  await expect(dias).toBeHidden();
   const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
   await janela.getByLabel("Data da prova").fill(prova);
+  await ajustes.click();
+  for (const nome of ["Seg", "Ter", "Qua", "Qui", "Sex"])
+    await dias.getByRole("checkbox", { name: nome }).uncheck();
+  // Entre fechar o grupo e pedir a prévia nada mais muda: o erro tem de abri-lo sozinho.
+  // Duas vezes, porque na segunda o aviso já está na tela.
+  for (let vez = 0; vez < 2; vez++) {
+    await ajustes.click();
+    await expect(dias).toBeHidden();
+    await janela.getByRole("button", { name: "Ver prévia" }).click();
+    await expect(janela.getByRole("alert")).toHaveText("Escolha ao menos um dia da semana.");
+    await expect(dias).toBeVisible();
+  }
+  for (const nome of ["Seg", "Ter", "Qua", "Qui", "Sex"])
+    await dias.getByRole("checkbox", { name: nome }).check();
   await janela.getByLabel("Minutos por dia").fill("60");
   await janela.getByRole("button", { name: "Ver prévia" }).click();
   const previa = page.getByRole("dialog", { name: "Prévia do plano" });

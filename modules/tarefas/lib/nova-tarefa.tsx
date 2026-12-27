@@ -41,6 +41,7 @@ function rotuloDoDia(dia: DiaCivil | null, hoje: DiaCivil) {
 
 export function NovaTarefa({
   fuso,
+  prazoInicial = "hoje",
   recuperada = null,
   indisponivel = false,
   motivoIndisponivel,
@@ -56,6 +57,7 @@ export function NovaTarefa({
   aoFechar,
 }: {
   fuso: Fuso;
+  prazoInicial?: EscolhaDePrazo;
   indisponivel?: boolean;
   motivoIndisponivel?: string | undefined;
   salvarNesteMac?:
@@ -88,7 +90,7 @@ export function NovaTarefa({
   const [prazoMudou, setPrazoMudou] = useState(false);
   const [salvaNesteMac, setSalvaNesteMac] = useState(false);
   const caminho = useRef<{ local: typeof salvarNesteMac } | null>(null);
-  const [escolha, setEscolha] = useState<EscolhaDePrazo>("hoje");
+  const [escolha, setEscolha] = useState<EscolhaDePrazo>(prazoInicial);
   const [erroDoTitulo, setErroDoTitulo] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [quedaDeRede, setQuedaDeRede] = useState(false);
@@ -314,9 +316,6 @@ export function NovaTarefa({
         <form noValidate onSubmit={enviar}>
           {cabecalho(tarefaInicial !== undefined ? "Corrigir tarefa" : "Nova tarefa")}
           <DialogoCorpo className="tarefa-nova">
-            {!perguntando && !tarefaInicial && protegido.porta && (
-              <AvisoDeRascunho estado={protegido} Botao={Botao} />
-            )}
             <Campo
               ref={campo}
               id={`${nome}-titulo`}
@@ -358,6 +357,9 @@ export function NovaTarefa({
               <span aria-hidden="true">·</span>
               <span>{escolha === "hoje" ? "Tarefa pessoal" : "Pessoal"}</span>
             </p>
+            {!perguntando && !tarefaInicial && protegido.porta && (
+              <AvisoDeRascunho estado={protegido} Botao={Botao} />
+            )}
             {perguntando && (
               <section className="tarefa-alerta" aria-labelledby={`${nome}-descarte`}>
                 <h3 id={`${nome}-descarte`}>Descartar alterações?</h3>

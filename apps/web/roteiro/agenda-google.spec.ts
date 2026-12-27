@@ -289,8 +289,21 @@ test("o compromisso conectado abre o detalhe de leitura e devolve o foco", async
   await cartao.focus();
   await page.keyboard.press("Enter");
   const detalhe = page.getByRole("dialog", { name: "Consulta sintética" });
+  const linhas = detalhe.locator(".agenda-detalhe-externo > p");
+  await expect(linhas.nth(0)).toHaveText(/ de .+ · 10:00 – 11:00$/);
+  await expect(linhas.nth(1)).toHaveText("Sala sintética");
+  await expect(linhas.nth(2)).toContainText("Sua resposta:");
   await expect(detalhe.getByText("Sala sintética")).toBeVisible();
   await expect(detalhe.getByText("Pessoa Sintética", { exact: false })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await expect(detalhe.getByText("Sala sintética")).toBeVisible();
+  const caixa = await detalhe.boundingBox();
+  if (!caixa) throw new Error("Janela sem caixa visível.");
+  expect(caixa.x).toBeGreaterThanOrEqual(0);
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
   await expect(detalhe.getByText("Lista de convidados incompleta")).toBeVisible();
   await expect(detalhe.getByLabel("Título", { exact: true })).toHaveCount(0);
 
