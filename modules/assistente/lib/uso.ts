@@ -1,0 +1,92 @@
+import type { Id } from "@app/base/identificadores";
+import type { Contexto, DadosDaConta } from "@app/servidor/modulo";
+import { sql } from "kysely";
+import type { Fonte } from "../dominio.ts";
+import { chaveDaFonte, reservarNoTeto } from "../dominio.ts";
+
+export const mesDaIa = (contexto: Contexto) => contexto.agora.slice(0, 7);
+
+export async function comprometido({ banco, titular }: Contexto, mes: string): Promise<number> {
+  const total = await sql<{ cents: string; falhou: boolean | null }>`
+    SELECT COALESCE(SUM(COALESCE(cost_cents, reserved_cents)), 0) AS cents,
+           BOOL_OR(cost_cents > reserved_cents) AS falhou
+    FROM ai_usage WHERE owner_id = ${titular} AND month = ${mes}
+  `.execute(banco);
+  const [linha] = total.rows;
+  return linha?.falhou ? Number.POSITIVE_INFINITY : Number(linha?.cents ?? 0);
+}
+
+export async function travarOrcamento({ banco, titular }: Contexto) {
+  await sql`SELECT pg_advisory_xact_lock(hashtext('ai_budget'), hashtext(${titular}))`.execute(
+    banco,
+  );
+}
+
+export async function reservarUso(
+  contexto: Contexto,
+  id: Id,
+  fontes: readonly Fonte[],
+  teto: number,
+  reserva: number,
+) {
+  const { banco, titular, agora } = contexto;
+  const mes = mesDaIa(contexto);
+  await travarOrcamento(contexto);
+  if (reservarNoTeto(teto, await comprometido(contexto, mes), reserva) !== "reservado") {
+    return false;
+  }
+  await banco
+    .insertInto("ai_usage")
+    .values({
+      owner_id: titular,
+      id,
+      month: mes,
+      requested_at: agora,
+      sources: fontes.map(chaveDaFonte),
+      reserved_cents: reserva,
+    })
+    .execute();
+  return true;
+}
+
+export async function ajustarUso(
+  { banco, titular }: Contexto,
+  id: Id,
+  custo: number,
+  tokens: number,
+) {
+  await banco
+    .updateTable("ai_usage")
+    .set((e) => ({ cost_cents: custo, tokens, version: e("version", "+", 1) }))
+    .where("owner_id", "=", titular)
+    .where("id", "=", id)
+    .execute();
+}
+
+export async function cancelarReserva({ banco, titular }: Contexto, id: Id) {
+  await banco.deleteFrom("ai_usage").where("owner_id", "=", titular).where("id", "=", id).execute();
+}
+
+export const dadosDoAssistente: DadosDaConta = {
+  async exportar({ banco, titular }) {
+    const permissoes = await banco
+      .selectFrom("ai_permissions")
+      .where("owner_id", "=", titular)
+      .select(["source_module", "connection_id", "policy", "enabled", "changed_at"])
+      .orderBy("id")
+      .execute();
+    const uso = await banco
+      .selectFrom("ai_usage")
+      .where("owner_id", "=", titular)
+      .select(["requested_at", "sources", "tokens", "reserved_cents", "cost_cents"])
+      .orderBy("id")
+      .execute();
+    return { permissoes, uso };
+  },
+  async excluir(contexto) {
+    const { banco, titular } = contexto;
+    await travarOrcamento(contexto);
+    await banco.deleteFrom("ai_usage").where("owner_id", "=", titular).execute();
+    await banco.deleteFrom("ai_permissions").where("owner_id", "=", titular).execute();
+  },
+};
