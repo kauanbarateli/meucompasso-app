@@ -1,0 +1,246 @@
+/* Medidas dos quadros 21-2818 (lista), 3-345 (Painel), 22-2483 (cadastro) e 6-74 (detalhe). */
+.financas {
+  display: grid;
+  gap: var(--mc-space-18);
+}
+.financas-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+}
+.financas-cabecalho h1 {
+  margin: 0;
+  font: var(--mc-type-pagina);
+}
+.financas-cabecalho p {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-linha);
+}
+.financas-do-mes .bloco-acao,
+.financas-do-painel .bloco-acao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.financas-linhas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.financas-linhas li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+}
+/* Data, nome que se estica, valor e seta presos à direita. */
+.financas-linha {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: var(--mc-space-10);
+  width: 100%;
+  min-height: 66px;
+  padding: var(--mc-space-10) var(--mc-space-6);
+  border: 0;
+  border-radius: var(--mc-radius-8);
+  background: none;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+  text-align: left;
+  cursor: pointer;
+}
+.financas-linha:hover {
+  background: var(--mc-superficie-botao);
+}
+.financas-linha:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: calc(-1 * var(--mc-foco-largura));
+}
+.financas-data {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: 46px;
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-botao);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-mini);
+}
+.financas-data strong {
+  font: var(--mc-type-chamada);
+}
+.financas-linha--hoje .financas-data {
+  background: var(--mc-superficie-alerta);
+  color: var(--mc-estado-prazo);
+}
+.financas-linha--vencida .financas-data {
+  background: var(--mc-superficie-alerta);
+  color: var(--mc-estado-erro);
+}
+.financas-nome {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.financas-situacao {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-4);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+}
+.financas-linha--hoje .financas-situacao {
+  color: var(--mc-estado-prazo);
+}
+.financas-linha--vencida .financas-situacao,
+.financas-atraso {
+  color: var(--mc-estado-erro);
+}
+.financas-valor {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.financas-total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  margin: 0;
+  padding-top: var(--mc-space-12);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  font: var(--mc-type-corpo);
+}
+.financas-total strong {
+  font: var(--mc-type-chamada);
+}
+.financas-criar {
+  position: relative;
+}
+.financas-criar summary {
+  list-style: none;
+  cursor: pointer;
+}
+.financas-criar summary::-webkit-details-marker {
+  display: none;
+}
+.financas-criar-opcoes {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + var(--mc-space-4));
+  right: 0;
+  display: grid;
+  justify-items: start;
+  min-width: 200px;
+  padding: var(--mc-space-8);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+}
+/* Três partes iguais, com o botão de ocultar numa linha só dele para não tocar no rótulo. */
+.financas-resumo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mc-space-12);
+}
+.financas-resumo-acao {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+.financas-resumo h3 {
+  margin: 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+.financas-grande {
+  margin: 0;
+  font: var(--mc-type-pagina);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.financas-ganho {
+  color: var(--mc-estado-confirmado);
+}
+.financas-bancos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.financas-coberto {
+  display: grid;
+  justify-items: center;
+  gap: var(--mc-space-8);
+  margin: 0;
+  padding: var(--mc-space-32) var(--mc-space-12);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-linha-forte);
+}
+.financas-placa {
+  display: grid;
+  place-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-botao);
+  color: var(--mc-texto-apoio);
+}
+.financas-linha.financas-linha--lancamento {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+}
+.financas-desfazer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+.financas-janela.dialogo {
+  width: min(484px, calc(100vw - var(--mc-space-32)));
+}
+.financas-campos {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.financas-campos p {
+  margin: 0;
+}
+.financas-quantia {
+  font: var(--mc-type-pagina);
+}
+.financas-vencimento {
+  color: var(--mc-estado-prazo);
+  font: var(--mc-type-linha-forte);
+}
+.financas-aviso-do-dia,
+.financas-repeticao {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+.financas-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mc-space-8);
+}
+@media (max-width: 599px) {
+  .financas-resumo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .financas-linha {
+    grid-template-columns: 44px minmax(0, 1fr) 16px;
+  }
+  .financas-linha.financas-linha--lancamento {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  /* Estreita: o valor vai para baixo do nome. */
+  .financas-valor {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+  }
+  .financas-linha > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}

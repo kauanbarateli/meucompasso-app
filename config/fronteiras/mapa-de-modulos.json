@@ -1,0 +1,15 @@
+{
+  "agenda": ["painel", "tarefas"],
+  "assistente": ["conexoes"],
+  "avisos": [],
+  "biblioteca": [],
+  "captura": [],
+  "clickup": ["tarefas"],
+  "cofre": [],
+  "financas": [],
+  "habitos": [],
+  "reunioes": ["arquivos"],
+  "notas": [],
+  "tarefas": ["painel"],
+  "projetos": ["tarefas"]
+}
