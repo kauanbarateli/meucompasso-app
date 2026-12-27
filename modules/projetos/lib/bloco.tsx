@@ -1,0 +1,69 @@
+/** O bloco "Projetos" do Painel: a mesma leitura e a mesma conta da tela. */
+import { useCliente } from "@app/cliente/interface";
+import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
+import { useProjetos } from "./consultar.ts";
+import { AvisoDeFalha, Cartao } from "./pecas.tsx";
+import { ENDERECO } from "./tela.tsx";
+
+const NO_BLOCO = 3;
+const TITULO = "Projetos";
+
+export function ProjetosDoPainel() {
+  const { dados, erro, tentarDeNovo } = useProjetos();
+  const { navegacao } = useCliente();
+  function abrir(id?: string) {
+    navegacao.irPara(ENDERECO);
+    // A tela lê o parâmetro quando nasce.
+    if (id) history.replaceState(history.state, "", `${ENDERECO}?projeto=${id}`);
+  }
+  const ativos = dados?.projetos.filter((projeto) => !projeto.arquivado) ?? [];
+  return (
+    <Bloco
+      titulo={TITULO}
+      icone="pastas"
+      className="projetos-do-painel"
+      acao={
+        <Botao
+          variante="suave"
+          className="botao-icone"
+          aria-label="Abrir projetos"
+          onClick={() => abrir()}
+        >
+          <Icone nome="seta-diagonal" tamanho={17} />
+        </Botao>
+      }
+    >
+      {erro && (
+        <AvisoDeFalha texto="Não foi possível atualizar." tentar={() => void tentarDeNovo()} />
+      )}
+      {!dados ? (
+        !erro && <Esqueleto rotulo="Carregando projetos…" />
+      ) : ativos.length === 0 ? (
+        <p className="projetos-vazio">Nenhum projeto em andamento.</p>
+      ) : (
+        <ul className="projetos-cartoes projetos-cartoes--painel">
+          {ativos.slice(0, NO_BLOCO).map((projeto) => (
+            <li key={projeto.id}>
+              <Cartao projeto={projeto} aoAbrir={abrir} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Bloco>
+  );
+}
+
+/** O registro leva a leitura que o Painel acompanha sem conhecer projetos. */
+function useLeituraDoBloco() {
+  const { dados, demorado, tentarDeNovo, atualizadoEm } = useProjetos();
+  return { disponivel: Boolean(dados), fuso: null, demorado, tentarDeNovo, atualizadoEm };
+}
+
+export const blocoDeProjetos = {
+  id: "projetos",
+  titulo: TITULO,
+  Bloco: ProjetosDoPainel,
+  // No quadro 3-418, na coluna larga, depois dos demais.
+  lugar: { coluna: "larga" as const, ordem: 6 },
+  acompanhamento: { consulta: "projetos", useLeitura: useLeituraDoBloco },
+};
