@@ -1,0 +1,10 @@
+capturas: 8 · 0.6 MB
+roteiro: 4 passaram, 0 falharam, 0 pulados
+MC09-01/claro-falha-de-escolha-1440.png
+MC09-01/claro-falha-de-escolha-320.png
+MC09-01/claro-linha-com-foco.png
+MC09-01/claro-outra-conta-na-reconexao.png
+MC09-01/grafite-falha-de-escolha-1440.png
+MC09-01/grafite-falha-de-escolha-320.png
+MC09-01/grafite-linha-com-foco.png
+MC09-01/grafite-outra-conta-na-reconexao.png
