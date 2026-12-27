@@ -108,6 +108,8 @@ export const contaNoServidor = {
                 id: perfil.owner_id,
                 version: perfil.version,
                 name: perfil.name,
+                email: perfil.email,
+                fuso: perfil.fuso,
                 photo_id: perfil.photo_id,
                 links: perfil.links,
               }

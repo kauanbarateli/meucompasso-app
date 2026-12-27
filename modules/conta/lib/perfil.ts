@@ -7,6 +7,8 @@ interface LinhaDoPerfil {
   owner_id: string;
   version: number;
   name: string;
+  email: string;
+  fuso: string;
   photo_id: string | null;
   links: unknown;
   changed_at: Date;
@@ -19,8 +21,9 @@ export async function lerPerfil({
 }: Pick<Contexto, "banco" | "titular">): Promise<LinhaDoPerfil | undefined> {
   const { rows } = await sql<LinhaDoPerfil>`
     SELECT p.owner_id, p.version, COALESCE(p.display_name, i.name) AS name,
-      p.photo_id, p.links, p.changed_at, p.changed_channel
-    FROM account_profiles p CROSS JOIN current_owner_profile() i
+      i.email, a.timezone AS fuso, p.photo_id, p.links, p.changed_at, p.changed_channel
+    FROM account_profiles p JOIN accounts a ON a.owner_id = p.owner_id
+    CROSS JOIN current_owner_profile() i
     WHERE p.owner_id = ${titular}
   `.execute(banco);
   return rows[0];
