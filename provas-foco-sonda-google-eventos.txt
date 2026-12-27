@@ -1,0 +1,11 @@
+provas/foco-sonda-google-eventos (bb3166ebf7524bb9eb4888cae0a3f63dfb018e6e): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 41 s, 4 passaram, 4 falharam, 0 pulados
+  1x P1 um calendário grande termina a primeira carga ⇒ AssertionError: expected +0 to be 10000 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/sonda-mc09-02.banco.test.ts:144:34 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-a
+  1x P2 a limpeza não apaga ocorrência que mudou de horário para dia inteiro e está na janela ⇒ AssertionError: expected [ 'serie' ] to deeply equal [ 'movida', 'serie' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/sonda-mc09-02.banco.test.ts:173:30 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/
+  1x P3 um evento com fuso que o Node não conhece não prende os outros do calendário ⇒ AssertionError: expected [] to include 'bom' at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1794:15) at Proxy.<a
+  1x P4 abrir a tela não fura a espera depois de o Google pedir para ir mais devagar ⇒ AssertionError: expected '2026-03-16T14:21:00.000Z' to be '2026-03-16T14:51:00.000Z' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/sonda-mc09-02.banco.test.ts:206:44 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at
+  diferença: - 10000
+  diferença: + 0
+  diferença: -   "movida",
