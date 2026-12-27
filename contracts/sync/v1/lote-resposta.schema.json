@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Resposta do envio em lote",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "request_id", "server_time", "epoch", "results"],
+      "properties": {
+        "contract": { "const": "sync/v1" },
+        "request_id": { "type": "string" },
+        "server_time": { "type": "string" },
+        "epoch": { "type": "string", "minLength": 1 },
+        "results": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["operation_id", "receipt"],
+                "properties": {
+                  "operation_id": { "type": "string" },
+                  "receipt": { "type": "object", "x-formato": "recibo.schema.json" }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["operation_id", "error"],
+                "properties": {
+                  "operation_id": { "type": "string" },
+                  "error": { "type": "object", "x-formato": "erro.schema.json#/properties/error" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "request_id", "error"],
+      "properties": {
+        "contract": { "const": "sync/v1" },
+        "request_id": { "type": "string" },
+        "error": { "type": "object", "x-formato": "erro.schema.json#/properties/error" }
+      }
+    }
+  ]
+}
