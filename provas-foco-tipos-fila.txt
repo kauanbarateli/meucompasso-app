@@ -1,4 +1,50 @@
-provas/foco-tipos-fila (d37700c7ac558b659de49e34e3892358042b323f): VERDE
+provas/foco-tipos-fila (f79e94880fb560e97b24cc72cc9a06e5ed0e3596): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 16 s
+tipos: failure, 22 s
+  $ tsc -b
+  packages/cliente/dados.ts(67,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  packages/cliente/dados.ts(67,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  packages/cliente/dados.ts(67,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
+  packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/drive-mac-retomada.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      13 13 │       ({ ITEM, SELECOES, ENVIOS }) => {
+      14 14 │         type Pedido = { type: string; name?: string; transfer_id?: string; selection_id?: string };
+      15    │ - ······const·canal·=·(window·as·unknown·as·{
+      16    │ - ········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
+      17    │ - ······}).webkit.messageHandlers.ponte;
+         15 │ + ······const·canal·=·(
+         16 │ + ········window·as·unknown·as·{
+         17 │ + ··········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
+         18 │ + ········}
+         19 │ + ······).webkit.messageHandlers.ponte;
+      18 20 │         const original = canal.postMessage.bind(canal);
+      19 21 │         const vistos: Pedido[] = [];
+      ····· │
+      25 27 │             return ok({
+      26 28 │               items: registrado
+      27    │ - ··············?·[{·id:·ITEM,·parent_id:·null,·name:·"Primeiro.pdf",·kind:·"file",·version:·1,·origin:·"upload",
+      28    │ - ··················media_type:·null,·status:·"pending",·modified_at:·"2026-12-26T15:00:00.000Z",
+      29    │ - ··················trash_id:·null,·deleted_at:·null,·expires_at:·null·}]
+         29 │ + ··············?·[
+         30 │ + ··················{
+         31 │ + ····················id:·ITEM,
+         32 │ + ····················parent_id:·null,
+         33 │ + ····················name:·"Primeiro.pdf",
+         34 │ + ····················kind:·"file",
+         35 │ + ····················version:·1,
+         36 │ + ····················origin:·"upload",
+         37 │ + ····················media_type:·null,
+         38 │ + ····················status:·"pending",
+         39 │ + ····················modified_at:·"2026-12-26T15:00:00.000Z",
+         40 │ + ····················trash_id:·null,
+         41 │ + ····················deleted_at:·null,
+         42 │ + ····················expires_at:·null,
+         43 │ + ··················},
+         44 │ + ················]
+      30 45 │                 : [],
+      31    │ - ············total_bytes:·0,·trash_bytes:·0,·uploads_available:·true,
