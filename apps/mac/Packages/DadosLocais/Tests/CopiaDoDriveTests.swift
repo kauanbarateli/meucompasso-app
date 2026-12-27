@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import os
 import XCTest
 
 @testable import DadosLocais
@@ -139,33 +140,39 @@ final class CopiaDoDriveTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: pasta) }
         let arquivo = pasta.appendingPathComponent("escolhido")
         try Data([1]).write(to: arquivo)
-        let entrou = DispatchSemaphore(value: 0)
+        let entrou = XCTestExpectation(description: "leitura iniciada")
+        let soltou = XCTestExpectation(description: "reserva liberada")
+        let reservaLiberada = OSAllocatedUnfairLock(initialState: false)
         let desbloquear = DispatchSemaphore(value: 0)
-        let soltou = DispatchSemaphore(value: 0)
         let relogio = ContinuousClock()
         let inicio = relogio.now
         let prazo: Duration = cancelar ? .seconds(10) : .milliseconds(400)
         let tarefa = Task.detached {
             try await CopiaDoDrive.copiar(de: arquivo, para: pasta.appendingPathComponent("temporario"),
-                tamanho: 1, tipo: .pdf, prazo: prazo, aoEncerrarSemCopia: { soltou.signal() }) { arquivo, quantidade in
-                entrou.signal()
+                tamanho: 1, tipo: .pdf, prazo: prazo, aoEncerrarSemCopia: {
+                    reservaLiberada.withLock { $0 = true }
+                    soltou.fulfill()
+                }
+            ) { arquivo, quantidade in
+                entrou.fulfill()
+                // Só o leitor sintético bloqueia, para imitar um disco que parou de responder.
                 _ = desbloquear.wait(timeout: .now() + 3)
                 return try arquivo.read(upToCount: quantidade)
             }
         }
         defer { desbloquear.signal() }
-        let leu = await Task.detached { entrou.wait(timeout: .now() + 2) == .success }.value
-        XCTAssertTrue(leu)
+        let leu = await XCTWaiter.fulfillment(of: [entrou], timeout: 2)
+        XCTAssertEqual(leu, .completed)
         if cancelar { tarefa.cancel() }
         switch await tarefa.result {
         case .success: XCTFail("A cópia bloqueada ainda não pode ter terminado.")
         case .failure(let erro): XCTAssertEqual(erro as? CopiaDoDrive.Recusa, cancelar ? .cancelada : .prazo)
         }
         XCTAssertLessThan(relogio.now - inicio, .seconds(2))
-        XCTAssertEqual(soltou.wait(timeout: .now()), .timedOut)
+        XCTAssertFalse(reservaLiberada.withLock { $0 })
         desbloquear.signal()
-        let liberou = await Task.detached { soltou.wait(timeout: .now() + 2) == .success }.value
-        XCTAssertTrue(liberou)
+        let liberou = await XCTWaiter.fulfillment(of: [soltou], timeout: 2)
+        XCTAssertEqual(liberou, .completed)
     }
 
     private func comPasta(_ testar: (URL) throws -> Void) throws {

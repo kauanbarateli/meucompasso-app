@@ -158,6 +158,9 @@ describe("operações reservadas ao aplicativo", () => {
 
   it("grava com recibo, repete sem duplicar e isola as contas liberadas", async () => {
     const api = montar();
+    const dados = async (pessoa: Pessoa) =>
+      (await api.tratar(consulta(consultaPrivada, pessoa))).json();
+    const antesDeA = (await dados(a)).data;
     const segredo = "marcador-sintetico";
     const envelope = b.envelope(comandoPrivado, novaAnotacao("só da conta B", segredo));
     const gravacao = await api.tratar(comando(b, envelope));
@@ -172,9 +175,8 @@ describe("operações reservadas ao aplicativo", () => {
     ]);
     expect(diario).toHaveLength(1);
     expect(JSON.stringify(diario)).not.toContain(segredo);
-    const dados = async (pessoa: Pessoa) =>
-      (await api.tratar(consulta(consultaPrivada, pessoa))).json();
-    expect(await dados(a)).toMatchObject({ data: { anotacoes: [] } });
+    expect((await dados(a)).data).toEqual(antesDeA);
+    expect(JSON.stringify(await dados(a))).not.toContain("só da conta B");
     expect(await dados(b)).toMatchObject({ data: { anotacoes: ["só da conta B"] } });
   });
 });
