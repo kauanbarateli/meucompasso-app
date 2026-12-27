@@ -22,6 +22,20 @@ Cada base guarda o número da última exclusão conhecida na captura. Os trechos
 
 Um ponto com o banco inteiro participa da guarda mesmo com arquivos sem bytes. O manifesto e os avisos indicam as faltas. A limpeza diária confere o resumo do índice e seu comprovante. Abre um ponto inteiro ao menos uma vez por semana e sempre que precisar substituir o último ponto aberto. Uma pendência informa o motivo e a idade e se torna urgente a partir de três dias.
 
+### Tráfego da conferência de guarda
+
+O ensaio `foco-copia` em `94fc3def` passou em 31 de 31 testes. A medição no simulador contou os bytes lidos do acervo de um ponto com um arquivo sintético de 2,5 MB.
+
+| Conferência | Total lido (bytes) | Partes de dados lidas (bytes) |
+|---|---:|---:|
+| Primeira | 2.508.224 | 2.501.636 |
+| Diária sem mudança | 4.556 | 0 |
+| Semanal | 2.511.035 | 2.501.637 |
+
+A diária sem mudança leu apenas metadados. A semanal releu o ponto inteiro.
+
+Para 100 pessoas em 30 dias, a projeção considera até cinco leituras completas de 1,4 GB, com 400 MB de banco e 1 GB de arquivos por ponto, e 25 conferências de metadados de até 288 KiB. São cerca de **7,01 GB/mês** de saída para a guarda. Somados aos **10,07 GB/mês** das rodadas e do rodízio, a projeção total é de **17,08 GB/mês** de saída do acervo. O tráfego no provedor e as aberturas extraordinárias ficam por medir no OP-11. [Premissas da projeção](../operacao/op-06-armazenamento.md#conta-mensal-para-100-pessoas)
+
 ## Credencial da cópia
 
 Conferir com conta real e objeto sintético antes de publicar. A credencial da rotina copia, lista e lê para conferir. A credencial de restauração só lê. A credencial da rotina deve falhar ao apagar ou alterar uma versão protegida. A limpeza por prazo usa outra identidade ou o ciclo de vida do serviço.

@@ -19,6 +19,8 @@ import {
   Clock3,
   CloudOff,
   Ellipsis,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   Files,
   FileText,
@@ -89,6 +91,8 @@ const icones = {
   concluido: CheckCircle2,
   detalhe: ChevronDown,
   erro: AlertCircle,
+  eye: Eye,
+  "eye-off": EyeOff,
   fechar: X,
   informacao: CircleHelp,
   lista: ClipboardList,
@@ -174,6 +178,7 @@ export function Campo({
   id,
   disabled,
   icone,
+  acao,
   rotuloOculto = false,
   "aria-describedby": descritoPor,
   ...props
@@ -182,6 +187,7 @@ export function Campo({
   erro?: string | undefined;
   id: string;
   icone?: NomeIcone;
+  acao?: ReactNode;
   rotuloOculto?: boolean;
 }) {
   const descricoes =
@@ -191,7 +197,9 @@ export function Campo({
       <label htmlFor={id} className={rotuloOculto ? "leitor" : undefined}>
         {rotulo}
       </label>
-      <div className={`campo-controle${icone ? " campo-controle--icone" : ""}`}>
+      <div
+        className={`campo-controle${icone ? " campo-controle--icone" : ""}${acao ? " campo-controle--acao" : ""}`}
+      >
         {icone && <Icone nome={icone} className="campo-icone" />}
         <input
           id={id}
@@ -200,7 +208,8 @@ export function Campo({
           aria-describedby={descricoes}
           {...props}
         />
-        {disabled && <Icone nome="permissao" className="campo-cadeado" />}
+        {acao}
+        {disabled && !acao && <Icone nome="permissao" className="campo-cadeado" />}
       </div>
       {erro && (
         <span id={`${id}-erro`} role="alert" className="erro">
@@ -208,6 +217,29 @@ export function Campo({
         </span>
       )}
     </div>
+  );
+}
+
+export function CampoSenha(props: Omit<ComponentProps<typeof Campo>, "type" | "acao">) {
+  const [visivel, mostrar] = useState(false);
+  return (
+    <Campo
+      {...props}
+      type={visivel ? "text" : "password"}
+      acao={
+        <Botao
+          type="button"
+          variante="texto"
+          className="campo-senha-revelar"
+          aria-label={visivel ? "Ocultar caracteres" : "Mostrar caracteres"}
+          aria-controls={props.id}
+          disabled={props.disabled}
+          onClick={() => mostrar(!visivel)}
+        >
+          <Icone nome={visivel ? "eye-off" : "eye"} tamanho={18} />
+        </Botao>
+      }
+    />
   );
 }
 
@@ -357,9 +389,23 @@ export function Dialogo({
   }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const origem = useRef<HTMLElement | null>(null);
+  const focoAntesDeAbrir = useRef<HTMLElement | null>(null);
   const ultimoAcionador = useRef<HTMLElement | null>(null);
   const acabouDeAbrir = useRef(true);
   useImperativeHandle(ref, () => dialogo.current as HTMLDialogElement, []);
+  useLayoutEffect(() => {
+    const elemento = dialogo.current;
+    if (!elemento) return;
+    // O foco da abertura vem dentro de showModal(). Quando a página está coberta ele não vem, e
+    // o primeiro foco depois disso é escolha da pessoa: desviá-lo faria o texto dela se perder.
+    const observador = new MutationObserver(() => {
+      if (!elemento.open || !acabouDeAbrir.current) return;
+      acabouDeAbrir.current = false;
+      origem.current = ultimoAcionador.current;
+    });
+    observador.observe(elemento, { attributeFilter: ["open"] });
+    return () => observador.disconnect();
+  }, []);
   useEffect(() => {
     const registrar = (evento: Event) => {
       if (dialogo.current?.open || !(evento.target instanceof Element)) return;
@@ -406,6 +452,7 @@ export function Dialogo({
         if (acabouDeAbrir.current && evento.currentTarget.open) {
           acabouDeAbrir.current = false;
           const anterior = evento.relatedTarget;
+          focoAntesDeAbrir.current = anterior instanceof HTMLElement ? anterior : null;
           origem.current =
             ultimoAcionador.current ?? (anterior instanceof HTMLElement ? anterior : null);
           const indicado = focoInicialRef?.current;
@@ -430,11 +477,20 @@ export function Dialogo({
         acabouDeAbrir.current = true;
         let voltou = false;
         const alvo = acionador === undefined ? origem.current : acionador;
-        if (podeFocar(alvo)) {
+        // O evento close pode chegar depois de a pessoa já ter mudado o foco.
+        const focoAtual = document.activeElement;
+        const mudouFoco =
+          focoAtual instanceof HTMLElement &&
+          !evento.currentTarget.contains(focoAtual) &&
+          focoAtual !== alvo &&
+          focoAtual !== focoAntesDeAbrir.current &&
+          podeFocar(focoAtual);
+        if (!mudouFoco && podeFocar(alvo)) {
           alvo.focus();
           voltou = document.activeElement === alvo;
         }
-        if (!voltou && podeFocar(focoAlternativoRef?.current)) focoAlternativoRef.current.focus();
+        if (!mudouFoco && !voltou && podeFocar(focoAlternativoRef?.current))
+          focoAlternativoRef.current.focus();
         onClose?.(evento);
       }}
       {...props}

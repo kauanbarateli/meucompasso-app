@@ -21,7 +21,7 @@ export default {
       paragrafos: [
         "A conta é sua e de uma pessoa só. Não passe a sua senha para ninguém.",
         "Informe um e-mail que seja seu.",
-        "Ainda não há como recuperar a senha sozinho. Se precisar, fale pelo contato.",
+        "Para recuperar a senha, peça um link na tela de entrada. O link chega ao e-mail confirmado da conta.",
       ],
     },
     {

@@ -230,7 +230,10 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
       try {
         resposta = await configuracao.enviar(new Request(pedido.url));
       } catch (erro) {
-        if (erro instanceof TypeError || (erro instanceof DOMException && erro.name === "TimeoutError")) {
+        if (
+          erro instanceof TypeError ||
+          (erro instanceof DOMException && erro.name === "TimeoutError")
+        ) {
           throw new ErroDeLeitura(true);
         }
         throw erro;
@@ -238,7 +241,9 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
       const { status } = resposta;
       if (status === 404) return null;
       if (!resposta.ok) {
-        throw new ErroDeLeitura(status === 408 || status === 429 || (status >= 500 && status !== 501 && status !== 505));
+        throw new ErroDeLeitura(
+          status === 408 || status === 429 || (status >= 500 && status !== 501 && status !== 505),
+        );
       }
       return resposta.body;
     },

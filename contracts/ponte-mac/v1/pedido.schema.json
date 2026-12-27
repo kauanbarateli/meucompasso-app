@@ -11,9 +11,135 @@
     {
       "$ref": "#/$defs/conta"
     },
-    { "$ref": "#/$defs/acesso" }
+    { "$ref": "#/$defs/acesso" },
+    { "$ref": "#/$defs/drive" }
   ],
   "$defs": {
+    "drive": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "multiple"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "escolherArquivos"
+            },
+            "multiple": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "selection_id", "parent_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "iniciarEnvio"
+            },
+            "selection_id": {
+              "$ref": "#/$defs/id"
+            },
+            "parent_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "object_id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^/\\\\:\\u0000-\\u001f\\u007f]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "iniciarEnvio"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^/\\\\:\\u0000-\\u001f\\u007f]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "estadoDaTransferencia"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "cancelarTransferencia"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "object_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "abrirArquivo"
+            },
+            "object_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      ]
+    },
     "consultar": {
       "type": "object",
       "additionalProperties": false,
@@ -34,7 +160,11 @@
         }
       },
       "if": {
-        "properties": { "name": { "const": "detalheDaTarefa" } }
+        "properties": {
+          "name": {
+            "enum": ["detalheDaReserva", "detalheDaTarefa", "detalheDoEvento", "reservasDaTarefa"]
+          }
+        }
       },
       "then": {
         "properties": {
@@ -80,7 +210,26 @@
             }
           },
           "else": {
-            "properties": { "params": false }
+            "if": {
+              "properties": { "name": { "const": "semanaDaAgenda" } }
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "required": ["date"],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": { "params": false }
+            }
           }
         }
       }

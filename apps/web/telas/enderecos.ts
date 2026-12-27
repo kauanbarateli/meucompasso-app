@@ -2,6 +2,7 @@
 export const ENDERECOS = {
   painel: "/",
   tarefas: "/tarefas",
+  agenda: "/agenda",
   biblioteca: "/biblioteca",
   drive: "/drive",
   ajustes: "/ajustes",

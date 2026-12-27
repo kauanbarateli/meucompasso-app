@@ -4,9 +4,9 @@ import AppKit
 /// atalho sem ação confunde quem usa.
 @MainActor
 enum MenuPrincipal {
-    static func montar(nome: String, comVitrine: Bool) -> NSMenu {
+    static func montar(nome: String, comVitrine: Bool, transparencia: NSMenuItem?) -> NSMenu {
         let principal = NSMenu()
-        for menu in [app(nome), arquivo(), editar(), visualizar(), ir(comVitrine), janela()] {
+        for menu in [app(nome), arquivo(), editar(), visualizar(transparencia), ir(comVitrine), janela()] {
             let item = NSMenuItem()
             item.submenu = menu
             principal.addItem(item)
@@ -46,7 +46,7 @@ enum MenuPrincipal {
         return menu
     }
 
-    private static func visualizar() -> NSMenu {
+    private static func visualizar(_ transparencia: NSMenuItem?) -> NSMenu {
         let menu = NSMenu(title: "Visualizar")
         item(menu, "Recarregar", #selector(Aplicativo.recarregar(_:)), "r")
         menu.addItem(.separator())
@@ -55,6 +55,10 @@ enum MenuPrincipal {
         item(menu, "Reduzir", #selector(Aplicativo.reduzir(_:)), "-")
         menu.addItem(.separator())
         item(menu, "Entrar em tela cheia", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+        if let transparencia {
+            menu.addItem(.separator())
+            menu.addItem(transparencia)
+        }
         return menu
     }
 

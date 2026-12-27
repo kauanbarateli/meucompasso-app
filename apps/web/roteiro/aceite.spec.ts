@@ -50,6 +50,20 @@ test("sair encerra a sessão", async ({ page }) => {
   await expect(page).toHaveURL(/\/entrar$/);
 });
 
+test("sair pelo formulário simples também apaga o envio pendente da aba", async ({ page }) => {
+  await entrarSemAceite(page, await criarConta(undefined, { semAceite: true }));
+  await page.evaluate(() => sessionStorage.setItem("tarefas.envio", '{"tarefa":"sintetica"}'));
+  // Sem resposta ao pedido do código, a tela envia o formulário como sem JavaScript.
+  await page.route("**/api/sair", (rota) =>
+    rota.request().resourceType() === "fetch" ? rota.abort() : rota.continue(),
+  );
+
+  await page.getByRole("button", { name: "Sair" }).click();
+
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  expect(await page.evaluate(() => sessionStorage.getItem("tarefas.envio"))).toBeNull();
+});
+
 test("aceita sem JavaScript", async ({ browser, baseURL }) => {
   const contexto = await browser.newContext({
     javaScriptEnabled: false,

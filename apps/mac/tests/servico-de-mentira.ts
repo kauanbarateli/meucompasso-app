@@ -7,6 +7,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { instante } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { comContaSintetica } from "../../web/roteiro/memoria/conta.ts";
 import { criarDadosEmMemoria } from "../../web/roteiro/memoria/dados.ts";
 
 /** Duas contas sintéticas, cada uma com os próprios dados. */
@@ -28,8 +29,11 @@ export function servicoDeMentira(porta: number) {
     },
   });
   // Cada adaptador lê o guardado ao nascer e depois vive na própria memória.
-  const criar = () =>
-    criarDadosEmMemoria(null, { agora: () => instante(new Date().toISOString()) }).porta;
+  const criar = () => {
+    const relogio = { agora: () => instante(new Date().toISOString()) };
+    // A casca confirma a sessão lendo a conta: sem ela a cobertura não sai.
+    return comContaSintetica(criarDadosEmMemoria(null, relogio).porta, null);
+  };
   const dados = new Map([
     [CONTA_A, criar()],
     [CONTA_B, criar()],
@@ -168,7 +172,16 @@ export function servicoDeMentira(porta: number) {
       }
       estado.envios.push({ conta, operacao: corpo });
       const recibo = await daConta.enviar(JSON.parse(corpo) as Operacao);
-      return responder(resposta, 200, JSON.stringify({ receipt: recibo }));
+      // O app lê o recibo inteiro de `sync/v1`; o adaptador em memória devolve só o que a tela usa.
+      const inteiro = {
+        contract: "sync/v1",
+        ...recibo,
+        change_number: estado.envios.length,
+        recorded_at: new Date().toISOString(),
+        conflicts: [],
+        last_change: null,
+      };
+      return responder(resposta, 200, JSON.stringify({ receipt: inteiro }));
     } catch (erro) {
       if (!(erro instanceof FalhaDeDados)) throw erro;
       return falha(400, erro.codigo, erro.message);
@@ -176,7 +189,11 @@ export function servicoDeMentira(porta: number) {
   }
 
   const servidor = createServer((pedido, resposta) => {
-    void atender(pedido, resposta).catch(() => resposta.destroy());
+    void atender(pedido, resposta).catch((erro) => {
+      // Sem isto, um erro daqui parece queda de rede no app.
+      process.stderr.write(`serviço de mentira: ${erro?.stack ?? erro}\n`);
+      resposta.destroy();
+    });
   });
 
   return {

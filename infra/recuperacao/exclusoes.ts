@@ -20,6 +20,8 @@ const FORMATOS = {
   device: { owner_id: UUID, client_id: NOME },
   /** Aceite retirado de uma capacidade. */
   consent: { owner_id: UUID, client_id: NOME, capability: NOME },
+  /** Autorização de IA retirada em uma versão da autorização. */
+  ai_permission: { owner_id: UUID, id: UUID, version: /^[1-9][0-9]{0,9}$/ },
   /** Registro excluído. */
   record: { table: /^[a-z_]+$/, owner_id: UUID, id: UUID, version: /^[1-9][0-9]{0,18}$/ },
 } as const;
@@ -91,8 +93,12 @@ function lerLista(armazem: Armazem, recuperarPendente = false) {
   const cabeca = JSON.parse(lerComMarca(armazem, CABECA).toString("utf8")) as Cabeca;
   const nomes = armazem.listar(PASTA);
   const inicio = cabeca.after ?? 0;
-  if (!Number.isSafeInteger(inicio) || inicio < 0 ||
-      !Number.isSafeInteger(cabeca.number) || cabeca.number < inicio) {
+  if (
+    !Number.isSafeInteger(inicio) ||
+    inicio < 0 ||
+    !Number.isSafeInteger(cabeca.number) ||
+    cabeca.number < inicio
+  ) {
     throw new ListaDeExclusoesIlegivel("A lista de exclusões tem uma referência inválida.");
   }
   const eventos: EventoDeExclusao[] = [];
@@ -136,7 +142,16 @@ function lerLista(armazem: Armazem, recuperarPendente = false) {
       `A lista de exclusões tem item sem publicação a partir de ${cabeca.number + 1}.`,
     );
   }
-  return { inicio, fim, nomes, eventos, exclusoes: eventos.map((e) => e.exclusion), resumos, pendente, ultimo };
+  return {
+    inicio,
+    fim,
+    nomes,
+    eventos,
+    exclusoes: eventos.map((e) => e.exclusion),
+    resumos,
+    pendente,
+    ultimo,
+  };
 }
 
 export function lerExclusoes(armazem: Armazem): ListaDeExclusoes {
@@ -206,7 +221,11 @@ export function identidadeDoEvento({ occurred_at, exclusion }: EventoDeExclusao)
 }
 
 /** Completa a lista local dentro da trava de exclusões, usando o acervo já autenticado. */
-export function completarExclusoes(armazem: Armazem, eventos: EventoDeExclusao[], depoisDe?: number) {
+export function completarExclusoes(
+  armazem: Armazem,
+  eventos: EventoDeExclusao[],
+  depoisDe?: number,
+) {
   if (!armazem.listar(CABECA).includes(CABECA) && !armazem.listar(PASTA).length) {
     publicar(armazem, depoisDe ?? 0, null, depoisDe);
   }
@@ -214,11 +233,14 @@ export function completarExclusoes(armazem: Armazem, eventos: EventoDeExclusao[]
   let novos = eventos;
   if (depoisDe !== undefined) {
     const deslocamento = depoisDe - lista.inicio;
-    if (deslocamento < 0 || deslocamento > lista.eventos.length ||
-        eventos.some((evento, i) => {
-          const local = lista.eventos[i + deslocamento];
-          return local && identidadeDoEvento(local) !== identidadeDoEvento(evento);
-        })) {
+    if (
+      deslocamento < 0 ||
+      deslocamento > lista.eventos.length ||
+      eventos.some((evento, i) => {
+        const local = lista.eventos[i + deslocamento];
+        return local && identidadeDoEvento(local) !== identidadeDoEvento(evento);
+      })
+    ) {
       throw new ListaDeExclusoesIlegivel("A sequência do preparo diverge da lista do acervo.");
     }
     novos = eventos.slice(lista.eventos.length - deslocamento);
@@ -353,6 +375,17 @@ async function reaplicarUma(conexao: pg.Client, e: Exclusao, doTitular: string[]
       [e.owner_id, e.client_id, e.capability],
     );
     mudou = Boolean(rowCount);
+  } else if (e.kind === "ai_permission") {
+    if (doTitular.includes("ai_permissions")) {
+      const { rowCount } = await conexao.query(
+        `UPDATE public.ai_permissions
+            SET enabled = FALSE, version = $3::integer, changed_at = now(),
+                changed_channel = 'trabalho'
+          WHERE owner_id = $1 AND id = $2 AND version <= $3::integer AND enabled`,
+        [e.owner_id, e.id, e.version],
+      );
+      mudou = Boolean(rowCount);
+    }
   } else if (e.table === "stored_objects") {
     mudou = await emTransacaoDeExclusao(conexao, () =>
       apagarArquivos(conexao, e.owner_id, e, doTitular.includes("drive_entries")),

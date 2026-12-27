@@ -174,7 +174,9 @@ export async function abrirAcervo({
 
   function ilegivel(erro: unknown) {
     return (
-      erro instanceof ParteIlegivel || erro instanceof ObjetoIlegivel || erro instanceof SyntaxError ||
+      erro instanceof ParteIlegivel ||
+      erro instanceof ObjetoIlegivel ||
+      erro instanceof SyntaxError ||
       (erro instanceof ErroDeLeitura && !erro.transitoria)
     );
   }
@@ -342,10 +344,12 @@ export async function abrirAcervo({
     if (!faltam.length) return;
     const testemunha = cifrarObjeto(
       `indices/testemunha/${numero}`,
-      Buffer.from(JSON.stringify({
-        ponto: indice.ultimoPonto ?? indice.cabeca?.numero ?? 0,
-        resumo: resumoDoIndice,
-      })),
+      Buffer.from(
+        JSON.stringify({
+          ponto: indice.ultimoPonto ?? indice.cabeca?.numero ?? 0,
+          resumo: resumoDoIndice,
+        }),
+      ),
       cifra,
       origem,
     );
@@ -398,7 +402,10 @@ export async function abrirAcervo({
         const chave = prefixo + numero;
         if (!presentes.has(chave)) continue;
         try {
-          const marca = await decodificar<{ resumo?: string }>(`indices/testemunha/${numero}`, chave);
+          const marca = await decodificar<{ resumo?: string }>(
+            `indices/testemunha/${numero}`,
+            chave,
+          );
           if (marca.resumo === resumoDoIndice) return true;
         } catch (erro) {
           if (!ilegivel(erro)) throw erro;
@@ -411,8 +418,11 @@ export async function abrirAcervo({
       let inicio: number | undefined;
       for (const { chave, gravadoEm } of objetosListados) {
         const data = gravadoEm?.getTime();
-        if (chave.startsWith(prefixoPendencia) && data !== undefined &&
-          data > (indice.ultimaGuardaEm ?? -Infinity)) {
+        if (
+          chave.startsWith(prefixoPendencia) &&
+          data !== undefined &&
+          data > (indice.ultimaGuardaEm ?? -Infinity)
+        ) {
           inicio = Math.min(inicio ?? data, data);
         }
       }
@@ -517,10 +527,7 @@ export async function abrirAcervo({
 
     ultimoRegistroDeExclusoes,
 
-    async publicarExclusoes(
-      eventos: EventoDeExclusao[],
-      esquecidas: number,
-    ) {
+    async publicarExclusoes(eventos: EventoDeExclusao[], esquecidas: number) {
       const rodada =
         Math.max(
           sequencias(prefixoExclusoes)[0] ?? 0,
@@ -564,12 +571,7 @@ export async function abrirAcervo({
       indice.controlesEstragados = [...controles];
       const conteudo = Buffer.from(JSON.stringify(indice));
       resumoDoIndice = resumo(conteudo);
-      const bytes = cifrarObjeto(
-        `indices/${numero}`,
-        conteudo,
-        cifra,
-        origem,
-      );
+      const bytes = cifrarObjeto(`indices/${numero}`, conteudo, cifra, origem);
       await gravarConferido(prefixoIndice + numero, bytes);
       // A testemunha fica fora do índice que ela comprova, só após a leitura de volta.
       await atestar();

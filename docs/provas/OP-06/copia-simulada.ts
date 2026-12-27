@@ -75,9 +75,7 @@ function resultado(
     auditoria: avisos,
     avisos: [
       ...avisos.map(({ codigo, contagem }) => `${codigo} (${contagem})`),
-      ...(faltas.length
-        ? [`Arquivos sem bytes íntegros no ponto (${faltas.length}).`]
-        : []),
+      ...(faltas.length ? [`Arquivos sem bytes íntegros no ponto (${faltas.length}).`] : []),
     ],
   };
 }
@@ -121,7 +119,8 @@ async function publicarLista(
     if (inicio > esquecidas) throw erro;
     const deslocamento = esquecidas - inicio;
     const recuperadas = eventos.slice(deslocamento, deslocamento + quantidade);
-    if (recuperadas.length !== quantidade || resumo(JSON.stringify(recuperadas)) !== esperado) throw erro;
+    if (recuperadas.length !== quantidade || resumo(JSON.stringify(recuperadas)) !== esperado)
+      throw erro;
     aberto.avisos.push({ codigo: "LISTA_DE_EXCLUSOES_REPOSTA", contagem: quantidade });
     anterior = { ...erro.comprovante, eventos: recuperadas, degradada: true };
   }
@@ -131,12 +130,19 @@ async function publicarLista(
     throw new Error("A lista do preparo está fora da sequência do acervo.");
   }
   const locais = eventos.slice(esquecidas - inicio);
-  if (locais.some((evento, i) => {
-    const conhecido = conhecidas[i];
-    return conhecido && identidadeDoEvento(conhecido) !== identidadeDoEvento(evento);
-  })) throw new Error("A lista de exclusões diverge da que já está no acervo.");
-  if (anterior?.rodada && !anterior.degradada && conhecidas.length >= locais.length) return anterior;
-  if (anterior?.degradada && !aberto.avisos.some(({ codigo }) => codigo === "LISTA_DE_EXCLUSOES_REPOSTA")) {
+  if (
+    locais.some((evento, i) => {
+      const conhecido = conhecidas[i];
+      return conhecido && identidadeDoEvento(conhecido) !== identidadeDoEvento(evento);
+    })
+  )
+    throw new Error("A lista de exclusões diverge da que já está no acervo.");
+  if (anterior?.rodada && !anterior.degradada && conhecidas.length >= locais.length)
+    return anterior;
+  if (
+    anterior?.degradada &&
+    !aberto.avisos.some(({ codigo }) => codigo === "LISTA_DE_EXCLUSOES_REPOSTA")
+  ) {
     aberto.avisos.push({ codigo: "LISTA_DE_EXCLUSOES_REPOSTA", contagem: conhecidas.length });
   }
   return aberto.publicarExclusoes([...conhecidas, ...locais.slice(conhecidas.length)], esquecidas);
@@ -303,12 +309,19 @@ export async function publicarCopia(op: Operacao) {
   const base = nomes[ponto.full];
   const pontoAnterior = Object.values(indice.pontos).find((p) => p.base === base);
   const fimNaCaptura = ponto.exclusions.at(-1);
-  const exclusoesNaBase = pontoAnterior?.exclusoesNaBase ?? (ponto.segments.length
-    ? 0
-    : fimNaCaptura ? Number(fimNaCaptura.slice("exclusoes/".length)) : lerExclusoes(armazem).inicio);
+  const exclusoesNaBase =
+    pontoAnterior?.exclusoesNaBase ??
+    (ponto.segments.length
+      ? 0
+      : fimNaCaptura
+        ? Number(fimNaCaptura.slice("exclusoes/".length))
+        : lerExclusoes(armazem).inicio);
   const esquecidas = exclusoes.esquecidas ?? 0;
-  if (!Number.isSafeInteger(exclusoesNaBase) || exclusoesNaBase < esquecidas ||
-      exclusoesNaBase > esquecidas + exclusoes.eventos.length) {
+  if (
+    !Number.isSafeInteger(exclusoesNaBase) ||
+    exclusoesNaBase < esquecidas ||
+    exclusoesNaBase > esquecidas + exclusoes.eventos.length
+  ) {
     throw new ParteIlegivel("A base é anterior às exclusões já expurgadas. Faça uma completa.");
   }
   indice.pontos[numero] = {
@@ -348,7 +361,8 @@ export async function abrirCopia(op: Operacao) {
   }
 
   if (numero < indice.cabeca.numero) avisos.push({ codigo: "PONTO_ANTERIOR", contagem: 1 });
-  if (guardado.faltas.length) avisos.push({ codigo: "ARQUIVOS_SEM_BYTES", contagem: guardado.faltas.length });
+  if (guardado.faltas.length)
+    avisos.push({ codigo: "ARQUIVOS_SEM_BYTES", contagem: guardado.faltas.length });
 
   function gravar(nome: string, bytes: Buffer, substituir = false) {
     const conteudo = decifrarObjeto(nome, bytes, cifra, origem);
@@ -442,7 +456,19 @@ export async function reabrirPreparo(op: Operacao, aberto?: AcervoAberto) {
   function estadoDoPreparo() {
     const local = numeroDoUltimoPonto(armazem);
     const expurgado = local !== null && local <= remoto.maiorPonto && !remoto.indice.pontos[local];
-    return { armazem, numeroMinimo, completa: remoto.indiceRecuperado || expurgado };
+    const ponto = local === null ? null : lerPonto(armazem, local);
+    const basePublicada =
+      ponto &&
+      Object.values(remoto.indice.pontos).some(
+        (guardado) => guardado.base && remoto.indice.objetos[guardado.base]?.nome === ponto.full,
+      );
+    // Um trecho não informa quantas exclusões a base desconhecida já tinha visto.
+    const baseDesconhecida = Boolean(ponto?.segments.length && !basePublicada);
+    return {
+      armazem,
+      numeroMinimo,
+      completa: remoto.indiceRecuperado || expurgado || baseDesconhecida,
+    };
   }
   if (numeroDoUltimoPonto(armazem) !== null) return estadoDoPreparo();
   if (remoto.indice.cabeca) {
@@ -480,6 +506,8 @@ export async function reabrirPreparo(op: Operacao, aberto?: AcervoAberto) {
     }
   }
   const lista = await exclusoesDoAcervo(remoto, op);
-  await armazem.sobTrava("exclusoes", () => completarExclusoes(armazem, lista?.eventos ?? [], lista?.esquecidas ?? 0));
+  await armazem.sobTrava("exclusoes", () =>
+    completarExclusoes(armazem, lista?.eventos ?? [], lista?.esquecidas ?? 0),
+  );
   return { armazem, numeroMinimo, completa: true };
 }

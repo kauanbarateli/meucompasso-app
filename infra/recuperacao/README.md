@@ -68,6 +68,7 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 - Versão atual sem conteúdo íntegro mantém o serviço fechado até escolher um ponto íntegro ou aceitar as faltas explicitamente. Versões antigas sem conteúdo são contadas. Cópia do banco velha (mais de 60 minutos), ausente ou alterada exige escolher um ponto ou aceitar o atraso.
 - **A chave e a identidade esperada são guardadas fora do acervo.** Ao reabrir o destino, passe as duas para `criarArmazem`.
 
+- A exclusão só é anotada depois de a origem confirmar a exclusão ou revogação. Anotá-la antes pode deixar dados reaparecerem sem aviso após o expurgo.
 - A lista de exclusões é encadeada por número e resumo, com referência própria em `cabecas/exclusoes`. A restauração aplica as exclusões tardias sob trava antes de liberar. A exclusão atinge a versão anotada e as anteriores. O resultado separa exclusões que surtiram efeito das que ficaram sem efeito.
 
 ## Limites conhecidos

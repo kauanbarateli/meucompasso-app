@@ -73,14 +73,22 @@ export async function planejarExpurgo(op: Operacao, fazerCompleta?: () => Promis
   const avisos: AcervoAberto["avisos"] = [];
   let agoraDoAcervo = Number.NaN;
   async function pendente(codigo: string) {
-    const idadeMs = Number.isFinite(agoraDoAcervo) ? await aberto.anotarPendencia(codigo, agoraDoAcervo) : 0;
+    const idadeMs = Number.isFinite(agoraDoAcervo)
+      ? await aberto.anotarPendencia(codigo, agoraDoAcervo)
+      : 0;
     const urgente = idadeMs >= IDADE_DA_PENDENCIA_URGENTE_MS;
     return {
-      chaves: [] as string[], removidos: [] as number[], indice: aberto.indice.rodada,
-      exclusoes: null, pendencias: 1, pendencia: { motivo: codigo, idadeMs, urgente },
-      avisos: [...avisos, { codigo, contagem: 1 }, ...(
-        urgente ? [{ codigo: "EXPURGO_PENDENCIA_URGENTE", contagem: 1 }] : []
-      )],
+      chaves: [] as string[],
+      removidos: [] as number[],
+      indice: aberto.indice.rodada,
+      exclusoes: null,
+      pendencias: 1,
+      pendencia: { motivo: codigo, idadeMs, urgente },
+      avisos: [
+        ...avisos,
+        { codigo, contagem: 1 },
+        ...(urgente ? [{ codigo: "EXPURGO_PENDENCIA_URGENTE", contagem: 1 }] : []),
+      ],
     };
   }
   if (aberto.indiceRecuperado) throw new Error("Repare a cabeceira antes de planejar o expurgo.");
@@ -106,10 +114,14 @@ export async function planejarExpurgo(op: Operacao, fazerCompleta?: () => Promis
       if (novoDepoisDe !== undefined && numero <= novoDepoisDe) return null;
       const ultimaLeitura = aberto.indice.leituraCompletaDaGuarda;
       // Se o plano deixaria de guardar o ponto já aberto, confira o substituto antes de seguir.
-      if (novoDepoisDe === undefined && ultimaLeitura && agora >= ultimaLeitura.em &&
+      if (
+        novoDepoisDe === undefined &&
+        ultimaLeitura &&
+        agora >= ultimaLeitura.em &&
         agora - ultimaLeitura.em < INTERVALO_DE_LEITURA_COMPLETA_MS &&
         manter.some(([guardado]) => Number(guardado) === ultimaLeitura.ponto) &&
-        await aberto.conferirComprovanteDoIndice()) {
+        (await aberto.conferirComprovanteDoIndice())
+      ) {
         if (recusados.size) avisos.push({ codigo: "PONTOS_INCOMPLETOS", contagem: recusados.size });
         return manter;
       }
@@ -202,8 +214,10 @@ export async function planejarExpurgo(op: Operacao, fazerCompleta?: () => Promis
     if (chave.startsWith(aberto.prefixoRegistroExclusoes)) {
       return chave !== aberto.prefixoRegistroExclusoes + exclusao;
     }
-    return chave.startsWith(aberto.prefixoPendencia) ||
-      (chave.startsWith(aberto.prefixoRelogio) && chave !== testemunhaDaLimpeza);
+    return (
+      chave.startsWith(aberto.prefixoPendencia) ||
+      (chave.startsWith(aberto.prefixoRelogio) && chave !== testemunhaDaLimpeza)
+    );
   });
   return {
     chaves,
