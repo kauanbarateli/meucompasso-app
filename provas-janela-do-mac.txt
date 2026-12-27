@@ -1,0 +1,14 @@
+provas/janela-do-mac (3489f5a0620139300bb165b320563ce461dd5d04): VERMELHO
+minutos: 36
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 24 s
+roteiro-1de4: success, 415 s (preparo 59 s), 196 passaram, 0 falharam, 60 pulados
+roteiro-2de4: success, 386 s (preparo 57 s), 185 passaram, 0 falharam, 201 pulados
+roteiro-3de4: failure, 377 s (preparo 64 s), 147 passaram, 1 falharam, 53 pulados
+  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas ⇒ Test timeout of 30000ms exceeded.
+roteiro-4de4: failure, 337 s (preparo 62 s), 252 passaram, 2 falharam, 107 pulados
+  [next-safari] historico-de-janela.spec.ts › tema light › recarregar uma janela aberta não acrescenta uma volta vazia ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Ajustes', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Ajustes', exact: true }) with timeout 5000ms - waiting for getByRol
+  [next] sessao.spec.ts › abrir o Painel dois dias depois renova o cookie ⇒ Error: expect(received).toBeGreaterThan(expected) Expected: > 1800840910.605 Received: 1800754510.548 Call Log: - Timeout 10000ms exceeded while waiting on the predicate
+testes-1de2: success, 181 s (preparo 16 s), 1129 passaram, 0 falharam, 79 pulados
+testes-2de2: success, 131 s (preparo 18 s), 1332 passaram, 0 falharam, 101 pulados
+tipos: success, 21 s
