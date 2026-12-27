@@ -13,6 +13,12 @@ export interface MinhaConta {
   nome: string;
   email: string;
   fuso: Fuso;
+  aparencia: {
+    theme: "sistema" | "claro" | "grafite";
+    transparency: boolean;
+    reduce_motion: boolean;
+    version: number;
+  };
 }
 
 /** A resposta de `fusoDaConta`, para quem vai trocar ou recusar uma sugestão. */
@@ -97,6 +103,24 @@ export function recusaDaSenha(
     return "Essa senha é fácil de adivinhar ou já vazou. Escolha outra.";
   }
   return null;
+}
+
+/** Escolhas da conta, independentes das restrições do aparelho. */
+export interface Aparencia {
+  tema: "sistema" | "claro" | "grafite";
+  transparencia: boolean;
+  reduzirMovimento: boolean;
+}
+
+export const APARENCIA_INICIAL: Readonly<Aparencia> = {
+  tema: "sistema",
+  transparencia: true,
+  reduzirMovimento: false,
+};
+
+/** Uma restrição do sistema sempre prevalece sobre a escolha da conta. */
+export function movimentoReduzido(escolha: Aparencia, sistemaReduz: boolean): boolean {
+  return escolha.reduzirMovimento || sistemaReduz;
 }
 
 /** Os três atalhos do perfil têm nomes fixos, mas a ordem é escolhida pela pessoa. */

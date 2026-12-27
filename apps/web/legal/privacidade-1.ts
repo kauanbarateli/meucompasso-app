@@ -148,7 +148,9 @@ export default {
     },
     {
       titulo: "Cookie",
-      paragrafos: ["Usamos cookie para manter você conectado. Não há cookie de propaganda."],
+      paragrafos: [
+        "Usamos cookie para manter você conectado. Outro guarda apenas tema, transparência e movimento neste navegador, por até um ano, inclusive após sair, para aplicar a aparência ao abrir. Ele não identifica sua conta. Não há cookie de propaganda.",
+      ],
     },
     {
       titulo: "Quem recebe os seus dados",
@@ -227,6 +229,11 @@ export default {
         {
           nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As escolhas de tema, transparência e movimento.",
+          paraQue: "Aplicar a aparência escolhida nos aparelhos.",
           prazo: "Enquanto a conta existir.",
         },
         {

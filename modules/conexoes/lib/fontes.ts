@@ -23,7 +23,7 @@ export interface FontesDasConexoes {
 
 export type CadastroDoModulo = Pick<
   FontesDasConexoes,
-  "provedores" | "segredos" | "ids" | "registrar" | "prazoDaChamadaMs"
+  "provedores" | "segredos" | "ids" | "registrar" | "prazoDaChamadaMs" | "exigirConector"
 >;
 
 export interface FontesDoModulo extends Omit<CadastroDoModulo, "provedores" | "prazoDaChamadaMs"> {

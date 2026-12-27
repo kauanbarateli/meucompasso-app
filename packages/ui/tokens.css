@@ -472,3 +472,25 @@
     --mc-inicio-nevoa-data: 275px;
   }
 }
+
+/* A escolha da conta não desfaz a redução pedida pelo sistema. */
+:root[data-mc-reduzir-movimento] {
+  --mc-duracao-rapida: 0ms;
+  --mc-duracao-dialogo: 0ms;
+}
+
+:root[data-mc-sem-transparencia] {
+  --mc-vidro-topo: var(--mc-superficie-painel);
+  --mc-vidro-centro: var(--mc-superficie-painel);
+  --mc-vidro-base: var(--mc-superficie-painel);
+  --mc-desfoque-dialogo: 0px;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --mc-vidro-topo: var(--mc-superficie-painel);
+    --mc-vidro-centro: var(--mc-superficie-painel);
+    --mc-vidro-base: var(--mc-superficie-painel);
+    --mc-desfoque-dialogo: 0px;
+  }
+}
