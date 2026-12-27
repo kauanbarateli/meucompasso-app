@@ -200,7 +200,7 @@ test("faturas fecha sem perguntar quando só muda a escolha", async ({ page, app
 
 test("pagar fatura conserva o valor ao voltar", async ({ page, app }) => {
   await page.addInitScript(() => {
-    type Item = { instante: number; evento: string; alvo: string; pilha?: string };
+    type Item = { instante: number; evento: string; alvo: string; pilha?: string | undefined };
     const pagina = window as Window & {
       __focoDoToque?: Item[];
       __fimDoRegistroDeFoco?: boolean;
