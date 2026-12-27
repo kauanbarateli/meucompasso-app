@@ -749,7 +749,7 @@ jobs:
         run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - run: swift --version
       - name: testes do Swift
-        run: swift test --package-path apps/mac --scratch-path dist/mac/swift > "$RUNNER_TEMP/swift.log" 2>&1
+        run: swift test -Xswiftc -DENSAIO --package-path apps/mac --scratch-path dist/mac/swift > "$RUNNER_TEMP/swift.log" 2>&1
       - name: relatar
         if: ${{ !cancelled() }}
         env:

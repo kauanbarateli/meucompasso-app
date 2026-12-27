@@ -46,6 +46,10 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 
 `vercel.json` declara `/api/trabalhos` a cada 30 minutos, em `schedules`. A hospedagem manda `Authorization: Bearer <CRON_SECRET>`. No plano gratuito, o [limite](https://vercel.com/docs/schedules/limits) é de uma vez a cada 15 minutos, com até 15 de atraso; `schedules` está em beta. O formato antigo, `crons`, aceita [só uma vez por dia](https://vercel.com/docs/schedules) no gratuito e não serve. Nada foi publicado: confira de novo na publicação.
 
+## Origem de rede para limites de abuso
+
+`CABECALHO_DE_REDE` identifica o único cabeçalho fornecido por um proxy confiável. O valor previsto é `x-forwarded-for` quando a hospedagem for a primeira fronteira e sobrescrever valores externos. Antes da abertura, OP-01 precisa conferir no serviço publicado, enviando um valor forjado. Essa verificação ainda não foi feita. Quando a proteção estiver concluída, sem a configuração o cadastro fora da máquina ficará fechado, e a origem desconhecida seguirá o limite geral ([ADR 0066](../../docs/adr/0066-origem-e-limites-de-abuso.md)).
+
 ## Ambiente
 
 | Variável | Conteúdo |
@@ -55,7 +59,8 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `CADASTRO_ABERTO` | opcional: `sim` abre o cadastro fora de casa, se houver responsável e contato; outro valor fecha |
 | `RESPONSAVEL_PELOS_DADOS`, `CONTATO_PARA_DADOS` | quem responde e o e-mail ou endereço `https` de contato. Sem os dois, as páginas dizem que serão definidos |
 | `SESSAO_SEGREDO` | segredo das sessões, com 32 caracteres ou mais |
-| `RECIBO_CHAVE` | chave do resumo de conteúdo dos recibos |
+| `RECIBO_CHAVE` | chave do resumo de conteúdo dos recibos e, com rótulo separado, do limite de recuperação |
+| `LIMITE_RECUPERACAO_HORA` | opcional: pedidos de recuperação por endereço em uma hora; padrão 3, de 1 a 100 |
 | `CRON_SECRET` | segredo do agendador, com 16 caracteres ou mais. Sem ele, `/api/trabalhos` se recusa |
 
 A compilação não precisa de nenhuma. Sem elas, o primeiro pedido à API falha.

@@ -95,8 +95,6 @@ export function criarApiDeArquivos(
         const sessao = await fontes.sessoes.sessaoDe(pedido, fontes.relogio.agora());
         if (!sessao) throw new Recusa("sem_sessao");
         if (!escrita && !leitura) throw new Recusa("nao_encontrado");
-        for (const cookie of sessao.cabecalhos?.getSetCookie() ?? [])
-          cabecalhos.append("set-cookie", cookie);
         if (pedido.headers.has("cookie")) {
           const conta = pedido.headers.get("x-app-account");
           if (!conta) throw new Recusa("invalido");

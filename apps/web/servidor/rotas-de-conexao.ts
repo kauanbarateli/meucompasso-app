@@ -80,13 +80,11 @@ export function criarRotasDeConexao({
     });
   }
 
-  async function sessaoDe(pedido: Request, headers: Headers) {
+  async function sessaoDe(pedido: Request) {
     const marca = marcaDaSessao(pedido);
     if (!marca) return null;
     const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
     if (sessao?.canal !== "web") return null;
-    for (const cookie of sessao.cabecalhos?.getSetCookie() ?? [])
-      headers.append("set-cookie", cookie);
     return { titular: sessao.titular, sessao: marca };
   }
 
@@ -115,7 +113,7 @@ export function criarRotasDeConexao({
       const headers = cabecalhos();
       if (pedido.headers.get("origin") !== origem) return recusar("sem_permissao", headers);
       try {
-        const sessao = await sessaoDe(pedido, headers);
+        const sessao = await sessaoDe(pedido);
         if (!sessao || pedido.headers.get("x-app-account") !== sessao.titular)
           return recusar("sem_sessao", headers);
         await conferirAceite(sessao.titular);
@@ -142,7 +140,7 @@ export function criarRotasDeConexao({
       const inicio = performance.now();
       const headers = cabecalhos();
       try {
-        const sessao = await sessaoDe(pedido, headers);
+        const sessao = await sessaoDe(pedido);
         if (!sessao) return irParaEntradaOuAceite("/entrar", headers);
         await conferirAceite(sessao.titular);
         const parametros = new URL(pedido.url).searchParams;

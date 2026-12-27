@@ -67,10 +67,7 @@ export async function antesDoAceite(pedido: Request): Promise<Response | null> {
   const sessao = await sessaoDaWeb(pedido);
   if (!sessao || !(await pendentes(sessao.titular)).faltam.length) return null;
   const { pathname, search } = new URL(pedido.url);
-  return para(
-    daTelaDoAceite({ voltar: `${pathname}${search}` }),
-    sessao.cabecalhos?.getSetCookie(),
-  );
+  return para(daTelaDoAceite({ voltar: `${pathname}${search}` }));
 }
 
 const para = (destino: string, cookies: string[] = []) => {
@@ -94,7 +91,7 @@ async function entradaDoFormulario(pedido: Request) {
   const campos = await pedido.formData().catch(() => new FormData());
   if (campos.get("conta") !== sessao.titular) {
     const voltar = destinoDeVolta(campos.get("voltar"));
-    return para(daTelaDoAceite({ erro: "conta", voltar }), sessao.cabecalhos?.getSetCookie());
+    return para(daTelaDoAceite({ erro: "conta", voltar }));
   }
   return { sessao, campos };
 }
@@ -103,11 +100,10 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   const entrada = await entradaDoFormulario(pedido);
   if (entrada instanceof Response) return entrada;
   const { sessao, campos } = entrada;
-  const renovados = sessao.cabecalhos?.getSetCookie() ?? [];
   const { semConta, faltam } = await pendentes(sessao.titular);
   const voltar = destinoDeVolta(campos.get("voltar"));
-  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar }), renovados);
-  if (!faltam.length) return para(voltar ?? "/", renovados);
+  const tentarDeNovo = (erro: string) => para(daTelaDoAceite({ erro, voltar }));
+  if (!faltam.length) return para(voltar ?? "/");
   if (campos.get("aceite") !== "on") return tentarDeNovo("marque");
 
   const atuais = textosAtuais();
@@ -127,7 +123,7 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
   for (const { documento, versao } of gravados) {
     console.log(JSON.stringify({ evento: "aceite", documento, versao, contagem: 1 }));
   }
-  return para(voltar ?? "/", renovados);
+  return para(voltar ?? "/");
 }
 
 export async function sairPelaRota(pedido: Request): Promise<Response> {

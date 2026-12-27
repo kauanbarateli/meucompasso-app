@@ -44,8 +44,6 @@ export interface Sessao {
    * vivo. É o que uma operação só do aplicativo exige. A pessoa não concede isso no aceite.
    */
   doAplicativo: boolean;
-  /** Cabeçalhos adicionais que o verificador pede na resposta. */
-  cabecalhos?: Headers;
 }
 
 /**

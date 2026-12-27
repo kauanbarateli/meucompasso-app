@@ -12,7 +12,8 @@
     "./trabalhos": "./trabalhos.ts",
     "./arquivos": "./arquivos.ts",
     "./segredos": "./segredos.ts",
-    "./marca-da-sessao": "./marca-da-sessao.ts"
+    "./marca-da-sessao": "./marca-da-sessao.ts",
+    "./limites-de-abuso": "./limites-de-abuso.ts"
   },
   "dependencies": {
     "@app/base": "workspace:*",
