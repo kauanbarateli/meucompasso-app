@@ -1,15 +1,4 @@
-provas/foco-perfil (134537c14dd6929f7223d208f3a5e357ad9062db): VERMELHO
-minutos: 1
+provas/foco-perfil (b6b8dbb86a79d92098e753709638833941ab8dfa): VERDE
+minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 37 s, 179 passaram, 3 falharam, 0 pulados
-  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(3) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
-  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(49) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
-  1x a política de agora não sobra entrada: a lista completa é o inventário, sem repetir ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(49) ] to have a length of 53 but got 52 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vit
-  diferença: - []
-  diferença: + [
-  diferença: +   "conta.editarPerfil: falta exemplo de recibo aplicado em respostas-do-servico.json",
-  diferença: +   "conta: falta código de recibo foto_indisponivel em frasesDoRecibo",
-  diferença: +   "conta: falta exemplo do código de recibo foto_indisponivel em respostas-do-servico.json",
-  diferença: + ]
-  diferença: - 53
-  diferença: + 52
+foco: success, 242 s, 268 passaram, 0 falharam, 0 pulados
