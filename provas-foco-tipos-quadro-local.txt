@@ -1,4 +1,4 @@
-provas/foco-tipos-quadro-local (0d3399b2ee9d61dd06104032a2204e8e31b187ac): VERDE
+provas/foco-tipos-quadro-local (a3897e1d4ee6adfa9da01a976d801d32b5a97a44): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 24 s
+tipos: success, 23 s
