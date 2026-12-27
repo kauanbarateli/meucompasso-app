@@ -112,8 +112,9 @@ for (const tema of ["light", "dark"] as const) {
         });
         try {
           await page.reload({ waitUntil: "commit" });
-          await expect(painel).toBeAttached();
-          await expect(painel).toBeHidden();
+          const tituloCoberto = page.locator("h3", { hasText: "Tarefas de hoje" });
+          await expect(tituloCoberto).toBeAttached();
+          await expect(tituloCoberto).toBeHidden();
         } finally {
           liberar();
           await page.unrouteAll({ behavior: "wait" });
