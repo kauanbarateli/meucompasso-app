@@ -1,0 +1,32 @@
+provas/foco-tipos-leva-449 (79d92717193b32a682b773501f6aa130cba0365e): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 29 s
+  $ tsc -b
+  modules/tarefas/interface.tsx(760,18): error TS2304: Cannot find name 'prioridades'.
+  modules/tarefas/interface.tsx(760,18): error TS2304: Cannot find name 'prioridades'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2249 files in 1750ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
