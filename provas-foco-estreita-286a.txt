@@ -1,0 +1,5 @@
+provas/foco-estreita-286a (57b2e0b2c59817a5ac89116e98054af66128b6a5): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 200 s, 84 passaram, 4 falharam, 0 pulados
+  4x [safari] tela-estreita.spec.ts › contador que chega depois da pessoa rolar não desloca o menu ⇒ linha 257: Error: expect(received).toBe(expected) // Object.is equality Expected: 23 Received: 141 255 | }); 256 | expect(medidas.larguraDepois).toBeGreaterThan(medidas.larguraAntes); > 257 | expect(await menu.evaluate((nav) => nav.scrollLeft)).toBe(antes); | ^ 258 | }); 259 | 260 | test("contador q
