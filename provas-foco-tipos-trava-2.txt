@@ -1,0 +1,4 @@
+provas/foco-tipos-trava-2 (c1ceb201aa624c72b752fb36d65124815f382b0e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
