@@ -1,4 +1,4 @@
-provas/foco-tipos-sistema (1830e1d97b23dcc39d2eb281875237bd5fe708ac): VERMELHO
+provas/foco-tipos-sistema (efd8faa038c4af3408ce0b71d411ea3fc647bbfe): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
 tipos: failure, 19 s
