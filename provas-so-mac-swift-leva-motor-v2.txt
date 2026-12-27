@@ -1,0 +1,5 @@
+provas/so-mac-swift-leva-motor-v2 (13b6e75828c670e5b2835f36de631c2b3261b087): VERMELHO
+minutos: 5
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 265 s, 448 passaram, 1 falharam, 1 pulados
+  AcessoTests.AcessoTests › testReabertoContinuaATentativaMesmoComOAcessoNoPrazo
