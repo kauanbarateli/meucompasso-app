@@ -265,6 +265,12 @@ enum RespostaDoContrato {
         "detalheDaTarefa": .nulavel(tarefa),
         "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
         "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
+        "perfilDaConta": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "name": .texto, "email": .texto, "fuso": fuso,
+            "photo_id": .nulavel(identificador),
+            "links": .lista(.objeto(["type": .um(["portfolio", "linkedin", "instagram"]),
+                "url": .nulavel(.como(#"https://[^\s]{1,2040}"#))]), quantidade: 3),
+        ])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
         "agendaDoPainel": .objeto(resumoDaAgenda),
         "detalheDoEvento": .objeto([

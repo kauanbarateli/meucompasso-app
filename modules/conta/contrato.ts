@@ -94,3 +94,15 @@ export const alteracaoDoPerfil = z
     links: atalhosDoPerfil.optional(),
   })
   .refine((dados) => Object.keys(dados).length > 0);
+
+/** Resposta da própria conta, usada por todas as superfícies do perfil. */
+export const respostaDoPerfil = z.strictObject({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  name: nomeDoPerfil,
+  email: z.email().max(LIMITES.email),
+  fuso: z.string().min(1),
+  photo_id: z.uuid().nullable(),
+  links: atalhosDoPerfil,
+});
+export type PerfilDaConta = z.infer<typeof respostaDoPerfil>;

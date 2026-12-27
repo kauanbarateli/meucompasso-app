@@ -4280,5 +4280,59 @@
       "codigo": "sem_resposta",
       "mensagem": "Sem resposta. Confira a conexão e tente de novo."
     }
+  },
+  {
+    "caso": "o perfil traz nome e atalhos da própria conta",
+    "consulta": "perfilDaConta",
+    "status": 200,
+    "servico": {
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "name": "Pessoa Sintética",
+        "email": "pessoa@exemplo.invalid",
+        "fuso": "America/Sao_Paulo",
+        "photo_id": null,
+        "links": [
+          {
+            "type": "portfolio",
+            "url": "https://exemplo.invalid/"
+          },
+          {
+            "type": "linkedin",
+            "url": null
+          },
+          {
+            "type": "instagram",
+            "url": null
+          }
+        ],
+        "segredo": "não passa"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "name": "Pessoa Sintética",
+        "email": "pessoa@exemplo.invalid",
+        "fuso": "America/Sao_Paulo",
+        "photo_id": null,
+        "links": [
+          {
+            "type": "portfolio",
+            "url": "https://exemplo.invalid/"
+          },
+          {
+            "type": "linkedin",
+            "url": null
+          },
+          {
+            "type": "instagram",
+            "url": null
+          }
+        ]
+      }
+    }
   }
 ]
