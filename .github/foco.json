@@ -1,0 +1,1 @@
+{"roteiros": ["conta-e-painel.spec.ts", "painel.spec.ts", "seu-dia.spec.ts", "navegacao.spec.ts", "captura.spec.ts"], "projetos": ["next", "memoria"], "vezes": 1, "testes": ["apps/web/tests/marcadores-do-diagnostico.test.ts", "modules/painel/tests"]}

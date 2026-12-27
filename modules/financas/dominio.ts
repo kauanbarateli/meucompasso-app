@@ -1,0 +1,211 @@
+/**
+ * Regras puras da conta a pagar: o valor digitado, o que está vencido, os totais e a ordem em que
+ * aparece. Valor é sempre centavo inteiro, e o dia de hoje chega por parâmetro.
+ */
+import { type Centavos, somar } from "@app/base/dinheiro";
+import { type DiaCivil, somarDias } from "@app/base/tempo";
+
+export const VALOR_MINIMO: Centavos = 1;
+export const VALOR_MAXIMO: Centavos = 999_999_999;
+export const TAMANHO_DO_NOME = 80;
+export const CONTAS_NO_PAINEL = 4;
+export const DIAS_PARA_DESFAZER_EXCLUSAO = 30;
+
+/**
+ * Aceita "148", "148,00", "1.148", "1.148,00" e "148.00". Ponto com duas casas no fim é decimal;
+ * com grupos de três, é milhar. O resto não se adivinha.
+ */
+export function lerValor(texto: string): Centavos | null {
+  const limpo = texto.replace(/^\s*R\$/, "").replace(/\s/g, "");
+  const lido =
+    /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(limpo) ?? /^(\d+)\.(\d{2})$/.exec(limpo);
+  if (!lido) return null;
+  const reais = (lido[1] as string).replace(/\./g, "");
+  if (reais.length > 9) return null;
+  const centavos = Number(reais) * 100 + Number((lido[2] ?? "").padEnd(2, "0"));
+  return centavos >= VALOR_MINIMO && centavos <= VALOR_MAXIMO ? centavos : null;
+}
+
+/** O saldo inicial pode ser zero ou negativo. */
+export function lerSaldo(texto: string): Centavos | null {
+  const limpo = texto.replace(/\s|R\$/g, "");
+  const negativo = limpo.startsWith("-") || limpo.startsWith("−");
+  const modulo = negativo ? limpo.slice(1) : limpo;
+  if (/^0+(?:[.,]0{1,2})?$/.test(modulo)) return 0;
+  const centavos = lerValor(modulo);
+  return centavos === null ? null : negativo ? -centavos : centavos;
+}
+
+/** A conta como as listas a leem. */
+export interface Conta {
+  nome: string;
+  valor: Centavos;
+  vencimento: DiaCivil;
+  pagaEm: DiaCivil | null;
+}
+
+export const vencida = (conta: Pick<Conta, "vencimento" | "pagaEm">, hoje: DiaCivil) =>
+  conta.pagaEm === null && conta.vencimento < hoje;
+
+export const diasEntre = (de: DiaCivil, ate: DiaCivil) =>
+  Math.round((Date.parse(ate) - Date.parse(de)) / 86_400_000);
+
+/** "2027-03" mais um número de meses. */
+export function somarMeses(mes: string, quantidade: number): string {
+  const [ano = 0, numero = 0] = mes.split("-").map(Number);
+  const total = ano * 12 + (numero - 1) + quantidade;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
+/** O primeiro e o último dia do mês. */
+export function limitesDoMes(mes: string): { de: DiaCivil; ate: DiaCivil } {
+  const de = `${mes}-01` as DiaCivil;
+  return { de, ate: somarDias(`${somarMeses(mes, 1)}-01` as DiaCivil, -1) };
+}
+
+const porVencimento = (a: Conta, b: Conta) =>
+  a.vencimento.localeCompare(b.vencimento) || a.nome.localeCompare(b.nome, "pt-BR");
+
+const emAberto = (contas: readonly Conta[]) =>
+  somar(contas.filter(({ pagaEm }) => pagaEm === null).map(({ valor }) => valor));
+
+/**
+ * As do mês pedido, pagas ou não, e à parte as vencidas de outros meses. Cada grupo tem o seu
+ * total, e o que foi pago não entra em nenhum.
+ */
+export function listaDoMes<C extends Conta>(contas: readonly C[], mes: string, hoje: DiaCivil) {
+  const doMes = contas.filter(({ vencimento }) => vencimento.startsWith(mes)).sort(porVencimento);
+  const vencidas = contas
+    .filter((conta) => !conta.vencimento.startsWith(mes) && vencida(conta, hoje))
+    .sort(porVencimento);
+  return {
+    contas: doMes,
+    aPagar: emAberto(doMes),
+    vencidas,
+    vencidasAPagar: emAberto(vencidas),
+  };
+}
+
+/** No Painel, só o que falta pagar: as vencidas vêm primeiro, por serem as mais antigas. */
+export function paraOPainel<C extends Conta>(contas: readonly C[]) {
+  const abertas = contas.filter(({ pagaEm }) => pagaEm === null).sort(porVencimento);
+  return {
+    linhas: abertas.slice(0, CONTAS_NO_PAINEL),
+    faltam: Math.max(0, abertas.length - CONTAS_NO_PAINEL),
+  };
+}
+
+export const recusaDoPagamento = (pagaEm: DiaCivil, hoje: DiaCivil) =>
+  pagaEm > hoje ? "A data do pagamento não pode ser no futuro." : null;
+
+// Lançamentos e saldo (MC18-02). Lançamento é o que aconteceu; com dia no futuro, é previsto.
+
+export const MOVIMENTOS = ["entrada", "saida", "transferencia"] as const;
+export type Movimento = (typeof MOVIMENTOS)[number];
+
+export const CATEGORIAS = [
+  "alimentacao",
+  "moradia",
+  "transporte",
+  "saude",
+  "educacao",
+  "lazer",
+  "trabalho",
+  "outros",
+] as const;
+export type Categoria = (typeof CATEGORIAS)[number];
+export const ROTULOS_DAS_CATEGORIAS: Readonly<Record<Categoria, string>> = {
+  alimentacao: "Alimentação",
+  moradia: "Moradia",
+  transporte: "Transporte",
+  saude: "Saúde",
+  educacao: "Educação",
+  lazer: "Lazer",
+  trabalho: "Trabalho",
+  outros: "Outros",
+};
+
+export const TIPOS_DE_CONTA = ["corrente", "poupanca", "dinheiro", "investimento"] as const;
+export type TipoDeConta = (typeof TIPOS_DE_CONTA)[number];
+export const ROTULOS_DOS_TIPOS_DE_CONTA: Readonly<Record<TipoDeConta, string>> = {
+  corrente: "Conta corrente",
+  poupanca: "Poupança",
+  dinheiro: "Dinheiro",
+  investimento: "Investimento",
+};
+
+/** O que o saldo e o resultado precisam saber de um lançamento. */
+export interface Lancamento {
+  tipo: Movimento;
+  valor: Centavos;
+  dia: DiaCivil;
+  /** Sem conta bancária, não muda saldo. */
+  conta: string | null;
+  /** Só na transferência. */
+  destino: string | null;
+}
+
+export interface ContaBancaria {
+  id: string;
+  saldoInicial: Centavos;
+}
+
+export const previsto = (lancamento: Pick<Lancamento, "dia">, hoje: DiaCivil) =>
+  lancamento.dia > hoje;
+
+/** Quanto o lançamento muda uma conta. A transferência tira de uma e põe na outra. */
+function efeito(lancamento: Lancamento, conta: string): Centavos {
+  const { tipo, valor } = lancamento;
+  if (tipo === "transferencia") {
+    return lancamento.destino === conta ? valor : lancamento.conta === conta ? -valor : 0;
+  }
+  if (lancamento.conta !== conta) return 0;
+  return tipo === "entrada" ? valor : -valor;
+}
+
+/** O saldo se calcula: o inicial mais o que já aconteceu até hoje. Nada é guardado pronto. */
+export const saldoDaConta = (
+  conta: ContaBancaria,
+  lancamentos: readonly Lancamento[],
+  hoje: DiaCivil,
+) =>
+  somar([
+    conta.saldoInicial,
+    ...lancamentos.filter((l) => !previsto(l, hoje)).map((l) => efeito(l, conta.id)),
+  ]);
+
+/** Nulo é "sem saldo", que não é zero: não há conta bancária. */
+export function saldoTotal(
+  contas: readonly ContaBancaria[],
+  lancamentos: readonly Lancamento[],
+  hoje: DiaCivil,
+): Centavos | null {
+  return contas.length
+    ? somar(contas.map((conta) => saldoDaConta(conta, lancamentos, hoje)))
+    : null;
+}
+
+/** Entradas menos saídas que já aconteceram no mês. Transferir não é ganho nem gasto. */
+export function resultadoDoMes(
+  lancamentos: readonly Lancamento[],
+  mes: string,
+  hoje: DiaCivil,
+): Centavos {
+  return somar(
+    lancamentos
+      .filter((l) => l.dia.startsWith(mes) && !previsto(l, hoje) && l.tipo !== "transferencia")
+      .map((l) => (l.tipo === "entrada" ? l.valor : -l.valor)),
+  );
+}
+
+export function recusaDoLancamento({
+  tipo,
+  conta,
+  destino,
+}: Pick<Lancamento, "tipo" | "conta" | "destino">): string | null {
+  if (tipo !== "transferencia") {
+    return destino ? "Só a transferência tem conta de destino." : null;
+  }
+  if (!conta || !destino) return "Escolha de qual conta sai e em qual entra.";
+  return conta === destino ? "Escolha duas contas diferentes." : null;
+}
