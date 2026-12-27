@@ -1,4 +1,4 @@
-provas/foco-fatura-447 (776710ae81725d6d053f9849257e2d64fcf48ea1): VERDE
-minutos: 4
+provas/foco-fatura-447 (a9fc43ae36e0dcafbb3b18a93e4f973d20f6a9ab): VERDE
+minutos: 6
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 182 s, 20 passaram, 0 falharam, 0 pulados
+foco: success, 354 s, 20 passaram, 0 falharam, 0 pulados
