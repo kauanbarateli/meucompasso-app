@@ -1,7 +1,7 @@
-provas/foco-tipos-google3 (28ff4f17e12ac15133973996ab3359618b102779): VERMELHO
+provas/foco-tipos-google3 (af540bd4befa56226b1836815f43c994d4d6a70d): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 20 s
+tipos: failure, 19 s
   $ tsc -b
   $ biome check --error-on-warnings .
   apps/web/roteiro/google-ajustes.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -41,7 +41,7 @@ tipos: failure, 20 s
            19 │ + import·fusos·from·"./fusos.json";
        20  20 │
        21  21 │   const marcaAceite = { "data-protecao-aceite": "" };
-  Checked 887 files in 702ms. No fixes applied.
+  Checked 888 files in 772ms. No fixes applied.
   Found 3 errors.
   check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Some errors were emitted while running checks.
