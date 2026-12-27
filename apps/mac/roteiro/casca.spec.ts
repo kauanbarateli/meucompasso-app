@@ -478,6 +478,222 @@ test("entrar de novo e cancelar com a entrada já concluída: vale a entrada, se
   expect(await page.evaluate(() => document.documentElement.dataset.avisou ?? "não")).toBe("não");
 });
 
+test("aceite confirmado tira o aviso da Nova tarefa e põe o foco em Salvar tarefa", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  const campo = await escreverNovaTarefa(page, "Escrito antes do texto novo");
+  const salvar = page.getByRole("button", { name: "Salvar tarefa" });
+  const link = page.getByRole("link", { name: "Ler e aceitar os textos" });
+  const enviados = () =>
+    page.evaluate(() => window.ponteSimulada.pedidos.filter((p) => p === "enviar").length);
+  await page.evaluate(() => window.ponteSimulada.pedirAceite());
+  await salvar.click();
+  await expect(page.locator(".casca-aceite")).toBeVisible();
+  // Coberta, a janela some das buscas por papel: o aviso é achado pela estrutura.
+  const aviso = page.locator('dialog [role="alert"] a[href="/aceite"]');
+  await expect(aviso).toHaveCount(1);
+  expect(await enviados()).toBe(1);
+
+  await page.evaluate(() => window.ponteSimulada.aceitar());
+  await page.getByRole("button", { name: "Já aceitei" }).click();
+  await expect(salvar).toBeFocused();
+  await expect(link).toHaveCount(0);
+  await expect(page.locator('dialog [role="alert"]')).toHaveCount(0);
+  await expect(campo).toHaveValue("Escrito antes do texto novo");
+  // Nada é salvo sozinho.
+  expect(await enviados()).toBe(1);
+
+  await salvar.click();
+  await expect(campo).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Escrito antes do texto novo" })).toHaveCount(1);
+  expect(await enviados()).toBe(2);
+});
+
+test("aceite confirmado tira o aviso de Registrar leitura e põe o foco em Salvar leitura", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar livro" }).first().click();
+  const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
+  await cadastro.getByLabel("Título").fill("Livro sintético");
+  await cadastro.getByLabel("Página atual").fill("84");
+  await cadastro.getByLabel("Total de páginas").fill("240");
+  await cadastro.getByRole("button", { name: "Adicionar ao painel" }).click();
+  await expect(cadastro).toBeHidden();
+
+  await page.getByRole("button", { name: "Registrar leitura" }).first().click();
+  const minutos = page.getByLabel("Minutos lidos");
+  await minutos.fill("20");
+  const salvar = page.getByRole("button", { name: "Salvar leitura" });
+  await page.evaluate(() => window.ponteSimulada.pedirAceite());
+  await salvar.click();
+  await expect(page.locator(".casca-aceite")).toBeVisible();
+  const aviso = page.locator('dialog [role="alert"] a[href="/aceite"]');
+  await expect(aviso).toHaveCount(1);
+
+  await page.evaluate(() => window.ponteSimulada.aceitar());
+  await page.getByRole("button", { name: "Já aceitei" }).click();
+  await expect(salvar).toBeFocused();
+  await expect(page.locator('dialog [role="alert"]')).toHaveCount(0);
+  await expect(minutos).toHaveValue("20");
+});
+
+test("o link dos textos abre o aceite por cima da janela, e o rascunho fica", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  const campo = await escreverNovaTarefa(page, "Escrito antes do texto novo");
+  // O link que outra janela deixa, como a de Registrar leitura: aqui, posto pelo roteiro.
+  await page.evaluate(() => {
+    const link = document.createElement("a");
+    link.href = "/aceite";
+    link.target = "_blank";
+    link.textContent = "Ler e aceitar os textos";
+    document.querySelector("dialog")?.append(link);
+  });
+  const link = page.getByRole("link", { name: "Ler e aceitar os textos" });
+  const aceite = page.locator(".casca-aceite");
+  const endereco = page.url();
+  const intacto = async () => {
+    await expect(aceite).toHaveCount(0);
+    await expect(campo).toHaveValue("Escrito antes do texto novo");
+    // Fechada a tela, o foco volta a quem a abriu.
+    await expect(link).toBeFocused();
+  };
+  const abrir = async () => {
+    await link.click();
+    await expect(aceite).toBeVisible();
+    // No app não há segunda janela nem troca de documento.
+    expect(context.pages()).toHaveLength(1);
+    expect(page.url()).toBe(endereco);
+  };
+
+  await abrir();
+  const guardado = await page.evaluate(() =>
+    JSON.stringify([location.href, history.state, { ...localStorage }, { ...sessionStorage }]),
+  );
+  expect(guardado).not.toContain("Escrito antes do texto novo");
+  await page.keyboard.press("Escape");
+  await intacto();
+
+  await abrir();
+  await page.goBack();
+  await intacto();
+
+  await abrir();
+  await aceite.getByRole("button", { name: "Cancelar" }).click();
+  await intacto();
+
+  await abrir();
+  await aceite.getByRole("button", { name: "Abrir o aceite no navegador" }).click();
+  await aceite.getByRole("button", { name: "Já aceitei" }).click();
+  await intacto();
+});
+
+/**
+ * O que a casca Swift faz em ⌘R, Ir > Painel e Encerrar: pergunta à página, e `false` é a página
+ * segurando o pedido. A escolha chega depois, no evento que a casca espera.
+ */
+const pedirParaLargar = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => {
+    const casca = window as unknown as { escolha?: boolean };
+    delete casca.escolha;
+    window.addEventListener(
+      "casca:decidido",
+      (evento) => {
+        casca.escolha = (evento as CustomEvent<boolean>).detail;
+      },
+      { once: true },
+    );
+    return window.dispatchEvent(new Event("casca:largar", { cancelable: true }));
+  });
+const escolha = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => (window as unknown as { escolha?: boolean }).escolha);
+
+async function escreverNovaTarefa(page: import("@playwright/test").Page, texto: string) {
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const campo = page.getByLabel("O que você precisa fazer?");
+  await campo.fill(texto);
+  return campo;
+}
+
+test("sem texto por salvar, o pedido da casca segue sem pergunta", async ({ page }) => {
+  await page.goto("/");
+  await lido(page);
+  expect(await pedirParaLargar(page)).toBe(true);
+  await expect(page.locator(".casca-descarte")).toHaveCount(0);
+});
+
+test("com texto por salvar, o pedido da casca pergunta e diz o que foi escolhido", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  const campo = await escreverNovaTarefa(page, "Ainda por salvar");
+  const pergunta = page.locator(".casca-descarte");
+  const intacto = async () => {
+    await expect(pergunta).toHaveCount(0);
+    expect(await escolha(page)).toBe(false);
+    await expect(campo).toHaveValue("Ainda por salvar");
+    await expect(campo).toBeFocused();
+  };
+  const perguntar = async () => {
+    expect(await pedirParaLargar(page)).toBe(false);
+    await expect(pergunta.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    expect(await escolha(page)).toBeUndefined();
+  };
+
+  await perguntar();
+  await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+  await intacto();
+
+  await perguntar();
+  await page.keyboard.press("Escape");
+  await intacto();
+
+  // Com a pergunta aberta, Voltar não fecha a janela de baixo.
+  await observarVoltas(page);
+  await perguntar();
+  await page.evaluate(() => history.back());
+  await expect(campo).toHaveValue("Ainda por salvar");
+  await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+  await intacto();
+
+  await perguntar();
+  await pergunta.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(pergunta).toHaveCount(0);
+  expect(await escolha(page)).toBe(true);
+});
+
+test("sair da página com texto por salvar pergunta antes", async ({ page }) => {
+  await page.goto("/");
+  await lido(page);
+  const campo = await escreverNovaTarefa(page, "Ainda por salvar");
+  await perderASessao(page);
+  const sair = page.getByRole("button", { name: "Sair desta página" });
+  const pergunta = page.locator(".casca-descarte");
+
+  await sair.click();
+  await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(pergunta).toHaveCount(0);
+  await expect(page.locator(".casca-sem-sessao")).toBeVisible();
+  await expect(campo).toHaveValue("Ainda por salvar");
+
+  await sair.click();
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+  });
+  await pergunta.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(campo).toHaveCount(0);
+  await lido(page);
+});
+
 test("sair da página coberta não deixa nada da conta anterior", async ({ page }) => {
   await page.goto("/");
   await page.evaluate((titulo) => window.memoria.tarefaDeOntem(titulo), ANTERIOR);
@@ -514,6 +730,7 @@ test("pela entrada, sem sessão e com tarefa em edição a tela não sai, e o te
   await expect(prazo).toHaveValue("sem_data");
   await expect(page.getByRole("heading", { name: "Pausado até entrar de novo" })).toHaveCount(0);
   await page.getByRole("button", { name: "Sair desta página" }).click();
+  await page.getByRole("button", { name: "Descartar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pausado até entrar de novo" })).toBeVisible();
 });
 
