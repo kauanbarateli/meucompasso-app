@@ -1,0 +1,32 @@
+{
+  "name": "@app/estudos",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dominio": "./dominio.ts",
+    "./contrato": "./contrato.ts",
+    "./servidor": "./servidor.ts",
+    "./local": "./local.ts",
+    "./interface": "./interface.tsx"
+  },
+  "dependencies": {
+    "@app/agenda": "workspace:*",
+    "@app/base": "workspace:*",
+    "@app/projetos": "workspace:*",
+    "zod": "4.6.7",
+    "@app/servidor": "workspace:*",
+    "kysely": "0.29.10",
+    "@app/sync": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@app/testes": "workspace:*",
+    "@app/conta": "workspace:*",
+    "@app/notas": "workspace:*",
+    "@types/react": "19.3.4"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}
