@@ -1,14 +1,39 @@
-provas/foco-tipos-sair (793851031ac00ffcc93028ced59fde87a844cf17): VERMELHO
+provas/foco-tipos-sair (c2f312ad940f72b6176a0a1e5b78439a8bf9cd44): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
 tipos: failure, 20 s
   $ tsc -b
-  packages/cliente/interface.tsx(36,3): error TS2300: Duplicate identifier 'aceitesConfirmados'.
-  packages/cliente/interface.tsx(38,3): error TS2300: Duplicate identifier 'aceitesConfirmados'.
-  packages/cliente/interface.tsx(36,3): error TS2300: Duplicate identifier 'aceitesConfirmados'.
-  packages/cliente/interface.tsx(38,3): error TS2300: Duplicate identifier 'aceitesConfirmados'.
-  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
-  Checked 1011 files in 664ms. No fixes applied.
+  apps/web/tests/cofre-compilado.banco.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      161 161 │                   expect(cofre.status).toBe(404);
+      162 162 │                   expect(resposta.cabecalhos["x-middleware-rewrite"]).toBeUndefined();
+      163     │ - ················expect(resposta.cabecalhos["content-security-policy"]).toContain("'strict-dynamic'");
+      164     │ - ················expect(resposta.cabecalhos["content-security-policy"]).not.toContain("'wasm-unsafe-eval'");
+          163 │ + ················expect(resposta.cabecalhos["content-security-policy"]).toContain(
+          164 │ + ··················"'strict-dynamic'",
+          165 │ + ················);
+          166 │ + ················expect(resposta.cabecalhos["content-security-policy"]).not.toContain(
+          167 │ + ··················"'wasm-unsafe-eval'",
+          168 │ + ················);
+      165 169 │                   expect(textoAusente + textoOutro).not.toMatch(/cofre/i);
+      166 170 │                 }
+  apps/web/tests/rota-privada.banco.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       42  42 │       expect(resposta.headers.get("content-security-policy")).toContain("'nonce-");
+       43  43 │       expect(resposta.headers.has("x-middleware-rewrite")).toBe(false);
+       44     │ - ····expect((await·abrir("/abcde",·fora.cabecalhos)).headers.get("content-security-policy")).not.toContain(
+       45     │ - ······"'wasm-unsafe-eval'",
+       46     │ - ····);
+           44 │ + ····expect(
+           45 │ + ······(await·abrir("/abcde",·fora.cabecalhos)).headers.get("content-security-policy"),
+           46 │ + ····).not.toContain("'wasm-unsafe-eval'");
+       47  47 │     } finally {
+       48  48 │       vi.stubEnv("COFRE_CONTAS_DE_TESTE", "");
+  Checked 1073 files in 758ms. No fixes applied.
+  Found 2 errors.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
   $ node config/fronteiras/verificar.ts
   Fronteiras: nenhuma violação.
