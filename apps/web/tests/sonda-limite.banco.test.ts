@@ -1,3 +1,4 @@
+const LINHAS: string[] = [];
 /**
  * REV-OP-03. Copiar para apps/web/tests/ em 2530e793 e rodar com --silent=false:
  *   pnpm vitest run --project banco --silent=false apps/web/tests/sonda-limite.banco.test.ts
@@ -87,5 +88,7 @@ it("L1 cinco pedidos e uma troca de senha seguram o aviso e a recuperação", as
     const { status } = await pedir();
     linhas.push(`minuto ${minuto}: resposta=${status} chegou=${tipos(await caixa())}`);
   }
-  for (const linha of linhas) process.stdout.write(`REV L1 ${linha}\n`);
+  for (const linha of linhas) LINHAS.push(`REV L1 ${linha}\n`);
 });
+
+for (let i = 0; i < 14; i++) it(`REV ${i}`, () => { if (LINHAS[i]) throw new Error(LINHAS[i]); });

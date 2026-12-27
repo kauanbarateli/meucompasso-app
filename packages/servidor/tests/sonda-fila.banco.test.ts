@@ -1,3 +1,4 @@
+const LINHAS: string[] = [];
 /**
  * REV-OP-03. Copiar para packages/servidor/tests/ em 2530e793 e rodar com --silent=false:
  *   pnpm vitest run --project banco --silent=false packages/servidor/tests/sonda-fila.banco.test.ts
@@ -16,7 +17,7 @@ let ambiente: Ambiente;
 let adiantado = 0;
 let provedor: ReturnType<typeof simularProvedorDeEmail>;
 let registros: Record<string, unknown>[] = [];
-const diga = (texto: string) => process.stdout.write(`REV ${texto}\n`);
+const diga = (texto: string) => LINHAS.push(`REV ${texto}\n`);
 const agora = () => instante(new Date(Date.now() + adiantado).toISOString());
 const correio = (segredo = "s".repeat(64)) =>
   criarCorreio({
@@ -180,3 +181,5 @@ it("F6 o que é descartado sem deixar rastro", async () => {
   await pedir(a.email);
   diga(`F6 confirmação para endereço ainda pendente: ${novo}. Endereço suprimido: na fila=${await naFila()} registros=${registros.length}`);
 });
+
+for (let i = 0; i < 14; i++) it(`REV ${i}`, () => { if (LINHAS[i]) throw new Error(LINHAS[i]); });
