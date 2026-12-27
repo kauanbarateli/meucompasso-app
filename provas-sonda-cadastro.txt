@@ -1,0 +1,67 @@
+provas/sonda-cadastro (b85719b4d69c6476e08a6fd4beda4928834cadb0): VERMELHO
+minutos: 33
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 33 s
+roteiro-1de4: success, 520 s (preparo 60 s), 208 passaram, 0 falharam, 66 pulados
+roteiro-3de4: failure, 424 s (preparo 58 s), 146 passaram, 1 falharam, 93 pulados
+  [next-safari] cadastro.spec.ts › recarregar depois de o envio chegar leva ao Painel com uma tarefa ⇒ Error: expect(locator).toContainText(expected) failed Locator: locator('main').getByRole('alert') Expected substring: "Sem resposta." Received string: "O título não pode ficar em branco." Timeout: 5000ms Call log: - Expect "toContainText" locator('main').getByRole('alert') with timeout 5000ms - wait
+roteiro-4de4: success, 434 s (preparo 57 s), 280 passaram, 0 falharam, 78 pulados
+testes-1de2: success, 158 s (preparo 15 s), 1172 passaram, 0 falharam, 99 pulados
+testes-2de2: success, 123 s (preparo 18 s), 1288 passaram, 0 falharam, 78 pulados
+tipos: failure, 19 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/biblioteca.spec.ts:3:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+    × Sort the imported names.
+      1 │ import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
+      2 │ import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+    > 3 │ import { type OpcoesDoRoteiro, expect, test } from "./casca.ts";
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      4 │
+      5 │ const estreitas = process.env.MC16_CAPTURAS === "estreitas";
+    i Safe fix: Organize imports and exports (Biome)
+        1   1 │   import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
+        2   2 │   import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+        3     │ - import·{·type·OpcoesDoRoteiro,·expect,·test·}·from·"./casca.ts";
+            3 │ + import·{·expect,·type·OpcoesDoRoteiro,·test·}·from·"./casca.ts";
+        4   4 │
+        5   5 │   const estreitas = process.env.MC16_CAPTURAS === "estreitas";
+  apps/web/roteiro/biblioteca.spec.ts:108:25 lint/correctness/noEmptyPattern ━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Unexpected empty object pattern.
+      106 │   test.skip(({ casca }) => casca !== "next", "A casca em memória usa o armazém da aba.");
+      107 │   let navegador: Browser;
+    > 108 │   test.beforeAll(async ({}, { project }) => {
+          │                         ^^
+      109 │     if ((project.use as Partial<OpcoesDoRoteiro>).casca === "memoria") return;
+      110 │     // O projeto next passa --lang ao Chromium. O WebKit no Linux encerra com esse argumento.
+    i An empty pattern does not create any variables, but it can still throw an error for an invalid value.
+    i Add the names you want to extract, or remove the pattern.
+  apps/web/roteiro/cadastro.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       88  88 │             status: resposta.status(),
+       89  89 │             contemTarefa: resposta.ok()
+       90     │ - ············?·(await·resposta.json()).data.tarefas.some(({·id·}:·{·id:·string·})·=>·id·===·entity_id)
+           90 │ + ············?·(await·resposta.json()).data.tarefas.some(
+           91 │ + ················({·id·}:·{·id:·string·})·=>·id·===·entity_id,
+           92 │ + ··············)
+       91  93 │               : null,
+       92  94 │           }))
+      ······· │
+      554 556 │   }
+      555 557 │
+      556     │ - test("sonda·WebKit·do·salvamento·antes·dos·chunks·do·primeiro·acesso",·async·({·page,·browserName·})·=>·{
+          558 │ + test("sonda·WebKit·do·salvamento·antes·dos·chunks·do·primeiro·acesso",·async·({
+          559 │ + ··page,
+          560 │ + ··browserName,
+          561 │ + })·=>·{
+      557 562 │     test.skip(browserName !== "webkit", "Sonda do primeiro acesso no WebKit.");
+sem relatório: roteiro-2de4
+não rodou: roteiro aceite.spec.ts
+não rodou: roteiro capturas-percurso.spec.ts
+não rodou: roteiro conta-e-painel.spec.ts
+não rodou: roteiro drive-capturas.spec.ts
+não rodou: roteiro drive-janelas.spec.ts
+não rodou: roteiro nevoa-camadas.spec.ts
+não rodou: roteiro retomada.spec.ts
+não rodou: roteiro tarefas-capturas.spec.ts
+não rodou: roteiro tarefas-coberta.spec.ts
