@@ -91,7 +91,8 @@ for (const tema of ["light", "dark"] as const) {
         );
         if (tema === "dark" && saudacao === "Bom dia, Pessoa." && largura === 1280) {
           const mutacao = await page.addStyleTag({
-            content: ".painel-cabecalho h1 span { color: #ff00ff !important; transition: none !important; }",
+            content:
+              ".painel-cabecalho h1 span { color: #ff00ff !important; transition: none !important; }",
           });
           try {
             await expect(cabecalho.locator("h1 span")).toHaveCSS("color", "rgb(255, 0, 255)");
