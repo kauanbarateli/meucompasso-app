@@ -1,4 +1,4 @@
-provas/foco-tipos-cor7 (77d4cd69ff136152d959760b5dc81ae5dc015561): VERDE
+provas/foco-tipos-cor7 (63f65150cbbe1be1736185a1516f1395ee2cd7cf): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 25 s
+tipos: success, 22 s
