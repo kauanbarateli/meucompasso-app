@@ -1,0 +1,4 @@
+provas/foco-envio-533 (f13ecf5740b16cf72d313db1be821817e3421a1e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 17 s, 51 passaram, 0 falharam, 0 pulados
