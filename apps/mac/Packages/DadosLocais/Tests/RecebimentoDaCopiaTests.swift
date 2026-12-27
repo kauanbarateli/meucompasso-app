@@ -1,0 +1,129 @@
+@testable import DadosLocais
+import Foundation
+import XCTest
+
+final class RecebimentoDaCopiaTests: XCTestCase {
+    func testPedidoAnunciaTiposEntendidos() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let corpo = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(pedido)) as? [String: Any])
+        XCTAssertEqual(corpo["types"] as? [String], ["caderno", "habito", "nota", "tarefa"])
+    }
+
+    func testPaginaAceitaCadernoENotaEDevolveOsCamposAoMotor() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[
+             {"type":"caderno","entity_id":"01990000-0000-7000-8000-000000000031","version":1,
+              "operation":"upsert","fields":{"name":"Sintético","created_at":"2026-03-16T14:00:00.000Z"}},
+             {"type":"nota","entity_id":"01990000-0000-7000-8000-000000000032","version":2,
+              "operation":"upsert","fields":{"title":"","content":null,"first_line":"Linha",
+              "notebook_id":null,"archived":false,"created_at":"2026-03-16T14:00:00.000Z",
+              "changed_at":"2026-03-16T14:00:00.000Z"}}]}
+            """
+        let paraMotor = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(Data(json.utf8), pedido: pedido))
+        let lido = try XCTUnwrap(JSONSerialization.jsonObject(with: paraMotor) as? [String: Any])
+        let mudancas = try XCTUnwrap(lido["changes"] as? [[String: Any]])
+
+        let nota = try XCTUnwrap(mudancas.last?["fields"] as? [String: Any])
+        XCTAssertEqual(nota["first_line"] as? String, "Linha")
+        XCTAssertEqual(nota["archived"] as? Bool, false)
+        XCTAssertTrue(nota["content"] is NSNull)
+    }
+
+    func testTipoDesconhecidoNaoPassaNemComoExclusao() {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[{"type":"desconhecido",
+             "entity_id":"01990000-0000-7000-8000-000000000021","version":1,"operation":"delete"}]}
+            """
+        guard case .falha = LeitorDaCopia.interpretar(Data(json.utf8), pedido: pedido) else {
+            return XCTFail("Tipo desconhecido foi aceito")
+        }
+    }
+
+    func testPaginaAceitaSituacoesDaListaEPreservaOsCampos() throws {
+        for situacao in ["open", "in_progress", "paused", "cancelled", "done"] {
+            guard case .pagina(let pagina) = resposta(situacao) else {
+                XCTFail("A página recusou a situação \(situacao)")
+                continue
+            }
+            let campos = try XCTUnwrap(pagina.changes.first?.fields)
+            let json = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: JSONEncoder().encode(campos)) as? [String: Any])
+            XCTAssertEqual(json["description"] as? String, "Descrição sintética")
+            XCTAssertEqual(json["due_on"] as? String, "2026-03-17")
+            XCTAssertEqual(json["due_time"] as? String, "08:30")
+            XCTAssertEqual(json["priority"] as? Int, 2)
+            XCTAssertEqual(json["status"] as? String, situacao)
+            if situacao == "done" {
+                XCTAssertEqual(json["completed_at"] as? String, "2026-03-16T14:00:00.000Z")
+            } else {
+                XCTAssertTrue(json["completed_at"] is NSNull)
+            }
+        }
+    }
+
+    func testCopiaGuardaSituacaoFuturaEPedeAtualizacao() throws {
+        guard case .pagina(let pagina) = resposta("blocked") else {
+            return XCTFail("A situação futura descartou uma página válida")
+        }
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var itens: [String: Data] = [:]
+        let copia = try CopiaPorTitular(pasta: pasta, titular: "a", chaves: ChavesDaCopia(
+            ler: { itens[$0] }, abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
+            apagar: { itens.removeValue(forKey: $0) }, nomes: { Array(itens.keys) }))
+        let geracao = try copia.preparar()
+        try ArmazemDaCopia(banco: geracao.abrirCopia()).gravar(pagina, titular: "a", depoisDe: 0)
+        try copia.publicar(geracao)
+        let reaberta = try XCTUnwrap(try copia.abrir())
+        let lida = try ArmazemDaCopia(banco: reaberta.abrirCopia()).ler()
+        XCTAssertEqual(lida.tarefas.first?.fields?.status, "blocked")
+        XCTAssertEqual(DisponibilidadeDaCopia(leitura: lida), .precisaAtualizar(ultimaAtualizacao: "2026-03-16T14:00:00.000Z"))
+    }
+
+    func testPaginaDoMotorLevaHabitoComDiasMetasEPausas() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[{"type":"habito",
+             "entity_id":"01990000-0000-7000-8000-000000000022","version":3,"operation":"upsert",
+             "fields":{"name":"Hábito sintético","icon":"book","started_on":"2026-03-02",
+             "day_2026_03_16":true,"goal_2026_03_02":3,"pause_2026_03_09":"2026-03-10",
+             "archive_2026_03_12":null,"campo_novo":1}}]}
+            """
+        let dados = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(Data(json.utf8), pedido: pedido))
+        let pagina = try XCTUnwrap(JSONSerialization.jsonObject(with: dados) as? [String: Any])
+        let campos = try XCTUnwrap(
+            (pagina["changes"] as? [[String: Any]])?.first?["fields"] as? [String: Any])
+        XCTAssertEqual(campos["name"] as? String, "Hábito sintético")
+        XCTAssertEqual(campos["day_2026_03_16"] as? Bool, true)
+        XCTAssertEqual(campos["goal_2026_03_02"] as? Int, 3)
+        XCTAssertEqual(campos["pause_2026_03_09"] as? String, "2026-03-10")
+        XCTAssertTrue(campos["archive_2026_03_12"] is NSNull)
+        XCTAssertNil(campos["campo_novo"])
+
+        let semNome = json.replacingOccurrences(of: #""name":"Hábito sintético""#, with: #""name":"""#)
+        XCTAssertNil(LeitorDaCopia.codificarParaMotor(Data(semNome.utf8), pedido: pedido))
+    }
+
+    private func resposta(_ situacao: String) -> RespostaDaCopia {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let conclusao = situacao == "done" ? #""2026-03-16T14:00:00.000Z""# : "null"
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[{"type":"tarefa",
+             "entity_id":"01990000-0000-7000-8000-000000000021","version":1,"operation":"upsert",
+             "fields":{"title":"Tarefa","description":"Descrição sintética","due_on":"2026-03-17",
+             "due_time":"08:30","priority":2,"status":"\(situacao)","completed_at":\(conclusao)}}]}
+            """
+        return LeitorDaCopia.interpretar(Data(json.utf8), pedido: pedido)
+    }
+}

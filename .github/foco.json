@@ -1,0 +1,1 @@
+{"testes": ["infra/versoes/tests", "apps/mac/tests", "apps/web/tests/repeticoes.banco.test.ts", "infra/publicacao/tests"], "roteiros": ["financas-repeticao.spec.ts"], "projetos": ["next", "memoria"], "vezes": 1}
