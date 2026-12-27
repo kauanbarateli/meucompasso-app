@@ -1,0 +1,46 @@
+provas/foco-projetos-mac-100 (e491010bf029cde34e3a780983daa5b321fba0a0): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 55 s, 511 passaram, 18 falharam, 200 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:196:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x cliente que atualiza devagar sem a operação citada, a mudança vai à pessoa e a escolha sai sem after ⇒ AssertionError: expected [ 'Proposta' ] to deeply equal [ 'Segunda' ] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/cadeia.test.ts:195:58 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucom
+  1x dois clientes o mesmo campo vira conflito, nada é gravado e a escolha vira comando novo ⇒ AssertionError: expected [ 'Da web' ] to deeply equal [ 'Do Mac' ] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/envio.test.ts:121:52 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+  1x enviar por um cartão antigo manda só o que a pessoa escreveu a fila não leva a descrição que ela não tocou ⇒ AssertionError: expected { description: 'd1', …(2) } to match object { title: 'Mac', description: 'd1' } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node
+  1x enviar por um cartão antigo manda só o que a pessoa escreveu se a web voltar a d0 antes, d1 não é gravado por cima ⇒ AssertionError: expected { description: 'd0', …(2) } to match object { title: 'Mac', description: 'd0' } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node
+  1x enviar por um cartão antigo manda só o que a pessoa escreveu se a web for a d2, não há conflito num campo que ela não tocou ⇒ AssertionError: expected [ [ 'conflito', { title: 'Mac' } ] ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/escolha.test.ts:82:31 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso
+  1x enviar por um cartão antigo manda só o que a pessoa escreveu enviar leva tudo o que ela escreveu nas presas, e não só a última ⇒ AssertionError: expected { description: '', due_on: null, …(1) } to match object { title: 'Mac', description: 'depois' } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8
+  1x enviar por um cartão antigo manda só o que a pessoa escreveu o prazo corrigido pela pessoa vai junto com o título ⇒ AssertionError: expected { description: '', due_on: null, …(1) } to match object { title: 'Mac', due_on: '2026-04-01' } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.
+  1x identificadores a escolha sobre um conflito também aceita maiúsculas ⇒ AssertionError: expected [ 'Da web' ] to deeply equal [ 'Do Mac' ] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/identificadores.test.ts:32:52 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/m
+  1x casos achados na revisão do próprio motor escolher a minha resolve em uma rodada mesmo sem a busca seguinte ⇒ AssertionError: expected [ { …(10) } ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/revisao.test.ts:75:44 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/no
+  1x o que a tela mostrava escolher sem dizer o que o cartão mostrava é recusado ⇒ AssertionError: expected [ { …(10) } ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/tela.test.ts:143:50 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node
+  1x 2. escolher o título não conclui a tarefa que a pessoa reabriu ⇒ Error: Escolha todos os campos antes de salvar. at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/envio.ts:328:28 at Array.map (<anonymous>) at Object.resolverConflito (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/envio.ts:326:25) at Object.escolher (/home/run
+  1x 3. escolher o título não cria conflito de situação entre duas ações do próprio Mac ⇒ Error: Escolha todos os campos antes de salvar. at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/envio.ts:328:28 at Array.map (<anonymous>) at Object.resolverConflito (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/envio.ts:326:25) at Object.escolher (/home/run
+  1x C. ficar com o título do outro aparelho não exclui a tarefa ⇒ ErroDeDominio: O registro mudou. Confira de novo. at exigir (/home/runner/work/meucompasso-app/meucompasso-app/packages/base/erros.ts:15:24) at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/motor.ts:1327:11 at Object.transacao (/home/runner/work/meucompasso-app/meucompasso-app/pack
+  1x a cópia abastecida pela rota mostra os mesmos projetos que o serviço, só da conta ⇒ AssertionError: criarNota: expected 'rejected' to be 'applied' // Object.is equality at aplicar (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-projetos.banco.test.ts:103:51) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async criar (/ho
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(43) ] to deeply equal [ 'aparencia', 'aporte', …(42) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:339:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_export_file_plan', …(80) ] to deeply equal [ 'account_export_file_plan', …(82) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1173:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at 
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: statement_import_batches sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1666:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wo
+  diferença: - []
+  diferença: + [
+  diferença: +   "agenda.alterarPreferenciaGoogle: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: + ]
+  diferença: -   "Segunda",
+  diferença: +   "Proposta",
+  diferença: -   "Do Mac",
+  diferença: +   "Da web",
+  diferença: -   "title": "Mac",
+  diferença: +   "title": "Web",
+  diferença: +   [
+  diferença: +     "conflito",
+  diferença: +     {
+  diferença: +       "title": "Mac",
+  diferença: +     },
+  diferença: +   ],
+  diferença: -   "description": "depois",
+  diferença: +   "description": "",
+  diferença: -   "due_on": "2026-04-01",
+  diferença: +   "due_on": null,
+  diferença: +   {
+  diferença: +     "atual": {
+  diferença: +       "epoca": "1",
+  diferença: +       "fields": {
