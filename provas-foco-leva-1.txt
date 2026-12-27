@@ -1,0 +1,9 @@
+provas/foco-leva-1 (1450a065563b3951ad37750eea3cf322bc120047): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 392 s, 549 passaram, 1 falharam, 32 pulados
+  1x quando a trilha não basta recusa copiar uma tabela nova sem anotação, em vez de sair sem ela ⇒ AssertionError: expected [ 'cabecas/exclusoes' ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:1971:32 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-ap
+  diferença: - []
+  diferença: + [
+  diferença: +   "cabecas/exclusoes",
+  diferença: + ]
