@@ -112,6 +112,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       id: "a".repeat(43),
       name: "Aparelho sintético",
       app_version: "0.1.0",
+      access_expired: false,
       last_contact_at: "2026-03-16T14:00:00Z",
       last_received_at: null as string | null,
     },

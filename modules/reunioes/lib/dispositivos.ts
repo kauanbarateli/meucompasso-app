@@ -1,3 +1,4 @@
+import { DIAS_SEM_CONTATO } from "@app/servidor/identidade";
 import type { ComandoComImpedimento, Consulta, Entidade } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -25,7 +26,7 @@ const desligamento: Entidade = {
 
 export const encerrarConexaoDeTranscricao: ComandoComImpedimento = {
   soNoAplicativo: true,
-  capacidadeDoAplicativo: "conta.ler",
+  capacidadeDoAplicativo: "conta.escrever",
   operacao: "criar",
   entidade: desligamento,
   campos: pedido,
@@ -43,9 +44,10 @@ export const conexoesDeTranscricao: Consulta<object, unknown> = {
   soNoAplicativo: true,
   capacidadeDoAplicativo: "conta.ler",
   entrada: z.strictObject({}),
-  async carregar({ banco, titular }) {
+  async carregar({ banco, titular, agora }) {
     const { rows } = await sql`
       SELECT d.id, d.name, d.app_version, d.last_contact_at,
+        d.last_contact_at <= ${agora}::timestamptz - make_interval(days => ${DIAS_SEM_CONTATO}) AS access_expired,
         (SELECT max(received_at) FROM meeting_delivery_keys
          WHERE owner_id = ${titular} AND client_id = ${cliente}) AS last_received_at
       FROM current_devices() d WHERE d.client_id = ${cliente} AND d.ended_at IS NULL

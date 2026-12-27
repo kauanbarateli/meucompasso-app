@@ -82,7 +82,10 @@ export function DispositivosDeTranscricao() {
           {consulta.dados.devices.map((item) => (
             <li key={item.id}>
               <strong>{item.name}</strong>
-              <p>Timbro · versão {item.app_version}</p>
+              <p>
+                Timbro · versão {item.app_version} ·{" "}
+                {item.access_expired ? "Acesso vencido" : "Conectado"}
+              </p>
               <p>Último contato: {data(item.last_contact_at)}</p>
               <p>Último recebimento nesta conta: {data(item.last_received_at)}</p>
               {escolhido === item.id ? (

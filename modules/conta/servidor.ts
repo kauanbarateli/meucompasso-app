@@ -95,7 +95,10 @@ export const contaNoServidor = {
   ...definirServidor({
     id: "conta",
     inventario,
-    rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
+    rotulosDeCapacidade: {
+      "conta.ler": "Ler os dados da conta",
+      "conta.escrever": "Alterar dispositivos da conta",
+    },
     finalidadesDeArquivo: {
       foto_perfil: {
         tamanhoMaximo: 10_000_000,

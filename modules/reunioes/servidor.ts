@@ -232,7 +232,7 @@ export function criarApiDoTimbro(
             await contaComAceite(fontes, banco, sessao.titular);
             const { rows } = await sql<{
               name: string;
-              email: string;
+              email: string | null;
               last_received_at: Date | null;
             }>`
               SELECT p.name, p.email, (
@@ -243,11 +243,13 @@ export function criarApiDoTimbro(
             return rows[0];
           });
           if (!conta) throw new Recusa("sem_sessao");
-          const primeiro = Array.from(conta.email.split("@")[0] ?? "")[0] ?? "*";
+          const primeiro = conta.email
+            ? (Array.from(conta.email.split("@")[0] ?? "")[0] ?? "*")
+            : null;
           return Response.json(
             {
               name: conta.name,
-              email: `${primeiro}***@***`,
+              email: primeiro === null ? null : `${primeiro}***@***`,
               lastReceivedAt: conta.last_received_at?.toISOString() ?? null,
               acceptedContractVersions: [1],
             },

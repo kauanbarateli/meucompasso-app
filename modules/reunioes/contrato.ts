@@ -152,6 +152,7 @@ export const respostaConexoesDeTranscricao = z.strictObject({
       id: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
       name: z.string(),
       app_version: z.string(),
+      access_expired: z.boolean(),
       last_contact_at: z.iso.datetime(),
       last_received_at: z.iso.datetime().nullable(),
     }),
