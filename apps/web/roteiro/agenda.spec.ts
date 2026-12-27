@@ -627,3 +627,69 @@ test("a releitura durante movimento conserva o horário visto para detectar conf
   await expect(mover.getByRole("alert")).toContainText("O horário mudou");
   await expect(mover.getByLabel("Horário", { exact: true })).toHaveValue("15:00");
 });
+
+test("após conflito e falha ao reler o detalhe, Escape fecha a janela", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A falha de detalhe é simulada na API real.");
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const pedidos = envios(page);
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Conflito sem detalhe");
+  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  const evento = page.getByRole("button", { name: /^Conflito sem detalhe/ });
+  await expect(evento).toBeVisible();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await mudarHorarioNoServico(page, app, pedidos[0]?.entity_id);
+  await evento.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  const mover = page.getByRole("dialog", { name: "Mover evento" });
+  await expect(mover.getByRole("button", { name: "Mover compromisso" })).toBeVisible();
+  await mover.getByLabel("Horário", { exact: true }).fill("11:30");
+  await page.route("**/api/v1/consultas/detalheDoEvento*", (rota) => rota.abort());
+  await mover.getByRole("button", { name: "Mover compromisso" }).click();
+  await expect(mover.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(mover).toBeHidden();
+});
+
+test("desfazer reaproveita pedido após serviço indisponível que gravou", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A resposta indisponível é simulada na API real.");
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Evento para desfazer");
+  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  await page.getByRole("button", { name: /^Evento para desfazer/ }).click();
+  const editar = page.getByRole("dialog", { name: "Editar evento" });
+  await editar.getByRole("button", { name: "Excluir", exact: true }).click();
+  await editar.getByRole("button", { name: "Excluir compromisso" }).click();
+  await expect(editar).toBeHidden();
+  await page.route(
+    COMANDOS,
+    async (rota) => {
+      const aplicado = await rota.fetch();
+      expect((await aplicado.json()).receipt.result).toBe("applied");
+      await rota.fulfill({
+        status: 503,
+        json: { error: { code: "indisponivel", message: "Indisponível" } },
+      });
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(page.getByText("Compromisso restaurado.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Evento para desfazer/ })).toBeVisible();
+});

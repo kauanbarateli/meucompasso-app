@@ -21,7 +21,10 @@ function reconhecido<T>(ler: (texto: string) => T) {
 }
 
 const dia = reconhecido(diaCivil);
-const zona = reconhecido(fuso);
+const zona = reconhecido((nome) => {
+  if (/^[+-]/.test(nome)) throw new RangeError("Fuso deve usar nome IANA.");
+  return fuso(nome);
+});
 const hora = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const minutos = z.number().int().min(1).max(DURACAO_MAXIMA_MINUTOS);
 const horarioComHora = z

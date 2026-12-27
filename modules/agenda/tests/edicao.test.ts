@@ -7,6 +7,7 @@ import {
   editarComandoDeEvento,
   type JanelaAberta,
   lerEvento,
+  ocorrenciaAindaExiste,
   rascunhoDaJanela,
 } from "../lib/edicao.ts";
 
@@ -214,4 +215,45 @@ it("em todos os dias de um ano, a série contém o dia visto e começa na primei
       }
     }
   }
+});
+
+it("não desloca a série ao editar só o título de uma ocorrência excepcional", () => {
+  const mensal = {
+    ...base,
+    schedule: { ...base.schedule, date: diaCivil("2027-03-28") },
+    recurrence: { frequency: "monthly" as const, until: null },
+    exceptions: [
+      {
+        original_date: diaCivil("2027-04-28"),
+        replacement: {
+          title: "Consulta",
+          category: "work" as const,
+          schedule: { ...base.schedule, date: diaCivil("2027-04-30") },
+        },
+      },
+    ],
+  } satisfies Evento;
+  const janela = editar(mensal, "2027-04-30");
+  const evento: EventoLido = { version: 1, exceptions_version: 1, definition: mensal };
+  const novo = lerEvento({ ...rascunhoDaJanela(janela, evento), title: "Novo título" }, zona);
+  if (!novo.success) throw novo.error;
+  const changes = editarComandoDeEvento(
+    evento,
+    janela.ocorrencia,
+    novo.data,
+    "all",
+    "editar",
+  ).changes;
+  expect(changes).not.toHaveProperty("quando");
+  expect(changes).toHaveProperty("ocorrencia_vista");
+});
+
+it("reconhece ocorrência cancelada ao reler depois de conflito", () => {
+  const janela = editar(serie, "2027-03-24");
+  const definition = {
+    ...serie,
+    exceptions: [{ original_date: janela.ocorrencia.original_date, replacement: null }],
+  } satisfies Evento;
+  expect(ocorrenciaAindaExiste(definition, janela.ocorrencia)).toBe(false);
+  expect(ocorrenciaAindaExiste(serie, janela.ocorrencia)).toBe(true);
 });

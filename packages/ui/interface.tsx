@@ -357,6 +357,7 @@ export function Dialogo({
   }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const origem = useRef<HTMLElement | null>(null);
+  const focoAntesDeAbrir = useRef<HTMLElement | null>(null);
   const ultimoAcionador = useRef<HTMLElement | null>(null);
   const acabouDeAbrir = useRef(true);
   useImperativeHandle(ref, () => dialogo.current as HTMLDialogElement, []);
@@ -406,6 +407,7 @@ export function Dialogo({
         if (acabouDeAbrir.current && evento.currentTarget.open) {
           acabouDeAbrir.current = false;
           const anterior = evento.relatedTarget;
+          focoAntesDeAbrir.current = anterior instanceof HTMLElement ? anterior : null;
           origem.current =
             ultimoAcionador.current ?? (anterior instanceof HTMLElement ? anterior : null);
           const indicado = focoInicialRef?.current;
@@ -436,6 +438,7 @@ export function Dialogo({
           focoAtual instanceof HTMLElement &&
           !evento.currentTarget.contains(focoAtual) &&
           focoAtual !== alvo &&
+          focoAtual !== focoAntesDeAbrir.current &&
           podeFocar(focoAtual);
         if (!mudouFoco && podeFocar(alvo)) {
           alvo.focus();

@@ -7,6 +7,7 @@ import { ocorrenciasNoDia } from "../dominio.ts";
 import { useAbertura } from "./abertura.ts";
 import type { JanelaAberta } from "./edicao.ts";
 import { eventoPendente } from "./eventos-pendentes.ts";
+import { envioIncerto } from "./falhas-de-envio.ts";
 import { GradeDaSemana, LegendaDaAgenda } from "./grade.tsx";
 import { JanelaDaAgenda } from "./janela-evento.tsx";
 import {
@@ -60,8 +61,8 @@ function TelaAgenda() {
       setAviso({ texto: "Compromisso restaurado." });
       reler();
     } catch (erro) {
-      if (!(erro instanceof FalhaDeDados && erro.codigo === "sem_resposta"))
-        operacaoDeDesfazer.current = null;
+      if (envioIncerto(erro)) reler();
+      else operacaoDeDesfazer.current = null;
       setAviso({ ...aviso, erro: "Não foi possível confirmar. Tente desfazer de novo." });
     } finally {
       setRestaurando(false);
