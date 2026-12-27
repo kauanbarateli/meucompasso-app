@@ -1,7 +1,9 @@
 import type { Id } from "@app/base/identificadores";
 import { fuso } from "@app/base/tempo";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
-import { provedorDoGoogle } from "@app/conexoes/servidor";
+import { eventosGoogleParaAgenda, provedorDoGoogle } from "@app/conexoes/servidor";
+import { contaNoServidor } from "@app/conta/servidor";
+import { criarApi } from "@app/servidor/api";
 import type { Contexto } from "@app/servidor/modulo";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { z } from "zod";
@@ -344,6 +346,41 @@ it("descarta resposta em curso quando a Agenda é desligada", async () => {
   expect(google.chamadas.revogar).toBe(0);
 });
 
+it("retoma a carga completa se o cursor é reiniciado durante uma leitura", async () => {
+  const pessoa = await bancada.pessoa();
+  const { conexao, calendario } = await conectar(pessoa);
+  await bancada.executor.executar();
+  eventos = [
+    {
+      id: "detalhes",
+      iCalUID: "convite-comum",
+      start: { date: "2026-10-01" },
+      end: { date: "2026-10-02" },
+    },
+  ];
+  bancada.ambiente.relogio.avancar(15 * 60_000);
+  let liberar = () => {};
+  let avisar = () => {};
+  bloquearEventos = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  const chegou = new Promise<void>((resolve) => {
+    avisar = resolve;
+  });
+  chegouNoGoogle = avisar;
+  const passo = bancada.executor.executar();
+  await chegou;
+  await bancada.ambiente.comoAdmin(
+    "UPDATE google_calendars SET sync_cursor=NULL, synced_at=NULL WHERE owner_id=$1 AND id=$2",
+    [pessoa.titular, calendario],
+  );
+  bloquearEventos = null;
+  liberar();
+  await passo;
+  await bancada.executor.executar();
+  expect(await lerEventos(pessoa, conexao)).toMatchObject([{ ical_uid: "convite-comum" }]);
+});
+
 it("não guarda evento que já está fora da janela inicial", async () => {
   eventos = [
     { id: "antigo", summary: "Antigo", start: { date: "2020-01-01" }, end: { date: "2020-01-02" } },
@@ -566,4 +603,109 @@ it("ler enquanto o trabalho está em curso não cria outra posse", async () => {
   bloquearEventos = null;
   liberar();
   await passo;
+});
+
+it("guarda detalhes mínimos do convite somente para o titular e os inclui na cópia", async () => {
+  eventos = [
+    {
+      id: "detalhe-sintetico",
+      iCalUID: "convite-comum",
+      summary: "Encontro sintético",
+      start: { date: "2026-10-01" },
+      end: { date: "2026-10-02" },
+      originalStartTime: { date: "2026-09-30" },
+      location: "Sala sintética",
+      hangoutLink: "https://reuniao.exemplo.invalid/sala",
+      attendeesOmitted: true,
+      attendees: [
+        { self: true, email: "proprio@exemplo.invalid", responseStatus: "accepted" },
+        {
+          displayName: "Pessoa sintética",
+          email: "pessoa@exemplo.invalid",
+          responseStatus: "tentative",
+          comment: "não guardar",
+        },
+      ],
+    },
+  ];
+  const a = await bancada.pessoa();
+  const b = await bancada.pessoa();
+  const { conexao } = await conectar(a);
+  await bancada.executor.executar();
+  const detalhes = {
+    ical_uid: "convite-comum",
+    location: "Sala sintética",
+    meeting_url: "https://reuniao.exemplo.invalid/sala",
+    attendees_incomplete: true,
+    self_response: "accepted",
+    attendees: [
+      { name: "Pessoa sintética", email: "pessoa@exemplo.invalid", response: "tentative" },
+    ],
+    original_start: { date: "2026-09-30" },
+  };
+  expect(await lerEventos(a, conexao)).toMatchObject([detalhes]);
+  expect(await lerEventos(b, conexao)).toEqual([]);
+  const lerNaAgenda = (pessoa: Pessoa, capacidade: boolean) =>
+    bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+      eventosGoogleParaAgenda({
+        banco,
+        titular: pessoa.titular,
+        fuso: fuso("America/Sao_Paulo"),
+        agora: bancada.ambiente.relogio.agora(),
+        temCapacidade: (nome) => capacidade && nome === "agenda.detalhes",
+      }),
+    );
+  expect(await lerNaAgenda(a, true)).toMatchObject([
+    { ...detalhes, busy: false, connection_id: conexao },
+  ]);
+  const ocupado = await lerNaAgenda(a, false);
+  expect(ocupado).toMatchObject([{ busy: true, start_day: "2026-10-01", end_day: "2026-10-02" }]);
+  expect(JSON.stringify(ocupado)).not.toMatch(
+    /convite-comum|Pessoa sintética|pessoa@exemplo|Sala sintética|reuniao\.exemplo|accepted/,
+  );
+  expect(await lerNaAgenda(b, true)).toEqual([]);
+  const soOcupado = criarApi({
+    ...bancada.ambiente.fontes,
+    modulos: [contaNoServidor, bancada.conexoes.modulo],
+    sessoes: {
+      sessaoDe: async () => ({
+        titular: a.titular,
+        canal: "mac",
+        cliente: "sintetico",
+        doAplicativo: true,
+        capacidades: new Set(["agenda.ler"]),
+      }),
+    },
+  });
+  const url = new URL("http://localhost:3000/api/v1/consultas/eventosDoGoogle");
+  url.searchParams.set("conexao", conexao);
+  const bloqueada = await soOcupado.tratar(new Request(url));
+  expect(bloqueada.status).toBe(403);
+  expect(await bloqueada.text()).not.toMatch(
+    /Pessoa sintética|pessoa@exemplo|Sala sintética|reuniao\.exemplo/,
+  );
+  const exportado = await bancada.ambiente.banco.comoPessoa(a.titular, (banco) =>
+    bancada.conexoes.modulo.dadosDaConta.exportar({
+      banco,
+      titular: a.titular,
+      fuso: fuso("America/Sao_Paulo"),
+      agora: bancada.ambiente.relogio.agora(),
+    }),
+  );
+  expect(exportado).toMatchObject({ eventos_google: [detalhes] });
+  expect(JSON.stringify(exportado)).not.toContain("não guardar");
+  expect(JSON.stringify(bancada.registros)).not.toMatch(
+    /Pessoa sintética|pessoa@exemplo|Sala sintética|reuniao\.exemplo/,
+  );
+  await bancada.ambiente.comoAdmin("UPDATE google_events SET meeting_url=$2 WHERE owner_id=$1", [
+    a.titular,
+    "https://pessoa:senha@reuniao.exemplo.invalid/sala",
+  ]);
+  expect(await lerEventos(a, conexao)).toMatchObject([{ meeting_url: null }]);
+  expect(await lerNaAgenda(a, true)).toMatchObject([{ meeting_url: null }]);
+  await bancada.ambiente.comoAdmin(
+    "UPDATE connections SET status='needs_reconnect', reason='expired', needs_since=now() WHERE owner_id=$1 AND id=$2",
+    [a.titular, conexao],
+  );
+  expect(await lerNaAgenda(a, true)).toEqual([]);
 });

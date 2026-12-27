@@ -527,6 +527,24 @@ actor EntradaFalsa: PortaDeEntrada {
         pedidos.append("cancelar")
         return situacao()
     }
+    private var saidaNegada = false
+    private var servicoResponde = true
+    func perderOServico() { servicoResponde = false }
+    private var naEspera: (@MainActor @Sendable () -> Void)?
+    /// O que acontece na janela enquanto o serviço não responde ao pedido de encerrar.
+    func enquantoEncerra(_ fazer: @escaping @MainActor @Sendable () -> Void) { naEspera = fazer }
+    func encerrarNoServico() async -> Bool {
+        pedidos.append("encerrar")
+        await naEspera?()
+        return servicoResponde
+    }
+    func negarSaida() { saidaNegada = true }
+    func contaGuardada() -> String? { conectada }
+    func sair() throws {
+        if saidaNegada { throw CocoaError(.fileWriteNoPermission) }
+        pedidos.append("sair")
+        conectada = nil
+    }
 }
 
 private struct CofreSemItens: Cofre {

@@ -20,6 +20,7 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `acesso` | nenhum | `access` |
 | `entrar` | nenhum: a página não escolhe conta nem endereço | `access` |
 | `cancelarEntrada` | nenhum | `access` |
+| `saida` | `action`: `situacao`, ou `sair` com `pendencias` (o número que a pessoa viu; `null` quando não dava para contar). A conta é a que o app conhece | `data` com `pendencias` e `saiu`, ou `error` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
 
 O pedido de `moverTarefa` leva `board_move.next.source_column`, `column` e `before_id`, como em `pedido.mover.exemplo.json`. A origem informa se a pessoa só alterou a ordem.
@@ -38,7 +39,9 @@ A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJ
 | `capturas` | `id`, `antes` | identificadores em minúsculas, opcionais: `id` traz só aquela captura; `antes`, a página de pendentes mais antigas que ela |
 | `detalheDaTarefa`, `detalheDoEvento`, `detalheDoHabito`, `detalheDaReserva`, `reservasDaTarefa`, `detalheDaConta` | `id` | identificador em minúsculas, 36 caracteres |
 | `historicoDeLeitura` | `id`, `registro`, `offset` | `id` do livro obrigatório quando há parâmetros, `registro` opcional no mesmo formato de identificador e `offset` opcional com número decimal de até 16 dígitos, sem sinal ou zero à esquerda |
-| `contasDoMes`, `extratoDoMes` | `mes` | mês em `AAAA-MM`, opcional; sem ele, o mês de hoje da conta |
+| `contasDoMes`, `extratoDoMes`, `previsaoDoMes` | `mes` | mês em `AAAA-MM`, opcional; sem ele, o mês de hoje da conta |
+| `gastosDoPeriodo` | `periodo` | `semana` ou `mes`; sem ele, o mês |
+| `gastosDoDia` | `dia` | dia civil em `AAAA-MM-DD` |
 | `avisoDoItem` | `tipo`, `id` | os dois juntos: tipo em letras minúsculas, até 40, e identificador |
 | `previaDosAvisos` | `fuso` | nome de fuso, até 64 caracteres |
 | `listaDeTarefas` | `status` | `open`, `in_progress`, `paused`, `done`, `cancelled` ou `deleted` |
@@ -50,6 +53,7 @@ Consulta fora da tabela não leva `params`. Parâmetro desconhecido, `params` va
 
 - `account` é o identificador opaco da conta da sessão em uso: letras, números, `-` e `_`, até 64. Nunca nome, e-mail ou sessão: o que tiver outro formato vira `error` com `sem_resposta`.
 - A tela pergunta antes de montar o Painel e fica presa à conta respondida. Se a sessão passar a ser de outra, o pedido dessa tela recebe `sem_sessao` e nada é lido nem gravado na conta nova.
+- Há 30 dias sem o serviço responder, a cópia responde `sem_contato`: a tela pede internet, nada é apagado e a fila espera. `sem_sessao` segue sendo o acesso recusado.
 - Sem sessão, o app entra antes de responder. Sem serviço alcançado, a resposta é a falha, e a tela não envia nada enquanto não souber a conta.
 
 ## A entrada
@@ -85,7 +89,7 @@ Nada do serviço chega à página sem passar pelo formato dela. A lista é fecha
 - **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `conexoesDeTranscricao`, `rotinaDeHabitos`, `listaDeHabitos` e `detalheDoHabito` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `capturas`, `contagemDeCapturas` e `capturaDeOrigem` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `fusoDaConta`, `rotinaDeHabitos`, `listaDeHabitos` e `detalheDoHabito` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
-- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `fusoDaConta`, `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `contasDoMes`, `contasDoPainel`, `detalheDaConta`, `extratoDoMes`, `centralDeAvisos`, `avisoDoItem`, `preferenciasDeAvisos` e `previaDosAvisos` saem do Mac. Finanças e Avisos são lidos só pela internet, sem cópia no Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
+- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `fusoDaConta`, `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `contasDoMes`, `contasDoPainel`, `detalheDaConta`, `extratoDoMes`, `previsaoDoMes`, `gastosDoPeriodo`, `gastosDoDia`, `centralDeAvisos`, `avisoDoItem`, `preferenciasDeAvisos` e `previaDosAvisos` saem do Mac. Finanças e Avisos são lidos só pela internet, sem cópia no Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Recibo.** Os campos de `sync/v1`, com os mesmos cuidados. `message` é a frase do app para o `code` do recibo, ou nula. Em `conflicts`, `current` é texto, número, sim ou não, ou nulo.
 - **Segunda camada.** A resposta que repetir um segredo do próprio pedido (o token de acesso, o de renovação ou a instalação) é descartada, ainda que o segredo tenha deixado de valer antes de ela chegar.
 

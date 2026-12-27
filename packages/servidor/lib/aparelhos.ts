@@ -139,6 +139,37 @@ export async function encerrarAparelho(
   return rowCount === 1;
 }
 
+/**
+ * Encerra o aparelho que apresentou este acesso, e só ele: é o que o aplicativo pede ao sair da
+ * conta (ADR 0074). A geração do pedido é a entrada que emitiu o acesso: havendo entrada mais nova
+ * no mesmo aparelho, o pedido é de antes dela, chegou atrasado e é ignorado.
+ * Falso: o acesso não vale ou ficou para trás, e nada mudou.
+ */
+export async function encerrarAparelhoDoAcesso(
+  conexoes: Pool,
+  resumoDoAcesso: string,
+  agora: Instante,
+  clientes: readonly string[],
+): Promise<boolean> {
+  const { rowCount } = await conexoes.query(
+    `UPDATE identity.device d SET ended_at = now(), generation = d.generation + 1
+       FROM identity."oauthAccessToken" t
+       JOIN identity.authorized_client a ON a.owner_id = t."userId" AND a.client_id = t."clientId"
+       JOIN identity.authorization_code_grant g ON g.code_hash = t."authorizationCodeId"
+        AND g.owner_id = a.owner_id AND g.client_id = a.client_id AND g.generation = a.generation
+      WHERE t.token = $1 AND t."expiresAt" > $2 AND t.revoked IS NULL AND a.revoked_at IS NULL
+        AND t."clientId" = ANY($3::text[])
+        AND d.owner_id = g.owner_id AND d.client_id = g.client_id AND d.id = g.device_id
+        AND d.generation = g.device_generation AND d.ended_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM identity.authorization_code_grant n
+           WHERE n.owner_id = g.owner_id AND n.client_id = g.client_id AND n.device_id = g.device_id
+             AND n.device_generation = d.generation AND n.created_at > g.created_at)`,
+    [resumoDoAcesso, agora, clientes],
+  );
+  return rowCount === 1;
+}
+
 /** Devolve quantos estavam ativos. Serve à troca de senha e à operação. */
 export async function encerrarAparelhos(conexoes: Pool, titular: string): Promise<number> {
   const { rows } = await conexoes.query<{ total: number }>(

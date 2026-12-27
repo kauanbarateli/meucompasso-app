@@ -60,14 +60,21 @@ export default {
         {
           nome: "Suas capturas",
           paraQue:
-            "Guardar as ideias que você anota e lembrar no que cada uma virou: tarefa ou livro.",
+            "Guardar as ideias que você anota e lembrar no que cada uma virou: tarefa, nota ou livro.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar uma captura até o 30º dia após a exclusão. A limpeza diária apaga a captura em até 33 dias após a exclusão.",
         },
         {
+          nome: "Suas notas e cadernos",
+          paraQue:
+            "Guardar e organizar o que você escreve: título, texto, caderno e se a nota foi arquivada.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma nota até o 30º dia após a exclusão. A limpeza diária apaga a nota em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Seus avisos",
           paraQue:
-            "Avisar na hora que você pediu: quanto tempo antes, a que horas, quando tocou, se você viu e que tipos você desligou.",
+            "Avisar na hora que você pediu: quanto tempo antes, a que horas, quando tocou, se você viu e que tipos e canais você ligou ou desligou.",
           prazo:
             "Os avisos saem na limpeza diária, em até 93 dias depois da hora deles. O que você pediu e o que desligou ficam enquanto a conta existir.",
         },
@@ -81,7 +88,7 @@ export default {
         {
           nome: "Suas contas bancárias e lançamentos",
           paraQue:
-            "Calcular o saldo e o resultado do mês com o que você registra: nome e tipo das contas, saldo inicial, valores, dias, descrições, categorias e se os valores estão ocultos. Nenhum banco é consultado.",
+            "Calcular o saldo, o resultado do mês e os gastos por período com o que você registra: nome e tipo das contas, saldo inicial, valores, dias, descrições, categorias e se os valores estão ocultos. Nenhum banco é consultado.",
           prazo:
             "Enquanto a conta existir. Um lançamento excluído pode ser desfeito até o 30º dia, e a limpeza diária o apaga em até 33 dias após a exclusão.",
         },
@@ -186,6 +193,14 @@ export default {
       titulo: "Cookie",
       paragrafos: [
         "Usamos cookie para manter você conectado. Outro guarda apenas tema, transparência e movimento neste navegador, por até um ano, inclusive após sair, para aplicar a aparência ao abrir. Ele não identifica sua conta. Não há cookie de propaganda.",
+      ],
+    },
+    {
+      titulo: "No aplicativo para Mac",
+      paragrafos: [
+        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos e notas, para você ler sem internet. A chave fica no Chaveiro do Mac.",
+        "Também ficam ali, cifradas, as mudanças feitas sem internet que ainda não foram enviadas, inclusive o texto das capturas e das notas.",
+        "A cópia não entra no backup do Mac. Ela é apagada quando você sai da conta pelo aplicativo ou quando o serviço confirma que a conta foi excluída. Se outra conta entrar sem você sair, a cópia da anterior continua no Mac, separada.",
       ],
     },
     {
@@ -303,6 +318,18 @@ export default {
             "Enquanto a conta existir. Você pode desfazer a exclusão até o 30º dia. A limpeza diária apaga a captura em até 33 dias após a exclusão.",
         },
         {
+          nome: "Os nomes dos seus cadernos.",
+          paraQue: "Organizar as suas notas.",
+          prazo:
+            "Enquanto a conta existir. A limpeza diária apaga o caderno excluído em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "O título e o texto das suas notas, em que caderno estão e se foram arquivadas.",
+          paraQue: "Guardar e mostrar o que você escreveu.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar uma nota até o 30º dia após a exclusão. A limpeza diária apaga a nota em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Os seus hábitos: o nome, o ícone e o dia em que começaram.",
           paraQue: "Mostrar e organizar os hábitos que você criou.",
           prazo: "Enquanto a conta existir. Arquivar um hábito não o apaga.",
@@ -335,7 +362,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "Que tipos de aviso você ligou ou desligou.",
+          nome: "Que tipos de aviso você ligou ou desligou, inclusive por e-mail.",
           paraQue: "Não avisar do que você desligou.",
           prazo: "Enquanto a conta existir.",
         },
@@ -357,7 +384,8 @@ export default {
         },
         {
           nome: "Os seus lançamentos: tipo, valor, dia, descrição, categoria e contas.",
-          paraQue: "Montar o saldo, o resultado do mês e a lista do que aconteceu.",
+          paraQue:
+            "Montar o saldo, o resultado do mês, os gastos por período e a lista do que aconteceu.",
           prazo:
             "Enquanto a conta existir. Você pode desfazer a exclusão de um lançamento até o 30º dia. A limpeza diária apaga o lançamento em até 33 dias após a exclusão.",
         },
@@ -441,7 +469,7 @@ export default {
         {
           nome: "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
           paraQue:
-            "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+            "Enviar confirmação, recuperação, aviso de segurança e aviso solicitado por e-mail, e tentar de novo se o envio cair.",
           prazo:
             "Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até 3 dias.",
         },
@@ -618,12 +646,12 @@ export default {
           prazo: "Até a conta ser excluída.",
         },
         {
-          nome: "Páginas temporárias dos eventos Google enquanto uma atualização está em andamento.",
+          nome: "Páginas temporárias dos eventos Google, incluindo nomes e endereços de participantes, enquanto uma atualização está em andamento.",
           paraQue: "Retomar a atualização sem mostrar uma agenda incompleta.",
           prazo: "Até concluir ou reiniciar a atualização, desligar a Agenda ou excluir a conta.",
         },
         {
-          nome: "Os eventos dos calendários Google escolhidos, datas, fusos, séries e cancelamentos.",
+          nome: "Os eventos dos calendários Google escolhidos, datas, fusos, séries, cancelamentos, local, link, respostas e nomes e endereços dos participantes.",
           paraQue: "Manter os eventos dos calendários escolhidos atualizados.",
           prazo:
             "Da janela iniciada doze meses atrás ao futuro. O que sai da janela é apagado na limpeza diária; quando não for possível confirmar o fim de uma série, ela fica até a próxima verificação. Desligar a Agenda apaga a cópia imediatamente.",

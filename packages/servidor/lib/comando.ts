@@ -18,6 +18,7 @@ import type {
   Contexto,
   ModuloNoServidor,
   Registro,
+  RegistroMudado,
 } from "../modulo.ts";
 import { travarContadorDeMudancas } from "../modulo.ts";
 import { canonico, iguais } from "./canonico.ts";
@@ -62,6 +63,8 @@ type Decisao = Pick<Recibo, "result" | "code" | "message" | "version"> &
     gravar?: () => Promise<void>;
     /** O outro registro que muda junto, pedido antes de gravar. */
     junto?: () => Promise<ComandoJunto | null>;
+    /** Os outros registros que o comando muda, lidos antes de gravar. */
+    tambemMudam?: () => Promise<readonly RegistroMudado[]>;
     /** A mudança partiu do que a pessoa via: não juntou nada que ela não tivesse visto. */
     partiuDoVisto?: boolean;
   };
@@ -70,6 +73,7 @@ const MENSAGENS = {
   invalido: "Confira os campos e tente de novo.",
   nao_encontrado: "Registro não encontrado.",
   operacao_anterior_sem_efeito: "A alteração anterior não foi aplicada. Escolha o que manter.",
+  versao_antiga: "Este registro mudou em outro lugar. Nada foi gravado por cima.",
 } as const;
 
 const recusado = (code: "invalido" | "nao_encontrado", message?: string): Decisao => ({
@@ -182,11 +186,19 @@ async function decidir(
   }
   const lido = conferir(comando, valores);
   if (!("campos" in lido)) return recusado("invalido", lido.motivo);
-  const { jaCumprido, exigeVersaoVista, junto } = comando as ComandoComImpedimento;
+  const { jaCumprido, exigeVersaoVista, junto, semJuncao, tambemMudam } =
+    comando as ComandoComImpedimento;
   if (jaCumprido?.(atual, lido.campos)) {
     return { result: "applied", code: null, message: null, version: atual.versao };
   }
-  const conflitos = nomes
+  if (semJuncao && !partiuDoVisto) {
+    return {
+      ...emConflito(atual, []),
+      code: "versao_antiga",
+      message: MENSAGENS.versao_antiga,
+    };
+  }
+  const conflitos = (semJuncao ? [] : nomes)
     .filter(
       (nome) =>
         !iguais(atual.campos[nome], changes[nome]?.seen) &&
@@ -206,6 +218,7 @@ async function decidir(
   return {
     ...aplicado(versao, () => entidade.atualizar(contexto, id, alteracao(versao, lido.campos))),
     ...(junto && { junto: () => junto(contexto, id, lido.campos, atual) }),
+    ...(tambemMudam && { tambemMudam: () => tambemMudam(contexto, id, lido.campos) }),
   };
 }
 
@@ -316,7 +329,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     return guardado.receipt as Recibo;
   }
 
-  const { junto, partiuDoVisto = false, ...decidido } = await seguinte(pedido);
+  const { junto, tambemMudam, partiuDoVisto = false, ...decidido } = await seguinte(pedido);
   let { gravar, ...decisao } = decidido;
   const { entidade } = comando;
   let numero: number | null = null;
@@ -341,6 +354,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
 
   if (gravar) {
     numero = anteriorAoGravar + 1;
+    const tambem = (await tambemMudam?.()) ?? [];
     await gravar();
     if (pedido.comando.operacao === "criar") {
       await banco
@@ -350,7 +364,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     }
     await banco
       .updateTable("change_counters")
-      .set({ last_change: numero })
+      .set({ last_change: numero + tambem.length })
       .where("owner_id", "=", titular)
       .execute();
     await banco
@@ -365,6 +379,24 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
         changed_at: agora,
       })
       .execute();
+    // Numeração seguida: um buraco no diário faz a cópia recomeçar do zero.
+    const principal = numero;
+    for (let inicio = 0; inicio < tambem.length; inicio += 500) {
+      await banco
+        .insertInto("change_log")
+        .values(
+          tambem.slice(inicio, inicio + 500).map((outro, posicao) => ({
+            owner_id: titular,
+            change_number: principal + inicio + posicao + 1,
+            entity_type: outro.tipo,
+            entity_id: outro.id,
+            entity_version: outro.versao,
+            operation_id: envelope.operation_id,
+            changed_at: agora,
+          })),
+        )
+        .execute();
+    }
     const interessados = fontes.modulos.filter((modulo) =>
       modulo.acompanha?.includes(entidade.tipo),
     );

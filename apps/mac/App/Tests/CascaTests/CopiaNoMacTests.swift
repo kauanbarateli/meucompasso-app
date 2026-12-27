@@ -72,6 +72,119 @@ final class CopiaNoMacTests: XCTestCase {
     }
 }
 
+final class TravaDaCopiaTests: XCTestCase {
+    /// Uma conta com cópia publicada e uma mudança por enviar.
+    @MainActor
+    private func montar() throws -> (CopiaPorTitular, CopiaNoMac, URL, CofreSinteticoDaCopia) {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: pasta) }
+        let cofre = CofreSinteticoDaCopia()
+        let sessao = URLSessionConfiguration.ephemeral
+        sessao.protocolClasses = [ServidorDaRecusaDaCopia.self]
+        let origem = try XCTUnwrap(URL(string: "http://127.0.0.1:3201"), "montagem: endereço")
+        let cliente = try XCTUnwrap(ClienteDaAPI(
+            configuracao: ConfiguracaoDoServico(endereco: origem, email: "ensaio@exemplo.invalid", senha: "sintetica"),
+            versoes: VersoesDoApp(app: "0.1.0", contrato: 1), sessao: sessao), "montagem: cliente")
+        let copia = try CopiaPorTitular(
+            pasta: pasta, titular: "conta-a",
+            chaves: ChavesDaCopia(ler: cofre.ler, abrir: cofre.lerPerguntando, guardar: cofre.guardar,
+                                  apagar: cofre.apagar, nomes: cofre.nomes))
+        let geracao = try copia.preparar()
+        try geracao.abrirPendencias().gravar(Data("pendência".utf8), id: "op")
+        // Só uma cópia com a carga conferida pode ser publicada.
+        let pagina = try JSONDecoder().decode(PaginaDaCopia.self, from: Data("""
+            {"contract":"sync/v1","request_id":"teste","status":"ok","server_time":"2026-03-16T14:00:00.000Z",
+             "epoch":"epoca","snapshot":true,"cursor":"diario","has_more":false,"changes":[]}
+            """.utf8))
+        try ArmazemDaCopia(banco: geracao.abrirCopia()).gravar(pagina, titular: "conta-a", depoisDe: 0)
+        XCTAssertNoThrow(try copia.publicar(geracao), "montagem: a cópia não foi publicada")
+        return (copia, CopiaNoMac(cliente: cliente, pasta: pasta, chaveiro: cofre, nomes: cofre.nomes), pasta, cofre)
+    }
+
+    private func conferirRecusa(
+        _ resposta: RespostaDoServico, _ motivo: String, codigo: String = "sem_sessao",
+        arquivo: StaticString = #filePath, linha: UInt = #line
+    ) {
+        guard case .falha(codigo, _) = resposta.resultado else {
+            return XCTFail("\(motivo): veio \(resposta.resultado)", file: arquivo, line: linha)
+        }
+    }
+
+    private func noDisco(_ pasta: URL) -> [String] {
+        (try? FileManager.default.subpathsOfDirectory(atPath: pasta.path)) ?? ["a pasta não pôde ser lida"]
+    }
+
+    @MainActor
+    func testVencidoOPrazoACopiaTravaAteOServicoResponderEAsPendenciasFicam() async throws {
+        let (copia, mac, _, _) = try montar()
+        XCTAssertNoThrow(try copia.registrarContato(Date(timeIntervalSinceNow: -31 * 86_400)),
+                         "prazo: o contato antigo não foi anotado")
+        ServidorDaRecusaDaCopia.ajustar("sem_internet")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+
+        let local = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        conferirRecusa(local, "prazo: a leitura local precisa travar", codigo: "sem_contato")
+        let semRede = await mac.consultar("tarefasDeHoje", parametros: [:], tela: 1)
+        conferirRecusa(semRede, "prazo: a consulta sem rede precisa travar", codigo: "sem_contato")
+        XCTAssertEqual(copia.pendenciasGuardadas(), 1, "prazo: travar não apaga a fila")
+
+        ServidorDaRecusaDaCopia.ajustar("ok")
+        let voltou = await mac.consultar("tarefasDeHoje", parametros: [:], tela: 1)
+        guard case .dados = voltou.resultado else {
+            return XCTFail("prazo: o serviço respondeu e a trava ficou: \(voltou.resultado)")
+        }
+        XCTAssertFalse(copia.prazoVenceu(Date()), "prazo: a resposta do serviço recomeça o prazo")
+        XCTAssertEqual(copia.pendenciasGuardadas(), 1, "prazo: liberar não mexe na fila")
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+
+    @MainActor
+    func testApagarAContaNaoDeixaPastaChaveNemFila() async throws {
+        let (copia, mac, pasta, cofre) = try montar()
+        ServidorDaRecusaDaCopia.ajustar("sem_internet")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+        XCTAssertEqual(mac.pendencias(de: "conta-a"), 1, "apagar: a fila montada precisa ser contada antes")
+        XCTAssertFalse(cofre.nomes().isEmpty, "apagar: a montagem precisa ter chave")
+        XCTAssertFalse(noDisco(pasta).isEmpty, "apagar: a montagem precisa ter arquivo")
+
+        do { try await mac.apagar(de: "conta-a") }
+        catch { return XCTFail("apagar: lançou \(error)") }
+
+        XCTAssertEqual(noDisco(pasta), [], "apagar: sobrou no disco")
+        XCTAssertEqual(cofre.nomes(), [], "apagar: sobrou chave")
+        XCTAssertEqual(copia.pendenciasGuardadas(), 0, "apagar: sobrou fila")
+        // A carga pedida antes de apagar ainda vai rodar: ela não recria nada.
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(noDisco(pasta), [], "apagar: a carga em segundo plano recriou arquivo")
+        XCTAssertEqual(cofre.nomes(), [], "apagar: a carga em segundo plano recriou chave")
+    }
+
+    @MainActor
+    func testAparelhoEncerradoADistanciaTravaALeituraPausaOEnvioEGuardaAsPendencias() async throws {
+        let (copia, mac, _, _) = try montar()
+        ServidorDaRecusaDaCopia.ajustar("sem_sessao")
+        _ = await mac.conta(tela: 1)
+        mac.contaMudou(de: nil, para: "conta-a")
+        var travou = false
+        for _ in 0..<500 where !travou {
+            if case .falha("sem_sessao", _) = mac.situacao(tela: 1).resultado { travou = true }
+            else { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        XCTAssertTrue(travou, "encerrado: o próximo contato precisa travar")
+
+        // Mesmo sem rede depois disso, continua travado: nada é lido nem enviado.
+        ServidorDaRecusaDaCopia.ajustar("sem_internet")
+        let local = await mac.responder(.motor(.ler(depois: nil, revisao: nil)), tela: 1)
+        conferirRecusa(local, "encerrado: a leitura local precisa continuar travada")
+        let envio = await mac.enviar(Data("{}".utf8), tela: 1)
+        conferirRecusa(envio, "encerrado: o envio precisa continuar pausado")
+        XCTAssertEqual(copia.pendenciasGuardadas(), 1, "encerrado: as pendências ficam")
+        mac.contaMudou(de: "conta-a", para: nil)
+    }
+}
+
 private final class CofreSinteticoDaCopia: Cofre, @unchecked Sendable {
     private let trava = NSLock()
     private var itens: [String: Data] = [:]

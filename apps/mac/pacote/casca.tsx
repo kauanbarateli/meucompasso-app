@@ -55,8 +55,10 @@ import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
 import type { EnvioNaTela } from "./envio.ts";
+import { useDevolverFoco, useFocoNoTitulo } from "./foco.ts";
 import { ligarHabitosAoMotor } from "./habitos-do-motor.ts";
 import { IndicadorDoEnvio } from "./indicador-do-envio.tsx";
+import { ligarNotasAoMotor } from "./notas-do-motor.ts";
 import {
   ACOES_DAS_TAREFAS,
   CAPTURAS,
@@ -65,6 +67,7 @@ import {
   TELAS,
 } from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
+import { TelaDeSaida } from "./saida.tsx";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
 
@@ -176,7 +179,15 @@ function Cobertura({
  * serviço, e o app só responde à conta a que a tela está presa. Entrando outra conta, o app
  * descarta a página inteira.
  */
-function AvisoDaSessao({ conferir, sair }: { conferir: () => Promise<unknown>; sair: () => void }) {
+function AvisoDaSessao({
+  semContato,
+  conferir,
+  sair,
+}: {
+  semContato: boolean;
+  conferir: () => Promise<unknown>;
+  sair: () => void;
+}) {
   const [esperando, setEsperando] = useState(false);
   const [motivo, setMotivo] = useState<string | null>(null);
 
@@ -199,6 +210,10 @@ function AvisoDaSessao({ conferir, sair }: { conferir: () => Promise<unknown>; s
     return () => clearInterval(relogio);
   }, [esperando, seguir]);
 
+  function tentarDeNovo() {
+    setMotivo(null);
+    void conferir().catch(() => setMotivo("Ainda sem resposta do serviço."));
+  }
   function entrarDeNovo() {
     setMotivo(null);
     void acesso.entrar().then(seguir, () => setMotivo(AVISOS.falhou));
@@ -217,13 +232,19 @@ function AvisoDaSessao({ conferir, sair }: { conferir: () => Promise<unknown>; s
 
   return (
     <Cobertura className="casca-sem-sessao">
-      <p>A sessão acabou. Entre de novo para continuar.</p>
+      <p>
+        {semContato
+          ? "Conecte à internet para continuar."
+          : "A sessão acabou. Entre de novo para continuar."}
+      </p>
       {esperando ? (
         <p role="status">Continue no navegador. Esta tela espera a entrada.</p>
       ) : (
         motivo && <p role="alert">{motivo}</p>
       )}
-      {esperando ? (
+      {semContato ? (
+        <Botao onClick={tentarDeNovo}>Tentar de novo</Botao>
+      ) : esperando ? (
         <Botao onClick={cancelar}>Cancelar</Botao>
       ) : (
         <Botao onClick={entrarDeNovo}>Entrar de novo</Botao>
@@ -385,18 +406,6 @@ export function CascaDoMac(registro: TelasDaCasca) {
   ) : (
     <Entrada acesso={atual} aoMudar={setAtual} />
   );
-}
-
-/** Tela nova, foco no título dela: quem usa o teclado ou o leitor de tela não volta ao começo. */
-function useFocoNoTitulo(nome: string) {
-  const tela = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const titulo = tela.current?.querySelector("h3");
-    if (titulo?.textContent !== nome) return;
-    titulo.tabIndex = -1;
-    titulo.focus();
-  }, [nome]);
-  return tela;
 }
 
 function Situacao(props: ComponentProps<typeof TelaEstado>) {
@@ -561,17 +570,6 @@ function LeituraDoAceite({
   return <Aceite conferir={conferir} aviso={aviso} cancelar={fechar} />;
 }
 
-/** Quem abre por cima devolve o foco ao sair: ele volta para onde estava, se ainda existir. */
-function useDevolverFoco() {
-  const [antes] = useState(() => document.activeElement);
-  useEffect(
-    () => () => {
-      if (antes instanceof HTMLElement && antes.isConnected) antes.focus();
-    },
-    [antes],
-  );
-}
-
 /**
  * O que o app dispara antes de largar a página, em ⌘R, Ir > Painel e Encerrar. Cancelado, ele
  * espera a escolha, que a página diz em `DECIDIDO`: verdadeiro é descartar.
@@ -700,6 +698,20 @@ function Aplicacao({
   }, [janelas, perguntar, decidir]);
   const sair = () =>
     janelas.temTexto() ? perguntar((descartar) => descartar && sairDaPagina()) : sairDaPagina();
+  // "Sair da conta…" vem do menu do app: a página assume o pedido e mostra a saída.
+  const [saindo, setSaindo] = useState(false);
+  const saidaEmCurso = useRef(false);
+  const [semContato, setSemContato] = useState(false);
+  const [canal] = useState(canalDoApp);
+  useEffect(() => {
+    const aoSair = (evento: Event) => {
+      evento.preventDefault();
+      if (!janelas.temTexto()) return setSaindo(true);
+      perguntar((descartar) => descartar && setSaindo(true));
+    };
+    window.addEventListener("casca:sair", aoSair);
+    return () => window.removeEventListener("casca:sair", aoSair);
+  }, [janelas, perguntar]);
   // Em qualquer tela: o módulo só põe o link, e quem sabe o que fazer com ele no app é a casca.
   const [lendo, setLendo] = useState(false);
   const [confirmacoes, setConfirmacoes] = useState(0);
@@ -762,6 +774,7 @@ function Aplicacao({
         const { codigo } = nova;
         if (
           codigo === "sem_sessao" ||
+          codigo === "sem_contato" ||
           codigo === "aceite_pendente" ||
           codigo === "conta_suspensa" ||
           codigo === "conta_excluida" ||
@@ -771,11 +784,20 @@ function Aplicacao({
           ultimoPedidoAntesDaRecusa.current = ultimoPedidoIniciado;
           ultimaFalhaQueCobre.current = nova;
         }
-        if (codigo === "sem_sessao") {
+        if (codigo === "sem_sessao" || codigo === "sem_contato") {
+          // Sem contato há 30 dias, a saída é a internet; o acesso guardado continua valendo.
+          setSemContato(codigo === "sem_contato");
           cobrir({ sessao: true });
-          // Entrando pelo navegador e sem nada a perder, a saída é a entrada.
-          if (pelaEntrada && !janelas.temTexto())
-            navegarSemAvisoDeRascunho(() => location.assign("/"));
+          // Entrando pelo navegador, sem nada a perder e com o acesso encerrado, a saída é a
+          // entrada. Com o acesso guardado, a entrada devolveria ao painel.
+          if (codigo === "sem_sessao" && pelaEntrada && !janelas.temTexto())
+            void acesso.situacao().then(
+              (lido) => {
+                if (!noPainel(lido) && !janelas.temTexto())
+                  navegarSemAvisoDeRascunho(() => location.assign("/"));
+              },
+              () => {},
+            );
         } else if (codigo === "aceite_pendente") {
           cobrir(posteriorARecusa ? { sessao: false, aceite: true } : { aceite: true });
         } else if (
@@ -824,8 +846,14 @@ function Aplicacao({
       () => semRede.current,
       () => (coberta.current || versaoRecusada.current ? ultimaFalhaQueCobre.current : null),
     );
-    const dados = ligarCapturaAoMotor(
+    const comCaptura = ligarCapturaAoMotor(
       ligacao.dados,
+      ligacao.motor,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+    );
+    const dados = ligarNotasAoMotor(
+      comCaptura,
       ligacao.motor,
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
@@ -839,8 +867,9 @@ function Aplicacao({
     setTarefasLocais({
       ...ligacao,
       dados,
-      // Ao voltar a conexão, o que ficou guardado das capturas também é tentado de novo.
+      // Ao voltar a conexão, o que ficou guardado das capturas e das notas é tentado de novo.
       retomar: () => {
+        void comCaptura.retomar().catch(() => {});
         void dados.retomar().catch(() => {});
         return ligacao.retomar();
       },
@@ -952,7 +981,7 @@ function Aplicacao({
         )}
       </div>
       {motivos.sessao ? (
-        <AvisoDaSessao conferir={conferirSessao} sair={sair} />
+        <AvisoDaSessao semContato={semContato} conferir={conferirSessao} sair={sair} />
       ) : motivos.bloqueio ? (
         <Cobertura className="casca-sem-sessao">
           <TelaEstado
@@ -967,6 +996,27 @@ function Aplicacao({
         </Cobertura>
       ) : (
         motivos.aceite && <Aceite conferir={conferirAceite} aviso={avisoDoAceite} />
+      )}
+      {saindo && (
+        <Cobertura
+          className="casca-saida"
+          aoEscapar={() => {
+            if (!saidaEmCurso.current) setSaindo(false);
+          }}
+        >
+          <TelaDeSaida
+            canal={canal}
+            enviarAgora={
+              somenteLeitura || motivos.sessao || motivos.aceite || motivos.bloqueio
+                ? undefined
+                : tarefasLocais?.enviarAgora
+            }
+            continuar={() => setSaindo(false)}
+            aoSair={(emCurso) => {
+              saidaEmCurso.current = emCurso;
+            }}
+          />
+        </Cobertura>
       )}
       {perguntando && <Descarte continuar={() => decidir(false)} descartar={() => decidir(true)} />}
     </>

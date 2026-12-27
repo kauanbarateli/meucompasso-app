@@ -210,8 +210,10 @@ export function JanelaDeLancamento({
           <p>
             {formatarReais(lancamento.valor)}.{" "}
             {lancamento.daContaExcluida
-              ? "Veio de uma conta a pagar que foi excluída. O valor e o dia não mudam. Se o dinheiro não saiu, exclua este lançamento."
-              : "Veio de uma conta a pagar: para mudar o valor ou o dia, desfaça o pagamento por lá."}
+              ? "Veio de uma baixa cuja conta foi excluída. O valor e o dia não mudam. Se o dinheiro não mudou de mãos, exclua este lançamento."
+              : lancamento.tipo === "entrada"
+                ? "Veio de um valor a receber: para mudar o valor ou o dia, desfaça o recebimento por lá."
+                : "Veio de uma conta a pagar: para mudar o valor ou o dia, desfaça o pagamento por lá."}
           </p>
         ) : (
           <>

@@ -298,6 +298,8 @@ export function ligarTarefasAoMotor(
     motor,
     envio,
     retomar,
+    /** Uma rodada agora, para quem está saindo da conta. */
+    enviarAgora: () => motor.retomar().then(atualizar),
     observar: escrita.observar,
     observarRecibos(ouvir: (comando: Comando, recibo: Recibo) => void) {
       ouvintesDeRecibo.add(ouvir);

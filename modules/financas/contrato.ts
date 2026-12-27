@@ -3,11 +3,13 @@ import { z } from "zod";
 import {
   CATEGORIAS,
   MOVIMENTOS,
+  PERIODOS,
   TAMANHO_DO_NOME,
   TIPOS_DE_CONTA,
   VALOR_MAXIMO,
   VALOR_MINIMO,
 } from "./dominio.ts";
+import { FREQUENCIAS } from "./lib/repeticao.ts";
 
 const nome = z.string().trim().min(1).max(TAMANHO_DO_NOME);
 const centavos = z.number().int().min(VALOR_MINIMO).max(VALOR_MAXIMO);
@@ -15,13 +17,16 @@ const dia = z.iso.date();
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const mes = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
-export const contaNova = z.object({
+const dadosDaContaAPagar = z.object({
   name: nome,
   amount_cents: centavos,
   due_on: dia,
   alert_time: hora.nullable(),
 });
-export const contaEditada = contaNova.partial();
+const sentido = z.enum(["pagar", "receber"]);
+/** Sem sentido, é a pagar. O sentido não muda depois. */
+export const contaNova = dadosDaContaAPagar.extend({ direction: sentido.optional() });
+export const contaEditada = dadosDaContaAPagar.partial();
 const categoria = z.enum(CATEGORIAS).nullable();
 const contaBancaria = z.uuid().nullable();
 /**
@@ -56,6 +61,35 @@ export const lancamentoNovo = z.object({
 });
 /** O tipo não muda: apaga-se e lança-se de novo. */
 export const lancamentoEditado = lancamentoNovo.omit({ kind: true }).partial();
+
+export const repeticaoNova = z.object({
+  name: nome,
+  amount_cents: centavos,
+  direction: sentido.optional(),
+  frequency: z.enum(FREQUENCIAS),
+  starts_on: dia,
+  until_on: dia.nullable(),
+  alert_time: hora.nullable(),
+});
+/** Pausar, retomar, encerrar (ou reabrir) e desfazer a última divisão. */
+export const repeticaoMudada = z
+  .object({ paused: z.boolean(), until_on: dia.nullable(), successor_id: z.null() })
+  .partial();
+/** "Esta e as próximas", a partir do vencimento `from_on`. */
+export const repeticaoDividida = z.object({
+  previous_id: z.uuid(),
+  from_on: dia,
+  due_on: dia,
+  name: nome,
+  amount_cents: centavos,
+  alert_time: hora.nullable(),
+});
+/** Os dois da fila não levam valores: eles saem da regra, no serviço. */
+export const ocorrenciaGerada = z.object({
+  series_id: z.uuid(),
+  period: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/),
+});
+export const ocorrenciaAcertada = z.object({ rule_mark: z.string().max(80) });
 
 export const semEntrada = z.object({});
 /** Sem mês, vale o de hoje no fuso da conta. */
@@ -102,9 +136,25 @@ export const respostaDoPainel = z.object({
   faltam: z.number().int(),
 });
 
+const repeticao = z.object({
+  id: z.string(),
+  version: z.number().int(),
+  frequencia: z.enum(FREQUENCIAS),
+  nome: z.string(),
+  valor: z.number().int().nullable(),
+  horaDoAviso: z.string().nullable(),
+  ate: z.string().nullable(),
+  pausada: z.boolean(),
+  /** A regra que a sucedeu, por "esta e as próximas". */
+  sucessora: z.string().nullable(),
+});
+export type RepeticaoLida = z.infer<typeof repeticao>;
+
 export const respostaDaConta = linha
   .extend({
     ...privacidade,
+    sentido,
+    repeticao: repeticao.nullable(),
     hoje: z.string(),
     /** Da baixa que vale. */
     contaBancaria: z.string().nullable(),
@@ -152,3 +202,64 @@ export const respostaDoExtrato = z.object({
 export type ExtratoLido = z.infer<typeof respostaDoExtrato>;
 export type LancamentoLido = ExtratoLido["lancamentos"][number];
 export type ContaBancariaLida = ExtratoLido["contasBancarias"][number];
+
+/** O que ainda se espera no mês. É previsão: nada disto está no saldo nem no resultado. */
+export const respostaDaPrevisao = z.object({
+  ...privacidade,
+  hoje: z.string(),
+  fuso: z.string(),
+  mes: z.string(),
+  /** Em aberto: os do mês e os atrasados de antes. */
+  aReceber: quantia,
+  aPagar: quantia,
+  /** Os valores a receber do mês, recebidos ou não, e os atrasados. */
+  receber: z.array(linha),
+});
+export type PrevisaoLida = z.infer<typeof respostaDaPrevisao>;
+
+// Gastos por período (MC19-01).
+
+/** Sem período, vale o mês. */
+export const periodoPedido = z.object({ periodo: z.enum(PERIODOS).default("mes") });
+export const diaPedido = z.object({ dia });
+
+const soma = z.number().int();
+export const respostaDosGastos = z.object({
+  ...privacidade,
+  hoje: z.string(),
+  periodo: z.enum(PERIODOS),
+  /** Nulo: oculto. Não sai número nem a forma do gráfico. */
+  gastos: z
+    .object({
+      de: z.string(),
+      ate: z.string(),
+      total: soma,
+      comparacao: z.object({
+        ate: z.string(),
+        atual: soma,
+        anteriorDe: z.string(),
+        anteriorAte: z.string(),
+        anterior: soma,
+      }),
+      dias: z.array(
+        z.object({
+          dia: z.string(),
+          gasto: soma,
+          acumulado: soma,
+          anterior: z.object({ dia: z.string(), gasto: soma, acumulado: soma }).nullable(),
+        }),
+      ),
+      categorias: z.array(z.object({ categoria, valor: soma, porcentagem: z.number().int() })),
+    })
+    .nullable(),
+});
+export type GastosLidos = z.infer<typeof respostaDosGastos>;
+export type SomaDosGastos = NonNullable<GastosLidos["gastos"]>;
+
+export const respostaDoDiaDeGastos = z.object({
+  ...privacidade,
+  dia: z.string(),
+  /** Vazia também quando os valores estão ocultos. */
+  lancamentos: z.array(z.object({ id: z.string(), descricao: z.string(), categoria, valor: soma })),
+});
+export type DiaDeGastosLido = z.infer<typeof respostaDoDiaDeGastos>;

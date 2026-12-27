@@ -1,4 +1,5 @@
 /** A lista do mês, o bloco do Painel e uma conta. */
+import { somar } from "@app/base/dinheiro";
 import type { Id } from "@app/base/identificadores";
 import { diaCivilDe } from "@app/base/tempo";
 import type { Consulta, Contexto } from "@app/servidor/modulo";
@@ -14,6 +15,7 @@ import {
 import { type ContaGuardada, contasDoTitular } from "./leitura.ts";
 import { preferenciaDeValores } from "./privacidade.ts";
 import { contasBancariasDoTitular, lancamentosDoTitular } from "./razao.ts";
+import { seriesDoTitular } from "./serie.ts";
 
 const LER = "financas.ler";
 // Dinheiro e avisos ficam só no aplicativo até o ticket dos agentes (MC26-01).
@@ -53,7 +55,7 @@ const contasDoMes: Consulta<{ mes?: string | undefined }, unknown> = {
         vencidasAPagar: null,
       };
     }
-    const lista = listaDoMes(await contasDoTitular(contexto), mes, hoje);
+    const lista = listaDoMes(await contasDoTitular(contexto, { sentido: "pagar" }), mes, hoje);
     return {
       ...preferencia,
       hoje,
@@ -75,7 +77,7 @@ const contasDoPainel: Consulta<object, unknown> = {
   async carregar(contexto) {
     const hoje = hojeDe(contexto);
     const preferencia = await preferenciaDeValores(contexto);
-    const painel = paraOPainel(await contasDoTitular(contexto));
+    const painel = paraOPainel(await contasDoTitular(contexto, { sentido: "pagar" }));
     const bancarias = await contasBancariasDoTitular(contexto);
     return {
       ...preferencia,
@@ -92,6 +94,54 @@ const contasDoPainel: Consulta<object, unknown> = {
   montar: (linhas) => linhas,
 };
 
+async function repeticaoDe(contexto: Contexto, id: Id | null, oculto: boolean) {
+  const [serie] = id ? await seriesDoTitular(contexto, { ids: [id] }) : [];
+  if (!serie) return null;
+  return {
+    id: serie.id,
+    version: serie.version,
+    frequencia: serie.frequencia,
+    nome: serie.nome,
+    valor: oculto ? null : serie.valor,
+    horaDoAviso: serie.horaDoAviso,
+    ate: serie.ate,
+    pausada: serie.pausada,
+    sucessora: serie.sucessora,
+  };
+}
+
+/** A previsão do mês, separada do que já aconteceu. */
+const previsaoDoMes: Consulta<{ mes?: string | undefined }, unknown> = {
+  ...LEITURA,
+  entrada: mesPedido,
+  async carregar(contexto, entrada) {
+    const hoje = hojeDe(contexto);
+    const mes = entrada.mes ?? hoje.slice(0, 7);
+    const preferencia = await preferenciaDeValores(contexto);
+    const base = { ...preferencia, hoje, fuso: contexto.fuso, mes };
+    if (preferencia.oculto) return { ...base, aReceber: null, aPagar: null, receber: [] };
+    const contas = await contasDoTitular(contexto);
+    const receber = listaDoMes(
+      contas.filter((conta) => conta.sentido === "receber"),
+      mes,
+      hoje,
+    );
+    const pagar = listaDoMes(
+      contas.filter((conta) => conta.sentido === "pagar"),
+      mes,
+      hoje,
+    );
+    return {
+      ...base,
+      // O atrasado continua na previsão até ser recebido.
+      aReceber: somar([receber.aPagar, receber.vencidasAPagar]),
+      aPagar: somar([pagar.aPagar, pagar.vencidasAPagar]),
+      receber: [...receber.vencidas, ...receber.contas].map(linha(false)),
+    };
+  },
+  montar: (linhas) => linhas,
+};
+
 const detalheDaConta: Consulta<{ id: string }, unknown> = {
   ...LEITURA,
   entrada: contaPedida,
@@ -102,6 +152,8 @@ const detalheDaConta: Consulta<{ id: string }, unknown> = {
     return {
       ...linha(preferencia.oculto)(conta),
       ...preferencia,
+      sentido: conta.sentido,
+      repeticao: await repeticaoDe(contexto, conta.serie, preferencia.oculto),
       hoje: hojeDe(contexto),
       contaBancaria: conta.contaBancaria,
       categoria: conta.categoria,
@@ -164,4 +216,10 @@ const extratoDoMes: Consulta<{ mes?: string | undefined }, unknown> = {
   montar: (linhas) => linhas,
 };
 
-export const consultas = { contasDoMes, contasDoPainel, detalheDaConta, extratoDoMes };
+export const consultas = {
+  contasDoMes,
+  contasDoPainel,
+  detalheDaConta,
+  extratoDoMes,
+  previsaoDoMes,
+};

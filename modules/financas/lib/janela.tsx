@@ -13,7 +13,7 @@ import {
   Icone,
 } from "@app/ui";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { respostaDaConta } from "../contrato.ts";
+import { type RepeticaoLida, respostaDaConta } from "../contrato.ts";
 import {
   CATEGORIAS,
   type Categoria,
@@ -24,6 +24,14 @@ import {
 import { useEnvio } from "./envio.ts";
 import { motivoDaFalha } from "./leitura-da-tela.ts";
 import { Quantia } from "./quantia.tsx";
+import type { Frequencia } from "./repeticao.ts";
+import {
+  type Alcance,
+  CampoDeAlcance,
+  CamposDeRepetir,
+  FOLGA_DA_FILA_MS,
+  ResumoDaRepeticao,
+} from "./repeticao-na-janela.tsx";
 import { situacao, vencimentoPorExtenso } from "./textos.ts";
 
 const MANUAL = "O registro é manual. Nenhum dinheiro será transferido.";
@@ -47,9 +55,15 @@ export function JanelaDaConta({
   acionador,
   aoFechar,
   aoMudar,
+  reler: relerTela,
+  sentido: sentidoNovo = "pagar",
 }: {
   /** Nulo: conta nova. */
   id: string | null;
+  /** Só na nova: a pagar ou a receber. */
+  sentido?: "pagar" | "receber";
+  /** Depois de mexer numa repetição, a tela relê de novo quando a fila tiver passado. */
+  reler: () => void;
   acionador: HTMLElement;
   aoFechar: () => void;
   aoMudar: (desfazivel?: Desfazivel) => void;
@@ -70,6 +84,9 @@ export function JanelaDaConta({
   const [doBanco, setDoBanco] = useState("");
   const [categoria, setCategoria] = useState<Categoria | "">("");
   const [conferido, setConferido] = useState(false);
+  const [frequencia, setFrequencia] = useState<Frequencia | "">("");
+  const [ate, setAte] = useState("");
+  const [alcance, setAlcance] = useState<Alcance>("");
   const titulo = useRef<HTMLHeadingElement>(null);
   const dialogoRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -90,6 +107,7 @@ export function JanelaDaConta({
     setHora(lida.horaDoAviso ?? "");
     setPagaEm(lida.hoje);
     setConferido(false);
+    setAlcance("");
   }, []);
 
   const carregar = useCallback(async () => {
@@ -116,8 +134,15 @@ export function JanelaDaConta({
   // Com os valores ocultos, o valor não veio, e não se muda. Paga, também não.
   const escondido = conta !== null && conta.valor === null;
   const valorPreso = escondido || Boolean(conta?.pagaEm);
+  const receber = (conta?.sentido ?? sentidoNovo) === "receber";
+  const repeticao = conta?.repeticao ?? null;
   const faltas = {
-    nome: nome.trim() ? undefined : "Diga o nome da conta.",
+    ate:
+      !conta && frequencia && ate && ate < vencimento
+        ? "Escolha um dia depois do primeiro vencimento."
+        : undefined,
+    alcance: repeticao && !alcance ? "Escolha a que se aplica." : undefined,
+    nome: nome.trim() ? undefined : "Diga o nome.",
     valor:
       valorPreso || centavos !== null ? undefined : "Digite um valor de R$ 0,01 a R$ 9.999.999,99.",
     vencimento: vencimento ? undefined : "Escolha o vencimento.",
@@ -133,21 +158,36 @@ export function JanelaDaConta({
 
   async function salvar() {
     setConferido(true);
-    if (faltas.nome || faltas.valor || faltas.vencimento) return;
+    if (faltas.nome || faltas.valor || faltas.vencimento || faltas.ate || faltas.alcance) return;
     const novo = {
       name: nome.trim(),
       ...(!valorPreso && { amount_cents: centavos }),
       due_on: vencimento,
       alert_time: hora || null,
     };
+    const novos = (campos: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(campos).map(([campo, next]) => [campo, { next }]));
+    const direction = receber ? "receber" : "pagar";
     let feito: boolean;
-    if (!conta) {
+    if (!conta && frequencia) {
+      const { due_on, ...resto } = novo;
+      const regra = { ...resto, direction, frequency: frequencia, starts_on: due_on };
+      feito = await enviar({
+        command: "criarRepeticao",
+        entity_id: novoId,
+        observed_version: null,
+        changes: novos({ ...regra, until_on: ate || null }),
+      });
+      if (feito) relerDepois();
+    } else if (!conta) {
       feito = await enviar({
         command: "criarContaAPagar",
         entity_id: novoId,
         observed_version: null,
-        changes: Object.fromEntries(Object.entries(novo).map(([campo, next]) => [campo, { next }])),
+        changes: novos({ ...novo, ...(receber && { direction }) }),
       });
+    } else if (repeticao && alcance === "proximas") {
+      return dividir(conta, repeticao, novo);
     } else {
       const antes = {
         name: conta.nome,
@@ -170,6 +210,70 @@ export function JanelaDaConta({
     }
     if (!feito) return;
     aoMudar();
+    fechar();
+  }
+
+  /** A fila passa logo depois: relê de novo, sem levar o aviso de desfazer. */
+  function relerDepois() {
+    setTimeout(relerTela, FOLGA_DA_FILA_MS);
+  }
+
+  /** "Esta e as próximas": a regra antiga para antes desta, e uma nova começa aqui. */
+  async function dividir(
+    entidade: Lida,
+    regra: RepeticaoLida,
+    novo: { name: string; amount_cents?: number | null; due_on: string; alert_time: string | null },
+  ) {
+    const campos = {
+      previous_id: regra.id,
+      from_on: entidade.vencimento,
+      due_on: novo.due_on,
+      name: novo.name,
+      amount_cents: centavos,
+      alert_time: novo.alert_time,
+    };
+    const igual =
+      campos.name === entidade.nome &&
+      campos.amount_cents === entidade.valor &&
+      campos.due_on === entidade.vencimento &&
+      campos.alert_time === entidade.horaDoAviso;
+    if (igual) return fechar();
+    const feito = await enviar({
+      command: "dividirRepeticao",
+      entity_id: novoId,
+      observed_version: null,
+      changes: Object.fromEntries(Object.entries(campos).map(([campo, next]) => [campo, { next }])),
+    });
+    if (!feito) return;
+    aoMudar({
+      texto: "Mudança aplicada desta em diante.",
+      comando: {
+        command: "mudarRepeticao",
+        entity_id: regra.id,
+        observed_version: regra.version + 1,
+        changes: { successor_id: { seen: novoId, next: null } },
+      },
+    });
+    relerDepois();
+    fechar();
+  }
+
+  async function mudarRepeticao(
+    regra: RepeticaoLida,
+    campo: "paused" | "until_on",
+    seen: unknown,
+    next: unknown,
+    texto: string,
+  ) {
+    const comando = (versao: number, de: unknown, para: unknown) => ({
+      command: "mudarRepeticao",
+      entity_id: regra.id,
+      observed_version: versao,
+      changes: { [campo]: { seen: de, next: para } },
+    });
+    if (!(await enviar(comando(regra.version, seen, next)))) return;
+    aoMudar({ texto, comando: comando(regra.version + 1, next, seen) });
+    relerDepois();
     fechar();
   }
 
@@ -217,7 +321,7 @@ export function JanelaDaConta({
     );
     if (!feito) return;
     aoMudar({
-      texto: "Pagamento registrado.",
+      texto: receber ? "Recebimento registrado." : "Pagamento registrado.",
       comando: {
         command: "desfazerPagamento",
         entity_id: conta.id,
@@ -243,7 +347,7 @@ export function JanelaDaConta({
     });
     if (!feito) return;
     aoMudar({
-      texto: "Conta a pagar excluída.",
+      texto: receber ? "Valor a receber excluído." : "Conta a pagar excluída.",
       comando: {
         command: "restaurarContaAPagar",
         entity_id: entidade.id,
@@ -263,13 +367,21 @@ export function JanelaDaConta({
   }
 
   const nomeDaJanela = !id
-    ? "Adicionar conta"
+    ? receber
+      ? "Adicionar valor a receber"
+      : "Adicionar conta"
     : passo === "editar"
-      ? "Editar conta"
+      ? receber
+        ? "Editar valor a receber"
+        : "Editar conta"
       : passo === "pagar"
-        ? "Registrar pagamento"
+        ? receber
+          ? "Registrar recebimento"
+          : "Registrar pagamento"
         : passo === "excluir"
-          ? "Excluir conta"
+          ? receber
+            ? "Excluir valor"
+            : "Excluir conta"
           : (conta?.nome ?? "Conta a pagar");
 
   return (
@@ -309,7 +421,7 @@ export function JanelaDaConta({
             <div className="financas-campos">
               <Campo
                 id={`${base}-nome`}
-                rotulo="Nome da conta"
+                rotulo={receber ? "Nome do valor" : "Nome da conta"}
                 maxLength={TAMANHO_DO_NOME}
                 autoComplete="off"
                 value={nome}
@@ -333,24 +445,45 @@ export function JanelaDaConta({
               )}
               <Campo
                 id={`${base}-vencimento`}
-                rotulo="Vencimento"
+                rotulo={receber ? "Previsto para" : "Vencimento"}
                 type="date"
                 value={vencimento}
                 erro={conferido ? faltas.vencimento : undefined}
                 onChange={(evento) => setVencimento(evento.currentTarget.value)}
               />
-              <Campo
-                id={`${base}-hora`}
-                rotulo="Horário do aviso"
-                type="time"
-                value={hora}
-                onChange={(evento) => setHora(evento.currentTarget.value)}
-              />
+              {!receber && (
+                <Campo
+                  id={`${base}-hora`}
+                  rotulo="Horário do aviso"
+                  type="time"
+                  value={hora}
+                  onChange={(evento) => setHora(evento.currentTarget.value)}
+                />
+              )}
+              {!conta && (
+                <CamposDeRepetir
+                  base={base}
+                  frequencia={frequencia}
+                  ate={ate}
+                  erro={conferido ? faltas.ate : undefined}
+                  mudarFrequencia={setFrequencia}
+                  mudarAte={setAte}
+                />
+              )}
+              {repeticao && (
+                <CampoDeAlcance
+                  base={base}
+                  alcance={alcance}
+                  erro={conferido ? faltas.alcance : undefined}
+                  semProximas={escondido}
+                  mudar={setAlcance}
+                />
+              )}
               {/* O que foi entendido aparece antes de salvar. */}
               <p role="status">
                 {!valorPreso && centavos !== null && `Entendido: ${formatarReais(centavos)}`}
               </p>
-              <p>Sem horário, a conta fica no painel sem enviar um aviso.</p>
+              {!receber && <p>Sem horário, a conta fica no painel sem enviar um aviso.</p>}
             </div>
           ) : conta && passo === "pagar" ? (
             <div className="financas-campos">
@@ -360,7 +493,7 @@ export function JanelaDaConta({
               <p>{conta.nome}</p>
               <Campo
                 id={`${base}-paga`}
-                rotulo="Data do pagamento"
+                rotulo={receber ? "Data do recebimento" : "Data do pagamento"}
                 type="date"
                 max={conta.hoje}
                 value={pagaEm}
@@ -397,8 +530,9 @@ export function JanelaDaConta({
             </div>
           ) : conta && passo === "excluir" ? (
             <p>
-              Esta conta já foi paga. Excluir apaga a conta, e o pagamento continua nos lançamentos.
-              Se o dinheiro não saiu, exclua-o por lá depois.
+              {receber
+                ? "Este valor já foi recebido. Excluir apaga o valor, e a entrada continua nos lançamentos. Se o dinheiro não entrou, exclua-a por lá depois."
+                : "Esta conta já foi paga. Excluir apaga a conta, e o pagamento continua nos lançamentos. Se o dinheiro não saiu, exclua-o por lá depois."}
             </p>
           ) : (
             conta && (
@@ -407,10 +541,19 @@ export function JanelaDaConta({
                   <Quantia valor={conta.valor} />
                 </p>
                 <p className="financas-vencimento">
-                  {vencimentoPorExtenso(conta.vencimento, conta.hoje)}
+                  {vencimentoPorExtenso(conta.vencimento, conta.hoje, receber)}
                 </p>
                 {conta.pagaEm ? (
-                  <p>{situacao(conta, conta.hoje).texto}</p>
+                  <p>{situacao(conta, conta.hoje, receber).texto}</p>
+                ) : receber ? (
+                  <>
+                    {situacao(conta, conta.hoje, receber).tom === "vencida" && (
+                      <p className="financas-atraso">
+                        {situacao(conta, conta.hoje, receber).texto}
+                      </p>
+                    )}
+                    <p>{MANUAL}</p>
+                  </>
                 ) : (
                   <>
                     {situacao(conta, conta.hoje).tom === "vencida" && (
@@ -437,16 +580,41 @@ export function JanelaDaConta({
                     <p>{MANUAL}</p>
                   </>
                 )}
+                {repeticao && (
+                  <ResumoDaRepeticao
+                    repeticao={repeticao}
+                    hoje={conta.hoje}
+                    enviando={enviando}
+                    pausar={(pausada) =>
+                      void mudarRepeticao(
+                        repeticao,
+                        "paused",
+                        repeticao.pausada,
+                        pausada,
+                        pausada ? "Repetição pausada." : "Repetição retomada.",
+                      )
+                    }
+                    encerrar={() =>
+                      void mudarRepeticao(
+                        repeticao,
+                        "until_on",
+                        repeticao.ate,
+                        conta.hoje,
+                        "Repetição encerrada. As pagas ficam.",
+                      )
+                    }
+                  />
+                )}
                 <div className="financas-acoes">
                   <Botao variante="texto" onClick={() => setPasso("editar")}>
-                    Editar conta
+                    {receber ? "Editar valor" : "Editar conta"}
                   </Botao>
                   <Botao
                     variante="texto"
                     disabled={enviando}
                     onClick={() => (conta.pagaEm ? setPasso("excluir") : void excluir(conta))}
                   >
-                    Excluir conta
+                    {receber ? "Excluir valor" : "Excluir conta"}
                   </Botao>
                 </div>
               </div>
@@ -481,11 +649,11 @@ export function JanelaDaConta({
             </Botao>
           ) : passo === "editar" ? (
             <Botao key="salvar" type="submit" variante="principal" carregando={enviando}>
-              Salvar conta
+              {receber ? "Salvar valor" : "Salvar conta"}
             </Botao>
           ) : conta && passo === "pagar" ? (
             <Botao key="confirmar" type="submit" variante="principal" carregando={enviando}>
-              Confirmar pagamento
+              {receber ? "Confirmar recebimento" : "Confirmar pagamento"}
             </Botao>
           ) : conta && passo === "excluir" ? (
             <Botao
@@ -503,7 +671,7 @@ export function JanelaDaConta({
               carregando={enviando}
               onClick={() => void desfazer(conta)}
             >
-              Desfazer pagamento
+              {receber ? "Desfazer recebimento" : "Desfazer pagamento"}
             </Botao>
           ) : (
             conta && (
@@ -516,7 +684,7 @@ export function JanelaDaConta({
                   setPasso("pagar");
                 }}
               >
-                Registrar pagamento
+                {receber ? "Registrar recebimento" : "Registrar pagamento"}
               </Botao>
             )
           )}

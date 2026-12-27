@@ -272,10 +272,17 @@ async function presoABaixa(contexto: Contexto, id: Id) {
   return pagamento !== undefined;
 }
 
-const recusaDaBaixa = {
-  code: "lancamento_da_baixa",
-  message: "Este lançamento veio de uma conta a pagar. Desfaça o pagamento por lá.",
-};
+/** A entrada que vem de uma baixa é um recebimento. */
+const recusaDaBaixa = (tipo: Movimento | undefined) =>
+  tipo === "entrada"
+    ? {
+        code: "lancamento_do_recebimento",
+        message: "Este lançamento veio de um valor a receber. Desfaça o recebimento por lá.",
+      }
+    : {
+        code: "lancamento_da_baixa",
+        message: "Este lançamento veio de uma conta a pagar. Desfaça o pagamento por lá.",
+      };
 
 /** Na criação e na edição: os dois lados da transferência, e as contas que existem. */
 export async function impedimentoDoLancamento(
@@ -289,7 +296,7 @@ export async function impedimentoDoLancamento(
       (campos.amount_cents !== undefined && campos.amount_cents !== antes.valor) ||
       (campos.occurred_on !== undefined && campos.occurred_on !== antes.dia) ||
       (campos.destination_id !== undefined && campos.destination_id !== null);
-    if (mudaDoPagamento) return recusaDaBaixa;
+    if (mudaDoPagamento) return recusaDaBaixa(antes.tipo);
   }
   const depois = {
     tipo: (campos.kind as Movimento | undefined) ?? antes?.tipo ?? "saida",
@@ -308,5 +315,7 @@ export async function impedimentoDaExclusao(
   contexto: Contexto,
   id: Id,
 ): Promise<Impedimento | null> {
-  return (await baixasComConta(contexto)).has(id) ? recusaDaBaixa : null;
+  if (!(await baixasComConta(contexto)).has(id)) return null;
+  const [antes] = await lancamentosDoTitular(contexto, { id });
+  return recusaDaBaixa(antes?.tipo);
 }

@@ -25,6 +25,7 @@
     "@app/conta": "workspace:*",
     "@app/financas": "workspace:*",
     "@app/habitos": "workspace:*",
+    "@app/notas": "workspace:*",
     "@app/painel": "workspace:*",
     "@app/sync": "workspace:*",
     "@app/tarefas": "workspace:*",

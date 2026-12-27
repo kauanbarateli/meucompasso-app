@@ -101,6 +101,12 @@ O trecho do histórico do servidor entre duas restaurações. Numa época nova, 
 
 ## Conhecimento, reuniões e assistente
 
+**Nota**:
+Texto com formatação básica que a pessoa escreve e guarda em um caderno.
+
+**Caderno**:
+Agrupamento de notas. **Notas rápidas** não é um caderno criado pela pessoa: são as notas sem caderno.
+
 **Convidado**:
 Pessoa listada em um evento da Agenda. Foto visível ou confirmação de presença não comprova quem falou.
 

@@ -184,13 +184,21 @@ export function entidades(meios: Meios) {
       if (!linha) return null;
       return {
         versao: linha.version,
-        campos: { item_type: linha.item_type, enabled: linha.enabled },
+        campos: {
+          item_type: linha.item_type,
+          enabled: linha.enabled,
+          email_enabled: linha.email_enabled,
+        },
         alteradoEm: instante(new Date(linha.changed_at).toISOString()),
         canal: linha.changed_channel,
       };
     },
     async inserir(contexto, id, { versao, campos, agora, canal }) {
-      const { item_type, enabled } = campos as { item_type: string; enabled: boolean };
+      const { item_type, enabled, email_enabled } = campos as {
+        item_type: string;
+        enabled: boolean;
+        email_enabled?: boolean;
+      };
       await tabelas(contexto)
         .insertInto("notice_types")
         .values({
@@ -199,6 +207,7 @@ export function entidades(meios: Meios) {
           version: versao,
           item_type,
           enabled,
+          email_enabled: email_enabled ?? false,
           changed_at: agora,
           changed_channel: canal,
         })
@@ -209,7 +218,10 @@ export function entidades(meios: Meios) {
       const { item_type } = await tabelas(contexto)
         .updateTable("notice_types")
         .set({
-          enabled: campos.enabled as boolean,
+          ...(campos.enabled !== undefined && { enabled: campos.enabled as boolean }),
+          ...(campos.email_enabled !== undefined && {
+            email_enabled: campos.email_enabled as boolean,
+          }),
           version: versao,
           changed_at: agora,
           changed_channel: canal,

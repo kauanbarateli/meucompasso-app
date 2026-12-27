@@ -11,6 +11,7 @@ import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import {
   AtalhoDePendentes,
   BotaoCapturar,
+  origemDaNota,
   origemDaTarefa,
   TelaCapturas,
 } from "@app/captura/interface";
@@ -27,6 +28,7 @@ import {
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
+import { TelaNotas } from "@app/notas/interface";
 import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
@@ -217,6 +219,11 @@ export const SECOES: readonly SecaoDeAjustes[] = [
   },
 ];
 
+const TelaDasNotas = () => {
+  const { dados } = useMinhaConta();
+  return createElement(TelaNotas, { fuso: dados?.fuso ?? undefined, extras: [origemDaNota] });
+};
+
 export const TELAS: readonly TelaRegistrada[] = [
   { id: "painel", titulo: "Painel", endereco: "/", icone: "painel", Tela: TelaPainel },
   {
@@ -250,4 +257,5 @@ export const TELAS: readonly TelaRegistrada[] = [
     Tela: Biblioteca,
   },
   { id: "drive", titulo: "Drive", endereco: "/drive", icone: "drive", Tela: DriveMac },
+  { id: "notas", titulo: "Notas", endereco: "/notas", icone: "arquivo", Tela: TelaDasNotas },
 ];

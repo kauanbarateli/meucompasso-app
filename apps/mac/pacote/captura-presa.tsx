@@ -6,6 +6,7 @@ import type { CapturaPresa } from "@app/captura/local";
 import { Botao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
+import type { PresaNaFila } from "./envio.ts";
 
 /** O que a pessoa informou no destino, com os nomes dos campos na tela. */
 function informados({ destino }: CapturaPresa): [string, string][] {
@@ -31,7 +32,7 @@ export function CapturaPresaNaFila({
   aoDescartar,
   aoVoltar,
 }: {
-  presa: CapturaPresa;
+  presa: PresaNaFila;
   ocupado: boolean;
   erro?: string | null;
   aoDescartar: () => void;
@@ -48,6 +49,8 @@ export function CapturaPresaNaFila({
   const campos = informados(presa);
   const escrito = paraCopiar(presa);
 
+  const nome = presa.sobre === "nota" ? "Nota que não saiu" : "Captura que não saiu";
+
   async function copiar() {
     try {
       await navigator.clipboard.writeText(escrito);
@@ -58,9 +61,9 @@ export function CapturaPresaNaFila({
   }
 
   return (
-    <section className="tarefa-alerta conflito" aria-label="Captura que não saiu">
+    <section className="tarefa-alerta conflito" aria-label={nome}>
       <h3 ref={titulo} tabIndex={-1}>
-        Captura que não saiu
+        {nome}
       </h3>
       <p>{presa.motivo ?? "O serviço não levou o que foi feito neste Mac."}</p>
       {presa.texto !== null && <p className="conflito-valor">{presa.texto}</p>}

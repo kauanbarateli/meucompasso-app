@@ -135,6 +135,7 @@ const icones = {
   camera: Camera,
   "calendario-marcado": CalendarCheck,
   capelo: GraduationCap,
+  "chart-column": ChartColumn,
   chama: Flame,
   "circulo-ponto": CircleDot,
   "circulo-tracejado": CircleDashed,

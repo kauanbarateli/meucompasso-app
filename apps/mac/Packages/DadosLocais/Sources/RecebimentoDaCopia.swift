@@ -100,9 +100,12 @@ public struct MudancaDaCopia: Codable, Sendable {
     public let entity_id: String
     public let version: Int
     public let operation: String
-    /// Os campos de uma tarefa. Os de um hábito vêm em `habito`, e viajam como `fields`.
+    /// Os campos de uma tarefa. Os dos outros tipos vêm no campo com o nome do tipo, e viajam
+    /// como `fields`.
     public let fields: TarefaEmCopia?
     public let habito: HabitoEmCopia?
+    public let caderno: CadernoEmCopia?
+    public let nota: NotaEmCopia?
 
     private enum Campo: String, CodingKey { case type, entity_id, version, operation, fields }
 
@@ -112,8 +115,10 @@ public struct MudancaDaCopia: Codable, Sendable {
         entity_id = try campos.decode(String.self, forKey: .entity_id)
         version = try campos.decode(Int.self, forKey: .version)
         operation = try campos.decode(String.self, forKey: .operation)
-        fields = type == "habito" ? nil : try campos.decodeIfPresent(TarefaEmCopia.self, forKey: .fields)
+        fields = type == "tarefa" ? try campos.decodeIfPresent(TarefaEmCopia.self, forKey: .fields) : nil
         habito = type == "habito" ? try campos.decodeIfPresent(HabitoEmCopia.self, forKey: .fields) : nil
+        caderno = type == "caderno" ? try campos.decodeIfPresent(CadernoEmCopia.self, forKey: .fields) : nil
+        nota = type == "nota" ? try campos.decodeIfPresent(NotaEmCopia.self, forKey: .fields) : nil
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -124,14 +129,21 @@ public struct MudancaDaCopia: Codable, Sendable {
         try campos.encode(operation, forKey: .operation)
         try campos.encodeIfPresent(fields, forKey: .fields)
         try campos.encodeIfPresent(habito, forKey: .fields)
+        try campos.encodeIfPresent(caderno, forKey: .fields)
+        try campos.encodeIfPresent(nota, forKey: .fields)
     }
 
     // Só se anuncia um tipo quando o formato dele está instalado aqui.
     private static let formatos: [String: @Sendable (MudancaDaCopia) -> Bool] = [
+        "caderno": { $0.caderno?.valido == true },
         "habito": { $0.habito?.valido == true },
+        "nota": { $0.nota?.valido == true },
         "tarefa": { $0.fields.map(validarTarefa) ?? false },
     ]
     static var tiposConhecidos: [String] { formatos.keys.sorted() }
+
+    private static let identificador =
+        #"\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z"#
 
     private static func validarTarefa(_ fields: TarefaEmCopia) -> Bool {
         guard !fields.status.isEmpty, !fields.title.isEmpty, fields.title.unicodeScalars.count <= 200,
@@ -148,10 +160,10 @@ public struct MudancaDaCopia: Codable, Sendable {
 
     fileprivate var valida: Bool {
         guard let validar = Self.formatos[type], version > 0,
-              entity_id.range(of: #"\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z"#, options: .regularExpression) != nil
+              entity_id.range(of: Self.identificador, options: .regularExpression) != nil
         else { return false }
         switch operation {
-        case "delete": return fields == nil && habito == nil
+        case "delete": return fields == nil && habito == nil && caderno == nil && nota == nil
         case "upsert": return validar(self)
         default: return false
         }

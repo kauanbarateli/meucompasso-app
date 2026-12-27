@@ -34,8 +34,8 @@ async function titulosDe(
 const preferencias = async (contexto: Contexto, fontes: readonly FonteDeAvisos[]) =>
   Promise.all(
     fontes.map(async ({ tipo, rotulo }) => {
-      const { id, version, desligado } = await preferenciaDe(contexto, tipo);
-      return { tipo, rotulo, ligado: !desligado, id, version };
+      const { id, version, desligado, emailLigado } = await preferenciaDe(contexto, tipo);
+      return { tipo, rotulo, ligado: !desligado, emailLigado, id, version };
     }),
   );
 

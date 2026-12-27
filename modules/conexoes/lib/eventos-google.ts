@@ -12,6 +12,7 @@ import type { FontesDoModulo } from "./fontes.ts";
 import { CONSULTAR_EVENTOS, GOOGLE } from "./google-constantes.ts";
 import { inicioDaJanela, intervaloDeConferencia } from "./janela-google.ts";
 import { lerConexao } from "./linhas.ts";
+import { linkSeguroDoGoogle } from "./link-google.ts";
 import { chamar, lerCredencial } from "./provedor.ts";
 
 export const SINCRONIZAR_EVENTOS = "sincronizarEventosDoGoogle";
@@ -79,6 +80,18 @@ const resposta = z.discriminatedUnion("situacao", [
         serie: z.string().nullable(),
         inicioOriginal: ponto.nullable(),
         recorrencia: z.array(z.string()),
+        icalUid: z.string().nullable(),
+        participantes: z.array(
+          z.object({
+            nome: z.string().nullable(),
+            endereco: z.string().nullable(),
+            resposta: z.enum(["accepted", "tentative", "declined", "needsAction"]).nullable(),
+          }),
+        ),
+        participantesIncompletos: z.boolean(),
+        minhaResposta: z.enum(["accepted", "tentative", "declined", "needsAction"]).nullable(),
+        local: z.string().nullable(),
+        link: z.string().nullable().transform(linkSeguroDoGoogle),
       }),
     ),
     cursor: z.string().min(1).nullable(),
@@ -228,6 +241,16 @@ function valoresDoEvento(evento: EventoDoGoogle, fusoCalendario?: string) {
   const original = evento.inicioOriginal ? conferir(evento.inicioOriginal) : null;
   return {
     title: evento.titulo,
+    ical_uid: evento.icalUid,
+    attendees: evento.participantes.map(({ nome, endereco, resposta }) => ({
+      name: nome,
+      email: endereco,
+      response: resposta,
+    })),
+    attendees_incomplete: evento.participantesIncompletos,
+    self_response: evento.minhaResposta,
+    location: evento.local,
+    meeting_url: evento.link,
     cancelled: evento.cancelado,
     start_day: inicio.dia,
     start_at: inicio.instante,
@@ -271,7 +294,21 @@ export async function gravarEventos(
     .where("id", "=", id)
     .forUpdate()
     .executeTakeFirst();
-  if (!calendario?.visible || calendario.sync_cursor !== preparada.cursorAnterior) return;
+  if (!calendario?.visible) return;
+  const retomar = () =>
+    agendar(contexto, {
+      id: fontes.ids.novo(),
+      modulo: "conexoes",
+      tipo: SINCRONIZAR_EVENTOS,
+      entidade: id,
+      conta: id,
+      para: agora,
+    });
+  // A migração pode reiniciar o cursor enquanto o pedido anterior está no Google.
+  if (calendario.sync_cursor !== preparada.cursorAnterior) {
+    await retomar();
+    return;
+  }
   const resultado = preparada.resposta;
   if (!resultado || resultado.situacao === "credencial_rejeitada") {
     const tentativas = Math.min(Number(calendario.sync_failures) + 1, ESPERAS.length);
@@ -301,8 +338,10 @@ export async function gravarEventos(
   if (
     (existente?.generation ?? null) !== (preparada.carga?.generation ?? null) ||
     (existente?.page_token ?? null) !== (preparada.carga?.page_token ?? null)
-  )
+  ) {
+    await retomar();
     return;
+  }
   const valida =
     existente &&
     existente.connection_generation === preparada.geracao &&
@@ -417,15 +456,18 @@ export async function gravarEventos(
       WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
       ORDER BY v->>'external_id', ordem DESC
     )
-    INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,cancelled,start_day,start_at,start_zone,end_day,end_at,end_zone,series_id,original_start,recurrence,changed_at)
+    INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,cancelled,start_day,start_at,start_zone,end_day,end_at,end_zone,series_id,original_start,recurrence,changed_at,ical_uid,attendees,attendees_incomplete,self_response,location,meeting_url)
     SELECT ${titular}::uuid, (v->>'id')::uuid, ${id}::uuid, v->>'external_id', v->>'title', (v->>'cancelled')::boolean,
       (v->>'start_day')::date, (v->>'start_at')::timestamptz, v->>'start_zone', (v->>'end_day')::date, (v->>'end_at')::timestamptz, v->>'end_zone', v->>'series_id',
-      (v->>'original_start')::jsonb, ARRAY(SELECT jsonb_array_elements_text(v->'recurrence')), ${agora}::timestamptz
+      (v->>'original_start')::jsonb, ARRAY(SELECT jsonb_array_elements_text(v->'recurrence')), ${agora}::timestamptz,
+      v->>'ical_uid', coalesce(v->'attendees', '[]'::jsonb), coalesce((v->>'attendees_incomplete')::boolean, false), v->>'self_response', v->>'location', v->>'meeting_url'
     FROM linhas WHERE NOT (v->>'remover')::boolean
     ON CONFLICT (owner_id,calendar_id,external_id) DO UPDATE SET title=excluded.title, cancelled=excluded.cancelled,
       start_day=excluded.start_day, start_at=excluded.start_at, start_zone=excluded.start_zone,
       end_day=excluded.end_day, end_at=excluded.end_at, end_zone=excluded.end_zone, series_id=excluded.series_id,
       original_start=excluded.original_start, recurrence=excluded.recurrence, next_retention_check=NULL,
+      ical_uid=excluded.ical_uid, attendees=excluded.attendees, attendees_incomplete=excluded.attendees_incomplete,
+      self_response=excluded.self_response, location=excluded.location, meeting_url=excluded.meeting_url,
       changed_at=excluded.changed_at, version=google_events.version+1`.execute(banco);
   await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid`.execute(
     banco,

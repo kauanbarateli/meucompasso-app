@@ -1869,6 +1869,65 @@
     }
   },
   {
+    "caso": "sair sem dizer quantas foram vistas",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "sair"
+    }
+  },
+  {
+    "caso": "sair com número negativo",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "sair",
+      "pendencias": -1
+    }
+  },
+  {
+    "caso": "sair com sim no lugar do número",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "sair",
+      "pendencias": true
+    }
+  },
+  {
+    "caso": "saída com ação fora da lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "apagar"
+    }
+  },
+  {
+    "caso": "situação da saída com número",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "situacao",
+      "pendencias": 1
+    }
+  },
+  {
+    "caso": "saída que diz a conta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "sair",
+      "pendencias": 0,
+      "account": "conta-b"
+    }
+  },
+  {
     "caso": "extrato de um mês",
     "recusa": null,
     "pedido": {

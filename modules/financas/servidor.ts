@@ -9,8 +9,13 @@ import {
   contaNova,
   lancamentoEditado,
   lancamentoNovo,
+  ocorrenciaAcertada,
+  ocorrenciaGerada,
   pagamento,
   pagamentoDesfeito,
+  repeticaoDividida,
+  repeticaoMudada,
+  repeticaoNova,
   restauracao,
   valoresOcultos,
 } from "./contrato.ts";
@@ -23,6 +28,7 @@ import {
   TIPOS_DE_CONTA,
 } from "./dominio.ts";
 import { consultas } from "./lib/consultas.ts";
+import { consultasDeGastos } from "./lib/consultas-de-gastos.ts";
 import { entidades, impedimentoDaEdicao, impedimentoDoPagamento } from "./lib/entidades.ts";
 import { inventario } from "./lib/inventario.ts";
 import { preferencia } from "./lib/privacidade.ts";
@@ -33,9 +39,41 @@ import {
   lancamento,
   lancamentoParaRestaurar,
 } from "./lib/razao.ts";
+import { FREQUENCIAS, ROTULOS_DAS_FREQUENCIAS } from "./lib/repeticao.ts";
+import {
+  impedimentoDaDivisao,
+  impedimentoDaGeracao,
+  ocorrencia,
+  serie,
+  serieDividida,
+  TIPO_DA_SERIE,
+  trabalhoDaRepeticao,
+} from "./lib/serie.ts";
 import { tabelas } from "./lib/tabelas.ts";
 
 export { contasParaAvisos } from "./lib/leitura.ts";
+
+/** Confere a conta na mesma transação da reserva, sem devolver nome nem valor. */
+export async function contaAPagarAindaAvisa(
+  consultar: (
+    consulta: string,
+    parametros: readonly unknown[],
+  ) => Promise<{ rows: { ativa: boolean }[] }>,
+  titular: string,
+  item: string,
+  marca: string,
+): Promise<boolean> {
+  const { rows } = await consultar(
+    `SELECT EXISTS (
+      SELECT 1 FROM bills b WHERE b.owner_id = $1 AND b.id = $2 AND b.deleted_at IS NULL
+        AND b.alert_time IS NOT NULL
+        AND to_char(b.due_on, 'YYYY-MM-DD') || 'T' || b.alert_time || '|na_hora' = $3
+        AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.owner_id = b.owner_id AND p.bill_id = b.id AND p.undone_at IS NULL)
+    ) AS ativa`,
+    [titular, item, marca],
+  );
+  return rows[0]?.ativa === true;
+}
 
 const ESCREVER = "financas.escrever";
 const LER = "financas.ler";
@@ -85,6 +123,36 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
     campos: NonNullable<Comando["campos"]>,
   ): Comando => ({ operacao, entidade: contaBancaria, ...ESCRITA, campos, sigilosos });
 
+  const naRepeticao = { ...ESCRITA, sigilosos };
+  const criarRepeticao: Comando = {
+    operacao: "criar",
+    acaoUtil: true,
+    entidade: serie,
+    ...naRepeticao,
+    campos: repeticaoNova,
+    regra: (dados) => {
+      const { starts_on, until_on } = dados as { starts_on: string; until_on: string | null };
+      return until_on && until_on < starts_on
+        ? "A repetição precisa acabar depois de começar."
+        : null;
+    },
+  };
+  const dividirRepeticao: ComandoComImpedimento = {
+    operacao: "criar",
+    acaoUtil: true,
+    entidade: serieDividida,
+    ...naRepeticao,
+    campos: repeticaoDividida,
+    impedimento: impedimentoDaDivisao,
+  };
+  const gerarOcorrencia: ComandoComImpedimento = {
+    operacao: "criar",
+    entidade: ocorrencia,
+    ...ESCRITA,
+    campos: ocorrenciaGerada,
+    impedimento: impedimentoDaGeracao,
+  };
+
   return definirServidor({
     id: "financas",
     inventario,
@@ -110,6 +178,22 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
         ...ESCRITA,
         campos: valoresOcultos,
       },
+      criarRepeticao,
+      mudarRepeticao: {
+        acaoUtil: true,
+        operacao: "editar",
+        entidade: serie,
+        ...naRepeticao,
+        campos: repeticaoMudada,
+      },
+      dividirRepeticao,
+      gerarOcorrencia,
+      acertarOcorrencia: {
+        operacao: "editar",
+        entidade: ocorrencia,
+        ...ESCRITA,
+        campos: ocorrenciaAcertada,
+      },
       criarContaBancaria: naBancaria("criar", contaBancariaNova),
       editarContaBancaria: naBancaria("editar", contaBancariaEditada),
       criarLancamento: { ...noLancamento("criar", lancamentoNovo), acaoUtil: true },
@@ -122,7 +206,10 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
         campos: restauracao,
       },
     },
-    consultas,
+    consultas: { ...consultas, ...consultasDeGastos },
+    // A regra que muda vira um trabalho, na mesma transação.
+    acompanha: [TIPO_DA_SERIE],
+    trabalho: trabalhoDaRepeticao(ids),
     excluidos: {
       prazoEmDias: DIAS_PARA_DESFAZER_EXCLUSAO,
       async apagarAnteriores(contexto, limite) {
@@ -137,13 +224,16 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
               .selectFrom("bills")
               .select("id")
               .where("owner_id", "=", contexto.titular)
-              .where("deleted_at", "<", limite),
+              .where("deleted_at", "<", limite)
+              // A que a regra tirou pode voltar: fica.
+              .where("removed_by_series", "=", false),
           )
           .execute();
         await banco
           .deleteFrom("bills")
           .where("owner_id", "=", contexto.titular)
           .where("deleted_at", "<", limite)
+          .where("removed_by_series", "=", false)
           .execute();
         await banco
           .deleteFrom("ledger_entries")
@@ -162,8 +252,37 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             amount_cents: { rotulo: "Valor em centavos" },
             due_on: { rotulo: "Vencimento", formato: "dia" },
             alert_time: { rotulo: "Hora do aviso" },
+            direction: {
+              rotulo: "Sentido",
+              codigos: ["pagar", "receber"],
+              valores: { pagar: "A pagar", receber: "A receber" },
+            },
+            series_id: { rotulo: "Identificador da repetição" },
             created_at: { rotulo: "Criada em", formato: "instante" },
             deleted_at: { rotulo: "Exclusão", formato: "instante" },
+          },
+        },
+        repeticoes: {
+          titulo: "Contas que se repetem",
+          arquivo: "contas-que-se-repetem",
+          campos: {
+            name: { rotulo: "Nome" },
+            amount_cents: { rotulo: "Valor em centavos" },
+            direction: {
+              rotulo: "Sentido",
+              codigos: ["pagar", "receber"],
+              valores: { pagar: "A pagar", receber: "A receber" },
+            },
+            frequency: {
+              rotulo: "Frequência",
+              codigos: FREQUENCIAS,
+              valores: ROTULOS_DAS_FREQUENCIAS,
+            },
+            starts_on: { rotulo: "Primeiro vencimento", formato: "dia" },
+            until_on: { rotulo: "Último dia", formato: "dia" },
+            alert_time: { rotulo: "Hora do aviso" },
+            paused: { rotulo: "Pausada" },
+            created_at: { rotulo: "Criada em", formato: "instante" },
           },
         },
         pagamentos: {
@@ -213,7 +332,10 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             origin: {
               rotulo: "Origem",
               codigos: ["manual", "conta_a_pagar"],
-              valores: { manual: "Lançado por você", conta_a_pagar: "Baixa de conta a pagar" },
+              valores: {
+                manual: "Lançado por você",
+                conta_a_pagar: "Baixa de conta a pagar ou a receber",
+              },
             },
             created_at: { rotulo: "Criado em", formato: "instante" },
             deleted_at: { rotulo: "Exclusão", formato: "instante" },
@@ -240,8 +362,28 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
               "amount_cents",
               sql<string>`due_on::text`.as("due_on"),
               "alert_time",
+              "direction",
+              "series_id",
               "created_at",
               "deleted_at",
+            ])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("id")
+            .execute(),
+          repeticoes: await banco
+            .selectFrom("bill_series")
+            .select([
+              "id",
+              "version",
+              "name",
+              "amount_cents",
+              "direction",
+              "frequency",
+              sql<string>`starts_on::text`.as("starts_on"),
+              sql<string | null>`until_on::text`.as("until_on"),
+              "alert_time",
+              "paused",
+              "created_at",
             ])
             .where("owner_id", "=", contexto.titular)
             .orderBy("id")
@@ -299,6 +441,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
           "money_preferences",
           "bill_payments",
           "bills",
+          "bill_series",
         ] as const) {
           await tabelas(contexto)
             .deleteFrom(tabela)

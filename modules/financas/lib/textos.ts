@@ -43,27 +43,38 @@ interface Situavel {
 }
 
 /** A segunda linha de uma conta. Vencida e paga vêm em palavra, e não só em cor. */
-export function situacao(conta: Situavel, hoje: string) {
+export function situacao(conta: Situavel, hoje: string, receber = false) {
   if (conta.pagaEm) {
     const quando = diaCurto(conta.pagaEm, hoje);
-    return { tom: "paga", texto: `Paga ${quando === "Hoje" ? "hoje" : `em ${quando}`}` } as const;
+    const feito = receber ? "Recebido" : "Paga";
+    return {
+      tom: "paga",
+      texto: `${feito} ${quando === "Hoje" ? "hoje" : `em ${quando}`}`,
+    } as const;
   }
   const lida = { vencimento: conta.vencimento as DiaCivil, pagaEm: null };
   if (vencida(lida, hoje as DiaCivil)) {
     const dias = diasEntre(lida.vencimento, hoje as DiaCivil);
-    return { tom: "vencida", texto: `Vencida há ${dias} ${dias === 1 ? "dia" : "dias"}` } as const;
+    const atraso = receber ? "Atrasado" : "Vencida";
+    return {
+      tom: "vencida",
+      texto: `${atraso} há ${dias} ${dias === 1 ? "dia" : "dias"}`,
+    } as const;
   }
   return {
     tom: conta.vencimento === hoje ? ("hoje" as const) : ("adiante" as const),
-    texto: conta.horaDoAviso
-      ? `${diaCurto(conta.vencimento, hoje)} às ${conta.horaDoAviso}`
-      : "Sem aviso",
+    texto: receber
+      ? `Previsto para ${diaCurto(conta.vencimento, hoje).toLowerCase()}`
+      : conta.horaDoAviso
+        ? `${diaCurto(conta.vencimento, hoje)} às ${conta.horaDoAviso}`
+        : "Sem aviso",
   };
 }
 
 /** "Vence hoje, 16 de março", "Vence em 18 de março" ou "Venceu em 10 de março". */
-export function vencimentoPorExtenso(dia: string, hoje: string): string {
+export function vencimentoPorExtenso(dia: string, hoje: string, receber = false): string {
   const data = `${diaDoMes(dia)} de ${nomeDoMes(dia)}${comAno(dia, hoje).replace(" ", " de ")}`;
+  if (receber) return `Previsto para ${data}`;
   if (dia === hoje) return `Vence hoje, ${data}`;
   if (dia === amanha(hoje)) return `Vence amanhã, ${data}`;
   return `${dia < hoje ? "Venceu" : "Vence"} em ${data}`;

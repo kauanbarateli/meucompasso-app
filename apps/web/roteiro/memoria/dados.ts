@@ -426,7 +426,24 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (nome === "preferenciasDeAvisos") {
         return {
-          tipos: [{ tipo: "tarefa", rotulo: "Tarefas", ligado: true, id: null, version: null }],
+          tipos: [
+            {
+              tipo: "tarefa",
+              rotulo: "Tarefas",
+              ligado: true,
+              emailLigado: false,
+              id: null,
+              version: null,
+            },
+            {
+              tipo: "contaapagar",
+              rotulo: "Contas a pagar",
+              ligado: true,
+              emailLigado: false,
+              id: null,
+              version: null,
+            },
+          ],
         };
       }
       if (nome === "previaDosAvisos") return { avisos: [] };
@@ -457,6 +474,18 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           vencidasAPagar: 0,
         };
       }
+      if (nome === "previsaoDoMes") {
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          hoje: "2026-03-16",
+          fuso: "America/Sao_Paulo",
+          mes: parametros?.mes ?? "2026-03",
+          aReceber: 0,
+          aPagar: 0,
+          receber: [],
+        };
+      }
       if (nome === "extratoDoMes") {
         return {
           oculto: false,
@@ -468,6 +497,28 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           saldo: null,
           resultado: 0,
           lancamentos: [],
+        };
+      }
+      if (nome === "gastosDoPeriodo") {
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          hoje: "2026-03-16",
+          periodo: parametros?.periodo ?? "mes",
+          gastos: {
+            de: "2026-03-01",
+            ate: "2026-03-16",
+            total: 0,
+            comparacao: {
+              ate: "2026-03-16",
+              atual: 0,
+              anteriorDe: "2026-02-01",
+              anteriorAte: "2026-02-16",
+              anterior: 0,
+            },
+            dias: [],
+            categorias: [],
+          },
         };
       }
       if (nome === "exemploOutra") return { pronto: true };

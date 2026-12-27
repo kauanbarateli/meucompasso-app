@@ -38,6 +38,9 @@ it("declara ações gravadas nas áreas que contam para pessoas ativas", () => {
       "pagarConta",
       "criarLancamento",
       "editarLancamento",
+      "criarRepeticao",
+      "dividirRepeticao",
+      "mudarRepeticao",
     ]),
   );
   for (const nome of [
@@ -47,6 +50,8 @@ it("declara ações gravadas nas áreas que contam para pessoas ativas", () => {
     "excluirLancamento",
     "restaurarLancamento",
     "mudarValoresOcultos",
+    "gerarOcorrencia",
+    "acertarOcorrencia",
   ]) {
     expect(acoes.financas).not.toContain(nome);
   }
@@ -57,6 +62,7 @@ it("declara ações gravadas nas áreas que contam para pessoas ativas", () => {
   for (const nome of ["criarPreferenciaDeAviso", "editarPreferenciaDeAviso"]) {
     expect(acoes.avisos).not.toContain(nome);
   }
+  expect(acoes.notas).toEqual(["criarNota", "salvarNota", "criarCaderno"]);
   expect(acoes.conta).not.toContain("mudarAparencia");
   expect(acoes.conta).not.toContain("confirmarEmail");
   expect(acoes.cofre).toEqual([]);

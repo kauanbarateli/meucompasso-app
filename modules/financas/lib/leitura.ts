@@ -18,11 +18,14 @@ export interface ContaGuardada extends Conta {
   alteradaEm: Date | string;
   canal: Canal;
   excluidaEm: Date | string | null;
+  sentido: "pagar" | "receber";
+  /** A repetição de que é ocorrência. */
+  serie: Id | null;
 }
 
 export async function contasDoTitular(
   contexto: Contexto,
-  filtro: { ids?: readonly Id[]; comExcluidas?: boolean } = {},
+  filtro: { ids?: readonly Id[]; comExcluidas?: boolean; sentido?: "pagar" | "receber" } = {},
 ): Promise<ContaGuardada[]> {
   if (filtro.ids && !filtro.ids.length) return [];
   let consulta = tabelas(contexto)
@@ -50,6 +53,8 @@ export async function contasDoTitular(
       "bills.changed_at",
       "bills.changed_channel",
       "bills.deleted_at",
+      "bills.direction",
+      "bills.series_id",
       sql<string>`bills.due_on::text`.as("due_on"),
       sql<string | null>`bill_payments.paid_on::text`.as("paid_on"),
       // Paga, o valor é o do pagamento.
@@ -58,6 +63,7 @@ export async function contasDoTitular(
     .where("bills.owner_id", "=", contexto.titular);
   if (!filtro.comExcluidas) consulta = consulta.where("bills.deleted_at", "is", null);
   if (filtro.ids) consulta = consulta.where("bills.id", "in", [...filtro.ids]);
+  if (filtro.sentido) consulta = consulta.where("bills.direction", "=", filtro.sentido);
   const linhas = await consulta.execute();
   return linhas.map((linha) => ({
     id: linha.id as Id,
@@ -73,6 +79,8 @@ export async function contasDoTitular(
     alteradaEm: linha.changed_at,
     canal: linha.changed_channel,
     excluidaEm: linha.deleted_at,
+    sentido: linha.direction,
+    serie: linha.series_id as Id | null,
   }));
 }
 
@@ -88,14 +96,14 @@ export const contasParaAvisos = {
     return {
       vencimento: conta.vencimento,
       horaDoAviso: conta.horaDoAviso,
-      // Paga ou excluída não avisa.
-      ativa: !excluida && !conta.pagaEm,
+      // Paga, excluída ou a receber não avisa.
+      ativa: !excluida && !conta.pagaEm && conta.sentido === "pagar",
       mudadaEm: excluida && excluida > alterada ? excluida : alterada,
     };
   },
   /** As que ainda querem aviso: é por elas que a troca de fuso passa. */
   async comAviso(contexto: Contexto): Promise<readonly Id[]> {
-    return (await contasDoTitular(contexto))
+    return (await contasDoTitular(contexto, { sentido: "pagar" }))
       .filter((conta) => conta.horaDoAviso && !conta.pagaEm)
       .map(({ id }) => id);
   },

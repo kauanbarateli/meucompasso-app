@@ -10,7 +10,10 @@ test("contador mostra atrasadas e muda antes da confirmação", async ({ page, a
   const tarefas = menu.getByRole("link", { name: /Tarefas/ });
   await expect(tarefas).toContainText("1");
   const soltar = await app.segurarEnvio();
-  await page.getByRole("checkbox", { name: /Tarefa sintética atrasada/ }).click();
+  await page
+    .locator(".tarefas-de-hoje")
+    .getByRole("checkbox", { name: /Tarefa sintética atrasada/ })
+    .click();
   await expect(tarefas).not.toContainText("1");
   await soltar();
 });
@@ -208,7 +211,9 @@ test("comando depois da releitura aparece ao voltar o foco sem duplicar", async 
   await janela.getByRole("button", { name: "Salvar tarefa" }).click();
   await expect(page.getByRole("dialog", { name: "Tarefa salva" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar ao painel" }).click();
-  const caixa = page.getByRole("checkbox", { name: "Tarefa sintética para recarregar" });
+  const caixa = page
+    .locator(".tarefas-de-hoje")
+    .getByRole("checkbox", { name: "Tarefa sintética para recarregar" });
   let capturada: { corpo: unknown; conta: string } | undefined;
   let avisar = () => {};
   let soltar = () => {};
@@ -269,7 +274,9 @@ test("comando aplicado depois da pintura antiga aparece na releitura da recarga"
   await janela.getByRole("button", { name: "Salvar tarefa" }).click();
   await expect(page.getByRole("dialog", { name: "Tarefa salva" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar ao painel" }).click();
-  const caixa = page.getByRole("checkbox", { name: "Tarefa sintética da pintura" });
+  const caixa = page
+    .locator(".tarefas-de-hoje")
+    .getByRole("checkbox", { name: "Tarefa sintética da pintura" });
   let comando: { corpo: unknown; conta: string } | undefined;
   let avisarComando = () => {};
   let liberarComando = () => {};

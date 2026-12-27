@@ -103,19 +103,24 @@ function recusarForaDaFaixa(_chave: string, valor: unknown) {
   return valor;
 }
 
-async function lerCorpo(pedido: Request): Promise<unknown> {
-  if (!/^application\/json\b/i.test(pedido.headers.get("content-type") ?? "")) return null;
+async function lerCorpo(
+  pedido: Request,
+  maximo = CORPO_MAXIMO,
+): Promise<{ valor: unknown; tamanho: number }> {
+  const recusado = { valor: null, tamanho: 0 };
+  if (!/^application\/json\b/i.test(pedido.headers.get("content-type") ?? "")) return recusado;
   const pedacos: Uint8Array[] = [];
   let tamanho = 0;
   for await (const pedaco of pedido.body ?? []) {
     tamanho += pedaco.byteLength;
-    if (tamanho > CORPO_MAXIMO) return null;
+    if (tamanho > maximo) return recusado;
     pedacos.push(pedaco);
   }
   try {
-    return JSON.parse(Buffer.concat(pedacos).toString("utf8"), recusarForaDaFaixa);
+    const texto = Buffer.concat(pedacos).toString("utf8");
+    return { valor: JSON.parse(texto, recusarForaDaFaixa), tamanho };
   } catch {
-    return null;
+    return recusado;
   }
 }
 
@@ -132,6 +137,11 @@ export function recusarPorVersao(pedido: Request, minimas: VersoesMinimas): Resp
 
 export function criarApi(fontes: FontesDaApi): Api {
   const { banco, sessoes, modulos, relogio } = fontes;
+  // Quanto se lê antes de saber qual é o comando. O limite de cada um é conferido depois.
+  const corpoDosComandos = Math.max(
+    CORPO_MAXIMO,
+    ...modulos.flatMap((m) => Object.values(m.comandos).map((c) => c.corpoMaximo ?? 0)),
+  );
   const serieDaAtividade = versaoDasAcoes(modulos);
   let semSessao = 0;
   const catalogo = catalogoDeDiagnostico(modulos);
@@ -196,11 +206,13 @@ export function criarApi(fontes: FontesDaApi): Api {
     // Cookie vai junto em pedido de outra origem; o navegador sempre diz de onde escreve.
     if (sessao.canal === "web" && pedido.headers.get("origin") !== fontes.origem)
       throw new Recusa("sem_permissao");
-    const envelope = lerEnvelope(await lerCorpo(pedido));
+    const { valor, tamanho } = await lerCorpo(pedido, corpoDosComandos);
+    const envelope = lerEnvelope(valor);
     if (!envelope) throw new Recusa("invalido");
     const achado = procurar((modulo) => modulo.comandos, envelope.command, sessao);
     if (!achado) throw new Recusa("invalido");
     const { operacao: comando, modulo, dono } = achado;
+    if (tamanho > (comando.corpoMaximo ?? CORPO_MAXIMO)) throw new Recusa("invalido");
     nota.nome = envelope.command;
     nota.modulo = modulo;
     autorizar(sessao, comando);
@@ -308,7 +320,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       let titular: Id | undefined;
       let idDoRecebimento: string | undefined;
       const lerPedidoDeRecebimento = async () => {
-        const lido = lerRecebimento(await lerCorpo(pedido));
+        const lido = lerRecebimento((await lerCorpo(pedido)).valor);
         idDoRecebimento = lido?.request_id;
         return lido;
       };

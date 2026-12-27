@@ -143,9 +143,14 @@ public actor ClienteDaAPI: Servico {
     }
 
     public func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {
+        await enviar(operacao, tela: tela, daFila: nil)
+    }
+
+    /// Com a conta dona da fila, o pedido só sai se o acesso for dela.
+    public func enviar(_ operacao: Data, tela: Int, daFila: String?) async -> RespostaDoServico {
         if let desatualizado { return RespostaDoServico(desatualizado) }
         let resposta = await autenticado(
-            pedido("POST", "/api/v1/comandos", operacao), tela: tela, leitura: .recibo).resposta
+            pedido("POST", "/api/v1/comandos", operacao), tela: tela, leitura: .recibo, daFila: daFila).resposta
         if case .falha("app_desatualizado", _) = resposta.resultado { desatualizado = resposta.resultado }
         return resposta
     }
@@ -222,6 +227,12 @@ public actor ClienteDaAPI: Servico {
         return resposta
     }
 
+    /// Saindo da conta: a sessão de ensaio, o cookie dela e a conta da tela deixam de existir.
+    public func esquecer() {
+        (contaDaSessao, contaDaTela) = (nil, nil)
+        sessao.configuration.httpCookieStorage?.removeCookies(since: .distantPast)
+    }
+
     private func pedido(_ metodo: String, _ caminho: String, _ corpo: Data? = nil) -> URLRequest {
         var pedido = URLRequest(url: URL(string: origem + caminho)!)
         pedido.httpMethod = metodo
@@ -244,16 +255,16 @@ public actor ClienteDaAPI: Servico {
     }
 
     private func autenticado(
-        _ pedido: URLRequest, tela: Int, leitura: Leitura, titular: String? = nil
+        _ pedido: URLRequest, tela: Int, leitura: Leitura, titular: String? = nil, daFila: String? = nil
     ) async -> (conta: String?, resposta: RespostaDoServico) {
         guard abrirTela(tela) else { return (nil, RespostaDoServico(Self.outraTela)) }
 
         let (conta, resposta) =
             switch prova {
             case .contaDeEnsaio(let ensaio):
-                await comCookie(pedido, ensaio, tela: tela, leitura: leitura, titular: titular)
+                await comCookie(pedido, ensaio, tela: tela, leitura: leitura, titular: titular ?? daFila)
             case .aparelho(let portador):
-                await comToken(pedido, portador, tela: tela, leitura: leitura, titular: titular)
+                await comToken(pedido, portador, tela: tela, leitura: leitura, titular: titular ?? daFila)
             }
         if let titular {
             // Uma recusa pode autorizar a exclusão local: a sessão também precisa valer nessa resposta.

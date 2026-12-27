@@ -1,4 +1,4 @@
-import DadosLocais
+@testable import DadosLocais
 import Foundation
 import SQLite3
 import XCTest
@@ -82,7 +82,7 @@ final class RecuperacaoDaCopiaTests: XCTestCase {
                     let armazem = ArmazemDaCopia(banco: try dados.copia.preparar().abrirCopia())
                     _ = try armazem.gravar(pagina("parcial", mais: true), titular: "a", depoisDe: 0)
                 }
-                try apontador.write(to: dados.pasta.appendingPathComponent("a/em-preparo"))
+                try apontador.write(to: dados.pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/em-preparo"))
                 try await conferirRecuperacao(dados, copiaAntes: Data(contentsOf: copia))
             }
         }
@@ -116,7 +116,7 @@ final class RecuperacaoDaCopiaTests: XCTestCase {
         for ponto in Espera.allCases {
             let dados = try montar(publicada: true)
             defer { try? FileManager.default.removeItem(at: dados.pasta) }
-            let titular = dados.pasta.appendingPathComponent("a")
+            let titular = dados.pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a"))
             if ponto == .arquivo {
                 try Data("Cópia ilegível".utf8).write(to: dados.diretorio.appendingPathComponent("copia.sqlite"))
             } else if ponto == .apontador {
@@ -217,7 +217,7 @@ final class RecuperacaoDaCopiaTests: XCTestCase {
         }
         let aposPerderChave = try await interrompida.sincronizar(recuperando: true)
         XCTAssertEqual(aposPerderChave, .interrompida(codigo: "sem_internet"))
-        try Data().write(to: dados.pasta.appendingPathComponent("a/em-preparo"))
+        try Data().write(to: dados.pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/em-preparo"))
         let final = try pagina("nova", mais: false)
         let preparo = PreparoDaCopia(copia: dados.copia, esperar: { _ in }) { pedido in
             pedido.respostaSintetica(.pagina(final))
@@ -246,7 +246,7 @@ final class RecuperacaoDaCopiaTests: XCTestCase {
             apagar: { itens.removeValue(forKey: $0) }, nomes: { Array(itens.keys) }))
         XCTAssertThrowsError(try copia.preparar())
         XCTAssertEqual(itens.count, alheias.count + 1)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: pasta.appendingPathComponent("a/em-preparo").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/em-preparo").path))
         XCTAssertTrue(try copia.sair { $0 == 0 })
         XCTAssertEqual(itens, alheias)
     }
@@ -273,8 +273,8 @@ final class RecuperacaoDaCopiaTests: XCTestCase {
             try copia.publicar(geracao)
         }
         try geracao.abrirPendencias().gravar(Data("Pendência sintética".utf8), id: "op")
-        let id = try String(contentsOf: pasta.appendingPathComponent("a/em-preparo"), encoding: .utf8)
-        let diretorio = pasta.appendingPathComponent("a").appendingPathComponent(id)
+        let id = try String(contentsOf: pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/em-preparo"), encoding: .utf8)
+        let diretorio = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a")).appendingPathComponent(id)
         let fila = diretorio.appendingPathComponent("pendencias.sqlite")
         return Arquivos(pasta: pasta, copia: copia, diretorio: diretorio, fila: fila,
                         filaAntes: try Data(contentsOf: fila), perderChaves: { itens.removeAll() })

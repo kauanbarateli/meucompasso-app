@@ -21,6 +21,7 @@ import {
   CAMPOS_DO_APARELHO,
   DIAS_SEM_CONTATO,
   encerrarAparelho,
+  encerrarAparelhoDoAcesso,
   encerrarAparelhos,
   JANELA_DE_REPETICAO_S,
   marcarContato,
@@ -630,6 +631,23 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       }
       // Ela derrubaria a renovação de todos os aparelhos da pessoa. Quem encerra é `aparelhos`.
       if (url.pathname === "/oauth/oauth2/revoke") return new Response(null, { status: 404 });
+      // Quem sai pelo aplicativo encerra o próprio aparelho, com o acesso dele (ADR 0074).
+      if (url.pathname === "/oauth/aparelho/encerrar") {
+        if (pedido.method !== "POST") return new Response(null, { status: 404 });
+        const token = tokenDoPedido(pedido);
+        const encerrou =
+          token !== undefined &&
+          (await encerrarAparelhoDoAcesso(
+            fontes.conexoes,
+            resumoDe(token),
+            agora,
+            Object.keys(APLICATIVOS),
+          ));
+        return new Response(null, {
+          status: encerrou ? 204 : 401,
+          headers: { "cache-control": "no-store" },
+        });
+      }
       if (pedido.method === "POST" && url.pathname === "/oauth/oauth2/token")
         return tratarToken(pedido, agora);
       const resposta =

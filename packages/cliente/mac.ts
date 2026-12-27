@@ -61,8 +61,16 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
   detalheDoEvento: { id: ID },
   detalheDoHabito: { id: ID },
   extratoDoMes: { mes: MES },
+  gastosDoDia: { dia: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
+  gastosDoPeriodo: { periodo: /^(?:semana|mes)$/ },
+  previsaoDoMes: { mes: MES },
   historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
+  nota: { id: ID },
+  notas: {
+    notebook: /^(?:quick|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/,
+    archived: /^(?:true|false)$/,
+  },
   previaDosAvisos: { fuso: /^[A-Za-z0-9_+/-]{1,64}$/ },
   reservasDaTarefa: { id: ID },
   semanaDaAgenda: { date: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
@@ -170,6 +178,16 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   }
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "saida") {
+    const basicos = ["contract", "type", "action"];
+    const valida =
+      (mensagem.action === "situacao" && campos(mensagem, basicos)) ||
+      (mensagem.action === "sair" &&
+        campos(mensagem, [...basicos, "pendencias"]) &&
+        (mensagem.pendencias === null ||
+          (Number.isSafeInteger(mensagem.pendencias) && (mensagem.pendencias as number) >= 0)));
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "copia" && ACOES_DO_MOTOR.has(mensagem.action as string)) {
     return pedidoDoMotorValido(mensagem) ? { mensagem } : { recusa: "campo_invalido" };
@@ -422,8 +440,10 @@ export async function abrirDadosDoMac({
       return conta ?? semConta;
     },
     async consultar(name, params, opcoes) {
+      // Sem nenhum, o pedido vai sem o campo: a ponte recusa `params` vazio.
+      const comParametros = params && Object.keys(params).length > 0;
       const dados = await pedir(
-        { type: "consultar", name, ...(params && { params }) },
+        { type: "consultar", name, ...(comParametros && { params }) },
         "data",
         opcoes,
       );

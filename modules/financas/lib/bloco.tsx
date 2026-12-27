@@ -108,6 +108,7 @@ export function ContasAPagarDoPainel() {
           id={janela.id}
           acionador={janela.acionador}
           aoFechar={() => setJanela(null)}
+          reler={() => void revalidar()}
           aoMudar={(desfazivel) => {
             guardar(desfazivel ?? null);
             void revalidar();

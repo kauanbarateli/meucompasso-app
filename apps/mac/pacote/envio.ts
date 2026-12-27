@@ -5,6 +5,7 @@
 import { type CapturaPresa, ehDeCaptura, presasDoMotor } from "@app/captura/local";
 import type { RascunhoNaFila } from "@app/cliente/envio";
 import { marcasNaFila } from "@app/habitos/local";
+import { ehDeNota, presasDeNotas } from "@app/notas/local";
 import type { CicloDeSincronizacao } from "@app/sync/ciclo";
 import type { Motor, Resultado, Visao } from "@app/sync/motor";
 import type { CapturasNoServico, TextoNoServico } from "./capturas-no-envio.ts";
@@ -25,9 +26,12 @@ export interface ResumoDoEnvio {
   paradas: number;
   /** Marcas de hábito paradas, que se resolvem na tela Hábitos. Ausente sem nenhuma. */
   marcasParadas?: number;
-  /** Capturas que o serviço não levou e que não se resolvem escolhendo um lado. */
-  capturas: CapturaPresa[];
+  /** Capturas e notas que o serviço não levou e que não se resolvem escolhendo um lado. */
+  capturas: PresaNaFila[];
 }
+
+/** Uma nota presa usa o cartão da captura, com o nome dela. */
+export type PresaNaFila = CapturaPresa & { sobre?: "nota" };
 
 export type CamposDaNovaTarefa = { title: string; description: string; due_on: string | null };
 
@@ -133,7 +137,7 @@ export function criarEnvioNaTela(
     const deMarca = new Set(marcas.map(({ operacao }) => operacao));
     // Uma captura guardada e ainda não solta só espera o envio: a fila a solta sozinha.
     const soEsperaEnvio = ({ estado, command }: Visao["pendencias"][number]) =>
-      estado === "conferir" && ehDeCaptura(command);
+      estado === "conferir" && (ehDeCaptura(command) || ehDeNota(command));
     const presas = new Set(
       visao.pendencias
         .filter((p) => PARADAS.has(p.estado) && !soEsperaEnvio(p) && !deMarca.has(p.operationId))
@@ -144,15 +148,22 @@ export function criarEnvioNaTela(
     ).length;
     // Descartar um rascunho leva o que estiver preso no mesmo registro: o conflito vem antes.
     const soltos = rascunhos.filter(({ id }) => !emConflito.has(id));
+    const notas: PresaNaFila[] = presasDeNotas(visao).map((presa) => ({
+      ...presa,
+      sobre: "nota",
+      emConflito: false,
+      destino: null,
+      outroMomento: null,
+    }));
     const capturas = new Set(
       visao.pendencias
-        .filter(({ command }) => ehDeCaptura(command))
+        .filter(({ command }) => ehDeCaptura(command) || ehDeNota(command))
         .map(({ entityId }) => entityId),
     );
     const paradas = [...presas].filter((id) => !emConflito.has(id) && !capturas.has(id)).length;
     const semInternet = semRede() || ultimo === "sem_rede";
     const situacao: SituacaoDoEnvio =
-      presas.size || soltos.length || deCapturas.presas.length || marcasParadas
+      presas.size || soltos.length || deCapturas.presas.length || notas.length || marcasParadas
         ? "precisa_de_voce"
         : semInternet
           ? "sem_internet"
@@ -173,7 +184,7 @@ export function criarEnvioNaTela(
       })),
       paradas,
       ...(marcasParadas && { marcasParadas }),
-      capturas: deCapturas.presas,
+      capturas: [...deCapturas.presas, ...notas],
     };
     const texto = JSON.stringify(novo);
     if (texto === escrito) return;

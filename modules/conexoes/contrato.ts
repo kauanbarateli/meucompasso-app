@@ -100,6 +100,18 @@ export const respostaEventosDoGoogle = z.array(
     calendar_id: z.uuid(),
     external_id: z.string(),
     title: z.string().nullable(),
+    ical_uid: z.string().nullable(),
+    attendees: z.array(
+      z.object({
+        name: z.string().nullable(),
+        email: z.string().nullable(),
+        response: z.enum(["accepted", "tentative", "declined", "needsAction"]).nullable(),
+      }),
+    ),
+    attendees_incomplete: z.boolean(),
+    self_response: z.enum(["accepted", "tentative", "declined", "needsAction"]).nullable(),
+    location: z.string().nullable(),
+    meeting_url: z.string().nullable(),
     cancelled: z.boolean(),
     start_day: z.iso.date().nullable(),
     start_at: z.iso.datetime().nullable(),

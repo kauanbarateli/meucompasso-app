@@ -681,6 +681,16 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          (owner_id, id, version, content, created_at, changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), 1, 'Captura sintética', now(), now(), 'web'
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO notebooks
+         (owner_id, id, version, name, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, 'Caderno sintético', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO notes
+         (owner_id, id, version, notebook_id, title, content, first_line, created_at, changed_at,
+          changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, id, 'Nota sintética', '{"version":1,"blocks":[]}', '',
+              now(), now(), 'web'
+         FROM notebooks LIMIT 1`,
     `INSERT INTO notices (owner_id, id, item_type, item_id, mark, due_at, created_at, changed_at,
          changed_channel)
        SELECT owner_id, gen_random_uuid(), 'tarefa', gen_random_uuid(), '2026-03-18T09:00|na_hora',
@@ -695,6 +705,11 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          changed_channel)
        SELECT owner_id, gen_random_uuid(), 'Energia sintética', 14800, '2026-03-18', now(), now(),
               'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO bill_series (owner_id, id, name, amount_cents, direction, frequency, starts_on,
+         month_day, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Internet sintética', 11990, 'pagar', 'mensal',
+              '2026-03-18', 18, now(), now(), 'web'
          FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO bill_payments (owner_id, id, bill_id, amount_cents, paid_on, created_at)
        SELECT owner_id, gen_random_uuid(), id, amount_cents, '2026-03-17', now() FROM bills`,

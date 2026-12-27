@@ -651,3 +651,68 @@ it("confirmações não consomem a cota da disputa na fila", async () => {
   await correio().despachar();
   expect(chegaram().filter((tipo) => tipo === "disputa")).toHaveLength(1);
 });
+
+it("aviso usa a mesma chave nas tentativas e confere a reserva", async () => {
+  const { titular, email } = await conta();
+  const conferir = vi.fn(async () => true);
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: conferir,
+  });
+  const mensagem = {
+    tipo: "aviso" as const,
+    para: email,
+    conta: titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  };
+  await filaDeAvisos.enfileirar(mensagem);
+  provedor.programar("resposta_perdida");
+  await filaDeAvisos.despachar();
+  adiantado = MINUTO;
+  await filaDeAvisos.despachar();
+  expect(conferir).toHaveBeenCalledTimes(2);
+  expect(provedor.entregues).toHaveLength(1);
+  expect(provedor.pedidos[0]?.envio.chave).toBe(provedor.pedidos[1]?.envio.chave);
+  expect(provedor.entregues[0]?.mensagem.assunto).toBe("Você tem um aviso no aplicativo");
+  expect(provedor.entregues[0]?.envio.cabecalhos).toEqual({
+    "List-Unsubscribe": `<${mensagem.cancelamento}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  });
+  expect(provedor.entregues[0]?.mensagem).not.toHaveProperty("conta");
+  expect(provedor.entregues[0]?.mensagem).not.toHaveProperty("ocorrencia");
+});
+
+it("uma reserva recusada não envia e não interfere em outro tipo", async () => {
+  const { titular, email } = await conta();
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: async () => false,
+  });
+  await filaDeAvisos.enfileirar({
+    tipo: "aviso",
+    para: email,
+    conta: titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  });
+  await filaDeAvisos.enfileirar(confirmacao({ email }));
+  await filaDeAvisos.despachar();
+  expect(chegaram()).toEqual(["confirmacao"]);
+});

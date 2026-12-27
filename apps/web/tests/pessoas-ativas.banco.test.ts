@@ -352,6 +352,8 @@ it("abre uma nova série só ao mudar as ações e recusa qualquer declaração 
 });
 
 async function excluirConta(titular: ReturnType<Ambiente["novoId"]>) {
+  // O fluxo completo de exclusão da conta ainda chega no LG-02; a fila não tem cascata.
+  await ambiente.comoAdmin("DELETE FROM jobs WHERE owner_id = $1", [titular]);
   await ambiente.comoAdmin("DELETE FROM change_log WHERE owner_id = $1", [titular]);
   await ambiente.comoAdmin("DELETE FROM used_identifiers WHERE owner_id = $1", [titular]);
   await ambiente.comoAdmin("DELETE FROM change_counters WHERE owner_id = $1", [titular]);

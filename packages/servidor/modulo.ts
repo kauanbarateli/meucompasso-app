@@ -77,6 +77,8 @@ export type Comando = AcessoDaOperacao & {
   regra?: (campos: Campos) => string | null;
   /** Campos que nunca entram em recibo, diário, valor atual de conflito ou diagnóstico. */
   sigilosos?: readonly string[];
+  /** Em bytes, quando o corpo deste comando precisa passar do limite geral do pedido. */
+  corpoMaximo?: number;
 };
 
 /** Resultado da conferência do módulo contra o que está gravado, na mesma transação. */
@@ -92,6 +94,13 @@ export interface ComandoJunto {
   recusa?: { code: string; message: string };
 }
 
+/** Um registro que mudou por efeito de outro comando, e a versão em que ficou. */
+export interface RegistroMudado {
+  tipo: string;
+  id: Id;
+  versao: number;
+}
+
 export type ComandoComImpedimento = Comando & {
   /** Na mesma transação, após validar os campos e verificar conflitos. Na exclusão, campos é vazio. */
   impedimento?(contexto: Contexto, id: Id, campos: Campos): Promise<Impedimento | null>;
@@ -100,6 +109,11 @@ export type ComandoComImpedimento = Comando & {
    * atual, sem gravar e sem comparar o que a pessoa via. Só na edição.
    */
   jaCumprido?(atual: Registro, campos: Campos): boolean;
+  /**
+   * O registro não se junta por campo: só grava quem partiu da versão que está gravada, e os
+   * valores vistos não são comparados. Só na edição.
+   */
+  semJuncao?: boolean;
   /**
    * O pedido não traz o que permita comparar com o que a pessoa viu: se o registro já não é o da
    * tela, é conflito. Só na edição.
@@ -110,6 +124,11 @@ export type ComandoComImpedimento = Comando & {
    * este é recusado e nada muda. Só na edição.
    */
   junto?(contexto: Contexto, id: Id, campos: Campos, atual: Registro): Promise<ComandoJunto | null>;
+  /**
+   * Os outros registros que a gravação muda sem comando próprio, lidos antes dela. Cada um entra
+   * no diário, para quem guarda cópia os ler de novo. Só na edição.
+   */
+  tambemMudam?(contexto: Contexto, id: Id, campos: Campos): Promise<readonly RegistroMudado[]>;
 };
 
 export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {

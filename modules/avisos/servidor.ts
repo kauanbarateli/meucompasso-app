@@ -1,7 +1,12 @@
 /** Comandos, consultas, trabalho e dados da conta de avisos. */
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
-import { instante } from "@app/base/tempo";
-import { type Comando, type ComandoComImpedimento, definirServidor } from "@app/servidor/modulo";
+import { type Instante, instante } from "@app/base/tempo";
+import {
+  type Comando,
+  type ComandoComImpedimento,
+  definirServidor,
+  type Transacao,
+} from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
   adiamento,
@@ -20,6 +25,67 @@ import { tabelas } from "./lib/tabelas.ts";
 import { trabalho } from "./lib/trabalho.ts";
 
 export type { FonteDeAvisos } from "./lib/fontes.ts";
+
+type ConsultaDaReserva = (
+  consulta: string,
+  parametros: readonly unknown[],
+) => Promise<{ rows: Record<string, unknown>[] }>;
+
+/** O executor vê somente as intenções pendentes e os identificadores necessários à reserva. */
+export async function avisosComEmailPendente(banco: Transacao) {
+  return (
+    await sql<{ owner_id: string; id: string }>`
+    SELECT owner_id, id FROM notices WHERE email_pending ORDER BY id LIMIT 20
+  `.execute(banco)
+  ).rows;
+}
+
+/** Pela transação que grava no correio, apenas uma transferência leva a mesma intenção. */
+export async function transferirAvisoParaEmail(
+  consultar: ConsultaDaReserva,
+  titular: string,
+  aviso: string,
+) {
+  const { rows } = await consultar(
+    "UPDATE notices SET email_pending = false WHERE owner_id = $1 AND id = $2 AND email_pending RETURNING id",
+    [titular, aviso],
+  );
+  return rows.length === 1;
+}
+
+/** Uma conta sem identidade não tem destinatário; a intenção deixa de ocupar a fila. */
+export async function descartarAvisoSemEndereco(banco: Transacao, titular: string, aviso: string) {
+  await sql`UPDATE notices SET email_pending = false
+    WHERE owner_id = ${titular} AND id = ${aviso} AND email_pending`.execute(banco);
+}
+
+/** Lê só o necessário para conferir o tipo e a ocorrência antes da entrega. */
+export async function conferirAvisoParaEmail(
+  consultar: ConsultaDaReserva,
+  titular: string,
+  aviso: string,
+) {
+  const { rows } = await consultar(
+    "SELECT n.item_id, n.mark FROM notices n JOIN notice_types p ON p.owner_id = n.owner_id AND p.item_type = n.item_type WHERE n.owner_id = $1 AND n.id = $2 AND n.item_type = 'contaapagar' AND n.rang_at IS NOT NULL AND NOT n.canceled AND p.enabled AND p.email_enabled",
+    [titular, aviso],
+  );
+  const linha = rows[0];
+  return typeof linha?.item_id === "string" && typeof linha.mark === "string"
+    ? { item: linha.item_id, marca: linha.mark }
+    : null;
+}
+
+/** O código já foi autenticado pela casca; desligar é idempotente e não desliga a central. */
+export async function cancelarEmailDeAviso(
+  banco: Transacao,
+  titular: string,
+  tipo: string,
+  agora: Instante,
+): Promise<void> {
+  await sql`UPDATE notice_types SET email_enabled = false, version = version + 1,
+      changed_at = ${agora}, changed_channel = 'web'
+    WHERE owner_id = ${titular} AND item_type = ${tipo} AND email_enabled`.execute(banco);
+}
 
 const ESCREVER = "avisos.escrever";
 const LER = "avisos.ler";
@@ -122,6 +188,7 @@ export function criarAvisosNoServidor({
           campos: {
             item_type: { rotulo: "Tipo" },
             enabled: { rotulo: "Ligado" },
+            email_enabled: { rotulo: "E-mail ligado" },
           },
         },
       },
@@ -153,7 +220,7 @@ export function criarAvisosNoServidor({
             .execute(),
           tipos: await banco
             .selectFrom("notice_types")
-            .select(["id", "version", "item_type", "enabled"])
+            .select(["id", "version", "item_type", "enabled", "email_enabled"])
             .where("owner_id", "=", titular)
             .orderBy("item_type")
             .execute(),

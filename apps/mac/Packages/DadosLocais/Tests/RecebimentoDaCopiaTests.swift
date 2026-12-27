@@ -6,7 +6,30 @@ final class RecebimentoDaCopiaTests: XCTestCase {
     func testPedidoAnunciaTiposEntendidos() throws {
         let pedido = PedidoDeCopia(cursor: nil, titular: "a")
         let corpo = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(pedido)) as? [String: Any])
-        XCTAssertEqual(corpo["types"] as? [String], ["habito", "tarefa"])
+        XCTAssertEqual(corpo["types"] as? [String], ["caderno", "habito", "nota", "tarefa"])
+    }
+
+    func testPaginaAceitaCadernoENotaEDevolveOsCamposAoMotor() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[
+             {"type":"caderno","entity_id":"01990000-0000-7000-8000-000000000031","version":1,
+              "operation":"upsert","fields":{"name":"Sintético","created_at":"2026-03-16T14:00:00.000Z"}},
+             {"type":"nota","entity_id":"01990000-0000-7000-8000-000000000032","version":2,
+              "operation":"upsert","fields":{"title":"","content":null,"first_line":"Linha",
+              "notebook_id":null,"archived":false,"created_at":"2026-03-16T14:00:00.000Z",
+              "changed_at":"2026-03-16T14:00:00.000Z"}}]}
+            """
+        let paraMotor = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(Data(json.utf8), pedido: pedido))
+        let lido = try XCTUnwrap(JSONSerialization.jsonObject(with: paraMotor) as? [String: Any])
+        let mudancas = try XCTUnwrap(lido["changes"] as? [[String: Any]])
+
+        let nota = try XCTUnwrap(mudancas.last?["fields"] as? [String: Any])
+        XCTAssertEqual(nota["first_line"] as? String, "Linha")
+        XCTAssertEqual(nota["archived"] as? Bool, false)
+        XCTAssertTrue(nota["content"] is NSNull)
     }
 
     func testTipoDesconhecidoNaoPassaNemComoExclusao() {

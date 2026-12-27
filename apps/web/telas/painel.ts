@@ -13,6 +13,7 @@ import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import {
   AtalhoDePendentes,
   BotaoCapturar,
+  origemDaNota,
   origemDaTarefa,
   TelaCapturas,
 } from "@app/captura/interface";
@@ -28,6 +29,7 @@ import {
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
+import { TelaNotas } from "@app/notas/interface";
 import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
@@ -109,6 +111,10 @@ const SuporteNaWeb = () =>
 const TelaDasCapturas = () => {
   const { dados } = useMinhaConta();
   return createElement(TelaCapturas, { fuso: dados?.fuso ?? undefined });
+};
+const TelaDasNotas = () => {
+  const { dados } = useMinhaConta();
+  return createElement(TelaNotas, { fuso: dados?.fuso ?? undefined, extras: [origemDaNota] });
 };
 /** Aberta pelo Painel: entra no menu só enquanto se está nela. */
 export const CAPTURAS: TelaRegistrada = {
@@ -218,6 +224,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     endereco: ENDERECOS.habitos,
     icone: "alvo",
     Tela: TelaHabitos,
+  },
+  {
+    id: "notas",
+    titulo: "Notas",
+    endereco: ENDERECOS.notas,
+    icone: "arquivo",
+    Tela: TelaDasNotas,
   },
   {
     id: "financas",

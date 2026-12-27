@@ -15,6 +15,33 @@ interface Tabelas {
     changed_at: Date | string;
     changed_channel: Canal;
     deleted_at: Generated<Date | string | null>;
+    direction: Generated<"pagar" | "receber">;
+    series_id: Generated<string | null>;
+    series_period: Generated<string | null>;
+    series_mark: Generated<string | null>;
+    adjusted: Generated<boolean>;
+    removed_by_series: Generated<boolean>;
+  };
+  bill_series: {
+    owner_id: string;
+    id: string;
+    version: number;
+    name: string;
+    amount_cents: number;
+    direction: "pagar" | "receber";
+    frequency: "semanal" | "mensal" | "anual";
+    starts_on: string;
+    month_day: number;
+    until_on: string | null;
+    alert_time: string | null;
+    paused: Generated<boolean>;
+    skip_before: Generated<string | null>;
+    successor_id: Generated<string | null>;
+    previous_until: Generated<string | null>;
+    next_run_on: Generated<string | null>;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
   };
   bill_payments: {
     owner_id: string;

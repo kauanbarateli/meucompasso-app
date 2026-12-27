@@ -404,3 +404,64 @@ export function selecionarAgendaDoSeuDia(
     });
   return selecionarPrioridadesDoDia(itens, agora, fuso, 6).map(({ ocorrencia }) => ocorrencia);
 }
+
+/** Uma origem já autorizada e visível para a pessoa na leitura atual. */
+export interface OrigemDeConvite {
+  conexao: string;
+  evento: string;
+  identificadorDaReuniao: string | null;
+  ocorrenciaOriginal: string | null;
+  cancelado: boolean;
+  resposta: "aceito" | "talvez" | "sem_resposta" | "recusado";
+}
+
+/**
+ * Junta só origens previamente autorizadas. Os demais dados continuam em cada origem, para
+ * que ocultar uma conta não deixe na tela campos que só vieram dela.
+ */
+export function juntarConvites<T extends OrigemDeConvite>(origens: readonly T[]) {
+  const grupos: { origens: T[]; resposta: OrigemDeConvite["resposta"] }[] = [];
+  const indices = new Map<string, number>();
+  const prioridade: Record<OrigemDeConvite["resposta"], number> = {
+    aceito: 0,
+    talvez: 1,
+    sem_resposta: 2,
+    recusado: 3,
+  };
+  for (const origem of origens) {
+    if (origem.cancelado) continue;
+    const reuniao = origem.identificadorDaReuniao;
+    const ocorrencia = origem.ocorrenciaOriginal;
+    const chave =
+      reuniao?.trim() && ocorrencia?.trim() ? JSON.stringify([reuniao, ocorrencia]) : null;
+    const indice = chave === null ? undefined : indices.get(chave);
+    if (indice === undefined) {
+      if (chave !== null) indices.set(chave, grupos.length);
+      grupos.push({ origens: [origem], resposta: origem.resposta });
+    } else {
+      const grupo = grupos[indice];
+      if (!grupo) throw new Error("Grupo de convite ausente.");
+      grupo.origens.push(origem);
+      if (prioridade[origem.resposta] < prioridade[grupo.resposta])
+        grupo.resposta = origem.resposta;
+    }
+  }
+  return grupos;
+}
+
+/** A categoria inicial nunca supõe trabalho ou estudo a partir dos dados da origem. */
+export function categoriaInicialDoConvite(outrosParticipantes: boolean): Categoria {
+  return outrosParticipantes ? "meetings" : "personal";
+}
+
+/** O endereço só é apresentado quando pode ser aberto em HTTPS sem credenciais embutidas. */
+export function linkSeguroDaReuniao(endereco: string | null) {
+  if (!endereco) return null;
+  try {
+    const url = new URL(endereco);
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
+    return { endereco: url.href, dominio: url.hostname };
+  } catch {
+    return null;
+  }
+}

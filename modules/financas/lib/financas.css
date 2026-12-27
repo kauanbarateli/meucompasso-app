@@ -213,6 +213,10 @@
   font: var(--mc-type-linha-forte);
 }
 .financas-aviso-do-dia,
+.financas-repeticao {
+  display: grid;
+  gap: var(--mc-space-8);
+}
 .financas-acoes {
   display: flex;
   flex-wrap: wrap;

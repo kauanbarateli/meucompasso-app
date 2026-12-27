@@ -171,6 +171,36 @@ public actor Acesso: PortaDeEntrada, Portador {
         return situacao()
     }
 
+    // MARK: - Saída
+
+    public func contaGuardada() -> String? { guardada()?.conta }
+
+    public func encerrarNoServico() async -> Bool {
+        // Sem acesso guardado, ou já encerrado por lá, não há o que pedir.
+        guard let guardada = guardada() else { return !trancada }
+        guard guardada.ativa else { return true }
+        do {
+            var atual = try await credencial()
+            var fim = await emissao.encerrarAparelho(atual.token)
+            if fim == .recusado {
+                atual = try await recusada(atual.token)
+                fim = await emissao.encerrarAparelho(atual.token)
+            }
+            return fim == .encerrado
+        } catch {
+            // Recusada a renovação, o serviço já tinha encerrado.
+            return (error as? FalhaDeAcesso) == .semSessao
+        }
+    }
+
+    /// Só o que é da conta sai. O valor de instalação é deste Mac e continua: é por ele que o
+    /// serviço reconhece o mesmo aparelho na próxima entrada.
+    public func sair() async throws {
+        _ = await encerrarTentativa()
+        try cofre.apagar(Self.itemDaSessao)
+        (sessao, leuASessao, trancada, porGravar) = (nil, true, false, nil)
+    }
+
     /// Devolve a vez nova, que é a única que vale dali em diante.
     private func encerrarTentativa() async -> Int {
         geracao += 1

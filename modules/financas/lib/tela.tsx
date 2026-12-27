@@ -3,9 +3,17 @@ import type { Fuso } from "@app/base/tempo";
 import { useCliente, useDiaDeHoje, useEsquecer } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type ExtratoLido, type MesLido, respostaDoExtrato, respostaDoMes } from "../contrato.ts";
+import {
+  type ExtratoLido,
+  type MesLido,
+  type PrevisaoLida,
+  respostaDaPrevisao,
+  respostaDoExtrato,
+  respostaDoMes,
+} from "../contrato.ts";
 import { somarMeses } from "../dominio.ts";
 import { useDesfazer } from "./desfazer.tsx";
+import { Gastos } from "./gastos.tsx";
 import { JanelaDaConta } from "./janela.tsx";
 import { JanelaDeBanco } from "./janela-de-banco.tsx";
 import { JanelaDeLancamento } from "./janela-de-lancamento.tsx";
@@ -13,12 +21,14 @@ import { Lancamentos, Resumo } from "./lancamentos.tsx";
 import { motivoDaFalha, semInternet } from "./leitura-da-tela.ts";
 import { Linhas } from "./linha.tsx";
 import { Coberto, Quantia } from "./quantia.tsx";
+import { Previsao } from "./receber.tsx";
 import { mesComAno, nomeDoMes } from "./textos.ts";
-import { cobrirExtrato, cobrirMes } from "./valores.tsx";
+import { cobrirExtrato, cobrirMes, cobrirPrevisao } from "./valores.tsx";
 
 interface Lido {
   mes: MesLido;
   extrato: ExtratoLido;
+  previsao: PrevisaoLida;
 }
 
 /** Nulo: o mês de hoje, que quem sabe é o serviço, pelo fuso da conta. */
@@ -31,11 +41,19 @@ function useMes(mes: string | null) {
   useEffect(() => {
     let vale = true;
     const pedido = mes ? { mes } : {};
-    Promise.all([porta.consultar("contasDoMes", pedido), porta.consultar("extratoDoMes", pedido)])
-      .then(([contas, extrato]) => {
+    Promise.all([
+      porta.consultar("contasDoMes", pedido),
+      porta.consultar("extratoDoMes", pedido),
+      porta.consultar("previsaoDoMes", pedido),
+    ])
+      .then(([contas, extrato, previsao]) => {
         if (!vale) return;
         setEstado({
-          dados: { mes: respostaDoMes.parse(contas), extrato: respostaDoExtrato.parse(extrato) },
+          dados: {
+            mes: respostaDoMes.parse(contas),
+            extrato: respostaDoExtrato.parse(extrato),
+            previsao: respostaDaPrevisao.parse(previsao),
+          },
         });
       })
       .catch((erro: unknown) => {
@@ -66,7 +84,13 @@ function useMes(mes: string | null) {
     () =>
       setEstado(({ dados }) =>
         dados
-          ? { dados: { mes: cobrirMes(dados.mes), extrato: cobrirExtrato(dados.extrato) } }
+          ? {
+              dados: {
+                mes: cobrirMes(dados.mes),
+                extrato: cobrirExtrato(dados.extrato),
+                previsao: cobrirPrevisao(dados.previsao),
+              },
+            }
           : {},
       ),
     [],
@@ -75,13 +99,14 @@ function useMes(mes: string | null) {
 }
 
 type Janela = { acionador: HTMLElement } & (
-  | { de: "conta"; id: string | null }
+  | { de: "conta"; id: string | null; sentido?: "receber" }
   | { de: "lancamento"; id: string | null; transferencia: boolean }
   | { de: "banco"; id: string | null }
 );
 
 const OPCOES = [
   ["Conta a pagar", { de: "conta", id: null }],
+  ["Valor a receber", { de: "conta", id: null, sentido: "receber" }],
   ["Lançamento", { de: "lancamento", id: null, transferencia: false }],
   ["Transferência", { de: "lancamento", id: null, transferencia: true }],
 ] as const;
@@ -182,6 +207,8 @@ export function TelaFinancas() {
             editarBanco={(id, acionador) => setJanela({ de: "banco", id, acionador })}
           />
           <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
+          <Previsao dados={mostrar.previsao} abrir={abrirConta} />
+          <Gastos extrato={mostrar.extrato} />
           <Lancamentos
             extrato={mostrar.extrato}
             novo={(acionador) =>
@@ -210,8 +237,10 @@ export function TelaFinancas() {
         <JanelaDaConta
           key={janela.id ?? "nova"}
           id={janela.id}
+          {...(janela.sentido && { sentido: janela.sentido })}
           acionador={janela.acionador}
           aoFechar={fecharJanela}
+          reler={recarregar}
           aoMudar={(desfazivel) => {
             guardar(desfazivel ?? null);
             recarregar();

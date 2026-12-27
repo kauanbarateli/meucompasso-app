@@ -17,8 +17,14 @@ export const escolhaEditada = z.object({ lead: antecedencia, hour: hora }).parti
 export const adiamento = z.object({ snooze: z.enum(ADIAMENTOS) });
 export const vista = z.object({ seen: z.literal(true) });
 
-export const preferenciaNova = z.object({ item_type: tipo, enabled: z.boolean() });
-export const preferenciaEditada = z.object({ enabled: z.boolean() });
+export const preferenciaNova = z.object({
+  item_type: tipo,
+  enabled: z.boolean(),
+  email_enabled: z.boolean().optional(),
+});
+export const preferenciaEditada = z
+  .object({ enabled: z.boolean(), email_enabled: z.boolean() })
+  .partial();
 
 export const semEntrada = z.object({});
 export const itemPedido = z.object({ tipo, id: z.uuid().toLowerCase() });
@@ -76,6 +82,7 @@ export const respostaPreferencias = z.object({
       tipo,
       rotulo: z.string(),
       ligado: z.boolean(),
+      emailLigado: z.boolean(),
       /** Nulos enquanto a pessoa nunca mexeu: a primeira mudança cria o registro. */
       id: z.uuid().nullable(),
       version: z.number().int().positive().nullable(),

@@ -221,6 +221,7 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.notice_choices",
       "public.notice_types",
       "public.bills",
+      "public.bill_series",
       "public.bill_payments",
       "public.bank_accounts",
       "public.ledger_entries",
@@ -230,6 +231,8 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.ai_permissions",
       "public.ai_usage",
       "public.captures",
+      "public.notebooks",
+      "public.notes",
       ...Object.keys(TABELAS_TECNICAS),
     ].sort(),
   );

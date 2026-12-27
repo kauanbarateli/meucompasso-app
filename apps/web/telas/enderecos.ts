@@ -9,6 +9,7 @@ export const ENDERECOS = {
   drive: "/drive",
   ajustes: "/ajustes",
   capturas: "/capturas",
+  notas: "/notas",
 } as const;
 export const ENDERECOS_REGISTRADOS: readonly string[] = Object.values(ENDERECOS);
 

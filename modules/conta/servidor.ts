@@ -32,6 +32,44 @@ import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
 import { SENHAS_VAZADAS } from "./lib/senhas-vazadas.ts";
 import { tabelas } from "./lib/tabelas.ts";
 
+/** Endereço atual para preparar o envio; a autorização é conferida na reserva. */
+export async function enderecoDaContaParaAviso(
+  consultar: (
+    consulta: string,
+    parametros: readonly unknown[],
+  ) => Promise<{ rows: { email: string }[] }>,
+  titular: string,
+): Promise<string | null> {
+  const { rows } = await consultar('SELECT email FROM identity."user" WHERE id = $1', [titular]);
+  return rows[0]?.email ?? null;
+}
+
+/** Conferida na mesma transação que reserva a entrega. LG-02 acrescentará a suspensão aqui. */
+export async function contaPodeReceberAviso(
+  consultar: (
+    consulta: string,
+    parametros: readonly unknown[],
+  ) => Promise<{ rows: { pode: boolean }[] }>,
+  titular: string,
+  endereco: string,
+  resumosDoEndereco: readonly string[],
+  agora: Instante,
+): Promise<boolean> {
+  const { rows } = await consultar(
+    `SELECT EXISTS (
+      SELECT 1 FROM identity."user" u
+      WHERE u.id = $1 AND u.email = $2 AND u."emailVerified"
+        AND identity.email_owner($2) = u.id
+        AND NOT EXISTS (
+          SELECT 1 FROM identity.email_suppression s
+          WHERE s.address_hash = ANY($3::text[]) AND s.expires_at > $4::timestamptz
+        )
+    ) AS pode`,
+    [titular, endereco, resumosDoEndereco, agora],
+  );
+  return rows[0]?.pode === true;
+}
+
 const ler: LeitorDeConta["ler"] = async (banco, titular) => {
   const linha = await tabelas(banco)
     .selectFrom("accounts")

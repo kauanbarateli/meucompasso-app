@@ -62,18 +62,17 @@ public final class ArmazemDoMotor {
         let gravar = JSONEncoder()
         try banco.transacao {
             guard try banco.procurar(id: LinhasDoMotor.revisao) == nil else { return }
-            for tarefa in confirmada?.tarefas ?? [] {
-                guard let campos = tarefa.fields else { continue }
-                let registro = RegistroInicial(type: tarefa.type, entity_id: tarefa.entity_id,
-                                               version: tarefa.version, fields: campos)
-                try banco.gravar(gravar.encode(registro), id: LinhasDoMotor.copia + tarefa.entity_id)
+            // O ponto de retomada vem junto: registro que ficasse aqui só voltaria quando mudasse.
+            func semear<Campos: Codable>(_ lido: MudancaDaCopia, _ campos: Campos) throws {
+                let registro = RegistroInicial(type: lido.type, entity_id: lido.entity_id,
+                                               version: lido.version, fields: campos)
+                try banco.gravar(gravar.encode(registro), id: LinhasDoMotor.copia + lido.entity_id)
             }
-            // O ponto de retomada vem junto: hábito que ficasse aqui só voltaria quando mudasse.
-            for habito in confirmada?.habitos ?? [] {
-                guard let campos = habito.habito else { continue }
-                let registro = RegistroInicial(type: habito.type, entity_id: habito.entity_id,
-                                               version: habito.version, fields: campos)
-                try banco.gravar(gravar.encode(registro), id: LinhasDoMotor.copia + habito.entity_id)
+            for lido in (confirmada?.tarefas ?? []) + (confirmada?.outros ?? []) {
+                if let campos = lido.fields { try semear(lido, campos) }
+                if let campos = lido.habito { try semear(lido, campos) }
+                if let campos = lido.caderno { try semear(lido, campos) }
+                if let campos = lido.nota { try semear(lido, campos) }
             }
             let marcos = MarcosIniciais(cursor: confirmada?.estado.cursor, epoca: confirmada?.estado.epoca,
                                         horaDoServidor: confirmada?.estado.ultimaAtualizacao,

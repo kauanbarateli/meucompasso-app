@@ -34,3 +34,5 @@ No navegador, rode `pnpm --filter @app/web conexoes:testar` pela fila. `FN07_MAT
 O roteiro da Agenda Google fica em `apps/web/roteiro-conexoes/google.spec.ts`. Ele grava as capturas em `test-results/capturas-mc09-01`.
 
 A sincronização de eventos recebe uma página por trabalho e guarda a geração em área transitória isolada por titular. A cópia publicada e o cursor só mudam quando a última página chega; desligar a Agenda apaga também a carga transitória.
+
+A cópia guarda o identificador comum do convite, horário original, local, link HTTPS sem credenciais, resposta própria e, de cada participante, somente nome, endereço e resposta. A lista pode estar incompleta. Esses dados acompanham a retenção e a exclusão do evento; a resposta de disponibilidade isolada não os expõe.

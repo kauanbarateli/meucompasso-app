@@ -59,13 +59,32 @@ async function perderASessao(page: import("@playwright/test").Page) {
   await expect(page.getByText("A sessão acabou. Entre de novo para continuar.")).toBeVisible();
 }
 
+test("vencido o prazo sem contato, a tela pede internet, e não uma entrada", async ({ page }) => {
+  await page.goto("/");
+  await lido(page);
+  await page.evaluate(() => {
+    window.ponteSimulada.semContato = true;
+    window.dispatchEvent(new Event("focus"));
+  });
+  const coberta = page.locator(".casca-sem-sessao");
+  await expect(coberta).toContainText("Conecte à internet para continuar.");
+  await expect(coberta.getByRole("button", { name: "Entrar de novo" })).toHaveCount(0);
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semContato = false;
+  });
+  await coberta.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(coberta).toHaveCount(0);
+});
+
 test("sem sessão a tela fica coberta, e o que estava escrito volta com a mesma conta", async ({
   page,
 }) => {
   await page.goto("/");
   await page.evaluate((titulo) => window.memoria.tarefaDeOntem(titulo), ANTERIOR);
   await page.reload();
-  await expect(page.getByText(ANTERIOR)).toBeVisible();
+  await expect(page.locator(".tarefas-de-hoje").getByText(ANTERIOR)).toBeVisible();
+  await expect(page.locator(".seu-dia").getByText(ANTERIOR)).toBeVisible();
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
   const campo = page.getByRole("dialog").getByRole("textbox").first();
   await campo.fill("Ainda por salvar");
@@ -77,7 +96,9 @@ test("sem sessão a tela fica coberta, e o que estava escrito volta com a mesma 
   expect(Math.abs((aviso?.x ?? 0) * 2 + (aviso?.width ?? 0) - (janela?.width ?? 0))).toBeLessThan(
     2,
   );
-  await expect(page.getByText(ANTERIOR)).toBeHidden();
+  await expect(page.locator(".tarefas-de-hoje").getByText(ANTERIOR)).toBeHidden();
+  await expect(page.locator(".seu-dia").getByText(ANTERIOR)).toBeHidden();
+  await expect(page.getByText(ANTERIOR).filter({ visible: true })).toHaveCount(0);
   await expect(campo).toBeHidden();
   await page.keyboard.press("Escape");
 
@@ -537,7 +558,9 @@ test("aceite confirmado tira o aviso da Nova tarefa e põe o foco em Salvar tare
 
   await salvar.click();
   await expect(campo).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: "Escrito antes do texto novo" })).toHaveCount(1);
+  await expect(
+    page.locator(".tarefas-de-hoje").getByRole("checkbox", { name: "Escrito antes do texto novo" }),
+  ).toHaveCount(1);
   expect(await enviados()).toBe(2);
 });
 
@@ -728,7 +751,8 @@ test("sair da página coberta não deixa nada da conta anterior", async ({ page 
   await page.goto("/");
   await page.evaluate((titulo) => window.memoria.tarefaDeOntem(titulo), ANTERIOR);
   await page.reload();
-  await expect(page.getByText(ANTERIOR)).toBeVisible();
+  await expect(page.locator(".tarefas-de-hoje").getByText(ANTERIOR)).toBeVisible();
+  await expect(page.locator(".seu-dia").getByText(ANTERIOR)).toBeVisible();
 
   await perderASessao(page);
   // A memória sintética guarda no navegador: a conta seguinte começa sem a tarefa.
@@ -738,6 +762,8 @@ test("sair da página coberta não deixa nada da conta anterior", async ({ page 
   });
   await page.getByRole("button", { name: "Sair desta página" }).click();
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+  await expect(page.locator(".tarefas-de-hoje").getByText(ANTERIOR)).toHaveCount(0);
+  await expect(page.locator(".seu-dia").getByText(ANTERIOR)).toHaveCount(0);
   await expect(page.getByText(ANTERIOR)).toHaveCount(0);
 });
 
@@ -827,6 +853,25 @@ test("acesso encerrado no meio do uso pausa, sem confundir com falta de rede", a
   await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
 });
 
+test("recusa com o acesso guardado cobre a tela, sem ir à entrada", async ({ page }) => {
+  await page.goto("/?acesso=conectado");
+  await lido(page);
+  const aviso = page.getByText("A sessão acabou. Entre de novo para continuar.");
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = true;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(aviso).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(aviso).toHaveCount(0);
+});
+
 test("texto novo para aceitar para o app e leva ao aceite no navegador", async ({ page }) => {
   await page.goto("/?acesso=conectado&aceite=pendente");
 
@@ -877,6 +922,94 @@ test("sem serviço publicado, diz isso e não mostra botão", async ({ page }) =
 
   await expect(page.getByRole("heading", titulo("Entrada ainda não disponível"))).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
+});
+
+test.describe("sair da conta", () => {
+  const pedirSaida = () => {
+    return window.dispatchEvent(new Event("casca:sair", { cancelable: true }));
+  };
+
+  test("com mudanças sem enviar, diz quantas são e só descarta depois de confirmar", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    // Sem a tela montada ninguém escuta o pedido, e quem pergunta é o app.
+    await lido(page);
+    await page.evaluate(() => {
+      window.ponteSimulada.pendencias = 2;
+    });
+    // A página assume o pedido do menu: o app não pergunta por fora.
+    expect(await page.evaluate(pedirSaida)).toBe(false);
+    const saida = page.locator(".casca-saida");
+    await expect(saida.getByRole("heading")).toHaveText("2 mudanças ainda não foram enviadas");
+    await expect(saida.getByRole("heading")).toBeFocused();
+
+    await saida.getByRole("button", { name: "Descartar e sair" }).click();
+    await expect(saida.getByRole("heading")).toHaveText("Descartar 2 mudanças e sair?");
+    await expect(saida).toContainText("Descartar é definitivo");
+    expect(await page.evaluate(() => window.ponteSimulada.saidas)).toEqual([]);
+
+    await saida.getByRole("button", { name: "Voltar" }).click();
+    await saida.getByRole("button", { name: "Continuar na conta" }).click();
+    await expect(saida).toHaveCount(0);
+    expect(await page.evaluate(() => window.ponteSimulada.saidas)).toEqual([]);
+  });
+
+  test("Escape não esconde a saída que já começou", async ({ page }) => {
+    await page.goto("/");
+    await lido(page);
+    // O app demora a responder, como numa rede lenta.
+    await page.evaluate(() => {
+      type Pedido = { type: string; action?: string };
+      const canal = (
+        window as unknown as {
+          webkit: { messageHandlers: { ponte: { postMessage(p: Pedido): Promise<unknown> } } };
+        }
+      ).webkit.messageHandlers.ponte;
+      const original = canal.postMessage.bind(canal);
+      canal.postMessage = (pedido) =>
+        pedido.type === "saida" && pedido.action === "sair"
+          ? new Promise(() => {})
+          : original(pedido);
+    });
+    await page.evaluate(pedirSaida);
+    const saida = page.locator(".casca-saida");
+    await saida.getByRole("button", { name: "Sair", exact: true }).click();
+    await expect(saida.getByRole("heading")).toHaveText("Saindo da conta");
+
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+
+    await expect(saida.getByRole("heading")).toHaveText("Saindo da conta");
+  });
+
+  test("o número que muda entre a escolha e o pedido volta a ser perguntado", async ({ page }) => {
+    await page.goto("/");
+    await lido(page);
+    await page.evaluate(() => {
+      window.ponteSimulada.pendencias = 1;
+    });
+    await page.evaluate(pedirSaida);
+    const saida = page.locator(".casca-saida");
+    await saida.getByRole("button", { name: "Descartar e sair" }).click();
+    await page.evaluate(() => {
+      window.ponteSimulada.pendencias = 3;
+    });
+    await saida.getByRole("button", { name: "Descartar e sair" }).click();
+    await expect(saida.getByRole("heading")).toHaveText("3 mudanças ainda não foram enviadas");
+    await expect(saida.getByRole("status")).toContainText("O número mudou");
+    expect(await page.evaluate(() => window.ponteSimulada.saidas)).toEqual([]);
+  });
+
+  test("sem nada pendente, pede uma confirmação e sai", async ({ page }) => {
+    await page.goto("/");
+    await lido(page);
+    await page.evaluate(pedirSaida);
+    const saida = page.locator(".casca-saida");
+    await expect(saida.getByRole("heading")).toHaveText("Sair da conta neste Mac?");
+    await saida.getByRole("button", { name: "Sair", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.ponteSimulada.saidas)).toEqual([0]);
+  });
 });
 
 test("o pedido do menu altera a transparência da conta fora dos Ajustes", async ({ page }) => {

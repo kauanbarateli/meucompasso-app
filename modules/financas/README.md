@@ -1,10 +1,11 @@
 # Finanças
 
-Conta a pagar com baixa, contas bancárias, lançamentos, saldo e valores ocultos. A repetição vem no MC18-03. O registro é manual: nenhum dinheiro é movido. O módulo não usa outro.
+Conta a pagar com baixa, valor a receber, repetição, contas bancárias, lançamentos, saldo e valores ocultos. O registro é manual: nenhum dinheiro é movido. O módulo não usa outro.
+Conta a pagar com baixa, contas bancárias, lançamentos, saldo, gastos por semana e por mês, e valores ocultos. A repetição vem no MC18-03. O registro é manual: nenhum dinheiro é movido. O módulo não usa outro.
 
 ## Portas
 
-- `dominio`: valor digitado, vencidas, totais do mês, ordem do Painel, saldo, resultado e previsto.
+- `dominio`: valor digitado, vencidas, totais do mês, ordem do Painel, saldo, resultado, previsto e gastos por período.
 - `contrato`: formatos dos comandos e das respostas.
 - `interface`: `TelaFinancas` e `blocoDeContasAPagar`.
 - `servidor`: `criarFinancasNoServidor({ ids })` e `contasParaAvisos`, com que o aplicativo liga a conta a pagar à Central.
@@ -17,9 +18,14 @@ Conta a pagar com baixa, contas bancárias, lançamentos, saldo e valores oculto
 - **O tipo do registro é `contaapagar`**: "conta", sozinho, é a conta do Meu Compasso.
 - **Saldo se calcula** do saldo inicial e dos lançamentos; previsto não entra. Sem conta bancária é "sem saldo".
 - **Baixa e lançamento** nascem e se desfazem na mesma transação; o identificador é o mesmo.
-- **Valores ocultos:** a preferência é da conta, e a resposta não traz número.
+- **Valores ocultos:** a preferência é da conta, e a resposta não traz número, nem a forma do gráfico.
+- **Gasto** é a saída já paga, no dia do pagamento, no fuso da conta. Transferência, previsto e excluído não entram.
+- **A soma dos gastos existe uma vez:** o banco soma por dia e categoria, e `gastosDoPeriodo` monta o resto. A tela não soma.
+- **Semana** são os sete dias com hoje, contra os sete anteriores. **Mês** vai até hoje, e a comparação só até onde o anterior tem dia.
 - **Nome e valor** não vão para recibo, diário, erro nem diagnóstico.
 - **Excluir** pode ser desfeito por 30 dias. Conta a pagar já paga que se exclui mantém o lançamento, que passa a poder ser excluído.
 - **Paga não muda de valor**, e a baixa leva o valor que a pessoa viu.
+- **Repetição:** a regra gera contas comuns, até 12 meses adiante, pela fila. O paga e o ajustado à mão não mudam.
+- **A receber** é previsão: a baixa cria a entrada. Não avisa.
 
-As decisões estão no ADR 0080.
+As decisões estão nos ADRs 0080 e 0088.

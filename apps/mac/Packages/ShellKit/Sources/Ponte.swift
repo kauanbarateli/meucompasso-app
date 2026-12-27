@@ -32,6 +32,13 @@ public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
     case recuperar
 }
 
+public enum PedidoDeSaida: Sendable, Equatable {
+    case situacao
+    /// `vistas` é o número que a pessoa tinha à frente ao escolher sair. Nulo quando ela escolheu
+    /// sem a contagem ser conhecida.
+    case sair(vistas: Int?)
+}
+
 public struct AvisoDeDiagnostico: Sendable, Equatable {
     public enum Codigo: String, Sendable {
         case falhaInterface = "falha_interface"
@@ -65,6 +72,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case copia(PedidoDaCopiaNaPonte)
     case diagnostico(AvisoDeDiagnostico)
     case drive(PedidoDoDrive)
+    case saida(PedidoDeSaida)
 }
 
 public enum Ponte {
@@ -91,10 +99,15 @@ public enum Ponte {
         "detalheDoEvento": ["id": formatoDeIdentificador],
         "detalheDoHabito": ["id": formatoDeIdentificador],
         "extratoDoMes": ["mes": formatoDeMes],
+        "gastosDoDia": ["dia": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
+        "gastosDoPeriodo": ["periodo": "semana|mes"],
+        "previsaoDoMes": ["mes": formatoDeMes],
         "historicoDeLeitura": [
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],
         "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
+        "nota": ["id": formatoDeIdentificador],
+        "notas": ["notebook": "quick|" + formatoDeIdentificador, "archived": "true|false"],
         "previaDosAvisos": ["fuso": "[A-Za-z0-9_+/-]{1,64}"],
         "reservasDaTarefa": ["id": formatoDeIdentificador],
         "semanaDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
@@ -179,6 +192,7 @@ public enum Ponte {
         case "cancelarEntrada": return try semCampos(pedido, .cancelarEntrada)
         case "abrirAceite": return try semCampos(pedido, .abrirAceite)
         case "copia": return .copia(try conferirCopia(pedido))
+        case "saida": return .saida(try conferirSaida(pedido))
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -221,6 +235,20 @@ public enum Ponte {
                 let id = UUID(uuidString: leitura), versao(pedido["pagina"]), let pagina = pedido["pagina"] as? Int
             else { throw RecusaDaPonte.campoInvalido }
             return .ler(leitura: id, pagina: pagina)
+        default: throw RecusaDaPonte.campoInvalido
+        }
+    }
+
+    private static func conferirSaida(_ pedido: [String: Any]) throws -> PedidoDeSaida {
+        let basicos: Set<String> = ["contract", "type", "action"]
+        switch pedido["action"] as? String {
+        case "situacao" where campos(pedido, basicos): return .situacao
+        case "sair" where campos(pedido, basicos.union(["pendencias"])):
+            if pedido["pendencias"] is NSNull { return .sair(vistas: nil) }
+            guard let numero = pedido["pendencias"] as? NSNumber, numero.doubleValue == 0 || versao(numero),
+                CFGetTypeID(numero) != CFBooleanGetTypeID()
+            else { throw RecusaDaPonte.campoInvalido }
+            return .sair(vistas: numero.intValue)
         default: throw RecusaDaPonte.campoInvalido
         }
     }

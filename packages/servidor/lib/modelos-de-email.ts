@@ -5,9 +5,13 @@
 import { lerProduto } from "@app/base/produto";
 
 export type TipoDeEmail =
-  "confirmacao" | "troca" | "recuperacao" | "disputa" | "senha_trocada" | "email_trocado";
+  "confirmacao" | "troca" | "recuperacao" | "disputa" | "senha_trocada" | "email_trocado" | "aviso";
 
 const MODELOS: Record<TipoDeEmail, (nome: string) => { assunto: string; texto: string }> = {
+  aviso: () => ({
+    assunto: "Você tem um aviso no aplicativo",
+    texto: "Abra o aplicativo para ver seu aviso.",
+  }),
   confirmacao: (nome) => ({
     assunto: `Confirme seu e-mail no ${nome}`,
     texto:

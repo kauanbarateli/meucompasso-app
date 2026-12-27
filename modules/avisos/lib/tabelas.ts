@@ -17,6 +17,8 @@ interface Tabelas {
     rang_at: Data | null;
     seen_at: Data | null;
     canceled: Generated<boolean>;
+    email_pending: Generated<boolean>;
+    email_requested: Generated<boolean>;
     created_at: Data;
     changed_at: Data;
     changed_channel: Canal;
@@ -37,6 +39,7 @@ interface Tabelas {
     version: number;
     item_type: string;
     enabled: boolean;
+    email_enabled: Generated<boolean>;
     changed_at: Data;
     changed_channel: Canal;
   };

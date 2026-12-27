@@ -133,7 +133,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       payload: "texto",
       started_at: "tecnico",
     },
-    guarda: "Páginas temporárias dos eventos Google enquanto uma atualização está em andamento.",
+    guarda:
+      "Páginas temporárias dos eventos Google, incluindo nomes e endereços de participantes, enquanto uma atualização está em andamento.",
     para: "Retomar a atualização sem mostrar uma agenda incompleta.",
     prazo: "Até concluir ou reiniciar a atualização, desligar a Agenda ou excluir a conta.",
     recebe: ["hospedagem", "banco"],
@@ -146,6 +147,12 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       calendar_id: "tecnico",
       external_id: "identificacao",
       title: "texto",
+      ical_uid: "identificacao",
+      attendees: "identificacao",
+      attendees_incomplete: "tecnico",
+      self_response: "texto",
+      location: "texto",
+      meeting_url: "texto",
       cancelled: "tecnico",
       start_day: "texto",
       start_at: "texto",
@@ -160,7 +167,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       next_retention_check: "tecnico",
       version: "tecnico",
     },
-    guarda: "Os eventos dos calendários Google escolhidos, datas, fusos, séries e cancelamentos.",
+    guarda:
+      "Os eventos dos calendários Google escolhidos, datas, fusos, séries, cancelamentos, local, link, respostas e nomes e endereços dos participantes.",
     para: "Manter os eventos dos calendários escolhidos atualizados.",
     prazo:
       "Da janela iniciada doze meses atrás ao futuro. O que sai da janela é apagado na limpeza diária; quando não for possível confirmar o fim de uma série, ela fica até a próxima verificação. Desligar a Agenda apaga a cópia imediatamente.",

@@ -108,3 +108,60 @@ it("não toma uma página vazia com continuação como ausência de ocorrência"
   ).resolves.toMatchObject({ dia: "2026-02-01" });
   expect(transportar).toHaveBeenCalledTimes(2);
 });
+
+it("guarda somente os campos necessários de convidados e aceita só links seguros", async () => {
+  const transportar = vi.fn(async () =>
+    Response.json({
+      items: [
+        {
+          id: "evento-sintetico",
+          iCalUID: "convite-sintetico",
+          location: "Sala sintética",
+          start: { date: "2026-10-01" },
+          end: { date: "2026-10-02" },
+          originalStartTime: { date: "2026-09-30" },
+          attendeesOmitted: true,
+          attendees: [
+            {
+              self: true,
+              email: "proprio@exemplo.invalid",
+              responseStatus: "accepted",
+              comment: "privado",
+            },
+            {
+              displayName: "Pessoa sintética",
+              email: "pessoa@exemplo.invalid",
+              responseStatus: "tentative",
+              comment: "não guardar",
+            },
+          ],
+          hangoutLink: "https://nome:senha@reuniao.exemplo.invalid/sala",
+          conferenceData: {
+            entryPoints: [{ entryPointType: "video", uri: "https://reuniao.exemplo.invalid/sala" }],
+          },
+        },
+      ],
+      nextSyncToken: "cursor",
+    }),
+  );
+  const resultado = await listarEventosDoGoogle({ ...pedido, cursor: null, transportar });
+  expect(resultado).toMatchObject({
+    situacao: "lida",
+    eventos: [
+      {
+        icalUid: "convite-sintetico",
+        inicioOriginal: { dia: "2026-09-30" },
+        local: "Sala sintética",
+        minhaResposta: "accepted",
+        participantesIncompletos: true,
+        participantes: [
+          { nome: "Pessoa sintética", endereco: "pessoa@exemplo.invalid", resposta: "tentative" },
+        ],
+        link: "https://reuniao.exemplo.invalid/sala",
+      },
+    ],
+  });
+  expect(JSON.stringify(resultado)).not.toContain("não guardar");
+  expect(JSON.stringify(resultado)).not.toContain("proprio@exemplo.invalid");
+  expect(JSON.stringify(resultado)).not.toContain("nome:senha");
+});

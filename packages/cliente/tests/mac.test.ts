@@ -124,6 +124,19 @@ describe("adaptador de dados do Mac", () => {
     expect(enviadas).toEqual([ler("pedido.detalhe.exemplo.json")]);
   });
 
+  it("sem nenhum parâmetro, o pedido vai sem o campo, que a ponte recusaria vazio", async () => {
+    const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+
+    await dados.consultar("contasDoMes", {});
+    await dados.consultar("gastosDoPeriodo", { periodo: "semana" });
+
+    const pedido = { contract: "ponte-mac/v1", type: "consultar" };
+    expect(enviadas).toEqual([
+      { ...pedido, name: "contasDoMes" },
+      { ...pedido, name: "gastosDoPeriodo", params: { periodo: "semana" } },
+    ]);
+  });
+
   it.each([
     "lista-filtrada",
     "historico-leitura",

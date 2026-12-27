@@ -75,10 +75,10 @@ export async function escolhasDoTitular(
 export async function preferenciaDe(
   contexto: Contexto,
   tipo: string,
-): Promise<Preferencia & { id: Id | null; version: number | null }> {
+): Promise<Preferencia & { id: Id | null; version: number | null; emailLigado: boolean }> {
   const linha = await tabelas(contexto)
     .selectFrom("notice_types")
-    .select(["id", "version", "enabled", "changed_at"])
+    .select(["id", "version", "enabled", "email_enabled", "changed_at"])
     .where("owner_id", "=", contexto.titular)
     .where("item_type", "=", tipo)
     .executeTakeFirst();
@@ -87,7 +87,8 @@ export async function preferenciaDe(
         id: linha.id as Id,
         version: linha.version,
         desligado: !linha.enabled,
+        emailLigado: linha.email_enabled,
         mudadoEm: lido(linha.changed_at),
       }
-    : { id: null, version: null, desligado: false, mudadoEm: null };
+    : { id: null, version: null, desligado: false, emailLigado: false, mudadoEm: null };
 }

@@ -1,5 +1,5 @@
 import CryptoKit
-import DadosLocais
+@testable import DadosLocais
 import Foundation
 import XCTest
 
@@ -97,7 +97,7 @@ final class ArmazemDaCopiaTests: XCTestCase {
             try geracao.abrirPendencias().gravar(Data("Pendência sintética".utf8), id: "pendencia")
             try copia.publicar(geracao)
         }
-        let raiz = pasta.appendingPathComponent("a")
+        let raiz = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a"))
         let diretorios = try FileManager.default.contentsOfDirectory(at: raiz, includingPropertiesForKeys: nil)
         let diretorio = try XCTUnwrap(diretorios.first { UUID(uuidString: $0.lastPathComponent) != nil })
         let sqlite = diretorio.appendingPathComponent("copia.sqlite")

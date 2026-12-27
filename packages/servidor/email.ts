@@ -18,6 +18,7 @@ import type { Pool, PoolClient } from "pg";
 import { modeloDeEmail, nomeDoRemetente, type TipoDeEmail } from "./lib/modelos-de-email.ts";
 import { lerSegredoDoEmail, segredoDoEmail } from "./lib/segredo-do-email.ts";
 
+export { criarCancelamentoDeEmail } from "./lib/cancelamento-de-email.ts";
 export { modeloDeEmail } from "./lib/modelos-de-email.ts";
 export { lerSegredoDoEmail, segredoDoEmail } from "./lib/segredo-do-email.ts";
 
@@ -50,6 +51,7 @@ export const LIMITES_DE_EMAIL = {
     disputa: HORA,
     senha_trocada: DIA,
     email_trocado: DIA,
+    aviso: DIA,
   },
   supressaoMs: 180 * DIA,
   porPasso: 20,
@@ -66,6 +68,15 @@ export interface FontesDoCorreio {
   registrar: (registro: object) => void;
   /** Só para os testes encurtarem o prazo do envio. */
   prazoDoEnvioMs?: number;
+  /** A casca relê a ocorrência e a conta na transação que reserva a mensagem. */
+  conferirAviso?: (
+    conexao: PoolClient,
+    titular: string,
+    ocorrencia: string,
+    endereco: string,
+    resumos: readonly string[],
+    agora: Instante,
+  ) => Promise<boolean>;
 }
 
 export type Retorno = "devolvido" | "reclamacao";
@@ -75,7 +86,10 @@ export interface Correio {
    * Guarda a mensagem, se o endereço é de uma conta ou se quem chama declara a conta. Não diz se
    * guardou: o que fica de fora vai ao diagnóstico.
    */
-  enfileirar(mensagem: MensagemDeEmail): Promise<void>;
+  enfileirar(
+    mensagem: MensagemDeEmail,
+    aoGravar?: (conexao: PoolClient) => Promise<boolean>,
+  ): Promise<void>;
   /** Envia o que venceu. Só lança se o banco não responder. */
   despachar(): Promise<void>;
   /** A devolução e a reclamação que o provedor avisa: o endereço para de receber. */
@@ -130,6 +144,8 @@ interface Conteudo {
   declarada?: boolean;
   link?: string;
   codigo?: string;
+  ocorrencia?: string;
+  cancelamento?: string;
 }
 
 async function emTransacao<T>(pool: Pool, executar: (conexao: PoolClient) => Promise<T>) {
@@ -362,13 +378,14 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
 
     const inicio = performance.now();
     const espera = LIMITES_DE_EMAIL.esperasMs[linha.attempts] ?? 30 * MINUTO;
-    const { para, link, codigo } = conteudo;
+    const { para, link, codigo, cancelamento } = conteudo;
     const mensagem = {
       tipo: linha.kind,
       para,
       ...modeloDeEmail(linha.kind),
       ...(link && { link }),
       ...(codigo && { codigo }),
+      ...(cancelamento && { cancelamento }),
     } as MensagemDeEmail;
     let resposta: RespostaDoProvedor | undefined;
     try {
@@ -376,6 +393,13 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
         provedor.enviar(mensagem, {
           de: { nome: nomeDoRemetente(), endereco: remetente },
           chave: linha.id,
+          ...(linha.kind === "aviso" &&
+            cancelamento && {
+              cabecalhos: {
+                "List-Unsubscribe": `<${cancelamento}>`,
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+              },
+            }),
           sinal,
         }),
       );
@@ -423,16 +447,37 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
 
   /** Uma de cada vez, com posse: dois executores não enviam a mesma. */
   async function tomar() {
-    const { rows } = await conexoes.query<Linha>(
-      "UPDATE identity.email_outbox SET lease_until = $2, lease_number = lease_number + 1" +
-        " WHERE id = (SELECT id FROM identity.email_outbox WHERE next_attempt_at <= $1" +
-        " AND (lease_until IS NULL OR lease_until <= $1)" +
-        // O aviso de segurança passa na frente do que mais houver.
-        " ORDER BY kind = ANY($3) DESC, next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)" +
-        " RETURNING *",
-      [agora(), depois(LIMITES_DE_EMAIL.posseMs), AVISOS],
-    );
-    return rows[0];
+    for (;;) {
+      const resultado = await emTransacao(conexoes, async (conexao) => {
+        const { rows } = await conexao.query<Linha>(
+          "UPDATE identity.email_outbox SET lease_until = $2, lease_number = lease_number + 1" +
+            " WHERE id = (SELECT id FROM identity.email_outbox WHERE next_attempt_at <= $1" +
+            " AND (lease_until IS NULL OR lease_until <= $1)" +
+            " ORDER BY kind = ANY($3) DESC, next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)" +
+            " RETURNING *",
+          [agora(), depois(LIMITES_DE_EMAIL.posseMs), AVISOS],
+        );
+        const linha = rows[0];
+        if (linha?.kind !== "aviso") return { linha, cancelada: false };
+        const conteudo = abrir(linha);
+        const permitida =
+          conteudo?.ocorrencia &&
+          fontes.conferirAviso &&
+          (await fontes.conferirAviso(
+            conexao,
+            linha.owner_id,
+            conteudo.ocorrencia,
+            conteudo.para,
+            resumos(conteudo.para),
+            agora(),
+          ));
+        if (permitida) return { linha, cancelada: false };
+        await conexao.query("DELETE FROM identity.email_outbox WHERE id = $1", [linha.id]);
+        return { linha, cancelada: true };
+      });
+      if (!resultado.cancelada) return resultado.linha;
+      anotar("aviso", "cancelado");
+    }
   }
 
   async function suprimir(para: string, motivo: Retorno) {
@@ -461,7 +506,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
         " AND (o.lease_until IS NULL OR o.lease_until <= $1)" +
         " AND EXISTS (SELECT 1 FROM identity.email_outbox n WHERE n.owner_id = o.owner_id" +
         " AND n.kind = o.kind AND n.queued_order > o.queued_order) RETURNING o.kind",
-      [agora(), AVISOS],
+      [agora(), [...AVISOS, "aviso"]],
     );
     for (const { kind } of rows) anotar(kind, "substituido");
   }
@@ -481,19 +526,23 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
   let deNovo = false;
 
   return {
-    async enfileirar(mensagem) {
+    async enfileirar(mensagem, aoGravar) {
       const para = normalizar(mensagem.para);
       if (!ENDERECO.test(para)) return anotar(mensagem.tipo, "endereco_invalido");
-      const { link, codigo, conta } = mensagem as {
+      const { link, codigo, conta, ocorrencia, cancelamento } = mensagem as {
         link?: string;
         codigo?: string;
         conta?: string;
+        ocorrencia?: string;
+        cancelamento?: string;
       };
       const conteudo: Conteudo = {
         para,
         ...(link && { link }),
         ...(codigo && { codigo }),
-        ...(conta && { declarada: true }),
+        ...(conta && mensagem.tipo !== "aviso" && { declarada: true }),
+        ...(ocorrencia && { ocorrencia }),
+        ...(cancelamento && { cancelamento }),
       };
       const address_hash = resumo(para);
       const retiradas: unknown[] = [];
@@ -503,11 +552,24 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
             (await conexao.query("SELECT identity.email_owner($1) AS dono", [para])).rows[0]?.dono;
           const owner_id: string | null = conta ?? (await dono()) ?? null;
           if (!owner_id) return anotar(mensagem.tipo, "sem_conta");
+          if (mensagem.tipo === "aviso" && (!conta || !ocorrencia || !cancelamento)) return;
+          if (aoGravar && !(await aoGravar(conexao))) return;
           if (await suprimido(conexao, para)) {
             await contar(conexao, "suprimido");
             return anotar(mensagem.tipo, "suprimido");
           }
-          const linha = { id: randomUUID(), owner_id, kind: mensagem.tipo };
+          const dadosDoAviso = createHash("sha256")
+            .update(`aviso|${owner_id}|${ocorrencia}`)
+            .digest();
+          dadosDoAviso[6] = ((dadosDoAviso[6] ?? 0) & 0x0f) | 0x50;
+          dadosDoAviso[8] = ((dadosDoAviso[8] ?? 0) & 0x3f) | 0x80;
+          const hex = dadosDoAviso.subarray(0, 16).toString("hex");
+          const idDoAviso = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+          const linha = {
+            id: mensagem.tipo === "aviso" ? idDoAviso : randomUUID(),
+            owner_id,
+            kind: mensagem.tipo,
+          };
           // Sem esperar: numa rajada, quem não pega a trava só guarda, e o próximo passe tira o
           // que sobrou.
           const { rows: trava } = await conexao.query(
@@ -516,7 +578,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
           );
           // O pedido novo tira o link antigo que ainda não saiu. O que está saindo, não, e aviso
           // nunca: cada um conta uma coisa que aconteceu, num endereço que pode ter mudado.
-          if (trava[0]?.livre && !AVISOS.includes(linha.kind)) {
+          if (trava[0]?.livre && !AVISOS.includes(linha.kind) && linha.kind !== "aviso") {
             const { rows } = await conexao.query(
               "DELETE FROM identity.email_outbox WHERE owner_id = $1 AND kind = $2" +
                 " AND (lease_until IS NULL OR lease_until <= $3) RETURNING id",
@@ -527,7 +589,7 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
           await conexao.query(
             "INSERT INTO identity.email_outbox" +
               " (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)" +
-              " VALUES ($1, $2, $3, $4, $5, $6, $7)",
+              " SELECT $1, $2, $3, $4, $5, $6, $7 WHERE NOT EXISTS (SELECT 1 FROM identity.email_sent WHERE id = $1) ON CONFLICT (id) DO NOTHING",
             [
               linha.id,
               owner_id,

@@ -23,6 +23,9 @@ import {
 import { informarOcorrencia, type OcorrenciaDoConector, trabalhoDasConexoes } from "./lib/ciclo.ts";
 import { consultaDeContas } from "./lib/consulta.ts";
 import { consultaDeEventosDoGoogle } from "./lib/consulta-eventos-google.ts";
+
+export { eventosGoogleParaAgenda } from "./lib/consulta-eventos-google.ts";
+
 import {
   type AlvoDoConteudo,
   comAcessoDoConector,
@@ -118,6 +121,9 @@ function fontesDoModulo(dados: CadastroDoModulo): FontesDoModulo {
 function definirModulo(fontes: FontesDoModulo) {
   return definirServidor({
     id: "conexoes",
+    rotulosDeCapacidade: {
+      "agenda.detalhes": "Ver detalhes e participantes dos eventos conectados",
+    },
     inventario,
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),

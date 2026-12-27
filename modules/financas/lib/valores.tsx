@@ -1,7 +1,7 @@
 /** "Ocultar valores" e "Mostrar valores": a mesma preferência da conta em qualquer tela. */
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Icone } from "@app/ui";
-import type { ExtratoLido, MesLido } from "../contrato.ts";
+import type { ExtratoLido, MesLido, PrevisaoLida } from "../contrato.ts";
 import { useEnvio } from "./envio.ts";
 
 export function BotaoDeValores({
@@ -73,6 +73,15 @@ export const cobrirExtrato = (extrato: ExtratoLido): ExtratoLido => ({
     saldo: null,
     saldoInicial: null,
   })),
+});
+
+export const cobrirPrevisao = (previsao: PrevisaoLida): PrevisaoLida => ({
+  ...previsao,
+  oculto: true,
+  versaoDaPreferencia: previsao.versaoDaPreferencia + 1,
+  aReceber: null,
+  aPagar: null,
+  receber: [],
 });
 
 export const cobrirPainel = <

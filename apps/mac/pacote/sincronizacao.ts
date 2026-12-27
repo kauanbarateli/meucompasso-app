@@ -8,6 +8,7 @@ import {
   recusaDoPedido,
 } from "@app/cliente/mac";
 import { catalogoLocalDeHabitos } from "@app/habitos/local";
+import { catalogoLocalDeNotas } from "@app/notas/local";
 import { armazemPersistente, type LinhaDoArmazem } from "@app/sync/armazem";
 import { criarCicloDeSincronizacao } from "@app/sync/ciclo";
 import { criarMotor, type Resultado } from "@app/sync/motor";
@@ -50,6 +51,7 @@ function sessaoOuTransporteParou(codigo: string) {
     "muitas_tentativas",
     "aceite_pendente",
     "sem_sessao",
+    "sem_contato",
     "conta_excluida",
     "conta_suspensa",
     "app_desatualizado",
@@ -170,6 +172,7 @@ export function criarSincronizacaoDoMac(
       ...catalogoLocalDeTarefas,
       ...catalogoLocalDeCaptura,
       ...catalogoLocalDeHabitos,
+      ...catalogoLocalDeNotas,
     },
     transporte: { titular: dados.conta, enviar, receber },
   });

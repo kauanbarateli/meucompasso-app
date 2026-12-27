@@ -283,15 +283,17 @@ export function DetalheDoEnvio({
               </Botao>
             </li>
           ))}
-          {capturas.map(({ id, texto, emConflito }) => (
+          {capturas.map(({ id, texto, emConflito, sobre }) => (
             <li key={id}>
               <span>
-                <strong>Uma captura</strong>{" "}
+                <strong>{sobre === "nota" ? "Uma nota" : "Uma captura"}</strong>{" "}
                 {emConflito ? "mudou nos dois aparelhos." : "não saiu deste Mac."}
               </span>
               <Botao
                 variante="suave"
-                aria-label={`Ver a captura que não saiu${texto ? `: ${texto.slice(0, 60)}` : ""}`}
+                aria-label={`Ver a ${sobre ?? "captura"} que não saiu${
+                  texto ? `: ${texto.slice(0, 60)}` : ""
+                }`}
                 onClick={() => aoAbrir({ tipo: "captura", id })}
               >
                 Ver

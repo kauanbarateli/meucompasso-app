@@ -48,6 +48,11 @@ const ponteSimulada = {
     envioSegurado = undefined;
   },
   semSessao: false,
+  /** Vencido o prazo sem contato: o app cobre pedindo internet. */
+  semContato: false,
+  /** O que o app contaria na fila ao sair da conta. Enviar, aqui, é o roteiro baixar o número. */
+  pendencias: 0 as number | null,
+  saidas: [] as (number | null)[],
   semInternet: busca.get("semInternet") === "sim",
   horaDoServico: busca.get("hora") ?? undefined,
   /** A entrada no navegador terminou com uma conta que não é a da tela. */
@@ -81,6 +86,7 @@ type Mensagem =
   | { type: "acesso" | "entrar" | "cancelarEntrada" | "abrirAceite" }
   | { type: "copia"; action: "situacao" | "ler" | "recuperar" }
   | { type: "conta" }
+  | { type: "saida"; action: "situacao" | "sair"; pendencias?: number | null }
   | { type: "consultar"; name: string; params?: Record<string, string> }
   | { type: "enviar"; operation: Operacao };
 
@@ -103,6 +109,16 @@ async function atender(mensagem: Mensagem) {
     ponteSimulada.acessar({ status: "entrada" });
   if (["acesso", "entrar", "cancelarEntrada", "abrirAceite"].includes(mensagem.type)) {
     return { ...sobreOAcesso, access: lerAcesso() };
+  }
+  if (mensagem.type === "saida") {
+    const { pendencias } = ponteSimulada;
+    if (mensagem.action === "situacao")
+      return { ...sobreOAcesso, data: { pendencias, saiu: false } };
+    // Como no app: o que apareceu depois da escolha não foi confirmado.
+    const vistas = mensagem.pendencias ?? null;
+    const saiu = vistas === null || (pendencias !== null && pendencias <= vistas);
+    if (saiu) ponteSimulada.saidas.push(vistas);
+    return { ...sobreOAcesso, data: { pendencias: saiu ? 0 : pendencias, saiu } };
   }
   if (mensagem.type === "copia") {
     const hora = horaDaCopia ?? new Date().toISOString();
@@ -133,6 +149,9 @@ async function atender(mensagem: Mensagem) {
     };
   }
   try {
+    if (ponteSimulada.semContato) {
+      throw new FalhaDeDados("sem_contato", "Conecte à internet para continuar.");
+    }
     if (ponteSimulada.semSessao) {
       throw new FalhaDeDados("sem_sessao", "Entre de novo para continuar.");
     }

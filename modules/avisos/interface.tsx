@@ -141,6 +141,29 @@ export function AjustesDeAvisos() {
     if (feito) await revalidar();
   }
 
+  async function mudarEmail(tipo: NonNullable<typeof dados>["tipos"][number], ligado: boolean) {
+    const feito = await enviar(
+      tipo.id && tipo.version
+        ? {
+            command: "editarPreferenciaDeAviso",
+            entity_id: tipo.id,
+            observed_version: tipo.version,
+            changes: { email_enabled: { seen: tipo.emailLigado, next: ligado } },
+          }
+        : {
+            command: "criarPreferenciaDeAviso",
+            entity_id: ids.novo(),
+            observed_version: null,
+            changes: {
+              item_type: { next: tipo.tipo },
+              enabled: { next: tipo.ligado },
+              email_enabled: { next: ligado },
+            },
+          },
+    );
+    if (feito) await revalidar();
+  }
+
   if (!dados && erro) {
     return (
       <TelaEstado
@@ -173,6 +196,17 @@ export function AjustesDeAvisos() {
               onChange={(evento) => void mudar(tipo, evento.currentTarget.checked)}
             />
           ))}
+          {dados.tipos
+            .filter((tipo) => tipo.tipo === "contaapagar")
+            .map((tipo) => (
+              <Selecao
+                key="email-contaapagar"
+                rotulo="Receber avisos de contas a pagar por e-mail"
+                checked={tipo.emailLigado}
+                disabled={enviando}
+                onChange={(evento) => void mudarEmail(tipo, evento.currentTarget.checked)}
+              />
+            ))}
           <p>Desligar cancela os próximos avisos do tipo e mantém o histórico.</p>
         </>
       ) : (

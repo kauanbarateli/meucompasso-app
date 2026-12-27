@@ -5,6 +5,7 @@
 import { ehDeCaptura } from "@app/captura/local";
 import type { ConflitoNaFila, RascunhoNaFila } from "@app/cliente/envio";
 import { catalogoLocalDeHabitos } from "@app/habitos/local";
+import { ehDeNota } from "@app/notas/local";
 import type { OutroLado, Visao } from "@app/sync/motor";
 
 export interface ConflitoParaResolver extends ConflitoNaFila {
@@ -20,10 +21,13 @@ export function escolhasDaFila(visao: Visao): {
   conflitos: ConflitoParaResolver[];
   rascunhos: RascunhoNaFila[];
 } {
-  // As capturas têm os seus cartões: o texto delas não é tarefa, nem se refaz pelo motor. Marca de
-  // hábito não é conflito a escolher: a tela Hábitos diz o que parou e deixa descartar.
+  // Capturas e notas têm os seus cartões: o texto delas não é tarefa, nem se refaz pelo motor. Marca
+  // de hábito não é conflito a escolher: a tela Hábitos diz o que parou e deixa descartar.
   const deTarefas = visao.pendencias.filter(
-    ({ command }) => !ehDeCaptura(command) && !Object.hasOwn(catalogoLocalDeHabitos, command),
+    ({ command }) =>
+      !ehDeCaptura(command) &&
+      !ehDeNota(command) &&
+      !Object.hasOwn(catalogoLocalDeHabitos, command),
   );
   const porRegistro = Map.groupBy(deTarefas, ({ entityId }) => entityId);
   const conflitos: ConflitoParaResolver[] = [];

@@ -48,6 +48,8 @@ const CONSULTAS = [
   "contasDoMes",
   "contasDoPainel",
   "extratoDoMes",
+  "gastosDoPeriodo",
+  "previsaoDoMes",
   "centralDeAvisos",
   "preferenciasDeAvisos",
 ] as const;
@@ -63,6 +65,8 @@ async function respostas(pessoa: Pessoa) {
   const corpos: unknown[] = [];
   for (const nome of CONSULTAS) corpos.push((await pessoa.consulta(nome)).corpo);
   corpos.push((await pessoa.consulta("detalheDaConta", { id: conta })).corpo);
+  corpos.push((await pessoa.consulta("gastosDoPeriodo", { periodo: "semana" })).corpo);
+  corpos.push((await pessoa.consulta("gastosDoDia", { dia: "2026-03-16" })).corpo);
   corpos.push((await pessoa.consulta("previaDosAvisos", { fuso: "America/Manaus" })).corpo);
   return JSON.stringify(corpos);
 }

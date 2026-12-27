@@ -4,8 +4,15 @@ import { isIP } from "node:net";
 import { criarAgendaNoServidor } from "@app/agenda/servidor";
 import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
 import { moduloDoAssistente } from "@app/assistente/servidor";
-import { criarAvisosNoServidor } from "@app/avisos/servidor";
+import {
+  avisosComEmailPendente,
+  conferirAvisoParaEmail,
+  criarAvisosNoServidor,
+  descartarAvisoSemEndereco,
+  transferirAvisoParaEmail,
+} from "@app/avisos/servidor";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
+import { identificador } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { instante } from "@app/base/tempo";
 import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
@@ -13,9 +20,14 @@ import { criarCapturaNoServidor } from "@app/captura/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
 import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
-import { contaNoServidor } from "@app/conta/servidor";
-import { criarFinancasNoServidor } from "@app/financas/servidor";
+import {
+  contaNoServidor,
+  contaPodeReceberAviso,
+  enderecoDaContaParaAviso,
+} from "@app/conta/servidor";
+import { contaAPagarAindaAvisa, criarFinancasNoServidor } from "@app/financas/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
+import { notasNoServidor } from "@app/notas/servidor";
 import { reunioesNoServidor } from "@app/reunioes/servidor";
 import {
   type Api,
@@ -27,7 +39,13 @@ import {
 import { versaoDasAcoes } from "@app/servidor/atividade";
 import { type Banco, criarBanco } from "@app/servidor/banco";
 import { criarRecebimentoDeDiagnostico } from "@app/servidor/diagnostico";
-import { type Correio, conferirEnvio, criarCorreio } from "@app/servidor/email";
+import {
+  type Correio,
+  conferirEnvio,
+  criarCancelamentoDeEmail,
+  criarCorreio,
+  modeloDeEmail,
+} from "@app/servidor/email";
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import { criarInterruptores } from "@app/servidor/interruptores";
@@ -85,6 +103,7 @@ export const MODULOS = definirModulos([
   criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, ids }),
   bibliotecaNoServidor,
   capturaNoServidor,
+  notasNoServidor,
   arquivosNoServidor,
   reunioesNoServidor,
   moduloDosPacotes,
@@ -115,6 +134,7 @@ export const NOMES_DOS_ALVOS = {
   financas: "Finanças",
   avisos: "Avisos",
   captura: "Captura",
+  notas: "Notas",
   biblioteca: "Biblioteca",
   arquivos: "Drive",
   reunioes: "Reuniões",
@@ -256,15 +276,30 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     registrar({ evento: "email", codigo: envio.desligado, contagem: 1 });
   }
   let correio: Correio | null = null;
+  let bancoDoCorreio: Banco | null = null;
   if (caixaDeEmail && envio && "segredo" in envio) {
+    bancoDoCorreio = criarBanco({ connectionString, max: 2 });
     correio = criarCorreio({
       // Conexões próprias, e poucas: a entrega não disputa as que atendem as pessoas.
-      conexoes: criarBanco({ connectionString, max: 2 }).conexoes,
+      conexoes: bancoDoCorreio.conexoes,
       segredo: envio.segredo,
       provedor: caixaDeEmail,
       remetente,
       agora: relogio.agora,
       registrar,
+      async conferirAviso(conexao, titular, ocorrencia, endereco, resumos, agora) {
+        const consultar = (consulta: string, parametros: readonly unknown[]) =>
+          conexao.query(consulta, [...parametros]);
+        if (!(await contaPodeReceberAviso(consultar, titular, endereco, resumos, agora)))
+          return false;
+        await conexao.query("SET LOCAL ROLE app_person");
+        await conexao.query("SELECT set_config('app.owner_id', $1, true)", [titular]);
+        const aviso = await conferirAvisoParaEmail(consultar, titular, ocorrencia);
+        const permitido =
+          aviso && (await contaAPagarAindaAvisa(consultar, titular, aviso.item, aviso.marca));
+        await conexao.query("RESET ROLE");
+        return Boolean(permitido);
+      },
     });
   }
   const emAndamento = new Set<Promise<void>>();
@@ -279,7 +314,52 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
   };
   const despacharEmails = () => {
     const fila = correio;
-    return fila ? acompanhar(() => fila.despachar()) : Promise.resolve();
+    const banco = bancoDoCorreio;
+    if (!fila || !banco || !envio || !("segredo" in envio)) return Promise.resolve();
+    const assinador = criarCancelamentoDeEmail(envio.segredo);
+    return acompanhar(async () => {
+      for (let lote = 0; lote < 20; lote++) {
+        const pendentes = await banco.comoExecutor(avisosComEmailPendente);
+        for (const { owner_id, id } of pendentes) {
+          const consultar = (consulta: string, parametros: readonly unknown[]) =>
+            banco.conexoes.query(consulta, [...parametros]);
+          const endereco = await enderecoDaContaParaAviso(consultar, owner_id);
+          if (!endereco) {
+            await banco.comoPessoa(identificador(owner_id), (transacao) =>
+              descartarAvisoSemEndereco(transacao, owner_id, id),
+            );
+            continue;
+          }
+          const cancelamento = new URL("/api/cancelar-avisos", origem);
+          cancelamento.searchParams.set("codigo", assinador.emitir(owner_id, "contaapagar"));
+          await fila.enfileirar(
+            {
+              tipo: "aviso",
+              para: endereco,
+              conta: owner_id,
+              ocorrencia: id,
+              link: new URL("/financas", origem).href,
+              cancelamento: cancelamento.href,
+              ...modeloDeEmail("aviso"),
+            },
+            async (conexao) => {
+              await conexao.query("SET LOCAL ROLE app_person");
+              await conexao.query("SELECT set_config('app.owner_id', $1, true)", [owner_id]);
+              const transferida = await transferirAvisoParaEmail(
+                (consulta, parametros) => conexao.query(consulta, [...parametros]),
+                owner_id,
+                id,
+              );
+              await conexao.query("RESET ROLE");
+              return transferida;
+            },
+          );
+        }
+        await fila.despachar();
+        if (pendentes.length < 20) return;
+      }
+      await fila.despachar();
+    });
   };
   const depoisDaResposta: Montagem["depoisDaResposta"] = (trabalho) => {
     const executar = () => acompanhar(trabalho);

@@ -34,7 +34,8 @@ export function entidades(ids: GeradorDeIds) {
       };
     },
     async inserir(contexto, id, { versao, campos, agora, canal }) {
-      const { name, amount_cents, due_on, alert_time } = campos as {
+      const { name, amount_cents, due_on, alert_time, direction } = campos as {
+        direction?: "pagar" | "receber";
         name: string;
         amount_cents: number;
         due_on: string;
@@ -50,6 +51,7 @@ export function entidades(ids: GeradorDeIds) {
           amount_cents,
           due_on,
           alert_time,
+          ...(direction && { direction }),
           created_at: agora,
           changed_at: agora,
           changed_channel: canal,
@@ -95,7 +97,7 @@ export function entidades(ids: GeradorDeIds) {
       } else if (paid_on !== undefined) {
         const conta = await banco
           .selectFrom("bills")
-          .select(["name", "amount_cents"])
+          .select(["name", "amount_cents", "direction"])
           .where("owner_id", "=", contexto.titular)
           .where("id", "=", id)
           .executeTakeFirstOrThrow();
@@ -121,7 +123,8 @@ export function entidades(ids: GeradorDeIds) {
             .values({
               owner_id: contexto.titular,
               id: pago.id,
-              kind: "saida",
+              // Receber é a mesma baixa, e cria uma entrada.
+              kind: conta.direction === "receber" ? "entrada" : "saida",
               amount_cents: conta.amount_cents,
               occurred_on: paid_on,
               description: conta.name,
@@ -138,7 +141,14 @@ export function entidades(ids: GeradorDeIds) {
       }
       await banco
         .updateTable("bills")
-        .set({ ...dados, version: versao, changed_at: agora, changed_channel: canal })
+        .set({
+          ...dados,
+          // Mudada à mão, a repetição não mexe mais nela.
+          ...(Object.keys(dados).length > 0 && { adjusted: true }),
+          version: versao,
+          changed_at: agora,
+          changed_channel: canal,
+        })
         .where("owner_id", "=", contexto.titular)
         .where("id", "=", id)
         .execute();
@@ -172,7 +182,13 @@ export function entidades(ids: GeradorDeIds) {
     async atualizar(contexto, id, { versao, agora, canal }) {
       await tabelas(contexto)
         .updateTable("bills")
-        .set({ deleted_at: null, version: versao, changed_at: agora, changed_channel: canal })
+        .set({
+          deleted_at: null,
+          removed_by_series: false,
+          version: versao,
+          changed_at: agora,
+          changed_channel: canal,
+        })
         .where("owner_id", "=", contexto.titular)
         .where("id", "=", id)
         .execute();
@@ -208,6 +224,13 @@ export async function impedimentoDaEdicao(
   if (campos.amount_cents === undefined) return null;
   const [conta] = await contasDoTitular(contexto, { ids: [id] });
   if (!conta?.pagaEm) return null;
+  if (conta.sentido === "receber") {
+    return {
+      code: "valor_ja_recebido",
+      message:
+        "Este valor já foi recebido. Para mudar, desfaça o recebimento, corrija e registre de novo.",
+    };
+  }
   return {
     code: "valor_de_conta_paga",
     message:
@@ -226,7 +249,9 @@ export async function impedimentoDoPagamento(
   if (recusa) return { code: "pagamento_no_futuro", message: recusa };
   const [conta] = await contasDoTitular(contexto, { ids: [id] });
   if (conta?.pagaEm && conta.pagaEm !== pagaEm) {
-    return { code: "ja_paga", message: "Esta conta já está paga." };
+    return conta.sentido === "receber"
+      ? { code: "ja_recebida", message: "Este valor já está recebido." }
+      : { code: "ja_paga", message: "Esta conta já está paga." };
   }
   return contaBancariaInexistente(contexto, [campos.account_id as Id | null | undefined]);
 }

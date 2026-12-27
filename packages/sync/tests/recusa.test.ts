@@ -175,6 +175,24 @@ describe("envio parado", () => {
     expect((await situacoes(motor)).porque).toEqual(["limite"]);
   });
 
+  test("o prazo sem contato do Mac pausa o envio e não recusa a pendência", async () => {
+    const mundo = cenario();
+    const motor = motorCom(mundo, () => ({
+      enviar: async (pedido: PedidoDeEnvio): Promise<RespostaDeEnvio> => ({
+        contract: "sync/v1",
+        request_id: pedido.request_id,
+        error: { code: "sem_contato", message: "Conecte à internet para continuar." },
+      }),
+    }));
+    await motor.registrar({ command: "criarTarefa", changes: tarefaNova("Uma") });
+
+    expect(await motor.sincronizar()).toEqual({ situacao: "pausado", codigo: "sem_contato" });
+    expect(await situacoes(motor)).toEqual({
+      registros: ["envio_parado"],
+      porque: ["sem_contato"],
+    });
+  });
+
   test.each(["indisponivel", "sem_permissao", "sem_sessao", "conta_suspensa"])(
     "recusa do pedido inteiro %s aparece na pendência, e some quando o envio passa",
     async (code) => {

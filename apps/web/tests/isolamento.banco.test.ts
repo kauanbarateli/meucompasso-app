@@ -4,6 +4,7 @@
  */
 import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { aceitar } from "@app/conta/servidor";
+import { documentoDoTexto } from "@app/notas/dominio";
 import { criarExportacao } from "@app/servidor/exportacao";
 import type { Contexto, Entidade } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
@@ -187,6 +188,48 @@ const ENTIDADES = [
         },
       },
       { comando: "restaurarCaptura", changes: { deleted: { seen: true, next: false } } },
+    ],
+  },
+  {
+    tipo: "nota",
+    tabela: "notes",
+    criar: "criarNota",
+    editar: "salvarNota",
+    excluir: "excluirNota",
+    detalhe: "nota",
+    lista: "notas",
+    campo: "title",
+    valor: (texto: string) => texto,
+    parametrosDaLista: {},
+    listaVazia: { items: [], mais: false },
+    camposDeExclusao: {},
+    resto: { content: { next: documentoDoTexto("Texto sintético") }, notebook_id: { next: null } },
+    proprios: [
+      { comando: "organizarNota", changes: { archived: { seen: false, next: true } } },
+      { comando: "restaurarNota", changes: { deleted: { seen: true, next: false } } },
+      { comando: "desfazerCriacaoDeNota", changes: {} },
+    ],
+  },
+  {
+    tipo: "caderno",
+    tabela: "notebooks",
+    criar: "criarCaderno",
+    editar: "renomearCaderno",
+    /** Excluir leva o destino das notas, e por isso é um comando próprio. */
+    excluir: null,
+    detalhe: null,
+    lista: "cadernos",
+    campo: "name",
+    valor: (texto: string) => texto,
+    parametrosDaLista: {},
+    listaVazia: { items: [], quick_total: 0, total: 0 },
+    camposDeExclusao: {},
+    resto: {},
+    proprios: [
+      {
+        comando: "excluirCaderno",
+        changes: { deleted: { seen: false, next: true }, notes_to: { seen: null, next: "quick" } },
+      },
     ],
   },
   {
@@ -601,6 +644,11 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
 
     const valorDoDetalhe = async (pessoa: Pessoa) => {
       if (entidade.tipo === "itemDoDrive") {
+        const { data } = (await pessoa.consulta(entidade.lista)).corpo;
+        const itens = data.items as { id: string; name: string }[];
+        return itens.find(({ id }) => id === deA)?.name;
+      }
+      if (entidade.tipo === "caderno") {
         const { data } = (await pessoa.consulta(entidade.lista)).corpo;
         const itens = data.items as { id: string; name: string }[];
         return itens.find(({ id }) => id === deA)?.name;

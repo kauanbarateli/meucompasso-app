@@ -57,6 +57,7 @@ const PUBLICAS: Record<string, string> = {
   "/oauth/entrada": "é a entrada de quem chega por outro aplicativo",
   "/oauth/oauth2/authorize": "só encaminha para a entrada ou para a tela de autorização",
   "/oauth/oauth2/token": "troca de código, sem cookie",
+  "/oauth/aparelho/encerrar": "vale o acesso do aplicativo, sem cookie, e encerra só o dele",
   "/oauth/.well-known/oauth-authorization-server": "metadados públicos",
 };
 

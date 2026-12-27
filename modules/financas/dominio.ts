@@ -209,3 +209,124 @@ export function recusaDoLancamento({
   if (!conta || !destino) return "Escolha de qual conta sai e em qual entra.";
   return conta === destino ? "Escolha duas contas diferentes." : null;
 }
+
+// Gastos por período (MC19-01). Gasto é a saída que já aconteceu; transferir não é gastar.
+
+export const PERIODOS = ["semana", "mes"] as const;
+export type Periodo = (typeof PERIODOS)[number];
+
+const diaDoMesDe = (dia: DiaCivil) => Number(dia.slice(8, 10));
+
+/**
+ * Semana são os sete dias que terminam hoje, contra os sete antes deles. Mês é o mês até hoje,
+ * contra o anterior. A comparação vai só até onde os dois têm dia: em 31 de março, até o último
+ * de fevereiro.
+ */
+export function janelasDeGasto(periodo: Periodo, hoje: DiaCivil) {
+  if (periodo === "semana") {
+    const de = somarDias(hoje, -6);
+    return { de, ate: hoje, anteriorDe: somarDias(hoje, -13), diasAnteriores: 7, comparaveis: 7 };
+  }
+  const mes = hoje.slice(0, 7);
+  const anterior = limitesDoMes(somarMeses(mes, -1));
+  const diasAnteriores = diaDoMesDe(anterior.ate);
+  return {
+    de: limitesDoMes(mes).de,
+    ate: hoje,
+    anteriorDe: anterior.de,
+    diasAnteriores,
+    comparaveis: Math.min(diaDoMesDe(hoje), diasAnteriores),
+  };
+}
+
+/** O que saiu num dia numa categoria: é o que o banco devolve. */
+export interface Soma {
+  dia: DiaCivil;
+  categoria: Categoria | null;
+  valor: Centavos;
+}
+
+/** Inteiros que fecham em 100: o que sobra do arredondamento vai para os maiores restos. */
+function porcentagens(valores: readonly Centavos[]): number[] {
+  const total = somar(valores);
+  if (!total) return valores.map(() => 0);
+  const exatas = valores.map((valor) => (valor * 100) / total);
+  const inteiras = exatas.map(Math.floor);
+  const porResto = exatas
+    .map((exata, posicao) => ({ posicao, resto: exata - Math.floor(exata) }))
+    .sort((a, b) => b.resto - a.resto);
+  for (const { posicao } of porResto.slice(0, 100 - somar(inteiras))) {
+    inteiras[posicao] = (inteiras[posicao] as number) + 1;
+  }
+  return inteiras;
+}
+
+/**
+ * A única soma dos gastos. `somas` pode trazer qualquer dia: o que não é do período nem do
+ * anterior fica de fora. O total e as categorias são dos gastos de cada dia, nunca das barras.
+ */
+export function gastosDoPeriodo(periodo: Periodo, hoje: DiaCivil, somas: readonly Soma[]) {
+  const janelas = janelasDeGasto(periodo, hoje);
+  const porDia = new Map<string, Centavos>();
+  for (const { dia, valor } of somas) porDia.set(dia, somar([porDia.get(dia) ?? 0, valor]));
+
+  let acumulado = 0;
+  let acumuladoAnterior = 0;
+  const dias = Array.from({ length: diasEntre(janelas.de, janelas.ate) + 1 }, (_, posicao) => {
+    const dia = somarDias(janelas.de, posicao);
+    const gasto = porDia.get(dia) ?? 0;
+    acumulado = somar([acumulado, gasto]);
+    let anterior: { dia: DiaCivil; gasto: Centavos; acumulado: Centavos } | null = null;
+    // O mês anterior pode ser mais curto: aí não há par para o dia.
+    if (posicao < janelas.diasAnteriores) {
+      const outro = somarDias(janelas.anteriorDe, posicao);
+      const gastoDoOutro = porDia.get(outro) ?? 0;
+      acumuladoAnterior = somar([acumuladoAnterior, gastoDoOutro]);
+      anterior = { dia: outro, gasto: gastoDoOutro, acumulado: acumuladoAnterior };
+    }
+    return { dia, gasto, acumulado, anterior };
+  });
+
+  const porCategoria = new Map<Categoria | null, Centavos>();
+  for (const { dia, categoria, valor } of somas) {
+    if (dia < janelas.de || dia > janelas.ate) continue;
+    porCategoria.set(categoria, somar([porCategoria.get(categoria) ?? 0, valor]));
+  }
+  const rotulo = (categoria: Categoria | null) =>
+    categoria ? ROTULOS_DAS_CATEGORIAS[categoria] : "Sem categoria";
+  const ordenadas = [...porCategoria].sort(
+    ([a, valorDeA], [b, valorDeB]) =>
+      valorDeB - valorDeA || rotulo(a).localeCompare(rotulo(b), "pt-BR"),
+  );
+  const partes = porcentagens(ordenadas.map(([, valor]) => valor));
+
+  const ultimoComparado = dias[janelas.comparaveis - 1] as (typeof dias)[number];
+  return {
+    de: janelas.de,
+    ate: janelas.ate,
+    total: acumulado,
+    comparacao: {
+      ate: ultimoComparado.dia,
+      atual: ultimoComparado.acumulado,
+      anteriorDe: janelas.anteriorDe,
+      anteriorAte: somarDias(janelas.anteriorDe, janelas.comparaveis - 1),
+      anterior: ultimoComparado.anterior?.acumulado ?? 0,
+    },
+    dias,
+    categorias: ordenadas.map(([categoria, valor], posicao) => ({
+      categoria,
+      valor,
+      porcentagem: partes[posicao] as number,
+    })),
+  };
+}
+export type Gastos = ReturnType<typeof gastosDoPeriodo>;
+
+/** Três degraus redondos que cobrem o maior valor, de R$ 1,00 para cima. */
+export function degrauDaEscala(maximo: Centavos): Centavos {
+  const alvo = Math.max(maximo / 3, 100);
+  const base = 10 ** Math.floor(Math.log10(alvo));
+  return [1, 2, 2.5, 5, 10]
+    .map((vezes) => vezes * base)
+    .find((degrau) => degrau >= alvo) as Centavos;
+}

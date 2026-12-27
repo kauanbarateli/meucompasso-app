@@ -4,6 +4,8 @@ import { novoLivro } from "@app/biblioteca/contrato";
 import { lerTitulosDeLivros } from "@app/biblioteca/servidor";
 import { tituloDoTexto } from "@app/captura/dominio";
 import type { DestinosDaCaptura } from "@app/captura/servidor";
+import { documentoDoTexto } from "@app/notas/dominio";
+import { lerTitulosDeNotas } from "@app/notas/servidor";
 import { LIMITES as LIMITES_DA_TAREFA } from "@app/tarefas/contrato";
 import { lerTitulosDeTarefas } from "@app/tarefas/servidor";
 import { z } from "zod";
@@ -33,6 +35,21 @@ export const DESTINOS_DA_CAPTURA: DestinosDaCaptura = {
         ? "A tarefa tem tempo reservado na Agenda. Só dá para desfazer enquanto está como nasceu."
         : null,
     titulos: lerTitulosDeTarefas,
+  },
+  nota: {
+    rotulo: "Nota",
+    capacidade: "notas.escrever",
+    capacidadeDeLer: "notas.ler",
+    // Sem caderno escolhido, a nota vai para Notas rápidas.
+    campos: z.strictObject({ notebook_id: z.uuid().toLowerCase().nullable().default(null) }),
+    // Sem título: a lista mostra a primeira linha, e o texto vai inteiro no documento.
+    criar: (id, campos, texto) => ({
+      comando: "criarNota",
+      entityId: id,
+      changes: comoCriacao({ title: "", content: documentoDoTexto(texto), ...campos }),
+    }),
+    desfazer: (id) => ({ comando: "desfazerCriacaoDeNota", entityId: id, observedVersion: 1 }),
+    titulos: lerTitulosDeNotas,
   },
   livro: {
     rotulo: "Livro",

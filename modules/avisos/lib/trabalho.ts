@@ -3,7 +3,7 @@ import type { Id } from "@app/base/identificadores";
 import { type Contexto, type Trabalho, travarContadorDeMudancas } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { devidoEm, podeTocar } from "../dominio.ts";
-import { avisosDoTitular, escolhasDoTitular } from "./leitura.ts";
+import { avisosDoTitular, escolhasDoTitular, preferenciaDe } from "./leitura.ts";
 import { acordarEm, type Meios, reconciliar } from "./reconciliar.ts";
 import { tabelas } from "./tabelas.ts";
 
@@ -19,10 +19,14 @@ async function tocar(contexto: Contexto, meios: Meios, id: Id) {
     if (!marcados.has(id)) await acordarEm(contexto, meios, id, devidoEm(aviso));
     return;
   }
+  const porEmail =
+    aviso.tipo === "contaapagar" && (await preferenciaDe(contexto, aviso.tipo)).emailLigado;
   await tabelas(contexto)
     .updateTable("notices")
     .set({
       rang_at: contexto.agora,
+      email_pending: sql<boolean>`CASE WHEN email_requested THEN email_pending ELSE ${porEmail} END`,
+      email_requested: sql<boolean>`email_requested OR ${porEmail}`,
       version: sql<number>`version + 1`,
       changed_at: contexto.agora,
       changed_channel: "trabalho",

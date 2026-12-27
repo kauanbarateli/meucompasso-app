@@ -550,7 +550,8 @@ test("a sessão acaba e outra conta entra sem aviso: a aba que volta não mostra
 
 const SEGREDO = "Consulta marcada de A";
 
-const item = (page: Page) => page.locator("li", { hasText: SEGREDO });
+const item = (page: Page) => page.locator(".tarefas-de-hoje").locator("li", { hasText: SEGREDO });
+const itemSeuDia = (page: Page) => page.locator(".seu-dia").locator("li", { hasText: SEGREDO });
 const campo = (page: Page) => page.getByLabel("O que você precisa fazer?");
 
 /** Painel de A com uma tarefa escrita, para haver o que não pode aparecer. */
@@ -637,6 +638,7 @@ test("antes de o vigia ligar: sem troca nenhuma, a volta confere e mostra", asyn
   await mudarVisibilidade(page, "hidden");
   await mudarVisibilidade(page, "visible");
   await expect(item(page)).toBeHidden();
+  await expect(itemSeuDia(page)).toBeHidden();
   soltar();
 
   await expect(item(page)).toBeVisible();
@@ -664,6 +666,7 @@ test("um 401 na consulta de um bloco pausa a tela, sem sair dela", async ({ page
   await assentar(page);
   await coberta(page);
   await expect(item(page)).toBeHidden();
+  await expect(itemSeuDia(page)).toBeHidden();
   expect(idas).toEqual([]);
 });
 
@@ -682,6 +685,7 @@ async function rascunhoComSessaoVencida(page: Page, origem: string) {
 /** Nada de A à vista, nem na árvore que o leitor de tela recebe. */
 async function nadaLegivel(page: Page) {
   await expect(item(page)).toBeHidden();
+  await expect(itemSeuDia(page)).toBeHidden();
   await expect(campo(page)).toBeHidden();
   const arvore = await page.locator("body").ariaSnapshot();
   expect(arvore).not.toContain(SEGREDO);
@@ -831,7 +835,11 @@ test("aceitar em outra aba conserva o texto e repete a mesma operação", async 
   expect(enviados).toHaveLength(2);
   expect(enviados[1]).toBe(enviados[0]);
   await page.getByRole("button", { name: "Voltar ao painel" }).click();
-  await expect(page.getByRole("checkbox", { name: "Texto sintético para aceitar" })).toHaveCount(1);
+  await expect(
+    page
+      .locator(".tarefas-de-hoje")
+      .getByRole("checkbox", { name: "Texto sintético para aceitar" }),
+  ).toHaveCount(1);
 });
 
 for (const mesma of [true, false]) {

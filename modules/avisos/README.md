@@ -25,3 +25,5 @@ Com a tela parada o sino não consulta: marca a próxima leitura para a hora do 
 - **Não se avisa do passado.** Se a hora já tinha passado quando a pessoa pediu ou mudou o prazo, não nasce aviso. Se só a fila atrasou, ele nasce e aparece como atrasado.
 - **Horário de verão.** A hora que o relógio pula avança o tamanho do salto; a que se repete usa a primeira vez.
 - **Adiar muda a mesma ocorrência.** O horário original continua gravado.
+
+- **Canal de e-mail:** desligado por padrão para contas a pagar; a central continua independente. O toque grava a intenção na mesma transação. A reserva relê o item e a preferência e pede à Conta a elegibilidade do endereço. O cancelamento por link desliga só o e-mail. A suspensão será incluída nessa checagem quando LG-02 entrar ([ADR 0083](../../docs/adr/0083-aviso-de-conta-por-email.md)).

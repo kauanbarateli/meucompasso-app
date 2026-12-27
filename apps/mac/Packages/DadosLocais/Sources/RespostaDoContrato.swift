@@ -29,6 +29,10 @@ enum RespostaDoContrato {
 
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
+        "nota_grande": "A nota passou do limite. Divida o texto em mais de uma nota.",
+        "documento_invalido": "Não foi possível guardar esta formatação.",
+        "nota_vazia": "Escreva alguma coisa para guardar a nota.",
+        "caderno_indisponivel": "Este caderno não existe mais.",
         "foto_indisponivel": "Esta foto ainda não está pronta.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "cofre_ja_existe": "O Cofre já foi configurado.",
@@ -61,6 +65,12 @@ enum RespostaDoContrato {
         "ja_paga": "Esta conta já está paga.",
         "conta_indisponivel": "Esta conta bancária não está disponível.",
         "valor_de_conta_paga": "Esta conta já foi paga. Para mudar o valor, desfaça o pagamento, corrija e pague de novo.",
+        "valor_ja_recebido": "Este valor já foi recebido. Para mudar, desfaça o recebimento, corrija e registre de novo.",
+        "ja_recebida": "Este valor já está recebido.",
+        "lancamento_do_recebimento": "Este lançamento veio de um valor a receber. Desfaça o recebimento por lá.",
+        "repeticao_mudou": "Esta repetição mudou. Feche e confira.",
+        "dia_fora_do_periodo": "Para esta e as próximas, o novo dia precisa ficar no mesmo período.",
+        "ocorrencia_fora_da_regra": "Esta ocorrência não está na repetição.",
         "lancamento_da_baixa": "Este lançamento veio de uma conta a pagar. Desfaça o pagamento por lá.",
         "lancamento_invalido": "Confira as contas escolhidas neste lançamento.",
         "tipo_sem_aviso": "Este tipo de item não tem aviso.",
@@ -255,6 +265,22 @@ enum RespostaDoContrato {
             ])
         ]) { $1 })
 
+    private static let caderno = Formato.objeto([
+        "id": identificador, "version": .positivo, "name": .texto, "total": .inteiro,
+    ])
+    private static let camposDaNota: [String: Formato] = [
+        "id": identificador, "version": .positivo, "title": .texto,
+        "notebook_id": .nulavel(identificador), "notebook_name": .nulavel(.texto),
+        "changed_at": instante, "archived": .logico,
+    ]
+    private static let notaNaLista = Formato.objeto(camposDaNota.merging(["first_line": .texto]) { $1 })
+    private static let notaAberta = Formato.objeto(
+        camposDaNota.merging(["content": .nulavel(.texto), "created_at": instante]) { $1 })
+    private static let notaExcluida = Formato.objeto([
+        "id": identificador, "version": .positivo, "title": .texto, "first_line": .texto,
+        "deleted_at": instante, "notebook_name": .nulavel(.texto), "notebook_deleted": .logico,
+    ])
+
     private static let mes = Formato.como(#"\d{4}-(0[1-9]|1[0-2])"#)
     /// Saldo e resultado passam do limite de um lançamento e podem ser negativos.
     private static let centavos = Formato.numero(-9_000_000_000_000_000...9_000_000_000_000_000)
@@ -268,8 +294,26 @@ enum RespostaDoContrato {
         "vencimento": dia, "horaDoAviso": .nulavel(hora), "pagaEm": .nulavel(dia),
     ]
     private static let contaAPagar = Formato.objeto(camposDaContaAPagar)
+    private static let repeticao = Formato.objeto([
+        "id": identificador, "version": .positivo, "frequencia": .um(["semanal", "mensal", "anual"]),
+        "nome": .texto, "valor": .nulavel(.positivo), "horaDoAviso": .nulavel(hora),
+        "ate": .nulavel(dia), "pausada": .logico, "sucessora": .nulavel(identificador),
+    ])
     private static let categoriaDoDinheiro = Formato.um([
         "alimentacao", "moradia", "transporte", "saude", "educacao", "lazer", "trabalho", "outros",
+    ])
+    private static let gastoDoDia: [String: Formato] = [
+        "dia": dia, "gasto": centavos, "acumulado": centavos,
+    ]
+    private static let somaDosGastos = Formato.objeto([
+        "de": dia, "ate": dia, "total": centavos,
+        "comparacao": .objeto([
+            "ate": dia, "atual": centavos, "anteriorDe": dia, "anteriorAte": dia, "anterior": centavos,
+        ]),
+        "dias": .lista(.objeto(gastoDoDia.merging(["anterior": .nulavel(.objeto(gastoDoDia))]) { $1 })),
+        "categorias": .lista(.objeto([
+            "categoria": .nulavel(categoriaDoDinheiro), "valor": centavos, "porcentagem": .inteiro,
+        ])),
     ])
     private static let contaBancaria = Formato.objeto([
         "id": identificador, "version": .positivo, "nome": .texto,
@@ -295,9 +339,12 @@ enum RespostaDoContrato {
         "hora": .nulavel(hora),
     ])
 
-
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
+        "cadernos": .objeto(["items": .lista(caderno), "quick_total": .inteiro, "total": .inteiro]),
+        "notas": .objeto(["items": .lista(notaNaLista), "mais": .logico]),
+        "nota": .nulavel(notaAberta),
+        "notasExcluidas": .objeto(["items": .lista(notaExcluida), "mais": .logico]),
         "conexoesDeTranscricao": .objeto([
             "devices": .lista(.objeto([
                 "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
@@ -327,7 +374,25 @@ enum RespostaDoContrato {
                 "hoje": dia, "contaBancaria": .nulavel(identificador),
                 "categoria": .nulavel(categoriaDoDinheiro),
                 "contasBancarias": .lista(.objeto(["id": identificador, "nome": .texto])),
+                "sentido": .um(["pagar", "receber"]), "repeticao": .nulavel(repeticao),
             ]) { $1 })),
+        "previsaoDoMes": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "fuso": fuso, "mes": mes, "aReceber": quantia, "aPagar": quantia,
+                "receber": .lista(contaAPagar),
+            ]) { $1 }),
+        "gastosDoPeriodo": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "periodo": .um(["semana", "mes"]), "gastos": .nulavel(somaDosGastos),
+            ]) { $1 }),
+        "gastosDoDia": .objeto(
+            valoresDaConta.merging([
+                "dia": dia,
+                "lancamentos": .lista(.objeto([
+                    "id": identificador, "descricao": .texto,
+                    "categoria": .nulavel(categoriaDoDinheiro), "valor": centavos,
+                ])),
+            ]) { $1 }),
         "extratoDoMes": .objeto(
             valoresDaConta.merging([
                 "temContasBancarias": .logico, "hoje": dia, "mes": mes,

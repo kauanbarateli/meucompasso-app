@@ -17,6 +17,38 @@ export interface EventoDoGoogle {
   serie: string | null;
   inicioOriginal: PontoDoEvento | null;
   recorrencia: readonly string[];
+  icalUid: string | null;
+  participantes: {
+    nome: string | null;
+    endereco: string | null;
+    resposta: RespostaDoParticipante | null;
+  }[];
+  participantesIncompletos: boolean;
+  minhaResposta: RespostaDoParticipante | null;
+  local: string | null;
+  link: string | null;
+}
+export type RespostaDoParticipante = "accepted" | "tentative" | "declined" | "needsAction";
+
+function respostaDoParticipante(valor: unknown): RespostaDoParticipante | null {
+  return valor === "accepted" ||
+    valor === "tentative" ||
+    valor === "declined" ||
+    valor === "needsAction"
+    ? valor
+    : null;
+}
+
+function linkSeguro(valor: unknown): string | null {
+  if (typeof valor !== "string") return null;
+  try {
+    const url = new URL(valor);
+    return url.protocol === "https:" && url.hostname && !url.username && !url.password
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function objeto(valor: unknown): Record<string, unknown> {
@@ -49,9 +81,45 @@ function evento(valor: unknown): EventoDoGoogle {
     (!Array.isArray(dado.recurrence) || dado.recurrence.some((v) => typeof v !== "string"))
   )
     throw new Error();
+  const convidados = Array.isArray(dado.attendees) ? dado.attendees : [];
+  const participantes: EventoDoGoogle["participantes"] = [];
+  let minhaResposta: RespostaDoParticipante | null = null;
+  for (const valor of convidados) {
+    if (!valor || typeof valor !== "object" || Array.isArray(valor)) continue;
+    const convidado = valor as Record<string, unknown>;
+    const resposta = respostaDoParticipante(convidado.responseStatus);
+    if (convidado.self === true) {
+      minhaResposta = resposta;
+      continue;
+    }
+    const nome = typeof convidado.displayName === "string" ? convidado.displayName : null;
+    const endereco = typeof convidado.email === "string" ? convidado.email : null;
+    if (nome || endereco) participantes.push({ nome, endereco, resposta });
+  }
+  const conferencia =
+    dado.conferenceData &&
+    typeof dado.conferenceData === "object" &&
+    !Array.isArray(dado.conferenceData)
+      ? (dado.conferenceData as Record<string, unknown>).entryPoints
+      : null;
+  const entradaVideo = Array.isArray(conferencia)
+    ? conferencia.find(
+        (entrada) =>
+          entrada &&
+          typeof entrada === "object" &&
+          entrada.entryPointType === "video" &&
+          linkSeguro(entrada.uri),
+      )
+    : null;
   return {
     id: dado.id,
     cancelado,
+    icalUid: typeof dado.iCalUID === "string" && dado.iCalUID.trim() ? dado.iCalUID : null,
+    participantes,
+    participantesIncompletos: dado.attendeesOmitted === true,
+    minhaResposta,
+    local: typeof dado.location === "string" ? dado.location : null,
+    link: linkSeguro(dado.hangoutLink) ?? linkSeguro(entradaVideo?.uri),
     titulo: typeof dado.summary === "string" ? dado.summary : null,
     inicio,
     fim,

@@ -21,6 +21,15 @@ export const DESTINOS_NA_TELA: readonly DestinoNaTela[] = [
     consultas: ["listaDeTarefas", "tarefasDeHoje"],
   },
   {
+    tipo: "nota",
+    rotulo: "Nota",
+    icone: "arquivo",
+    endereco: "/notas",
+    excluido: "A nota foi excluída.",
+    campos: [],
+    consultas: ["notas", "cadernos"],
+  },
+  {
     tipo: "livro",
     rotulo: "Livro",
     icone: "biblioteca",

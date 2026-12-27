@@ -223,6 +223,8 @@ const PAUSAM = new Set([
   "app_desatualizado",
   "conta_excluida",
   "conta_suspensa",
+  // O Mac há 30 dias sem o serviço responder: a fila espera a internet.
+  "sem_contato",
   "sem_sessao",
 ]);
 const PRAZO = LIMITES.diasAteConferir * 24 * 60 * 60 * 1000;

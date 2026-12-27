@@ -16,7 +16,7 @@ public struct LeituraDaCopia: Sendable {
     public let tarefas: [MudancaDaCopia]
     public let ilegiveis: Int
     /// O armazém do motor nasce desta leitura e precisa de tudo o que o ponto de retomada cobre.
-    var habitos: [MudancaDaCopia] = []
+    var outros: [MudancaDaCopia] = []
 
     public var conferida: Bool { estado.vigente != nil && ilegiveis == 0 }
     public var precisaAtualizar: Bool { tarefas.contains { $0.fields?.situacaoConhecida == false } }
@@ -51,7 +51,7 @@ public final class ArmazemDaCopia {
         }
         let lida = try lerTarefas(vigente)
         return LeituraDaCopia(estado: estado, tarefas: lida.tarefas, ilegiveis: lida.ilegiveis,
-                              habitos: lida.habitos)
+                              outros: lida.outros)
     }
 
     /// Marcos e linhas precisam pertencer ao mesmo instante, mesmo se o diário avançar nesse meio.
@@ -129,11 +129,11 @@ public final class ArmazemDaCopia {
     private func prefixo(_ geracao: UUID) -> String { geracao.uuidString + "/" }
 
     private func lerTarefas(_ geracao: UUID) throws
-        -> (tarefas: [MudancaDaCopia], habitos: [MudancaDaCopia], ilegiveis: Int) {
+        -> (tarefas: [MudancaDaCopia], outros: [MudancaDaCopia], ilegiveis: Int) {
         let lidos = try banco.ler(prefixo: prefixo(geracao))
         let lidas = lidos.registros.compactMap { try? decifrado(MudancaDaCopia.self, $0.dados) }
-        // A cópia recebe todo tipo que o app anuncia: cada um sai no seu lugar.
-        return (lidas.filter { $0.type == "tarefa" }, lidas.filter { $0.type == "habito" },
+        // A cópia recebe todo tipo que o app anuncia: as tarefas saem à parte dos demais.
+        return (lidas.filter { $0.type == "tarefa" }, lidas.filter { $0.type != "tarefa" },
                 lidos.ilegiveis + lidos.registros.count - lidas.count)
     }
 

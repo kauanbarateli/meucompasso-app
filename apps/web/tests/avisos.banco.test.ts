@@ -269,6 +269,34 @@ describe("adiar, ver e desligar", () => {
   });
 });
 
+it("o canal de e-mail começa desligado e a escolha é isolada por conta", async () => {
+  const preferencias = async (pessoa: Pessoa) =>
+    (
+      (await pessoa.consulta("preferenciasDeAvisos")).corpo.data as {
+        tipos: { tipo: string; emailLigado: boolean; ligado: boolean }[];
+      }
+    ).tipos.find(({ tipo }) => tipo === "contaapagar");
+  expect(await preferencias(a)).toMatchObject({ emailLigado: false, ligado: true });
+  expect(await preferencias(b)).toMatchObject({ emailLigado: false, ligado: true });
+  const id = ambiente.novoId();
+  await aplicar(a, "criarPreferenciaDeAviso", {
+    entity_id: id,
+    changes: {
+      item_type: { next: "contaapagar" },
+      enabled: { next: true },
+      email_enabled: { next: true },
+    },
+  });
+  expect(await preferencias(a)).toMatchObject({ emailLigado: true, ligado: true });
+  expect(await preferencias(b)).toMatchObject({ emailLigado: false, ligado: true });
+  await aplicar(a, "editarPreferenciaDeAviso", {
+    entity_id: id,
+    observed_version: 1,
+    changes: { email_enabled: { seen: true, next: false } },
+  });
+  expect(await preferencias(a)).toMatchObject({ emailLigado: false, ligado: true });
+});
+
 describe("contas A e B", () => {
   it("B não vê nem mexe no aviso de A", async () => {
     const tarefa = await tarefaComAviso(a, "Só de A");
@@ -299,4 +327,51 @@ describe("contas A e B", () => {
     expect(pedido.corpo.receipt).toMatchObject({ code: "item_indisponivel" });
     expect(await linhas(a)).toEqual(antes);
   });
+});
+
+it("a elegibilidade do endereço confirmado respeita conta e supressão", async () => {
+  const { contaPodeReceberAviso } = await import("@app/conta/servidor");
+  const [usuario] = await ambiente.comoAdmin<{ email: string }>(
+    'SELECT email FROM identity."user" WHERE id = $1',
+    [a.titular],
+  );
+  if (!usuario) throw new Error("Conta sintética ausente.");
+  const resumo = "s".repeat(43);
+  const conexao = await ambiente.banco.conexoes.connect();
+  try {
+    await conexao.query("BEGIN");
+    await conexao.query('UPDATE identity."user" SET "emailVerified" = false WHERE id = $1', [
+      a.titular,
+    ]);
+    const conferir = () =>
+      contaPodeReceberAviso(
+        (consulta, parametros) => conexao.query(consulta, [...parametros]),
+        a.titular,
+        usuario.email,
+        [resumo],
+        ambiente.relogio.agora(),
+      );
+    expect(await conferir()).toBe(false);
+    await conexao.query('UPDATE identity."user" SET "emailVerified" = true WHERE id = $1', [
+      a.titular,
+    ]);
+    expect(await conferir()).toBe(true);
+    await conexao.query(
+      "INSERT INTO identity.email_suppression (address_hash, reason, expires_at) VALUES ($1, 'devolvido', $2::timestamptz + interval '1 day')",
+      [resumo, ambiente.relogio.agora()],
+    );
+    expect(await conferir()).toBe(false);
+    expect(
+      await contaPodeReceberAviso(
+        (consulta, parametros) => conexao.query(consulta, [...parametros]),
+        b.titular,
+        usuario.email,
+        [],
+        ambiente.relogio.agora(),
+      ),
+    ).toBe(false);
+  } finally {
+    await conexao.query("ROLLBACK");
+    conexao.release();
+  }
 });

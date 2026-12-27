@@ -176,6 +176,47 @@ describe("baixa", () => {
   });
 });
 
+describe("aviso por e-mail", () => {
+  it("marca a ocorrência uma vez somente para a conta que ativou o canal", async () => {
+    const preferencia = ambiente.novoId();
+    await aplicar(a, "criarPreferenciaDeAviso", {
+      entity_id: preferencia,
+      changes: {
+        item_type: { next: "contaapagar" },
+        enabled: { next: true },
+        email_enabled: { next: true },
+      },
+    });
+    await criar(a);
+    await criar(b);
+    await fila();
+    ate(AS_17);
+    await fila();
+    const linhas = await ambiente.comoAdmin<{
+      owner_id: string;
+      email_pending: boolean;
+      email_requested: boolean;
+    }>(
+      "SELECT owner_id, email_pending, email_requested FROM notices WHERE owner_id = ANY($1::uuid[])",
+      [[a.titular, b.titular]],
+    );
+    expect(linhas.find((linha) => linha.owner_id === a.titular)).toMatchObject({
+      email_pending: true,
+      email_requested: true,
+    });
+    expect(linhas.find((linha) => linha.owner_id === b.titular)).toMatchObject({
+      email_pending: false,
+      email_requested: false,
+    });
+    await fila();
+    expect(
+      await ambiente.comoAdmin("SELECT id FROM notices WHERE owner_id = $1 AND email_pending", [
+        a.titular,
+      ]),
+    ).toHaveLength(1);
+  });
+});
+
 describe("aviso da conta a pagar", () => {
   it("aparece na Central com o nome e a hora, e toca", async () => {
     const id = await criar(a);

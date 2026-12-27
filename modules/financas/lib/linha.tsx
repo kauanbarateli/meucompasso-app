@@ -9,16 +9,18 @@ export function Linhas({
   hoje,
   abrir,
   rotulo,
+  receber = false,
 }: {
   contas: readonly LinhaDaConta[];
   hoje: string;
   abrir: (id: string, acionador: HTMLElement) => void;
   rotulo: string;
+  receber?: boolean;
 }) {
   return (
     <ul className="financas-linhas" aria-label={rotulo}>
       {contas.map((conta) => {
-        const { tom, texto } = situacao(conta, hoje);
+        const { tom, texto } = situacao(conta, hoje, receber);
         return (
           <li key={conta.id}>
             <button
