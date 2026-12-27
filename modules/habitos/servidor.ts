@@ -102,6 +102,7 @@ const detalheDoHabito: Consulta<{ id: string }, unknown> = {
 export const habitosNoServidor = definirServidor({
   id: "habitos",
   inventario,
+  rotulosDeCapacidade: { [LER]: "Ver hábitos", [ESCREVER]: "Criar e alterar hábitos" },
   comandos: {
     criarHabito,
     editarHabito,
@@ -114,6 +115,64 @@ export const habitosNoServidor = definirServidor({
   },
   consultas: { rotinaDeHabitos, listaDeHabitos, detalheDoHabito },
   dadosDaConta: {
+    leitura: {
+      habitos: {
+        titulo: "Hábitos",
+        arquivo: "habitos",
+        campos: {
+          name: { rotulo: "Nome" },
+          icon: {
+            rotulo: "Ícone",
+            codigos: ["target", "steps", "book", "graduation", "sprout", "flame"],
+            valores: {
+              target: "Alvo",
+              steps: "Passos",
+              book: "Livro",
+              graduation: "Formatura",
+              sprout: "Broto",
+              flame: "Chama",
+            },
+          },
+          started_on: { rotulo: "Começou em", formato: "dia" },
+        },
+      },
+      metas: {
+        titulo: "Metas dos hábitos",
+        arquivo: "metas-dos-habitos",
+        campos: {
+          habit_id: { rotulo: "Identificador do hábito" },
+          effective_from: { rotulo: "Vale desde", formato: "dia" },
+          weekly_target: { rotulo: "Vezes por semana" },
+        },
+      },
+      marcas: {
+        titulo: "Dias marcados",
+        arquivo: "dias-marcados",
+        campos: {
+          habit_id: { rotulo: "Identificador do hábito" },
+          marked_on: { rotulo: "Dia marcado", formato: "dia" },
+          origin: {
+            rotulo: "Origem",
+            codigos: ["manual"],
+            valores: { manual: "Marcado por você" },
+          },
+        },
+      },
+      paradas: {
+        titulo: "Pausas e arquivos",
+        arquivo: "pausas-dos-habitos",
+        campos: {
+          habit_id: { rotulo: "Identificador do hábito" },
+          reason: {
+            rotulo: "Motivo",
+            codigos: ["pause", "archive"],
+            valores: { pause: "Pausado", archive: "Arquivado" },
+          },
+          starts_on: { rotulo: "Começou em", formato: "dia" },
+          resumes_on: { rotulo: "Retomado em", formato: "dia" },
+        },
+      },
+    },
     async exportar(contexto) {
       const banco = tabelas(contexto);
       const { titular } = contexto;

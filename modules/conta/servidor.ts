@@ -8,6 +8,7 @@ import { type Kysely, sql } from "kysely";
 import { type Cadastro, RECUPERACAO_SEGUNDOS } from "./contrato.ts";
 import { type Conta, recusaDaSenha } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
+import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
 import { mudarAparencia } from "./lib/aparencia-servidor.ts";
 import { inventario } from "./lib/inventario.ts";
 import { minhaConta } from "./lib/minha-conta.ts";
@@ -57,8 +58,46 @@ export const contaNoServidor = {
     id: "conta",
     inventario,
     comandos: { mudarAparencia },
+    rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
     consultas: { minhaConta },
     dadosDaConta: {
+      partesAdicionais: [aparelhosNaCopia],
+      leitura: {
+        conta: {
+          titulo: "Conta",
+          arquivo: "conta",
+          campos: {
+            timezone: { rotulo: "Fuso horário" },
+            created_at: { rotulo: "Criada em", formato: "instante" },
+          },
+        },
+        aparencia: {
+          titulo: "Aparência",
+          arquivo: "aparencia",
+          campos: {
+            theme: {
+              rotulo: "Tema",
+              codigos: ["sistema", "claro", "grafite"],
+              valores: { sistema: "Igual ao sistema", claro: "Claro", grafite: "Grafite" },
+            },
+            transparency: { rotulo: "Transparência" },
+            reduce_motion: { rotulo: "Reduzir movimento" },
+          },
+        },
+        aceites: {
+          titulo: "Textos aceitos",
+          arquivo: "textos-aceitos",
+          campos: {
+            document: {
+              rotulo: "Documento",
+              codigos: ["privacidade", "termos"],
+              valores: { privacidade: "Política de privacidade", termos: "Termos de uso" },
+            },
+            text_version: { rotulo: "Versão do texto" },
+            accepted_at: { rotulo: "Aceito em", formato: "instante" },
+          },
+        },
+      },
       async exportar({ banco, titular }) {
         return {
           conta: await tabelas(banco)
@@ -79,8 +118,6 @@ export const contaNoServidor = {
             .orderBy("accepted_at")
             .orderBy("document")
             .execute(),
-          // Os aparelhos ficam no esquema de identidade: a função só mostra os desta pessoa.
-          aparelhos: (await sql`SELECT * FROM current_devices()`.execute(banco)).rows,
         };
       },
       /**

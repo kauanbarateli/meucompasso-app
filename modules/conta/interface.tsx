@@ -108,4 +108,5 @@ export function aplicarAparencia(raiz: HTMLElement, escolha: import("./dominio.t
   raiz.toggleAttribute("data-mc-reduzir-movimento", escolha.reduzirMovimento);
 }
 
+export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
 export { SecaoDeAparencia } from "./lib/secao-de-aparencia.tsx";

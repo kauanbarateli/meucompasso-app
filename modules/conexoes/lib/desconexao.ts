@@ -5,6 +5,7 @@ import { passar } from "../dominio.ts";
 import { apagarPedido, bloquearIdentidadeDosPedidos } from "./autorizacao.ts";
 import { apagarCalendariosDoGoogle, GOOGLE } from "./calendarios-google.ts";
 import { acabouPrazoDaExclusao, encerrarRevogacao, garantirRevogacao, RENOVAR } from "./ciclo.ts";
+import { calendariosNaCopia, conexoesNaCopia } from "./conexoes-na-copia.ts";
 import { carregarContas } from "./consulta.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
@@ -142,8 +143,11 @@ export async function prepararExclusao(fontes: FontesDoModulo, contexto: Context
   return (await prepararRevogacoesDaExclusao(fontes, contexto)) && concluiu;
 }
 
-export function dadosDasConexoes(fontes: FontesDoModulo): DadosDaConta {
+export function dadosDasConexoes(
+  fontes: FontesDoModulo,
+): Extract<DadosDaConta, { soNoAplicativo?: never }> {
   return {
+    partes: [conexoesNaCopia(fontes.provedores), calendariosNaCopia],
     async exportar(contexto) {
       const { conexoes, permissoes } = await carregarContas(contexto);
       const calendarios = await contexto.banco
