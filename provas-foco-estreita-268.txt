@@ -1,0 +1,5 @@
+provas/foco-estreita-268 (f324cff4b19d8151882d4a886e9a3131d05c4579): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 123 s, 22 passaram, 8 falharam, 0 pulados
+  8x [next-safari] tela-estreita.spec.ts › a tela atual mantém o foco inteiro quando o menu foi rolado ⇒ linha 169: Error: expect(received).toBeGreaterThan(expected) Expected: > 0 Received: 0 167 | nav.scrollLeft = nav.scrollWidth; 168 | }); > 169 | expect(await menu.evaluate((nav) => nav.scrollLeft)).toBeGreaterThan(0); | ^ 170 | await page.keyboard.press("Tab"); 171 | await painel.focus(); 172 | awai
