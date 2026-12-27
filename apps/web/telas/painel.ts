@@ -1,0 +1,206 @@
+import { DispositivosDeTranscricao } from "@app/reunioes/interface";
+/** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
+
+import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import { AjustesDeIa } from "@app/assistente/interface";
+import { AjustesDeAvisos, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
+import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import {
+  AtalhoDePendentes,
+  BotaoCapturar,
+  origemDaTarefa,
+  TelaCapturas,
+} from "@app/captura/interface";
+import { useCliente } from "@app/cliente/interface";
+import {
+  AjustesDeAparencia,
+  AtalhosDoPerfil,
+  SugestaoDeFuso,
+  useMinhaConta,
+  usePessoaDoPerfil,
+} from "@app/conta/interface";
+import { blocoDeContasAPagar, TelaFinancas } from "@app/financas/interface";
+import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
+import {
+  type BlocoDoPainel,
+  CabecalhoDoPainel,
+  Painel,
+  type SecaoDeAjustes,
+  type TelaRegistrada,
+} from "@app/painel/interface";
+import {
+  type AcaoRegistradaDaTarefa,
+  blocoDeTarefasDeHoje,
+  ContadorDeTarefas,
+  ListaDeTarefas,
+} from "@app/tarefas/interface";
+import { createElement, Fragment } from "react";
+import { SecaoBaixarDados } from "./baixar-dados.tsx";
+import { ConexoesWeb } from "./conexoes.tsx";
+import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
+import { ENDERECOS } from "./enderecos.ts";
+import { MeuPerfilWeb } from "./perfil-web.tsx";
+import { PreviaNaTroca } from "./previa-do-fuso.tsx";
+
+export const BLOCOS: readonly BlocoDoPainel[] = [
+  blocoDeTarefasDeHoje,
+  blocoDeHabitos,
+  blocoDeContasAPagar,
+  blocoDoDrive,
+  blocoDeLeituraAtual,
+  blocoDaAgenda,
+];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
+  acaoDeReservarTempo,
+  origemDaTarefa,
+  avisoDaTarefa,
+];
+/** Onde cada tipo de aviso abre o seu item. */
+const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> = {
+  tarefa: { tela: ENDERECOS.tarefas, parametro: "tarefa" },
+  contaapagar: { tela: ENDERECOS.financas, parametro: "conta", rotulo: "Abrir conta" },
+};
+const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
+const TelaPainel = () => {
+  const { pessoa, erro } = usePessoaDoPerfil();
+  const { relogio } = useCliente();
+  return createElement(
+    "div",
+    null,
+    createElement(CabecalhoDoPainel, {
+      pessoa,
+      agora: relogio.agora(),
+      erro,
+      acoes: createElement(
+        Fragment,
+        null,
+        createElement(AtalhoDePendentes),
+        createElement(BotaoCapturar),
+        createElement(SinoDeAvisos, { enderecoDoItem }),
+      ),
+    }),
+    createElement(SugestaoDeFuso, { Previa: PreviaNaTroca }),
+    createElement(Painel, { blocos: BLOCOS }),
+    createElement(AtalhosDoPerfil),
+  );
+};
+const TelaTarefas = () => createElement(ListaDeTarefas);
+const TelaDasCapturas = () => {
+  const { dados } = useMinhaConta();
+  return createElement(TelaCapturas, { fuso: dados?.fuso ?? undefined });
+};
+/** Aberta pelo Painel: entra no menu só enquanto se está nela. */
+export const CAPTURAS: TelaRegistrada = {
+  id: "capturas",
+  titulo: "Capturas",
+  endereco: ENDERECOS.capturas,
+  icone: "lista",
+  Tela: TelaDasCapturas,
+};
+export const SECOES: readonly SecaoDeAjustes[] = [
+  {
+    id: "perfil",
+    modulo: "conta",
+    titulo: "Meu perfil",
+    icone: "perfil",
+    endereco: "/ajustes/perfil",
+    lugar: { coluna: "estreita", ordem: 1 },
+    precisaDeInternet: false,
+    Secao: MeuPerfilWeb,
+  },
+  {
+    id: "conexoes",
+    modulo: "conexoes",
+    titulo: "Contas e conexões",
+    icone: "plug",
+    endereco: "/ajustes/conexoes",
+    lugar: { coluna: "larga", ordem: 1 },
+    precisaDeInternet: true,
+    Secao: ConexoesWeb,
+  },
+  {
+    id: "dispositivos",
+    modulo: "reunioes",
+    titulo: "Dispositivos",
+    icone: "permissao",
+    endereco: "/ajustes/dispositivos",
+    lugar: { coluna: "larga", ordem: 2 },
+    precisaDeInternet: true,
+    Secao: DispositivosDeTranscricao,
+  },
+  {
+    id: "baixar-dados",
+    modulo: "conta",
+    titulo: "Baixar meus dados",
+    icone: "lista",
+    endereco: "/ajustes/baixar-dados",
+    lugar: { coluna: "larga", ordem: 3 },
+    precisaDeInternet: true,
+    Secao: SecaoBaixarDados,
+  },
+  {
+    id: "aparencia",
+    modulo: "conta",
+    titulo: "Aparência",
+    icone: "aparencia",
+    endereco: "/ajustes/aparencia",
+    lugar: { coluna: "larga", ordem: 4 },
+    precisaDeInternet: false,
+    Secao: AjustesDeAparencia,
+  },
+  {
+    id: "avisos",
+    modulo: "avisos",
+    titulo: "Avisos",
+    icone: "sino",
+    endereco: "/ajustes/avisos",
+    lugar: { coluna: "larga", ordem: 5 },
+    precisaDeInternet: true,
+    Secao: AjustesDeAvisos,
+  },
+  {
+    id: "inteligencia-artificial",
+    modulo: "assistente",
+    titulo: "Inteligência artificial",
+    icone: "permissao",
+    endereco: "/ajustes/inteligencia-artificial",
+    lugar: { coluna: "larga", ordem: 6 },
+    precisaDeInternet: true,
+    Secao: AjustesDeIa,
+  },
+];
+
+export const TELAS: readonly TelaRegistrada[] = [
+  { id: "painel", titulo: "Painel", endereco: ENDERECOS.painel, icone: "painel", Tela: TelaPainel },
+  {
+    id: "tarefas",
+    titulo: "Tarefas",
+    endereco: ENDERECOS.tarefas,
+    icone: "tarefas",
+    Tela: TelaTarefas,
+    Contador: ContadorDeTarefas,
+  },
+  telaDaAgenda,
+  {
+    id: "habitos",
+    titulo: "Hábitos",
+    endereco: ENDERECOS.habitos,
+    icone: "alvo",
+    Tela: TelaHabitos,
+  },
+  {
+    id: "financas",
+    titulo: "Finanças",
+    endereco: ENDERECOS.financas,
+    icone: "carteira",
+    Tela: TelaFinancas,
+  },
+  {
+    id: "biblioteca",
+    titulo: "Biblioteca",
+    endereco: ENDERECOS.biblioteca,
+    icone: "biblioteca",
+    Tela: Biblioteca,
+  },
+  { id: "drive", titulo: "Drive", endereco: ENDERECOS.drive, icone: "drive", Tela: DriveWeb },
+];
