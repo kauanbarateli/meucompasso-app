@@ -1,0 +1,4 @@
+provas/foco-tela-416 (e7ec4af532be6c85ba3bf7680a0a582e04861b5c): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 102 s, 66 passaram, 0 falharam, 6 pulados
