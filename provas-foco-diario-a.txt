@@ -1,0 +1,9 @@
+provas/foco-diario-a (494efacf91092a5a60adb8164d7e681d65ed7d97): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 79 s, 113 passaram, 2 falharam, 0 pulados
+  1x G8 · corrida: reconectar, renovar, avisar e desconectar ao mesmo tempo ⇒ AssertionError: expected { vivas: +0, codigos: [], …(2) } to deeply equal { vivas: +0, codigos: [], …(2) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/sonda-rev3.banco.test.ts:278:76 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at as
+  1x G10 · corridas sorteadas: nada vivo, nada duplicado, nenhum erro do banco ⇒ AssertionError: expected { vivas: +0, rejeitados: [], …(2) } to deeply equal { vivas: +0, rejeitados: [], …(2) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/sonda-rev3.banco.test.ts:393:75 at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+  diferença: -   "banco": 0,
+  diferença: +   "banco": 1,
+  diferença: +   "banco": 7,
