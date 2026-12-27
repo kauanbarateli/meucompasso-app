@@ -1,0 +1,211 @@
+import { type Id, identificador } from "@app/base/identificadores";
+import { pedidoDeAutorizacao } from "@app/conexoes/contrato";
+import type { Conexoes, Fim } from "@app/conexoes/servidor";
+import { contaComAceite, type FontesDaApi, Recusa } from "@app/servidor/api";
+import { exigirModuloLigado } from "@app/servidor/interruptores";
+import { marcaDaSessao } from "@app/servidor/marca-da-sessao";
+import { SegredoIlegivel } from "@app/servidor/segredos";
+
+type Fontes = Pick<
+  FontesDaApi,
+  | "banco"
+  | "sessoes"
+  | "conta"
+  | "relogio"
+  | "origem"
+  | "ids"
+  | "registrar"
+  | "gatilho"
+  | "interruptores"
+> & {
+  aceitesExigidos: NonNullable<FontesDaApi["aceitesExigidos"]>;
+  conexoes: Conexoes;
+};
+
+const ERROS = {
+  invalido: [400, "Confira os campos e tente de novo."],
+  sem_sessao: [401, "Entre de novo para continuar."],
+  aceite_pendente: [403, new Recusa("aceite_pendente").message],
+  sem_permissao: [403, "Este acesso não permite essa ação."],
+  nao_encontrado: [404, "Serviço ou conexão não encontrado."],
+  limite_de_contas: [
+    409,
+    "Você já tem três contas Google conectadas ou em autorização. Desconecte uma para adicionar outra.",
+  ],
+  muitas_tentativas: [
+    429,
+    "Muitas tentativas de conexão em pouco tempo. Aguarde alguns minutos e tente de novo.",
+  ],
+  indisponivel: [503, "Não foi possível concluir agora. Tente de novo."],
+} as const;
+
+const cabecalhos = () =>
+  new Headers({ "cache-control": "no-store", "referrer-policy": "no-referrer" });
+
+function recusar(code: keyof typeof ERROS, headers = cabecalhos()) {
+  const [status, message] = ERROS[code];
+  return Response.json({ error: { code, message } }, { status, headers });
+}
+
+async function corpo(pedido: Request): Promise<unknown> {
+  if (!/^application\/json\b/i.test(pedido.headers.get("content-type") ?? "")) return null;
+  const partes: Uint8Array[] = [];
+  let tamanho = 0;
+  for await (const parte of pedido.body ?? []) {
+    tamanho += parte.byteLength;
+    if (tamanho > 1024) return null;
+    partes.push(parte);
+  }
+  try {
+    return JSON.parse(Buffer.concat(partes).toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function tipoDaFalha(erro: unknown) {
+  if (erro instanceof SegredoIlegivel) return "SegredoIlegivel";
+  if (erro instanceof TypeError) return "TypeError";
+  if (erro instanceof RangeError) return "RangeError";
+  return erro instanceof Error ? "Error" : "desconhecida";
+}
+
+export function criarRotasDeConexao({
+  banco,
+  sessoes,
+  conta,
+  aceitesExigidos,
+  relogio,
+  origem,
+  ids,
+  registrar,
+  gatilho,
+  conexoes,
+  interruptores,
+}: Fontes) {
+  function registrarFalha(
+    nome: "autorizarConexao" | "retornoConexao",
+    inicio: number,
+    erro: unknown,
+  ) {
+    registrar({
+      evento: "comando",
+      nome,
+      canal: "web",
+      codigo: "indisponivel",
+      duracao_ms: Math.round(performance.now() - inicio),
+      request_id: ids.novo(),
+      falha: { tipo: tipoDaFalha(erro), sqlstate: null },
+    });
+  }
+
+  async function sessaoDe(pedido: Request, headers: Headers) {
+    const marca = marcaDaSessao(pedido);
+    if (!marca) return null;
+    const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
+    if (sessao?.canal !== "web") return null;
+    for (const cookie of sessao.cabecalhos?.getSetCookie() ?? [])
+      headers.append("set-cookie", cookie);
+    return { titular: sessao.titular, sessao: marca };
+  }
+
+  function conferirAceite(titular: Id) {
+    return banco.lerComoPessoa(titular, (tx) =>
+      contaComAceite({ conta, aceitesExigidos }, tx, titular),
+    );
+  }
+
+  /** Conexões desativadas pela pessoa não abrem autorização nem recebem o retorno. */
+  function exigirConexoes(titular: Id) {
+    return banco.lerComoPessoa(titular, (tx) =>
+      exigirModuloLigado(interruptores, { id: "conexoes" }, { banco: tx, titular }),
+    );
+  }
+
+  function irParaEntradaOuAceite(caminho: "/entrar" | "/aceite", headers: Headers) {
+    headers.set("location", new URL(caminho, origem).href);
+    return new Response(null, { status: 303, headers });
+  }
+
+  function voltar({ resultado, conexao }: Fim, headers: Headers) {
+    const destino = new URL("/ajustes/conexoes", origem);
+    if (conexao) destino.searchParams.set("conexao", conexao);
+    destino.searchParams.set("resultado", resultado);
+    headers.set("location", destino.href);
+    return new Response(null, { status: 303, headers });
+  }
+
+  return {
+    async autorizar(pedido: Request, servico: string) {
+      const inicio = performance.now();
+      const headers = cabecalhos();
+      if (pedido.headers.get("origin") !== origem) return recusar("sem_permissao", headers);
+      try {
+        const sessao = await sessaoDe(pedido, headers);
+        if (!sessao || pedido.headers.get("x-app-account") !== sessao.titular)
+          return recusar("sem_sessao", headers);
+        await conferirAceite(sessao.titular);
+        const dados = pedidoDeAutorizacao.safeParse(await corpo(pedido));
+        if (!dados.success) return recusar("invalido", headers);
+        await interruptores?.exigirConector(servico);
+        await exigirConexoes(sessao.titular);
+        const aberto = await conexoes.iniciar({
+          ...sessao,
+          servico,
+          reconectar: dados.data.reconectar ? identificador(dados.data.reconectar) : undefined,
+        });
+        if (aberto.situacao !== "abrir") return recusar(aberto.situacao, headers);
+        return Response.json({ data: { endereco: aberto.endereco } }, { headers });
+      } catch (erro) {
+        if (
+          erro instanceof Recusa &&
+          (erro.codigo === "sem_sessao" || erro.codigo === "aceite_pendente")
+        )
+          return recusar(erro.codigo, headers);
+        if (
+          erro instanceof Recusa &&
+          (erro.codigo === "modulo_desligado" || erro.codigo === "modulo_desativado")
+        )
+          return Response.json(
+            { error: { code: erro.codigo, message: erro.message } },
+            { status: erro.status, headers },
+          );
+        registrarFalha("autorizarConexao", inicio, erro);
+        return recusar("indisponivel", headers);
+      }
+    },
+    async retorno(pedido: Request, servico: string) {
+      const inicio = performance.now();
+      const headers = cabecalhos();
+      try {
+        const sessao = await sessaoDe(pedido, headers);
+        if (!sessao) return irParaEntradaOuAceite("/entrar", headers);
+        await conferirAceite(sessao.titular);
+        if (await interruptores?.desligado("connector", servico))
+          return voltar({ resultado: "indisponivel", conexao: null }, headers);
+        await exigirConexoes(sessao.titular);
+        const parametros = new URL(pedido.url).searchParams;
+        const fim = await conexoes.concluir({
+          ...sessao,
+          servico,
+          estado: parametros.get("state"),
+          codigo: parametros.get("code"),
+          erro: parametros.get("error"),
+          async sessaoAindaVale() {
+            const atual = await sessoes.sessaoDe(pedido, relogio.agora(), { renovar: false });
+            return atual?.canal === "web" && atual.titular === sessao.titular;
+          },
+        });
+        if (fim.resultado === "conectado" || fim.resultado === "conectado_em_parte") gatilho?.();
+        return voltar(fim, headers);
+      } catch (erro) {
+        if (erro instanceof Recusa) {
+          if (erro.codigo === "aceite_pendente") return irParaEntradaOuAceite("/aceite", headers);
+          if (erro.codigo === "sem_sessao") return irParaEntradaOuAceite("/entrar", headers);
+        }
+        registrarFalha("retornoConexao", inicio, erro);
+        return voltar({ resultado: "indisponivel", conexao: null }, headers);
+      }
+    },
+  };
+}
