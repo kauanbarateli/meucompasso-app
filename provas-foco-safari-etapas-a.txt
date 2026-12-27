@@ -1,0 +1,8 @@
+provas/foco-safari-etapas-a (2eb23d35bbb4401e295fb43df9874c6593031fe8): VERMELHO
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 519 s, 37 passaram, 3 falharam, 0 pulados
+  3x [next-safari] cadastro.spec.ts › primeiro acesso: escrever antes de a tela saber do envio antigo › sem resposta à pergunta, salvar espera um limite e reaproveita o envio ⇒ linha 40: Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('button', { name: 'Salvar no painel' }) - locator resolved to <button type="submit" class="botao botao--horizonte ">Salvar no painel</button> - attempting click act
+  medida 1x caiu etapas de "sem resposta à pergunta, salvar espera um limite e reaproveita o envio": Criar a conta e perder a resposta do primeiro envio 1326 ms | Recarregar com a pergunta sem resposta 186 ms | Preencher o título 125 ms | Salvar aguardando o limite 28215 ms (parou aqui)
+  medida 1x caiu etapas de "sem resposta à pergunta, salvar espera um limite e reaproveita o envio": Criar a conta e perder a resposta do primeiro envio 1380 ms | Recarregar com a pergunta sem resposta 187 ms | Preencher o título 157 ms | Salvar aguardando o limite 28115 ms (parou aqui)
+  medida 1x caiu etapas de "sem resposta à pergunta, salvar espera um limite e reaproveita o envio": Criar a conta e perder a resposta do primeiro envio 1326 ms | Recarregar com a pergunta sem resposta 184 ms | Preencher o título 129 ms | Salvar aguardando o limite 28219 ms (parou aqui)
