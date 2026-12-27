@@ -1,0 +1,5 @@
+provas/foco-saida-275 (fabcff2e7fa64ad185e6bc4c47b8bf6ac7815211): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 278 s, 10 passaram, 6 falharam, 0 pulados
+  6x [next] saida-sessao-encerrada.spec.ts › sair em Ajustes com sessão já encerrada limpa e vai à entrada ⇒ linha 35: Test timeout of 30000ms exceeded. · Error: page.waitForResponse: Test timeout of 30000ms exceeded. 33 | localStorage.setItem("rascunhos-autorizados", "sim"); 34 | }); > 35 | const resposta = page.waitForResponse((r) => r.url().endsWith("/api/sair")); | ^ 36 | await page.getByRole("button",
