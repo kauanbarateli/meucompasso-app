@@ -1,0 +1,6 @@
+provas/foco-tela-464 (029f9aa06548b15885daf0b5dab010a52ef5c0a7): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 149 s, 0 passaram, 2 falharam, 4 pulados
+  2x [next] desfecho-no-clickup.spec.ts › depois de confirmar, a janela diz o desfecho e de que tarefa ⇒ linha 29: Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('button', { name: 'Conectar serviço', exact: true }) at percurso-integracoes.ts:29 27 | await page.goto("/ajustes/conexoes"); 28 | for (const numero of ["1", "2"]) 
+  medida 2x caiu fim da mensagem: Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('button', { name: 'Conectar serviço', exact: true }) at percurso-integracoes.ts:29 27 | await page.goto("/ajustes/conexoes"); 28 | for (const numero of ["1", "2"]) { > 29 | await botao(page, "Conectar serviço").click(); | ^ 30 | await janela(page, "Conectar serviço") 31 | .getByRole("button", { name: "Google", exact: true }) 32 | .click(); at conectarSimuladores (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/percurso-integracoes.ts:29:43) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/desfecho-no-clickup.spec.ts:11:3
