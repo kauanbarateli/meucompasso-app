@@ -80,10 +80,14 @@ async function conferirConta(pedido: Request, { identidade, banco, fontes, relog
 
 export const recuperar = rota(
   "pedir_recuperacao",
-  async (_pedido, corpo, { identidade, entregarEmail, depoisDaResposta, origem, relogio }) => {
+  async (
+    _pedido,
+    corpo,
+    { identidade, entregarRecuperacao, depoisDaResposta, origem, relogio },
+  ) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
-    if (entregarEmail) {
+    if (entregarRecuperacao) {
       const agora = relogio.agora();
       // A resposta sai antes de saber se a conta existe: a procura acontece no trabalho.
       const preparar = async () => {
@@ -94,7 +98,7 @@ export const recuperar = rota(
         await solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email);
         return mensagem;
       };
-      depoisDaResposta(() => entregarEmail(preparar));
+      depoisDaResposta(() => entregarRecuperacao(preparar));
     }
     return recebido();
   },
@@ -113,8 +117,8 @@ export const conferir = rota(
 
 function avisoDaTroca(enviarEmail?: EnviarEmail) {
   if (!enviarEmail) return;
-  return (para: string) =>
-    enviarEmail({ tipo: "senha_trocada", para, ...modeloDeEmail("senha_trocada") });
+  return (para: string, conta: string) =>
+    enviarEmail({ tipo: "senha_trocada", para, conta, ...modeloDeEmail("senha_trocada") });
 }
 
 function respostaDaTroca(resultado: Awaited<ReturnType<typeof mudarSenha>>) {

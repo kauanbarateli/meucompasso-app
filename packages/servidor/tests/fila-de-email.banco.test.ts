@@ -59,8 +59,29 @@ async function recuperacao(email: string) {
   return { tipo: "recuperacao" as const, para: email, assunto: "", texto: "", link };
 }
 
-const avisar = (email: string) =>
-  correio().enfileirar({ tipo: "senha_trocada", para: email, assunto: "", texto: "" });
+const avisar = ({ email, titular }: { email: string; titular: string }) =>
+  correio().enfileirar({
+    tipo: "senha_trocada",
+    para: email,
+    conta: titular,
+    assunto: "",
+    texto: "",
+  });
+const confirmacao = ({ email }: { email: string }) => ({
+  tipo: "confirmacao" as const,
+  para: email,
+  assunto: "",
+  texto: "",
+  link: "https://exemplo.invalid/confirmar#sintetico",
+  codigo: "000000",
+});
+/** Manda confirmações que enchem a hora do endereço. */
+async function encherDeConfirmacoes(email: string) {
+  for (let n = 0; n < LIMITES_DE_EMAIL.porHoraEEndereco; n++) {
+    await correio().enfileirar(confirmacao({ email }));
+    await correio().despachar();
+  }
+}
 const trocarSenha = (titular: string) =>
   ambiente.comoAdmin("DELETE FROM identity.password_recovery WHERE owner_id = $1", [titular]);
 const chegaram = () => provedor.entregues.map((e) => e.mensagem.tipo);
@@ -104,7 +125,12 @@ describe("a fila de envio", () => {
   });
 
   it("endereço sem conta não é guardado, e quebra de linha não vira cabeçalho", async () => {
-    const mensagem = { tipo: "senha_trocada" as const, assunto: "", texto: "" };
+    const mensagem = {
+      tipo: "recuperacao" as const,
+      assunto: "",
+      texto: "",
+      link: "https://exemplo.invalid/nova-senha#sintetico",
+    };
 
     await correio().enfileirar({ ...mensagem, para: "ninguem@exemplo.invalid" });
     await correio().enfileirar({ ...mensagem, para: "a@exemplo.invalid\r\nBcc: b@x.invalid" });
@@ -255,7 +281,7 @@ describe("a fila de envio", () => {
     const a = await conta();
     await encher(a.email);
 
-    await avisar(a.email);
+    await avisar(a);
     await correio().despachar();
 
     expect(chegaram().at(-1)).toBe("senha_trocada");
@@ -274,11 +300,11 @@ describe("a fila de envio", () => {
 
   it("o aviso vai ao endereço que era da conta, e o seguinte não o tira da fila", async () => {
     const a = await conta();
-    await avisar(a.email);
+    await avisar(a);
     await ambiente.comoAdmin(`UPDATE identity."user" SET email = 'novo-' || email WHERE id = $1`, [
       a.titular,
     ]);
-    await avisar(`novo-${a.email}`);
+    await avisar({ ...a, email: `novo-${a.email}` });
 
     await correio().despachar();
 
@@ -289,7 +315,7 @@ describe("a fila de envio", () => {
 
   it("a conta excluída leva o aviso junto", async () => {
     const a = await conta();
-    await avisar(a.email);
+    await avisar(a);
     await ambiente.comoAdmin("DELETE FROM accounts WHERE owner_id = $1", [a.titular]);
 
     await correio().despachar();
@@ -321,7 +347,7 @@ describe("a fila de envio", () => {
 
   it("o aviso de segurança só é desistido pelo prazo de um dia", async () => {
     const a = await conta();
-    await avisar(a.email);
+    await avisar(a);
     provedor.programar(...Array.from({ length: 60 }, () => "fora_do_ar" as const));
 
     for (let meiaHora = 0; meiaHora <= 46; meiaHora++) {
@@ -339,20 +365,56 @@ describe("a fila de envio", () => {
     expect(await correio().contagemDoDia(agora().slice(0, 10))).toEqual({ desistencia: 1 });
   });
 
-  it("um endereço recebe no máximo dez por dia, e o aviso de segurança passa assim mesmo", async () => {
+  it("passado o teto do dia, a recuperação sai uma por hora, e o aviso passa assim mesmo", async () => {
     const a = await conta();
     await encher(a.email);
     adiantado = HORA + MINUTO;
     await encher(a.email);
-    adiantado = 2 * HORA + 2 * MINUTO;
 
-    await pedir(a.email);
+    adiantado = HORA + 10 * MINUTO;
+    const { link } = await pedir(a.email);
     await correio().despachar();
     expect(provedor.entregues).toHaveLength(LIMITES_DE_EMAIL.porDiaEEndereco);
-
-    await avisar(a.email);
+    await avisar(a);
     await correio().despachar();
     expect(chegaram().at(-1)).toBe("senha_trocada");
+
+    // Uma hora depois do último envio de recuperação, e não um dia depois do primeiro.
+    adiantado = 2 * HORA + 2 * MINUTO;
+    await correio().despachar();
+    expect(links().at(-1)).toBe(link);
+  });
+
+  it("a confirmação tem a sua conta, e o descarte pelo teto diz o motivo", async () => {
+    const a = await conta();
+    await encherDeConfirmacoes(a.email);
+    adiantado = HORA + MINUTO;
+    await encherDeConfirmacoes(a.email);
+    adiantado = 2 * HORA + 2 * MINUTO;
+
+    await correio().enfileirar(confirmacao(a));
+    await correio().despachar();
+    const { link } = await pedir(a.email);
+    await correio().despachar();
+
+    expect(chegaram().filter((tipo) => tipo === "confirmacao")).toHaveLength(
+      LIMITES_DE_EMAIL.porDiaEEndereco,
+    );
+    expect(links().at(-1)).toBe(link);
+    expect(registros).toContainEqual(expect.objectContaining({ codigo: "limite_do_dia" }));
+    expect((await correio().contagemDoDia(agora().slice(0, 10))).limite_do_dia).toBe(1);
+  });
+
+  it("o aviso guarda a conta declarada, mesmo que o endereço mude antes", async () => {
+    const a = await conta();
+    await ambiente.comoAdmin(`UPDATE identity."user" SET email = 'novo-' || email WHERE id = $1`, [
+      a.titular,
+    ]);
+
+    await avisar(a);
+    await correio().despachar();
+
+    expect(provedor.entregues.map((e) => e.mensagem.para)).toEqual([a.email]);
   });
 
   it("na troca do segredo, a versão anterior ainda lê a fila e a supressão", async () => {
@@ -467,10 +529,11 @@ describe("a fila de envio", () => {
       conta: crypto.randomUUID(),
     });
     await correio().enfileirar({
-      tipo: "senha_trocada",
+      tipo: "recuperacao",
       para: "ninguem@exemplo.invalid",
       assunto: "",
       texto: "",
+      link: "https://exemplo.invalid/nova-senha#sintetico",
     });
     await pedir(a.email);
     await pedir(a.email);

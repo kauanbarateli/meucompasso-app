@@ -16,7 +16,8 @@ export type MensagemDeEmail =
   | { tipo: "recuperacao"; para: string; assunto: string; texto: string; link: string }
   /** Ao endereço que deixou de ser o da conta: quem chama diz de que conta ele era. */
   | { tipo: "email_trocado"; para: string; assunto: string; texto: string; conta: string }
-  | { tipo: "senha_trocada"; para: string; assunto: string; texto: string };
+  /** Quem chama diz de quem é: o endereço pode mudar antes de a mensagem ser guardada. */
+  | { tipo: "senha_trocada"; para: string; assunto: string; texto: string; conta: string };
 
 export interface Envio {
   de: { nome: string; endereco: string };

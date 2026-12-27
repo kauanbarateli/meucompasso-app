@@ -42,7 +42,7 @@ CREATE INDEX email_suppression_expiration ON identity.email_suppression (expires
 -- A contagem do dia, sem endereço nem titular.
 CREATE TABLE identity.email_count (
   day date NOT NULL,
-  outcome text NOT NULL CHECK (outcome IN ('enviado', 'devolvido', 'reclamacao', 'desistencia', 'suprimido')),
+  outcome text NOT NULL CHECK (outcome IN ('enviado', 'devolvido', 'reclamacao', 'desistencia', 'suprimido', 'limite_do_dia')),
   total bigint NOT NULL,
   PRIMARY KEY (day, outcome)
 );

@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from "pg";
 
 type ValidarSenha = (email: string) => string | null;
 type Resultado =
-  | { situacao: "trocada"; email: string | null; cookie?: string }
+  | { situacao: "trocada"; titular: string; email: string | null; cookie?: string }
   | { situacao: "link_invalido" | "senha_atual_incorreta" | "sem_sessao" }
   | { situacao: "senha_recusada"; motivo: string };
 
@@ -60,7 +60,8 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number) {
       [acesso.titular, agora],
     );
     await conexao.query('DELETE FROM identity."session" WHERE "userId" = $1', [acesso.titular]);
-    return { situacao: "trocada", email: acesso.confirmado ? acesso.email : null } as const;
+    const email = acesso.confirmado ? acesso.email : null;
+    return { situacao: "trocada", titular: acesso.titular, email } as const;
   }
 
   return {

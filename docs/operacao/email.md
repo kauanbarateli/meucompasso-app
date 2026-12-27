@@ -34,3 +34,10 @@ Regra do Gmail para quem envia, lida em 27/12/2026 na [página oficial](https://
 2. Depois de um dia, que é o prazo mais longo de uma mensagem, tire o anterior e publique de novo.
 
 Ao tirar o anterior, **esquecem-se as supressões gravadas com ele**: os endereços que devolveram ou reclamaram voltam a receber até devolver de novo. Quem quiser mantê-las espera os seis meses da supressão antes do passo 2. Mensagem que não abre é desistida e aparece no registro com o código `ilegivel`.
+
+## Para o dia em que houver provedor
+
+- `deVerdade` vem do provedor montado, e não de um valor fixo na montagem: é ele que passa a exigir `EMAIL_SEGREDO`.
+- O segredo de desenvolvimento é recusado onde há envio de verdade, mesmo informado na variável.
+- Falta a tela para reativar um endereço suprimido. Hoje ele só volta a receber quando a supressão vence, em seis meses, e isso vale também para o aviso de segurança.
+- Falta o aviso dentro do aplicativo de que o e-mail da conta não está recebendo.
