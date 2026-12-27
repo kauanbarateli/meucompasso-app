@@ -1,22 +1,9 @@
-provas/foco-tipos-cofre (e2d8d2b9d93ff8fea84cbd0f6c782094430ac39b): VERMELHO
+provas/foco-tipos-cofre (576c0857f3c00bfd51d452b35cde7c6b6bb1c3e3): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 22 s
+tipos: failure, 24 s
   $ tsc -b
-  packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
-  packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
-  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
-  apps/mac/pacote/casca.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Formatter would have printed the following content:
-      523 523 │           {cliente && (
-      524 524 │             <ProvedorDoCliente {...cliente}>
-      525     │ - ············<EnviosDoMac><Telas·{...registro}·/></EnviosDoMac>
-          525 │ + ············<EnviosDoMac>
-          526 │ + ··············<Telas·{...registro}·/>
-          527 │ + ············</EnviosDoMac>
-      526 528 │             </ProvedorDoCliente>
-      527 529 │           )}
   apps/web/app/[...destino]/page.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
       23 23 │     const politica = cabecalhos.get("content-security-policy") ?? "";
@@ -40,11 +27,24 @@ tipos: failure, 22 s
          50 │ + ····cabecalhos.delete(nome);
       50 51 │     const { pathname } = new URL(pedido.url);
       51 52 │     // Rotas próprias não recebem outra política, mas os cabeçalhos forjados são retirados.
-  apps/web/roteiro/drive-mac-retomada.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Formatter would have printed the following content:
-      13 13 │       ({ ITEM, SELECOES, ENVIOS }) => {
-      14 14 │         type Pedido = { type: string; name?: string; transfer_id?: string; selection_id?: string };
-      15    │ - ······const·canal·=·(window·as·unknown·as·{
-      16    │ - ········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
-      17    │ - ······}).webkit.messageHandlers.ponte;
-         15 │ + ······const·canal·=·(
+  apps/web/tests/cabecalhos.test.ts:2:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+    × Sort these imports.
+       1 │ /** Toda página sai com a política de conteúdo do próprio pedido e os cabeçalhos de segurança. */
+     > 2 │ import { readdirSync } from "node:fs";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     > 3 │ import { fileURLToPath } from "node:url";
+     > 4 │ import { afterEach, describe, expect, it, vi } from "vitest";
+     > 5 │ import { config, proxy } from "../proxy.ts";
+     > 6 │ import { politicaDeConteudo } from "../servidor/cabecalhos.ts";
+     > 7 │ import * as servico from "../servidor/montagem.ts";
+     > 8 │ import { FORNECEDORES, foraDaLista } from "../servidor/fornecedores.ts";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+       9 │
+      10 │ const CASA = "http://localhost:3000";
+    i Safe fix: Organize imports and exports (Biome)
+        5   5 │   import { config, proxy } from "../proxy.ts";
+        6   6 │   import { politicaDeConteudo } from "../servidor/cabecalhos.ts";
+        7     │ - import·*·as·servico·from·"../servidor/montagem.ts";
+        8     │ - import·{·FORNECEDORES,·foraDaLista·}·from·"../servidor/fornecedores.ts";
+            7 │ + import·{·FORNECEDORES,·foraDaLista·}·from·"../servidor/fornecedores.ts";
+            8 │ + import·*·as·servico·from·"../servidor/montagem.ts";
