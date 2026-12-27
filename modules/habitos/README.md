@@ -49,3 +49,5 @@ A regra consultou o módulo de hábitos do projeto anterior, sem copiar código:
 Testar: `pnpm vitest run modules/habitos` (os testes com banco precisam do Docker).
 
 Cliente de fora do aplicativo, com `habitos.ler` e `habitos.escrever`, lê, cria, edita, marca, pausa e arquiva. Nenhum comando de hábitos apaga de vez, então nada é reservado com `soNoAplicativo` (ADR 0029).
+
+A cópia inclui hábitos, metas, marcas e períodos parados, com rótulos de leitura. As quatro listas são lidas no mesmo retrato do módulo. **Ameaça:** uma leitura sem filtro revelaria hábitos de outra conta. **Motivo:** cada consulta filtra o titular e o banco aplica a política por linha. **Limite:** esta leitura materializa o módulo antes de escrever suas páginas.

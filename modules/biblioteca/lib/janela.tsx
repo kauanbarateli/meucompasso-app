@@ -89,7 +89,7 @@ export function JanelaBiblioteca({
   salvou: (recibo: Recibo, acao: AcaoDeLeitura) => void;
   atualizeRegistro?: (id: string) => Promise<RegistroLido | undefined>;
 }) {
-  const { ids } = useCliente();
+  const { ids, aceitesConfirmados = 0 } = useCliente();
   const [novoId, setNovoId] = useState(() => ids.novo());
   const [registroSalvo, setRegistroSalvo] = useState(false);
   const aguardaNovaLeitura = useRef(false);
@@ -187,6 +187,18 @@ export function JanelaBiblioteca({
     setFecharAposAtualizar(false);
     if (!alterado) fechar();
   }, [alterado, fechar, fecharAposAtualizar]);
+
+  // Aceitos os textos com a janela aberta, o aviso sai e o foco vai a quem salva. Nada é salvo
+  // sozinho.
+  const botaoDeSalvar = useRef<HTMLButtonElement>(null);
+  const aceitesVistos = useRef(aceitesConfirmados);
+  useEffect(() => {
+    if (aceitesVistos.current === aceitesConfirmados) return;
+    aceitesVistos.current = aceitesConfirmados;
+    if (!erro?.aceitePendente) return;
+    setErro(undefined);
+    (confirmacao.current ?? botaoDeSalvar.current)?.focus();
+  }, [aceitesConfirmados, erro]);
 
   function descartar() {
     setPagina(dizer(registro?.page));
@@ -588,6 +600,7 @@ export function JanelaBiblioteca({
             </Botao>
           ) : (
             <Botao
+              ref={botaoDeSalvar}
               type="submit"
               className="dialogo-salvar"
               variante={novaObra ? "principal" : "horizonte"}

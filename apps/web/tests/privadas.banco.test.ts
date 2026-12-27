@@ -3,7 +3,9 @@
  * pastas da aplicação: tela ou rota nova já nasce coberta, e só sai da regra quem entrar na
  * lista de públicas, com o motivo.
  */
+
 import { fuso } from "@app/base/tempo";
+import { CAMINHOS_DO_TIMBRO } from "@app/reunioes/servidor";
 import { CAMINHOS_DE_ARQUIVOS } from "@app/servidor/arquivos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +62,9 @@ const PARTE_SINTETICA = `${EXPORTACAO}/${ARQUIVO_SINTETICO}/1`;
 const POR_CAMINHO: Record<string, readonly string[]> = {
   "/api/v1/exportacao/[[...parte]]": [EXPORTACAO, PARTE_SINTETICA],
   "/oauth/[...caminho]": CAMINHOS_DA_AUTORIZACAO,
+  "/api/v1/timbro/[...caminho]": CAMINHOS_DO_TIMBRO.map(
+    (prefixo) => `${prefixo}/${ARQUIVO_SINTETICO}`,
+  ),
   "/api/v1/arquivos/[...caminho]": CAMINHOS_DE_ARQUIVOS.map((caminho) =>
     caminho.replace("[id]", ARQUIVO_SINTETICO),
   ),
@@ -380,7 +385,9 @@ describe("com sessão e texto por aceitar", () => {
         expect([metodo, resposta.status, await resposta.json()]).toMatchObject([
           metodo,
           403,
-          { error: { code: "aceite_pendente" } },
+          endereco.startsWith("/api/v1/timbro/")
+            ? { code: "aceite_pendente" }
+            : { error: { code: "aceite_pendente" } },
         ]);
       }
     },

@@ -211,3 +211,65 @@ it("mostra o nome atual e o caminho de pastas e abre o arquivo correspondente em
     }
   }
 });
+
+it("inclui transcrição e publicação na cópia da conta sem expor outra conta", async () => {
+  const prova = await montar();
+  const outra = await ambiente.pessoa();
+  const documentoA = ambiente.novoId();
+  const documentoB = ambiente.novoId();
+  const publicacaoA = ambiente.novoId();
+  const publicacaoB = ambiente.novoId();
+  for (const [titular, documento, publicacao, texto] of [
+    [prova.pessoa.titular, documentoA, publicacaoA, "Fala sintética de A"],
+    [outra.titular, documentoB, publicacaoB, "Fala sintética de B"],
+  ]) {
+    await ambiente.comoAdmin(
+      "INSERT INTO drive_entries (owner_id, id, name, modified_at, channel) VALUES ($1, $2, 'Reunião sintética', now(), 'timbro')",
+      [titular, documento],
+    );
+    await ambiente.comoAdmin(
+      "INSERT INTO drive_transcripts (owner_id, id, content, stored_size) VALUES ($1, $2, $3::jsonb, 100)",
+      [titular, documento, JSON.stringify({ utterances: [{ text: texto }] })],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at, document_id, digest)
+       VALUES ($1, $2, $3, 'cliente-sintetico', '1', now(), $4, decode(repeat('ab', 32), 'hex'))`,
+      [titular, publicacao, ambiente.novoId(), documento],
+    );
+  }
+  await prova.pedirCopia();
+  await prova.executor.executar();
+  const entradas = await prova.abrirCopia();
+  const textos = [...entradas.values()].join("\n");
+  expect(textos).toContain("Fala sintética de A");
+  expect(textos).not.toContain("Fala sintética de B");
+  const registros = [...entradas.entries()]
+    .filter(([nome]) => nome.startsWith("dados/") && nome.endsWith(".json"))
+    .map(([, conteudo]) => JSON.parse(conteudo));
+  expect(registros).toContainEqual(
+    expect.objectContaining({
+      modulo: "arquivos",
+      tipo: "transcricoes",
+      registro: expect.objectContaining({
+        id: documentoA,
+        content: { utterances: [{ text: "Fala sintética de A" }] },
+      }),
+    }),
+  );
+  expect(registros).toContainEqual(
+    expect.objectContaining({
+      modulo: "reunioes",
+      tipo: "publicacoes",
+      registro: expect.objectContaining({ id: publicacaoA, document_id: documentoA }),
+    }),
+  );
+  expect(registros).toContainEqual(
+    expect.objectContaining({
+      modulo: "arquivos",
+      tipo: "itens-do-drive",
+      registro: expect.objectContaining({ id: documentoA, kind: "file", origin: "timbro" }),
+    }),
+  );
+  expect(textos).not.toContain(publicacaoB);
+  expect(textos).not.toContain(documentoB);
+});

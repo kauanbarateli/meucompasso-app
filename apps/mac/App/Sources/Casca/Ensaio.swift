@@ -69,6 +69,12 @@
                 for item in (NSApp.mainMenu?.items ?? []).flatMap({ $0.submenu?.items ?? [] })
                 where item.title == ordem["item"] {
                     if let acao = item.action {
+                        // Encerrar espera a resposta num laço próprio. Chamado de dentro desta tarefa,
+                        // ele prenderia a fila principal, e o ensaio pararia de atender.
+                        if acao == #selector(NSApplication.terminate(_:)) {
+                            NSApp.perform(acao, with: item, afterDelay: 0)
+                            return ["feito": true]
+                        }
                         return ["feito": NSApp.sendAction(acao, to: item.target, from: item)]
                     }
                 }
@@ -159,8 +165,10 @@
             var resposta: [String: Any] = [
                 "lidos": lidos,
                 "achados": valores.indices.map { i -> [String: Any] in
-                    let nosRegistros = mensagens?.filter { $0.contains(valores[i]) }.count ?? 0
-                    return ["arquivos": achados[i], "registros": nosRegistros]
+                    // Sem a leitura do registro não há contagem: faltar não é o mesmo que zero.
+                    var achado: [String: Any] = ["arquivos": achados[i]]
+                    if let mensagens { achado["registros"] = mensagens.filter { $0.contains(valores[i]) }.count }
+                    return achado
                 },
             ]
             if let mensagens { resposta["entradas"] = mensagens.count }
