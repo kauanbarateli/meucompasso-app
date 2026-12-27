@@ -39,7 +39,10 @@ const DESCOBRIR = `(function () {
   window.addEventListener("pageshow", function (evento) {
     if (evento.persisted) cobrir();
   });
-  if (document.visibilityState === "visible") tela.removeAttribute("data-sessao-por-conferir");
+  // A página recarregada só volta a aparecer quando o cliente assentar a entrada da janela.
+  if (document.visibilityState === "visible" && !window.history?.state?.__appJanela) {
+    tela.removeAttribute("data-sessao-por-conferir");
+  }
 })();`;
 
 /** Envolve o que é da conta. `numero` é o do pedido, quando houver política de conteúdo. */

@@ -94,10 +94,35 @@ for (const tema of ["light", "dark"] as const) {
       await expect(campo(page)).toHaveValue("Rascunho sintético");
     });
 
-    test("recarregar uma janela aberta não acrescenta uma volta vazia", async ({ page, app }) => {
+    test("recarregar uma janela aberta não acrescenta uma volta vazia", async ({
+      page,
+      app,
+      casca,
+    }) => {
       await preparar(page, app);
-      await page.reload();
-      await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+      const painel = page.getByRole("heading", { name: "Tarefas de hoje" });
+      if (casca === "next") {
+        let liberar = () => {};
+        const aguardar = new Promise<void>((pronto) => {
+          liberar = pronto;
+        });
+        await page.route("**/_next/static/**/*.js", async (rota) => {
+          await aguardar;
+          await rota.continue().catch(() => {});
+        });
+        try {
+          await page.reload({ waitUntil: "commit" });
+          await expect(painel).toBeAttached();
+          await expect(painel).toBeHidden();
+        } finally {
+          liberar();
+          await page.unrouteAll({ behavior: "wait" });
+        }
+      } else {
+        await page.reload();
+      }
+      await expect(painel).toBeVisible();
+      expect(await page.evaluate(() => history.state?.__appJanela ?? null)).toBeNull();
       await page.goBack();
       await expect(page.getByRole("heading", { name: "Ajustes", exact: true })).toBeVisible();
     });
