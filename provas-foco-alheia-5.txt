@@ -1,0 +1,132 @@
+provas/foco-alheia-5 (74c21050d3b541f9da207e5e82df40230d60e39e): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 60 s, 19 passaram, 1 falharam, 0 pulados
+  1x a lista de entradas sem controle positivo corresponde às exclusões observadas ⇒ AssertionError: expected [ { tipo: 'comando', …(3) }, …(140) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado.banco.test.ts:1202:49 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "modulo": "agenda",
+  diferença: +     "motivo": "controle próprio não foi aplicado: HTTP 200, código invalido",
+  diferença: +     "nome": "alterarPreferenciaGoogle",
+  diferença: +     "tipo": "comando",
+  diferença: +   },
+  diferença: +     "motivo": "sem entidade semeada na conta dona",
+  diferença: +     "nome": "criarReserva",
+  diferença: +     "motivo": "entrada alheia ou ausente inválida",
+  diferença: +     "nome": "editarOcorrencia",
+  diferença: +     "nome": "excluirEvento",
+  diferença: +     "nome": "excluirReserva",
+  diferença: +     "nome": "moverReserva",
+  diferença: +     "nome": "proporAgendaSemDescricao",
+  diferença: +     "nome": "proporAlteracaoAgendaGoogle",
+  diferença: +     "nome": "proporCriacaoAgendaGoogle",
+  diferença: +     "nome": "restaurarEvento",
+  diferença: +     "nome": "restaurarReserva",
+  diferença: +     "modulo": "arquivos",
+  diferença: +     "motivo": "controle próprio não foi aplicado: HTTP 200, código sem_permissao",
+  diferença: +     "nome": "copiarDoGoogle",
+  diferença: +     "motivo": "controle próprio não foi aplicado: HTTP 200, código ciclo",
+  medida 1x {"medida":"mc30-02","modulo":"conta","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"tarefas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"clickup","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"projetos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"habitos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"estudos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"financas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"agenda","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"avisos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"biblioteca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"captura","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"notas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"arquivos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"reunioes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"exportacao","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"operacoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"conexoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"cofre","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"assistente","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"painel","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"busca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"modulos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"servico","tabelas_sem_massa":["public.account_erasures"],"consultas_sem_massa":[],"rotas_sem_prova":["/.well-known/oauth-authorization-server/oauth","/.well-known/oauth-protected-resource","/.well-known/oauth-protected-resource/api/mcp","/api","/api/[...caminho]","/api/aceite","/api/cancelar-avisos","/api/comecar-outra-conta","/api/conexoes/[servico]/autorizar","/api/conexoes/[servico]/retorno","/api/conexoes/google/seletor/autorizar","/api/conexoes/google/seletor/retorno","/api/conferir-recuperacao","/api/confirmar-email","/api/conta","/api/entrar","/api/exclusao","/api/mcp","/api/nova-senha","/api/operacao","/api/operacao/diagnostico","/api/operacao/vivo","/api/recuperar-senha","/api/reenviar-confirmacao","/api/sair","/api/saude","/api/saude/banco","/api/trabalhos","/api/trocar-email","/api/trocar-senha","/api/v1/arquivos/[...caminho]","/api/v1/comandos","/api/v1/consultas/[nome]","/api/v1/exportacao/[[...parte]]","/api/v1/extratos/previa","/api/v1/lote-de-consultas","/api/v1/privadas/[nome]","/api/v1/rascunhos/chave","/api/v1/sync/recebimento"]}
+  medida 1x {"medida":"mc30-02","modulo":"servico","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":["/api/v1/timbro/[...caminho]","/api/webhooks/clickup/[canal]","/oauth/[...caminho]"]}
+  medida 1x {"medida":"mc30-02-matriz","matriz":"consultas","total":97,"com_controle_positivo":87,"com_tentativa_alheia":97,"sem_controle_e_sem_tentativa":0}
+  medida 1x {"medida":"mc30-02-matriz","matriz":"consultas de fora e pelo corpo","total":16,"com_controle_positivo":5,"com_tentativa_alheia":16,"sem_controle_e_sem_tentativa":0}
+  medida 1x {"medida":"mc30-02-controle","tipo":"consultas-corpo","aprovados":5}
+  medida 1x {"medida":"mc30-02-matriz","matriz":"comandos","total":203,"com_controle_positivo":83,"com_tentativa_alheia":203,"sem_controle_e_sem_tentativa":0}
+  medida 1x {"g":"consulta|clickup|entrada própria não passou ou não distinguiu alvo ausente","n":1,"nomes":["catalogoClickUp"]}
+  medida 1x {"g":"consulta|projetos|entrada própria não passou ou não distinguiu alvo ausente","n":1,"nomes":["projetosDoRegistro"]}
+  medida 1x {"g":"consulta|agenda|entrada própria não passou ou não distinguiu alvo ausente","n":2,"nomes":["pendenciaAgendaGoogle","detalheDaReserva"]}
+  medida 1x {"g":"consulta|avisos|entrada própria não passou ou não distinguiu alvo ausente","n":1,"nomes":["avisoDoItem"]}
+  medida 1x {"g":"consulta|captura|entrada própria não passou ou não distinguiu alvo ausente","n":2,"nomes":["capturas","capturaDeOrigem"]}
+  medida 1x {"g":"consulta|reunioes|entrada própria não passou ou não distinguiu alvo ausente","n":2,"nomes":["origemDaReuniao","transcricaoDaOcorrencia"]}
+  medida 1x {"g":"consulta|conexoes|entrada própria não passou ou não distinguiu alvo ausente","n":1,"nomes":["eventosDoGoogle"]}
+  medida 1x {"g":"consulta|assistente|entrada própria não passou ou não distinguiu alvo ausente","n":2,"nomes":["propostasDoAssistente","previaDaRegra"]}
+  medida 1x {"g":"consulta|projetos|provedor simulado não configurado ou entrada própria recusada","n":1,"nomes":["historicoDeDelegacoesDoProjeto"]}
+  medida 1x {"g":"consulta|estudos|entrada própria não passou ou não distinguiu alvo ausente","n":1,"nomes":["previaDoPlano"]}
+  medida 1x {"g":"consulta|agenda|provedor simulado não configurado ou entrada própria recusada","n":1,"nomes":["leituraAgendaGoogle"]}
+  medida 1x {"g":"consulta|arquivos|provedor simulado não configurado ou entrada própria recusada","n":2,"nomes":["mensagemGmail","metadadosDaCopiaDoGoogle"]}
+  medida 1x {"g":"consulta|conexoes|provedor simulado não configurado ou entrada própria recusada","n":3,"nomes":["arquivosGoogle","navegarDriveGoogle","fotoDoParticipante"]}
+  medida 1x {"g":"consulta|assistente|provedor simulado não configurado ou entrada própria recusada","n":1,"nomes":["perguntaLivre"]}
+  medida 1x {"g":"comando|conta|controle próprio não foi aplicado: HTTP 200, código invalido","n":1,"nomes":["mudarAparencia"]}
+  medida 1x {"g":"comando|conta|controle próprio não foi aplicado: HTTP 200, código capa_indisponivel","n":1,"nomes":["alterarCapaDoPainel"]}
+  medida 1x {"g":"comando|conta|entrada alheia ou ausente inválida","n":2,"nomes":["trocarFuso","recusarFuso"]}
+  medida 1x {"g":"comando|tarefas|controle próprio não foi aplicado: HTTP 200, código situacao_invalida","n":1,"nomes":["concluirTarefa"]}
+  medida 1x {"g":"comando|tarefas|controle próprio não foi aplicado: HTTP 200, código versao_antiga","n":1,"nomes":["restaurarTarefaEditada"]}
+  medida 1x {"g":"comando|clickup|sem entidade semeada na conta dona","n":1,"nomes":["moverTarefaClickUp"]}
+  medida 1x {"g":"comando|projetos|controle próprio não foi aplicado: HTTP 200, código projeto_indisponivel","n":2,"nomes":["vincularTarefa","vincularRegistro"]}
+  medida 1x {"g":"comando|habitos|entrada alheia ou ausente inválida","n":2,"nomes":["marcarDia","desmarcarDia"]}
+  medida 1x {"g":"comando|estudos|entrada alheia ou ausente inválida","n":7,"nomes":["pausarSessaoEstudo","retomarSessaoEstudo","encerrarSessaoEstudo","corrigirSessaoEstudo","desfazerSessaoEstudo","editarCurso","replanejarPlano"]}
+  medida 1x {"g":"comando|estudos|controle próprio não foi aplicado: HTTP 200, código habito_indisponivel","n":1,"nomes":["ligarEstudoAoHabito"]}
+  medida 1x {"g":"comando|estudos|sem entidade semeada na conta dona","n":1,"nomes":["selecionarCurso"]}
+  medida 1x {"g":"comando|estudos|controle próprio não foi aplicado: HTTP 200, código registro_indisponivel","n":5,"nomes":["fixarSessao","excluirPlano","iniciarSessaoEstudo","registrarSessaoEstudo","aceitarPlano"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código ja_paga","n":1,"nomes":["pagarConta"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código invalido","n":1,"nomes":["mudarRepeticao"]}
+  medida 1x {"g":"comando|financas|sem entidade semeada na conta dona","n":5,"nomes":["acertarOcorrencia","excluirItemDaFatura","restaurarItemDaFatura","gerarOcorrencia","lancarNaFatura"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código lancamento_da_fatura","n":1,"nomes":["excluirLancamento"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código compra_ja_paga","n":1,"nomes":["excluirCompra"]}
+  medida 1x {"g":"comando|agenda|entrada alheia ou ausente inválida","n":2,"nomes":["editarOcorrencia","excluirEvento"]}
+  medida 1x {"g":"comando|agenda|sem entidade semeada na conta dona","n":8,"nomes":["restaurarEvento","moverReserva","excluirReserva","restaurarReserva","criarReserva","proporAlteracaoAgendaGoogle","proporCriacaoAgendaGoogle","proporAgendaSemDescricao"]}
+  medida 1x {"g":"comando|agenda|controle próprio não foi aplicado: HTTP 200, código invalido","n":1,"nomes":["alterarPreferenciaGoogle"]}
+  medida 1x {"g":"comando|avisos|sem entidade semeada na conta dona","n":2,"nomes":["mudarAviso","marcarAviso"]}
+  medida 1x {"g":"comando|avisos|controle próprio não foi aplicado: HTTP 200, código ainda_nao_tocou","n":2,"nomes":["adiarAviso","marcarAvisoVisto"]}
+  medida 1x {"g":"comando|avisos|controle próprio não foi aplicado: HTTP 200, código invalido","n":1,"nomes":["editarPreferenciaDeAviso"]}
+  medida 1x {"g":"comando|biblioteca|sem entidade compatível na conta de controle","n":9,"nomes":["corrigirRegistroDeLeitura","excluirRegistroDeLeitura","desfazerExclusaoDeLeitura","desfazerAssistido","alterarObra","excluirObra","desfazerExclusaoDeObra","desligarNotaDaObra","religarNotaAObra"]}
+  medida 1x {"g":"comando|captura|controle próprio não foi aplicado: HTTP 200, código destino_indisponivel","n":1,"nomes":["converterCaptura"]}
+  medida 1x {"g":"comando|notas|controle próprio não foi aplicado: HTTP 200, código documento_invalido","n":3,"nomes":["salvarNota","criarNota","guardarVersaoDaNota"]}
+  medida 1x {"g":"comando|notas|controle próprio não foi aplicado: HTTP 200, código invalido","n":1,"nomes":["organizarNota"]}
+  medida 1x {"g":"comando|notas|sem entidade compatível na conta de controle","n":1,"nomes":["escolherVersaoDaNota"]}
+  medida 1x {"g":"comando|reunioes|sem entidade compatível na conta de controle","n":4,"nomes":["apagarResumoDaReuniao","aceitarSugestao","recusarSugestao","alterarVinculoDaTranscricao"]}
+  medida 1x {"g":"comando|operacoes|controle próprio não foi aplicado: HTTP 400, código invalido","n":3,"nomes":["confirmarOperacao","encerrarOperacao","reproporOperacao"]}
+  medida 1x {"g":"comando|conexoes|sem entidade compatível na conta de controle","n":3,"nomes":["desligarAgendaDoGoogle","desligarFotosDoGoogle","escolherCalendarioDoGoogle"]}
+  medida 1x {"g":"comando|conexoes|sem entidade semeada na conta dona","n":2,"nomes":["desligarGmailDoGoogle","desligarDriveDoGoogle"]}
+  medida 1x {"g":"comando|cofre|controle próprio não foi aplicado: HTTP 400, código invalido","n":1,"nomes":["confirmarCofre"]}
+  medida 1x {"g":"comando|cofre|sem entidade semeada na conta dona","n":5,"nomes":["editarItemDoCofre","recomecarCofre","trocarCofrePorSenha","trocarCofrePorRecuperacao","criarItemDoCofre"]}
+  medida 1x {"g":"comando|assistente|entrada alheia ou ausente inválida","n":1,"nomes":["alterarFonteDaIa"]}
+  medida 1x {"g":"comando|assistente|controle próprio não foi aplicado: HTTP 200, código acao_indisponivel","n":2,"nomes":["confirmarProposta","prepararProposta"]}
+  medida 1x {"g":"comando|assistente|controle próprio não foi aplicado: HTTP 200, código sem_desfazer","n":1,"nomes":["desfazerProposta"]}
+  medida 1x {"g":"comando|assistente|controle próprio não foi aplicado: HTTP 200, código regra_indisponivel","n":3,"nomes":["desfazerExecucaoDaRegra","desfazerItemDaRegra","criarRegraPessoal"]}
+  medida 1x {"g":"comando|painel|sem entidade semeada na conta dona","n":1,"nomes":["mudarPainel"]}
+  medida 1x {"g":"comando|busca|entrada alheia ou ausente inválida","n":1,"nomes":["salvarAtalhos"]}
+  medida 1x {"g":"comando|modulos|controle próprio não foi aplicado: HTTP 200, código invalido","n":1,"nomes":["mudarEscolhaDeModulo"]}
+  medida 1x {"g":"comando|conta|sem entidade semeada na conta dona","n":1,"nomes":["encerrarAgente"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código repeticao_mudou","n":1,"nomes":["dividirRepeticao"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código lancamento_invalido","n":1,"nomes":["criarLancamento"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código orcamento_do_mes_ja_existe","n":1,"nomes":["criarOrcamento"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código meta_indisponivel","n":1,"nomes":["registrarAporte"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código cartao_indisponivel","n":2,"nomes":["criarCompra","pagarFatura"]}
+  medida 1x {"g":"comando|financas|controle próprio não foi aplicado: HTTP 200, código extrato_invalido","n":1,"nomes":["importarExtrato"]}
+  medida 1x {"g":"comando|avisos|controle próprio não foi aplicado: HTTP 200, código tipo_sem_aviso","n":1,"nomes":["criarPreferenciaDeAviso"]}
+  medida 1x {"g":"comando|biblioteca|controle próprio não foi aplicado: HTTP 200, código nao_encontrado","n":3,"nomes":["registrarLeitura","registrarAssistido","ligarNotaAObra"]}
+  medida 1x {"g":"comando|arquivos|sem entidade semeada na conta dona","n":1,"nomes":["proporEnvioGmail"]}
+  medida 1x {"g":"comando|arquivos|controle próprio não foi aplicado: HTTP 200, código ciclo","n":1,"nomes":["criarPasta"]}
+  medida 1x {"g":"comando|arquivos|controle próprio não foi aplicado: HTTP 200, código envio_invalido","n":1,"nomes":["registrarEnvioDoDrive"]}
+  medida 1x {"g":"comando|arquivos|controle próprio não foi aplicado: HTTP 200, código sem_permissao","n":1,"nomes":["copiarDoGoogle"]}
+  medida 1x {"g":"comando|reunioes|sem entidade semeada na conta dona","n":1,"nomes":["encerrarConexaoDeTranscricao"]}
+  medida 1x {"g":"comando|reunioes|controle próprio não foi aplicado: HTTP 200, código nao_encontrado","n":5,"nomes":["gerarResumoDaReuniao","procurarTarefasNaReuniao","criarTarefaDaFala","criarRegraDeTranscricao","vincularTranscricaoAoEvento"]}
+  medida 1x {"g":"comando|conexoes|controle próprio não foi aplicado: HTTP 200, código sem_permissao","n":1,"nomes":["registrarArquivoGoogle"]}
+  medida 1x {"g":"comando|cofre|entrada alheia ou ausente inválida","n":1,"nomes":["configurarCofre"]}
+  medida 1x {"g":"comando|assistente|controle próprio não foi aplicado: HTTP 200, código politica_desatualizada","n":1,"nomes":["autorizarFonteDaIa"]}
+  medida 1x {"g":"comando|busca|controle próprio não foi aplicado: HTTP 200, código registro_indisponivel","n":1,"nomes":["registrarAbertura"]}
+  medida 1x {"g":"comando|modulos|controle próprio não foi aplicado: HTTP 200, código modulo_desconhecido","n":1,"nomes":["criarEscolhaDeModulo"]}
