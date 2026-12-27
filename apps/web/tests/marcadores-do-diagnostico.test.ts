@@ -30,6 +30,12 @@ it("cada página e seção registrada tem uma tela coberta pelo diagnóstico", (
     expect(Object.hasOwn(CAMINHOS_DO_DIAGNOSTICO, caminho), caminho).toBe(true);
   expect(telaDoDiagnostico("/termos/1")).toBe("termos");
   expect(telaDoDiagnostico("/privacidade/1")).toBe("privacidade");
+  expect(telaDoDiagnostico("/recuperar-senha")).toBe("recuperar_senha");
+  expect(
+    telaDoDiagnostico(
+      new URL("https://exemplo.invalid/nova-senha#token=MARCADOR-SEGREDO").pathname,
+    ),
+  ).toBe("nova_senha");
   expect(telaDoDiagnostico("/nao-existe")).toBe("nao_encontrado");
 });
 
@@ -106,4 +112,21 @@ it("agrupa erros repetidos por tela durante um minuto", () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("a página de nova senha relata somente o marcador fixo, sem o fragmento secreto", async () => {
+  const avisos: unknown[] = [];
+  const janela = new EventTarget();
+  const endereco = new URL("https://exemplo.invalid/nova-senha#token=MARCADOR-SEGREDO");
+  const parar = observarErrosDaInterface(
+    janela,
+    () => telaDoDiagnostico(endereco.pathname),
+    async (aviso) => {
+      avisos.push(aviso);
+    },
+  );
+  janela.dispatchEvent(new Event("error"));
+  expect(avisos).toEqual([{ code: "falha_interface", screen: "nova_senha" }]);
+  expect(JSON.stringify(avisos)).not.toContain("MARCADOR-SEGREDO");
+  parar();
 });

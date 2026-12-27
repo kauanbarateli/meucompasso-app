@@ -91,7 +91,7 @@ export function Aceite({
           </Botao>
         </form>
       </Bloco>
-      {/* Aqui entram baixar os dados (LG-01) e excluir a conta (LG-02), quando existirem. */}
+      {!semConta && <a href="/aceite/baixar-dados">Baixar meus dados</a>}
       <FormularioDeSair conta={conta} />
     </main>
   );

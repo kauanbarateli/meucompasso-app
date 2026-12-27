@@ -2,9 +2,18 @@
 -- SELECT(owner_id) em accounts, sem direito de ler diagnostic_ref.
 ALTER TABLE public.accounts ADD COLUMN diagnostic_ref uuid DEFAULT gen_random_uuid();
 
+-- A cópia recebe a leitura somente quando seu papel ingressa neste grupo sem login.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_backup_diagnostico') THEN
+    CREATE ROLE app_backup_diagnostico NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+  END IF;
+END
+$$;
+
 CREATE SCHEMA operation_diagnostics;
 REVOKE ALL ON SCHEMA operation_diagnostics FROM PUBLIC;
-GRANT USAGE ON SCHEMA operation_diagnostics TO app_worker;
+GRANT USAGE ON SCHEMA operation_diagnostics TO app_worker, app_backup_diagnostico;
 
 CREATE TABLE operation_diagnostics.events (
   request_id uuid NOT NULL,
@@ -43,3 +52,4 @@ CREATE INDEX diagnostic_alerts_by_time ON operation_diagnostics.alerts (observed
 GRANT SELECT, INSERT, DELETE ON operation_diagnostics.events TO app_worker;
 GRANT SELECT, UPDATE (active) ON operation_diagnostics.episodes TO app_worker;
 GRANT SELECT, INSERT, DELETE ON operation_diagnostics.alerts TO app_worker;
+GRANT SELECT ON operation_diagnostics.events, operation_diagnostics.episodes, operation_diagnostics.alerts TO app_backup_diagnostico;

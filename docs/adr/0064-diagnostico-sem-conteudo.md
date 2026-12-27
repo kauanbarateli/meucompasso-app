@@ -12,3 +12,5 @@ O quinto erro do servidor nos últimos cinco minutos abre um episódio de alerta
 
 
 A sonda espera 60 segundos entre conferências, além da duração de cada pedido. No Neon, uma consulta nesse intervalo mantém o banco ativo com a suspensão padrão após cinco minutos de inatividade; isso pode consumir aproximadamente 720 horas de processamento por mês de 30 dias, multiplicadas pela capacidade em CU usada. O custo monetário depende do plano e da capacidade e não foi medido. Fonte: [Neon, Scale to Zero](https://neon.com/docs/introduction/scale-to-zero), consultada em 26/12/2026.
+
+A cópia de segurança inclui o esquema de diagnóstico: a recuperação atual confere e copia todos os esquemas de dados e não oferece uma exclusão geral equivalente para ele. Embora os registros sejam temporários, mantê-los na cópia preserva o ponto completo sem alterar o mecanismo de restauração. O grupo sem login `app_backup_diagnostico` concede somente uso do esquema e leitura de suas tabelas; o papel de cópia precisa ser associado ao grupo. Os registros podem permanecer em cópias antigas até elas vencerem.

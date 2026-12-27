@@ -7,8 +7,8 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `api.ts` | `criarApi`: recebe `Request` e devolve `Response` em `/api/v1/comandos` e `/api/v1/consultas/{nome}` |
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
+| `exportacao.ts` | pedido, montagem em segundo plano, entrega e remoção da cópia da conta |
 | `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
-| `diagnostico.ts` | entrega depois da resposta, guarda por 30 dias, contagem e alertas de operação |
 | `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
@@ -38,6 +38,7 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 - **Campos de outro módulo.** Uma leitura pode usar `Contexto.temCapacidade` para esconder um campo de outro módulo. A própria operação continua exigindo a capacidade com que foi registrada.
 - **Número fora da faixa não entra.** `1e999` é recusado na leitura do pedido, sem recibo.
 - **Diagnóstico sem conteúdo.** A lista permite tipo, operação registrada, canal, código, duração, contagem, código do pedido, módulo, versão e referência opaca da conta. A falha leva classe e código técnico permitidos. A guarda expira em 30 dias. O [ADR 0064](../../docs/adr/0064-diagnostico-sem-conteudo.md) descreve os alertas e a entrega.
+- **Confirmação de senha.** Para impedir que um cookie roubado baste para uma ação sensível, `confirmarSenha` confere a senha da própria sessão web no pedido da ação. A porta devolve só o resultado, usa o mesmo limite e a mesma normalização do cadastro, e distingue recusa da senha, sessão ausente, token e falha do serviço. O limite de tentativas será compartilhado com a entrada no MC03-04.
 - **A senha em claro pode ficar na memória.** Ameaça: quem lê a memória do processo a encontra depois de o cadastro terminar. Motivo: o derivado é calculado antes da transação, para nenhuma conexão ficar presa, e chega à biblioteca pelo contexto assíncrono (`identidade.ts`). Uma conexão aberta durante o próprio cadastro herda esse contexto, e a senha fica enquanto ela viver. Limite: nenhum caminho a leva a outro pedido, porque quem espera resposta dessa conexão lê o próprio contexto, e o derivado só é entregue para a mesma senha.
 
 ## A fila
@@ -64,22 +65,6 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 - **O tempo de resposta de `/api/trabalhos`** varia com o que há na fila. Só o vê quem tem o segredo, que é o agendador.
 
 O que demora vai em `preparar`. O registro pode mudar entre as duas partes: `gravar` lê de novo o que decide a gravação, e os comandos levam `observedVersion`.
-
-## Diagnóstico na operação
-
-- `DIAGNOSTICO_ATIVO=1` liga a entrega. `DIAGNOSTICO_VERSAO` informa a versão do serviço. A limpeza diária também recolhe o que já venceu quando a entrega está desligada.
-- `pnpm diagnostico:resumo` mostra falhas, tempo de resposta, alertas e fila no banco local desta cópia. Passe o código do pedido como argumento para localizar o registro. O endereço da operação fica fechado até existir uma credencial própria.
-- `pnpm diagnostico:sonda https://exemplo.invalid /caminho/do/estado` consulta a rota de vida de fora, a cada minuto. O arquivo guarda só o número de falhas seguidas para não repetir o alerta ao reiniciar.
-- O recebimento de erros limita o corpo a 512 bytes, aplica cotas em memória por origem e aceita só código e tela de listas conhecidas. Sem origem de rede verificada, a cota é compartilhada por canal.
-- O servidor Next do roteiro inicia com o diagnóstico ativo. Com as cascas compiladas, `pnpm --filter @app/web roteiro --project next --project next-safari diagnostico.spec.ts` visita as telas e procura os marcadores na guarda local.
-
-### Registro do PostgreSQL em produção
-
-A guarda do serviço cobre os eventos emitidos pela aplicação. O registro nativo do PostgreSQL é separado. Um erro de conversão pode incluir o valor na mensagem principal, mesmo com a verbosidade reduzida e o registro de parâmetros desligado.
-
-Para suprimir o registro nativo de erros abaixo de `PANIC`, configure `log_min_messages = PANIC` no servidor e recarregue a configuração. Mantenha `log_statement = none`, `log_min_error_statement = PANIC` e `log_parameter_max_length_on_error = 0`. Mensagens `PANIC` ainda podem ser emitidas. Antes da abertura, provoque uma falha com um valor sintético e procure o marcador nos registros que o ambiente exporta. [Documentação do PostgreSQL 18, consultada em 26/12/2026](https://www.postgresql.org/docs/18/runtime-config-logging.html#RUNTIME-CONFIG-LOGGING-WHEN).
-
-O envio de e-mail entra pela função `enviarAlerta`. Enquanto a porta de e-mail estiver sem encaixe, os alertas da fila e dos erros ficam na guarda local e a sonda externa escreve apenas seu código, contagem e horário.
 
 ## Operação externa confirmada
 
@@ -163,3 +148,27 @@ Medição isolada no macOS arm64 com PNGs sintéticos de 50 milhões de pixels e
 ### Validação contra o que está gravado
 
 A regra pura confere apenas os campos validados enviados. Para uma decisão que depende do banco, o comando pode declarar `impedimento`: recebe o contexto transacional, o identificador e os campos validados (vazios na exclusão), e devolve código e mensagem ou nulo. Ele roda antes de gravar, depois da validação e da conferência de conflito. A recusa guarda recibo, sem registrar mudança nem consumir identificador. Veja o [ADR 0035](../../docs/adr/0035-validacao-contra-registros.md).
+
+## Baixar os dados
+
+A porta `exportacao.ts` monta o trabalho da fila, usa a guarda privada e serve as partes pela API da sessão. A gravação do pedido e do primeiro trabalho acontece na mesma transação. A restrição por titular reúne pedidos simultâneos na mesma cópia.
+
+O plano fixa os tipos a exportar antes de o trabalho começar. Cada tipo paginado tem contagem independente e um retrato somente leitura. Um módulo legado é lido inteiro enquanto ainda usa a porta antiga. A etapa interrompida recomeça e as anteriores confirmadas são reaproveitadas. A contagem divergente impede a publicação. Partes numeradas em TAR incluem JSON, arquivos guardados, a lista de exclusões e o índice offline `inicio.html`. A porta do módulo fornece os rótulos da leitura e a ordem dos registros. Datas e horas usam o fuso do retrato. O HTML é dividido em páginas por tipo. O relógio da fila registra o mesmo vencimento para todas as partes, sete dias depois que a cópia fica pronta.
+
+**Ameaça.** Outra conta pode ter descoberto o identificador do pacote ou a pessoa pode abrir um texto escrito para ser interpretado como código. A rota confere a sessão e o titular antes de ler a guarda. A versão HTML escapa os campos e tem política de conteúdo restrita. Os endereços apagam o acesso no vencimento mesmo se a guarda ainda não respondeu à limpeza.
+
+**Limite.** O retrato é por tipo. A memória da leitura paginada é limitada pela página e por um registro. O simulador guarda os arquivos em memória e não serve para medir o consumo nas integrações reais. A guarda real precisa das credenciais distintas de leitura e remoção. Uma queda antes da publicação deixa chaves privadas de tentativas anteriores para remoção posterior. O executor repete a remoção da chave exata quando o primeiro resultado é incerto.
+
+**Cofre.** O arquivo geral nunca inclui dados decifrados do Cofre. A confirmação da senha da conta abre o pedido da cópia e não autoriza o desbloqueio próprio do Cofre. Um módulo com esse requisito declara `dadosDaConta.soNoAplicativo`: mantém o inventário e a exclusão da conta, e fica fora do plano da cópia. A guarda comum de arquivos é enumerada à parte, por isso a montagem recusa finalidades dessa guarda em módulos marcados. O Cofre deve manter seus bytes fora da guarda comum.
+
+Tarefas declara a parte paginada pela própria porta de servidor. A parte inclui `created_at`, `changed_at`, `changed_channel` e `completed_at`, além de `deleted_at` para as tarefas excluídas há menos de 30 dias. Tarefas, Conta e Aceites deixam de fora a chave interna do titular, pois a cópia já pertence a uma única conta. Conta e Aceites também omitem a versão interna usada para controlar concorrência. A conferência do TAR compara os campos entregues com o inventário e registra o motivo de cada exclusão.
+
+**Limpeza e recuperação.** Perder todas as tentativas de montagem ou ficar sem um trabalho vivo libera um novo pedido. A limpeza diária procura referências restantes de pedidos vencidos e falhos. Reagenda a remoção exata com espera de um, dois, quatro e até sete dias entre as recuperações definitivas. Uma posse vencida pode voltar à fila enquanto houver tentativa. O prazo de quiescência da chave continua valendo antes de removê-la.
+
+**Arquivos.** Um retrato de metadados no Postgres fixa versões, ordem e contagem. Cada trabalho processa até quatro arquivos e até 50 MB de bytes originais por padrão, preservando o cursor só ao confirmar o lote. Uma queda repete o lote incompleto. Antes de buscar os bytes, uma leitura atual, no papel do titular, confere se a versão ainda existe. Se saiu, confirma só a contagem junto do cursor e informa o total no LEIA-ME. Se a versão continua no banco, bytes ausentes sem remoção confirmada da guarda impedem a publicação. A organização do Drive liga pelo identificador do objeto às versões atuais do retrato de arquivos. O vínculo continua válido depois de renomear e, se a versão sair durante a montagem, a página de destino indica a exclusão.
+
+**Temporários.** Cada passo varre as pastas na entrada e na saída, mesmo quando a montagem falha. A pasta registra o processo que a criou para remover sobras assim que ele sair. Pastas recentes de processos vivos ficam protegidas. Depois de um dia, a limpeza também remove pastas antigas sem número de processo, ou cujo número voltou a ser usado. O limite não inclui cabeçalhos, metadados e fragmentos de HTML. Para os atalhos do Drive, a montagem lê o plano paginado no papel do titular e guarda apenas os identificadores dos arquivos com versão atual num índice temporário em disco. Cada página consulta esse índice, que é removido com a pasta do passo.
+
+**Aplicativos e aceite.** A cópia inclui os aplicativos autorizados da própria conta, as capacidades aprovadas e a data do último aceite da autorização. A função do banco só devolve essa projeção. A sessão web do titular continua exigida durante um aceite pendente, com confirmação de senha no pedido. A exceção pertence à rota da cópia.
+
+Provas com PostgreSQL local e dados sintéticos em `packages/servidor/tests/exportacao.banco.test.ts` e `packages/servidor/tests/retrato.banco.test.ts`.

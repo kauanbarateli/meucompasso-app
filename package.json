@@ -7,7 +7,9 @@
     "node": ">=26.13.0 <27"
   },
   "scripts": {
-    "verificar": "pnpm tipos && pnpm estilo && pnpm fronteiras && pnpm testes",
+    "novo-modulo": "node config/modulos/novo.ts",
+    "verificar": "pnpm modulos:tocados && pnpm tipos && pnpm estilo && pnpm fronteiras && pnpm testes",
+    "modulos:tocados": "node config/modulos/tocados.ts",
     "tipos": "tsc -b",
     "estilo": "biome check --error-on-warnings .",
     "estilo:corrigir": "biome check --write .",
