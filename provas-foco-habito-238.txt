@@ -1,0 +1,29 @@
+provas/foco-habito-238 (5d8bce565dd01a35d4fbd3d47771e0ef51cd12d7): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 320 s, 148 passaram, 5 falharam, 17 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x projeta a sessão de hoje na cópia com a mesma origem e sem incluir as futuras ⇒ AssertionError: expected [] to match object [ { …(4) } ] at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1767:10)
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ AssertionError: expected [ 'public.habit_contributions', …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/eliminacao-com-dados.banco.test.ts:386:23 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: public.google_events: expected [ 'attendees', …(20) ] to deeply equal [ 'attendees', …(21) ] at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:486:52) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/test
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: habit_contributions sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:2257:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  diferença: - []
+  diferença: + [
+  diferença: +   "clickup.tarefasClickUpDoAgente: falta capacidade delegável em aplicativos.ts",
+  diferença: + ]
+  diferença: - [
+  diferença: -   {
+  diferença: -     "id": "01990000-0000-7000-8000-000000000002",
+  diferença: -     "source": {
+  diferença: -       "id": "estudos",
+  diferença: -       "name": "Estudos",
+  diferença: -     },
+  diferença: -     "status": "open",
+  diferença: -     "title": "Aula sintética",
+  diferença: -   },
+  diferença: - ]
+  diferença: + []
+  diferença: +   "public.habit_contributions",
+  diferença: +   "public.study_habit_links",
+  diferença: +   "public.study_sessions",
+  diferença: -   "attendees_verified",
