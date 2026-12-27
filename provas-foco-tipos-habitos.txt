@@ -1,4 +1,12 @@
-provas/foco-tipos-habitos (01fe0104603293ef3f7f85e050ff0c8807629984): VERDE
+provas/foco-tipos-habitos (a5c4fb1d69ef7ab220e7632343edccd9dd191a53): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 19 s
+tipos: failure, 21 s
+  $ tsc -b
+  modules/habitos/lib/tela.tsx(242,12): error TS2552: Cannot find name 'Pendencias'. Did you mean 'pendencias'?
+  modules/habitos/lib/tela.tsx(242,12): error TS2552: Cannot find name 'Pendencias'. Did you mean 'pendencias'?
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 782 files in 632ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  Fronteiras: nenhuma violação.
