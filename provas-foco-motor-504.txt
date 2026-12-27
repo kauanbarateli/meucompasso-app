@@ -1,0 +1,4 @@
+provas/foco-motor-504 (d2d00a83bbf2d2b444be9c63873328cae22da8fd): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 65 s, 922 passaram, 0 falharam, 174 pulados
