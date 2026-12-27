@@ -48,6 +48,17 @@ export class ErroDeRemocao extends Error {
   }
 }
 
+/** Uma falha da leitura que o consumidor pode distinguir de uma falha da sua própria rodada. */
+export class ErroDeLeitura extends Error {
+  readonly transitoria: boolean;
+
+  constructor(transitoria: boolean) {
+    super("Armazenamento indisponível.");
+    this.name = "ErroDeLeitura";
+    this.transitoria = transitoria;
+  }
+}
+
 export interface AcessoS3 {
   accessKeyId: string;
   secretAccessKey: string;
@@ -215,9 +226,25 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
     },
     async ler(chave: string): Promise<ReadableStream<Uint8Array> | null> {
       const pedido = await assinar(chave, "GET", LIMITES_DE_ARQUIVOS.leituraSegundos, {});
-      const resposta = await configuracao.enviar(new Request(pedido.url));
-      if (resposta.status === 404) return null;
-      if (!resposta.ok) throw new Error("Armazenamento indisponível.");
+      let resposta: Response;
+      try {
+        resposta = await configuracao.enviar(new Request(pedido.url));
+      } catch (erro) {
+        if (
+          erro instanceof TypeError ||
+          (erro instanceof DOMException && erro.name === "TimeoutError")
+        ) {
+          throw new ErroDeLeitura(true);
+        }
+        throw erro;
+      }
+      const { status } = resposta;
+      if (status === 404) return null;
+      if (!resposta.ok) {
+        throw new ErroDeLeitura(
+          status === 408 || status === 429 || (status >= 500 && status !== 501 && status !== 505),
+        );
+      }
       return resposta.body;
     },
   };

@@ -191,7 +191,9 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       ...PROJECOES.filter(
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
+      "public.appearance",
       "public.connection_permissions",
+      "public.account_profiles",
       "public.habits",
       "public.habit_goals",
       "public.habit_marks",
@@ -224,6 +226,28 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
       expect(Object.keys(registro).sort(), tabela).toEqual(esperadas.sort());
     }
   }
+
+  // O perfil separa o nome e a foto dos três atalhos ordenados na cópia.
+  const inventarioDoPerfil = INVENTARIO.find(({ tabela }) => tabela === "public.account_profiles");
+  expect(Object.keys(inventarioDoPerfil?.colunas ?? {}).sort()).toEqual(
+    [
+      "owner_id",
+      "version",
+      "display_name",
+      "photo_id",
+      "links",
+      "changed_at",
+      "changed_channel",
+    ].sort(),
+  );
+  const perfil = dados.filter((entrada) => entrada.modulo === "conta" && entrada.tipo === "perfil");
+  expect(perfil).toHaveLength(1);
+  expect(Object.keys(perfil[0]?.registro ?? {}).sort()).toEqual(["name", "photo_id"]);
+  const atalhos = dados.filter(
+    (entrada) => entrada.modulo === "conta" && entrada.tipo === "atalhos",
+  );
+  expect(atalhos).toHaveLength(3);
+  for (const { registro } of atalhos) expect(Object.keys(registro).sort()).toEqual(["type", "url"]);
 
   // A permissão sai agrupada pela conexão; owner, connection_id e version são vínculos e controle.
   const permissoes = INVENTARIO.find(({ tabela }) => tabela === "public.connection_permissions");

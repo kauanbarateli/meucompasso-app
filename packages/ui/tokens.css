@@ -80,6 +80,7 @@
   --mc-space-11: var(--mc-n-11);
   --mc-space-13: var(--mc-n-13);
   --mc-size-14: var(--mc-n-14);
+  --mc-size-15: var(--mc-n-15);
   --mc-size-17: var(--mc-n-17);
   --mc-size-19: var(--mc-n-19);
   --mc-n-17: 17px;
@@ -469,5 +470,27 @@
     /* 1280: título 664,5 px; data 294 px. */
     --mc-inicio-nevoa-titulo: 600px;
     --mc-inicio-nevoa-data: 275px;
+  }
+}
+
+/* A escolha da conta não desfaz a redução pedida pelo sistema. */
+:root[data-mc-reduzir-movimento] {
+  --mc-duracao-rapida: 0ms;
+  --mc-duracao-dialogo: 0ms;
+}
+
+:root[data-mc-sem-transparencia] {
+  --mc-vidro-topo: var(--mc-superficie-painel);
+  --mc-vidro-centro: var(--mc-superficie-painel);
+  --mc-vidro-base: var(--mc-superficie-painel);
+  --mc-desfoque-dialogo: 0px;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --mc-vidro-topo: var(--mc-superficie-painel);
+    --mc-vidro-centro: var(--mc-superficie-painel);
+    --mc-vidro-base: var(--mc-superficie-painel);
+    --mc-desfoque-dialogo: 0px;
   }
 }
