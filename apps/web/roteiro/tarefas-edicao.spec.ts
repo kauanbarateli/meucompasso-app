@@ -114,10 +114,8 @@ test("excluir relê a tarefa da outra aba antes de permitir repetir", async ({
 });
 
 test("Voltar protege o rascunho durante o envio e depois devolve o foco", async ({ page, app }) => {
-  await app.abrir();
-  const titulo = "Detalhe com envio em andamento";
-  await app.tarefaDeOntem(titulo);
-  await page.evaluate(() => {
+  // A sonda observa a travessia antes que a janela possa retê-la no ouvinte antecipado.
+  await page.addInitScript(() => {
     window.addEventListener(
       "popstate",
       () => {
@@ -126,6 +124,9 @@ test("Voltar protege o rascunho durante o envio e depois devolve o foco", async 
       true,
     );
   });
+  await app.abrir();
+  const titulo = "Detalhe com envio em andamento";
+  await app.tarefaDeOntem(titulo);
   const detalhe = await abrirDetalhe(page, titulo);
   const campo = detalhe.getByLabel("Título", { exact: true });
   await campo.fill("Rascunho conservado");
@@ -312,3 +313,100 @@ test("o clique devolve o foco ao botão que abriu a folha", async ({ page, app }
   await expect(detalhe).toBeHidden();
   await expect(acionador).toBeFocused();
 });
+
+for (const resposta of ["entregue", "falha"] as const) {
+  test(`sonda de recarga da folha com RSC: ${resposta}`, async ({ page, app, casca }, teste) => {
+    test.skip(casca !== "next", "A sonda observa a travessia do roteador do site.");
+    const titulo = "Tarefa da sonda de recarga";
+    const descricao = "Texto escrito logo depois de recarregar";
+    await app.abrir();
+    await app.tarefaDeOntem(titulo);
+    const detalhe = await abrirDetalhe(page, titulo);
+    expect(await page.evaluate(() => history.state?.__appJanela)).toBeTruthy();
+
+    const eventos: string[] = [];
+    await page.exposeBinding("medirRecargaDaFolha", (_, evento: string) => eventos.push(evento));
+    await page.addInitScript(() => {
+      const medir = (
+        window as unknown as {
+          medirRecargaDaFolha(evento: string): Promise<void>;
+        }
+      ).medirRecargaDaFolha;
+      void medir("início de documento");
+      const vistas = new WeakSet<Element>();
+      const contarFolhas = () => {
+        for (const folha of document.querySelectorAll("dialog.tarefa-lateral")) {
+          if (vistas.has(folha)) continue;
+          vistas.add(folha);
+          void medir("montagem da folha");
+        }
+      };
+      new MutationObserver(contarFolhas).observe(document, { childList: true, subtree: true });
+      window.addEventListener("popstate", () => void medir("popstate"), true);
+      window.addEventListener("beforeunload", () => void medir("beforeunload"), true);
+    });
+    page.on("request", (pedido) => {
+      if (pedido.isNavigationRequest() && pedido.frame() === page.mainFrame()) {
+        eventos.push("pedido de documento");
+      }
+      if (new URL(pedido.url()).searchParams.has("_rsc")) eventos.push("pedido RSC");
+      if (pedido.url().includes("/api/v1/consultas/detalheDaTarefa")) {
+        eventos.push("pedido detalheDaTarefa");
+      }
+    });
+
+    let liberar = () => {};
+    const espera = new Promise<void>((pronto) => {
+      liberar = pronto;
+    });
+    const ehRscDaTela = (url: URL) =>
+      url.pathname === ENDERECOS.tarefas && url.searchParams.has("_rsc");
+    await page.route(ehRscDaTela, async (rota) => {
+      await espera;
+      if (resposta === "falha") await rota.abort().catch(() => {});
+      else
+        await rota
+          .fetch()
+          .then((recebida) => rota.fulfill({ response: recebida }))
+          .catch(() => {});
+    });
+    const campo = detalhe.getByLabel("Descrição");
+    try {
+      await page.reload({ waitUntil: "commit" });
+      await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(titulo);
+      const folha = await detalhe.elementHandle();
+      await campo.fill(descricao);
+      eventos.push("descrição escrita");
+      // Quem precisa substituir a folha deve terminar antes de aceitar a primeira tecla.
+      liberar();
+      await page.unrouteAll({ behavior: "wait" });
+      await campo.press("End");
+      await expect(campo).toHaveValue(descricao);
+      expect(await folha.evaluate((elemento) => elemento.isConnected)).toBe(true);
+
+      await detalhe.getByLabel("Hora").fill("08:30");
+      const enviado = page.waitForRequest(
+        (pedido) => pedido.url().endsWith("/api/v1/comandos") && pedido.method() === "POST",
+      );
+      await detalhe.getByRole("button", { name: "Salvar", exact: true }).click();
+      expect((await enviado).postDataJSON().changes.description?.next).toBe(descricao);
+      await expect(detalhe).toBeHidden();
+      await expect(page.getByText(/às 08:30/)).toBeVisible();
+    } finally {
+      liberar();
+      await page.unrouteAll({ behavior: "wait" });
+      const contagem = Object.fromEntries(
+        [
+          "pedido de documento",
+          "início de documento",
+          "pedido RSC",
+          "pedido detalheDaTarefa",
+          "montagem da folha",
+        ].map((evento) => [evento, eventos.filter((item) => item === evento).length]),
+      );
+      const medida = JSON.stringify({ resposta, contagem, eventos });
+      console.log(medida);
+      await teste.attach("recarga-da-folha", { body: medida, contentType: "application/json" });
+    }
+  });
+}

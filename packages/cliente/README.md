@@ -22,7 +22,7 @@ As duas portas por onde uma tela fala com quem a monta: dados e navegação. A m
 - **Salvar manda o que a tela mostrava.** Cada campo vai com o valor visto e o novo, junto da versão vista.
 - **Uma operação nasce uma vez.** Sem recibo, reenvia-se a mesma, com o mesmo `operation_id`.
 - `FalhaDeDados` é a falta de resposta que valha. Recibo, mesmo de recusa, não é falha.
-- Sessão vencida ou de outra conta não tira a pessoa da tela, nem na consulta nem no envio. Quem decide é a casca, na porta de dados que ela entrega: a do navegador cobre a tela inteira, texto inclusive, e a devolve quando a mesma conta volta a ter sessão. Casca nova precisa fazer o mesmo.
+- Perder a sessão cobre a tela inteira e preserva o texto. A tela volta quando a mesma conta recupera a sessão. Nenhum módulo leva a pessoa à entrada por conta própria: quem decide é a casca. A do Mac cobre quando o registro de janelas diz que há texto por salvar, e abre a entrada quando não há.
 - No Mac, o que o JSON trocaria de valor, como `NaN` ou data, não é enviado. A casca é avisada de cada resposta, para dizer quando falta internet.
 - As consultas em memória morrem com a página: trocar de conta recarrega.
 

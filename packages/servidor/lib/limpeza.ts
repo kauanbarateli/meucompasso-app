@@ -64,6 +64,25 @@ const DE_AUTORIZACAO: ReadonlyArray<{
         SELECT id FROM identity."oauthRefreshToken" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
   },
   {
+    tabela: "identity.answered_consent",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.answered_consent WHERE request_hash IN (
+        SELECT request_hash FROM identity.answered_consent
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.password_recovery",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.password_recovery WHERE token_hash IN (
+        SELECT token_hash FROM identity.password_recovery WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.session",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity."session" WHERE id IN (
+        SELECT id FROM identity."session" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
+  },
+  {
     tabela: "identity.verification",
     lote: (corte, linhas) => sql`
       DELETE FROM identity.verification WHERE id IN (
@@ -100,6 +119,12 @@ async function apagarAcessosSemConta(banco: Transacao, corte: Instante, linhas: 
   return Number(numAffectedRows ?? 0);
 }
 
+async function apagarCopiasVencidas(banco: Transacao) {
+  const { rows } = await sql<{ total: string }>`
+    SELECT identity.discard_rotation_copies() AS total`.execute(banco);
+  return Number(rows[0]?.total ?? 0);
+}
+
 /**
  * Um lote de cada tabela da identidade, na ordem em que saem: o vínculo depois dos tokens, e o
  * acesso sem conta por último. Vale um dia depois do prazo, como no resto.
@@ -114,6 +139,8 @@ export const DA_IDENTIDADE: ReadonlyArray<{
       Number((await lote(corte, linhas).execute(banco)).numAffectedRows ?? 0),
   })),
   { tabela: "identity.user", apagar: apagarAcessosSemConta },
+  // Não apaga linha: esvazia a resposta guardada para repetir uma renovação, vencida a janela.
+  { tabela: "identity.oauthRefreshToken.copia", apagar: apagarCopiasVencidas },
 ];
 
 export async function titulares(banco: Transacao): Promise<Id[]> {

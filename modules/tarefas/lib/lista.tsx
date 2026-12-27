@@ -2,9 +2,10 @@
 
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, CampoEscolha, Esqueleto, Icone, Selecao } from "@app/ui";
+import { Botao, CampoEscolha, Esqueleto, Icone, Selecao, useAdotarCampo } from "@app/ui";
 import {
   type MouseEvent,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -14,6 +15,10 @@ import {
 } from "react";
 import {
   agruparTarefas,
+  colunaDoQuadro,
+  type MovimentoDoQuadro,
+  planejarOrdemNoQuadro,
+  situacaoDoMovimento,
   type Tarefa,
   type TarefaDoDia,
   type TarefasDeHoje,
@@ -21,6 +26,7 @@ import {
 } from "../dominio.ts";
 import type { AcaoRegistradaDaTarefa } from "./acoes-registradas.tsx";
 import { Detalhe } from "./detalhe.tsx";
+import { MovimentoRecusado, Quadro } from "./quadro.tsx";
 import { type Acao, acoes, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 import "./lista.css";
 
@@ -78,7 +84,11 @@ export function ListaDeTarefas({
   criar,
   criada,
   retorno,
+  somenteLeitura = false,
+  motivoIndisponivel,
+  avisoDoEnvio,
 }: {
+  avisoDoEnvio?: ((tarefa: Tarefa) => ReactNode) | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   hoje: TarefasDeHoje | null;
   erroDoDia: Error | null;
@@ -88,10 +98,20 @@ export function ListaDeTarefas({
   criar: (evento: MouseEvent<HTMLButtonElement>) => void;
   criada: Tarefa | null;
   retorno: RefObject<HTMLButtonElement | null>;
+  somenteLeitura?: boolean;
+  motivoIndisponivel?: string | undefined;
 }) {
   const { dados: porta, ids, relogio, navegacao } = useCliente();
   const observarRetomada = navegacao.observarRetomada;
+  const campoFiltro = useRef<HTMLSelectElement>(null);
   const [filtro, setFiltro] = useState("");
+  useAdotarCampo(campoFiltro, (valor) => {
+    if (valor) {
+      alterarEndereco("situacao", valor);
+      setFiltro(valor);
+    }
+  });
+  const [visao, setVisao] = useState<"lista" | "quadro">("lista");
   const [id, setId] = useState<string | null>(null);
   const [tarefas, setTarefas] = useState<Tarefa[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -104,7 +124,9 @@ export function ListaDeTarefas({
   const [semRecibo, setSemRecibo] = useState<readonly Tarefa[]>([]);
   const emEnvio = useRef(new Set<string>());
   const gravacoes = useRef(0);
-  const leituraEmCurso = useRef<Promise<void> | null>(null);
+  const leiturasEmCurso = useRef(new Map<string, Promise<void>>());
+  const filtroAtual = useRef(filtro);
+  filtroAtual.current = filtro;
   const focoAposReleitura = useRef<string | null>(null);
   const acionador = useRef<{ id: string; botao: HTMLButtonElement } | null>(null);
   const cabecalho = useRef<HTMLHeadingElement>(null);
@@ -134,9 +156,10 @@ export function ListaDeTarefas({
     };
   }, [observarRetomada]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const voltar = () => {
       setFiltro(lerParametro("situacao") ?? "");
+      setVisao(lerParametro("visualizacao") === "quadro" ? "quadro" : "lista");
       const pedida = lerParametro("tarefa");
       // A folha aberta só sai pelo histórico dela, que protege rascunho e envio.
       setId((aberta) => aberta ?? pedida);
@@ -161,9 +184,9 @@ export function ListaDeTarefas({
         requestAnimationFrame(() => focarTarefa(tarefa));
       }
     };
-    const anterior = leituraEmCurso.current;
-    leituraEmCurso.current = (async () => {
-      // Foco, filtro e tentativas dividem a fila; só o pedido mais recente fica à espera.
+    const anterior = leiturasEmCurso.current.get(filtro);
+    const pedido = (async () => {
+      // Releituras do mesmo filtro se sucedem. Uma troca de filtro pode começar de imediato.
       if (anterior) await anterior;
       if (!ativo) return;
       const versao = gravacoes.current;
@@ -188,6 +211,10 @@ export function ListaDeTarefas({
       }
       focarDepois();
     })();
+    leiturasEmCurso.current.set(filtro, pedido);
+    void pedido.finally(() => {
+      if (leiturasEmCurso.current.get(filtro) === pedido) leiturasEmCurso.current.delete(filtro);
+    });
     return () => {
       ativo = false;
     };
@@ -198,8 +225,11 @@ export function ListaDeTarefas({
   useEffect(() => {
     if (!criada || filtro === "deleted" || (filtro && criada.status !== filtro)) return;
     setTarefas((atuais) => {
-      if (!atuais || atuais.some((tarefa) => tarefa.id === criada.id)) return atuais;
-      return [...atuais, criada];
+      if (!atuais) return atuais;
+      if (!atuais.some((tarefa) => tarefa.id === criada.id)) return [...atuais, criada];
+      return atuais.map((tarefa) =>
+        tarefa.id === criada.id && tarefa.version <= criada.version ? criada : tarefa,
+      );
     });
   }, [criada, filtro]);
 
@@ -218,7 +248,7 @@ export function ListaDeTarefas({
       for (const tarefa of mudancas) {
         if ((linhas.get(tarefa.id)?.version ?? 0) >= tarefa.version) continue;
         if (filtro && tarefa.status !== filtro) linhas.delete(tarefa.id);
-        else linhas.set(tarefa.id, tarefa);
+        else linhas.set(tarefa.id, { ...linhas.get(tarefa.id), ...tarefa });
       }
       return [...linhas.values()];
     });
@@ -228,7 +258,7 @@ export function ListaDeTarefas({
     setTarefas(
       (antes) =>
         antes
-          ?.map((item) => (item.id === tarefa.id ? tarefa : item))
+          ?.map((item) => (item.id === tarefa.id ? { ...item, ...tarefa } : item))
           .filter((item) => !filtro || filtro === "deleted" || item.status === filtro) ?? null,
     );
     mostrar({ ...tarefa, completed_at: tarefa.completed_at ?? null });
@@ -260,6 +290,73 @@ export function ListaDeTarefas({
       emEnvio.current.delete(id);
     }
   }
+  function prepararMovimento(tarefa: Tarefa, movimento: MovimentoDoQuadro) {
+    const pedido = {
+      command: "moverTarefa",
+      entity_id: tarefa.id,
+      observed_version: tarefa.version,
+      changes: {
+        board_move: {
+          seen: null,
+          next: {
+            source_column: colunaDoQuadro(tarefa.status),
+            column: movimento.coluna,
+            before_id: movimento.antesDe,
+          },
+        },
+      },
+    };
+    let operacao = criarOperacao(pedido, { ids, relogio });
+    return async () => {
+      const recibo = await enviar(tarefa, operacao);
+      if (recibo.result !== "applied" || recibo.version === null) {
+        // Recusa respondida encerra o pedido. Sem recibo, o reenvio usa a mesma operação.
+        operacao = criarOperacao(pedido, { ids, relogio });
+        setRevisao((valor) => valor + 1);
+        void relerHoje();
+        throw new MovimentoRecusado(recibo.message ?? "Não foi possível mover a tarefa.");
+      }
+      const versao = recibo.version;
+      const status = situacaoDoMovimento(tarefa.status, movimento.coluna);
+      if (!status) return;
+      const atualizarSituacao = (anterior: Tarefa) => ({
+        ...anterior,
+        version: versao,
+        status:
+          colunaDoQuadro(tarefa.status) === movimento.coluna
+            ? anterior.status
+            : (situacaoDoMovimento(anterior.status, movimento.coluna) ?? anterior.status),
+        completed_at:
+          colunaDoQuadro(tarefa.status) === movimento.coluna
+            ? (anterior.completed_at ?? null)
+            : status === "done"
+              ? (anterior.completed_at ?? relogio.agora())
+              : null,
+      });
+      setTarefas((anteriores) => {
+        if (!anteriores || filtroAtual.current === "deleted") return anteriores;
+        const base = anteriores.find(({ id }) => id === tarefa.id) ?? tarefa;
+        if (base.version > versao) return anteriores;
+        const movida = atualizarSituacao(base);
+        const chaves = new Map(
+          planejarOrdemNoQuadro(anteriores, movida.id, movimento).map(({ id, position }) => [
+            id,
+            position,
+          ]),
+        );
+        return [...anteriores.filter(({ id }) => id !== movida.id), movida]
+          .filter(({ status }) => !filtroAtual.current || status === filtroAtual.current)
+          .map((item) => {
+            const position = chaves.get(item.id);
+            return position ? { ...item, position } : item;
+          });
+      });
+      if (recibo.version === tarefa.version + 1) mostrar(atualizarSituacao(tarefa));
+      setRevisao((valor) => valor + 1);
+      void relerHoje();
+    };
+  }
+
   const executar = async (tarefa: Tarefa, acao: Acao) => {
     if (emEnvio.current.has(tarefa.id)) return null;
     const escolha = acoes[acao];
@@ -290,6 +387,7 @@ export function ListaDeTarefas({
     return atualizada;
   };
   const agirNaLista = async (tarefa: Tarefa, acao: Acao) => {
+    if (somenteLeitura) return;
     if (emEnvio.current.has(tarefa.id)) return;
     setErro(null);
     try {
@@ -328,6 +426,7 @@ export function ListaDeTarefas({
     });
   };
   const restaurar = async (tarefa: Tarefa, anterior?: Operacao) => {
+    if (somenteLeitura) return;
     if (emEnvio.current.has(tarefa.id)) return;
     setErro(null);
     const operacao = criarOperacao(
@@ -387,6 +486,7 @@ export function ListaDeTarefas({
     setId((atual) => (atual === fechada ? null : atual));
     if (acionador.current?.id === fechada) acionador.current = null;
   };
+  const quadroVisivel = visao === "quadro";
   const dia = hoje?.hoje;
   const totalHoje = hoje?.tarefas.length ?? 0;
   const feitasHoje = hoje?.concluidas ?? 0;
@@ -400,16 +500,37 @@ export function ListaDeTarefas({
   const falhaDaLeitura =
     erroDeLeitura ?? (!hoje && erroDoDia ? "Não foi possível carregar as tarefas." : null);
   return (
-    <section className="tarefas-lista" ref={lista}>
+    <section className="tarefas-lista" data-visao={visao} ref={lista}>
       <div className="tarefas-topo">
         <h1 ref={cabecalho} tabIndex={-1}>
           Tarefas
         </h1>
-        <Botao variante="principal" onClick={criar} disabled={!hoje}>
+        <Botao
+          variante="principal"
+          onClick={criar}
+          disabled={!hoje || somenteLeitura}
+          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+        >
           <Icone nome="mais" /> Nova tarefa
         </Botao>
       </div>
       <div className="tarefas-barra">
+        <fieldset aria-label="Visualização" className="tarefas-visualizacao">
+          {(["lista", "quadro"] as const).map((modo) => (
+            <Botao
+              key={modo}
+              variante="texto"
+              aria-pressed={visao === modo}
+              onClick={() => {
+                alterarEndereco("visualizacao", modo === "quadro" ? modo : null);
+                setVisao(modo);
+              }}
+            >
+              <Icone nome={modo === "lista" ? "lista-simples" : "painel"} tamanho={16} />
+              {modo === "lista" ? "Lista" : "Quadro"}
+            </Botao>
+          ))}
+        </fieldset>
         {dia && (
           <time dateTime={dia} className="tarefas-data">
             Hoje, {escreverDia.format(new Date(`${dia}T00:00:00Z`))}
@@ -427,6 +548,7 @@ export function ListaDeTarefas({
           </div>
         )}
         <CampoEscolha
+          ref={campoFiltro}
           id="filtro-situacao"
           rotulo="Situação"
           variante="linha"
@@ -484,6 +606,7 @@ export function ListaDeTarefas({
           Tarefa excluída.{" "}
           <Botao
             variante="texto"
+            disabled={somenteLeitura}
             onClick={() => void restaurar(excluida.tarefa, excluida.operacao)}
           >
             Desfazer
@@ -494,6 +617,22 @@ export function ListaDeTarefas({
         falhaDaLeitura ? null : (
           <Esqueleto rotulo="Carregando tarefas…" />
         )
+      ) : quadroVisivel ? (
+        <Quadro
+          tarefas={filtro === "deleted" || filtro === "cancelled" ? [] : tarefas}
+          filtro={filtro}
+          criar={criar}
+          abrir={abrir}
+          preparar={prepararMovimento}
+          agora={() => relogio.agora()}
+          prazo={(tarefa) =>
+            textoDaData(
+              tarefa,
+              hoje.hoje,
+              !!tarefa.due_on && tarefa.due_on < hoje.hoje && tarefa.status !== "done",
+            )
+          }
+        />
       ) : (
         <div className="tarefas-painel">
           <div className="tarefas-cabecalho">
@@ -517,6 +656,8 @@ export function ListaDeTarefas({
                           somenteCaixa
                           rotulo={`${tarefa.status === "done" ? "Reabrir" : "Concluir"} ${tarefa.title}`}
                           checked={tarefa.status === "done"}
+                          disabled={somenteLeitura}
+                          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
                           onChange={() =>
                             void agirNaLista(
                               tarefa,
@@ -542,6 +683,7 @@ export function ListaDeTarefas({
                       className={`tarefas-prazo${grupo === "atrasadas" ? " tarefas-prazo--atrasado" : ""}`}
                     >
                       {dia && textoDaData(tarefa, dia, grupo === "atrasadas")}
+                      {avisoDoEnvio?.(tarefa)}
                     </span>
                     <span
                       className={
@@ -555,13 +697,20 @@ export function ListaDeTarefas({
                         {nomesDasSituacoes[tarefa.status]}
                       </span>
                       {filtro === "deleted" ? (
-                        <Botao variante="texto" onClick={() => void restaurar(tarefa)}>
+                        <Botao
+                          variante="texto"
+                          disabled={somenteLeitura}
+                          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+                          onClick={() => void restaurar(tarefa)}
+                        >
                           Restaurar
                         </Botao>
                       ) : (
                         <CampoEscolha
                           id={`acao-${tarefa.id}`}
                           rotulo={`Ações de ${tarefa.title}`}
+                          disabled={somenteLeitura}
+                          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
                           variante="linha"
                           value=""
                           onChange={(evento) => {
@@ -589,7 +738,14 @@ export function ListaDeTarefas({
               )}
             </section>
           ))}
-          <Botao ref={retorno} className="tarefas-adicionar" variante="texto" onClick={criar}>
+          <Botao
+            ref={retorno}
+            className="tarefas-adicionar"
+            variante="texto"
+            onClick={criar}
+            disabled={somenteLeitura}
+            aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+          >
             <Icone nome="mais" /> Adicionar tarefa
           </Botao>
         </div>
@@ -598,6 +754,8 @@ export function ListaDeTarefas({
         <Detalhe
           key={id}
           id={id}
+          indisponivel={somenteLeitura}
+          motivoIndisponivel={motivoIndisponivel}
           acoesExtras={acoesExtras}
           acionador={acionador.current?.id === id ? acionador.current.botao : null}
           focoAlternativo={{

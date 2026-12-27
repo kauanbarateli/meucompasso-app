@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it, vi } from "vitest";
 import { FalhaDeDados, type Operacao } from "../dados.ts";
-import { abrirDadosDoMac, type CanalDaPonte, recusaDoPedido } from "../mac.ts";
+import { abrirDadosDoMac, acessoDoMac, type CanalDaPonte, recusaDoPedido } from "../mac.ts";
 
 const PASTA = new URL("../../../contracts/ponte-mac/v1/", import.meta.url);
 const ler = (arquivo: string) => JSON.parse(readFileSync(new URL(arquivo, PASTA), "utf8"));
@@ -40,11 +40,14 @@ function montar({ pedido, bytes, profundidade }: Caso): unknown {
 }
 
 describe("contrato da ponte em TypeScript", () => {
-  it.each(["pedido", "resposta"])("o esquema de %s aceita os exemplos", (tipo) => {
-    const valido = esquema(tipo);
-    expect(exemplos(tipo).length).toBeGreaterThan(0);
-    for (const arquivo of exemplos(tipo)) expect(valido(ler(arquivo)), arquivo).toBe(true);
-  });
+  it.each(["pedido", "resposta", "resposta-drive"])(
+    "o esquema de %s aceita os exemplos",
+    (tipo) => {
+      const valido = esquema(tipo);
+      expect(exemplos(tipo).length).toBeGreaterThan(0);
+      for (const arquivo of exemplos(tipo)) expect(valido(ler(arquivo)), arquivo).toBe(true);
+    },
+  );
 
   it("aceita os exemplos de pedido", () => {
     for (const arquivo of exemplos("pedido")) {
@@ -111,17 +114,63 @@ describe("adaptador de dados do Mac", () => {
     expect(enviadas).toEqual([ler("pedido.detalhe.exemplo.json")]);
   });
 
-  it.each(["lista-filtrada", "historico-leitura"])(
-    "leva os parâmetros de %s ao Mac",
+  it.each([
+    "lista-filtrada",
+    "historico-leitura",
+    "semana-agenda",
+    "detalhe-evento",
+    "detalhe-reserva",
+    "reservas-tarefa",
+  ])("leva os parâmetros de %s ao Mac", async (nome) => {
+    const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+
+    await dados.consultar(pedido.name, pedido.params);
+
+    expect(enviadas).toEqual([pedido]);
+  });
+
+  it.each(["leitura-atual", "resumo-biblioteca", "agenda-painel"])(
+    "leva a consulta de %s ao Mac",
     async (nome) => {
       const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
       const pedido = ler(`pedido.${nome}.exemplo.json`);
 
-      await dados.consultar(pedido.name, pedido.params);
+      await dados.consultar(pedido.name);
 
       expect(enviadas).toEqual([pedido]);
     },
   );
+
+  it.each([
+    "criar-livro",
+    "registrar-leitura",
+    "corrigir-leitura",
+    "excluir-leitura",
+    "desfazer-exclusao-leitura",
+    "criar-evento",
+    "editar-evento",
+    "editar-ocorrencia",
+    "excluir-evento",
+    "restaurar-evento",
+    "criar-reserva",
+    "mover-reserva",
+    "excluir-reserva",
+    "restaurar-reserva",
+  ])("leva o comando de %s ao Mac e recebe seu recibo", async (nome) => {
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+    const exemplo = ler("resposta.recibo.exemplo.json");
+    const recibo = {
+      ...exemplo.receipt,
+      operation_id: pedido.operation.operation_id,
+      entity_id: pedido.operation.entity_id,
+    };
+    const { dados, enviadas } = await porta({ ...exemplo, receipt: recibo });
+
+    await expect(dados.enviar(pedido.operation)).resolves.toEqual(recibo);
+
+    expect(enviadas).toEqual([pedido]);
+  });
 
   const recusadas = ler("respostas-recusadas.json") as {
     caso: string;
@@ -179,7 +228,52 @@ describe("adaptador de dados do Mac", () => {
 
     expect(await dados.consultar("tarefasDeHoje")).toEqual(resposta.data);
     expect(enviadas).toEqual([ler("pedido.consultar.exemplo.json")]);
-    expect(aoResponder).toHaveBeenCalledWith(null);
+    expect(aoResponder).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ pedido: expect.any(Number) }),
+    );
+  });
+
+  it("a recusa do recebimento fica na mesma ordem das consultas da casca", async () => {
+    const leitura = Promise.withResolvers<unknown>();
+    const mensagem = "Há um texto novo para aceitar.";
+    const aoResponder = vi.fn();
+    const canal: CanalDaPonte = {
+      async postMessage(pedido) {
+        const { type } = pedido as { type: string };
+        if (type === "conta") return CONTA;
+        if (type === "consultar") return leitura.promise;
+        return {
+          contract: "ponte-mac/v1",
+          ok: false,
+          error: { code: "aceite_pendente", message: mensagem },
+        };
+      },
+    };
+    const dados = await abrirDadosDoMac({ canal, aoResponder });
+    const consulta = dados.consultar("tarefasDeHoje");
+    const recebimento = { contract: "sync/v1", request_id: CRIAR.operation_id, cursor: null };
+    expect(await falha(dados.receberParaSincronizacao(recebimento))).toEqual([
+      "aceite_pendente",
+      mensagem,
+    ]);
+
+    leitura.resolve(ler("resposta.dados.exemplo.json"));
+    await consulta;
+    expect(aoResponder.mock.calls).toEqual([
+      [
+        { codigo: "aceite_pendente", mensagem },
+        { pedido: 3, ultimoPedidoIniciado: 3 },
+      ],
+      [
+        null,
+        {
+          pedido: 2,
+          ultimoPedidoIniciado: 3,
+          leituraDoServico: { consulta: "tarefasDeHoje", hora: null },
+        },
+      ],
+    ]);
   });
 
   it("envia o envelope como o navegador escreveria e devolve o recibo", async () => {
@@ -199,7 +293,10 @@ describe("adaptador de dados do Mac", () => {
     const mensagem = "Sem internet. Confira a conexão e tente de novo.";
 
     expect(await falha(dados.consultar("tarefasDeHoje"))).toEqual(["sem_resposta", mensagem]);
-    expect(aoResponder).toHaveBeenCalledWith({ codigo: "sem_internet", mensagem });
+    expect(aoResponder).toHaveBeenCalledWith(
+      { codigo: "sem_internet", mensagem },
+      expect.any(Object),
+    );
   });
 
   it("entrega a hora do serviço de cada resposta, também nas de erro", async () => {
@@ -274,5 +371,97 @@ describe("adaptador de dados do Mac", () => {
     const [codigo] = await falha(dados.enviar({ ...CRIAR, changes: { title: { next } } }));
     expect(codigo).toBe("invalido");
     expect(enviadas).toEqual([]);
+  });
+});
+
+describe("entrada do Mac pela ponte", () => {
+  function canal(resposta: unknown) {
+    const enviadas: unknown[] = [];
+    const acesso = acessoDoMac({
+      async postMessage(mensagem) {
+        enviadas.push(mensagem);
+        if (resposta instanceof Error) throw resposta;
+        return resposta;
+      },
+    });
+    return { acesso, enviadas };
+  }
+
+  it.each([
+    ["situacao", "pedido.acesso.exemplo.json"],
+    ["entrar", "pedido.entrar.exemplo.json"],
+    ["cancelar", "pedido.cancelar-entrada.exemplo.json"],
+    ["abrirAceite", "pedido.abrir-aceite.exemplo.json"],
+  ] as const)("%s manda só o que o contrato diz", async (pedido, exemplo) => {
+    const { acesso, enviadas } = canal(ler("resposta.acesso.exemplo.json"));
+
+    await expect(acesso[pedido]()).resolves.toEqual({ situacao: "pausado" });
+
+    expect(enviadas).toStrictEqual([ler(exemplo)]);
+  });
+
+  it("lê o acesso guardado que o Chaveiro não entregou", async () => {
+    const resposta = { contract: "ponte-mac/v1", ok: true, access: { status: "trancado" } };
+    await expect(canal(resposta).acesso.situacao()).resolves.toEqual({ situacao: "trancado" });
+    expect(esquema("resposta")(resposta)).toBe(true);
+  });
+
+  it("traz o aviso quando há", async () => {
+    const { acesso } = canal(ler("resposta.acesso-aviso.exemplo.json"));
+    await expect(acesso.situacao()).resolves.toEqual({ situacao: "entrada", aviso: "vencida" });
+  });
+
+  const recusadas = (
+    ler("respostas-recusadas.json") as { caso: string; tipo?: string; resposta: unknown }[]
+  ).filter(({ tipo }) => tipo === "acesso");
+
+  it.each(recusadas)("não aceita como acesso: $caso", async ({ resposta }) => {
+    expect((await falha(canal(resposta).acesso.situacao()))[0]).toBe("sem_resposta");
+    expect(esquema("resposta")(resposta)).toBe(false);
+  });
+
+  it.each([
+    ["a ponte recusa", new Error("campo_invalido")],
+    ["vem uma falha", ler("resposta.sem-internet.exemplo.json")],
+  ])("sem acesso quando %s", async (_caso, resposta) => {
+    expect((await falha(canal(resposta).acesso.entrar()))[0]).toBe("sem_resposta");
+  });
+});
+
+describe("Hábitos pela ponte do Mac", () => {
+  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito"])(
+    "leva a consulta de %s",
+    async (nome) => {
+      const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+      const pedido = ler(`pedido.${nome}.exemplo.json`);
+
+      await dados.consultar(pedido.name, pedido.params);
+
+      expect(enviadas).toEqual([pedido]);
+    },
+  );
+
+  it.each([
+    "criar-habito",
+    "editar-habito",
+    "pausar-habito",
+    "retomar-habito",
+    "arquivar-habito",
+    "desarquivar-habito",
+    "marcar-dia",
+    "desmarcar-dia",
+  ])("leva o comando de %s e recebe o recibo", async (nome) => {
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+    const exemplo = ler("resposta.recibo.exemplo.json");
+    const recibo = {
+      ...exemplo.receipt,
+      operation_id: pedido.operation.operation_id,
+      entity_id: pedido.operation.entity_id,
+    };
+    const { dados, enviadas } = await porta({ ...exemplo, receipt: recibo });
+
+    await expect(dados.enviar(pedido.operation)).resolves.toEqual(recibo);
+
+    expect(enviadas).toEqual([pedido]);
   });
 });

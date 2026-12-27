@@ -28,6 +28,13 @@ export default defineConfig<OpcoesDoRoteiro>({
       grepInvert: SO_NA_MEMORIA,
       use: { ...devices["Desktop Safari"], viewport: TELA },
     },
+    // A reentrada e a leitura sem internet se provam nos dois motores.
+    {
+      name: "mac-casca-chromium",
+      testDir: "./roteiro",
+      grep: /entrar de novo|lê a cópia/,
+      use: { viewport: TELA },
+    },
     {
       name: "mac-casca",
       testDir: "./roteiro",

@@ -42,6 +42,8 @@ import { type Passo, vercelFalso } from "./vercel-falso.ts";
 
 const BANCO_DO_REPOSITORIO = fileURLToPath(new URL("../../banco/", import.meta.url));
 const admin = inject("banco");
+/** Criar e apagar bases é de fora do modelo, que não aceita conexões. */
+const manutencao = () => conectar(admin, admin.usuario, "postgres");
 const temporarias: string[] = [];
 let base: string;
 
@@ -204,13 +206,13 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   base = `publicacao_${randomBytes(6).toString("hex")}`;
-  const conexao = await conectar(admin);
+  const conexao = await manutencao();
   await conexao.query(`CREATE DATABASE ${base} TEMPLATE ${admin.banco} OWNER app_migrator`);
   await conexao.end();
 });
 afterAll(async () => {
   for (const pasta of temporarias) rmSync(pasta, { recursive: true, force: true });
-  const conexao = await conectar(admin);
+  const conexao = await manutencao();
   const { rows } = await conexao.query(
     "SELECT datname FROM pg_database WHERE datname LIKE 'publicacao\\_%'",
   );

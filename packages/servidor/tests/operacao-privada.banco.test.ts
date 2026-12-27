@@ -21,12 +21,24 @@ const comandoPrivado = "criarPrivado";
 const { capacidade: _escrever, ...criacao } = anotacoes.comandos.criarAnotacao;
 const { capacidade: _ler, ...leitura } = anotacoes.consultas.listaDeAnotacoes;
 
-function montar(sessao?: Sessao) {
+function montar(sessao?: Sessao, exigirCapacidadeDoAplicativo = false) {
   const modulo = definirServidor({
     ...anotacoes,
     liberado: (titular) => titular === a.titular || titular === b.titular,
-    comandos: { [comandoPrivado]: { ...criacao, soNoAplicativo: true } },
-    consultas: { [consultaPrivada]: { ...leitura, soNoAplicativo: true } },
+    comandos: {
+      [comandoPrivado]: {
+        ...criacao,
+        soNoAplicativo: true,
+        ...(exigirCapacidadeDoAplicativo && { capacidadeDoAplicativo: "anotacoes.escrever" }),
+      },
+    },
+    consultas: {
+      [consultaPrivada]: {
+        ...leitura,
+        soNoAplicativo: true,
+        ...(exigirCapacidadeDoAplicativo && { capacidadeDoAplicativo: "anotacoes.ler" }),
+      },
+    },
   });
   return criarApi({
     ...ambiente.fontes,
@@ -57,13 +69,47 @@ describe("operações reservadas ao aplicativo", () => {
     >();
   });
 
+  /**
+   * Consulta, comando e adicionais respondem como o que não existe, sem gravar nem deixar o nome no
+   * diagnóstico. Quem é de fora não descobre se a conta tem o que está reservado.
+   */
+  async function comoInexistente(api: ReturnType<typeof montar>, pessoa: Pessoa) {
+    const envelope = pessoa.envelope(comandoPrivado, novaAnotacao("de fora"));
+    const inicio = ambiente.diagnosticos.length;
+    const adicionais = (nome: string) =>
+      api.tratar(consulta("listaDeAnotacoes", pessoa), { consultasAdicionais: [nome] });
+    const comparacoes = [
+      [
+        () => api.tratar(comando(pessoa, envelope)),
+        () => api.tratar(comando(pessoa, { ...envelope, command: "comandoInexistente" })),
+        400,
+      ],
+      [
+        () => api.tratar(consulta(consultaPrivada, pessoa)),
+        () => api.tratar(consulta("consultaInexistente", pessoa)),
+        404,
+      ],
+      [() => adicionais(consultaPrivada), () => adicionais("consultaInexistente"), 404],
+    ] as const;
+    for (const [privado, inexistente, status] of comparacoes) {
+      const resposta = await privado();
+      const referencia = await inexistente();
+      expect([resposta.status, referencia.status]).toEqual([status, status]);
+      expect(await resposta.text()).toBe(await referencia.text());
+    }
+    const nomes = ambiente.diagnosticos.slice(inicio).map(({ nome }) => nome);
+    expect(nomes).not.toContain(comandoPrivado);
+    expect(nomes).not.toContain(consultaPrivada);
+  }
+
   it.each(["agente", "timbro", "mac"] as const)(
-    "recusa o cliente %s mesmo com todas as capacidades nomeadas",
+    "para o cliente %s, mesmo com as capacidades nomeadas, a operação não existe",
     async (canal) => {
       const api = montar({
         titular: a.titular,
         canal,
         cliente: "sintetico",
+        doAplicativo: false,
         capacidades: new Set([
           "anotacoes.ler",
           "anotacoes.escrever",
@@ -71,38 +117,35 @@ describe("operações reservadas ao aplicativo", () => {
           comandoPrivado,
         ]),
       });
-      const respostas = await Promise.all([
-        api.tratar(consulta(consultaPrivada, a)),
-        api.tratar(comando(a, a.envelope(comandoPrivado, novaAnotacao("externa")))),
-        api.tratar(consulta("listaDeAnotacoes", a), { consultasAdicionais: [consultaPrivada] }),
-      ]);
-      for (const resposta of respostas) {
-        expect(resposta.status).toBe(403);
-        expect(await resposta.json()).toMatchObject({ error: { code: "sem_permissao" } });
-      }
+      await comoInexistente(api, a);
     },
   );
 
+  it("uma capacidade própria restringe o aparelho sem abrir a operação a outros clientes", async () => {
+    const sessao = {
+      titular: a.titular,
+      cliente: "sintetico",
+      canal: "mac",
+      doAplicativo: true,
+    } as const;
+    const ler = "anotacoes.ler";
+    const escrever = "anotacoes.escrever";
+    const envelope = a.envelope(comandoPrivado, novaAnotacao("do aplicativo"));
+    const soLeitura = montar({ ...sessao, capacidades: new Set([ler]) }, true);
+    expect((await soLeitura.tratar(consulta(consultaPrivada, a))).status).toBe(200);
+    expect((await soLeitura.tratar(comando(a, envelope))).status).toBe(403);
+    const comAceite = montar({ ...sessao, capacidades: new Set([ler, escrever]) }, true);
+    const resposta = await comAceite.tratar(comando(a, envelope));
+    expect(resposta.status).toBe(200);
+    await expect(resposta.json()).resolves.toMatchObject({ receipt: { result: "applied" } });
+    await comoInexistente(
+      montar({ ...sessao, doAplicativo: false, capacidades: new Set([ler, escrever]) }, true),
+      a,
+    );
+  });
+
   it("responde à conta fora da lista como para uma operação inexistente", async () => {
-    const api = montar();
-    const envelope = fora.envelope(comandoPrivado, novaAnotacao("fora da lista"));
-    const inicio = ambiente.diagnosticos.length;
-    const comparacoes = [
-      [comando(fora, envelope), comando(fora, { ...envelope, command: "comandoInexistente" }), 400],
-      [consulta(consultaPrivada, fora), consulta("consultaInexistente", fora), 404],
-    ] as const;
-    for (const [privado, inexistente, status] of comparacoes) {
-      const resposta = await api.tratar(privado);
-      const referencia = await api.tratar(inexistente);
-      expect(resposta.status).toBe(status);
-      expect(resposta.status).toBe(referencia.status);
-      expect(await resposta.text()).toBe(await referencia.text());
-    }
-    const adicionais = (nome: string) =>
-      api.tratar(consulta("listaDeAnotacoes", fora), { consultasAdicionais: [nome] });
-    const resposta = await adicionais(consultaPrivada);
-    expect(resposta.status).toBe(404);
-    expect(await resposta.text()).toBe(await (await adicionais("consultaInexistente")).text());
+    await comoInexistente(montar(), fora);
     expect(
       await ambiente.comoAdmin("SELECT 1 FROM operation_receipts WHERE owner_id = $1", [
         fora.titular,
@@ -111,13 +154,13 @@ describe("operações reservadas ao aplicativo", () => {
     expect(
       await ambiente.comoAdmin("SELECT 1 FROM change_log WHERE owner_id = $1", [fora.titular]),
     ).toEqual([]);
-    const nomes = ambiente.diagnosticos.slice(inicio).map(({ nome }) => nome);
-    expect(nomes).not.toContain(comandoPrivado);
-    expect(nomes).not.toContain(consultaPrivada);
   });
 
   it("grava com recibo, repete sem duplicar e isola as contas liberadas", async () => {
     const api = montar();
+    const dados = async (pessoa: Pessoa) =>
+      (await api.tratar(consulta(consultaPrivada, pessoa))).json() as Promise<{ data: unknown }>;
+    const antesDeA = (await dados(a)).data;
     const segredo = "marcador-sintetico";
     const envelope = b.envelope(comandoPrivado, novaAnotacao("só da conta B", segredo));
     const gravacao = await api.tratar(comando(b, envelope));
@@ -132,9 +175,8 @@ describe("operações reservadas ao aplicativo", () => {
     ]);
     expect(diario).toHaveLength(1);
     expect(JSON.stringify(diario)).not.toContain(segredo);
-    const dados = async (pessoa: Pessoa) =>
-      (await api.tratar(consulta(consultaPrivada, pessoa))).json();
-    expect(await dados(a)).toMatchObject({ data: { anotacoes: [] } });
+    expect((await dados(a)).data).toEqual(antesDeA);
+    expect(JSON.stringify(await dados(a))).not.toContain("só da conta B");
     expect(await dados(b)).toMatchObject({ data: { anotacoes: ["só da conta B"] } });
   });
 });

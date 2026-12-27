@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { instante } from "@app/base/tempo";
 import { sql } from "kysely";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { type Ambiente, ORIGEM, type Pessoa } from "../../testes/ambiente.ts";
 import { LIMITES } from "../lib/limites.ts";
 import { abrirAnotacoes } from "./apoio.ts";
@@ -176,8 +176,31 @@ it("o refresh já trocado fica até vencer e ainda derruba a família", async ()
   await limpar();
 
   expect(await contar(RENOVACAO)).toBe(2);
-  expect((await renovar(primeira.refresh_token)).status).toBe(400);
-  expect((await renovar(nova.refresh_token)).status).toBe(400);
+  const depois = Date.now() + 61_000;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(depois);
+    expect((await renovar(primeira.refresh_token)).status).toBe(400);
+    expect((await renovar(nova.refresh_token)).status).toBe(400);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("o pedido de aceite respondido sai um dia depois de vencer, e antes não", async () => {
+  const respondidos = () => contar("identity.answered_consent");
+  await familia();
+  const antes = (await respondidos()) ?? 0;
+  expect(antes).toBeGreaterThan(0);
+
+  await limpar();
+  expect(await respondidos()).toBe(antes);
+
+  await ambiente.comoAdmin(
+    "UPDATE identity.answered_consent SET expires_at = now() - interval '25 hours'",
+  );
+  await limpar();
+  expect(await respondidos()).toBe(0);
 });
 
 it("a família renovada mantém o vínculo quando só o refresh novo ainda vale", async () => {
@@ -247,15 +270,6 @@ it("o vínculo sem código e sem token espera um dia: a troca pode estar no meio
   await datarVinculo("25 hours");
   await limpar();
   expect(await contar(VINCULO)).toBe(0);
-});
-
-it("sessão vencida não sai nesta limpeza", async () => {
-  const antes = await contar('identity."session"');
-  await envelhecer('identity."session"', "expiresAt", "40 days");
-
-  await limpar();
-
-  expect(await contar('identity."session"')).toBe(antes);
 });
 
 const daIdentidade = () =>
@@ -333,9 +347,13 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
       falha: { tipo: expect.any(String), sqlstate: "23514" },
     },
     { nome: "identity.oauthRefreshToken", codigo: "ok", contagem: 1 },
+    { nome: "identity.answered_consent", codigo: "ok", contagem: 0 },
+    { nome: "identity.password_recovery", codigo: "ok", contagem: 0 },
+    { nome: "identity.session", codigo: "ok", contagem: 0 },
     { nome: "identity.verification", codigo: "ok", contagem: 1 },
     { nome: "identity.authorization_code_grant", codigo: "ok", contagem: 2 },
     { nome: "identity.user", codigo: "ok", contagem: 0 },
+    { nome: "identity.oauthRefreshToken.copia", codigo: "ok", contagem: 0 },
   ]);
   expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("MARCADOR");
 });
@@ -400,4 +418,29 @@ it("confere de novo ao apagar: a conta que nasce no meio da limpeza segura o ace
 
   await limpar();
   expect(await existe(titular)).toBe(1);
+});
+
+it("o executor apaga sessões vencidas depois da folga e conserva as que ainda valem", async () => {
+  const [vencida, naFolga, viva] = await Promise.all([
+    ambiente.pessoa(),
+    ambiente.pessoa(),
+    ambiente.pessoa(),
+  ]);
+  const expirar = ({ titular }: Pessoa, horas: number) =>
+    ambiente.comoAdmin(
+      'UPDATE identity."session" SET "expiresAt" = now() - make_interval(hours => $2) WHERE "userId" = $1',
+      [titular, horas],
+    );
+  await expirar(vencida, 25);
+  await expirar(naFolga, 23);
+
+  await limpar();
+
+  const presentes = await ambiente.comoAdmin<{ titular: string }>(
+    'SELECT "userId" AS titular FROM identity."session" WHERE "userId" = ANY($1::uuid[])',
+    [[vencida.titular, naFolga.titular, viva.titular]],
+  );
+  expect(new Set(presentes.map(({ titular }) => titular))).toEqual(
+    new Set([naFolga.titular, viva.titular]),
+  );
 });

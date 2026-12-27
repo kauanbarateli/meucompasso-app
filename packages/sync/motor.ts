@@ -72,6 +72,7 @@ export interface Marcos {
   cursor: string | null;
   epoca: string | null;
   horaDoServidor: string | null;
+  ultimaLeitura?: string;
   /** Entre descobrir uma época nova e terminar de recarregar a cópia. */
   restaurando: boolean;
   /**
@@ -89,6 +90,7 @@ export interface Transacao {
   /** A carga completa se junta à parte e substitui a cópia de uma vez. */
   descartarCarga(): void;
   gravarNaCarga(registro: RegistroLocal): void;
+  apagarDaCarga(entityId: string): void;
   trocarCopiaPelaCarga(): void;
   /** Na ordem em que entraram. */
   fila(): Pendencia[];
@@ -150,6 +152,7 @@ export interface Visao {
     entityId: string;
     command: string;
     estado: EstadoDaPendencia;
+    criadaEm: string;
     changes: Alteracoes;
     recibo: Recibo | null;
     recusa: Recusa | null;
@@ -175,7 +178,7 @@ export interface Acontecimento {
 
 export type Escolha =
   /** `visto` é o `atual` que o cartão mostrou, nulo quando não havia outro lado. */
-  | { tipo: "enviar"; visto: OutroLado | null; correcoes?: Campos }
+  | { tipo: "enviar"; visto: OutroLado | null; correcoes?: Campos; operacao?: string }
   /** Só depois de o serviço recusar o identificador. */
   | { tipo: "enviar_como_nova"; visto: OutroLado | null; correcoes?: Campos }
   | { tipo: "descartar" };
@@ -185,6 +188,8 @@ export interface Motor {
   registrar(
     acontecimento: Acontecimento,
   ): Promise<{ entityId: string; operationId: string | null }>;
+  /** Guarda sem alterar o envelope cujo envio ficou sem resposta, para conferência. */
+  adotar(titular: string, comando: Comando): Promise<void>;
   /** Busca, envia e busca de novo até não haver o que mandar. Uma rodada por vez. */
   sincronizar(): Promise<Resultado>;
   visao(): Promise<Visao>;
@@ -209,7 +214,13 @@ const SEGURAM: ReadonlySet<EstadoDaPendencia> = new Set([
   "conferir",
   "defeito",
 ]);
-const PAUSAM = new Set(["app_desatualizado", "conta_excluida", "conta_suspensa", "sem_sessao"]);
+const PAUSAM = new Set([
+  "aceite_pendente",
+  "app_desatualizado",
+  "conta_excluida",
+  "conta_suspensa",
+  "sem_sessao",
+]);
 const PRAZO = LIMITES.diasAteConferir * 24 * 60 * 60 * 1000;
 const RETENCAO = LIMITES.diasDeRetencao * 24 * 60 * 60 * 1000;
 
@@ -412,6 +423,49 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     });
   }
 
+  // A entrada automática guarda o envelope recebido: não fabrica identificador nem conteúdo.
+  async function adotar(titular: string, comando: Comando): Promise<void> {
+    exigir(titular === armazem.titular, "A operação pertence a outra conta.");
+    const entrada = acaoDe(comando.command);
+    exigir(comando.contract === CONTRATO, "Contrato desconhecido.");
+    exigir(
+      comando.entity_id === comando.entity_id.toLowerCase() &&
+        comando.operation_id === comando.operation_id.toLowerCase(),
+      "Identificador inválido.",
+    );
+    exigir(bytesDe(comando) <= LIMITES.bytesPorComando, "Este texto é grande demais para enviar.");
+    exigir(
+      Object.values(comando.changes).every(({ next, seen }) =>
+        [next, ...(seen === undefined ? [] : [seen])].every(
+          (valor) => valor === null || ["string", "number", "boolean"].includes(typeof valor),
+        ),
+      ),
+      "Valor inválido.",
+    );
+    await armazem.transacao((tx) => {
+      exigir(!encerrado, JA_ENCERRADO);
+      const existente = tx.fila().find((p) => p.comando.operation_id === comando.operation_id);
+      if (existente) {
+        exigir(
+          JSON.stringify(existente.comando) === JSON.stringify(comando),
+          "Operação já existe com outro conteúdo.",
+        );
+        return;
+      }
+      const marcos = tx.marcos();
+      tx.enfileirar({
+        comando: structuredClone(comando),
+        type: entrada.type,
+        estado: "conferir",
+        enviada: true,
+        criadaEm: comando.created_at,
+        ancora: marcos.horaDoServidor,
+        nascidaNoServidor: marcos.horaDoServidor,
+        epocaDaVersao: comando.observed_version ? marcos.epoca : null,
+      });
+    });
+  }
+
   function parada(codigo: string): Resultado {
     return { situacao: PAUSAM.has(codigo) ? "pausado" : "adiado", codigo };
   }
@@ -457,8 +511,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     if (resposta.snapshot && pedido.cursor === null) tx.descartarCarga();
     for (const mudanca of resposta.changes) {
       const { type, entity_id, version } = mudanca;
-      if (mudanca.operation === "delete") tx.apagar(entity_id);
-      else if (mudanca.operation === "upsert") {
+      if (mudanca.operation === "delete") {
+        if (resposta.snapshot) tx.apagarDaCarga(entity_id);
+        else tx.apagar(entity_id);
+      } else if (mudanca.operation === "upsert") {
         const registro = { type, entity_id, version, fields: mudanca.fields };
         if (resposta.snapshot) tx.gravarNaCarga(registro);
         else tx.gravar(registro);
@@ -474,6 +530,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       return false;
     }
     if (resposta.has_more) return false;
+    tx.marcar({ ultimaLeitura: resposta.server_time });
     // O que foi confirmado depois do pedido pode não estar nesta página: fica para a próxima.
     for (const { comando, estado } of tx.fila()) {
       const { operation_id } = comando;
@@ -501,7 +558,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       }
       // Resposta de outro pedido é como resposta nenhuma.
       if (resposta.request_id !== pedido.request_id) return { situacao: "sem_rede" };
-      if ("error" in resposta) return parada(resposta.error.code);
+      if ("error" in resposta) {
+        const { code } = resposta.error;
+        return parada(code);
+      }
       if (resposta.status !== "ok" && resposta.status !== "cursor_expired") {
         return parada("indisponivel");
       }
@@ -589,6 +649,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     let andou = false;
     let codigo = "indisponivel";
     let noLimite = false;
+    let pausa: string | undefined;
     const comRecibo = new Set<string>();
     for (const item of resposta.results) {
       const fila = tx.fila();
@@ -620,6 +681,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       } else {
         // Fica pendente, com o motivo à vista.
         tx.atualizar({ ...pendencia, recusa: error });
+        if (PAUSAM.has(error.code)) {
+          pausa = error.code;
+          continue;
+        }
         // O limite é da conta: insistir com os outros só o gasta.
         if (error.code === "limite") {
           noLimite = true;
@@ -630,6 +695,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       }
       andou = true;
     }
+    if (pausa) return parada(pausa);
     if (noLimite) return parada("limite");
     return andou ? null : parada(codigo);
   }
@@ -769,11 +835,12 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
           },
         ];
       });
-      const pendencias = fila.map(({ comando, estado, recibo, recusa }) => ({
+      const pendencias = fila.map(({ comando, estado, criadaEm, recibo, recusa }) => ({
         operationId: comando.operation_id,
         entityId: comando.entity_id,
         command: comando.command,
         estado,
+        criadaEm,
         changes: comando.changes,
         recibo: recibo ?? null,
         recusa: recusa ?? null,
@@ -820,7 +887,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     const confirmadas = presas.filter((p) => p.estado === "recebido");
     const quis = (acao: Acao) =>
       soltas.find((p) => acaoDe(p.comando.command).acao === acao)?.comando.command;
-    const criacao = quis("criar");
+    const criacao = soltas.find((p) => acaoDe(p.comando.command).acao === "criar")?.comando;
 
     // Sem onde gravar, a correção não se perde: fica guardada como o resto do texto.
     if (correcoes && !querido) {
@@ -855,16 +922,36 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
 
     if (!base) {
       if (!criacao || !fields) return;
+      const entrada = acaoDe(criacao.command);
+      exigir(entrada.acao === "criar", "Comando desconhecido.");
+      const alvo = comoNova ? ids.novo() : entityId;
+      const camposDaCriacao = new Set(entrada.campos);
       const changes = Object.fromEntries(
-        Object.entries(fields).map(([campo, next]) => [campo, { next }]),
+        entrada.campos.map((campo) => [campo, { next: fields[campo] ?? null }]),
       );
-      enfileirar(tx, {
-        command: criacao,
-        entity_id: comoNova ? ids.novo() : entityId,
+      // Cada ação mantém seu comando. O recibo anterior fornece a versão nova à próxima.
+      let after = enfileirar(tx, {
+        command: criacao.command,
+        entity_id: alvo,
         observed_version: null,
         after: null,
         changes,
       });
+      for (const { comando } of soltas) {
+        const { acao } = acaoDe(comando.command);
+        if (acao === "criar") continue;
+        const alteracoes = Object.fromEntries(
+          Object.entries(comando.changes).filter(([campo]) => !camposDaCriacao.has(campo)),
+        );
+        if (acao === "editar" && Object.keys(alteracoes).length === 0) continue;
+        after = enfileirar(tx, {
+          command: comando.command,
+          entity_id: alvo,
+          observed_version: null,
+          after,
+          changes: alteracoes,
+        });
+      }
     } else if (!fields) {
       const command = quis("excluir") ?? comandoPara(base.type, "excluir");
       enfileirar(tx, { ...comum, command, changes: {} }, "pendente", visto);
@@ -925,6 +1012,9 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const [presa] = vivas;
       exigir(presa, "O registro não existe mais: o rascunho só pode ser descartado.");
       const { visto, correcoes } = escolha;
+      if (escolha.tipo === "enviar" && escolha.operacao) {
+        exigir(presa.comando.operation_id === escolha.operacao, MUDOU);
+      }
       exigir(visto !== undefined, SEM_TELA);
       const copia = tx.registro(entityId);
       exigir(visto ? !deOutraEpoca(tx, visto) : !copia, MUDOU);
@@ -970,6 +1060,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
 
   return {
     registrar,
+    adotar,
     sincronizar() {
       if (encerrado) return Promise.resolve(ENCERRADO);
       pedidaDeNovo = true;

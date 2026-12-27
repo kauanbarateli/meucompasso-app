@@ -336,6 +336,16 @@ body {
   position: relative;
 }
 
+.campo-senha-revelar.botao {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--mc-size-44);
+  min-height: var(--mc-size-44);
+  padding: 0;
+  color: var(--mc-texto-apoio);
+}
+
 .campo input,
 .campo select {
   width: 100%;
@@ -398,6 +408,10 @@ body {
 
 .campo-controle--icone input {
   padding-left: var(--mc-space-40);
+}
+
+.campo-controle--acao input {
+  padding-inline-end: calc(var(--mc-size-44) + var(--mc-space-8));
 }
 
 .campo input::placeholder {
@@ -693,6 +707,11 @@ button.item-lista-conteudo {
   border-radius: var(--mc-radius-20);
   padding: 0;
   box-shadow: var(--mc-shadow-janela);
+}
+
+.dialogo [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: os estilos de composição não podem exibir conteúdo oculto. */
+  display: none !important;
 }
 
 .dialogo form {

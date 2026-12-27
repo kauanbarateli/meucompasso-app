@@ -84,7 +84,13 @@ A decisão de aprovar estava em `voltar` e em `consertar`, com regras diferentes
 | As contraprovas da revisão | entraram como testes, com o resultado seguro. Elas reproduziam os defeitos no código anterior; os testes daqui foram escritos depois da correção | **Cumprido** |
 | `pendencia.ts` menor | de 375 para 256 linhas. O que saiu foi para `registro.ts` e `aprovar.ts`: a soma cresceu | **Cumprido** |
 
-Em `lib/pendencia.ts`, três condições de `oQueFalta` podem sair sem que `tests/pendencia.banco.test.ts` reprove: a leitura do que está no ar aceitando o "não sei", nada no ar com o endereço respondendo, e o retorno sem nome. Não se conferiu se outro arquivo de teste as pega.
+Três condições de `oQueFalta`, em `lib/pendencia.ts`, podiam sair sem que um teste reprovasse. Cada uma ganhou um caso de queda em `tests/pendencia.banco.test.ts`, e nos três a publicação seguinte é recusada sem mover nada:
+
+| Falta saber, ou ainda acontece | O que se faz |
+|---|---|
+| O que está no ar não se lê | a pendência fica |
+| Nada consta no ar e o endereço ainda responde | a pendência fica, e o `consertar` diz isso |
+| Um retorno mandou tirar o que atendia, sem saber o nome | a pendência fica; o `consertar` registra a versão como tirada e não a aceita sozinho: quem opera volta de novo ou a libera pelo nome |
 
 ## Quinta correção
 

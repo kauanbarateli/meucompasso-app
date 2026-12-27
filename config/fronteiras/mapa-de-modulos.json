@@ -1,3 +1,6 @@
 {
-  "biblioteca": []
+  "agenda": ["tarefas"],
+  "assistente": ["conexoes"],
+  "biblioteca": [],
+  "habitos": []
 }

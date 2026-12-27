@@ -9,7 +9,15 @@ import {
   DialogoRodape,
   Icone,
 } from "@app/ui";
-import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { CODIGOS, LIMITES, type LivroLido, novoLivro, type RegistroLido } from "../contrato.ts";
 import { medidas, useEnvioDeLeitura } from "./cliente.ts";
 import { Capa, mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./livro.tsx";
@@ -107,6 +115,7 @@ export function JanelaBiblioteca({
   const continuarEditando = useRef<HTMLButtonElement>(null);
   const fecharBotao = useRef<HTMLButtonElement>(null);
   const focoAntesDoDescarte = useRef<HTMLElement | null>(null);
+  const voltouAoRascunho = useRef(false);
   const janela = useRef<HTMLDialogElement>(null);
   const relendo = useRef(false);
   const houveConflito = useRef(false);
@@ -142,14 +151,22 @@ export function JanelaBiblioteca({
     if (confirmar) confirmacao.current?.focus();
   }, [confirmar]);
 
-  useEffect(() => {
-    if (confirmarDescarte) continuarEditando.current?.focus();
+  useLayoutEffect(() => {
+    if (confirmarDescarte) {
+      continuarEditando.current?.focus();
+    } else if (voltouAoRascunho.current) {
+      // A volta do foco termina neste render para não tomar o foco da próxima pergunta.
+      voltouAoRascunho.current = false;
+      const anterior = focoAntesDoDescarte.current;
+      (anterior?.isConnected ? anterior : fecharBotao.current)?.focus();
+    }
   }, [confirmarDescarte]);
 
   function pedirDescarte() {
     if (!alterado || ocupado() || confirmarDescarte) return;
+    const foco = document.activeElement;
     focoAntesDoDescarte.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      foco instanceof HTMLElement && janela.current?.contains(foco) ? foco : null;
     setConfirmarDescarte(true);
   }
 
@@ -440,11 +457,8 @@ export function JanelaBiblioteca({
                   ref={continuarEditando}
                   variante="contorno"
                   onClick={() => {
+                    voltouAoRascunho.current = true;
                     setConfirmarDescarte(false);
-                    requestAnimationFrame(() => {
-                      const foco = focoAntesDoDescarte.current;
-                      (foco?.isConnected ? foco : fecharBotao.current)?.focus();
-                    });
                   }}
                 >
                   Continuar editando

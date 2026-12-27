@@ -40,6 +40,14 @@ it("o catálogo migrado e o inventário têm as mesmas tabelas e colunas", () =>
   expect(diferencas(INVENTARIO, catalogo)).toEqual([]);
 });
 
+it("declara hospedagem e banco para as tabelas da Agenda", () => {
+  const agenda = MODULOS.find(({ id }) => id === "agenda");
+  expect(agenda?.inventario.map(({ tabela }) => tabela)).toContain("public.agenda_events");
+  for (const tabela of agenda?.inventario ?? []) {
+    expect(tabela).toMatchObject({ recebe: ["hospedagem", "banco"] });
+  }
+});
+
 // Contraprovas: a mesma conferência, com um defeito plantado de cada vez.
 describe("a conferência acusa", () => {
   const de = (tabela: string) => {

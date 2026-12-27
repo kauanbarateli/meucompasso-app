@@ -3,7 +3,7 @@
  * duas versões compiladas e os comandos de verdade. Só dados inventados, nada sai daqui. A
  * última etapa roda os passos do workflow contra a Vercel de mentira.
  *
- * `node infra/publicacao/ensaio.ts [--etapa <nome>] [--registro <arquivo>]`
+ * `node infra/publicacao/ensaio.ts [--etapa <nome>] [--registro <arquivo>] [--fluxo <arquivo>]`
  *
  * Longo. Os passos pesados de cada publicação entram na fila de `PUBLICACAO_FILA`, se houver.
  * Para não prender a máquina, pode ser feito em chamadas separadas, uma por etapa, na ordem de
@@ -23,7 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import pg from "pg";
@@ -35,6 +35,7 @@ import { SENHA_SINTETICA, semear } from "../banco/sementes.ts";
 import { impressaoDoBanco } from "./alvo.ts";
 import { bancoDormindo } from "./dormindo.ts";
 import { retratoDoEsquema } from "./lib/esquema.ts";
+import { filaDoEnsaio } from "./lib/fila-do-ensaio.ts";
 import { hospedagemLocal } from "./lib/hospedagem-local.ts";
 import { portaLivre } from "./lib/processos.ts";
 import { vercelFalso } from "./tests/vercel-falso.ts";
@@ -45,8 +46,17 @@ const NOMES = ["ensaio", "producao"] as const;
 type Nome = (typeof NOMES)[number];
 
 const { values } = parseArgs({
-  options: { etapa: { type: "string" }, registro: { type: "string" } },
+  options: {
+    etapa: { type: "string" },
+    registro: { type: "string" },
+    fluxo: { type: "string" },
+  },
 });
+/** O `publicar.yml` que a última etapa segue. Uma cópia sem `.github` o leva em outro caminho. */
+const FLUXO = values.fluxo ?? ".github/workflows/publicar.yml";
+if ((!values.etapa || values.etapa === "workflow") && !existsSync(resolve(RAIZ, FLUXO))) {
+  throw new Error(`Não achei o fluxo de publicação em ${FLUXO}: aponte com --fluxo.`);
+}
 const resumo = createHash("sha256").update(RAIZ).digest("hex").slice(0, 8);
 const projeto = `op01-ensaio-${resumo}`;
 /** Sempre a mesma para esta cópia: é por ela que uma chamada continua a anterior. */
@@ -247,8 +257,9 @@ function executarPublicacao(
     });
   });
 }
-const fila = (): Record<string, string> =>
-  process.env.PUBLICACAO_FILA ? { PUBLICACAO_FILA: process.env.PUBLICACAO_FILA } : {};
+const fila = (): Record<string, string> => ({
+  PUBLICACAO_FILA: filaDoEnsaio(pasta, process.env.PUBLICACAO_FILA),
+});
 
 /** Só as linhas dos passos, para o registro. */
 const passos = (saida: string) =>
@@ -759,7 +770,7 @@ async function workflow() {
   const { b } = m.versoes;
   const vb = b.slice(0, 12);
   anotar("\n## Os passos do workflow, contra a Vercel de mentira");
-  const fluxo = parse(readFileSync(join(RAIZ, ".github/workflows/publicar.yml"), "utf8")) as Fluxo;
+  const fluxo = parse(readFileSync(resolve(RAIZ, FLUXO), "utf8")) as Fluxo;
   const [token, desvio, organizacao] = [novoSegredo(), novoSegredo(), "team_exemplo"];
   const projeto = (nome: Nome) => `prj_exemplo_${nome}`;
   const segredos: Record<string, string> = {};
@@ -930,6 +941,9 @@ function concluir() {
   const inteiro = m.feitas.length === NOMES_DAS_ETAPAS.length;
   const quanto = inteiro ? "completo" : `em parte (${m.feitas.join(", ")})`;
   anotar(`\nEnsaio ${quanto}: ${Math.round(m.gastoMs / 1000)} s nas etapas.`);
+  const verificadas = join(pasta, "verificadas");
+  const versoes = existsSync(verificadas) ? readdirSync(verificadas).length : 0;
+  anotar(`A verificação inteira rodou uma vez para cada uma de ${versoes} versões.`);
   if (values.registro) writeFileSync(values.registro, `${m.registro.join("\n")}\n`);
 }
 

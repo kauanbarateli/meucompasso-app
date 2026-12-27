@@ -18,12 +18,32 @@ public enum RecusaDaPonte: String, Error, Sendable {
     case campoInvalido = "campo_invalido"
 }
 
+public enum PedidoDoMotorNaPonte: Sendable, Equatable {
+    case ler(depois: String?, revisao: String?)
+    case gravar(revisao: String, mudancas: Data)
+    case receber(pedido: String, cursor: String?)
+}
+
+public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
+    case motor(PedidoDoMotorNaPonte)
+    case situacao
+    case ler(leitura: UUID?, pagina: Int)
+    case recuperar
+}
+
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
     case conta
     /// O envelope de `sync/v1`, já conferido, como JSON.
     case enviar(operacao: Data)
+    /// Onde a entrada está, e o que a página pode pedir dela: nenhum leva mais nada.
+    case acesso
+    case entrar
+    case cancelarEntrada
+    case abrirAceite
+    case copia(PedidoDaCopiaNaPonte)
+    case drive(PedidoDoDrive)
 }
 
 public enum Ponte {
@@ -35,11 +55,16 @@ public enum Ponte {
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        "detalheDaReserva": ["id": formatoDeIdentificador],
         "detalheDaTarefa": ["id": formatoDeIdentificador],
+        "detalheDoEvento": ["id": formatoDeIdentificador],
+        "detalheDoHabito": ["id": formatoDeIdentificador],
         "historicoDeLeitura": [
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],
-        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"]
+        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
+        "reservasDaTarefa": ["id": formatoDeIdentificador],
+        "semanaDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
     ]
 
     public static func ler(_ corpo: Any) -> Result<PedidoDaPonte, RecusaDaPonte> {
@@ -82,12 +107,21 @@ public enum Ponte {
         return com(["ok": true, chave: valor])
     }
 
+    public static func resposta(_ situacao: SituacaoDoAcesso) -> [String: Any] {
+        var acesso = ["status": situacao.estado.rawValue]
+        acesso["notice"] = situacao.aviso?.rawValue
+        return ["contract": contrato, "ok": true, "access": acesso]
+    }
+
     private static func conferir(_ corpo: Any) throws -> PedidoDaPonte {
         guard let pedido = corpo as? [String: Any], cabe(pedido, niveis: profundidade),
             let bytes = tamanho(pedido)
         else { throw RecusaDaPonte.mensagemInvalida }
         guard bytes <= limite else { throw RecusaDaPonte.grandeDemais }
         guard pedido["contract"] as? String == contrato else { throw RecusaDaPonte.contratoDesconhecido }
+        if let tipo = pedido["type"] as? String, PedidoDoDrive.tipos.contains(tipo) {
+            return .drive(try PedidoDoDrive.ler(tipo, pedido))
+        }
         switch pedido["type"] as? String {
         case "consultar":
             let esperados: Set<String> = ["contract", "type", "name"]
@@ -96,9 +130,12 @@ public enum Ponte {
                 let lidos = parametros(pedido["params"], de: nome)
             else { throw RecusaDaPonte.campoInvalido }
             return .consultar(nome: nome, parametros: lidos)
-        case "conta":
-            guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
-            return .conta
+        case "conta": return try semCampos(pedido, .conta)
+        case "acesso": return try semCampos(pedido, .acesso)
+        case "entrar": return try semCampos(pedido, .entrar)
+        case "cancelarEntrada": return try semCampos(pedido, .cancelarEntrada)
+        case "abrirAceite": return try semCampos(pedido, .abrirAceite)
+        case "copia": return .copia(try conferirCopia(pedido))
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -107,6 +144,69 @@ public enum Ponte {
         default:
             throw RecusaDaPonte.tipoDesconhecido
         }
+    }
+
+    private static func conferirCopia(_ pedido: [String: Any]) throws -> PedidoDaCopiaNaPonte {
+        let basicos: Set<String> = ["contract", "type", "action"]
+        switch pedido["action"] as? String {
+        case "motorLer" where campos(pedido, basicos.union(["depois", "revisao"])):
+            let depois = pedido["depois"] as? String
+            let revisao = pedido["revisao"] as? String
+            guard (pedido["depois"] is NSNull || depois.map(idDoArmazem) == true),
+                  (pedido["revisao"] is NSNull || identificador(revisao)),
+                  depois == nil || revisao != nil else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.ler(depois: depois, revisao: revisao))
+        case "motorGravar" where campos(pedido, basicos.union(["revisao", "mudancas"])):
+            guard let revisao = pedido["revisao"] as? String, identificador(revisao),
+                let mudancas = pedido["mudancas"] as? [[String: Any]], !mudancas.isEmpty,
+                mudancas.allSatisfy(mudancaDoMotor)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.gravar(revisao: revisao, mudancas: try JSONSerialization.data(withJSONObject: mudancas)))
+        case "motorReceber" where campos(pedido, basicos.union(["recebimento"])):
+            guard let recebimento = pedido["recebimento"] as? [String: Any],
+                campos(recebimento, ["contract", "request_id", "cursor"]),
+                recebimento["contract"] as? String == "sync/v1",
+                let id = recebimento["request_id"] as? String, identificador(id),
+                recebimento["cursor"] is NSNull || texto(recebimento["cursor"], "[A-Za-z0-9_.-]{0,1024}")
+            else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.receber(pedido: id, cursor: recebimento["cursor"] as? String))
+        case "situacao" where campos(pedido, basicos): return .situacao
+        case "recuperar" where campos(pedido, basicos): return .recuperar
+        case "ler" where campos(pedido, basicos): return .ler(leitura: nil, pagina: 0)
+        case "ler" where campos(pedido, basicos.union(["leitura", "pagina"])):
+            guard let leitura = pedido["leitura"] as? String, identificador(leitura),
+                let id = UUID(uuidString: leitura), versao(pedido["pagina"]), let pagina = pedido["pagina"] as? Int
+            else { throw RecusaDaPonte.campoInvalido }
+            return .ler(leitura: id, pagina: pagina)
+        default: throw RecusaDaPonte.campoInvalido
+        }
+    }
+
+    private static func idDoArmazem(_ id: String) -> Bool {
+        id == "marcos" || casa(id, "(copia|carga|fila)[.]" + formatoDeIdentificador)
+    }
+
+    private static func mudancaDoMotor(_ mudanca: [String: Any]) -> Bool {
+        switch mudanca["tipo"] as? String {
+        case "gravar":
+            return campos(mudanca, ["tipo", "id", "valor"])
+                && (mudanca["id"] as? String).map(idDoArmazem) == true
+                && mudanca["valor"] is [String: Any]
+        case "apagar":
+            return campos(mudanca, ["tipo", "id"])
+                && (mudanca["id"] as? String).map(idDoArmazem) == true
+                && mudanca["id"] as? String != "marcos"
+        case "publicar_carga", "descartar_carga":
+            return campos(mudanca, ["tipo"])
+        default: return false
+        }
+    }
+
+    private static func semCampos(_ pedido: [String: Any], _ lido: PedidoDaPonte) throws
+        -> PedidoDaPonte
+    {
+        guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
+        return lido
     }
 
     /// Vazio quando o pedido não traz parâmetros; nulo quando traz o que a lista não tem.

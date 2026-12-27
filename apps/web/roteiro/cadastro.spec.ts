@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Casca, capturasDoMotor, expect, test } from "./casca.ts";
+import { type Casca, capturasDoMotor, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
 import { COMANDOS, envios, guardado } from "./envios.ts";
 
 const TITULO = "Enviar a proposta para a Ana";
@@ -45,6 +45,131 @@ const linhas = (page: Page) =>
     .locator("section", { has: page.getByRole("heading", { name: "Tarefas de hoje" }) })
     .getByRole("listitem");
 
+async function reterScriptsDaPagina(page: Page) {
+  const liberar = Promise.withResolvers<void>();
+  let retidos = 0;
+  await page.route("**/_next/static/chunks/**", async (rota) => {
+    if (rota.request().resourceType() === "script") {
+      retidos++;
+      await liberar.promise;
+    }
+    await rota.continue();
+  });
+  return {
+    aguardar: () => expect.poll(() => retidos).toBeGreaterThan(0),
+    liberar: () => liberar.resolve(),
+  };
+}
+
+test("cadastro conserva o texto antes de hidratar", async ({ page }) => {
+  const barrados: string[] = [];
+  await page.exposeFunction("anotarScriptBarrado", (diretiva: string) => barrados.push(diretiva));
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (evento) => {
+      (
+        window as unknown as { anotarScriptBarrado: (diretiva: string) => void }
+      ).anotarScriptBarrado(evento.violatedDirective);
+    });
+  });
+  const pessoa = novaPessoa();
+  const scripts = await reterScriptsDaPagina(page);
+  try {
+    const resposta = await page.goto("/criar-conta", { waitUntil: "commit" });
+    const politica = resposta?.headers()["content-security-policy"] ?? "";
+    expect(politica).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+    const numero = /'nonce-([^']+)'/.exec(politica)?.[1];
+    expect(numero).toBeTruthy();
+    await scripts.aguardar();
+    await expect(page.locator("script[data-protecao-aceite]")).toHaveJSProperty("nonce", numero);
+    const nome = page.getByLabel("Nome", { exact: true });
+    await expect(nome).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Criar conta" })).toBeDisabled();
+    await nome.fill(pessoa.nome);
+    await page.getByLabel("E-mail", { exact: true }).fill(pessoa.email);
+    await page.getByLabel("Senha", { exact: true }).fill(pessoa.senha);
+    await page.getByLabel("Fuso horário").selectOption("America/Sao_Paulo");
+    await aceite(page).check();
+    await nome.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/criar-conta$/);
+  } finally {
+    scripts.liberar();
+  }
+  await expect(page.getByRole("button", { name: "Criar conta" })).toBeEnabled();
+  await expect(page.getByLabel("Nome", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Nome", { exact: true })).toHaveValue(pessoa.nome);
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue(pessoa.email);
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveValue(pessoa.senha);
+  await expect(aceite(page)).toBeChecked();
+  expect(barrados.filter((diretiva) => diretiva.startsWith("script-src"))).toEqual([]);
+  await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Sao_Paulo");
+  const pedido = page.waitForRequest(
+    (r) => r.url().endsWith("/api/conta") && r.method() === "POST",
+  );
+  await criar(page);
+  expect((await pedido).postDataJSON()).toMatchObject({
+    nome: pessoa.nome,
+    email: pessoa.email,
+    senha: pessoa.senha,
+    fuso: "America/Sao_Paulo",
+  });
+  await expect(page).toHaveURL(/\/primeiro-acesso$/);
+});
+
+test("o cadastro não aceita uma marca restaurada pelo navegador", async ({ page }) => {
+  const scripts = await reterScriptsDaPagina(page);
+  try {
+    await page.goto("/criar-conta", { waitUntil: "commit" });
+    await scripts.aguardar();
+    await aceite(page).evaluate((elemento) => {
+      if (elemento instanceof HTMLInputElement) elemento.checked = true;
+    });
+  } finally {
+    scripts.liberar();
+  }
+  await expect(page.getByRole("button", { name: "Criar conta" })).toBeEnabled();
+  await expect(aceite(page)).not.toBeChecked();
+});
+
+test("primeira tarefa conserva o texto antes de hidratar", async ({ page }) => {
+  await page.goto("/criar-conta");
+  await preencher(page, novaPessoa());
+  const scripts = await reterScriptsDaPagina(page);
+  const campo = titulo(page);
+  const botao = page.getByRole("button", { name: "Salvar no painel" });
+  const enviados = envios(page);
+  try {
+    await page.getByRole("button", { name: "Criar conta" }).click({ noWaitAfter: true });
+    await expect(page).toHaveURL(/\/primeiro-acesso$/);
+    await scripts.aguardar();
+    await expect(campo).toBeEnabled();
+    await expect(botao).toBeDisabled();
+    await campo.fill(TITULO);
+    await campo.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/primeiro-acesso$/);
+    expect(enviados).toHaveLength(0);
+    const digitando = page.keyboard.type(" durante", { delay: 30 });
+    scripts.liberar();
+    await digitando;
+  } finally {
+    scripts.liberar();
+  }
+  await expect(botao).toBeEnabled();
+  await expect(campo).toBeFocused();
+  await expect(campo).toHaveValue(`${TITULO} durante`);
+  await page.keyboard.type(" final");
+  await expect(campo).toHaveValue(`${TITULO} durante final`);
+  await expect(previa(page)).toContainText(`${TITULO} durante final`);
+  await salvar(page);
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  await expect(linhas(page)).toHaveText([new RegExp(`${TITULO} durante final`)]);
+  expect(enviados).toHaveLength(1);
+  expect(await guardado(page)).toBeNull();
+});
+
 test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ page }, info) => {
   await page.goto("/entrar");
   await page.getByRole("link", { name: "Criar conta" }).click();
@@ -61,12 +186,44 @@ test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ 
   await titulo(page).fill(TITULO);
   await expect(previa(page)).toContainText(TITULO);
   await expect(previa(page)).toContainText("Prévia da tarefa");
-  await salvar(page);
+  const [pedido] = await Promise.all([page.waitForRequest(COMANDOS), salvar(page)]);
 
   await expect(page).toHaveURL(ENDERECOS.painel);
-  await expect(linhas(page)).toHaveCount(1);
-  await expect(linhas(page)).toContainText(TITULO);
-  await expect(linhas(page)).toContainText("Hoje");
+  const inicio = Date.now();
+  const linha = linhas(page);
+  try {
+    await expect(linha).toHaveCount(1);
+    await expect(linha).toContainText(TITULO);
+  } catch (erro) {
+    const { entity_id } = pedido.postDataJSON();
+    const [apareceuEmMs, leitura] = await Promise.all([
+      linha
+        .filter({ hasText: TITULO })
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .then(
+          () => Date.now() - inicio,
+          () => null,
+        ),
+      page.request
+        .get("/api/v1/consultas/tarefasDeHoje", {
+          headers: { "x-app-account": pedido.headers()["x-app-account"] ?? "" },
+          timeout: 3_000,
+        })
+        .then(async (resposta) => ({
+          status: resposta.status(),
+          contemTarefa: resposta.ok()
+            ? (await resposta.json()).data.tarefas.some(
+                ({ id }: { id: string }) => id === entity_id,
+              )
+            : null,
+        }))
+        .catch(() => null),
+    ]);
+    throw new Error(`Primeira tarefa após o prazo: ${JSON.stringify({ apareceuEmMs, leitura })}`, {
+      cause: erro,
+    });
+  }
+  await expect(linha).toContainText("Hoje");
   await page.screenshot({ path: `${capturasDoMotor(CAPTURAS)}/gravacao-fim.png` });
   await page.close();
   await page.video()?.saveAs(`${capturasDoMotor(CAPTURAS)}/cadastro-ate-a-primeira-tarefa.webm`);
@@ -99,6 +256,68 @@ test("fazer depois leva ao Painel vazio e útil", async ({ page }) => {
   expect(await guardado(page)).toBeNull();
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
   await expect(page.getByRole("dialog", { name: "Nova tarefa" })).toBeVisible();
+});
+
+for (const acao of ["Salvar no painel", "Fazer depois"]) {
+  test(`${acao} sai com rascunho sem aviso do navegador`, async ({ page, app }) => {
+    await cadastrar(page);
+    const avisos = ouvirAvisosDeSaida(page);
+    const campo = titulo(page);
+    await campo.fill(TITULO);
+    await campo.click();
+    const liberar = acao === "Salvar no painel" ? await app.segurarEnvio() : null;
+    await page.getByRole("button", { name: acao, exact: true }).click();
+    if (liberar) {
+      try {
+        await campo.focus();
+        await campo.press("End");
+        await page.keyboard.type(" e mais texto");
+        await expect(campo).toHaveValue(TITULO);
+        await expect(campo).toHaveJSProperty("readOnly", true);
+      } finally {
+        await liberar();
+      }
+    }
+    await expect(page).toHaveURL(ENDERECOS.painel);
+    expect(avisos).toEqual([]);
+    if (liberar) await expect(linhas(page)).toContainText(TITULO);
+    else await expect(linhas(page)).toHaveCount(0);
+  });
+}
+
+test("ida interrompida ao Painel volta a proteger o texto novo", async ({ page }) => {
+  await cadastrar(page);
+  const campo = titulo(page);
+  const avisos = ouvirAvisosDeSaida(page);
+  await campo.click();
+  await campo.fill("Texto antes de sair");
+  const documento = await page.evaluate(() => performance.timeOrigin);
+  let idas = 0;
+  const painel = (url: URL) => url.pathname === ENDERECOS.painel;
+  await page.route(
+    painel,
+    async (rota) => {
+      // O navegador recebe a ida, mas a resposta sem conteúdo mantém o documento atual.
+      await rota.fulfill({ status: 204 });
+      idas++;
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Fazer depois" }).evaluate((elemento) => {
+    if (elemento instanceof HTMLButtonElement) setTimeout(() => elemento.click());
+  });
+  await expect.poll(() => idas).toBe(1);
+
+  await expect(page).toHaveURL("/primeiro-acesso");
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documento);
+  expect(avisos).toEqual([]);
+  await expect(campo).toHaveValue("Texto antes de sair");
+  await campo.fill("Outro texto por salvar");
+  await page.evaluate(() => {
+    setTimeout(() => window.location.reload());
+  });
+  await expect.poll(() => avisos).toEqual(["beforeunload"]);
+  await expect(campo).toHaveValue("Outro texto por salvar");
 });
 
 test("o primeiro acesso oferece só o que existe", async ({ page }) => {

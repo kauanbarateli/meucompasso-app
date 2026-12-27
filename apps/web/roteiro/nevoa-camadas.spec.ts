@@ -1,4 +1,5 @@
 import { expect, test } from "./casca.ts";
+import { injetarEstilo } from "./estilo.ts";
 
 test("a névoa permanece atrás das letras do título e da data", async ({
   page,
@@ -7,6 +8,9 @@ test("a névoa permanece atrás das letras do título e da data", async ({
 }, info) => {
   test.skip(casca !== "memoria", "O cenário usa a pessoa sintética.");
   await app.abrir();
+  // A saudação e a data só aparecem depois da primeira leitura da conta.
+  await expect(page.locator(".painel-cabecalho h1 span").first()).toBeVisible();
+  await expect(page.locator(".painel-cabecalho p").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const falhas: object[] = [];
   for (const largura of [320, 390, 720, 1000, 1440]) {
@@ -35,10 +39,10 @@ test("a névoa permanece atrás das letras do título e da data", async ({
         });
       }, tema);
       const comNevoa = (await page.screenshot()).toString("base64");
-      const estilo = await page.addStyleTag({
-        content:
-          ".painel-cabecalho::before, .painel-cabecalho h1::before, .painel-cabecalho p::before { visibility: hidden !important; }",
-      });
+      const estilo = await injetarEstilo(
+        page,
+        ".painel-cabecalho::before, .painel-cabecalho h1::before, .painel-cabecalho p::before { visibility: hidden !important; }",
+      );
       const semNevoa = (await page.screenshot()).toString("base64");
       await page.evaluate(() => {
         for (const seletor of [".painel-cabecalho h1", ".painel-cabecalho p"]) {
@@ -51,9 +55,7 @@ test("a névoa permanece atrás das letras do título e da data", async ({
         for (const seletor of [".painel-cabecalho h1", ".painel-cabecalho p"])
           document.querySelector<HTMLElement>(seletor)?.style.removeProperty("color");
       });
-      await estilo.evaluate((el) => {
-        el.parentNode?.removeChild(el);
-      });
+      await estilo();
       const diferencas = await page.evaluate(
         async ({ comNevoa, semNevoa, fundo, areas }) => {
           const carregar = async (dados: string) => {

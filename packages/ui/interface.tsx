@@ -19,6 +19,8 @@ import {
   Clock3,
   CloudOff,
   Ellipsis,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   Files,
   FileText,
@@ -33,8 +35,10 @@ import {
   List,
   LoaderCircle,
   LockKeyhole,
+  Mail,
   Minus,
   Pause,
+  Plug,
   Plus,
   Search,
   Settings2,
@@ -53,12 +57,44 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 declare module "react" {
   interface CSSProperties {
     [propriedade: `--${string}`]: string | number | undefined;
   }
+}
+
+const semInscricao = () => () => {};
+
+/** O HTML mantém desativado o envio até a hidratação. */
+export function useHidratado() {
+  return useSyncExternalStore(
+    semInscricao,
+    () => true,
+    () => false,
+  );
+}
+
+/** Adota uma vez o valor que o navegador conservou antes da hidratação. */
+export function useAdotarCampo<T extends HTMLInputElement | HTMLSelectElement>(
+  campo: RefObject<T | null>,
+  adotar: (valor: T extends HTMLInputElement ? string | boolean : string) => void,
+) {
+  const atual = useRef(adotar);
+  atual.current = adotar;
+  const adotado = useRef(false);
+  useLayoutEffect(() => {
+    const elemento = campo.current;
+    if (adotado.current || !elemento) return;
+    adotado.current = true;
+    const valor =
+      elemento instanceof HTMLInputElement && elemento.type === "checkbox"
+        ? elemento.checked
+        : elemento.value;
+    atual.current(valor as T extends HTMLInputElement ? string | boolean : string);
+  }, [campo]);
 }
 
 const icones = {
@@ -76,6 +112,7 @@ const icones = {
   aviso: AlertTriangle,
   broto: Sprout,
   busca: Search,
+  "calendar-days": CalendarDays,
   biblioteca: BookOpen,
   calendario: CalendarDays,
   "calendario-marcado": CalendarCheck,
@@ -86,9 +123,12 @@ const icones = {
   concluido: CheckCircle2,
   detalhe: ChevronDown,
   erro: AlertCircle,
+  eye: Eye,
+  "eye-off": EyeOff,
   fechar: X,
   informacao: CircleHelp,
   lista: ClipboardList,
+  mail: Mail,
   "lista-simples": List,
   livro: BookOpen,
   mais: Plus,
@@ -102,6 +142,7 @@ const icones = {
   "relogio-leitura": Clock3,
   "ritmo-leitura": ChartColumn,
   permissao: LockKeyhole,
+  plug: Plug,
   "seta-diagonal": ArrowUpRight,
   sincronizando: LoaderCircle,
   tarefas: SquareCheckBig,
@@ -169,6 +210,7 @@ export function Campo({
   id,
   disabled,
   icone,
+  acao,
   rotuloOculto = false,
   "aria-describedby": descritoPor,
   ...props
@@ -177,6 +219,7 @@ export function Campo({
   erro?: string | undefined;
   id: string;
   icone?: NomeIcone;
+  acao?: ReactNode;
   rotuloOculto?: boolean;
 }) {
   const descricoes =
@@ -186,7 +229,9 @@ export function Campo({
       <label htmlFor={id} className={rotuloOculto ? "leitor" : undefined}>
         {rotulo}
       </label>
-      <div className={`campo-controle${icone ? " campo-controle--icone" : ""}`}>
+      <div
+        className={`campo-controle${icone ? " campo-controle--icone" : ""}${acao ? " campo-controle--acao" : ""}`}
+      >
         {icone && <Icone nome={icone} className="campo-icone" />}
         <input
           id={id}
@@ -195,7 +240,8 @@ export function Campo({
           aria-describedby={descricoes}
           {...props}
         />
-        {disabled && <Icone nome="permissao" className="campo-cadeado" />}
+        {acao}
+        {disabled && !acao && <Icone nome="permissao" className="campo-cadeado" />}
       </div>
       {erro && (
         <span id={`${id}-erro`} role="alert" className="erro">
@@ -203,6 +249,29 @@ export function Campo({
         </span>
       )}
     </div>
+  );
+}
+
+export function CampoSenha(props: Omit<ComponentProps<typeof Campo>, "type" | "acao">) {
+  const [visivel, mostrar] = useState(false);
+  return (
+    <Campo
+      {...props}
+      type={visivel ? "text" : "password"}
+      acao={
+        <Botao
+          type="button"
+          variante="texto"
+          className="campo-senha-revelar"
+          aria-label={visivel ? "Ocultar caracteres" : "Mostrar caracteres"}
+          aria-controls={props.id}
+          disabled={props.disabled}
+          onClick={() => mostrar(!visivel)}
+        >
+          <Icone nome={visivel ? "eye-off" : "eye"} tamanho={18} />
+        </Botao>
+      }
+    />
   );
 }
 
@@ -341,6 +410,7 @@ export function Dialogo({
   focoAlternativoRef,
   onFocusCapture,
   onClose,
+  onCancel,
   ...props
 }: ComponentProps<"dialog"> &
   NomeDialogo & {
@@ -351,9 +421,23 @@ export function Dialogo({
   }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const origem = useRef<HTMLElement | null>(null);
+  const focoAntesDeAbrir = useRef<HTMLElement | null>(null);
   const ultimoAcionador = useRef<HTMLElement | null>(null);
   const acabouDeAbrir = useRef(true);
   useImperativeHandle(ref, () => dialogo.current as HTMLDialogElement, []);
+  useLayoutEffect(() => {
+    const elemento = dialogo.current;
+    if (!elemento) return;
+    // O foco da abertura vem dentro de showModal(). Quando a página está coberta ele não vem, e
+    // o primeiro foco depois disso é escolha da pessoa: desviá-lo faria o texto dela se perder.
+    const observador = new MutationObserver(() => {
+      if (!elemento.open || !acabouDeAbrir.current) return;
+      acabouDeAbrir.current = false;
+      origem.current = ultimoAcionador.current;
+    });
+    observador.observe(elemento, { attributeFilter: ["open"] });
+    return () => observador.disconnect();
+  }, []);
   useEffect(() => {
     const registrar = (evento: Event) => {
       if (dialogo.current?.open || !(evento.target instanceof Element)) return;
@@ -400,6 +484,7 @@ export function Dialogo({
         if (acabouDeAbrir.current && evento.currentTarget.open) {
           acabouDeAbrir.current = false;
           const anterior = evento.relatedTarget;
+          focoAntesDeAbrir.current = anterior instanceof HTMLElement ? anterior : null;
           origem.current =
             ultimoAcionador.current ?? (anterior instanceof HTMLElement ? anterior : null);
           const indicado = focoInicialRef?.current;
@@ -416,15 +501,28 @@ export function Dialogo({
         }
         onFocusCapture?.(evento);
       }}
+      onCancel={(evento) => {
+        if (evento.target === evento.currentTarget) onCancel?.(evento);
+      }}
       onClose={(evento) => {
+        if (evento.target !== evento.currentTarget) return;
         acabouDeAbrir.current = true;
         let voltou = false;
         const alvo = acionador === undefined ? origem.current : acionador;
-        if (podeFocar(alvo)) {
+        // O evento close pode chegar depois de a pessoa já ter mudado o foco.
+        const focoAtual = document.activeElement;
+        const mudouFoco =
+          focoAtual instanceof HTMLElement &&
+          !evento.currentTarget.contains(focoAtual) &&
+          focoAtual !== alvo &&
+          focoAtual !== focoAntesDeAbrir.current &&
+          podeFocar(focoAtual);
+        if (!mudouFoco && podeFocar(alvo)) {
           alvo.focus();
           voltou = document.activeElement === alvo;
         }
-        if (!voltou && podeFocar(focoAlternativoRef?.current)) focoAlternativoRef.current.focus();
+        if (!mudouFoco && !voltou && podeFocar(focoAlternativoRef?.current))
+          focoAlternativoRef.current.focus();
         onClose?.(evento);
       }}
       {...props}
@@ -524,6 +622,7 @@ export function ItemLista({
   detalhe,
   concluida,
   onConcluir,
+  motivoIndisponivel,
   compacta = false,
   selecionada = false,
   externa = false,
@@ -534,7 +633,8 @@ export function ItemLista({
   origem: string;
   detalhe: string;
   concluida: boolean;
-  onConcluir: (valor: boolean) => void;
+  onConcluir?: (valor: boolean) => void;
+  motivoIndisponivel?: string | undefined;
   compacta?: boolean;
   selecionada?: boolean;
   externa?: boolean;
@@ -557,7 +657,9 @@ export function ItemLista({
         rotulo={titulo}
         somenteCaixa
         checked={concluida}
-        onChange={(evento) => onConcluir(evento.currentTarget.checked)}
+        disabled={!onConcluir}
+        aria-describedby={!onConcluir ? motivoIndisponivel : undefined}
+        onChange={(evento) => onConcluir?.(evento.currentTarget.checked)}
       />
       {onSelecionar ? (
         <button

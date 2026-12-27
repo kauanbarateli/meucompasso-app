@@ -1,7 +1,11 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { conferirPixelsDaCaptura } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
+import { injetarEstilo } from "./estilo.ts";
 
 const NOME = "Pessoa Sintética de Nome Muito Comprido";
+// Em 1064 × 150 no Linux, um pixel da saudação em dark variou 6 níveis.
+const DELTA_DO_PERCURSO = 8;
 test.skip(({ casca }) => casca !== "next", "O cadastro usa a casca web.");
 
 for (const tema of ["light", "dark"] as const) {
@@ -74,14 +78,40 @@ for (const tema of ["light", "dark"] as const) {
         ).toBe("0px");
         const atual = await cabecalho.screenshot();
         // Referência de 04f2ddc, anterior à proteção por linha; a data curta não a aciona.
-        const anterior = await page.addStyleTag({
-          content: `.painel-cabecalho h1 { width: auto; max-width: none; overflow: visible; text-overflow: clip; white-space: normal; } .painel-cabecalho p { width: auto; max-width: none; } .painel-cabecalho h1, .painel-cabecalho p { z-index: 2; } .painel-cabecalho h1::before, .painel-cabecalho p::before { content: none; } .painel-cabecalho h1 span, .painel-cabecalho p span { display: contents; }`,
-        });
-        const referencia = await cabecalho.screenshot();
-        await anterior.evaluate((el) => el.parentNode?.removeChild(el));
-        expect(atual.equals(referencia), `${saudacao} deve ser igual a 04f2ddc em ${largura}`).toBe(
-          true,
+        const anterior = await injetarEstilo(
+          page,
+          `.painel-cabecalho h1 { width: auto; max-width: none; overflow: visible; text-overflow: clip; white-space: normal; } .painel-cabecalho p { width: auto; max-width: none; } .painel-cabecalho h1, .painel-cabecalho p { z-index: 2; } .painel-cabecalho h1::before, .painel-cabecalho p::before { content: none; } .painel-cabecalho h1 span, .painel-cabecalho p span { display: contents; }`,
         );
+        const referencia = await cabecalho.screenshot();
+        await anterior();
+        await conferirPixelsDaCaptura(
+          page,
+          atual,
+          referencia,
+          `${saudacao} em ${largura}`,
+          DELTA_DO_PERCURSO,
+        );
+        if (tema === "dark" && saudacao === "Bom dia, Pessoa." && largura === 1280) {
+          const mutacao = await injetarEstilo(
+            page,
+            ".painel-cabecalho h1 span { color: #ff00ff !important; transition: none !important; }",
+          );
+          try {
+            await expect(cabecalho.locator("h1 span")).toHaveCSS("color", "rgb(255, 0, 255)");
+            const alterada = await cabecalho.screenshot();
+            await expect(
+              conferirPixelsDaCaptura(
+                page,
+                alterada,
+                atual,
+                "Cor do título alterada",
+                DELTA_DO_PERCURSO,
+              ),
+            ).rejects.toThrow(/Cor do título alterada.*"maiorDelta":[1-9]\d/);
+          } finally {
+            await mutacao();
+          }
+        }
       }
     }
     await page.screenshot({ path: info.outputPath(`painel-${tema}.png`) });
@@ -140,11 +170,12 @@ for (const tema of ["light", "dark"] as const) {
         expect(medidas.overflow).toBe("ellipsis");
         expect(medidas.nowrap).toBe("nowrap");
         const comProtecao = await titulo.screenshot();
-        const semProtecao = await page.addStyleTag({
-          content: ".painel-cabecalho h1 span { padding-inline-end: 0; margin-inline-end: 0; }",
-        });
+        const semProtecao = await injetarEstilo(
+          page,
+          ".painel-cabecalho h1 span { padding-inline-end: 0; margin-inline-end: 0; }",
+        );
         const anterior = await titulo.screenshot();
-        await semProtecao.evaluate((el) => el.parentNode?.removeChild(el));
+        await semProtecao();
         expect(comProtecao.equals(anterior), `Reticência mudou em ${largura}`).toBe(true);
       }
       const blocoComNomeCurto = await titulo.evaluate((el) => {

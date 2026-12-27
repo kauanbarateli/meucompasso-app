@@ -19,11 +19,11 @@ final class ClienteDaAPITests: XCTestCase {
     }
 
     func testConsultaLevaAsDuasVersoesEDevolveOsDados() async throws {
-        Servidor.responder(200, #"{"request_id":"r","data":{"abertas":0}}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
 
         let resultado = try await cliente().consultar("tarefasDeHoje", tela: 1).resultado
 
-        XCTAssertEqual(resultado, .dados(Data(#"{"abertas":0}"#.utf8)))
+        XCTAssertEqual(resultado, .dados(Servidor.dadosDoBlocoVazio))
         let pedido = try XCTUnwrap(Servidor.pedidos.first)
         XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/consultas/tarefasDeHoje")
         XCTAssertEqual(pedido.metodo, "GET")
@@ -32,11 +32,11 @@ final class ClienteDaAPITests: XCTestCase {
     }
 
     func testEnvioMandaOEnvelopeComAOrigemEDevolveORecibo() async throws {
-        Servidor.responder(200, #"{"request_id":"r","receipt":{"result":"applied"}}"#)
+        Servidor.responder(200, Servidor.reciboAplicado)
 
         let resultado = try await cliente().enviar(Data(#"{"command":"criarTarefa"}"#.utf8), tela: 1).resultado
 
-        XCTAssertEqual(resultado, .recibo(Data(#"{"result":"applied"}"#.utf8)))
+        XCTAssertEqual(resultado, .recibo(Servidor.dadosDoRecibo))
         let pedido = try XCTUnwrap(Servidor.pedidos.first)
         XCTAssertEqual(pedido.metodo, "POST")
         XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/comandos")
@@ -48,11 +48,11 @@ final class ClienteDaAPITests: XCTestCase {
     func testSemSessaoEntraComAContaDeEnsaioERepete() async throws {
         Servidor.responder(401, #"{"error":{"code":"sem_sessao","message":"Entre de novo para continuar."}}"#)
         Servidor.entrar("conta-a")
-        Servidor.responder(200, #"{"data":1}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
 
         let resultado = try await cliente().consultar("tarefasDeHoje", tela: 1).resultado
 
-        XCTAssertEqual(resultado, .dados(Data("1".utf8)))
+        XCTAssertEqual(resultado, .dados(Servidor.dadosDoBlocoVazio))
         XCTAssertEqual(
             Servidor.pedidos.map { String($0.url.dropFirst("http://127.0.0.1:3201".count)) },
             ["/api/v1/consultas/tarefasDeHoje", "/api/entrar", "/api/v1/consultas/tarefasDeHoje"])
@@ -70,14 +70,15 @@ final class ClienteDaAPITests: XCTestCase {
 
         let resultado = try await cliente().consultar("tarefasDeHoje", tela: 1).resultado
 
-        XCTAssertEqual(resultado, .falha(codigo: "sem_sessao", mensagem: "Não foi possível entrar."))
+        // A frase é a do app: nenhum texto do serviço segue.
+        XCTAssertEqual(resultado, .falha(codigo: "sem_sessao", mensagem: "Entre de novo para continuar."))
         XCTAssertEqual(Servidor.pedidos.count, 2)
     }
 
     func testTodoPedidoComSessaoDizAContaDaTela() async throws {
         Servidor.semSessao()
         Servidor.entrar("conta-a")
-        Servidor.responder(200, #"{"data":1}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
         Servidor.responder(200, #"{"receipt":{}}"#)
         let cliente = try cliente()
 
@@ -92,7 +93,7 @@ final class ClienteDaAPITests: XCTestCase {
     func testEntradaComOutraContaNaoServeATelaDaAnterior() async throws {
         Servidor.semSessao()
         Servidor.entrar("conta-a")
-        Servidor.responder(200, #"{"data":"da conta a"}"#)
+        Servidor.responder(200, Servidor.bloco(abertas: 1))
         // A sessão cai, e as mesmas credenciais passam a ser de outra conta.
         Servidor.semSessao()
         Servidor.entrar("conta-b")
@@ -113,9 +114,9 @@ final class ClienteDaAPITests: XCTestCase {
         XCTAssertEqual(Servidor.pedidos[5].cabecalhos["x-app-account"], "conta-a")
 
         // A tela nova é da conta b.
-        Servidor.responder(200, #"{"data":"da conta b"}"#)
+        Servidor.responder(200, Servidor.bloco(abertas: 2))
         let nova = await cliente.consultar("tarefasDeHoje", tela: 2).resultado
-        XCTAssertEqual(nova, .dados(Data(#""da conta b""#.utf8)))
+        XCTAssertEqual(nova, .dados(Servidor.dadosDoBloco(abertas: 2)))
         XCTAssertEqual(Servidor.pedidos.last?.cabecalhos["x-app-account"], "conta-b")
     }
 
@@ -124,19 +125,19 @@ final class ClienteDaAPITests: XCTestCase {
     func testRespostaDaContaAnteriorNaoChegaDepoisDaNova() async throws {
         Servidor.semSessao()
         Servidor.entrar("conta-a")
-        Servidor.responder(200, #"{"data":0}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
         let cliente = try cliente()
         _ = await cliente.consultar("tarefasDeHoje", tela: 1).resultado
 
         // A tela nova não sabe de conta nenhuma. A primeira consulta dela nasce na conta a.
-        let presa = Servidor.prender(200, #"{"data":"da conta a"}"#)
+        let presa = Servidor.prender(200, Servidor.bloco(abertas: 1))
         Servidor.semSessao()
         Servidor.entrar("conta-b")
-        Servidor.responder(200, #"{"data":"da conta b"}"#)
+        Servidor.responder(200, Servidor.bloco(abertas: 2))
         let lenta = Task { await cliente.consultar("tarefasDeHoje", tela: 2).resultado }
         await presa.chegou()
         let rapida = await cliente.consultar("tarefasDeHoje", tela: 2).resultado
-        XCTAssertEqual(rapida, .dados(Data(#""da conta b""#.utf8)))
+        XCTAssertEqual(rapida, .dados(Servidor.dadosDoBloco(abertas: 2)))
         presa.soltar()
 
         let atrasada = await lenta.value
@@ -147,14 +148,14 @@ final class ClienteDaAPITests: XCTestCase {
     func testDuasContasNaoChegamAMesmaTela() async throws {
         Servidor.semSessao()
         Servidor.entrar("conta-a")
-        Servidor.responder(200, #"{"data":0}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
         let cliente = try cliente()
         _ = await cliente.consultar("tarefasDeHoje", tela: 1).resultado
 
-        let primeira = Servidor.prender(200, #"{"data":"da conta a"}"#)
+        let primeira = Servidor.prender(200, Servidor.bloco(abertas: 1))
         Servidor.semSessao()
         Servidor.entrar("conta-b")
-        let segunda = Servidor.prender(200, #"{"data":"da conta b"}"#)
+        let segunda = Servidor.prender(200, Servidor.bloco(abertas: 2))
         let a = Task { await cliente.consultar("tarefasDeHoje", tela: 2).resultado }
         await primeira.chegou()
         let b = Task { await cliente.consultar("tarefasDeHoje", tela: 2).resultado }
@@ -166,12 +167,12 @@ final class ClienteDaAPITests: XCTestCase {
         let daB = await b.value
 
         guard case .falha("sem_sessao", _) = daA else { return XCTFail("\(daA)") }
-        XCTAssertEqual(daB, .dados(Data(#""da conta b""#.utf8)))
+        XCTAssertEqual(daB, .dados(Servidor.dadosDoBloco(abertas: 2)))
     }
 
     func testAContaVemDaSessaoEmUsoEVaiNosPedidosSeguintes() async throws {
         Servidor.entrar("conta-a")
-        Servidor.responder(200, #"{"data":1}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
         let cliente = try cliente()
 
         // Sem sessão ainda, entra antes de dizer. Com ela, responde sem ir à rede.
@@ -225,7 +226,7 @@ final class ClienteDaAPITests: XCTestCase {
     }
 
     func testAConsultaLevaOsParametros() async throws {
-        Servidor.responder(200, #"{"data":1}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
 
         _ = try await cliente().consultar(
             "detalheDaTarefa", parametros: ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"], tela: 1)
@@ -236,7 +237,7 @@ final class ClienteDaAPITests: XCTestCase {
     }
 
     func testPedidoDeTelaQueJaFoiTrocadaNaoSai() async throws {
-        Servidor.responder(200, #"{"data":1}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
         let cliente = try cliente()
 
         _ = await cliente.consultar("tarefasDeHoje", tela: 2).resultado
@@ -257,10 +258,10 @@ final class ClienteDaAPITests: XCTestCase {
     }
 
     func testAHoraDoServicoAcompanhaCadaResposta() async throws {
-        Servidor.responder(200, #"{"data":1}"#, ["Date": "Sat, 26 Dec 2026 03:04:05 GMT"])
+        Servidor.responder(200, Servidor.blocoVazio, ["Date": "Sat, 26 Dec 2026 03:04:05 GMT"])
         Servidor.responder(404, #"{"error":{"code":"nao_encontrado","message":"Não há."}}"#,
             ["Date": "Sat, 26 Dec 2026 03:04:06 GMT"])
-        Servidor.responder(200, #"{"data":1}"#)
+        Servidor.responder(200, Servidor.blocoVazio)
         let cliente = try cliente()
 
         var horas: [String?] = []
@@ -339,6 +340,7 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         case falha(any Error)
         case redirecionar(String)
         case presa(Int, String, Retida)
+        case falhaPresa(URLError, Retida)
     }
     /// Uma resposta que o teste segura, para outra passar na frente.
     final class Retida: @unchecked Sendable {
@@ -380,6 +382,12 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         passos.append(.presa(status, corpo, retida))
         return retida
     }
+    static func prenderFalha(_ codigo: URLError.Code) -> Retida {
+        let retida = Retida()
+        passos.append(.falhaPresa(URLError(codigo), retida))
+        return retida
+    }
+
     static func responder(_ status: Int, _ corpo: String, _ cabecalhos: [String: String] = [:]) {
         passos.append(.resposta(status, corpo, cabecalhos))
     }
@@ -387,6 +395,25 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         responder(401, #"{"error":{"code":"sem_sessao","message":"Entre de novo para continuar."}}"#)
     }
     static func entrar(_ conta: String) { responder(200, #"{"data":{"ok":true,"conta":"\#(conta)"}}"#) }
+
+    // Respostas no formato do contrato, com as chaves na ordem em que o app as escreve.
+    static func dadosDoBloco(abertas: Int) -> Data {
+        Data(
+            #"{"abertas":\#(abertas),"concluidas":0,"fuso":"America/Sao_Paulo","hoje":"2026-12-26","tarefas":[]}"#
+                .utf8)
+    }
+    static func bloco(abertas: Int) -> String {
+        #"{"data":\#(String(decoding: dadosDoBloco(abertas: abertas), as: UTF8.self))}"#
+    }
+    static var blocoVazio: String { bloco(abertas: 0) }
+    static var dadosDoBlocoVazio: Data { dadosDoBloco(abertas: 0) }
+    static let dadosDoRecibo = Data(
+        #"{"change_number":7,"code":null,"conflicts":[],"contract":"sync/v1","entity_id":"0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14","last_change":null,"message":null,"operation_id":"0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15","recorded_at":"2026-12-26T13:04:05.000Z","result":"applied","version":2}"#
+            .utf8)
+    static var reciboAplicado: String { #"{"receipt":\#(String(decoding: dadosDoRecibo, as: UTF8.self))}"# }
+    static func tarefaComTitulo(_ titulo: String) -> String {
+        #"{"data":{"abertas":1,"concluidas":0,"fuso":"America/Sao_Paulo","hoje":"2026-12-26","tarefas":[{"atrasada":false,"completed_at":null,"description":"","due_on":null,"id":"0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14","status":"open","title":"\#(titulo)","version":1}]}}"#
+    }
     static func falhar(_ erro: URLError.Code) { passos.append(.falha(URLError(erro))) }
     static func falhar(_ erro: NSError) { passos.append(.falha(erro)) }
     static func redirecionar(_ destino: String) { passos.append(.redirecionar(destino)) }
@@ -425,12 +452,18 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         case .resposta(let status, let texto, let extras):
             entregar(status, texto, extras)
         case .presa(let status, let texto, let retida):
-            // Quem solta é o teste, de outra linha: a entrega volta para a desta carga.
-            let linha = RunLoop.current
-            retida.guardar { [self] in
-                linha.perform { self.entregar(status, texto, [:]) }
-                CFRunLoopWakeUp(linha.getCFRunLoop())
-            }
+            segurar(retida) { [self] in entregar(status, texto, [:]) }
+        case .falhaPresa(let erro, let retida):
+            segurar(retida) { [self] in client?.urlProtocol(self, didFailWithError: erro) }
+        }
+    }
+
+    private func segurar(_ retida: Retida, entregar: @escaping @Sendable () -> Void) {
+        // Quem solta é o teste, de outra linha: a entrega volta para a desta carga.
+        let linha = RunLoop.current
+        retida.guardar {
+            linha.perform(entregar)
+            CFRunLoopWakeUp(linha.getCFRunLoop())
         }
     }
 

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
 import { expect, test } from "./casca.ts";
 
@@ -5,6 +6,11 @@ for (const largura of [320, 390, 719]) {
   test(`faixa superior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await app.abrir();
+    // O nome no rodapé e o aviso são o que se mede, e chegam depois da primeira pintura.
+    await expect(page.locator(".conta-rodape-subtitulo")).toBeAttached();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Esta janela é estreita" }),
+    ).toBeVisible();
     const menu = page.locator("aside.menu");
     const principal = page.locator("main");
     const painel = page.getByRole("link", { name: "Painel", exact: true });
@@ -82,6 +88,91 @@ test("faixa estreita mantém a ordem de navegação por teclado", async ({
     await expect(link(endereco)).toBeFocused();
   }
 });
+
+/** O link está inteiro dentro do menu, com a folga do anel de foco, e nada o cobre. */
+const inteiroNoMenu = (page: Page, nome: string) =>
+  page.evaluate((texto) => {
+    const nav = document.querySelector(".menu nav");
+    const link = [...(nav?.querySelectorAll("a") ?? [])].find((a) =>
+      a.textContent?.startsWith(texto),
+    );
+    if (!nav || !link) return false;
+    const fora = nav.getBoundingClientRect();
+    const dentro = link.getBoundingClientRect();
+    const meio = dentro.y + dentro.height / 2;
+    return (
+      dentro.left - 4 >= fora.left - 0.5 &&
+      dentro.right + 4 <= fora.right + 0.5 &&
+      dentro.top - 4 >= fora.top - 0.5 &&
+      dentro.bottom + 4 <= fora.bottom + 0.5 &&
+      [dentro.left + 2, dentro.right - 2].every((x) =>
+        link.contains(document.elementFromPoint(x, meio)),
+      )
+    );
+  }, nome);
+
+for (const tema of ["light", "dark"] as const) {
+  test(`em 320 o menu rola por dentro, com o contador, pelo teclado (${tema})`, async ({
+    page,
+    app,
+    browserName,
+  }) => {
+    await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await app.abrir();
+    for (let i = 0; i < 12; i++) await app.tarefaDeOntem(`Tarefa sintética ${i + 1}`);
+    await page.reload();
+    await expect(page.locator(".menu-contador")).toHaveText("12");
+    const semRolagemDaPagina = async () =>
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await semRolagemDaPagina();
+    for (const link of await page.locator(".menu nav a").all()) {
+      expect((await link.boundingBox())?.height).toBe(44);
+    }
+
+    const tecla = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    const voltar = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+    const nomes = ["Painel", "Tarefas", "Hábitos", "Biblioteca", "Drive"];
+    // Com cada tela como a atual, o foco anda de ponta a ponta e volta.
+    for (const atual of nomes) {
+      const link = page.locator(".menu nav a", { hasText: atual });
+      await link.press("Enter");
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await page.locator(".menu nav a").first().focus();
+      const conferir = async (nome: string, passo: string) => {
+        await expect(page.locator(".menu nav a", { hasText: nome })).toBeFocused();
+        await expect.poll(() => inteiroNoMenu(page, nome), `${atual}: ${passo} ${nome}`).toBe(true);
+        const anel = await page.evaluate(() => {
+          const estilo = getComputedStyle(document.activeElement as Element);
+          return `${estilo.outlineStyle} ${estilo.outlineWidth}`;
+        });
+        expect(anel).toBe("solid 3px");
+      };
+      for (const [posicao, nome] of nomes.entries()) {
+        if (posicao) await page.keyboard.press(tecla);
+        await conferir(nome, "foco em");
+      }
+      for (const nome of [...nomes].reverse().slice(1)) {
+        await page.keyboard.press(voltar);
+        await conferir(nome, "volta a");
+      }
+      // Sem o foco no menu, a tela atual segue à vista.
+      await page.getByRole("link", { name: /minha conta/i }).focus();
+      await expect.poll(() => inteiroNoMenu(page, atual), `${atual} à vista`).toBe(true);
+      await semRolagemDaPagina();
+      await page.screenshot({
+        path: `../../test-results/capturas-mc14-01/menu-320-${atual}-${tema}.png`,
+      });
+    }
+    // Abrindo a tela do último item, ele aparece inteiro no lugar dele, sem cobrir o vizinho.
+    await page.goto("/drive");
+    await expect(page.locator(".menu-contador")).toHaveText("12");
+    await expect.poll(() => inteiroNoMenu(page, "Drive"), "ao abrir").toBe(true);
+    await expect.poll(() => inteiroNoMenu(page, "Biblioteca"), "ao abrir, o vizinho").toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await semRolagemDaPagina();
+  });
+}
 
 test("bloco cheio em 320 mantém título, contador e ação dentro do cartão", async ({
   page,

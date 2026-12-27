@@ -24,6 +24,11 @@ const PUBLICAS: Record<string, string> = {
   "/contato": "por onde pedir sobre os próprios dados",
   "/entrar": "é a entrada",
   "/criar-conta": "é o cadastro, atrás do interruptor",
+  "/recuperar-senha": "a pessoa que perdeu a senha precisa pedir um link sem sessão",
+  "/nova-senha": "o link permite abrir o formulário sem sessão",
+  "/api/recuperar-senha": "solicita o link com resposta igual para qualquer endereço",
+  "/api/conferir-recuperacao": "confere só a validade do link que a pessoa já recebeu",
+  "/api/nova-senha": "o link de uso único autoriza definir a senha sem sessão",
   "/api/entrar": "abre a sessão",
   "/api/conta": "cria a conta e abre a sessão",
   "/api/saude":
@@ -143,6 +148,12 @@ describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
           { params: Promise.resolve({ nome: "tarefasDeHoje" }) },
         );
         // A consulta registrada só aceita GET; os outros métodos não chegam a executar uma consulta.
+        if (endereco === "/api/conexoes/[servico]/retorno" && metodo === "GET") {
+          expect(resposta.status).toBe(303);
+          expect(resposta.headers.get("location")).toBe(new URL("/entrar", ORIGEM).href);
+          expect(await resposta.text()).toBe("");
+          continue;
+        }
         const metodoInexistente = endereco === "/api/v1/consultas/[nome]" && metodo !== "GET";
         expect([metodo, resposta.status]).toEqual([metodo, metodoInexistente ? 404 : 401]);
         const corpo = await resposta.text();
@@ -276,6 +287,12 @@ describe("com sessão e texto por aceitar", () => {
         if (endereco === "/oauth/aceite") {
           expect([metodo, resposta.status]).toEqual([metodo, 303]);
           expect(resposta.headers.get("location")).toMatch(/^\/aceite\?voltar=/);
+          continue;
+        }
+        if (endereco === "/api/conexoes/[servico]/retorno" && metodo === "GET") {
+          expect(resposta.status).toBe(303);
+          expect(resposta.headers.get("location")).toBe(new URL("/aceite", ORIGEM).href);
+          expect(await resposta.text()).toBe("");
           continue;
         }
         // Método que o caminho não tem não executa nada, com ou sem aceite.

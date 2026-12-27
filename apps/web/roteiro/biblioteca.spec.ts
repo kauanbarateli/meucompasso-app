@@ -1,6 +1,6 @@
 import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
-import { type Page, webkit } from "@playwright/test";
-import { expect, test } from "./casca.ts";
+import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+import { expect, type OpcoesDoRoteiro, test } from "./casca.ts";
 
 const estreitas = process.env.MC16_CAPTURAS === "estreitas";
 const capturasPedidas = estreitas || process.env.MC16_CAPTURAS === "1";
@@ -86,46 +86,86 @@ test("confirma a volta de páginas na mesma janela e conta o dia só com página
   await expect(tabela.getByRole("rowheader", { name: /hoje/ })).toBeVisible();
 });
 
-test("o mesmo livro retoma na página certa em outro navegador", async ({ page, casca }) => {
-  test.skip(casca !== "next", "A casca em memória simula a API e usa o armazém da aba.");
-  const { criarConta, entrar } = await import("./casca.ts");
-  const acesso = await criarConta();
-  await entrar(page, acesso);
-  await cadastrar(page);
-  await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
-  const janela = page.getByRole("dialog", { name: "Registrar leitura" });
-  await janela.getByLabel("Página em que parou").fill("96");
-  await janela.getByRole("button", { name: "Salvar leitura" }).click();
-  await expect(page.getByText("Pág. 96 de 240", { exact: true })).toBeVisible();
+async function guardarLeitura(page: Page, botao: Locator, comando: string) {
+  const [resposta] = await Promise.all([
+    page.waitForResponse((resposta) => {
+      const pedido = resposta.request();
+      return (
+        pedido.method() === "POST" &&
+        new URL(pedido.url()).pathname === "/api/v1/comandos" &&
+        pedido.postDataJSON()?.command === comando
+      );
+    }),
+    botao.click(),
+  ]);
+  expect(resposta.ok()).toBe(true);
+  expect(await resposta.json()).toMatchObject({ receipt: { result: "applied" } });
+}
 
-  const navegador = await webkit.launch();
-  const outro = await navegador.newContext({ baseURL: new URL(page.url()).origin });
-  try {
-    const aba = await outro.newPage();
-    await entrar(aba, acesso);
-    await expect(aba.getByText("Pág. 96 de 240", { exact: true })).toBeVisible();
-    for (const navegador of [page, aba]) {
-      await navegador.getByRole("link", { name: "Biblioteca", exact: true }).click();
-      await navegador.getByRole("button", { name: "Corrigir", exact: true }).first().click();
-    }
-    const primeira = page.getByRole("dialog", { name: "Corrigir registro" });
-    const segunda = aba.getByRole("dialog", { name: "Corrigir registro" });
-    await primeira.getByLabel("Página em que parou").fill("100");
-    await primeira.getByRole("button", { name: "Salvar correção" }).click();
-    await expect(primeira).toBeHidden();
-    await segunda.getByLabel("Página em que parou").fill("110");
-    await segunda.getByRole("button", { name: "Salvar correção" }).click();
-    await expect(segunda.getByRole("alert")).toContainText(
-      "Este registro mudou em outro aparelho.",
+test.describe("leitura entre navegadores", () => {
+  test.skip(({ casca }) => casca !== "next", "A casca em memória usa o armazém da aba.");
+  let navegador: Browser;
+  test.beforeAll(async () => {
+    const { project } = test.info();
+    if ((project.use as Partial<OpcoesDoRoteiro>).casca === "memoria") return;
+    // O projeto next passa --lang ao Chromium. O WebKit no Linux encerra com esse argumento.
+    navegador = await webkit.launch({ args: [] });
+  });
+  test.afterAll(async () => {
+    await navegador?.close();
+  });
+
+  test("o mesmo livro retoma na página certa em outro navegador", async ({ page }) => {
+    const { criarConta, entrar } = await import("./casca.ts");
+    const acesso = await criarConta();
+    await entrar(page, acesso);
+    await cadastrar(page);
+    await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
+    const janela = page.getByRole("dialog", { name: "Registrar leitura" });
+    await janela.getByLabel("Página em que parou").fill("96");
+    await guardarLeitura(
+      page,
+      janela.getByRole("button", { name: "Salvar leitura" }),
+      "registrarLeitura",
     );
-    await expect(segunda.getByLabel("Página em que parou")).toHaveValue("110");
-    await segunda.getByRole("button", { name: "Carregar versão atual" }).click();
-    await segunda.getByRole("button", { name: "Salvar correção" }).click();
-    await expect(segunda).toBeHidden();
-    await expect(aba.getByText("Página 110 de 240", { exact: true })).toBeVisible();
-  } finally {
-    await navegador.close();
-  }
+    await expect(page.getByText("Pág. 96 de 240", { exact: true })).toBeVisible();
+
+    const outro = await navegador.newContext({ baseURL: new URL(page.url()).origin });
+    try {
+      const aba = await outro.newPage();
+      await entrar(aba, acesso);
+      await expect(aba.getByText("Pág. 96 de 240", { exact: true })).toBeVisible();
+      for (const tela of [page, aba]) {
+        await tela.getByRole("link", { name: "Biblioteca", exact: true }).click();
+        await tela.getByRole("button", { name: "Corrigir", exact: true }).first().click();
+      }
+      const primeira = page.getByRole("dialog", { name: "Corrigir registro" });
+      const segunda = aba.getByRole("dialog", { name: "Corrigir registro" });
+      await primeira.getByLabel("Página em que parou").fill("100");
+      await guardarLeitura(
+        page,
+        primeira.getByRole("button", { name: "Salvar correção" }),
+        "corrigirRegistroDeLeitura",
+      );
+      await expect(primeira).toBeHidden();
+      await segunda.getByLabel("Página em que parou").fill("110");
+      await segunda.getByRole("button", { name: "Salvar correção" }).click();
+      await expect(segunda.getByRole("alert")).toContainText(
+        "Este registro mudou em outro aparelho.",
+      );
+      await expect(segunda.getByLabel("Página em que parou")).toHaveValue("110");
+      await segunda.getByRole("button", { name: "Carregar versão atual" }).click();
+      await guardarLeitura(
+        aba,
+        segunda.getByRole("button", { name: "Salvar correção" }),
+        "corrigirRegistroDeLeitura",
+      );
+      await expect(segunda).toBeHidden();
+      await expect(aba.getByText("Página 110 de 240", { exact: true })).toBeVisible();
+    } finally {
+      await outro.close();
+    }
+  });
 });
 
 test("capturas da Biblioteca, Painel e correção nos dois temas", async ({ page, app, casca }) => {

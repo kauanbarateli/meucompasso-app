@@ -1,8 +1,8 @@
 import Foundation
 import ShellKit
 
-/// Onde está o serviço e com que conta entrar. Só a compilação de ensaio traz este arquivo:
-/// a entrada de verdade é de MC02-02, pelo navegador do sistema.
+/// Onde está o serviço e com que conta de ensaio entrar sozinho. Só compilação de teste traz a
+/// conta: a entrada de verdade é pelo navegador do sistema.
 public struct ConfiguracaoDoServico: Codable, Sendable {
     public let endereco: URL
     public let email: String
@@ -28,8 +28,8 @@ public struct VersoesDoApp: Sendable {
     }
 }
 
-/// A API pela rede nativa. O cookie da sessão fica só na memória deste objeto e nunca entra na
-/// página.
+/// A API pela rede nativa. A prova de quem pede, o token do aparelho ou o cookie da conta de
+/// ensaio, nunca entra na página.
 public actor ClienteDaAPI: Servico {
     private static let semInternet = ResultadoDoServico.falha(
         codigo: "sem_internet", mensagem: "Sem internet. Confira a conexão e tente de novo.")
@@ -43,10 +43,16 @@ public actor ClienteDaAPI: Servico {
         .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff,
     ]
 
-    private let configuracao: ConfiguracaoDoServico
+    private enum Prova {
+        case contaDeEnsaio(ConfiguracaoDoServico)
+        case aparelho(any Portador)
+    }
+
+    private let prova: Prova
     private let versoes: VersoesDoApp
     private let origem: String
     private let sessao: URLSession
+    private let sessaoDeFinalizacao: URLSession
     /// Depois de `app_desatualizado`, nada mais é enviado até o app ser trocado.
     private var desatualizado: ResultadoDoServico?
     /// A conta da sessão, dita pela entrada. Sessão e conta vivem só na memória, juntas.
@@ -56,15 +62,32 @@ public actor ClienteDaAPI: Servico {
     private var contaDaTela: String?
     private var tela = 0
 
+    /// Com a conta de ensaio: entra sozinho e guarda o cookie só na memória.
     public init?(
         configuracao: ConfiguracaoDoServico, versoes: VersoesDoApp,
         sessao: URLSessionConfiguration = .ephemeral
     ) {
-        let endereco = configuracao.endereco
+        self.init(configuracao.endereco, .contaDeEnsaio(configuracao), versoes, sessao)
+    }
+
+    /// Com o acesso do aparelho: o token vai no cabeçalho, sem cookie nenhum, que o serviço
+    /// recusa junto com ele.
+    public init?(
+        origem: URL, portador: any Portador, versoes: VersoesDoApp,
+        sessao: URLSessionConfiguration = .ephemeral
+    ) {
+        sessao.httpShouldSetCookies = false
+        sessao.httpCookieStorage = nil
+        self.init(origem, .aparelho(portador), versoes, sessao)
+    }
+
+    private init?(
+        _ endereco: URL, _ prova: Prova, _ versoes: VersoesDoApp, _ sessao: URLSessionConfiguration
+    ) {
         guard let esquema = endereco.scheme, let host = endereco.host,
             esquema == "https" || (esquema == "http" && ["127.0.0.1", "localhost"].contains(host))
         else { return nil }
-        self.configuracao = configuracao
+        self.prova = prova
         self.versoes = versoes
         self.origem = "\(esquema)://\(host)" + (endereco.port.map { ":\($0)" } ?? "")
         // Sem resposta neste tempo, a tela devolve o controle. O mesmo prazo do navegador.
@@ -72,11 +95,19 @@ public actor ClienteDaAPI: Servico {
         sessao.timeoutIntervalForResource = 15
         sessao.waitsForConnectivity = false
         self.sessao = URLSession(configuration: sessao, delegate: SemRedirecionar(), delegateQueue: nil)
+        let finalizacao = sessao.copy() as! URLSessionConfiguration
+        finalizacao.timeoutIntervalForRequest = 120
+        finalizacao.timeoutIntervalForResource = 120
+        self.sessaoDeFinalizacao = URLSession(
+            configuration: finalizacao, delegate: SemRedirecionar(), delegateQueue: nil)
     }
 
     public func consultar(_ nome: String, parametros: [String: String] = [:], tela: Int) async
         -> RespostaDoServico
     {
+        guard let formato = RespostaDoContrato.consultas[nome] else {
+            return RespostaDoServico(Self.semResposta)
+        }
         var caminho = "/api/v1/consultas/\(nome)"
         if !parametros.isEmpty {
             var busca = URLComponents()
@@ -85,15 +116,20 @@ public actor ClienteDaAPI: Servico {
             }
             caminho += "?" + (busca.percentEncodedQuery ?? "")
         }
-        return await autenticado(pedido("GET", caminho), tela: tela, chave: "data")
+        return await autenticado(pedido("GET", caminho), tela: tela, leitura: .consulta(formato)).resposta
     }
 
-    /// Sem sessão, entra antes de dizer. A tela que pergunta fica presa à conta respondida: se
-    /// a sessão passar a ser de outra, nada dela é lido nem gravado por essa tela.
+    /// Sem sessão, a conta de ensaio entra antes de dizer. A tela que pergunta fica presa à
+    /// conta respondida: se ela passar a ser outra, nada dela é lido nem gravado por essa tela.
     public func conta(tela: Int) async -> RespostaDoServico {
         guard abrirTela(tela) else { return RespostaDoServico(Self.outraTela) }
-        if contaDaSessao == nil, case .failure(let recusada) = await entrar() { return recusada.falha }
-        guard tela == self.tela, let conta = contaDaSessao, contaDaTela == nil || contaDaTela == conta
+        if case .contaDeEnsaio(let conta) = prova, contaDaSessao == nil,
+            case .failure(let recusada) = await entrar(conta)
+        {
+            return recusada.falha
+        }
+        let atual = await contaEmUso()
+        guard tela == self.tela, let conta = atual, contaDaTela == nil || contaDaTela == conta
         else { return RespostaDoServico(Self.outraTela) }
         contaDaTela = conta
         return RespostaDoServico(.conta(conta))
@@ -109,7 +145,63 @@ public actor ClienteDaAPI: Servico {
     public func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {
         if let desatualizado { return RespostaDoServico(desatualizado) }
         let resposta = await autenticado(
-            pedido("POST", "/api/v1/comandos", operacao), tela: tela, chave: "receipt")
+            pedido("POST", "/api/v1/comandos", operacao), tela: tela, leitura: .recibo).resposta
+        if case .falha("app_desatualizado", _) = resposta.resultado { desatualizado = resposta.resultado }
+        return resposta
+    }
+
+    /// Confere quem pode ler a cópia sem enviar um pedido novo nem mudar a conta da tela.
+    public func contaDaJanela(_ tela: Int) async -> String? {
+        let atual = await contaEmUso()
+        guard tela == self.tela, atual == contaDaTela else { return nil }
+        return atual
+    }
+
+    public func receberCopia(_ consulta: PedidoDeCopia, tela: Int) async -> RecebimentoDaConta {
+        guard let corpo = try? JSONEncoder().encode(consulta)
+        else { return RecebimentoDaConta(titular: nil, resposta: .falha(codigo: "invalido")) }
+        let (conta, resposta) = await autenticado(
+            pedido("POST", "/api/v1/sync/recebimento", corpo), tela: tela, leitura: .recebimento,
+            titular: consulta.titular)
+        let recebimento: RespostaDaCopia = switch resposta.resultado {
+        case .dados(let dados): LeitorDaCopia.interpretar(dados, pedido: consulta)
+        case .falha(let codigo, _): .falha(codigo: codigo)
+        default: .falha(codigo: "sem_resposta")
+        }
+        return RecebimentoDaConta(titular: conta, resposta: recebimento)
+    }
+
+    public func receberParaMotor(_ consulta: PedidoDeCopia, tela: Int) async -> RespostaDoServico {
+        guard let corpo = try? JSONEncoder().encode(consulta) else { return RespostaDoServico(Self.semResposta) }
+        let resposta = await autenticado(
+            pedido("POST", "/api/v1/sync/recebimento", corpo), tela: tela, leitura: .recebimento,
+            titular: consulta.titular).resposta
+        guard case .dados(let dados) = resposta.resultado else { return resposta }
+        guard let conferida = LeitorDaCopia.codificarParaMotor(dados, pedido: consulta)
+        else { return RespostaDoServico(Self.semResposta, hora: resposta.hora) }
+        return RespostaDoServico(.dados(conferida), hora: resposta.hora)
+    }
+
+    enum RotaDeArquivo {
+        case reservar(Data)
+        case finalizar(Data)
+        case abrir(UUID)
+    }
+
+    /// Respostas de arquivos ficam na camada nativa, inclusive os endereços assinados.
+    func arquivo(_ rota: RotaDeArquivo, tela: Int) async -> RespostaDoServico {
+        if let desatualizado { return RespostaDoServico(desatualizado) }
+        let resposta: RespostaDoServico
+        switch rota {
+        case .reservar(let corpo):
+            resposta = await autenticado(pedido("POST", "/api/v1/arquivos/pedir", corpo), tela: tela, leitura: .arquivo)
+        case .finalizar(let corpo):
+            resposta = await autenticado(
+                pedido("POST", "/api/v1/arquivos/finalizar", corpo), tela: tela, leitura: .finalizacaoDeArquivo)
+        case .abrir(let id):
+            resposta = await autenticado(
+                pedido("GET", "/api/v1/arquivos/" + id.uuidString.lowercased()), tela: tela, leitura: .arquivo)
+        }
         if case .falha("app_desatualizado", _) = resposta.resultado { desatualizado = resposta.resultado }
         return resposta
     }
@@ -128,38 +220,139 @@ public actor ClienteDaAPI: Servico {
         return pedido
     }
 
-    /// Sem sessão, entra com a conta de ensaio e repete uma vez. Repetir um envio é seguro: a
-    /// operação é a mesma. Se a entrada for de outra conta, nada da tela vai para ela.
-    private func autenticado(_ pedido: URLRequest, tela: Int, chave: String) async
-        -> RespostaDoServico
-    {
-        guard abrirTela(tela) else { return RespostaDoServico(Self.outraTela) }
+    private func contaEmUso() async -> String? {
+        switch prova {
+        case .contaDeEnsaio: contaDaSessao
+        case .aparelho(let portador): await portador.conta()
+        }
+    }
 
-        var conta = contaDaTela ?? contaDaSessao
-        var resposta = await fazer(comConta(pedido, conta), chave: chave)
-        if case .falha("sem_sessao", _) = resposta.resultado {
-            let entrada = await entrar()
-            let nova: String
-            switch entrada {
-            case .success(let conta): nova = conta
-            case .failure(let recusada): return recusada.falha
+    private func autenticado(
+        _ pedido: URLRequest, tela: Int, leitura: Leitura, titular: String? = nil
+    ) async -> (conta: String?, resposta: RespostaDoServico) {
+        guard abrirTela(tela) else { return (nil, RespostaDoServico(Self.outraTela)) }
+
+        let (conta, resposta) =
+            switch prova {
+            case .contaDeEnsaio(let ensaio):
+                await comCookie(pedido, ensaio, tela: tela, leitura: leitura, titular: titular)
+            case .aparelho(let portador):
+                await comToken(pedido, portador, tela: tela, leitura: leitura, titular: titular)
             }
-            guard tela == self.tela, contaDaTela == nil || contaDaTela == nova else {
-                return RespostaDoServico(Self.outraTela, hora: resposta.hora)
+        if let titular {
+            // Uma recusa pode autorizar a exclusão local: a sessão também precisa valer nessa resposta.
+            let atual = await contaEmUso()
+            guard tela == self.tela, conta == titular, atual == titular,
+                contaDaTela == nil || contaDaTela == titular
+            else {
+                if case .falha(let codigo, _) = resposta.resultado, RespostaDaCopia.falhasSemTitular.contains(codigo) {
+                    return (nil, resposta)
+                }
+                return (nil, RespostaDoServico(Self.outraTela, hora: resposta.hora))
             }
-            conta = nova
-            resposta = await fazer(comConta(pedido, conta), chave: chave)
+            contaDaTela = titular
+            return (conta, resposta)
         }
         switch resposta.resultado {
         case .dados, .recibo:
-            // O pedido fica preso à conta com que saiu. Se, enquanto ele estava fora, a sessão
+            // O pedido fica preso à conta com que saiu. Se, enquanto ele estava fora, o acesso
             // ou a tela passaram a ser de outra, o que voltou não é para ninguém ver.
-            guard tela == self.tela, conta == contaDaSessao, contaDaTela == nil || contaDaTela == conta
-            else { return RespostaDoServico(Self.outraTela, hora: resposta.hora) }
+            let atual = await contaEmUso()
+            guard tela == self.tela, conta == atual, contaDaTela == nil || contaDaTela == conta
+            else { return (nil, RespostaDoServico(Self.outraTela, hora: resposta.hora)) }
             contaDaTela = conta
         case .conta, .falha: break
         }
-        return resposta
+        return (conta, resposta)
+    }
+
+    /// Sem sessão, entra com a conta de ensaio e repete uma vez. Repetir um envio é seguro: a
+    /// operação é a mesma. Se a entrada for de outra conta, nada da tela vai para ela.
+    private func comCookie(
+        _ pedido: URLRequest, _ ensaio: ConfiguracaoDoServico, tela: Int, leitura: Leitura,
+        titular: String?
+    ) async -> (String?, RespostaDoServico) {
+        let conta = contaDaTela ?? contaDaSessao
+        if let titular, let conta, conta != titular { return (nil, RespostaDoServico(Self.outraTela)) }
+        let resposta = await fazer(comConta(pedido, titular ?? conta), leitura)
+        guard case .falha("sem_sessao", _) = resposta.resultado else { return (conta, resposta) }
+        let nova: String
+        switch await entrar(ensaio) {
+        case .success(let conta): nova = conta
+        case .failure(let recusada): return (conta, recusada.falha)
+        }
+        guard tela == self.tela, contaDaTela == nil || contaDaTela == nova,
+            titular == nil || titular == nova
+        else {
+            return (conta, RespostaDoServico(Self.outraTela, hora: resposta.hora))
+        }
+        return (nova, await fazer(comConta(pedido, nova), leitura))
+    }
+
+    /// O token recusado é renovado e o pedido repetido uma vez. Recusado também o novo, o
+    /// acesso acabou.
+    private func comToken(
+        _ pedido: URLRequest, _ portador: any Portador, tela: Int, leitura: Leitura,
+        titular: String?
+    ) async -> (String?, RespostaDoServico) {
+        let lendo = pedido.httpMethod == "GET"
+        do {
+            var credencial = try await (lendo ? portador.credencialParaLeitura() : portador.credencial())
+            var recusado: String?
+            // Os segredos presos a este pedido: o que vale na hora de responder pode ser outro.
+            var segredos = Set(credencial.segredos)
+            while true {
+                // A conta se sabe antes de enviar: a tela de uma não pede com o token de outra.
+                guard tela == self.tela, contaDaTela == nil || contaDaTela == credencial.conta,
+                    titular == nil || titular == credencial.conta
+                else {
+                    return (nil, RespostaDoServico(Self.outraTela))
+                }
+                var comProva = pedido
+                comProva.setValue("Bearer \(credencial.token)", forHTTPHeaderField: "authorization")
+                let resposta = await fazer(comProva, leitura)
+                if case .falha("sem_sessao", _) = resposta.resultado {
+                    if recusado == nil {
+                        recusado = credencial.token
+                        if lendo {
+                            do { credencial = try await portador.recusadaParaLeitura(credencial.token) }
+                            catch {
+                                // A leitura já foi recusada pelo serviço. Uma falha na renovação
+                                // não autoriza a cópia a responder no lugar dele.
+                                return (credencial.conta, RespostaDoServico(Self.outraTela, hora: resposta.hora))
+                            }
+                        } else {
+                            credencial = try await portador.recusada(credencial.token)
+                        }
+                        segredos.formUnion(credencial.segredos)
+                        continue
+                    }
+                    await portador.encerrado(credencial.token)
+                }
+                return (credencial.conta, semSegredo(resposta, segredos))
+            }
+        } catch {
+            let falha: ResultadoDoServico =
+                switch error as? FalhaDeAcesso {
+                case .semSessao: Self.outraTela
+                case .semInternet: Self.semInternet
+                case .semResposta, nil: Self.semResposta
+                }
+            let conta = titular == nil ? nil : await portador.conta()
+            return (conta, RespostaDoServico(falha))
+        }
+    }
+
+    /// Segunda camada: resposta que repete um segredo não segue para a página.
+    private func semSegredo(_ resposta: RespostaDoServico, _ segredos: Set<String>) -> RespostaDoServico {
+        let texto: Data
+        switch resposta.resultado {
+        case .dados(let dados), .recibo(let dados): texto = dados
+        case .falha(let codigo, let mensagem): texto = Data("\(codigo) \(mensagem)".utf8)
+        case .conta: return resposta
+        }
+        let repete = segredos.contains { !$0.isEmpty && texto.range(of: Data($0.utf8)) != nil }
+        return repete ? RespostaDoServico(Self.semResposta, hora: resposta.hora) : resposta
     }
 
     private func comConta(_ pedido: URLRequest, _ conta: String?) -> URLRequest {
@@ -168,12 +361,12 @@ public actor ClienteDaAPI: Servico {
         return pedido
     }
 
-    private func entrar() async -> Result<String, FalhaDaEntrada> {
-        let credenciais = ["email": configuracao.email, "senha": configuracao.senha]
+    private func entrar(_ ensaio: ConfiguracaoDoServico) async -> Result<String, FalhaDaEntrada> {
+        let credenciais = ["email": ensaio.email, "senha": ensaio.senha]
         guard let corpo = try? JSONSerialization.data(withJSONObject: credenciais) else {
             return .failure(FalhaDaEntrada(falha: RespostaDoServico(Self.semResposta)))
         }
-        let resposta = await fazer(pedido("POST", "/api/entrar", corpo), chave: "data")
+        let resposta = await fazer(pedido("POST", "/api/entrar", corpo), .entrada)
         guard case .dados(let dados) = resposta.resultado else {
             return .failure(FalhaDaEntrada(falha: resposta))
         }
@@ -191,11 +384,15 @@ public actor ClienteDaAPI: Servico {
         let falha: RespostaDoServico
     }
 
-    private func fazer(_ pedido: URLRequest, chave: String) async -> RespostaDoServico {
+    private func fazer(_ pedido: URLRequest, _ leitura: Leitura) async -> RespostaDoServico {
         let dados: Data
         let resposta: URLResponse
         do {
-            (dados, resposta) = try await sessao.data(for: pedido)
+            if case .finalizacaoDeArquivo = leitura {
+                (dados, resposta) = try await sessaoDeFinalizacao.data(for: pedido)
+            } else {
+                (dados, resposta) = try await sessao.data(for: pedido)
+            }
         } catch let erro as URLError where Self.naoAlcancou.contains(erro.code) {
             return RespostaDoServico(Self.semInternet)
         } catch let erro as NSError where erro.domain == NSPOSIXErrorDomain && erro.code == Int(EPERM) {
@@ -206,7 +403,7 @@ public actor ClienteDaAPI: Servico {
         }
         let http = resposta as? HTTPURLResponse
         return RespostaDoServico(
-            interpretar(dados, status: http?.statusCode, chave: chave),
+            interpretar(dados, status: http?.statusCode, leitura),
             hora: http?.value(forHTTPHeaderField: "Date").flatMap(Self.instante))
     }
 
@@ -218,20 +415,43 @@ public actor ClienteDaAPI: Servico {
         return leitor.date(from: data).map { ISO8601DateFormatter().string(from: $0) }
     }
 
-    private func interpretar(_ dados: Data, status: Int?, chave: String) -> ResultadoDoServico {
+    /// De onde sai o que se lê, e o formato que ele tem de ter.
+    private enum Leitura {
+        case consulta(RespostaDoContrato.Formato)
+        case recibo
+        case recebimento
+        case arquivo
+        case finalizacaoDeArquivo
+        /// A entrada da conta de ensaio: fica no app e não segue para a página.
+        case entrada
+    }
+
+    private func interpretar(_ dados: Data, status: Int?, _ leitura: Leitura) -> ResultadoDoServico {
+        if case .recebimento = leitura, dados.count > 700 * 1024 { return Self.semResposta }
         guard let status, let corpo = try? JSONSerialization.jsonObject(with: dados) as? [String: Any]
         else { return Self.semResposta }
         guard (200..<300).contains(status) else {
-            guard let erro = corpo["error"] as? [String: Any], let codigo = erro["code"] as? String,
-                let mensagem = erro["message"] as? String
+            guard let erro = corpo["error"] as? [String: Any], let codigo = erro["code"] as? String
             else { return Self.semResposta }
-            return .falha(codigo: codigo, mensagem: mensagem)
+            if case .recebimento = leitura, let frase = LeitorDaCopia.recusasDoRecebimento[codigo] {
+                return .falha(codigo: codigo, mensagem: frase)
+            }
+            guard let frase = RespostaDoContrato.frases[codigo] else { return Self.semResposta }
+            return .falha(codigo: codigo, mensagem: frase)
         }
-        guard let valor = corpo[chave],
+        let valor: Any? =
+            switch leitura {
+            case .consulta(let formato): corpo["data"].flatMap(formato.ler)
+            case .recibo: corpo["receipt"].flatMap(RespostaDoContrato.lerRecibo)
+            case .recebimento: corpo
+            case .entrada, .arquivo, .finalizacaoDeArquivo: corpo["data"]
+            }
+        guard let valor,
             let json = try? JSONSerialization.data(
-                withJSONObject: valor, options: [.fragmentsAllowed, .withoutEscapingSlashes])
+                withJSONObject: valor, options: [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes])
         else { return Self.semResposta }
-        return chave == "receipt" ? .recibo(json) : .dados(json)
+        if case .recibo = leitura { return .recibo(json) }
+        return .dados(json)
     }
 }
 

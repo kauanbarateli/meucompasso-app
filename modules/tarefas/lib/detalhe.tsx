@@ -15,6 +15,7 @@ import {
   type FormEvent,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -45,6 +46,8 @@ const texto = (valor: string | null) => valor || "Vazio";
 
 type Props = {
   id: string;
+  indisponivel?: boolean;
+  motivoIndisponivel?: string | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   acionador: HTMLButtonElement | null;
   focoAlternativo: RefObject<HTMLElement | null>;
@@ -57,6 +60,8 @@ type Props = {
 
 export function Detalhe({
   id,
+  indisponivel = false,
+  motivoIndisponivel,
   acoesExtras,
   acionador,
   focoAlternativo,
@@ -74,9 +79,11 @@ export function Detalhe({
   const pedirExclusao = useRef<HTMLButtonElement>(null);
   const continuarEditando = useRef<HTMLButtonElement>(null);
   const focoAntesDoDescarte = useRef<HTMLElement | null>(null);
+  const voltouAoRascunho = useRef(false);
   const aguardando = useRef(false);
   const envioSemRecibo = useRef<Operacao>(null);
   const nome = useId();
+  const formulario = `${nome}-edicao`;
   const [original, setOriginal] = useState<Tarefa | null>(null);
   const [rascunho, setRascunho] = useState<Valores | null>(null);
   const [compararCom, setCompararCom] = useState<Tarefa | null>(null);
@@ -103,6 +110,14 @@ export function Detalhe({
   );
   useProtegerRascunho(alterados.length > 0);
 
+  // A resposta pode chegar depois de a pessoa começar a escrever.
+  const receberLeitura = useEffectEvent((tarefa: Tarefa) => {
+    if (aguardando.current || envioSemRecibo.current || fechamentoPendente) return;
+    if (tarefaVisivel && tarefa.version < tarefaVisivel.version) return;
+    if (alterados.length > 0 && tarefa.version === tarefaVisivel?.version) return;
+    mostrarLeitura(tarefa);
+  });
+
   useEffect(() => {
     if (!dialogo.current?.open) dialogo.current?.showModal();
   }, []);
@@ -117,9 +132,7 @@ export function Detalhe({
       .consultar("detalheDaTarefa", { id })
       .then((valor) => {
         if (!ativo) return;
-        const tarefa = valor as Tarefa;
-        setOriginal(tarefa);
-        setRascunho(valoresDe(tarefa));
+        receberLeitura(valor as Tarefa);
       })
       .catch((falha) => {
         if (!ativo) return;
@@ -135,6 +148,7 @@ export function Detalhe({
   }, [dados, id, tentativa]);
 
   function editar(campo: CampoEditavel, valor: string | null) {
+    if (indisponivel) return;
     setRascunho(
       (antes) =>
         antes && {
@@ -156,19 +170,32 @@ export function Detalhe({
   useEffect(() => {
     if (confirmarExclusao) manterTarefa.current?.focus();
   }, [confirmarExclusao]);
-  useEffect(() => {
-    if (confirmarDescarte) continuarEditando.current?.focus();
+  useLayoutEffect(() => {
+    if (confirmarDescarte) {
+      continuarEditando.current?.focus();
+    } else if (voltouAoRascunho.current) {
+      // A volta do foco termina neste render para não tomar o foco da próxima pergunta.
+      voltouAoRascunho.current = false;
+      const anterior = focoAntesDoDescarte.current;
+      (anterior?.isConnected ? anterior : fecharBotao.current)?.focus();
+    }
   }, [confirmarDescarte]);
   function pedirDescarte() {
     if (aguardando.current || confirmarDescarte) return;
+    const foco = document.activeElement;
     focoAntesDoDescarte.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      foco instanceof HTMLElement && dialogo.current?.contains(foco) ? foco : null;
     setConfirmarDescarte(true);
   }
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef: dialogo,
     segurar: () => aguardando.current || alterados.length > 0,
-    aoImpedirVolta: pedirDescarte,
+    aoImpedirVolta: () => {
+      // O histórico já voltou à entrada da folha. As janelas acima dela perderam a entrada.
+      const internas = dialogo.current?.querySelectorAll<HTMLDialogElement>("dialog[open]");
+      if (internas) for (const interna of [...internas].reverse()) interna.close();
+      pedirDescarte();
+    },
     aoFechar,
   });
 
@@ -214,6 +241,7 @@ export function Detalhe({
   }
 
   async function executar(acao: () => Promise<void>) {
+    if (indisponivel) return;
     if (aguardando.current) return;
     aguardando.current = true;
     setOcupada(true);
@@ -221,7 +249,14 @@ export function Detalhe({
     try {
       await acao();
     } catch (falha) {
-      setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
+      if (
+        falha instanceof FalhaDeDados &&
+        ["sem_internet", "sem_resposta"].includes(falha.codigo)
+      ) {
+        setErro("Sem resposta. Confira a conexão e tente de novo.");
+      } else {
+        setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
+      }
     } finally {
       aguardando.current = false;
       setOcupada(false);
@@ -229,7 +264,7 @@ export function Detalhe({
   }
 
   async function ler() {
-    return (await dados.consultar("detalheDaTarefa", { id })) as Tarefa;
+    return (await dados.consultar("detalheDaTarefa", { id }, { somenteServico: true })) as Tarefa;
   }
 
   function mostrarLeitura(lida: Tarefa) {
@@ -342,7 +377,8 @@ export function Detalhe({
         pedirFechamento();
       }}
     >
-      <form onSubmit={(evento) => void salvar(evento)}>
+      <form id={formulario} onSubmit={(evento) => void salvar(evento)} hidden />
+      <div className="tarefa-editor">
         <DialogoCabecalho>
           <h2 id={nome}>Detalhes da tarefa</h2>
           <Botao
@@ -356,8 +392,8 @@ export function Detalhe({
             <Icone nome="fechar" tamanho={18} />
           </Botao>
         </DialogoCabecalho>
-        {confirmarDescarte && (
-          <DialogoCorpo>
+        <DialogoCorpo>
+          {confirmarDescarte && (
             <section className="tarefa-alerta" aria-labelledby={`${nome}-descarte`}>
               <h3 id={`${nome}-descarte`}>Descartar alterações?</h3>
               <div className="tarefa-acoes">
@@ -365,11 +401,8 @@ export function Detalhe({
                   ref={continuarEditando}
                   variante="contorno"
                   onClick={() => {
+                    voltouAoRascunho.current = true;
                     setConfirmarDescarte(false);
-                    requestAnimationFrame(() => {
-                      const foco = focoAntesDoDescarte.current;
-                      (foco?.isConnected ? foco : fecharBotao.current)?.focus();
-                    });
                   }}
                 >
                   Continuar editando
@@ -377,208 +410,231 @@ export function Detalhe({
                 <Botao onClick={descartarRascunho}>Descartar</Botao>
               </div>
             </section>
-          </DialogoCorpo>
-        )}
-        <DialogoCorpo hidden={confirmarDescarte}>
-          {erro && original && (
-            <p role="alert" className="erro">
-              {erro}
-            </p>
           )}
-          {confirmarEnvio && (
-            <p>
-              Não foi possível confirmar a alteração.{" "}
-              <Botao
-                variante="texto"
-                disabled={ocupada}
-                onClick={() =>
-                  void executar(async () => {
-                    if (await confirmarEnvio()) fecharTarefaExcluida();
-                    else mostrarLeitura(await ler());
-                  })
-                }
-              >
-                Confirmar alteração anterior
-              </Botao>
-            </p>
-          )}
-          {!tarefaVisivel || !rascunho ? (
-            erro ? (
-              <TelaEstado titulo="Não foi possível abrir a tarefa" descricao={erro} icone="erro">
-                {erro !== "Tarefa não encontrada." && (
-                  <Botao
-                    variante="contorno"
-                    onClick={() => {
-                      setErro(null);
-                      setTentativa((n) => n + 1);
-                    }}
-                  >
-                    Tentar de novo
-                  </Botao>
-                )}
-              </TelaEstado>
-            ) : (
-              <Esqueleto rotulo="Carregando tarefa…" />
-            )
-          ) : (
-            <>
-              <div className="campo tarefa-titulo">
-                <label htmlFor={`${nome}-titulo`}>Título</label>
-                <div className="tarefa-titulo-controle">
-                  <span className="tarefa-titulo-medida" aria-hidden="true">
-                    {rascunho.title}{" "}
-                  </span>
-                  <textarea
-                    id={`${nome}-titulo`}
-                    rows={1}
-                    value={rascunho.title ?? ""}
-                    readOnly={ocupada || !!envioSemRecibo.current}
-                    onChange={(evento) => editar("title", evento.currentTarget.value)}
-                  />
-                </div>
-              </div>
-              <div className="campo">
-                <label htmlFor={`${nome}-descricao`}>Descrição</label>
-                <textarea
-                  id={`${nome}-descricao`}
-                  value={rascunho.description ?? ""}
-                  readOnly={ocupada || !!envioSemRecibo.current}
-                  onChange={(evento) => editar("description", evento.currentTarget.value)}
-                />
-              </div>
-              <div className="tarefa-prazos">
-                <Campo
-                  id={`${nome}-dia`}
-                  rotulo="Prazo"
-                  type="date"
-                  value={rascunho.due_on ?? ""}
-                  readOnly={ocupada || !!envioSemRecibo.current}
-                  onChange={(evento) => editar("due_on", evento.currentTarget.value || null)}
-                />
-                <Campo
-                  id={`${nome}-hora`}
-                  rotulo="Hora"
-                  type="time"
-                  value={rascunho.due_time ?? ""}
-                  disabled={!rascunho.due_on}
-                  readOnly={ocupada || !!envioSemRecibo.current}
-                  onChange={(evento) => editar("due_time", evento.currentTarget.value || null)}
-                />
-              </div>
-              <p className={tarefaVisivel.status === "done" ? "tarefa-concluida" : undefined}>
-                {nomesDasSituacoes[tarefaVisivel.status]}
+          <div className="tarefa-edicao" hidden={confirmarDescarte}>
+            {erro && original && (
+              <p role="alert" className="erro">
+                {erro}
               </p>
-              <div className="tarefa-acoes">
-                {acoesDisponiveis(tarefaVisivel.status).map((acao) => (
-                  <Botao
-                    variante="suave"
-                    key={acao}
-                    disabled={ocupada || !!envioSemRecibo.current}
-                    onClick={() =>
-                      void executar(() =>
-                        agirNaFolha(async () => {
-                          const tarefa = await aoExecutar(tarefaVisivel, acao);
-                          if (!tarefa) return;
-                          if (!compararCom && tarefa.version === tarefaVisivel.version + 1)
-                            setOriginal(tarefa);
-                          else mostrarLeitura(tarefa);
-                        }),
-                      )
-                    }
-                  >
-                    {acao}
-                  </Botao>
-                ))}
-              </div>
-              <Botao
-                ref={pedirExclusao}
-                variante="texto"
-                disabled={ocupada || !!envioSemRecibo.current || confirmarExclusao}
-                onClick={() => setConfirmarExclusao(true)}
-              >
-                Excluir tarefa
-              </Botao>
-              {confirmarExclusao && (
-                <section className="tarefa-alerta" aria-labelledby={`${nome}-exclusao`}>
-                  <h3 id={`${nome}-exclusao`}>Excluir tarefa?</h3>
-                  <p>Você pode restaurar a tarefa por 30 dias.</p>
-                  <div className="tarefa-acoes">
+            )}
+            {confirmarEnvio && (
+              <p>
+                Não foi possível confirmar a alteração.{" "}
+                <Botao
+                  variante="texto"
+                  disabled={ocupada}
+                  onClick={() =>
+                    void executar(async () => {
+                      if (await confirmarEnvio()) fecharTarefaExcluida();
+                      else mostrarLeitura(await ler());
+                    })
+                  }
+                >
+                  Confirmar alteração anterior
+                </Botao>
+              </p>
+            )}
+            {!tarefaVisivel || !rascunho ? (
+              erro ? (
+                <TelaEstado titulo="Não foi possível abrir a tarefa" descricao={erro} icone="erro">
+                  {erro !== "Tarefa não encontrada." && (
                     <Botao
-                      ref={manterTarefa}
                       variante="contorno"
-                      disabled={ocupada}
                       onClick={() => {
-                        setConfirmarExclusao(false);
-                        requestAnimationFrame(() => pedirExclusao.current?.focus());
+                        setErro(null);
+                        setTentativa((n) => n + 1);
                       }}
                     >
-                      Manter tarefa
+                      Tentar de novo
                     </Botao>
+                  )}
+                </TelaEstado>
+              ) : (
+                <Esqueleto rotulo="Carregando tarefa…" />
+              )
+            ) : (
+              <>
+                <div className="campo tarefa-titulo">
+                  <label htmlFor={`${nome}-titulo`}>Título</label>
+                  <div className="tarefa-titulo-controle">
+                    <span className="tarefa-titulo-medida" aria-hidden="true">
+                      {rascunho.title}{" "}
+                    </span>
+                    <textarea
+                      id={`${nome}-titulo`}
+                      form={formulario}
+                      rows={1}
+                      value={rascunho.title ?? ""}
+                      readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
+                      onChange={(evento) => editar("title", evento.currentTarget.value)}
+                    />
+                  </div>
+                </div>
+                <div className="campo">
+                  <label htmlFor={`${nome}-descricao`}>Descrição</label>
+                  <textarea
+                    id={`${nome}-descricao`}
+                    form={formulario}
+                    value={rascunho.description ?? ""}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
+                    onChange={(evento) => editar("description", evento.currentTarget.value)}
+                  />
+                </div>
+                <div className="tarefa-prazos">
+                  <Campo
+                    id={`${nome}-dia`}
+                    form={formulario}
+                    rotulo="Prazo"
+                    type="date"
+                    value={rascunho.due_on ?? ""}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
+                    onChange={(evento) => editar("due_on", evento.currentTarget.value || null)}
+                  />
+                  <Campo
+                    id={`${nome}-hora`}
+                    form={formulario}
+                    rotulo="Hora"
+                    type="time"
+                    value={rascunho.due_time ?? ""}
+                    disabled={!rascunho.due_on}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
+                    onChange={(evento) => editar("due_time", evento.currentTarget.value || null)}
+                  />
+                </div>
+                <p className={tarefaVisivel.status === "done" ? "tarefa-concluida" : undefined}>
+                  {nomesDasSituacoes[tarefaVisivel.status]}
+                </p>
+                <div className="tarefa-acoes">
+                  {acoesDisponiveis(tarefaVisivel.status).map((acao) => (
                     <Botao
-                      carregando={ocupada}
+                      variante="suave"
+                      key={acao}
+                      disabled={indisponivel || ocupada || !!envioSemRecibo.current}
                       onClick={() =>
                         void executar(() =>
                           agirNaFolha(async () => {
-                            await aoExcluir(tarefaVisivel);
-                            fecharTarefaExcluida();
+                            const tarefa = await aoExecutar(tarefaVisivel, acao);
+                            if (!tarefa) return;
+                            if (!compararCom && tarefa.version === tarefaVisivel.version + 1)
+                              setOriginal(tarefa);
+                            else mostrarLeitura(tarefa);
                           }),
                         )
                       }
                     >
-                      Confirmar exclusão
+                      {acao}
                     </Botao>
-                  </div>
-                </section>
-              )}
-              {acoesExtras?.map(({ id: idDaAcao, Acao }) => (
-                <LimiteDaAcaoRegistrada key={idDaAcao}>
-                  <Acao tarefa={{ id: tarefaVisivel.id, title: tarefaVisivel.title }} />
-                </LimiteDaAcaoRegistrada>
-              ))}
-              {compararCom && atual && base && original && (
-                <section className="tarefa-alerta" aria-labelledby={`${nome}-mudanca`}>
-                  <h3 id={`${nome}-mudanca`} ref={tituloComparacao} tabIndex={-1}>
-                    A tarefa mudou em outro lugar
-                  </h3>
-                  {original.status !== compararCom.status && (
-                    <p>
-                      Situação: {nomesDasSituacoes[original.status]} →{" "}
-                      {nomesDasSituacoes[compararCom.status]}
-                    </p>
-                  )}
-                  {externos.map((campo) => (
-                    <fieldset key={campo}>
-                      <legend>{rotulos[campo]}</legend>
-                      <p>Antes: {texto(base[campo])}</p>
-                      <p>Agora: {texto(atual[campo])}</p>
-                      {conflitos.includes(campo) && (
-                        <>
-                          <label>
-                            <input
-                              type="radio"
-                              name={`${nome}-${campo}`}
-                              checked={escolhas[campo] === "meu"}
-                              onChange={() => setEscolhas({ ...escolhas, [campo]: "meu" })}
-                            />{" "}
-                            Manter meu valor: {texto(rascunho[campo])}
-                          </label>
-                          <label>
-                            <input
-                              type="radio"
-                              name={`${nome}-${campo}`}
-                              checked={escolhas[campo] === "atual"}
-                              onChange={() => setEscolhas({ ...escolhas, [campo]: "atual" })}
-                            />{" "}
-                            Usar valor atual
-                          </label>
-                        </>
-                      )}
-                    </fieldset>
                   ))}
-                </section>
-              )}
+                </div>
+                <Botao
+                  ref={pedirExclusao}
+                  variante="texto"
+                  disabled={
+                    indisponivel || ocupada || !!envioSemRecibo.current || confirmarExclusao
+                  }
+                  onClick={() => setConfirmarExclusao(true)}
+                >
+                  Excluir tarefa
+                </Botao>
+                {confirmarExclusao && (
+                  <section className="tarefa-alerta" aria-labelledby={`${nome}-exclusao`}>
+                    <h3 id={`${nome}-exclusao`}>Excluir tarefa?</h3>
+                    <p>Você pode restaurar a tarefa por 30 dias.</p>
+                    <div className="tarefa-acoes">
+                      <Botao
+                        ref={manterTarefa}
+                        variante="contorno"
+                        disabled={ocupada}
+                        onClick={() => {
+                          setConfirmarExclusao(false);
+                          requestAnimationFrame(() => pedirExclusao.current?.focus());
+                        }}
+                      >
+                        Manter tarefa
+                      </Botao>
+                      <Botao
+                        carregando={ocupada}
+                        onClick={() =>
+                          void executar(() =>
+                            agirNaFolha(async () => {
+                              await aoExcluir(tarefaVisivel);
+                              fecharTarefaExcluida();
+                            }),
+                          )
+                        }
+                      >
+                        Confirmar exclusão
+                      </Botao>
+                    </div>
+                  </section>
+                )}
+                {compararCom && atual && base && original && (
+                  <section className="tarefa-alerta" aria-labelledby={`${nome}-mudanca`}>
+                    <h3 id={`${nome}-mudanca`} ref={tituloComparacao} tabIndex={-1}>
+                      A tarefa mudou em outro lugar
+                    </h3>
+                    {original.status !== compararCom.status && (
+                      <p>
+                        Situação: {nomesDasSituacoes[original.status]} →{" "}
+                        {nomesDasSituacoes[compararCom.status]}
+                      </p>
+                    )}
+                    {externos.map((campo) => (
+                      <fieldset key={campo}>
+                        <legend>{rotulos[campo]}</legend>
+                        <p>Antes: {texto(base[campo])}</p>
+                        <p>Agora: {texto(atual[campo])}</p>
+                        {conflitos.includes(campo) && (
+                          <>
+                            <label>
+                              <input
+                                type="radio"
+                                form={formulario}
+                                name={`${nome}-${campo}`}
+                                checked={escolhas[campo] === "meu"}
+                                onChange={() => setEscolhas({ ...escolhas, [campo]: "meu" })}
+                              />{" "}
+                              Manter meu valor: {texto(rascunho[campo])}
+                            </label>
+                            <label>
+                              <input
+                                type="radio"
+                                form={formulario}
+                                name={`${nome}-${campo}`}
+                                checked={escolhas[campo] === "atual"}
+                                onChange={() => setEscolhas({ ...escolhas, [campo]: "atual" })}
+                              />{" "}
+                              Usar valor atual
+                            </label>
+                          </>
+                        )}
+                      </fieldset>
+                    ))}
+                  </section>
+                )}
+              </>
+            )}
+          </div>
+          {tarefaVisivel && rascunho && acoesExtras?.length ? (
+            <>
+              {ocupada && <p role="status">Aguarde a confirmação da alteração da tarefa.</p>}
+              <div
+                className="tarefa-edicao"
+                inert={confirmarDescarte || ocupada}
+                onClickCapture={(evento) => {
+                  if (!aguardando.current) return;
+                  evento.preventDefault();
+                  evento.stopPropagation();
+                }}
+              >
+                {acoesExtras.map(({ id: idDaAcao, Acao }) => (
+                  <LimiteDaAcaoRegistrada key={idDaAcao}>
+                    <Acao tarefa={{ id: tarefaVisivel.id, title: tarefaVisivel.title }} />
+                  </LimiteDaAcaoRegistrada>
+                ))}
+              </div>
             </>
-          )}
+          ) : null}
         </DialogoCorpo>
         <DialogoRodape>
           <Botao variante="texto" disabled={ocupada || confirmarDescarte} onClick={pedirFechamento}>
@@ -586,17 +642,26 @@ export function Detalhe({
           </Botao>
           <Botao
             type="submit"
+            form={formulario}
+            aria-describedby={indisponivel ? motivoIndisponivel : undefined}
             carregando={ocupada}
-            disabled={confirmarDescarte || !original || conflitos.some((campo) => !escolhas[campo])}
+            disabled={
+              indisponivel ||
+              confirmarDescarte ||
+              !original ||
+              conflitos.some((campo) => !escolhas[campo])
+            }
           >
-            {envioSemRecibo.current
-              ? "Tentar envio de novo"
-              : compararCom
-                ? "Confirmar e salvar"
-                : "Salvar"}
+            {indisponivel
+              ? "Salvar"
+              : envioSemRecibo.current
+                ? "Tentar envio de novo"
+                : compararCom
+                  ? "Confirmar e salvar"
+                  : "Salvar"}
           </Botao>
         </DialogoRodape>
-      </form>
+      </div>
     </Dialogo>
   );
 }

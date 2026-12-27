@@ -22,11 +22,13 @@ import { publicar } from "../publicar.ts";
 import { voltar } from "../voltar.ts";
 
 const admin = inject("banco");
+/** Criar e apagar bases é de fora do modelo, que não aceita conexões. */
+const manutencao = () => conectar(admin, admin.usuario, "postgres");
 const base = `pendencia_${randomBytes(6).toString("hex")}`;
 let copia: string;
 
 beforeAll(async () => {
-  const conexao = await conectar(admin);
+  const conexao = await manutencao();
   await conexao.query(`CREATE DATABASE ${base} TEMPLATE ${admin.banco} OWNER app_migrator`);
   await conexao.end();
   // Sem migração nenhuma: o que se prova aqui é a troca de versão.
@@ -40,7 +42,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   rmSync(copia, { recursive: true, force: true });
-  const conexao = await conectar(admin);
+  const conexao = await manutencao();
   await conexao.query(`DROP DATABASE IF EXISTS ${base} WITH (FORCE)`);
   await conexao.end();
 });
@@ -794,6 +796,84 @@ async function retornoRecusado(mais: Falha[] = []) {
   cenario.passarOPrazo();
   return cenario;
 }
+
+/**
+ * A publicação cai no meio e, na hora de fechar, falta saber uma coisa. A pendência fica: nada é
+ * promovido nem devolvido sem uma decisão registrada.
+ */
+describe("queda no meio: a pendência não sai sem resposta", () => {
+  const desconhecido = async (): Promise<never> => {
+    throw new NoArDesconhecido("a hospedagem não respondeu.");
+  };
+  /** A publicação seguinte é recusada, e o que atende não muda. */
+  async function nadaSeMove(cenario: Cenario) {
+    const antes = cenario.estado.noAr;
+    await expect(publicarVersao(cenario, "ccc")).rejects.toThrow(/indeterminada/);
+    expect(cenario.estado.noAr).toBe(antes);
+  }
+
+  it("sem saber o que está no ar", async () => {
+    const cenario = mundo(primeira(), [["promover", "cortado antes"]]);
+    await publicarBbb(cenario).catch(() => {});
+    cenario.renascer();
+    cenario.passarOPrazo();
+    const { atual } = cenario.hospedagem;
+    cenario.hospedagem.atual = desconhecido;
+
+    await expect(voltarVersao(cenario)).rejects.toThrow(/indeterminado/);
+
+    cenario.hospedagem.atual = atual;
+    expect(await pendencia()).not.toBeNull();
+    await nadaSeMove(cenario);
+  });
+
+  it("nada consta no ar e o endereço ainda responde", async () => {
+    const cenario = mundo(comDefeito(primeira)(), []);
+    cenario.hospedagem.responde = async () => true;
+    await publicarBbb(cenario).catch(() => {});
+    cenario.passarOPrazo();
+
+    await expect(consertarAlvo(cenario)).rejects.toThrow(/o endereço ainda responde/);
+
+    expect(await pendencia()).not.toBeNull();
+    await nadaSeMove(cenario);
+  });
+
+  it("um retorno mandou tirar o que atendia, sem saber o nome", async () => {
+    const cenario = mundo(paraVoltar(), []);
+    await provar(cenario, "aaa", "bbb");
+    const { atual, ultimaTroca, voltar: retornoDeVerdade } = cenario.hospedagem;
+    // Cego até o retorno terminar; o fornecedor recusa antes de pedir a troca.
+    let recusou = false;
+    let cego = true;
+    cenario.hospedagem.atual = () => (cego ? desconhecido() : atual());
+    cenario.hospedagem.voltar = async () => {
+      recusou = true;
+      throw new NadaPedido("o fornecedor não aceitou o pedido.");
+    };
+    cenario.hospedagem.ultimaTroca = () => {
+      if (recusou) cego = false;
+      return ultimaTroca();
+    };
+
+    await expect(voltarVersao(cenario)).rejects.toThrow(/não se soube qual versão era/);
+
+    expect(await pendencia()).not.toBeNull();
+    expect(await tiradas()).toEqual([]);
+    await nadaSeMove(cenario);
+    // O conserto registra quem atendia como tirada, e não a devolve nem a aceita por conta.
+    cego = false;
+    await expect(consertarAlvo(cenario)).rejects.toThrow(/bbb foi mandada sair do ar/);
+    expect(await tiradas()).toEqual(["bbb"]);
+    expect(cenario.estado.noAr).toBe("bbb");
+    // A decisão é de quem opera: voltar de novo, agora sabendo o nome.
+    cenario.hospedagem.voltar = retornoDeVerdade;
+    await voltarVersao(cenario);
+    expect(cenario.estado.noAr).toBe("aaa");
+    expect(await pendencia()).toBeNull();
+    await expect(publicarBbb(cenario)).rejects.toThrow(/foi tirada do ar/);
+  });
+});
 
 describe("a versão que alguém mandou tirar", () => {
   it("o conserto não a aprova de novo, e o ambiente seguinte não a aceita", async () => {
