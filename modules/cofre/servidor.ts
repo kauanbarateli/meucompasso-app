@@ -366,17 +366,17 @@ export function criarCofreNoServidor(liberado: (titular: string) => boolean = ()
             .where("owner_id", "=", contexto.titular)
             .where("deleted_at", "is", null)
             .orderBy("item_id")
-            .limit(101);
+            .limit(17);
           if (entrada.after) consulta = consulta.where("item_id", ">", entrada.after);
           const linhas = await consulta.execute();
-          const pagina = linhas.slice(0, 100);
+          const pagina = linhas.slice(0, 16);
           return {
             items: pagina.map((linha) => ({
               item_id: linha.item_id,
               version: Number(linha.version),
               envelope: (linha.envelope as Buffer).toString("base64url"),
             })),
-            after: linhas.length > 100 ? pagina.at(-1)?.item_id : null,
+            after: linhas.length > 16 ? pagina.at(-1)?.item_id : null,
           };
         },
       },

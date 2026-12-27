@@ -1,9 +1,54 @@
-import DadosLocais
+@testable import DadosLocais
 import Foundation
 import XCTest
 
 final class CopiaPorTitularTests: XCTestCase {
     private enum Recusa: Error { case chaveiro }
+
+    func testOCaminhoNaoLevaOIdentificadorEACopiaAntigaVemJunto() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var itens: [String: Data] = [:]
+        let chaves = ChavesDaCopia(
+            ler: { itens[$0] }, abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
+            apagar: { itens.removeValue(forKey: $0) }, nomes: { Array(itens.keys) })
+        let nova = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: chaves)
+        try nova.preparar().abrirPendencias().gravar(Data("pendência".utf8), id: "op")
+        let nomes = try FileManager.default.subpathsOfDirectory(atPath: pasta.path)
+        XCTAssertFalse(nomes.contains { $0.contains("conta-a") })
+
+        // Como uma versão anterior deixou: a pasta com o identificador no nome.
+        let antiga = pasta.appendingPathComponent("conta-a")
+        try FileManager.default.moveItem(
+            at: pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("conta-a")), to: antiga)
+        let reaberta = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: chaves)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: antiga.path))
+        XCTAssertEqual(reaberta.pendenciasGuardadas(), 1)
+    }
+
+    func testOPrazoSemContatoContaPeloMaiorInstanteVisto() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var itens: [String: Data] = [:]
+        let copia = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: ChavesDaCopia(
+            ler: { itens[$0] }, abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
+            apagar: { itens.removeValue(forKey: $0) }, nomes: { Array(itens.keys) }))
+        let (dia, inicio) = (TimeInterval(86_400), Date(timeIntervalSince1970: 1_800_000_000))
+
+        XCTAssertFalse(copia.prazoVenceu(inicio), "sem anotação, começa agora")
+        _ = try copia.preparar()
+        XCTAssertFalse(copia.prazoVenceu(inicio + 29 * dia))
+        XCTAssertTrue(copia.prazoVenceu(inicio + 30 * dia))
+        XCTAssertTrue(copia.prazoVenceu(inicio + dia), "o relógio voltar não devolve o prazo")
+        try copia.registrarContato(inicio + dia)
+        XCTAssertFalse(copia.prazoVenceu(inicio + 2 * dia))
+
+        try Data("x".utf8).write(to: pasta
+            .appendingPathComponent(CopiaPorTitular.nomeDaPasta("conta-a"))
+            .appendingPathComponent("contato"))
+        XCTAssertTrue(copia.prazoVenceu(inicio + 2 * dia))
+    }
 
     @MainActor
     func testChaveBloqueadaPreservaAChaveEAsPendencias() async throws {
@@ -122,7 +167,7 @@ final class CopiaPorTitularTests: XCTestCase {
             try copia.publicar(anterior)
             let chave = try XCTUnwrap(itens.keys.first)
             let geracao = String(chave.dropFirst("conta-a.".count))
-            let diretorio = pasta.appendingPathComponent("conta-a").appendingPathComponent(geracao)
+            let diretorio = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("conta-a")).appendingPathComponent(geracao)
             let arquivo = diretorio.appendingPathComponent("pendencias.sqlite")
             if caso == "pendente" {
                 try anterior.abrirPendencias().gravar(Data("pendência".utf8), id: "local")
@@ -167,7 +212,7 @@ final class CopiaPorTitularTests: XCTestCase {
         let copia = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: chaves)
         _ = try copia.preparar()
         let chave = try XCTUnwrap(itens.keys.first)
-        let diretorio = pasta.appendingPathComponent("conta-a")
+        let diretorio = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("conta-a"))
             .appendingPathComponent(String(chave.dropFirst("conta-a.".count)))
         recusada = chave
 

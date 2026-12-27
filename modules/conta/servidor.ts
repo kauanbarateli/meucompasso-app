@@ -1,6 +1,7 @@
 /** A conta que a sessão usa e o cadastro pela pessoa. */
 import type { Id } from "@app/base/identificadores";
-import { fuso, type Instante } from "@app/base/tempo";
+import { fuso, type Instante, instante } from "@app/base/tempo";
+import { exportarAtividadeDaConta } from "@app/servidor/atividade";
 import type { Banco } from "@app/servidor/banco";
 import type { Identidade } from "@app/servidor/identidade";
 import {
@@ -31,11 +32,50 @@ import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
 import { SENHAS_VAZADAS } from "./lib/senhas-vazadas.ts";
 import { tabelas } from "./lib/tabelas.ts";
 
+/** Endereço atual para preparar o envio; a autorização é conferida na reserva. */
+export async function enderecoDaContaParaAviso(
+  consultar: (
+    consulta: string,
+    parametros: readonly unknown[],
+  ) => Promise<{ rows: { email: string }[] }>,
+  titular: string,
+): Promise<string | null> {
+  const { rows } = await consultar('SELECT email FROM identity."user" WHERE id = $1', [titular]);
+  return rows[0]?.email ?? null;
+}
+
+/** Conferida na mesma transação que reserva a entrega. LG-02 acrescentará a suspensão aqui. */
+export async function contaPodeReceberAviso(
+  consultar: (
+    consulta: string,
+    parametros: readonly unknown[],
+  ) => Promise<{ rows: { pode: boolean }[] }>,
+  titular: string,
+  endereco: string,
+  resumosDoEndereco: readonly string[],
+  agora: Instante,
+): Promise<boolean> {
+  const { rows } = await consultar(
+    `SELECT EXISTS (
+      SELECT 1 FROM identity."user" u
+      WHERE u.id = $1 AND u.email = $2 AND u."emailVerified"
+        AND identity.email_owner($2) = u.id
+        AND NOT EXISTS (
+          SELECT 1 FROM identity.email_suppression s
+          WHERE s.address_hash = ANY($3::text[]) AND s.expires_at > $4::timestamptz
+        )
+    ) AS pode`,
+    [titular, endereco, resumosDoEndereco, agora],
+  );
+  return rows[0]?.pode === true;
+}
+
 const ler: LeitorDeConta["ler"] = async (banco, titular) => {
   const linha = await tabelas(banco)
     .selectFrom("accounts")
     .select([
       "timezone",
+      "created_at",
       // Na mesma ida ao banco: a trava do aceite é conferida a cada pedido.
       sql<Record<string, number> | null>`(
         SELECT json_object_agg(document, ultima) FROM (
@@ -49,7 +89,11 @@ const ler: LeitorDeConta["ler"] = async (banco, titular) => {
   if (!linha) return null;
   // Região que o sistema deixou de conhecer não derruba a conta: a tela diz e oferece trocar.
   const regiao = regiaoConhecida(linha.timezone) ? fuso(linha.timezone) : FUSO_DE_RESERVA;
-  return { fuso: regiao, aceitos: linha.aceitos ?? {} };
+  return {
+    fuso: regiao,
+    aceitos: linha.aceitos ?? {},
+    cadastro: instante(new Date(linha.created_at).toISOString()),
+  };
 };
 
 /** O fuso é obrigatório: sem ele não há dia civil. */
@@ -95,8 +139,12 @@ const editarConta = (campos: Comando["campos"]): Comando => ({
 export const contaNoServidor = {
   ...definirServidor({
     id: "conta",
+    nuncaDesliga: true,
     inventario,
-    rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
+    rotulosDeCapacidade: {
+      "conta.ler": "Ler os dados da conta",
+      "conta.escrever": "Alterar os dados e dispositivos da conta",
+    },
     finalidadesDeArquivo: {
       foto_perfil: {
         tamanhoMaximo: 10_000_000,
@@ -135,6 +183,14 @@ export const contaNoServidor = {
     dadosDaConta: {
       partesAdicionais: [aparelhosNaCopia],
       leitura: {
+        atividade: {
+          titulo: "Dias de atividade",
+          arquivo: "dias-de-atividade",
+          campos: {
+            day: { rotulo: "Dia", formato: "dia" },
+            series: { rotulo: "Versão da lista de ações" },
+          },
+        },
         conta: {
           titulo: "Conta",
           arquivo: "conta",
@@ -142,6 +198,17 @@ export const contaNoServidor = {
             timezone: { rotulo: "Fuso horário" },
             declined_timezones: { rotulo: "Fusos que você recusou usar" },
             created_at: { rotulo: "Criada em", formato: "instante" },
+          },
+        },
+        estadoDoEmail: {
+          titulo: "Estado do e-mail",
+          arquivo: "estado-do-email",
+          campos: {
+            pending_address: { rotulo: "Novo endereço pendente" },
+            pending_at: { rotulo: "Pedido em", formato: "instante" },
+            separated_at: { rotulo: "Separada em", formato: "instante" },
+            expires_at: { rotulo: "Prazo", formato: "instante" },
+            expired_at: { rotulo: "Marcada como vencida em", formato: "instante" },
           },
         },
         aparencia: {
@@ -191,8 +258,11 @@ export const contaNoServidor = {
           },
         },
       },
-      async exportar({ banco, titular }) {
+      async exportar(contexto) {
+        const { banco, titular } = contexto;
         return {
+          atividade: await exportarAtividadeDaConta(contexto),
+          estadoDoEmail: (await sql`SELECT * FROM current_owner_email_state()`.execute(banco)).rows,
           conta: await tabelas(banco)
             .selectFrom("accounts")
             .select([
@@ -274,6 +344,10 @@ async function criarSeFaltar(
 const RECUSADAS = {
   has: (senha: string) => SENHAS_VAZADAS.has(senha) || ehComumNoBrasil(senha),
 };
+
+export function validarSenhaDaConta(senha: string, email: string) {
+  return recusaDaSenha(senha, email, RECUSADAS);
+}
 
 export type ResultadoDoCadastro =
   | { situacao: "entrou"; conta: Id; cookies: string[]; aceitos: Aceite[] }
@@ -367,4 +441,32 @@ export async function mudarSenha(
     enviar?.(resultado.email, resultado.titular);
   }
   return resultado;
+}
+
+/** Emite a prova pela identidade; falha de entrega não interfere no cadastro. */
+export async function solicitarConfirmacao(
+  {
+    identidade,
+    origem,
+    agora,
+    enviar,
+  }: {
+    identidade: Pick<Identidade, "confirmacaoDeEmail">;
+    origem: string;
+    agora: Instante;
+    enviar: (
+      para: string,
+      link: string,
+      codigo: string,
+      tipo: "confirmacao" | "troca",
+    ) => void | Promise<void>;
+  },
+  titular: Id,
+) {
+  const prova = await identidade.confirmacaoDeEmail.emitir(titular, agora);
+  if (!prova) return false;
+  const link = new URL("/confirmar-email", origem);
+  link.hash = prova.token;
+  await enviar(prova.email, link.href, prova.codigo, prova.tipo);
+  return true;
 }

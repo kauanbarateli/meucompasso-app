@@ -22,6 +22,7 @@ import { EstruturaDaCasca } from "./estrutura.tsx";
 import { criarFotosDoPerfil } from "./foto-perfil.ts";
 import { ContextoDoPerfilWeb } from "./perfil-web.tsx";
 import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
+import { limparNaEntrada } from "./rascunhos-web.ts";
 import { observarRetomada } from "./retomada-da-pagina.ts";
 import { estaCoberta, observarCobertura, pausandoSemSessao, VigiaDaSessao } from "./saida.tsx";
 
@@ -159,6 +160,9 @@ function ComConta({
   const [cliente] = useState(() => criarCliente(conta, agora, enderecoInicial));
   const [fotos] = useState(() => criarFotosDoPerfil(conta, () => cliente.ids.novo()));
   useEffect(() => observarCobertura(() => cliente.registroDeJanelas?.notificar()), [cliente]);
+  useEffect(() => {
+    void limparNaEntrada(conta, false);
+  }, [conta]);
   return (
     <ProvedorDoCliente
       {...cliente}
@@ -216,6 +220,8 @@ async function entrar(dados: { email: string; senha: string }) {
     const corpo = await resposta.json().catch(() => null);
     throw new Error(corpo?.error?.message ?? "Não foi possível entrar. Tente de novo.");
   }
+  const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;
+  if (typeof corpo?.data?.conta === "string") await limparNaEntrada(corpo.data.conta, true);
   irPara("inicio");
 }
 
@@ -249,6 +255,8 @@ async function criarConta(dados: DadosDoCadastro) {
       error?.code === "email_em_uso",
     );
   }
+  const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;
+  if (typeof corpo?.data?.conta === "string") await limparNaEntrada(corpo.data.conta, true);
   // Carga inteira: a tela nasce já com a conta nova.
   navegarSemAvisoDeRascunho(() => window.location.assign("/primeiro-acesso"));
 }

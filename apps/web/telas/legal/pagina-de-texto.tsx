@@ -21,6 +21,7 @@ const PAGINAS = [
   ["/privacidade", "Privacidade"],
   ["/termos", "Termos de uso"],
   ["/contato", "Contato"],
+  ["/situacao", "Situação do serviço"],
 ] as const;
 
 function Contato() {
@@ -46,7 +47,7 @@ function Contato() {
   );
 }
 
-function Pagina({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function Pagina({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <div className="legal">
       <header>
@@ -147,6 +148,14 @@ export function PaginaDeContato() {
       <section className="bloco">
         <h2>Responsável e contato</h2>
         <Contato />
+      </section>
+      <section className="bloco">
+        <h2>Ajuda com um erro</h2>
+        <p>
+          Mande o código do pedido que aparece na mensagem de erro e diga o que estava fazendo. Não
+          precisa de captura de tela, e não mande senhas, códigos de acesso nem seus registros.
+          Antes de escrever, veja a <a href="/situacao">situação do serviço</a>.
+        </p>
       </section>
       <section className="bloco">
         <h2>Pedidos sobre os seus dados</h2>

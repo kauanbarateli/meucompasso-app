@@ -69,6 +69,7 @@ describe("a política de agora", () => {
   it("promete o prazo que a limpeza cumpre, e não o que ela usa de corte", () => {
     // Corte de 90 dias, um de folga, a passagem diária e a janela em que ela pode começar.
     expect(PRAZOS_CUMPRIDOS).toEqual({
+      diagnostico: 33,
       recibos: 93,
       diario: 93,
       concluidos: 33,
@@ -83,6 +84,15 @@ describe("a política de agora", () => {
     // O único número redondo que fica é o da sessão, que não é da limpeza.
     expect(texto.replaceAll("30 dias sem uso", "")).not.toMatch(/(?<!\d)(30|90|91|31|92|32) dias/);
     expect(texto).not.toMatch(/um dia ou mais/i);
+  });
+
+  it("informa o prazo cumprido para a sessão e a chave de rascunhos vencidas", () => {
+    for (const tabela of ["identity.session", "public.draft_keys"]) {
+      const entrada = INVENTARIO.find((item) => item.tabela === tabela);
+      expect(entrada && "prazo" in entrada && entrada.prazo).toContain(
+        `até ${PRAZOS_CUMPRIDOS.vencidos} dias`,
+      );
+    }
   });
 
   it("diz o que guarda das ações em outros serviços, sem prometer que algum está ligado", () => {

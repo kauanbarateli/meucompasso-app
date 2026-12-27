@@ -4,18 +4,33 @@
  */
 import { lerProduto } from "@app/base/produto";
 
-export type TipoDeEmail = "confirmacao" | "recuperacao" | "senha_trocada" | "email_trocado";
+export type TipoDeEmail =
+  "confirmacao" | "troca" | "recuperacao" | "disputa" | "senha_trocada" | "email_trocado" | "aviso";
 
 const MODELOS: Record<TipoDeEmail, (nome: string) => { assunto: string; texto: string }> = {
+  aviso: () => ({
+    assunto: "Você tem um aviso no aplicativo",
+    texto: "Abra o aplicativo para ver seu aviso.",
+  }),
   confirmacao: (nome) => ({
     assunto: `Confirme seu e-mail no ${nome}`,
     texto:
-      "Abra o link ou digite o código no aparelho em que sua conta está aberta. O código vale por uma hora.",
+      "Abra o link ou digite o código no aparelho em que sua conta está aberta. O código vale por uma hora. Não compartilhe o código com ninguém. Se não pediu, ignore esta mensagem.",
+  }),
+  troca: (nome) => ({
+    assunto: `Confirme seu novo e-mail no ${nome}`,
+    texto:
+      "Abra o link ou digite o código no aparelho em que sua conta está aberta. O código vale por uma hora. Não compartilhe o código com ninguém. Se não pediu, ignore esta mensagem.",
   }),
   recuperacao: (nome) => ({
     assunto: `Recupere a senha da sua conta no ${nome}`,
     texto:
       "Use o link em até uma hora. Se você não pediu a recuperação, pode ignorar esta mensagem.",
+  }),
+  disputa: (nome) => ({
+    assunto: `Recuperação do endereço no ${nome}`,
+    texto:
+      "Abra o link para escolher como continuar. Ele vale por uma hora. Se não pediu, ignore esta mensagem.",
   }),
   email_trocado: (nome) => ({
     assunto: `O e-mail da sua conta no ${nome} mudou`,

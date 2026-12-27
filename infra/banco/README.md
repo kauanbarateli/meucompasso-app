@@ -56,6 +56,10 @@ A conta só é apagada por `delete_current_account()`. Ela roda como `app_migrat
 
 Só no banco local desta cópia, na base `app`. No serviço publicado ainda não há comando.
 
+## Pessoas ativas
+
+`pnpm pessoas:ativas` imprime os últimos 30 dias publicados de cada série. Os retornos D1 e D7 acompanham a coorte do dia da primeira ação. O comando mostra “menos de 5” para as estatísticas de coortes menores. A limpeza diária apaga dias de atividade por conta com mais de 90 dias (`activity_private.useful_activity`); `activity_private.active_people_daily` guarda os totais por dia e série, e `activity_private.action_series` guarda a lista de comandos por série. `pnpm pessoas:ativas marcar-teste <conta>` exclui a conta sintética ou de carga das próximas apurações. Ambos operam na base local `app`.
+
 ## Migrações
 
 `migracoes/AAAAMMDDHHMM_nome.sql`, aplicadas em ordem, cada uma em uma transação. Sempre aditivas. Arquivo já aplicado não muda: a migração seguinte corrige.

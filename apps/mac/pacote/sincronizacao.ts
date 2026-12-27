@@ -1,4 +1,5 @@
 import { type Fuso, fuso, instante } from "@app/base/tempo";
+import { catalogoLocalDeCaptura } from "@app/captura/local";
 import { FalhaDeDados, type FontesDaOperacao } from "@app/cliente/dados";
 import {
   type CanalDaPonte,
@@ -6,10 +7,13 @@ import {
   type PortaDeDadosDoMac,
   recusaDoPedido,
 } from "@app/cliente/mac";
+import { catalogoLocalDeHabitos } from "@app/habitos/local";
+import { catalogoLocalDeNotas } from "@app/notas/local";
 import { armazemPersistente, type LinhaDoArmazem } from "@app/sync/armazem";
 import { criarCicloDeSincronizacao } from "@app/sync/ciclo";
-import { criarMotor } from "@app/sync/motor";
+import { criarMotor, type Resultado } from "@app/sync/motor";
 import type {
+  Comando,
   PedidoDeEnvio,
   PedidoDeRecebimento,
   Recibo,
@@ -17,6 +21,7 @@ import type {
   RespostaDeRecebimento,
 } from "@app/sync/protocolo";
 import { catalogoLocalDeTarefas } from "@app/tarefas/local";
+import { capturasNoServico } from "./capturas-no-envio.ts";
 
 interface PaginaDoArmazem {
   revisao: string;
@@ -46,6 +51,7 @@ function sessaoOuTransporteParou(codigo: string) {
     "muitas_tentativas",
     "aceite_pendente",
     "sem_sessao",
+    "sem_contato",
     "conta_excluida",
     "conta_suspensa",
     "app_desatualizado",
@@ -56,8 +62,11 @@ export function criarSincronizacaoDoMac(
   canal: CanalDaPonte,
   dados: PortaDeDadosDoMac,
   fontes: FontesDaOperacao,
-  aoAtualizar: () => void,
+  aoAtualizar: (resultado: Resultado) => void,
+  aoMudar: () => void,
   falhaQueCobre: () => FalhaDaPonte | null,
+  /** Cada recibo que chega, para quem precisa da versão que o serviço respondeu. */
+  aoReceberRecibo: (comando: Comando, recibo: Recibo) => void = () => {},
 ) {
   let zona = fuso(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
@@ -136,6 +145,7 @@ export function criarSincronizacaoDoMac(
           throw new FalhaDeDados("sem_resposta", "O recibo não corresponde ao envio.");
         }
         results.push({ operation_id: comando.operation_id, receipt });
+        aoReceberRecibo(comando, receipt);
       } catch (erro) {
         const error = erroDaPonte(erro);
         if (sessaoOuTransporteParou(error.code)) {
@@ -158,15 +168,25 @@ export function criarSincronizacaoDoMac(
   const motor = criarMotor({
     ...fontes,
     armazem,
-    catalogo: catalogoLocalDeTarefas,
+    catalogo: {
+      ...catalogoLocalDeTarefas,
+      ...catalogoLocalDeCaptura,
+      ...catalogoLocalDeHabitos,
+      ...catalogoLocalDeNotas,
+    },
     transporte: { titular: dados.conta, enviar, receber },
   });
-  const ciclo = criarCicloDeSincronizacao(motor, aoAtualizar);
+  // O ciclo avisa já na abertura, antes de quem o criou ter a referência: o aviso espera um passo.
+  const ciclo = criarCicloDeSincronizacao(motor, aoAtualizar, {
+    aoMudar: () => queueMicrotask(aoMudar),
+  });
   return {
     ...ciclo,
     visao: motor.visao,
     adotar: motor.adotar,
     resolver: motor.resolver,
+    capturas: capturasNoServico(dados, fontes),
+    ultimaLeitura: () => armazem.transacao((tx) => tx.marcos().ultimaLeitura ?? null),
     temLeituraConferida: () => armazem.transacao((tx) => Boolean(tx.marcos().ultimaLeitura)),
     fuso: (): Fuso => zona,
   };

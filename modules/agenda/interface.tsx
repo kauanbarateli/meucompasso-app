@@ -1,6 +1,6 @@
 "use client";
 
-import { type DiaCivil, diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
+import { type DiaCivil, diaCivilDe, type Fuso, paredeDe, somarDias } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
 import {
@@ -16,7 +16,7 @@ import {
   Icone,
 } from "@app/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { novaReserva, respostaAgendaDoPainel } from "./contrato.ts";
+import { novaReserva, respostaAgendaDoPainel, respostaAgendaDoSeuDia } from "./contrato.ts";
 import { DURACAO_MAXIMA_MINUTOS } from "./dominio.ts";
 import { useAbertura } from "./lib/abertura.ts";
 import { HorariosJaReservados, useReservasDaTarefa } from "./lib/reservas-da-tarefa.tsx";
@@ -26,7 +26,7 @@ import {
   reservaPendente,
 } from "./lib/reservas-pendentes.ts";
 import { faltaRespostaDaAgenda } from "./lib/semana.ts";
-import { telaDaAgenda } from "./lib/tela-agenda.tsx";
+import { solicitarAberturaDoPainel, telaDaAgenda } from "./lib/tela-agenda.tsx";
 
 export { telaDaAgenda };
 
@@ -57,6 +57,81 @@ function useAgendaDoPainel() {
       return resposta.data;
     },
   });
+}
+
+/** Origem registrada pela casca para o Painel; não usa cópia sem rede. */
+export function useItensDaAgendaDoSeuDia() {
+  const { relogio, navegacao, dados } = useCliente();
+  const leitura = useConsulta("agendaDoSeuDia", {
+    validar(valor) {
+      const resposta = respostaAgendaDoSeuDia.safeParse(valor);
+      if (!resposta.success)
+        throw new FalhaDeDados("formato_invalido", "Não foi possível ler a Agenda.");
+      return resposta.data;
+    },
+  });
+  const [agora, setAgora] = useState(() => relogio.agora());
+  useEffect(() => {
+    const futuros =
+      leitura.dados?.occurrences
+        .map((oc) => Date.parse(oc.ends_at))
+        .filter((fim) => fim > Date.parse(agora)) ?? [];
+    if (!futuros.length) return;
+    const espera = Math.max(1, Math.min(...futuros) - Date.parse(agora));
+    const timer = setTimeout(
+      () => {
+        setAgora(relogio.agora());
+        void leitura.revalidar();
+      },
+      Math.min(espera, 2_147_483_647),
+    );
+    return () => clearTimeout(timer);
+  }, [agora, leitura.dados, leitura.revalidar, relogio]);
+  const fuso = leitura.dados?.time_zone;
+  const itens =
+    !fuso || leitura.erro
+      ? []
+      : (leitura.dados?.occurrences ?? []).flatMap((oc) => {
+          if ("busy" in oc || oc.ends_at <= agora) return [];
+          const parede = paredeDe(oc.starts_at, fuso);
+          const inicio = diaCivilDe(oc.starts_at, fuso);
+          const hoje = diaCivilDe(agora, fuso);
+          return [
+            {
+              id: `${oc.event_id}:${oc.original_date}`,
+              registro: oc.task_id
+                ? `tarefa:${oc.task_id}`
+                : `agenda:${oc.event_id}:${oc.original_date}`,
+              titulo: oc.title,
+              dia: [inicio, hoje].sort().at(-1) ?? hoje,
+              hora: oc.schedule.time === null ? null : parede.slice(11, 16),
+              origem: "Agenda",
+              selecionar: () => {
+                const { task_id, location, ...resto } = oc;
+                solicitarAberturaDoPainel(dados.conta, {
+                  ...resto,
+                  ...(task_id && { task_id }),
+                  ...(location !== undefined && { location }),
+                });
+                navegacao.irPara("/agenda");
+              },
+            },
+          ];
+        });
+  return {
+    id: "agenda",
+    fuso: fuso ?? null,
+    mensagem:
+      leitura.erro instanceof FalhaDeDados && leitura.erro.codigo === "sem_permissao"
+        ? "Você não tem acesso à Agenda."
+        : faltaRespostaDaAgenda(leitura.erro)
+          ? "A Agenda precisa de internet para carregar os compromissos."
+          : "Não foi possível atualizar a Agenda.",
+    itens,
+    erro: leitura.erro,
+    carregando: !leitura.dados && !leitura.erro,
+    tentarDeNovo: leitura.tentarDeNovo,
+  };
 }
 
 function useLeituraDoBloco() {

@@ -55,6 +55,13 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(
             try Ponte.ler(detalhe).get(),
             .consultar(nome: "detalheDaTarefa", parametros: ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"]))
+        // Uma captura só, para mostrar o outro lado de um texto em conflito.
+        XCTAssertEqual(
+            try Ponte.ler([
+                "contract": "ponte-mac/v1", "type": "consultar", "name": "capturas",
+                "params": ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"],
+            ]).get(),
+            .consultar(nome: "capturas", parametros: ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"]))
         let conta = try json(pasta().appendingPathComponent("pedido.conta.exemplo.json"))
         XCTAssertEqual(try Ponte.ler(conta).get(), .conta)
 
@@ -102,6 +109,17 @@ final class PonteTests: XCTestCase {
             try json(pasta().appendingPathComponent("resposta.conta.exemplo.json")) as? [String: Any])
         let conta = try XCTUnwrap(esperado["account"] as? String)
         XCTAssertEqual(Ponte.resposta(.conta(conta)) as NSDictionary, esperado as NSDictionary)
+    }
+
+    func testDiagnosticoVaiEVoltaComoNosExemplos() throws {
+        let pedido = try json(pasta().appendingPathComponent("pedido.diagnostico.exemplo.json"))
+        XCTAssertEqual(try Ponte.ler(pedido).get(), .diagnostico(.init(codigo: .falhaInterface, tela: .tarefas)))
+        let esperado = try XCTUnwrap(
+            try json(pasta().appendingPathComponent("resposta.falha-do-pedido.exemplo.json")) as? [String: Any])
+        let referencia = try XCTUnwrap(esperado["request_id"] as? String)
+        let resposta = Ponte.resposta(.falhaDoPedido(
+            codigo: "indisponivel", mensagem: "Não foi possível concluir agora. Tente de novo.", pedido: referencia))
+        XCTAssertEqual(resposta as NSDictionary, esperado as NSDictionary)
     }
 
     func testAEntradaVaiEVoltaComoNosExemplos() throws {

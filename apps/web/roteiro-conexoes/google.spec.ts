@@ -39,6 +39,10 @@ test("escolhe os calendários do Google, preserva a escolha e confirma a descone
   await capturar(page, "linha-com-foco");
   await linha.press("Enter");
   const detalhe = page.getByRole("dialog", { name: "Google" });
+  await expect(
+    detalhe.getByText(/Para voltar a usá-la, desconecte a conta e conecte-a de novo/),
+  ).toBeVisible();
+  await expect(detalhe.getByRole("button", { name: "Desligar Agenda" })).toBeVisible();
   const primeiro = detalhe.getByRole("checkbox", { name: "Agenda pessoal", exact: true });
   const longo = detalhe.getByRole("checkbox", { name: /Calendário com um nome comprido/ });
   await expect(detalhe.getByText("Nenhum calendário visível.", { exact: true })).toBeVisible();
@@ -224,4 +228,53 @@ test("depois de permitir a Agenda aguarda a lista e a relê automaticamente", as
   buscando = false;
   await expect(detalhe.getByRole("checkbox", { name: "Agenda pessoal" })).toBeVisible();
   expect(leituras).toBeGreaterThan(0);
+});
+
+test("permite três contas Google e explica a recusa da quarta", async ({ page }) => {
+  await entrar(page, await criarConta());
+  await page.goto(AJUSTES);
+  for (const numero of ["1", "2", "3"]) {
+    await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Google", exact: true }).click();
+    await page.getByLabel("Conta de teste").selectOption(numero);
+    await conceder(page, "Conceder tudo");
+    await expect(
+      page.getByRole("button", { name: new RegExp(`Google · Conta ${numero}`) }),
+    ).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+  const seletor = page.getByRole("dialog", { name: "Conectar serviço" });
+  await seletor.getByRole("button", { name: "Google", exact: true }).click();
+  await expect(seletor.getByRole("alert")).toContainText("três contas Google");
+  await seletor.getByRole("button", { name: "Fechar" }).click();
+  await expect(page.getByRole("button", { name: /Google · Conta [123]/ })).toHaveCount(3);
+});
+
+test("mostra o carregamento e o atraso da agenda em texto", async ({ page }) => {
+  await entrar(page, await criarConta());
+  await page.goto(AJUSTES);
+  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Google", exact: true }).click();
+  await conceder(page, "Conceder tudo");
+  let atrasada = false;
+  await page.route("**/api/v1/consultas/calendariosDoGoogle**", async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    corpo.data = corpo.data.map((calendario: object) => ({
+      ...calendario,
+      visible: true,
+      carregando: !atrasada,
+      atrasadaDesde: atrasada ? "2026-10-01T12:00:00.000Z" : null,
+    }));
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+  const linha = page.getByRole("button", { name: /Google · Conta 1/ });
+  await linha.click();
+  let detalhe = page.getByRole("dialog", { name: "Google" });
+  await expect(detalhe.getByText("Carregando a agenda").first()).toBeVisible();
+  await detalhe.getByRole("button", { name: "Voltar", exact: true }).click();
+  atrasada = true;
+  await linha.click();
+  detalhe = page.getByRole("dialog", { name: "Google" });
+  await expect(detalhe.getByText(/A agenda está atrasada desde/).first()).toBeVisible();
 });

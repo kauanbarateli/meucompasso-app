@@ -22,6 +22,10 @@ import {
 } from "./lib/calendarios-google.ts";
 import { informarOcorrencia, type OcorrenciaDoConector, trabalhoDasConexoes } from "./lib/ciclo.ts";
 import { consultaDeContas } from "./lib/consulta.ts";
+import { consultaDeEventosDoGoogle } from "./lib/consulta-eventos-google.ts";
+
+export { eventosGoogleParaAgenda } from "./lib/consulta-eventos-google.ts";
+
 import {
   type AlvoDoConteudo,
   comAcessoDoConector,
@@ -29,9 +33,12 @@ import {
   publicarConteudo,
 } from "./lib/conteudo.ts";
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
+import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
+import { limparEventosVencidos } from "./lib/eventos-google.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
 import { permissoesDe, travarContas } from "./lib/linhas.ts";
+import { planejarRetencao } from "./lib/retencao-google.ts";
 
 export type { Fim, Pedido, Retorno } from "./lib/autorizacao.ts";
 export { provedorDoGoogle } from "./lib/calendarios-google.ts";
@@ -114,14 +121,19 @@ function fontesDoModulo(dados: CadastroDoModulo): FontesDoModulo {
 function definirModulo(fontes: FontesDoModulo) {
   return definirServidor({
     id: "conexoes",
+    rotulosDeCapacidade: {
+      "agenda.detalhes": "Ver detalhes e participantes dos eventos conectados",
+    },
     inventario,
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),
-      escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle,
+      desligarAgendaDoGoogle: comandoDesligarAgenda,
+      escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle(fontes),
     },
     consultas: {
       contasConectadas: consultaDeContas(fontes.provedores),
       calendariosDoGoogle: consultaDeCalendariosDoGoogle,
+      eventosDoGoogle: consultaDeEventosDoGoogle(fontes),
     },
     trabalho: trabalhoDasConexoes(fontes),
     excluidos: {
@@ -129,6 +141,8 @@ function definirModulo(fontes: FontesDoModulo) {
       async apagarAnteriores(contexto) {
         await travarContas(contexto);
         await limparPedidos(fontes, contexto);
+        await limparEventosVencidos(contexto);
+        await planejarRetencao(fontes, contexto);
       },
     },
     dadosDaConta: dadosDasConexoes(fontes),
@@ -147,7 +161,8 @@ export function criarConexoes(dados: FontesDasConexoes): Conexoes {
     concluir: (retorno) => concluir(fontes, retorno),
     prepararExclusao: (contexto) => prepararExclusao(fontes, contexto),
     geracaoDoConteudo,
-    comAcessoDoConector: (ler, alvo, usar) => comAcessoDoConector(fontes.segredos, ler, alvo, usar),
+    comAcessoDoConector: (ler, alvo, usar) =>
+      comAcessoDoConector(fontes.segredos, ler, alvo, usar, fontes.exigirConector),
     informarOcorrencia: (contexto, id, geracao, ocorrencia) =>
       informarOcorrencia(fontes, contexto, id, geracao, ocorrencia),
     publicarConteudo,

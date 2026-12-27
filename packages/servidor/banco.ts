@@ -33,7 +33,7 @@ export class PapelRecusado extends Error {
 }
 
 /** O banco encerrou a conexão no meio da transação. Leva o código dele, nunca o texto. */
-class TransacaoCortada extends Error {
+export class TransacaoCortada extends Error {
   readonly code: string;
 
   constructor(code: string) {

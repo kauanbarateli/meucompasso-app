@@ -9,7 +9,10 @@ import ShellKit
 @MainActor
 public protocol CopiaNaCasca: AnyObject {
     func contaMudou(de anterior: String?, para nova: String?)
-    func pedirSaida(conta: String?, na janela: NSWindow?) async -> Bool
+    /// Quantas mudanças da conta ainda não subiram. Nulo quando não dá para saber.
+    func pendencias(de titular: String) -> Int?
+    /// Apaga deste Mac a cópia, as chaves e a fila da conta.
+    func apagar(de titular: String) async throws
     func situacao(tela: Int) -> RespostaDoServico
     func responder(_ pedido: PedidoDaCopiaNaPonte, tela: Int) async -> RespostaDoServico
 }
@@ -28,6 +31,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
     private final class Sessao {
         let copia: CopiaPorTitular
         let chavesAbertas: ChavesAbertas
+        private let agora: () -> Date
         var tela: Int?
         var consulta: Task<Void, Never>?
         var leitura: Task<LeituraDoPainel, Error>?
@@ -43,6 +47,8 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         var offline = false
         var usaMotor = false
         private(set) var recusa: RecusaDaCopia?
+        /// A trava é do prazo sem contato, e não de um acesso recusado: entrar de novo não é a saída.
+        private(set) var semContato = false
         var coberta: Bool { recusa != nil }
         var ultimoPedido = 0
         var ultimoPedidoConfirmado = 0
@@ -53,9 +59,10 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             return ultimoPedido
         }
 
-        func cobrir(_ codigo: RecusaDaCopia, do pedido: Int) {
+        func cobrir(_ codigo: RecusaDaCopia, do pedido: Int, semContato: Bool = false) {
             guard pedido > ultimoPedidoConfirmado else { return }
             recusa = codigo
+            self.semContato = semContato
             pedidosAntesDaRecusa = ultimoPedido
             offline = false
             fotografia = nil
@@ -71,21 +78,28 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                     Logger(subsystem: Identidade.identificador, category: "copia").error("recusa não pôde ser retirada")
                     return false
                 }
-                recusa = nil
+                (recusa, semContato) = (nil, false)
             }
             ultimoPedidoConfirmado = max(ultimoPedidoConfirmado, pedido)
             offline = false
+            do { try copia.registrarContato(agora()) }
+            catch { Logger(subsystem: Identidade.identificador, category: "copia").error("contato não foi anotado") }
             return true
         }
         var fuso: String
 
-        init(copia: CopiaPorTitular, chavesAbertas: ChavesAbertas, tela: Int?, fuso: String) {
+        init(
+            copia: CopiaPorTitular, chavesAbertas: ChavesAbertas, tela: Int?, fuso: String,
+            agora: @escaping () -> Date
+        ) {
+            self.agora = agora
             self.copia = copia
             self.chavesAbertas = chavesAbertas
             self.tela = tela
             self.fuso = fuso
             do { recusa = try copia.recusaDoServico() }
             catch { recusa = .semSessao }
+            semContato = recusa == .semSessao && copia.prazoVenceu(agora())
         }
     }
 
@@ -101,6 +115,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
     private let pasta: URL
     private let chaveiro: any Cofre
     private let nomesDasChaves: () throws -> [String]
+    private let agora: () -> Date
     private let relogio = ContinuousClock()
     private let registro = Logger(subsystem: Identidade.identificador, category: "copia")
     private var ativa: Sessao?
@@ -110,7 +125,11 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         self.init(cliente: cliente, pasta: pasta, chaveiro: chaveiro, nomes: chaveiro.nomes)
     }
 
-    init(cliente: ClienteDaAPI, pasta: URL, chaveiro: any Cofre, nomes: @escaping () throws -> [String]) {
+    init(
+        cliente: ClienteDaAPI, pasta: URL, chaveiro: any Cofre, nomes: @escaping () throws -> [String],
+        agora: @escaping () -> Date = Date.init
+    ) {
+        self.agora = agora
         self.cliente = cliente
         self.pasta = pasta
         self.chaveiro = chaveiro
@@ -124,6 +143,16 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         ativa = nil
         guard let nova else { return }
         let abertas = ChavesAbertas()
+        guard let copia = try? copiaDe(nova, abertas: abertas) else { return }
+        let tela = ultimaConta?.titular == nova ? ultimaConta?.tela : nil
+        let dado = try? chaveiro.ler(copia.nomeDoFuso)
+        let fuso = dado.flatMap { String(data: $0, encoding: .utf8) } ?? TimeZone.current.identifier
+        let sessao = Sessao(copia: copia, chavesAbertas: abertas, tela: tela, fuso: fuso, agora: agora)
+        ativa = sessao
+        atualizar(sessao, agora: true)
+    }
+
+    private func copiaDe(_ titular: String, abertas: ChavesAbertas) throws -> CopiaPorTitular {
         let chaveiro = self.chaveiro
         let chaves = ChavesDaCopia(
             ler: { nome in
@@ -135,13 +164,19 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                 }
             },
             abrir: chaveiro.lerPerguntando, guardar: chaveiro.guardar, apagar: chaveiro.apagar, nomes: nomesDasChaves)
-        guard let copia = try? CopiaPorTitular(pasta: pasta, titular: nova, chaves: chaves) else { return }
-        let tela = ultimaConta?.titular == nova ? ultimaConta?.tela : nil
-        let dado = try? chaveiro.ler(copia.nomeDoFuso)
-        let fuso = dado.flatMap { String(data: $0, encoding: .utf8) } ?? TimeZone.current.identifier
-        let sessao = Sessao(copia: copia, chavesAbertas: abertas, tela: tela, fuso: fuso)
-        ativa = sessao
-        atualizar(sessao, agora: true)
+        return try CopiaPorTitular(pasta: pasta, titular: titular, chaves: chaves)
+    }
+
+    func pendencias(de titular: String) -> Int? {
+        (try? copiaDe(titular, abertas: ChavesAbertas()))?.pendenciasGuardadas()
+    }
+
+    func apagar(de titular: String) async throws {
+        // Primeiro param a carga e a leitura da conta: nada grava depois de apagado.
+        if ativa?.copia.titular == titular { contaMudou(de: titular, para: nil) }
+        if ultimaConta?.titular == titular { ultimaConta = nil }
+        try copiaDe(titular, abertas: ChavesAbertas()).excluirConfirmada()
+        await cliente.esquecer()
     }
 
     func conta(tela: Int) async -> RespostaDoServico {
@@ -156,6 +191,10 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         return resposta
     }
 
+    func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {
+        await cliente.diagnosticar(aviso, tela: tela)
+    }
+
     func consultar(_ nome: String, parametros: [String: String], tela: Int) async -> RespostaDoServico {
         let sessao = ativa
         let pedido = sessao?.registrarPedido()
@@ -168,6 +207,32 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                     if nome == "tarefasDeHoje" || nome == "minhaConta" { guardarFuso(dados, sessao) }
                     atualizar(sessao, agora: voltou)
                 } else if let recusa = sessao.recusa {
+                    return Self.responderRecusa(recusa, de: sessao)
+                }
+            case .falha("sem_internet", _):
+                cobrirSeVencida(sessao)
+                sessao.offline = !sessao.coberta
+            default:
+                await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela, pedido: pedido)
+                if case .falha("sem_resposta", _) = resposta.resultado { cobrirSeVencida(sessao) }
+            }
+            return Self.manterRecusaNaQueda(resposta, de: sessao)
+        }
+        return resposta
+    }
+
+    func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
+        let sessao = ativa
+        if let sessao, sessao.tela == tela {
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+            if sessao.offline { return Self.falha("sem_internet", "Essa ação precisa de internet.") }
+        }
+        let pedido = sessao?.registrarPedido()
+        let resposta = await cliente.privada(nome, entrada: entrada, tela: tela)
+        if let sessao, let pedido, ativa === sessao, sessao.tela == tela {
+            switch resposta.resultado {
+            case .dados:
+                if !sessao.recebeuDados(do: pedido), let recusa = sessao.recusa {
                     return Self.responderRecusa(recusa)
                 }
             case .falha("sem_internet", _):
@@ -183,29 +248,55 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {
         let sessao = ativa
         if let sessao, sessao.tela == tela {
-            if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+            if sessao.offline { cobrirSeVencida(sessao) }
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
             if sessao.offline {
                 atualizar(sessao)
                 return Self.falha("sem_internet", "Essa ação precisa de internet.")
             }
         }
         let pedido = sessao?.registrarPedido()
-        let resposta = await cliente.enviar(operacao, tela: tela)
+        // A conta da cópia é a dona da fila: com o acesso de outra, o pedido não sai.
+        let daFila = sessao?.tela == tela ? sessao?.copia.titular : nil
+        let resposta = await cliente.enviar(operacao, tela: tela, daFila: daFila)
         if let sessao, let pedido, ativa === sessao, sessao.tela == tela {
             switch resposta.resultado {
             case .recibo:
                 if sessao.recebeuDados(do: pedido) { atualizar(sessao, agora: true) }
-                else if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+                else if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
             case .falha("sem_internet", _):
+                cobrirSeVencida(sessao)
                 sessao.offline = !sessao.coberta
-                if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+                if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
                 return Self.falha("sem_internet", "Essa ação precisa de internet.")
             default:
                 await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela, pedido: pedido)
             }
-            return Self.manterRecusaNaQueda(resposta, recusa: sessao.recusa)
+            return Self.manterRecusaNaQueda(resposta, de: sessao)
         }
         return resposta
+    }
+
+    /// Passado o prazo sem o serviço responder, a leitura trava e pede internet. Nada é apagado, e
+    /// a primeira resposta do serviço libera.
+    private func cobrirSeVencida(_ sessao: Sessao) {
+        guard !sessao.coberta, sessao.copia.prazoVenceu(agora()) else { return }
+        sessao.cobrir(.semSessao, do: sessao.registrarPedido(), semContato: true)
+    }
+
+    /// Antes de mostrar o que está no Mac: vencido o prazo, o serviço é perguntado uma vez. O que
+    /// o app sabe da conta sem rede não vale como contato.
+    private func conferirPrazo(_ sessao: Sessao, tela: Int) async {
+        guard !sessao.coberta, sessao.copia.prazoVenceu(agora()) else { return }
+        let pedido = sessao.registrarPedido()
+        let resposta = await cliente.consultar("minhaConta", parametros: [:], tela: tela)
+        guard ativa === sessao, sessao.tela == tela else { return }
+        if case .dados = resposta.resultado {
+            _ = sessao.recebeuDados(do: pedido)
+            return
+        }
+        await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela, pedido: pedido)
+        if !sessao.coberta { sessao.cobrir(.semSessao, do: pedido, semContato: true) }
     }
 
     private func cobrirSeRecusada(
@@ -224,7 +315,8 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         guard let sessao = ativa, sessao.tela == tela else {
             return Self.dados(Situacao(situacao: "ao_vivo"))
         }
-        if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+        if sessao.offline { cobrirSeVencida(sessao) }
+        if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
         guard sessao.offline else { return Self.dados(Situacao(situacao: "ao_vivo")) }
         atualizar(sessao)
         if let hora = sessao.ultimaHora {
@@ -251,6 +343,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             guard let sessao = ativa, await corresponde(sessao, tela: tela) else {
                 return Self.dados(Situacao(situacao: "ao_vivo"))
             }
+            if sessao.offline { cobrirSeVencida(sessao) }
             if sessao.offline, !sessao.coberta, !sessao.usaMotor || sessao.ultimaHora == nil {
                 do { _ = try await ler(sessao, id: nil) }
                 catch { anotarFalhaLocal(error, na: sessao) }
@@ -268,7 +361,7 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         case .motor(let pedido):
             return await atenderMotor(pedido, na: sessao, tela: tela)
         case .recuperar:
-            if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
             guard sessao.offline, !sessao.coberta else { return situacao(tela: tela) }
             switch sessao.chave {
             case .bloqueada(let nome):
@@ -280,7 +373,8 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             }
             return situacao(tela: tela)
         case .ler(let id, let pagina):
-            if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+            await conferirPrazo(sessao, tela: tela)
+            if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
             guard sessao.offline, !sessao.coberta else {
                 return Self.falha("sem_resposta", "Atualize a leitura para continuar.")
             }
@@ -310,15 +404,21 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
             switch resposta.resultado {
             case .dados:
                 if !sessao.recebeuDados(do: pedido), let recusa = sessao.recusa {
-                    return Self.responderRecusa(recusa)
+                    return Self.responderRecusa(recusa, de: sessao)
                 }
-            case .falha("sem_internet", _): sessao.offline = !sessao.coberta
+            case .falha("sem_internet", _):
+                cobrirSeVencida(sessao)
+                sessao.offline = !sessao.coberta
             default: await cobrirSeRecusada(resposta.resultado, na: sessao, tela: tela, pedido: pedido)
             }
-            return Self.manterRecusaNaQueda(resposta, recusa: sessao.recusa)
+            return Self.manterRecusaNaQueda(resposta, de: sessao)
         }
 
-        if let recusa = sessao.recusa { return Self.responderRecusa(recusa) }
+        await conferirPrazo(sessao, tela: tela)
+        guard ativa === sessao, sessao.tela == tela else {
+            return Self.falha("sem_sessao", "Entre de novo para continuar.")
+        }
+        if let recusa = sessao.recusa { return Self.responderRecusa(recusa, de: sessao) }
         do {
             let geracao: GeracaoDaCopia
             if let ativa = try sessao.copia.abrir() { geracao = ativa }
@@ -491,20 +591,6 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         }
     }
 
-    func pedirSaida(conta: String?, na janela: NSWindow?) async -> Bool {
-        guard let sessao = ativa, sessao.copia.titular == conta else { return true }
-        let pendencias = sessao.copia.pendenciasGuardadas()
-        guard await ConfirmacaoDaCopia.sair(pendencias: pendencias, na: janela), ativa === sessao else { return false }
-        do {
-            try sessao.copia.excluirConfirmada()
-            contaMudou(de: conta, para: nil)
-            return true
-        } catch {
-            registro.error("saída da cópia falhou")
-            return false
-        }
-    }
-
     private func guardarFuso(_ dados: Data, _ sessao: Sessao) {
         guard let valor = try? JSONSerialization.jsonObject(with: dados) as? [String: Any],
             let fuso = valor["fuso"] as? String, TimeZone(identifier: fuso) != nil, sessao.fuso != fuso
@@ -524,14 +610,18 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         return falha("sem_resposta", "Não foi possível abrir a cópia.")
     }
 
-    private static func manterRecusaNaQueda(_ resposta: RespostaDoServico, recusa: RecusaDaCopia?) -> RespostaDoServico {
-        guard let recusa, case .falha(let codigo, _) = resposta.resultado,
+    private static func manterRecusaNaQueda(_ resposta: RespostaDoServico, de sessao: Sessao) -> RespostaDoServico {
+        guard let recusa = sessao.recusa, case .falha(let codigo, _) = resposta.resultado,
               ["sem_internet", "sem_resposta"].contains(codigo)
         else { return resposta }
-        return responderRecusa(recusa)
+        return responderRecusa(recusa, de: sessao)
     }
 
-    private static func responderRecusa(_ recusa: RecusaDaCopia) -> RespostaDoServico {
+    private static func responderRecusa(_ recusa: RecusaDaCopia, de sessao: Sessao) -> RespostaDoServico {
+        // Código próprio: a tela pede internet, e não uma entrada.
+        if recusa == .semSessao, sessao.semContato {
+            return falha("sem_contato", "Conecte à internet para continuar.")
+        }
         let mensagem: String
         switch recusa {
         case .semSessao: mensagem = "Entre de novo para continuar."
@@ -548,21 +638,69 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
     }
 }
 
+/// Por que o pedido de sair não seguiu.
+enum SemSaida: Equatable {
+    case acessoTrancado, semConta, contaMudou, falhou
+}
+
 @MainActor
 enum ConfirmacaoDaCopia {
+    static func semSaida(_ motivo: SemSaida, na janela: NSWindow?) async {
+        let alerta = NSAlert()
+        alerta.messageText = "Não dá para sair agora"
+        alerta.informativeText =
+            switch motivo {
+            case .acessoTrancado:
+                "O macOS não entregou o acesso guardado deste Mac. Clique em Continuar na janela e, se ele pedir, digite a sua senha. Depois escolha Sair da conta… de novo. Nada foi apagado."
+            case .semConta: "Não há conta conectada neste Mac."
+            case .contaMudou:
+                "A conta deste Mac mudou, e nada foi apagado. A janela passa a mostrar a conta atual: confira e escolha Sair da conta… de novo."
+            case .falhou: "Não foi possível sair, e nada foi apagado. Tente de novo."
+            }
+        alerta.addButton(withTitle: "Entendi")
+        guard let janela, janela.isVisible else {
+            alerta.runModal()
+            return
+        }
+        await alerta.beginSheetModal(for: janela)
+    }
+
+    static func aparelhoNaLista(na janela: NSWindow?) async {
+        let alerta = NSAlert()
+        alerta.messageText = "Você saiu neste Mac"
+        alerta.informativeText = "O serviço não respondeu: este Mac continua na lista de aparelhos até ser encerrado em Ajustes."
+        alerta.addButton(withTitle: "Entendi")
+        guard let janela, janela.isVisible else {
+            alerta.runModal()
+            return
+        }
+        await alerta.beginSheetModal(for: janela)
+    }
+
+    static func saidaIncompleta(na janela: NSWindow?) async -> Bool {
+        let alerta = NSAlert()
+        alerta.messageText = "Não foi possível terminar de sair"
+        alerta.informativeText = "Parte dos dados da conta ainda está neste Mac. Nada é aberto até terminar."
+        alerta.addButton(withTitle: "Tentar de novo")
+        alerta.addButton(withTitle: "Encerrar")
+        guard let janela, janela.isVisible else { return alerta.runModal() == .alertFirstButtonReturn }
+        return await alerta.beginSheetModal(for: janela) == .alertFirstButtonReturn
+    }
+
     static func sair(pendencias: Int?, na janela: NSWindow?) async -> Bool {
         let alerta = NSAlert()
         alerta.messageText = "Sair da conta neste Mac?"
-        if let pendencias {
-            alerta.informativeText = pendencias == 1
-                ? "Uma mudança ainda não subiu e será descartada."
-                : "\(pendencias) mudanças ainda não subiram. A cópia deste Mac será apagada."
-        } else {
-            alerta.informativeText = "A quantidade de mudanças que ainda não subiram é desconhecida. A cópia será apagada."
+        switch pendencias {
+        case 0: alerta.informativeText = "A cópia deste Mac será apagada."
+        case 1: alerta.informativeText = "1 mudança ainda não foi enviada. Descartar é definitivo."
+        case let quantas?:
+            alerta.informativeText = "\(quantas) mudanças ainda não foram enviadas. Descartar é definitivo."
+        case nil:
+            alerta.informativeText = "Não foi possível contar o que falta enviar. Descartar é definitivo."
         }
         alerta.addButton(withTitle: "Continuar na conta")
-        alerta.addButton(withTitle: "Sair")
-        guard let janela else { return alerta.runModal() == .alertSecondButtonReturn }
+        alerta.addButton(withTitle: pendencias == 0 ? "Sair" : "Descartar e sair")
+        guard let janela, janela.isVisible else { return alerta.runModal() == .alertSecondButtonReturn }
         let resultado = await alerta.beginSheetModal(for: janela)
         return resultado == .alertSecondButtonReturn
     }

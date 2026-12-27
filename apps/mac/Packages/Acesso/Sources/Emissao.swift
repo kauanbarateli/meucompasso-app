@@ -25,17 +25,37 @@ struct Emissao: Sendable {
         .dataNotAllowed, .internationalRoamingOff,
     ]
 
+    /// O que o serviço fez com o pedido de encerrar o aparelho.
+    enum Fim: Sendable { case encerrado, recusado, semResposta }
+
     private let endereco: URL
+    private let encerramento: URL
     private let sessao: URLSession
 
     init(origem: URL, rede: URLSessionConfiguration) {
         self.endereco = origem.appendingPathComponent("oauth/oauth2/token")
+        self.encerramento = origem.appendingPathComponent("oauth/aparelho/encerrar")
         rede.timeoutIntervalForRequest = 15
         rede.timeoutIntervalForResource = 15
         rede.waitsForConnectivity = false
         rede.httpShouldSetCookies = false
         rede.urlCache = nil
         self.sessao = URLSession(configuration: rede, delegate: SemDesvio(), delegateQueue: nil)
+    }
+
+    /// Encerra no serviço o aparelho dono deste acesso.
+    func encerrarAparelho(_ acesso: String) async -> Fim {
+        var pedido = URLRequest(url: encerramento)
+        pedido.httpMethod = "POST"
+        pedido.setValue("Bearer \(acesso)", forHTTPHeaderField: "authorization")
+        // A saída espera por esta resposta: sem ela, segue.
+        pedido.timeoutInterval = 8
+        guard let (_, resposta) = try? await sessao.data(for: pedido) else { return .semResposta }
+        switch (resposta as? HTTPURLResponse)?.statusCode {
+        case 204: return .encerrado
+        case 401: return .recusado
+        default: return .semResposta
+        }
     }
 
     func pedir(_ campos: [String: String]) async -> Resposta {

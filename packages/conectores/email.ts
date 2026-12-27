@@ -4,7 +4,7 @@
  */
 export type MensagemDeEmail =
   | {
-      tipo: "confirmacao";
+      tipo: "confirmacao" | "troca";
       para: string;
       assunto: string;
       texto: string;
@@ -14,6 +14,17 @@ export type MensagemDeEmail =
       conta?: string;
     }
   | { tipo: "recuperacao"; para: string; assunto: string; texto: string; link: string }
+  | { tipo: "disputa"; para: string; assunto: string; texto: string; link: string }
+  | {
+      tipo: "aviso";
+      para: string;
+      assunto: string;
+      texto: string;
+      link: string;
+      cancelamento: string;
+      conta?: string;
+      ocorrencia?: string;
+    }
   /** Ao endereço que deixou de ser o da conta: quem chama diz de que conta ele era. */
   | { tipo: "email_trocado"; para: string; assunto: string; texto: string; conta: string }
   /** Quem chama diz de quem é: o endereço pode mudar antes de a mensagem ser guardada. */
@@ -26,6 +37,8 @@ export interface Envio {
    * o que não reconhece repete a mensagem quando a resposta do primeiro pedido se perde.
    */
   chave: string;
+  /** Cabeçalhos de cancelamento do canal, quando a mensagem os oferece. */
+  cabecalhos?: Record<string, string>;
   /** Aborta quando o prazo do envio acaba: o que chegar depois não é esperado. */
   sinal?: AbortSignal;
 }

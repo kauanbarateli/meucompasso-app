@@ -20,6 +20,10 @@
     "banco:parar": "node infra/banco/comandos.ts parar",
     "banco:apagar": "node infra/banco/comandos.ts apagar",
     "senhas:gerar": "node infra/senhas/gerar.ts",
+    "pessoas:ativas": "node infra/banco/pessoas-ativas.ts",
+    "interruptor": "node infra/operacao/interruptor.ts",
+    "diagnostico:sonda": "node infra/operacao/sonda.ts",
+    "diagnostico:resumo": "node infra/banco/diagnostico.ts",
     "trabalhos:falhas": "node infra/banco/falhas.ts listar",
     "trabalhos:reprocessar": "node infra/banco/falhas.ts reprocessar"
   },

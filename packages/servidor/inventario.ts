@@ -2,14 +2,17 @@
  * Os dados pessoais das tabelas do próprio serviço: identidade, recibos, diário e fila. Os
  * prazos saem dos mesmos números que a limpeza usa.
  */
+
 import { LIMITES, prazoCumprido } from "./lib/limites.ts";
 import { LIMITES_DE_OPERACAO } from "./lib/operacoes-regras.ts";
+import { GUARDA_DIAS } from "./lib/regras-diagnostico.ts";
 import type { DeclaracaoDeTabela, NaturezaDaColuna } from "./modulo.ts";
 
 const RECEBE = ["hospedagem", "banco"] as const;
 const COM_A_CONTA = "Enquanto a conta existir.";
 /** O que o texto promete: o prazo mais longo que a limpeza deixa um registro durar. */
 export const PRAZOS_CUMPRIDOS = {
+  diagnostico: prazoCumprido(GUARDA_DIAS),
   recibos: prazoCumprido(LIMITES.recibosDias),
   diario: prazoCumprido(LIMITES.diarioDias),
   concluidos: prazoCumprido(LIMITES.concluidosDias),
@@ -37,6 +40,67 @@ const colunas = (grupos: Partial<Record<NaturezaDaColuna, string>>) =>
   );
 
 export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
+  {
+    tabela: "activity_private.test_accounts",
+    colunas: { owner_id: "identificacao" },
+    guarda: "A marca de conta sintética usada em testes da operação.",
+    para: "Excluir contas de teste da contagem de pessoas ativas.",
+    prazo: "Até a exclusão da conta.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "activity_private.action_series",
+    colunas: colunas({ tecnico: "series commands closes_on finalized" }),
+    semDadoPessoal: "Versões da lista geral de ações, sem dados das contas.",
+  },
+  {
+    tabela: "activity_private.active_people_daily",
+    colunas: colunas({
+      tecnico:
+        "series day active_people first_actions days_to_first returned_day_1 returned_day_7 deleted_active",
+    }),
+    semDadoPessoal: "Totais diários sem identificador de conta ou conteúdo de ações.",
+  },
+  {
+    tabela: "public.draft_keys",
+    colunas: {
+      owner_id: "identificacao",
+      browser_hash: "tecnico",
+      version: "tecnico",
+      key_bytes: "tecnico",
+      trusted: "tecnico",
+      expires_at: "tecnico",
+    },
+    guarda:
+      "Um resumo do número aleatório do navegador, a escolha e a chave para os rascunhos autorizados; o texto fica no navegador.",
+    para: "Permitir que você retome o rascunho no navegador autorizado.",
+    prazo: `A escolha e a chave vencem após trinta dias; a linha sai com a conta ou na limpeza em até ${PRAZOS_CUMPRIDOS.vencidos} dias após vencer.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "operation_diagnostics.events",
+    colunas: colunas({ tecnico: "request_id event code observed_at server_error record" }),
+    guarda:
+      "O tipo, a duração, o código e a contagem de falhas, com uma referência trocada da conta quando disponível.",
+    para: "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "operation_diagnostics.usage_totals",
+    colunas: colunas({ tecnico: "day event name module channel code count duration_ms" }),
+    semDadoPessoal: `Totais de uso por operação e dia, sem referência à conta, para acompanhar quantidade e duração. Guarda de ${GUARDA_DIAS} dias; a limpeza diária em lotes remove os dados após a folga e pode atrasar se houver acúmulo.`,
+  },
+  {
+    tabela: "operation_diagnostics.episodes",
+    colunas: colunas({ tecnico: "code active" }),
+    semDadoPessoal: "Quais alertas de operação estão em curso, sem referência à conta.",
+  },
+  {
+    tabela: "operation_diagnostics.alerts",
+    colunas: colunas({ tecnico: "id code count observed_at" }),
+    semDadoPessoal: "Ocorrências de alertas agrupados por código, contagem e horário.",
+  },
   {
     tabela: "identity.user",
     colunas: colunas({
@@ -69,14 +133,56 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
     para: "Manter você conectado sem pedir a senha a cada vez.",
-    prazo:
-      "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
+    prazo: `A sessão vale por 30 dias sem uso. O registro vencido sai na limpeza diária em até ${PRAZOS_CUMPRIDOS.vencidos} dias depois de vencer.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_delivery_rate",
+    colunas: colunas({ identificacao: "address_hash", tecnico: "id kind created_at" }),
+    guarda: "Resumo do endereço e horário dos pedidos de mensagem.",
+    para: "Limitar envios repetidos ao mesmo endereço.",
+    prazo: "Até a limpeza dos registros vencidos.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.pending_email_change",
+    colunas: colunas({ identificacao: "owner_id address", tecnico: "requested_at" }),
+    guarda: "O endereço solicitado e o horário do pedido.",
+    para: "Confirmar a posse antes de trocar o endereço da conta.",
+    prazo: COM_O_ACESSO(),
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.unconfirmed_recovery",
+    colunas: colunas({ identificacao: "owner_id token_hash address_hash", tecnico: "expires_at" }),
+    guarda: "Resumo do link e do endereço e prazo de recuperação.",
+    para: "Conferir a prova do endereço ainda não confirmado.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.separated_access",
+    colunas: colunas({ identificacao: "user_id", tecnico: "separated_at expires_at expired_at" }),
+    guarda: "A separação do endereço e o prazo para informar outro.",
+    para: "Conservar o acesso anterior e marcar o prazo vencido.",
+    prazo: COM_O_ACESSO(),
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_confirmation",
+    colunas: colunas({
+      identificacao: "owner_id token_hash code_hash address_hash",
+      tecnico: "id attempts created_at expires_at consumed_at",
+    }),
+    guarda: "Resumos de confirmação de endereço, tentativas e prazo.",
+    para: "Confirmar o endereço na sessão da própria conta.",
+    prazo: APOS_VENCER,
     recebe: RECEBE,
   },
   {
     tabela: "identity.password_recovery",
     colunas: colunas({
-      identificacao: "owner_id token_hash",
+      identificacao: "owner_id token_hash address_hash",
       tecnico: "expires_at",
     }),
     guarda: "O resumo do link de recuperação, a conta e o prazo.",
@@ -92,7 +198,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     }),
     guarda:
       "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
-    para: "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+    para: "Enviar confirmação, recuperação, aviso de segurança e aviso solicitado por e-mail, e tentar de novo se o envio cair.",
     prazo: `Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
     recebe: RECEBE,
   },
@@ -116,6 +222,20 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     tabela: "identity.email_count",
     colunas: colunas({ tecnico: "day outcome total" }),
     semDadoPessoal: "Quantas mensagens saíram, voltaram ou foram desistidas em cada dia.",
+  },
+  {
+    tabela: "operation_switches.changes",
+    colunas: colunas({
+      identificacao: "changed_by database_user",
+      tecnico: "id kind target enabled reason note expected_return_at changed_at",
+    }),
+    semDadoPessoal:
+      "Quando quem opera desligou ou ligou uma parte do serviço, e por quê. Não guarda dado de quem usa o produto.",
+  },
+  {
+    tabela: "operation_switches.overdue_alerts",
+    colunas: colunas({ tecnico: "change_id alerted_at" }),
+    semDadoPessoal: "Marca de que a previsão de volta vencida já foi avisada a quem opera.",
   },
   {
     tabela: "identity.verification",
@@ -311,7 +431,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
       // Em conflito, o recibo leva o valor atual do campo: é texto da pessoa.
       texto: "receipt",
       tecnico:
-        "operation_id version digest command entity_type entity_id result entity_version change_number channel client_id recorded_at applied_on_seen",
+        "operation_id version digest command entity_type entity_id result entity_version change_number channel client_id recorded_at applied_on_seen activity_day activity_series",
     }),
     guarda:
       "Um comprovante de cada gravação. Quando duas mudanças se chocam, ele leva o valor que estava salvo, que pode ser um texto seu.",

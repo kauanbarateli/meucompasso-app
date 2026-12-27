@@ -35,7 +35,13 @@ final class DriveNoMacTests: XCTestCase {
             envio.copia = (cota, reserva, "resumo")
             drive.transferencias[envio.id] = envio
         }
+        // O que falhou ainda não foi enviado; o concluído, sim.
+        XCTAssertEqual(drive.enviosPorTerminar, 4)
+        drive.transferencias.values.first?.etapa = .concluida
+        XCTAssertEqual(drive.enviosPorTerminar, 3)
+        drive.transferencias.values.first { $0.etapa == .concluida }?.etapa = .falhou
         drive.invalidar()
+        XCTAssertEqual(drive.enviosPorTerminar, 0)
         for _ in 0..<100 where arquivos.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) {
             try await Task.sleep(for: .milliseconds(20))
         }

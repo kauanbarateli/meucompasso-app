@@ -12,6 +12,7 @@
   "dependencies": {
     "@app/base": "workspace:*",
     "@app/cliente": "workspace:*",
+    "@app/painel": "workspace:*",
     "@app/servidor": "workspace:*",
     "@app/ui": "workspace:*",
     "kysely": "0.29.10",

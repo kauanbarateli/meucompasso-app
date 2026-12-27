@@ -96,7 +96,18 @@ export const recuperar = rota(
           mensagem = { tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") };
         };
         await solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email);
-        return mensagem;
+        if (mensagem) return mensagem;
+        const email = entrada.data.email.trim().toLowerCase();
+        const token = await identidade.disputa.emitir(email, agora);
+        if (!token) return undefined;
+        const link = new URL("/recuperar-conta", origem);
+        link.hash = token;
+        return {
+          tipo: "disputa" as const,
+          para: email,
+          link: link.href,
+          ...modeloDeEmail("disputa"),
+        };
       };
       depoisDaResposta(() => entregarRecuperacao(preparar));
     }

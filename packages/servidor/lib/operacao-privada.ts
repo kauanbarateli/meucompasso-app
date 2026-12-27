@@ -22,6 +22,7 @@ export function criarTratadorDePrivadas({
   conferirOrigem,
   procurar,
   autorizar,
+  verificarModulo,
   lerCorpo,
   comConta,
 }: {
@@ -30,6 +31,7 @@ export function criarTratadorDePrivadas({
   conferirOrigem(pedido: Request, sessao: Sessao): void;
   procurar(nome: string, sessao: Sessao): OperacaoPrivada | undefined;
   autorizar(sessao: Sessao, acesso: AcessoDaOperacao): void;
+  verificarModulo(sessao: Sessao, modulo: ModuloNoServidor): Promise<void>;
   lerCorpo(pedido: Request): Promise<unknown>;
   comConta<T>(
     sessao: Sessao,
@@ -46,10 +48,12 @@ export function criarTratadorDePrivadas({
     if (!sessao.sessao) throw new Recusa("sem_sessao");
     if ([operacao.passe, operacao.exigirPasse, operacao.bloquear].filter(Boolean).length > 1)
       throw new Recusa("invalido");
-    const corpo = await lerCorpo(pedido);
-    if (!corpo || typeof corpo !== "object") throw new Recusa("invalido");
     const modulo = modulos.find((candidato) => Object.hasOwn(candidato.privadas ?? {}, nome));
     if (!modulo) throw new Recusa("nao_encontrado");
+    nota.modulo = modulo.id;
+    await verificarModulo(sessao, modulo);
+    const corpo = await lerCorpo(pedido);
+    if (!corpo || typeof corpo !== "object") throw new Recusa("invalido");
     const declaracao = operacao.tentativas;
     const id = declaracao && recursoDeclarado(corpo, declaracao.campoRecurso);
     if (declaracao && !id) throw new Recusa("invalido");

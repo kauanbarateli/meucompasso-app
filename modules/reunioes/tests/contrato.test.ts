@@ -39,3 +39,12 @@ it("recusa mais marcas do que o vocabulário permite", () => {
   };
   expect(validarTranscricao({ ...exemplo, utterances: [fala] })).toEqual({ code: "lista_grande" });
 });
+
+it("documenta que uma conta suspensa interrompe os envios", async () => {
+  const contrato = (
+    await import("../../../contracts/timbro/v1/openapi.json", { with: { type: "json" } })
+  ).default;
+  expect(contrato.components.schemas.Problem.properties.code.description).toContain(
+    "conta_suspensa",
+  );
+});

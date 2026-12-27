@@ -1,7 +1,7 @@
 import { lerProduto } from "@app/base/produto";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
-import { criarOperacoesPrivadasHttp } from "@app/cliente/privadas";
+import { criarOperacoesPrivadas } from "@app/cliente/privadas";
 import {
   Botao,
   Campo,
@@ -156,7 +156,7 @@ export function TelaDoCofre() {
       abertoAtual.current = null;
       anterior?.controle.abort();
       if (anterior)
-        void criarOperacoesPrivadasHttp(anterior.conta)
+        void criarOperacoesPrivadas(anterior.conta)
           .executar("bloquearCofre", {
             vault_id: anterior.cofre,
             generation: anterior.geracao,
@@ -251,7 +251,7 @@ export function TelaDoCofre() {
     abertoAtual.current = null;
     anterior?.controle.abort();
     if (anterior)
-      void criarOperacoesPrivadasHttp(anterior.conta)
+      void criarOperacoesPrivadas(anterior.conta)
         .executar("bloquearCofre", {
           vault_id: anterior.cofre,
           generation: anterior.geracao,
@@ -306,7 +306,7 @@ export function TelaDoCofre() {
       setSenha("");
       const via = await prepararAbertura(cliente.dados.conta, dados, "senha", digitada, sinal);
       sinal.throwIfAborted();
-      const porta = criarOperacoesPrivadasHttp(cliente.dados.conta);
+      const porta = criarOperacoesPrivadas(cliente.dados.conta);
       const resposta = await porta.executar("abrirCofrePorSenha", {
         vault_id: dados.vault_id,
         verifier: via.verificador,

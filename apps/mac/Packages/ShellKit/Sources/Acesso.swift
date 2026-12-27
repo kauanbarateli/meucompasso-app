@@ -38,6 +38,13 @@ public protocol PortaDeEntrada: Sendable {
     func situacao() async -> SituacaoDoAcesso
     func entrar() async -> SituacaoDoAcesso
     func cancelar() async -> SituacaoDoAcesso
+    /// A conta do que este Mac guarda, mesmo com o acesso encerrado: é dela que se sai.
+    func contaGuardada() async -> String?
+    /// Pede ao serviço que encerre este aparelho, antes de o acesso sair do Mac. Falso: o serviço
+    /// não confirmou, e o aparelho pode continuar na lista dele.
+    func encerrarNoServico() async -> Bool
+    /// Apaga o acesso guardado deste Mac.
+    func sair() async throws
 }
 
 /// O que um pedido leva. Só a rede nativa o vê; nunca a página.

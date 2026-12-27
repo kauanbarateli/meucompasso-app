@@ -598,3 +598,121 @@ describe("a fila de envio", () => {
     expect(JSON.stringify(linhas)).not.toContain("@");
   });
 });
+
+it("a fila entrega disputa válida e cancela a que já não vale", async () => {
+  const pessoa = await ambiente.pessoa();
+  const [perfil] = await ambiente.comoAdmin<{ email: string }>(
+    'SELECT email FROM identity."user" WHERE id = $1',
+    [pessoa.titular],
+  );
+  if (!perfil) throw new Error("Falta endereço sintético.");
+  const token = await ambiente.identidade.disputa.emitir(perfil.email, agora());
+  if (!token) throw new Error("Falta link sintético.");
+  const mensagem = {
+    tipo: "disputa" as const,
+    para: perfil.email,
+    assunto: "",
+    texto: "",
+    link: `https://exemplo.invalid/recuperar-conta#${token}`,
+  };
+  await correio().enfileirar(mensagem);
+  await correio().despachar();
+  expect(chegaram()).toEqual(["disputa"]);
+  const outro = await ambiente.identidade.disputa.emitir(perfil.email, agora());
+  if (!outro) throw new Error("Falta segundo link sintético.");
+  await correio().enfileirar({
+    ...mensagem,
+    link: `https://exemplo.invalid/recuperar-conta#${outro}`,
+  });
+  await ambiente.comoAdmin('UPDATE identity."user" SET "emailVerified" = true WHERE id = $1', [
+    pessoa.titular,
+  ]);
+  await correio().despachar();
+  expect(chegaram()).toEqual(["disputa"]);
+});
+
+it("confirmações não consomem a cota da disputa na fila", async () => {
+  const pessoa = await ambiente.pessoa();
+  const [perfil] = await ambiente.comoAdmin<{ email: string }>(
+    'SELECT email FROM identity."user" WHERE id = $1',
+    [pessoa.titular],
+  );
+  if (!perfil) throw new Error("Falta endereço sintético.");
+  await encherDeConfirmacoes(perfil.email);
+  const token = await ambiente.identidade.disputa.emitir(perfil.email, agora());
+  if (!token) throw new Error("Falta link sintético de disputa.");
+  await correio().enfileirar({
+    tipo: "disputa",
+    para: perfil.email,
+    assunto: "",
+    texto: "",
+    link: `https://exemplo.invalid/recuperar-conta#${token}`,
+  });
+  await correio().despachar();
+  expect(chegaram().filter((tipo) => tipo === "disputa")).toHaveLength(1);
+});
+
+it("aviso usa a mesma chave nas tentativas e confere a reserva", async () => {
+  const { titular, email } = await conta();
+  const conferir = vi.fn(async () => true);
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: conferir,
+  });
+  const mensagem = {
+    tipo: "aviso" as const,
+    para: email,
+    conta: titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  };
+  await filaDeAvisos.enfileirar(mensagem);
+  provedor.programar("resposta_perdida");
+  await filaDeAvisos.despachar();
+  adiantado = MINUTO;
+  await filaDeAvisos.despachar();
+  expect(conferir).toHaveBeenCalledTimes(2);
+  expect(provedor.entregues).toHaveLength(1);
+  expect(provedor.pedidos[0]?.envio.chave).toBe(provedor.pedidos[1]?.envio.chave);
+  expect(provedor.entregues[0]?.mensagem.assunto).toBe("Você tem um aviso no aplicativo");
+  expect(provedor.entregues[0]?.envio.cabecalhos).toEqual({
+    "List-Unsubscribe": `<${mensagem.cancelamento}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  });
+  expect(provedor.entregues[0]?.mensagem).not.toHaveProperty("conta");
+  expect(provedor.entregues[0]?.mensagem).not.toHaveProperty("ocorrencia");
+});
+
+it("uma reserva recusada não envia e não interfere em outro tipo", async () => {
+  const { titular, email } = await conta();
+  const filaDeAvisos = criarCorreio({
+    conexoes: ambiente.banco.conexoes,
+    segredo: SEGREDO,
+    provedor,
+    remetente: REMETENTE,
+    agora,
+    registrar: (registro) => registros.push(registro),
+    conferirAviso: async () => false,
+  });
+  await filaDeAvisos.enfileirar({
+    tipo: "aviso",
+    para: email,
+    conta: titular,
+    ocorrencia: crypto.randomUUID(),
+    link: "https://exemplo.invalid/financas",
+    cancelamento: "https://exemplo.invalid/cancelar-avisos?codigo=sintetico",
+    assunto: "",
+    texto: "",
+  });
+  await filaDeAvisos.enfileirar(confirmacao({ email }));
+  await filaDeAvisos.despachar();
+  expect(chegaram()).toEqual(["confirmacao"]);
+});

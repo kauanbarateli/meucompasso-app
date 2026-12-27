@@ -1,6 +1,6 @@
 import { criarOperacao, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { criarOperacoesPrivadasHttp } from "@app/cliente/privadas";
+import { criarOperacoesPrivadas } from "@app/cliente/privadas";
 import { Botao, Campo } from "@app/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -77,7 +77,7 @@ export function CofreAbertoNaTela({
   useEffect(() => {
     void revisao;
     let ativa = true;
-    const porta = criarOperacoesPrivadasHttp(cliente.dados.conta);
+    const porta = criarOperacoesPrivadas(cliente.dados.conta);
     async function carregar() {
       setCarregando(true);
       setErro("");
@@ -182,7 +182,7 @@ export function CofreAbertoNaTela({
         pendente.current = { operacao, id, excluir };
       }
       const envio = { ...operacao, authorization: aberto.passe };
-      const recibo = await cliente.dados.enviar(envio);
+      const recibo = await criarOperacoesPrivadas(cliente.dados.conta).enviar(envio);
       aberto.controle.signal.throwIfAborted();
       pendente.current = null;
       setAguardaRecibo(false);

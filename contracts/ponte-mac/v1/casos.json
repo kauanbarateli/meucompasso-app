@@ -1,5 +1,16 @@
 [
   {
+    "caso": "diagnóstico com texto livre",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "diagnostico",
+      "code": "falha_interface",
+      "screen": "tarefas",
+      "message": "MARCADOR"
+    }
+  },
+  {
     "caso": "texto no lugar do objeto",
     "recusa": "mensagem_invalida",
     "pedido": "consultar"
@@ -1561,6 +1572,41 @@
     }
   },
   {
+    "caso": "motor grava carga com tipo e identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorGravar",
+      "revisao": "01990000-0000-7000-8000-000000000011",
+      "mudancas": [
+        { "tipo": "gravar", "id": "carga.tarefa~01990000-0000-7000-8000-000000000012", "valor": {} }
+      ]
+    }
+  },
+  {
+    "caso": "motor continua página com tipo e identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": "copia.tarefa~01990000-0000-7000-8000-000000000012",
+      "revisao": "01990000-0000-7000-8000-000000000011"
+    }
+  },
+  {
+    "caso": "fila não aceita tipo no identificador da operação",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorGravar",
+      "revisao": "01990000-0000-7000-8000-000000000011",
+      "mudancas": [{ "tipo": "apagar", "id": "fila.tarefa~01990000-0000-7000-8000-000000000012" }]
+    }
+  },
+  {
     "caso": "motor não grava identificador fora da tabela",
     "recusa": "campo_invalido",
     "pedido": {
@@ -1819,6 +1865,204 @@
       "params": {
         "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
         "nome": "x"
+      }
+    }
+  },
+  {
+    "caso": "sair sem dizer quantas foram vistas",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "sair"
+    }
+  },
+  {
+    "caso": "sair com número negativo",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "sair",
+      "pendencias": -1
+    }
+  },
+  {
+    "caso": "sair com sim no lugar do número",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "sair",
+      "pendencias": true
+    }
+  },
+  {
+    "caso": "saída com ação fora da lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "apagar"
+    }
+  },
+  {
+    "caso": "situação da saída com número",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "situacao",
+      "pendencias": 1
+    }
+  },
+  {
+    "caso": "saída que diz a conta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "saida",
+      "action": "sair",
+      "pendencias": 0,
+      "account": "conta-b"
+    }
+  },
+  {
+    "caso": "extrato de um mês",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "extratoDoMes",
+      "params": {
+        "mes": "2026-12"
+      }
+    }
+  },
+  {
+    "caso": "contas de um mês que não existe",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "contasDoMes",
+      "params": {
+        "mes": "2026-13"
+      }
+    }
+  },
+  {
+    "caso": "conta a pagar pelo identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaConta",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01"
+      }
+    }
+  },
+  {
+    "caso": "aviso de um item com o tipo e o identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "avisoDoItem",
+      "params": {
+        "tipo": "tarefa",
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01"
+      }
+    }
+  },
+  {
+    "caso": "aviso de um item sem o identificador",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "avisoDoItem",
+      "params": {
+        "tipo": "tarefa"
+      }
+    }
+  },
+  {
+    "caso": "prévia dos avisos em outro fuso",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "previaDosAvisos",
+      "params": {
+        "fuso": "America/Manaus"
+      }
+    }
+  },
+  {
+    "caso": "painel das contas não leva parâmetro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "contasDoPainel",
+      "params": {
+        "mes": "2026-12"
+      }
+    }
+  },
+  {
+    "caso": "privada aceita entrada sintética no corpo",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "lerSintetico",
+      "input": {
+        "proof": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  },
+  {
+    "caso": "privada recusa nome com endereço",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "../../fora",
+      "input": {}
+    }
+  },
+  {
+    "caso": "privada recusa campo extra",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "lerSintetico",
+      "input": {},
+      "url": "https://exemplo.invalid"
+    }
+  },
+  {
+    "caso": "privada recusa entrada em texto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "privada",
+      "name": "lerSintetico",
+      "input": "não é objeto"
+    }
+  },
+  {
+    "caso": "envio privado recusa passe curto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviarPrivado",
+      "operation": {
+        "authorization": "curto"
       }
     }
   }

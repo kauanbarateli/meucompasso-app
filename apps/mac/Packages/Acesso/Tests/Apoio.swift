@@ -122,6 +122,8 @@ final class Emissor: URLProtocol, @unchecked Sendable {
         /// Chamado quando um pedido de renovação chega, antes da resposta.
         var aoRenovar: (@Sendable () -> Void)?
         var semRede = false
+        /// O cabeçalho de cada pedido de encerrar o aparelho.
+        var encerramentos: [String] = []
         var falhaDoServico = false
         var atraso: TimeInterval = 0
     }
@@ -160,6 +162,20 @@ final class Emissor: URLProtocol, @unchecked Sendable {
         var campos: [String: String] = [:]
         for item in busca.queryItems ?? [] { campos[item.name] = item.value }
         let caminho = request.url?.path
+
+        if caminho == "/oauth/aparelho/encerrar" {
+            let acesso = request.value(forHTTPHeaderField: "authorization") ?? ""
+            if Self.mudar({ $0.semRede }) {
+                client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+                return
+            }
+            Self.mudar { $0.encerramentos.append(acesso) }
+            let resposta = HTTPURLResponse(
+                url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: resposta, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
 
         let (status, dados, erro, atraso) = Self.mudar { estado -> (Int, Data, URLError?, TimeInterval) in
             estado.pedidos.append(campos)

@@ -7,7 +7,15 @@ import { SegredoIlegivel } from "@app/servidor/segredos";
 
 type Fontes = Pick<
   FontesDaApi,
-  "banco" | "sessoes" | "conta" | "relogio" | "origem" | "ids" | "registrar" | "gatilho"
+  | "banco"
+  | "sessoes"
+  | "conta"
+  | "relogio"
+  | "origem"
+  | "ids"
+  | "registrar"
+  | "gatilho"
+  | "interruptores"
 > & {
   aceitesExigidos: NonNullable<FontesDaApi["aceitesExigidos"]>;
   conexoes: Conexoes;
@@ -19,6 +27,10 @@ const ERROS = {
   aceite_pendente: [403, new Recusa("aceite_pendente").message],
   sem_permissao: [403, "Este acesso não permite essa ação."],
   nao_encontrado: [404, "Serviço ou conexão não encontrado."],
+  limite_de_contas: [
+    409,
+    "Você já tem três contas Google conectadas ou em autorização. Desconecte uma para adicionar outra.",
+  ],
   indisponivel: [503, "Não foi possível concluir agora. Tente de novo."],
 } as const;
 
@@ -64,6 +76,7 @@ export function criarRotasDeConexao({
   registrar,
   gatilho,
   conexoes,
+  interruptores,
 }: Fontes) {
   function registrarFalha(
     nome: "autorizarConexao" | "retornoConexao",
@@ -122,12 +135,13 @@ export function criarRotasDeConexao({
         await conferirAceite(sessao.titular);
         const dados = pedidoDeAutorizacao.safeParse(await corpo(pedido));
         if (!dados.success) return recusar("invalido", headers);
+        await interruptores?.exigirConector(servico);
         const aberto = await conexoes.iniciar({
           ...sessao,
           servico,
           reconectar: dados.data.reconectar ? identificador(dados.data.reconectar) : undefined,
         });
-        if (aberto.situacao !== "abrir") return recusar("nao_encontrado", headers);
+        if (aberto.situacao !== "abrir") return recusar(aberto.situacao, headers);
         return Response.json({ data: { endereco: aberto.endereco } }, { headers });
       } catch (erro) {
         if (
@@ -135,6 +149,11 @@ export function criarRotasDeConexao({
           (erro.codigo === "sem_sessao" || erro.codigo === "aceite_pendente")
         )
           return recusar(erro.codigo, headers);
+        if (erro instanceof Recusa && erro.codigo === "modulo_desligado")
+          return Response.json(
+            { error: { code: erro.codigo, message: erro.message } },
+            { status: erro.status, headers },
+          );
         registrarFalha("autorizarConexao", inicio, erro);
         return recusar("indisponivel", headers);
       }
@@ -146,6 +165,8 @@ export function criarRotasDeConexao({
         const sessao = await sessaoDe(pedido, headers);
         if (!sessao) return irParaEntradaOuAceite("/entrar", headers);
         await conferirAceite(sessao.titular);
+        if (await interruptores?.desligado("connector", servico))
+          return voltar({ resultado: "indisponivel", conexao: null }, headers);
         const parametros = new URL(pedido.url).searchParams;
         const fim = await conexoes.concluir({
           ...sessao,

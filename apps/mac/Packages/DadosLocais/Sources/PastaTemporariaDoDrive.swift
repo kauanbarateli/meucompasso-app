@@ -71,6 +71,12 @@ final class PastaTemporariaDoDrive: Sendable {
         }
     }
 
+    /// Apaga o que processos que já morreram deixaram, sem criar pasta nova.
+    static func recolher(_ raiz: URL) throws {
+        guard FileManager.default.fileExists(atPath: raiz.path) else { return }
+        try comTravaDaRaiz(raiz) { try limparAbandonadas(raiz) }
+    }
+
     private static func limparAbandonadas(_ raiz: URL) throws {
         for pasta in try pastasDeProcesso(em: raiz) {
             do {

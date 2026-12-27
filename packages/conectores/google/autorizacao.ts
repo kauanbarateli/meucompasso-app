@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Autorizador, Concessao } from "../autorizacao.ts";
 import { ESCOPO_DE_CALENDARIOS_GOOGLE } from "./calendarios.ts";
+import { ESCOPO_DE_EVENTOS_GOOGLE } from "./eventos.ts";
 
 const CONSENTIMENTO = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
@@ -48,7 +49,13 @@ async function codigoDoErro(resposta: Response) {
 
 export function escoposDeAutorizacaoGoogle(escopos: readonly string[]) {
   const agenda = escopos.includes(ESCOPO_DE_CALENDARIOS_GOOGLE);
-  return ["openid", "email", ...(agenda ? [ESCOPO_DE_CALENDARIOS_GOOGLE] : [])];
+  const eventos = escopos.includes(ESCOPO_DE_EVENTOS_GOOGLE);
+  return [
+    "openid",
+    "email",
+    ...(agenda ? [ESCOPO_DE_CALENDARIOS_GOOGLE] : []),
+    ...(eventos ? [ESCOPO_DE_EVENTOS_GOOGLE] : []),
+  ];
 }
 
 /** Só recebe o ID token da resposta HTTPS autenticada do endpoint de troca. */

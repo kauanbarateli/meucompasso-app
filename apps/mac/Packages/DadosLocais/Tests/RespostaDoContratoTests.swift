@@ -38,6 +38,8 @@ final class RespostaDoContratoTests: XCTestCase {
             let resposta =
                 if let consulta = caso["consulta"] as? String {
                     await cliente.consultar(consulta, tela: 1)
+                } else if let privada = caso["privada"] as? String {
+                    await cliente.privada(privada, entrada: Data("{}".utf8), tela: 1)
                 } else if caso["rota"] as? String == "pedir" {
                     await cliente.arquivo(.reservar(Data("{}".utf8)), tela: 1)
                 } else if caso["rota"] as? String == "finalizar" {
@@ -51,7 +53,7 @@ final class RespostaDoContratoTests: XCTestCase {
             case .falha(let codigo, let mensagem): obtido = ["codigo": codigo, "mensagem": mensagem]
             case .dados(let dados): obtido = ["dados": try valor(dados)]
             case .recibo(let dados): obtido = ["recibo": try valor(dados)]
-            case .conta: obtido = [:]
+            case .conta, .falhaDoPedido: obtido = [:]
             }
             XCTAssertEqual(obtido as NSDictionary, try XCTUnwrap(caso["pagina"] as? NSDictionary), nome)
         }

@@ -4,6 +4,7 @@
  */
 import { type Instante, instante } from "@app/base/tempo";
 import { FalhaDeDados, type OpcoesDaConsulta, type PortaDeDados, type Recibo } from "./dados.ts";
+import { type AvisoDeDiagnostico, idDoPedido } from "./diagnostico.ts";
 
 const CONTRATO = "ponte-mac/v1";
 const LIMITE = 1_048_576;
@@ -48,15 +49,36 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  * Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o tamanho.
  * Consulta fora daqui não leva nenhum. A mesma lista está no app, que é quem recusa.
  */
+const MES = /^[0-9]{4}-(?:0[1-9]|1[0-2])$/;
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
+  avisoDoItem: { tipo: /^[a-z]{1,40}$/, id: ID },
+  contasDoMes: { mes: MES },
+  detalheDaConta: { id: ID },
+  capturaDeOrigem: { id: ID },
+  capturas: { id: ID, antes: ID },
   detalheDaReserva: { id: ID },
   detalheDaTarefa: { id: ID },
   detalheDoEvento: { id: ID },
   detalheDoHabito: { id: ID },
+  extratoDoMes: { mes: MES },
+  gastosDoDia: { dia: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
+  gastosDoPeriodo: { periodo: /^(?:semana|mes)$/ },
+  previsaoDoMes: { mes: MES },
   historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
+  nota: { id: ID },
+  notas: {
+    notebook: /^(?:quick|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/,
+    archived: /^(?:true|false)$/,
+  },
+  previaDosAvisos: { fuso: /^[A-Za-z0-9_+/-]{1,64}$/ },
   reservasDaTarefa: { id: ID },
   semanaDaAgenda: { date: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
+};
+/** Sem estes, o pedido com parâmetros não diz o que ler. */
+const OBRIGATORIOS: Record<string, readonly string[]> = {
+  avisoDoItem: ["tipo", "id"],
+  historicoDeLeitura: ["id"],
 };
 /** O identificador opaco da conta: um e-mail ou um nome não passa. */
 const CONTA = /^[A-Za-z0-9_-]{1,64}$/;
@@ -111,7 +133,7 @@ function envelope(operacao: unknown): boolean {
 function parametrosValidos(valor: unknown, consulta: string): boolean {
   if (!objeto(valor) || Object.keys(valor).length === 0) return false;
   if (!Object.hasOwn(PARAMETROS, consulta)) return false;
-  if (consulta === "historicoDeLeitura" && !Object.hasOwn(valor, "id")) return false;
+  if (!(OBRIGATORIOS[consulta] ?? []).every((nome) => Object.hasOwn(valor, nome))) return false;
   const lista = PARAMETROS[consulta] as Record<string, RegExp>;
   return Object.entries(valor).every(
     ([nome, escrito]) => Object.hasOwn(lista, nome) && texto(escrito, lista[nome] as RegExp),
@@ -119,6 +141,19 @@ function parametrosValidos(valor: unknown, consulta: string): boolean {
 }
 
 /** Os pedidos sobre a entrada. A página não diz endereço, conta nem nada além do tipo. */
+const TELAS_DE_DIAGNOSTICO = [
+  "painel",
+  "tarefas",
+  "biblioteca",
+  "drive",
+  "ajustes",
+  "perfil",
+  "conexoes",
+  "entrada",
+  "nao_encontrado",
+];
+const CODIGOS_DE_DIAGNOSTICO = ["falha_interface"];
+
 const SOBRE_O_ACESSO = new Set(["acesso", "entrar", "cancelarEntrada", "abrirAceite"]);
 
 /** Confere na mesma ordem do app e devolve a mensagem como ela viaja. */
@@ -144,6 +179,16 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
   }
+  if (mensagem.type === "saida") {
+    const basicos = ["contract", "type", "action"];
+    const valida =
+      (mensagem.action === "situacao" && campos(mensagem, basicos)) ||
+      (mensagem.action === "sair" &&
+        campos(mensagem, [...basicos, "pendencias"]) &&
+        (mensagem.pendencias === null ||
+          (Number.isSafeInteger(mensagem.pendencias) && (mensagem.pendencias as number) >= 0)));
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
+  }
   if (mensagem.type === "copia" && ACOES_DO_MOTOR.has(mensagem.action as string)) {
     return pedidoDoMotorValido(mensagem) ? { mensagem } : { recusa: "campo_invalido" };
   }
@@ -158,6 +203,13 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
         texto(mensagem.leitura, ID) &&
         Number.isSafeInteger(mensagem.pagina) &&
         (mensagem.pagina as number) > 0);
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "diagnostico") {
+    const valida =
+      campos(mensagem, ["contract", "type", "code", "screen"]) &&
+      um(CODIGOS_DE_DIAGNOSTICO, mensagem.code) &&
+      um(TELAS_DE_DIAGNOSTICO, mensagem.screen);
     return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "enviar") {
@@ -175,8 +227,16 @@ function linhaDoMotor(valor: unknown): boolean {
   if (valor === "marcos") return true;
   if (typeof valor !== "string") return false;
   const [parte, id, sobra] = valor.split(".");
+  if (parte === undefined || !PARTES_DO_ARMAZEM.has(parte) || sobra !== undefined || !id)
+    return false;
+  if (texto(id, ID)) return true;
+  if (parte === "fila") return false;
+  const separador = id.lastIndexOf("~");
+  const tipo = id.slice(0, separador);
   return (
-    parte !== undefined && PARTES_DO_ARMAZEM.has(parte) && sobra === undefined && texto(id, ID)
+    separador > 0 &&
+    /^[A-Za-z0-9_%!~*'()-]{1,240}$/.test(tipo) &&
+    texto(id.slice(separador + 1), ID)
   );
 }
 
@@ -239,6 +299,8 @@ export interface CanalDaPonte {
   postMessage(mensagem: unknown, opcoes?: OpcoesDaConsulta): Promise<unknown>;
   /** Em uma resposta sintetizada pela cópia, recupera a falha original do serviço. */
   falhaOriginal?(resposta: unknown): FalhaDaPonte | undefined;
+  /** A casca pode distinguir falta de rede numa leitura que exige esse estado. */
+  preservarSemInternet?(pedido: unknown): boolean;
 }
 
 /** O canal que o app põe na página. */
@@ -252,6 +314,16 @@ export function canalDoApp(): CanalDaPonte {
       return webkit.messageHandlers.ponte.postMessage(mensagem);
     },
   };
+}
+
+export async function relatarDiagnosticoDoMac(canal: CanalDaPonte, aviso: AvisoDeDiagnostico) {
+  const pedido = preparar({
+    contract: CONTRATO,
+    type: "diagnostico",
+    code: aviso.code,
+    screen: aviso.screen,
+  });
+  if ("mensagem" in pedido) await canal.postMessage(pedido.mensagem);
 }
 
 export interface OrdemDaResposta {
@@ -339,7 +411,13 @@ export async function abrirDadosDoMac({
       if (typeof code === "string" && typeof message === "string") {
         avisar({ codigo: code, mensagem: message });
         // Para a tela, não alcançar o serviço é não ter resposta: o reenvio é seguro.
-        throw new FalhaDeDados(code === "sem_internet" ? "sem_resposta" : code, message);
+        const preservar =
+          pedido.type === "consultar" && canal.preservarSemInternet?.(conferido.mensagem);
+        throw new FalhaDeDados(
+          code === "sem_internet" && !preservar ? "sem_resposta" : code,
+          message,
+          code === "indisponivel" ? idDoPedido(conhecida.request_id) : undefined,
+        );
       }
     }
     throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
@@ -362,8 +440,10 @@ export async function abrirDadosDoMac({
       return conta ?? semConta;
     },
     async consultar(name, params, opcoes) {
+      // Sem nenhum, o pedido vai sem o campo: a ponte recusa `params` vazio.
+      const comParametros = params && Object.keys(params).length > 0;
       const dados = await pedir(
-        { type: "consultar", name, ...(params && { params }) },
+        { type: "consultar", name, ...(comParametros && { params }) },
         "data",
         opcoes,
       );

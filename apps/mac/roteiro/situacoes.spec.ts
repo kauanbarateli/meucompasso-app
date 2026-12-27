@@ -11,18 +11,20 @@ test("tarefa em andamento vinda da web fica no Painel e na Lista depois de recar
     (titulo) => window.memoria.tarefaDaWeb(titulo, "in_progress", "17:00"),
     TITULO,
   );
-  const titulo = page.getByText(TITULO, { exact: true });
+  const hoje = page.locator(".tarefas-de-hoje");
+  const tituloNoPainel = hoje.getByText(TITULO, { exact: true });
+  const tituloNaLista = page.locator("main").getByText(TITULO, { exact: true });
 
   await page.reload();
-  await expect(titulo).toBeVisible();
-  await expect(page.getByText("17:00", { exact: true })).toBeVisible();
+  await expect(tituloNoPainel).toBeVisible();
+  await expect(hoje.getByText("17:00", { exact: true })).toBeVisible();
 
   await page.locator('nav a[href="/tarefas"]').first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Tarefas" })).toBeVisible();
-  await expect(titulo).toBeVisible();
+  await expect(tituloNaLista).toBeVisible();
   await expect(page.getByText(/às 17:00/)).toBeVisible();
 
   await page.reload();
-  await expect(titulo).toBeVisible();
+  await expect(tituloNaLista).toBeVisible();
   await expect(page.getByText(/às 17:00/)).toBeVisible();
 });

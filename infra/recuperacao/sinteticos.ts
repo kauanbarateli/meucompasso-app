@@ -106,6 +106,12 @@ export async function encerrarSessoes(servidor: Servidor, titular: string) {
 export async function excluirConta(servidor: Servidor, titular: string) {
   const conexao = await servidor.conectar();
   try {
+    const {
+      rows: [atividade],
+    } = await conexao.query<{ conserva: boolean }>(`
+      SELECT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = to_regclass('public.accounts')
+        AND tgname = 'archive_activity_before_deletion' AND tgenabled IN ('O', 'A')) AS conserva
+    `);
     // Numa transação: objeto, versão e chave se citam.
     await conexao.query("BEGIN");
     for (const texto of [
@@ -121,7 +127,7 @@ export async function excluirConta(servidor: Servidor, titular: string) {
       "DELETE FROM jobs WHERE owner_id = $1",
       "DELETE FROM used_identifiers WHERE owner_id = $1",
       "DELETE FROM change_log WHERE owner_id = $1",
-      "DELETE FROM operation_receipts WHERE owner_id = $1",
+      ...(!atividade?.conserva ? ["DELETE FROM operation_receipts WHERE owner_id = $1"] : []),
       "DELETE FROM change_counters WHERE owner_id = $1",
       "DELETE FROM tasks WHERE owner_id = $1",
       "DELETE FROM progress_entries WHERE owner_id = $1",
