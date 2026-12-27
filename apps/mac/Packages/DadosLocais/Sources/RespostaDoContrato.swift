@@ -231,7 +231,7 @@ enum RespostaDoContrato {
         "conexoesDeTranscricao": .objeto([
             "devices": .lista(.objeto([
                 "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
-                "last_contact_at": instante, "last_received_at": .nulavel(instante),
+                "access_expired": .logico, "last_contact_at": instante, "last_received_at": .nulavel(instante),
             ])),
         ]),
         "situacaoDoCofre": .alternativas([

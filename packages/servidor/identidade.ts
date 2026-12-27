@@ -32,6 +32,7 @@ import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/ent
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
 import type { Canal, Transacao } from "./modulo.ts";
 
+export { DIAS_SEM_CONTATO } from "./lib/aparelhos.ts";
 export type { CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 
 export interface Sessao {

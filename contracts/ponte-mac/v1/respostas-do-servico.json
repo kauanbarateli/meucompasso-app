@@ -4343,74 +4343,6 @@
     }
   },
   {
-    "caso": "a ponte entrega a conexão de transcrição sem campos extras",
-    "consulta": "conexoesDeTranscricao",
-    "status": 200,
-    "servico": {
-      "data": {
-        "devices": [
-          {
-            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "name": "Aparelho sintético",
-            "app_version": "0.1.0",
-            "last_contact_at": "2026-03-16T14:00:00Z",
-            "last_received_at": null,
-            "extra": "descartar"
-          }
-        ]
-      }
-    },
-    "pagina": {
-      "dados": {
-        "devices": [
-          {
-            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "name": "Aparelho sintético",
-            "app_version": "0.1.0",
-            "last_contact_at": "2026-03-16T14:00:00Z",
-            "last_received_at": null
-          }
-        ]
-      }
-    }
-  },
-  {
-    "caso": "o Mac aceita o recibo de encerramento da conexão de transcrição",
-    "comandos": ["encerrarConexaoDeTranscricao"],
-    "status": 200,
-    "servico": {
-      "receipt": {
-        "contract": "sync/v1",
-        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a40",
-        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
-        "result": "applied",
-        "code": null,
-        "message": null,
-        "version": 1,
-        "change_number": 7,
-        "recorded_at": "2026-12-26T13:04:05.000Z",
-        "conflicts": [],
-        "last_change": null
-      }
-    },
-    "pagina": {
-      "recibo": {
-        "contract": "sync/v1",
-        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a40",
-        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
-        "result": "applied",
-        "code": null,
-        "message": null,
-        "version": 1,
-        "change_number": 7,
-        "recorded_at": "2026-12-26T13:04:05.000Z",
-        "conflicts": [],
-        "last_change": null
-      }
-    },
-    "pedido": "pedido.encerrar-conexao-transcricao.exemplo.json"
-  },
-  {
     "caso": "o perfil traz nome e atalhos da própria conta",
     "consulta": "perfilDaConta",
     "status": 200,
@@ -4539,5 +4471,75 @@
       }
     },
     "comandos": ["editarPerfil"]
+  },
+  {
+    "caso": "a ponte entrega a conexão de transcrição sem campos extras",
+    "consulta": "conexoesDeTranscricao",
+    "status": 200,
+    "servico": {
+      "data": {
+        "devices": [
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Aparelho sintético",
+            "app_version": "0.1.0",
+            "access_expired": false,
+            "last_contact_at": "2026-03-16T14:00:00Z",
+            "last_received_at": null,
+            "extra": "descartar"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "devices": [
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Aparelho sintético",
+            "app_version": "0.1.0",
+            "access_expired": false,
+            "last_contact_at": "2026-03-16T14:00:00Z",
+            "last_received_at": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "o Mac aceita o recibo de encerramento da conexão de transcrição",
+    "comandos": ["encerrarConexaoDeTranscricao"],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a40",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a40",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pedido": "pedido.encerrar-conexao-transcricao.exemplo.json"
   }
 ]

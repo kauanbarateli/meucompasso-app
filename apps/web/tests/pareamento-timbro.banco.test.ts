@@ -312,3 +312,48 @@ it("mostra só a conexão da conta e encerra sem apagar transcrições", async (
   ).toEqual([{ id: documento }]);
   expect((await b.consulta("conexoesDeTranscricao")).corpo.data.devices).toHaveLength(1);
 });
+
+it("não encerra conexão com autorização somente de leitura da conta", async () => {
+  const pessoa = await ambiente.pessoa();
+  const { criarApi } = await import("@app/servidor/api");
+  const api = criarApi({
+    ...ambiente.fontes,
+    sessoes: {
+      sessaoDe: async () => ({
+        titular: pessoa.titular,
+        canal: "mac",
+        cliente: "app-mac",
+        capacidades: new Set(["conta.ler"]),
+        doAplicativo: true,
+      }),
+    },
+  });
+  const resposta = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/comandos`, {
+      method: "POST",
+      headers: { authorization: "Bearer token_sintetico", "content-type": "application/json" },
+      body: JSON.stringify(
+        pessoa.envelope("encerrarConexaoDeTranscricao", {
+          changes: { device_id: { next: "a".repeat(43) } },
+        }),
+      ),
+    }),
+  );
+  expect(resposta.status).toBe(403);
+  expect(await resposta.json()).toMatchObject({ error: { code: "sem_permissao" } });
+});
+
+it("mostra acesso vencido após trinta dias sem contato", async () => {
+  const pessoa = await ambiente.pessoa();
+  const conectado = await conectar(pessoa);
+  await ambiente.comoAdmin(
+    `UPDATE identity.device SET last_contact_at = $3::timestamptz - interval '31 days'
+     WHERE owner_id = $1 AND client_id = 'timbro' AND id = $2`,
+    [pessoa.titular, conectado.aparelho, ambiente.relogio.agora()],
+  );
+  const lista = await pessoa.consulta("conexoesDeTranscricao");
+  expect(lista.status).toBe(200);
+  expect(lista.corpo.data.devices).toEqual([
+    expect.objectContaining({ id: conectado.aparelho, access_expired: true }),
+  ]);
+});
