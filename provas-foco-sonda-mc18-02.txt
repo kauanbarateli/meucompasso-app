@@ -1,0 +1,8 @@
+provas/foco-sonda-mc18-02 (4f3fb31b96fd570b3a5f51ea123f98cb9bba0d14): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 40 s, 9 passaram, 2 falharam, 0 pulados
+  1x valor de uma conta já paga ACHADO 1: corrigir o valor de uma conta paga muda o que se vê, ou é recusado ⇒ AssertionError: expected 10000 to be 12000 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-mc18-02.banco.test.ts:109:64 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meu
+  1x valor de uma conta já paga ACHADO 2: pagar vendo R$ 100 não registra os R$ 200 que outro aparelho pôs ⇒ AssertionError: expected { result: 'applied', …(1) } to not deeply equal { result: 'applied', …(1) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-mc18-02.banco.test.ts:125:91 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///
+  diferença: - 12000
+  diferença: + 10000
