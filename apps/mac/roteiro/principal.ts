@@ -1,0 +1,183 @@
+/**
+ * O pacote do Mac fora do app, só para o roteiro: a ponte é simulada, e atrás dela fica o
+ * mesmo adaptador em memória da outra casca. Casca, adaptador da ponte e telas são os do app.
+ */
+
+import "@app/ui/estilos.css";
+import { fuso, instante } from "@app/base/tempo";
+import { FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { useProtegerRascunho } from "@app/cliente/interface";
+import { createElement, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { AcoesDeTarefasDeProva } from "../../web/roteiro/memoria/acoes-de-tarefas.tsx";
+import { SECOES_DE_PROVA, TELAS_DE_PROVA } from "../../web/roteiro/memoria/blocos-de-prova.tsx";
+import { comContaSintetica } from "../../web/roteiro/memoria/conta.ts";
+import { criarDadosEmMemoria } from "../../web/roteiro/memoria/dados.ts";
+import { CascaDoMac } from "../pacote/casca.tsx";
+import { TELAS } from "../pacote/painel.tsx";
+
+const relogio = { agora: () => instante(new Date().toISOString()) };
+const pedido = new URLSearchParams(location.search).get("fuso");
+const { porta, controle } = criarDadosEmMemoria(pedido ? fuso(pedido) : null, relogio);
+window.memoria = controle;
+const servico = comContaSintetica(porta, pedido ? fuso(pedido) : null);
+
+/**
+ * O que o roteiro da casca do Mac manda a ponte fazer. A situação do acesso e o aceite ficam na
+ * sessão do navegador, para valerem depois de uma recarga, como no app.
+ */
+const busca = new URLSearchParams(location.search);
+type SituacaoSimulada = { status: string; notice?: string };
+const lerAcesso = (): SituacaoSimulada => {
+  const guardado = sessionStorage.getItem("acesso-simulado");
+  if (guardado) return JSON.parse(guardado) as SituacaoSimulada;
+  const aviso = busca.get("aviso");
+  return { status: busca.get("acesso") ?? "automatico", ...(aviso && { notice: aviso }) };
+};
+const ponteSimulada = {
+  semSessao: false,
+  semInternet: false,
+  /** A entrada no navegador terminou com uma conta que não é a da tela. */
+  entrouOutraConta: false,
+  pedidos: [] as string[],
+  acessar(situacao: SituacaoSimulada) {
+    sessionStorage.setItem("acesso-simulado", JSON.stringify(situacao));
+  },
+  aceitar() {
+    sessionStorage.setItem("aceite-simulado", "feito");
+  },
+  /** Um texto novo passa a valer com o app aberto. */
+  pedirAceite() {
+    sessionStorage.setItem("aceite-simulado", "pendente");
+  },
+};
+const aceitePendente = () => {
+  const guardado = sessionStorage.getItem("aceite-simulado");
+  return guardado === "pendente" || (guardado !== "feito" && busca.get("aceite") === "pendente");
+};
+/** A hora que o "serviço" diz em cada resposta, quando o roteiro quer uma. */
+const horaDoServico = new URLSearchParams(location.search).get("hora") ?? undefined;
+declare global {
+  interface Window {
+    ponteSimulada: typeof ponteSimulada;
+  }
+}
+window.ponteSimulada = ponteSimulada;
+
+type Mensagem =
+  | { type: "acesso" | "entrar" | "cancelarEntrada" | "abrirAceite" }
+  | { type: "conta" }
+  | { type: "consultar"; name: string; params?: Record<string, string> }
+  | { type: "enviar"; operation: Operacao };
+
+async function atender(mensagem: Mensagem) {
+  ponteSimulada.pedidos.push(mensagem.type);
+  const sobreOAcesso = { contract: "ponte-mac/v1", ok: true };
+  // Como no app, a conta de ensaio não tem o que pedir ao navegador.
+  if (mensagem.type === "entrar" && lerAcesso().status !== "automatico") {
+    ponteSimulada.acessar({ status: "entrando" });
+  }
+  // Entrou outra conta: o app troca a janela web. Aqui, a página é largada do mesmo jeito.
+  if (mensagem.type === "acesso" && ponteSimulada.entrouOutraConta) {
+    ponteSimulada.entrouOutraConta = false;
+    ponteSimulada.semSessao = false;
+    ponteSimulada.acessar({ status: "conectado" });
+    location.replace("/?acesso=conectado");
+  }
+  // Cancelar depois de a entrada terminar não desfaz nada, como no app.
+  if (mensagem.type === "cancelarEntrada" && lerAcesso().status !== "conectado")
+    ponteSimulada.acessar({ status: "entrada" });
+  if (["acesso", "entrar", "cancelarEntrada", "abrirAceite"].includes(mensagem.type)) {
+    return { ...sobreOAcesso, access: lerAcesso() };
+  }
+  try {
+    if (ponteSimulada.semSessao) {
+      throw new FalhaDeDados("sem_sessao", "Entre de novo para continuar.");
+    }
+    const feito = { contract: "ponte-mac/v1", ok: true };
+    // Como no serviço: sem o aceite, nem lê nem grava.
+    if (mensagem.type !== "conta" && aceitePendente()) {
+      throw new FalhaDeDados("aceite_pendente", "Há um texto novo para aceitar.");
+    }
+    if (mensagem.type === "conta") return { ...feito, account: servico.conta };
+    if (ponteSimulada.semInternet) {
+      throw new FalhaDeDados("sem_internet", "Sem internet. Confira a conexão e tente de novo.");
+    }
+    if (mensagem.type === "consultar") {
+      return { ...feito, data: await servico.consultar(mensagem.name, mensagem.params) };
+    }
+    if (mensagem.type !== "enviar") throw new Error(mensagem.type);
+    return { ...feito, receipt: await servico.enviar(mensagem.operation) };
+  } catch (erro) {
+    if (!(erro instanceof FalhaDeDados)) throw erro;
+    return {
+      contract: "ponte-mac/v1",
+      ok: false,
+      error: { code: erro.codigo, message: erro.message },
+    };
+  }
+}
+
+// Como no app, a mensagem atravessa como cópia, e não por referência.
+Object.assign(window, {
+  webkit: {
+    messageHandlers: {
+      ponte: {
+        postMessage: async (mensagem: Mensagem) =>
+          structuredClone({
+            ...(await atender(structuredClone(mensagem))),
+            ...(horaDoServico && { server_time: horaDoServico }),
+          }),
+      },
+    },
+  },
+});
+
+/** Uma tela com texto protegido e nenhuma janela aberta. */
+function TelaDeTexto() {
+  const [texto, setTexto] = useState("");
+  useProtegerRascunho(texto.length > 0);
+  return createElement(
+    "label",
+    null,
+    "Texto sintético",
+    createElement("input", {
+      value: texto,
+      onChange: (evento: { currentTarget: HTMLInputElement }) =>
+        setTexto(evento.currentTarget.value),
+    }),
+  );
+}
+
+// A mesma casca do app. As telas de prova entram só quando o roteiro pede.
+const pedidas = new URLSearchParams(location.search);
+const modoDasAcoes = pedidas.get("acoesDeTarefas");
+const telas = pedidas.has("blocosDeProva") ? TELAS_DE_PROVA : TELAS;
+const telasComAcoes =
+  modoDasAcoes &&
+  telas.map((tela) =>
+    tela.id === "tarefas" || (modoDasAcoes === "painel" && tela.id === "painel")
+      ? { ...tela, Tela: () => createElement(AcoesDeTarefasDeProva, { modo: modoDasAcoes }) }
+      : tela,
+  );
+const raiz = document.getElementById("raiz");
+if (raiz) {
+  createRoot(raiz).render(
+    createElement(CascaDoMac, {
+      ...(telasComAcoes ? { telas: telasComAcoes } : pedidas.has("blocosDeProva") && { telas }),
+      ...(pedidas.has("secoesDeProva") && { secoes: SECOES_DE_PROVA }),
+      ...(pedidas.has("telaDeTexto") && {
+        telas: [
+          ...TELAS,
+          {
+            id: "texto",
+            titulo: "Texto de prova",
+            endereco: "/texto",
+            icone: "lista" as const,
+            Tela: TelaDeTexto,
+          },
+        ],
+      }),
+    }),
+  );
+}
