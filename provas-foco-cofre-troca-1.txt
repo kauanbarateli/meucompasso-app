@@ -1,0 +1,4 @@
+provas/foco-cofre-troca-1 (c1225a52bbd3d0dbdc0122a9b55780c5d0ac5720): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 258 s, 2 passaram, 0 falharam, 0 pulados
