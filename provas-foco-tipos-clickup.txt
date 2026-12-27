@@ -1,4 +1,4 @@
-provas/foco-tipos-clickup (f3f9928729e4caf68a846c1e1d5eca4ef4226de8): VERDE
+provas/foco-tipos-clickup (4135f4b0f6b52995bb385b92ff97e6aee43f9640): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
 tipos: success, 24 s
