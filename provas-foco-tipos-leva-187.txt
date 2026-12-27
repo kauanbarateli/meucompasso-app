@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-187 (3ac1b2382498fd1d28b45ee20a0c321c851ce93c): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 29 s
+  $ tsc -b
+  apps/web/servidor/montagem.ts(842,5): error TS2322: Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...
+    Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...; readonly trabalhos: ...; }; readonly pausar: ...
+      Types of property 'servicoValido' are incompatible.
+        Type '(contexto: Parameters<typeof conexoesParaIa>[0], id: Parameters<(contexto: Contexto, conexao: Id, geracao: number, ocorrencia: OcorrenciaDoConector) => Promise<boolean>>[1]) => Promise<boolean>' is not assignable to type '(contexto: Pick<Contexto, "banco" | "titular">, id: Id) => Promise
+          Types of parameters 'contexto' and 'contexto' are incompatible.
+            Type 'Pick<Contexto, "banco" | "titular">' is missing the following properties from type 'Contexto': fuso, agora
+  modules/busca/interface.tsx(43,19): error TS2345: Argument of type 'HTMLElement | null' is not assignable to parameter of type 'HTMLElement'.
+    Type 'null' is not assignable to type 'HTMLElement'.
+  modules/conexoes/lib/metadados-da-copia-google.ts(22,36): error TS2741: Property 'agora' is missing in type 'Pick<Contexto, "banco" | "titular">' but required in type 'NaConta'.
+  modules/conexoes/tests/copia-interface.test.tsx(1,38): error TS2307: Cannot find module 'react-dom/server' or its corresponding type declarations.
+  modules/reunioes/interface.tsx(182,3): error TS2300: Duplicate identifier 'falaInicial'.
+  modules/reunioes/interface.tsx(188,3): error TS2300: Duplicate identifier 'falaInicial'.
+  packages/conectores/google/copia-drive.ts(21,5): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  apps/web/servidor/montagem.ts(842,5): error TS2322: Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...
+    Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...; readonly trabalhos: ...; }; readonly pausar: ...
+      Types of property 'servicoValido' are incompatible.
+        Type '(contexto: Parameters<typeof conexoesParaIa>[0], id: Parameters<(contexto: Contexto, conexao: Id, geracao: number, ocorrencia: OcorrenciaDoConector) => Promise<boolean>>[1]) => Promise<boolean>' is not assignable to type '(contexto: Pick<Contexto, "banco" | "titular">, id: Id) => Promise
+          Types of parameters 'contexto' and 'contexto' are incompatible.
+            Type 'Pick<Contexto, "banco" | "titular">' is missing the following properties from type 'Contexto': fuso, agora
+  apps/web/tests/clickup-avisos.banco.test.ts(110,5): error TS2322: Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readon
+    Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...; readonly trabalhos: ...; }; readonly pausar: ...
+      Types of property 'servicoValido' are incompatible.
+        Type '(contexto: Contexto, id: string) => Promise<boolean>' is not assignable to type '(contexto: Pick<Contexto, "banco" | "titular">, id: Id) => Promise<boolean>'.
+          Types of parameters 'contexto' and 'contexto' are incompatible.
+            Type 'Pick<Contexto, "banco" | "titular">' is missing the following properties from type 'Contexto': fuso, agora
+  apps/web/tests/clickup-conferencia.banco.test.ts(497,5): error TS2322: Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; r
+    Type '{ modulo: ReturnType<(fontes: FontesDoModulo) => { readonly id: "conexoes"; readonly desativacao: { readonly desativavel: true; readonly para: { readonly conexoes: readonly ["Leitura das agendas e dos eventos do Google"]; readonly avisos: ...; readonly trabalhos: ...; }; readonly pausar: ...
+      Types of property 'geracaoDoConteudo' are incompatible.
+        Type '(contexto: Contexto, alvo: { conexao: Id; permissao: string; }) => Promise<number | null>' is not assignable to type '({ banco, titular }: Pick<Contexto, "banco" | "titular">, { conexao, permissao }: AlvoDoConteudo) => Promise<number | null>'.
+          Types of parameters 'contexto' and '__0' are incompatible.
+            Type 'Pick<Contexto, "banco" | "titular">' is missing the following properties from type 'Contexto': fuso, agora
+  apps/web/tests/conexoes/sonda-fila.banco.test.ts(130,11): error TS2353: Object literal may only specify known properties, and 'fuso' does not exist in type 'Pick<Contexto, "banco" | "titular">'.
+  apps/web/tests/gmail.banco.test.ts(170,36): error TS2353: Object literal may only specify known properties, and 'fuso' does not exist in type 'Pick<Contexto, "banco" | "titular">'.
+  apps/web/tests/sonda-mc03-04.banco.test.ts(69,38): error TS2741: Property 'aceite' is missing in type '{ api: Api; receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null; apiDeExportacao: ReturnType<typeof criarApiDeExportacao>; fontes: FontesDaApi & { armazenamento?: Armazename
+  modules/busca/interface.tsx(43,19): error TS2345: Argument of type 'HTMLElement | null' is not assignable to parameter of type 'HTMLElement'.
+    Type 'null' is not assignable to type 'HTMLElement'.
+  modules/conexoes/lib/metadados-da-copia-google.ts(22,36): error TS2741: Property 'agora' is missing in type 'Pick<Contexto, "banco" | "titular">' but required in type 'NaConta'.
+  modules/reunioes/interface.tsx(182,3): error TS2300: Duplicate identifier 'falaInicial'.
+  modules/reunioes/interface.tsx(188,3): error TS2300: Duplicate identifier 'falaInicial'.
+  packages/conectores/google/copia-drive.ts(21,5): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  packages/conectores/google/copia-drive.ts(21,5): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2057 files in 1630ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
