@@ -1,0 +1,918 @@
+"use client";
+
+import { fuso } from "@app/base/tempo";
+import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { useCliente, useConsulta } from "@app/cliente/interface";
+import {
+  Bloco,
+  Botao,
+  Campo,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Esqueleto,
+  Icone,
+  TelaEstado,
+} from "@app/ui";
+import {
+  createContext,
+  type FormEvent,
+  type MouseEventHandler,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { type PerfilDaConta, respostaDoPerfil, respostaMinhaConta } from "./contrato.ts";
+import {
+  type Aparencia,
+  enderecoDoAtalho,
+  FUSO_DE_RESERVA,
+  iniciaisDoNome,
+  regiaoConhecida,
+} from "./dominio.ts";
+import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
+import { RecorteDaFoto } from "./lib/recorte-da-foto.tsx";
+import { SecaoDeAparencia } from "./lib/secao-de-aparencia.tsx";
+import "./lib/conta.css";
+
+export interface PortaDeFotoDoPerfil {
+  enviar(arquivo: File): Promise<string>;
+  ler(id: string, sinal: AbortSignal): Promise<string>;
+}
+
+const ContextoDaFoto = createContext<PortaDeFotoDoPerfil | null>(null);
+export function ProvedorDeFotoDoPerfil({
+  porta,
+  children,
+}: {
+  porta: PortaDeFotoDoPerfil;
+  children: ReactNode;
+}) {
+  return <ContextoDaFoto.Provider value={porta}>{children}</ContextoDaFoto.Provider>;
+}
+export function usePortaDeFotoDoPerfil() {
+  return useContext(ContextoDaFoto);
+}
+
+function validarPerfil(valor: unknown) {
+  const resultado = respostaDoPerfil.safeParse(valor);
+  if (!resultado.success)
+    throw new FalhaDeDados("formato_invalido", "Não foi possível ler seu perfil.");
+  return resultado.data;
+}
+
+export function usePerfilDaConta() {
+  return useConsulta("perfilDaConta", {
+    validade: 60_000,
+    mudaComDia: false,
+    validar: validarPerfil,
+  });
+}
+
+function AvatarDoPerfil({ perfil, classe = "" }: { perfil: PerfilDaConta; classe?: string }) {
+  const porta = usePortaDeFotoDoPerfil();
+  const [imagem, definirImagem] = useState<{ id: string; dados: string } | null>(null);
+  useEffect(() => {
+    if (!porta || !perfil.photo_id) return;
+    const controle = new AbortController();
+    const id = perfil.photo_id;
+    void porta
+      .ler(id, controle.signal)
+      .then((dados) => {
+        if (!controle.signal.aborted) definirImagem({ id, dados });
+      })
+      .catch(() => {
+        if (!controle.signal.aborted) definirImagem(null);
+      });
+    return () => controle.abort();
+  }, [porta, perfil.photo_id]);
+  const dados = imagem?.id === perfil.photo_id ? imagem.dados : null;
+  return (
+    <span className={`conta-avatar ${classe}`} aria-hidden="true">
+      {dados ? <img src={dados} alt="" /> : iniciaisDoNome(perfil.name)}
+    </span>
+  );
+}
+
+function validarMinhaConta(valor: unknown) {
+  const resultado = respostaMinhaConta.safeParse(valor);
+  if (!resultado.success)
+    throw new FalhaDeDados("formato_invalido", "Não foi possível ler a conta.");
+  return resultado.data;
+}
+
+export function useMinhaConta() {
+  const consulta = useConsulta("minhaConta", {
+    validade: 60_000,
+    mudaComDia: false,
+    validar: validarMinhaConta,
+  });
+  const conta = consulta.dados;
+  const revalidar = consulta.revalidar;
+  useEffect(() => {
+    const aoFocar = () => void revalidar();
+    window.addEventListener("focus", aoFocar);
+    return () => window.removeEventListener("focus", aoFocar);
+  }, [revalidar]);
+  useEffect(() => {
+    if (!conta) return;
+    aplicarAparencia(document.documentElement, {
+      tema: conta.aparencia.theme,
+      transparencia: conta.aparencia.transparency,
+      reduzirMovimento: conta.aparencia.reduce_motion,
+    });
+  }, [conta]);
+  let regiao = null;
+  try {
+    if (conta) regiao = fuso(conta.fuso);
+  } catch {
+    /* O navegador não reconhece a região. */
+  }
+  return { ...consulta, dados: conta ? { ...conta, fuso: regiao } : undefined };
+}
+
+export function RodapeDaConta({
+  endereco,
+  ativo,
+  aoAbrir,
+}: {
+  endereco: string;
+  ativo: boolean;
+  aoAbrir: MouseEventHandler<HTMLAnchorElement>;
+}) {
+  const { dados } = usePerfilDaConta();
+  return (
+    <a
+      className="conta-rodape"
+      href={endereco}
+      aria-current={ativo ? "page" : undefined}
+      aria-label={dados ? `${dados.name} — Minha conta` : "Minha conta"}
+      onClick={aoAbrir}
+    >
+      {dados ? (
+        <AvatarDoPerfil perfil={dados} />
+      ) : (
+        <span className="conta-avatar" aria-hidden="true">
+          <Icone nome="perfil" tamanho={20} />
+        </span>
+      )}
+      <span className="conta-rodape-texto">
+        <span>{dados?.name ?? "Minha conta"}</span>
+        {dados && <span className="conta-rodape-subtitulo">Minha conta</span>}
+      </span>
+      <Icone nome="ajustes" tamanho={18} className="conta-ajustes" />
+    </a>
+  );
+}
+
+type MudancaDoPerfil = Record<string, { seen: unknown; next: unknown }>;
+
+function useEdicaoDoPerfil() {
+  const cliente = useCliente();
+  const consulta = usePerfilDaConta();
+  const conta = useMinhaConta();
+  const pendentes = useRef(new Map<string, Operacao>());
+  return async (perfil: PerfilDaConta, changes: MudancaDoPerfil) => {
+    const chave = JSON.stringify({ id: perfil.id, version: perfil.version, changes });
+    const operacao =
+      pendentes.current.get(chave) ??
+      criarOperacao(
+        {
+          command: "editarPerfil",
+          entity_id: perfil.id,
+          observed_version: perfil.version,
+          changes,
+        },
+        cliente,
+      );
+    pendentes.current.set(chave, operacao);
+    const recibo = await cliente.dados.enviar(operacao);
+    pendentes.current.delete(chave);
+    if (recibo.result !== "applied") {
+      void consulta.revalidar();
+      throw new Error(
+        recibo.result === "conflict"
+          ? "Seu perfil mudou. Confira e tente novamente."
+          : (recibo.message ?? "Não foi possível salvar seu perfil."),
+      );
+    }
+    await Promise.all([consulta.revalidar(), conta.revalidar()]);
+  };
+}
+
+function DialogoDoPerfil({
+  perfil,
+  fechar,
+  acionador,
+  salvar,
+}: {
+  perfil: PerfilDaConta;
+  fechar(): void;
+  acionador: HTMLElement;
+  salvar(perfil: PerfilDaConta, changes: MudancaDoPerfil): Promise<void>;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const consulta = usePerfilDaConta();
+  const porta = usePortaDeFotoDoPerfil();
+  const [nome, definirNome] = useState(perfil.name);
+  const [recortar, definirRecortar] = useState(false);
+  const [ocupado, definirOcupado] = useState(false);
+  const [erro, definirErro] = useState<string | null>(null);
+  const [anterior, definirAnterior] = useState<string | null>(null);
+  useEffect(() => {
+    dialogo.current?.showModal();
+  }, []);
+  const atual = consulta.dados ?? perfil;
+
+  async function nomear(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const limpo = nome.trim();
+    if (!limpo || [...limpo].length > 100 || !limpo.isWellFormed() || /[\p{Cc}]/u.test(limpo)) {
+      definirErro("Informe um nome de até 100 caracteres.");
+      return;
+    }
+    if (limpo === perfil.name) {
+      dialogo.current?.close();
+      return;
+    }
+    definirOcupado(true);
+    definirErro(null);
+    try {
+      await salvar(perfil, { name: { seen: perfil.name, next: limpo } });
+      dialogo.current?.close();
+    } catch (falha) {
+      definirErro(falha instanceof Error ? falha.message : "Não foi possível salvar.");
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  async function trocarFoto(arquivo: File) {
+    if (!porta) throw new Error("A troca de foto ainda não está disponível neste aparelho.");
+    const id = await porta.enviar(arquivo);
+    const visto = consulta.ler() ?? atual;
+    await salvar(visto, { photo_id: { seen: visto.photo_id, next: id } });
+    definirAnterior(visto.photo_id);
+    definirRecortar(false);
+  }
+  async function definirFoto(id: string | null) {
+    const visto = consulta.ler() ?? atual;
+    definirOcupado(true);
+    definirErro(null);
+    try {
+      await salvar(visto, { photo_id: { seen: visto.photo_id, next: id } });
+      definirAnterior(id === null ? visto.photo_id : null);
+    } catch (falha) {
+      definirErro(falha instanceof Error ? falha.message : "Não foi possível alterar a foto.");
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  return (
+    <Dialogo
+      ref={dialogo}
+      aria-label="Editar perfil"
+      acionador={acionador}
+      onClose={fechar}
+      onCancel={(evento) => {
+        if (ocupado) evento.preventDefault();
+      }}
+    >
+      <DialogoCabecalho>
+        <h2>Editar perfil</h2>
+        <Botao
+          type="button"
+          variante="texto"
+          className="botao-icone"
+          aria-label="Fechar"
+          onClick={() => dialogo.current?.close()}
+          disabled={ocupado}
+        >
+          <Icone nome="fechar" tamanho={18} />
+        </Botao>
+      </DialogoCabecalho>
+      <DialogoCorpo>
+        {recortar ? (
+          <RecorteDaFoto
+            aplicar={trocarFoto}
+            cancelar={() => definirRecortar(false)}
+            aoOcupar={definirOcupado}
+          />
+        ) : (
+          <>
+            <div className="conta-perfil-identidade">
+              <AvatarDoPerfil perfil={atual} classe="conta-avatar--edicao" />
+              <div>
+                <Botao
+                  type="button"
+                  variante="texto"
+                  onClick={() => definirRecortar(true)}
+                  disabled={!porta || ocupado}
+                >
+                  Alterar foto
+                </Botao>
+                {!porta && <p>A troca de foto ainda não está disponível neste aparelho.</p>}
+                {atual.photo_id && (
+                  <Botao
+                    type="button"
+                    variante="texto"
+                    onClick={() => void definirFoto(null)}
+                    disabled={ocupado}
+                  >
+                    Remover foto
+                  </Botao>
+                )}
+                {anterior && (
+                  <Botao
+                    type="button"
+                    variante="texto"
+                    onClick={() => void definirFoto(anterior)}
+                    disabled={ocupado}
+                  >
+                    Desfazer remoção
+                  </Botao>
+                )}
+              </div>
+            </div>
+            <form id="conta-editar-perfil" onSubmit={nomear}>
+              <Campo
+                id="conta-nome-exibicao"
+                rotulo="Nome de exibição"
+                value={nome}
+                onChange={(evento) => definirNome(evento.currentTarget.value)}
+                maxLength={200}
+                required
+                disabled={ocupado}
+              />
+            </form>
+          </>
+        )}
+        {erro && <p role="alert">{erro}</p>}
+      </DialogoCorpo>
+      {!recortar && (
+        <DialogoRodape>
+          <Botao
+            type="button"
+            variante="texto"
+            onClick={() => dialogo.current?.close()}
+            disabled={ocupado}
+          >
+            Cancelar
+          </Botao>
+          <Botao type="submit" form="conta-editar-perfil" carregando={ocupado}>
+            Salvar alterações
+          </Botao>
+        </DialogoRodape>
+      )}
+    </Dialogo>
+  );
+}
+
+const ROTULOS_DOS_ATALHOS = {
+  portfolio: "Portfólio",
+  linkedin: "LinkedIn",
+  instagram: "Instagram",
+} as const;
+const ICONES_DOS_ATALHOS = {
+  portfolio: "globo",
+  linkedin: "vinculo",
+  instagram: "camera",
+} as const;
+type AtalhoDoPerfil = PerfilDaConta["links"][number];
+
+export function usePessoaDoPerfil() {
+  const { dados, erro } = usePerfilDaConta();
+  const regiao = dados ? (regiaoConhecida(dados.fuso) ?? FUSO_DE_RESERVA) : null;
+  return {
+    pessoa: dados && regiao ? { nome: dados.name, fuso: regiao } : null,
+    erro: Boolean(erro),
+  };
+}
+
+/** Sem atalhos a navegação não monta espaço algum. */
+export function AtalhosDoPerfil() {
+  const { dados } = usePerfilDaConta();
+  const links = dados?.links.filter((link) => link.url !== null) ?? [];
+  if (!links.length) return null;
+  return (
+    <nav aria-label="Atalhos pessoais" className="conta-atalhos-rodape">
+      {links.map(
+        (link) =>
+          link.url && (
+            <a
+              key={link.type}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+            >
+              <Icone nome={ICONES_DOS_ATALHOS[link.type]} tamanho={15} />
+              {ROTULOS_DOS_ATALHOS[link.type]}
+            </a>
+          ),
+      )}
+    </nav>
+  );
+}
+
+function DialogoDoAtalho({
+  perfil,
+  atalho,
+  acionador,
+  salvar,
+  fechar,
+  aoExcluir,
+}: {
+  perfil: PerfilDaConta;
+  atalho: AtalhoDoPerfil;
+  acionador: HTMLElement;
+  salvar(perfil: PerfilDaConta, changes: MudancaDoPerfil): Promise<void>;
+  fechar(): void;
+  aoExcluir(atalho: AtalhoDoPerfil): void;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const [endereco, definirEndereco] = useState(atalho.url ?? "");
+  const [erro, definirErro] = useState<string | null>(null);
+  const [ocupado, definirOcupado] = useState(false);
+  const normalizado = enderecoDoAtalho(endereco, atalho.type);
+  useEffect(() => {
+    dialogo.current?.showModal();
+  }, []);
+  async function gravar(url: string | null) {
+    definirOcupado(true);
+    definirErro(null);
+    try {
+      const links = perfil.links.map((item) =>
+        item.type === atalho.type ? { ...item, url } : item,
+      );
+      await salvar(perfil, { links: { seen: perfil.links, next: links } });
+      if (url === null && atalho.url !== null) aoExcluir(atalho);
+      dialogo.current?.close();
+    } catch (falha) {
+      definirErro(falha instanceof Error ? falha.message : "Não foi possível guardar o link.");
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  function confirmar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (!normalizado) {
+      definirErro("Informe um endereço HTTPS válido para este atalho, sem usuário ou senha.");
+      return;
+    }
+    void gravar(normalizado);
+  }
+  return (
+    <Dialogo
+      ref={dialogo}
+      aria-label={ROTULOS_DOS_ATALHOS[atalho.type]}
+      acionador={acionador}
+      onClose={fechar}
+      onCancel={(evento) => {
+        if (ocupado) evento.preventDefault();
+      }}
+    >
+      <DialogoCabecalho>
+        <h2>{ROTULOS_DOS_ATALHOS[atalho.type]}</h2>
+        <Botao
+          type="button"
+          variante="texto"
+          className="botao-icone"
+          aria-label="Fechar"
+          onClick={() => dialogo.current?.close()}
+          disabled={ocupado}
+        >
+          <Icone nome="fechar" tamanho={18} />
+        </Botao>
+      </DialogoCabecalho>
+      <form onSubmit={confirmar}>
+        <DialogoCorpo>
+          <Campo
+            id="conta-link"
+            rotulo="Endereço do link"
+            placeholder="https://"
+            value={endereco}
+            onChange={(evento) => {
+              definirEndereco(evento.currentTarget.value);
+              definirErro(null);
+            }}
+            maxLength={2048}
+            erro={erro ?? undefined}
+            disabled={ocupado}
+            required
+          />
+          {normalizado && normalizado !== endereco && (
+            <p role="status">Será salvo: {normalizado}</p>
+          )}
+        </DialogoCorpo>
+        <DialogoRodape>
+          {atalho.url && (
+            <Botao
+              type="button"
+              variante="texto"
+              disabled={ocupado}
+              onClick={() => void gravar(null)}
+            >
+              Excluir link
+            </Botao>
+          )}
+          <Botao
+            type="button"
+            variante="texto"
+            disabled={ocupado}
+            onClick={() => dialogo.current?.close()}
+          >
+            Cancelar
+          </Botao>
+          <Botao type="submit" carregando={ocupado}>
+            Guardar link
+          </Botao>
+        </DialogoRodape>
+      </form>
+    </Dialogo>
+  );
+}
+
+export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: ReactNode }) {
+  const perfil = usePerfilDaConta();
+  const salvar = useEdicaoDoPerfil();
+  const [acionador, definirAcionador] = useState<HTMLElement | null>(null);
+  const [linkAberto, definirLinkAberto] = useState<{
+    atalho: AtalhoDoPerfil;
+    acionador: HTMLElement;
+    perfil: PerfilDaConta;
+  } | null>(null);
+  const [excluido, definirExcluido] = useState<AtalhoDoPerfil | null>(null);
+  const [erroAtalho, definirErroAtalho] = useState<string | null>(null);
+  const [ocupado, definirOcupado] = useState(false);
+  const dados = perfil.dados;
+  const regiao = dados ? (regiaoConhecida(dados.fuso) ?? FUSO_DE_RESERVA) : null;
+  if (!dados && perfil.erro)
+    return (
+      <TelaEstado
+        titulo="Meu perfil"
+        descricao="Não foi possível carregar seu perfil."
+        icone="erro"
+      >
+        <Botao variante="contorno" onClick={perfil.tentarDeNovo}>
+          Tentar novamente
+        </Botao>
+        {children}
+      </TelaEstado>
+    );
+  async function guardarOrdem(links: PerfilDaConta["links"]) {
+    if (!dados || ocupado) return false;
+    definirOcupado(true);
+    definirErroAtalho(null);
+    try {
+      await salvar(dados, { links: { seen: dados.links, next: links } });
+      return true;
+    } catch (falha) {
+      definirErroAtalho(
+        falha instanceof Error ? falha.message : "Não foi possível guardar os atalhos.",
+      );
+      return false;
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  function mover(indice: number, direcao: -1 | 1) {
+    if (!dados) return;
+    const destino = indice + direcao;
+    if (destino < 0 || destino >= dados.links.length) return;
+    const links = [...dados.links];
+    const [movido] = links.splice(indice, 1);
+    if (!movido) return;
+    links.splice(destino, 0, movido);
+    void guardarOrdem(links);
+  }
+  function desfazer() {
+    if (!dados || !excluido) return;
+    const links = dados.links.map((item) => (item.type === excluido.type ? excluido : item));
+    void guardarOrdem(links).then((salvo) => {
+      if (salvo) definirExcluido(null);
+    });
+  }
+  return (
+    <Bloco titulo="Meu perfil" icone="perfil" className="conta-perfil">
+      {dados ? (
+        <>
+          <div className="conta-perfil-identidade">
+            <AvatarDoPerfil perfil={dados} classe="conta-avatar--perfil" />
+            <div>
+              <strong>{dados.name}</strong>
+              <Botao
+                type="button"
+                variante="texto"
+                onClick={(evento) => definirAcionador(evento.currentTarget)}
+              >
+                Editar perfil e foto
+              </Botao>
+            </div>
+          </div>
+          {acionador && (
+            <DialogoDoPerfil
+              perfil={dados}
+              acionador={acionador}
+              fechar={() => definirAcionador(null)}
+              salvar={salvar}
+            />
+          )}
+          <dl className="conta-perfil-dados">
+            <div>
+              <dt>E-mail</dt>
+              <dd>{dados.email}</dd>
+            </div>
+            <div>
+              <dt>Idioma</dt>
+              <dd>Português do Brasil</dd>
+            </div>
+            <div>
+              <dt>Fuso horário</dt>
+              <dd>{regiao && <LinhaDoFuso daConta={regiao} Previa={Previa} />}</dd>
+            </div>
+          </dl>
+          <div className="conta-atalhos">
+            <h4>Atalhos pessoais</h4>
+            <p>Links disponíveis no rodapé do painel.</p>
+            <ul>
+              {dados.links.map((atalho, indice) => (
+                <li key={atalho.type}>
+                  <Botao
+                    type="button"
+                    variante="texto"
+                    className="conta-atalho-editar"
+                    onClick={(evento) =>
+                      definirLinkAberto({ atalho, acionador: evento.currentTarget, perfil: dados })
+                    }
+                  >
+                    <Icone nome={ICONES_DOS_ATALHOS[atalho.type]} tamanho={20} />
+                    <span>{ROTULOS_DOS_ATALHOS[atalho.type]}</span>
+                    <Icone nome="editar" tamanho={16} />
+                  </Botao>
+                  <Botao
+                    type="button"
+                    variante="texto"
+                    disabled={ocupado || indice === 0}
+                    aria-label={`Subir ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
+                    onClick={() => mover(indice, -1)}
+                  >
+                    Subir
+                  </Botao>
+                  <Botao
+                    type="button"
+                    variante="texto"
+                    disabled={ocupado || indice === dados.links.length - 1}
+                    aria-label={`Descer ${ROTULOS_DOS_ATALHOS[atalho.type]}`}
+                    onClick={() => mover(indice, 1)}
+                  >
+                    Descer
+                  </Botao>
+                </li>
+              ))}
+            </ul>
+            {erroAtalho && <p role="alert">{erroAtalho}</p>}
+            {excluido && (
+              <p role="status">
+                Link excluído.{" "}
+                <Botao type="button" variante="texto" disabled={ocupado} onClick={desfazer}>
+                  Desfazer
+                </Botao>
+              </p>
+            )}
+          </div>
+          {linkAberto && (
+            <DialogoDoAtalho
+              {...linkAberto}
+              fechar={() => definirLinkAberto(null)}
+              salvar={salvar}
+              aoExcluir={definirExcluido}
+            />
+          )}
+        </>
+      ) : (
+        <Esqueleto rotulo="Carregando perfil…" />
+      )}
+      {dados && <SugestaoDeFuso Previa={Previa} />}
+      {children}
+    </Bloco>
+  );
+}
+
+/** Aplica a escolha recebida da conta; a ausência de tema explícito segue o sistema. */
+export function aplicarAparencia(raiz: HTMLElement, escolha: import("./dominio.ts").Aparencia) {
+  if (escolha.tema === "sistema") raiz.removeAttribute("data-mc-theme");
+  else raiz.setAttribute("data-mc-theme", escolha.tema);
+  raiz.toggleAttribute("data-mc-sem-transparencia", !escolha.transparencia);
+  raiz.toggleAttribute("data-mc-reduzir-movimento", escolha.reduzirMovimento);
+}
+
+export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
+export { SecaoDeAparencia };
+
+function usePreferenciaDoSistema(consulta: string) {
+  const [ativa, definir] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia(consulta);
+    const atualizar = () => definir(media.matches);
+    atualizar();
+    media.addEventListener("change", atualizar);
+    return () => media.removeEventListener("change", atualizar);
+  }, [consulta]);
+  return ativa;
+}
+
+/** A tela só guarda uma escolha depois de o serviço confirmar seu recibo. */
+export function AjustesDeAparencia() {
+  const cliente = useCliente();
+  const consulta = useMinhaConta();
+  const [provisoria, definirProvisoria] = useState<Aparencia | null>(null);
+  const [ocupada, definirOcupada] = useState(false);
+  const [erro, definirErro] = useState("");
+  const emCurso = useRef(false);
+  const pendente = useRef<{ chave: string; operacao: Operacao } | null>(null);
+  const escuro = usePreferenciaDoSistema("(prefers-color-scheme: dark)");
+  const reduzMovimento = usePreferenciaDoSistema("(prefers-reduced-motion: reduce)");
+  const reduzTransparencia = usePreferenciaDoSistema("(prefers-reduced-transparency: reduce)");
+  const aumentaContraste = usePreferenciaDoSistema("(prefers-contrast: more)");
+  const lida = consulta.dados?.aparencia;
+
+  async function mudar(escolha: Aparencia) {
+    if (!lida || emCurso.current) return;
+    const anterior: Aparencia = {
+      tema: lida.theme,
+      transparencia: lida.transparency,
+      reduzirMovimento: lida.reduce_motion,
+    };
+    const campos = {
+      theme: { seen: lida.theme, next: escolha.tema },
+      transparency: { seen: lida.transparency, next: escolha.transparencia },
+      reduce_motion: { seen: lida.reduce_motion, next: escolha.reduzirMovimento },
+    };
+    const changes = Object.fromEntries(
+      Object.entries(campos).filter(([, valor]) => valor.seen !== valor.next),
+    );
+    if (!Object.keys(changes).length) return;
+    const chave = JSON.stringify([lida.version, changes]);
+    if (pendente.current?.chave !== chave) {
+      pendente.current = {
+        chave,
+        operacao: criarOperacao(
+          {
+            command: "mudarAparencia",
+            entity_id: cliente.dados.conta,
+            observed_version: lida.version,
+            changes,
+          },
+          cliente,
+        ),
+      };
+    }
+    emCurso.current = true;
+    definirOcupada(true);
+    definirErro("");
+    definirProvisoria(escolha);
+    aplicarAparencia(document.documentElement, escolha);
+    try {
+      const recibo = await cliente.dados.enviar(pendente.current.operacao);
+      pendente.current = null;
+      if (recibo.result !== "applied") {
+        aplicarAparencia(document.documentElement, anterior);
+        definirErro(recibo.message ?? "A aparência mudou em outro lugar. Confira e tente de novo.");
+      } else {
+        consulta.alterar((atual) => ({
+          ...atual,
+          aparencia: {
+            theme: escolha.tema,
+            transparency: escolha.transparencia,
+            reduce_motion: escolha.reduzirMovimento,
+            version: recibo.version ?? lida.version + 1,
+          },
+        }));
+      }
+      await consulta.revalidar();
+    } catch (falha) {
+      aplicarAparencia(document.documentElement, anterior);
+      definirErro(
+        falha instanceof FalhaDeDados && falha.codigo === "sem_permissao"
+          ? "Você não tem permissão para alterar a aparência."
+          : "Sem resposta. Confira a conexão e tente de novo.",
+      );
+    } finally {
+      definirProvisoria(null);
+      definirOcupada(false);
+      emCurso.current = false;
+    }
+  }
+
+  if (!lida)
+    return (
+      <Bloco titulo="Aparência" icone="aparencia">
+        {consulta.erro ? (
+          <>
+            <p role="alert">Não foi possível carregar a aparência. Confira a conexão.</p>
+            <Botao variante="contorno" onClick={consulta.tentarDeNovo}>
+              Tentar novamente
+            </Botao>
+          </>
+        ) : (
+          <Esqueleto rotulo="Carregando aparência…" />
+        )}
+      </Bloco>
+    );
+  return (
+    <SecaoDeAparencia
+      escolha={
+        provisoria ?? {
+          tema: lida.theme,
+          transparencia: lida.transparency,
+          reduzirMovimento: lida.reduce_motion,
+        }
+      }
+      sistemaEscuro={escuro}
+      sistemaReduzMovimento={reduzMovimento}
+      sistemaReduzTransparencia={reduzTransparencia || aumentaContraste}
+      ocupada={ocupada}
+      erro={erro}
+      aoMudar={(valor) => void mudar(valor)}
+    />
+  );
+}
+export { type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
+
+/** O menu nativo pede a mesma gravação dos Ajustes, mesmo em outra tela. */
+export function GerenteDaTransparenciaDoMac() {
+  const cliente = useCliente();
+  const conta = useMinhaConta();
+  const lida = conta.dados?.aparencia;
+  const revalidar = conta.revalidar;
+  const alterar = conta.alterar;
+  const [erro, definirErro] = useState("");
+  const ocupada = useRef(false);
+  const pendente = useRef<{ chave: string; operacao: Operacao } | null>(null);
+  useEffect(() => {
+    const receber = (evento: Event) => {
+      const ligada = (evento as CustomEvent<unknown>).detail;
+      if (typeof ligada !== "boolean" || !lida || ocupada.current || ligada === lida.transparency)
+        return;
+      const anterior: Aparencia = {
+        tema: lida.theme,
+        transparencia: lida.transparency,
+        reduzirMovimento: lida.reduce_motion,
+      };
+      const nova = { ...anterior, transparencia: ligada };
+      const chave = JSON.stringify([lida.version, lida.transparency, ligada]);
+      if (pendente.current?.chave !== chave) {
+        pendente.current = {
+          chave,
+          operacao: criarOperacao(
+            {
+              command: "mudarAparencia",
+              entity_id: cliente.dados.conta,
+              observed_version: lida.version,
+              changes: { transparency: { seen: lida.transparency, next: ligada } },
+            },
+            cliente,
+          ),
+        };
+      }
+      const operacao = pendente.current.operacao;
+      ocupada.current = true;
+      definirErro("");
+      aplicarAparencia(document.documentElement, nova);
+      void cliente.dados
+        .enviar(operacao)
+        .then(async (recibo) => {
+          pendente.current = null;
+          if (recibo.result !== "applied") {
+            aplicarAparencia(document.documentElement, anterior);
+            definirErro(
+              recibo.message ?? "A aparência mudou em outro lugar. Confira e tente de novo.",
+            );
+          } else {
+            alterar((atual) => ({
+              ...atual,
+              aparencia: {
+                ...atual.aparencia,
+                transparency: ligada,
+                version: recibo.version ?? lida.version + 1,
+              },
+            }));
+          }
+          await revalidar();
+        })
+        .catch(() => {
+          aplicarAparencia(document.documentElement, anterior);
+          definirErro("Sem resposta. Confira a conexão e tente de novo.");
+        })
+        .finally(() => {
+          ocupada.current = false;
+        });
+    };
+    window.addEventListener("app:transparencia-da-janela", receber);
+    return () => window.removeEventListener("app:transparencia-da-janela", receber);
+  }, [cliente, lida, revalidar, alterar]);
+  return erro ? <p role="alert">{erro}</p> : null;
+}
