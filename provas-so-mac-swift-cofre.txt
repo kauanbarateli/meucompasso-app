@@ -1,0 +1,9 @@
+provas/so-mac-swift-cofre (da6c77b0eae6bc9f5b9e5a78566c74f1b2386d08): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 63 s
+  error: SwiftCompile normal arm64 apps/mac/Packages/DadosLocais/Sources/ClienteDaAPI.swift failed with a nonzero exit code. Command line:     cd apps
+  apps/mac/Packages/DadosLocais/Sources/ClienteDaAPI.swift:478:17: [1;31merror: [1;39mswitch must be exhaustive[0;0m
+  [0;36m|[0;0m                 |- [1;31merror: [1;39mswitch must be exhaustive[0;0m
+  error: Build failed
+  error: fatalError
