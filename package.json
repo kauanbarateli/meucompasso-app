@@ -1,0 +1,42 @@
+{
+  "name": "@app/raiz",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=26.13.0 <27"
+  },
+  "scripts": {
+    "verificar": "pnpm tipos && pnpm estilo && pnpm fronteiras && pnpm testes",
+    "tipos": "tsc -b",
+    "estilo": "biome check --error-on-warnings .",
+    "estilo:corrigir": "biome check --write .",
+    "fronteiras": "node config/fronteiras/verificar.ts",
+    "testes": "vitest run",
+    "banco:recriar": "node infra/banco/recriar.ts",
+    "banco:subir": "node infra/banco/comandos.ts subir",
+    "banco:parar": "node infra/banco/comandos.ts parar",
+    "banco:apagar": "node infra/banco/comandos.ts apagar",
+    "senhas:gerar": "node infra/senhas/gerar.ts",
+    "trabalhos:falhas": "node infra/banco/falhas.ts listar",
+    "trabalhos:reprocessar": "node infra/banco/falhas.ts reprocessar"
+  },
+  "dependencies": {
+    "@neon/config": "1.19.0",
+    "@neon/env": "2.1.32"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "ajv": "8.20.0",
+    "dependency-cruiser": "18.9.1",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
