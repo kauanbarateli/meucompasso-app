@@ -12,6 +12,7 @@ import { navegarSemAvisoDeRascunho } from "@app/cliente/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { limparNaSaida, prepararLimpezaDaSaida } from "./rascunhos-web.ts";
 import "./saida.css";
 
 const CANAL = "saida";
@@ -122,6 +123,7 @@ export function FormularioDeSair({ conta }: { conta: string }) {
     evento.preventDefault();
     const formulario = evento.currentTarget;
     setFalha(false);
+    const preparo = await prepararLimpezaDaSaida();
     try {
       const resposta = await fetch("/api/sair", {
         method: "POST",
@@ -141,6 +143,7 @@ export function FormularioDeSair({ conta }: { conta: string }) {
       descartar(() => formulario.submit());
       return;
     }
+    await limparNaSaida(preparo);
     canalDeSaida().postMessage(conta);
     descartar(() => window.location.replace("/"));
   }
