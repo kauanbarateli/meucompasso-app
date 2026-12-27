@@ -4,7 +4,10 @@ import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { provedorDoGoogle } from "@app/conexoes/servidor";
 import type { Contexto } from "@app/servidor/modulo";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { z } from "zod";
 import { type Bancada, conta, montarBancada, type Pessoa } from "./apoio.ts";
+
+const trabalhosAgendados = z.array(z.object({ run_at: z.date() }));
 
 let bancada: Bancada;
 let google: ReturnType<typeof criarGoogleSimulado>;
@@ -495,9 +498,11 @@ it("ler a cópia adia o registro por dez minutos e adianta sem duplicar uma conf
   );
   expect(JSON.stringify(copia)).not.toContain("events_read_at");
   const pendentes = async () =>
-    bancada.ambiente.comoAdmin(
-      "SELECT run_at FROM jobs WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status='pending'",
-      [pessoa.titular, calendario],
+    trabalhosAgendados.parse(
+      await bancada.ambiente.comoAdmin(
+        "SELECT run_at FROM jobs WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status='pending'",
+        [pessoa.titular, calendario],
+      ),
     );
   expect(await pendentes()).toHaveLength(1);
   expect((await pendentes())[0]?.run_at.toISOString()).toBe(bancada.ambiente.relogio.agora());
@@ -527,9 +532,11 @@ it.each([
     [pessoa.titular, conexao, leitura],
   );
   await bancada.executor.executar();
-  const trabalhos = await bancada.ambiente.comoAdmin(
-    "SELECT run_at FROM jobs WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status='pending'",
-    [pessoa.titular, calendario],
+  const trabalhos = trabalhosAgendados.parse(
+    await bancada.ambiente.comoAdmin(
+      "SELECT run_at FROM jobs WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status='pending'",
+      [pessoa.titular, calendario],
+    ),
   );
   expect(trabalhos).toHaveLength(1);
   expect(trabalhos[0]?.run_at.toISOString()).toBe(
