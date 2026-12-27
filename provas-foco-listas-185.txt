@@ -1,0 +1,37 @@
+provas/foco-listas-185 (5d8534fc214bffaefdf6529b29609b907f81d936): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 49 s, 139 passaram, 9 falharam, 0 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(23) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta ⇒ AssertionError: expected [ 'abrirCofrePorRecuperacao', …(185) ] to deeply equal [ 'abrirCofrePorRecuperacao', …(179) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:22:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábitos, Biblioteca, Captura, Notas, Drive e Conta ⇒ AssertionError: expected [ 'agendaDoPainel', …(88) ] to deeply equal [ 'agendaDoPainel', …(87) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:258:24 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+no
+  1x a troca de e-mail compartilha a janela da credencial válida ⇒ Error: promise resolved "true" instead of rejecting at Assertion.__VITEST_REJECTS__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:21
+  1x o aceite dos textos apagar uma linha não leva outras junto onde a pessoa pode apagar ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cadastro.banco.test.ts:592:7 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ error: inconsistent types deduced for parameter $1 at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.comoAdmin (/home/runn
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(58) ] to deeply equal [ 'aparencia', 'aporte', …(57) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:341:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_erasures', …(107) ] to deeply equal [ 'account_erasures', …(108) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1455:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: assistant_proposals sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:2201:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  diferença: - []
+  diferença: + [
+  diferença: +   "assistente: código de recibo não enumerável em modules/assistente/lib/propostas.ts:100",
+  diferença: +   "assistente.propostasDoAssistente: falta formato em RespostaDoContrato.swift",
+  diferença: +   "assistente.propostasDoAssistente: falta exemplo de dados em respostas-do-servico.json",
+  diferença: +   "assistente.confirmarProposta: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "assistente.prepararProposta: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "assistente.recusarProposta: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "assistente.desfazerProposta: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo acao_indisponivel em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo acao_indisponivel em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo ja_decidida em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo ja_decidida em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo proposta_mudou em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo proposta_mudou em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo janela_da_origem em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo janela_da_origem em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo sem_desfazer em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo sem_desfazer em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo ja_mudou em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo ja_mudou em respostas-do-servico.json",
+  diferença: +   "conexoes.desligarGmailDoGoogle: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "clickup.tarefasClickUpDoAgente: falta capacidade delegável em aplicativos.ts",
+  diferença: +   "clickup.tarefasClickUpDoAgente: falta formato em RespostaDoContrato.swift",
