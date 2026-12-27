@@ -265,7 +265,11 @@ enum RespostaDoContrato {
         ]),
         "detalheDaTarefa": .nulavel(tarefa),
         "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
-        "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
+        "minhaConta": .nulavel(.objeto([
+            "nome": .texto, "email": .texto, "fuso": fuso,
+            "aparencia": .objeto(["theme": .um(["sistema", "claro", "grafite"]),
+                                  "transparency": .logico, "reduce_motion": .logico, "version": .positivo]),
+        ])),
         "perfilDaConta": .nulavel(.objeto([
             "id": identificador, "version": .positivo, "name": .texto, "email": .texto, "fuso": fuso,
             "photo_id": .nulavel(identificador),

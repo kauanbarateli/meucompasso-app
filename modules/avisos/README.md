@@ -13,6 +13,8 @@ A central é o registro oficial dos avisos; Mac e e-mail serão canais que parte
 
 Acompanha cada fonte e a conta, por causa do fuso. O trabalho leva só tipo e identificador; o de um aviso é acordado na hora dele e relê item, escolha, preferência e fuso antes de tocar. Como a fila só anda depois de uma resposta ou a cada 30 minutos, o toque pode sair com atraso num serviço parado; a central conta o vencido como tocado mesmo assim.
 
+Com a tela parada o sino não consulta: marca a próxima leitura para a hora do próximo aviso, e relê pouco depois de um comando.
+
 ## Regras
 
 - **A ocorrência é o horário de parede**: prazo, hora e antecedência. Trocar o fuso muda o instante, e não cria outra; mudar o prazo ou a hora cria outra e cancela a que não tocou.

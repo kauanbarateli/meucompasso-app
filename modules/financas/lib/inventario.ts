@@ -22,7 +22,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     guarda: "As suas contas a pagar: o nome, o valor, o vencimento e a hora do aviso.",
     para: "Mostrar o que falta pagar e avisar na hora que você escolheu.",
     prazo:
-      "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão, e a limpeza diária a apaga depois.",
+      "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão. A limpeza diária apaga a conta a pagar em até 33 dias após a exclusão.",
     recebe,
   },
   {
@@ -30,6 +30,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     colunas: {
       owner_id: "identificacao",
       id: "tecnico",
+      version: "tecnico",
       bill_id: "tecnico",
       amount_cents: "texto",
       paid_on: "texto",

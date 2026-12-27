@@ -120,6 +120,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             .selectFrom("bill_payments")
             .select([
               "id",
+              "version",
               "bill_id",
               "amount_cents",
               sql<string>`paid_on::text`.as("paid_on"),

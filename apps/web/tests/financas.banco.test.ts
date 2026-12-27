@@ -136,6 +136,8 @@ describe("baixa", () => {
 describe("aviso da conta a pagar", () => {
   it("aparece na Central com o nome e a hora, e toca", async () => {
     const id = await criar(a);
+    // O horário é campo da conta: quem marca o aviso é a fila, que roda depois da resposta.
+    await fila();
     expect((await central(a)).proximos).toMatchObject([
       { tipo: "contaapagar", item: id, titulo: "Energia elétrica", horario: AS_17 },
     ]);

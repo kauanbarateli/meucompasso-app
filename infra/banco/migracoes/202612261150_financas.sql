@@ -20,6 +20,7 @@ CREATE INDEX bills_por_vencimento ON bills (owner_id, due_on) WHERE deleted_at I
 CREATE TABLE bill_payments (
   owner_id uuid NOT NULL,
   id uuid NOT NULL,
+  version integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   bill_id uuid NOT NULL,
   amount_cents integer NOT NULL CHECK (amount_cents BETWEEN 1 AND 999999999),
   paid_on date NOT NULL,
