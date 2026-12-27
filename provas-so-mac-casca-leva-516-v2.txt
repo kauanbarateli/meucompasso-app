@@ -1,0 +1,5 @@
+provas/so-mac-casca-leva-516-v2 (e339547d0ba42c9c126da80eee6fdf7b956aeac9): VERMELHO
+minutos: 5
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 250 s, 140 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › ClickUp no app: a conta ligada é cuidada aqui, e só a chave nova vai ao navegador ⇒ Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'ClickUp' }).getByRole('button', { name: 'Confirmar desconexão' }) 1486 | await expect(janela.getByLabel("Chave do ClickUp")).toHaveCount(0); 1487 | await janela.getByRole("button", { name: "Desconectar", exact: true }).click(); > 1488 | await janela.getByRole("button", { name: "Confirmar desconexão" }).click(); | ^ 1489 | await expect.poll(() => comandos(page)).toContain("desconectarServico"); 1490 | }); 1491 | at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/roteiro/casca.spec.ts:1488:70
