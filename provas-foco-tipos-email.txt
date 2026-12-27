@@ -1,4 +1,13 @@
-provas/foco-tipos-email (30cd84b641922fd10fb3d6602af7f53fa6ca7488): VERDE
+provas/foco-tipos-email (358d2955f26424b6564253b384c3cbca1b0d9060): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 18 s
+tipos: failure, 24 s
+  $ tsc -b
+  apps/mac/pacote/painel.tsx(59,43): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'somenteNavegador' does not exist in type 'Attributes'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1021 files in 1233ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  Fronteiras: nenhuma violação.
