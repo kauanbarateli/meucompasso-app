@@ -137,7 +137,7 @@ export function criarGoogleSimulado({
         if (lista.some((item) => item.status !== "cancelled" && !Number.isFinite(fim(item))))
           return new Response(null, { status: 503 });
         const encontrada = lista
-          .filter((item) => item.status !== "cancelled" && fim(item) > desde)
+          .filter((item) => item.status !== "cancelled" && fim(item) >= desde)
           .sort((a, b) => fim(a) - fim(b))
           .slice(0, 1);
         return Response.json({ items: encontrada });
