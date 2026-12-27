@@ -114,10 +114,8 @@ test("excluir relê a tarefa da outra aba antes de permitir repetir", async ({
 });
 
 test("Voltar protege o rascunho durante o envio e depois devolve o foco", async ({ page, app }) => {
-  await app.abrir();
-  const titulo = "Detalhe com envio em andamento";
-  await app.tarefaDeOntem(titulo);
-  await page.evaluate(() => {
+  // A sonda observa a travessia antes que a janela possa retê-la no ouvinte antecipado.
+  await page.addInitScript(() => {
     window.addEventListener(
       "popstate",
       () => {
@@ -126,6 +124,9 @@ test("Voltar protege o rascunho durante o envio e depois devolve o foco", async 
       true,
     );
   });
+  await app.abrir();
+  const titulo = "Detalhe com envio em andamento";
+  await app.tarefaDeOntem(titulo);
   const detalhe = await abrirDetalhe(page, titulo);
   const campo = detalhe.getByLabel("Título", { exact: true });
   await campo.fill("Rascunho conservado");

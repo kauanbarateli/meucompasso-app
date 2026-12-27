@@ -135,6 +135,7 @@ export function criarApi(fontes: FontesDaApi): Api {
 
   /** Conta e trabalho na mesma transação, já no papel da pessoa. */
   function comConta<T>(sessao: Sessao, trabalho: (contexto: Contexto) => Promise<T>) {
+    const { capacidades } = sessao;
     return banco.comoPessoa(sessao.titular, async (transacao: Transacao) => {
       const dados = await contaComAceite(fontes, transacao, sessao.titular);
       return trabalho({
@@ -142,6 +143,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         titular: sessao.titular,
         fuso: dados.fuso,
         agora: relogio.agora(),
+        temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
       });
     });
   }

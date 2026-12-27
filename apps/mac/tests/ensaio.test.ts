@@ -248,6 +248,63 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.fechar();
   });
 
+  it("abre a Biblioteca pelo menu do app e relê a página gravada pela ponte nativa", async () => {
+    const app = await abrir(instalada);
+    const atalho = `document.querySelector('nav a[href="/biblioteca"]')`;
+    const titulo = `document.querySelector("main h1")?.textContent === "Biblioteca"`;
+    const janelaAberta = `document.querySelector("dialog[open]")`;
+    const preencher = (campos: Record<string, string>) =>
+      app.js(`
+        const janela = ${janelaAberta};
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        for (const [rotulo, valor] of Object.entries(${JSON.stringify(campos)})) {
+          const rotuloDoCampo = [...janela.querySelectorAll("label")]
+            .find((label) => label.textContent.trim() === rotulo);
+          const campo = rotuloDoCampo.control;
+          set.call(campo, valor);
+          campo.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      `);
+
+    await app.ate(atalho);
+    await app.js(`${atalho}.click();`);
+    await app.ate(`${titulo} && ${comTexto("Adicione um livro para acompanhar sua leitura.")}`);
+    expect((await app.estado()).url).toBe("pacote://app/biblioteca");
+
+    await app.js(clicar("Adicionar livro"));
+    await app.ate(`${janelaAberta}?.querySelector("input")`);
+    await preencher({
+      Título: "Livro do ensaio",
+      "Página atual": "120",
+      "Total de páginas": "240",
+    });
+    await app.js(clicar("Adicionar ao painel"));
+    await app.ate(`!${janelaAberta} && ${comTexto("Página 120 de 240")}`);
+
+    await app.js(clicar("Registrar leitura"));
+    await app.ate(`${janelaAberta}?.querySelector("input")`);
+    await preencher({ "Página em que parou": "90", "Minutos lidos": "7" });
+    await app.js(clicar("Salvar leitura"));
+    // A volta exige que o recibo de confirmação atravesse o Swift e chegue ao diálogo.
+    await app.ate(`${janelaAberta}?.innerText.includes("Confirmar volta")`);
+    await app.js(clicar("Confirmar volta"));
+    await app.ate(`!${janelaAberta} && ${comTexto("Página 90 de 240")}`);
+
+    await app.js('document.documentElement.dataset.antesDeRecarregar = "sim";');
+    await app.menu("Recarregar");
+    await app.ate(`
+      !document.documentElement.dataset.antesDeRecarregar && ${titulo} &&
+      ${comTexto("Página 90 de 240")} && ${comTexto("37,5%")}
+    `);
+    await app.ate(`
+      [...document.querySelectorAll('[aria-label="Registros de leitura"] li')].some(
+        (registro) => registro.innerText.includes("Página 90") && registro.innerText.includes("7 min")
+      )
+    `);
+    expect((await app.estado()).url).toBe("pacote://app/biblioteca");
+    await app.fechar();
+  });
+
   it("recarregada com o envio sem recibo, confirma a tarefa em vez de criar outra", async () => {
     const TITULO = "Envio que ficou sem recibo";
     const app = await abrir(instalada);

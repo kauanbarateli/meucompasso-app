@@ -42,6 +42,12 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
         },
         {
+          nome: "Seus eventos e reservas na Agenda",
+          paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar um compromisso da Agenda até o 30º dia após a exclusão. A limpeza diária apaga o compromisso em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Seus livros e seu histórico de leitura",
           paraQue: "Retomar o livro e acompanhar a página, o tempo e o ritmo de leitura.",
           prazo:
@@ -172,6 +178,12 @@ export default {
           paraQue: "Mostrar e organizar o que você anotou.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Título, local, descrição, categoria, horário, repetição e exceções de eventos na Agenda. Nas reservas, horário e identificador da tarefa ligada.",
+          paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar um compromisso da Agenda até o 30º dia após a exclusão. A limpeza diária apaga o compromisso em até 33 dias após a exclusão.",
         },
         {
           nome: "Os livros que você cadastrou: título, autor, edição e total de páginas.",

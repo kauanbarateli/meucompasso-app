@@ -19,6 +19,8 @@ export interface Contexto {
   titular: Id;
   fuso: Fuso;
   agora: Instante;
+  /** Capacidade da sessão deste pedido. Ausente vale como falso, inclusive em trabalhos. */
+  temCapacidade?(capacidade: string): boolean;
 }
 
 export type Campos = Record<string, unknown>;
@@ -62,11 +64,8 @@ export type Comando = AcessoDaOperacao & {
   sigilosos?: readonly string[];
 };
 
-/** Recusa decidida na mesma transação contra o que está gravado, com recibo. */
-export interface Impedimento {
-  code: string;
-  message: string;
-}
+/** Resultado da conferência do módulo contra o que está gravado, na mesma transação. */
+export type Impedimento = { code: string; message: string } | { conflito: string };
 
 export type ComandoComImpedimento = Comando & {
   /** Na mesma transação, após validar os campos e verificar conflitos. Na exclusão, campos é vazio. */

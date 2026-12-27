@@ -231,9 +231,18 @@ importers:
 
   apps/mac:
     dependencies:
+      '@app/agenda':
+        specifier: workspace:*
+        version: link:../../modules/agenda
+      '@app/arquivos':
+        specifier: workspace:*
+        version: link:../../modules/arquivos
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
+      '@app/biblioteca':
+        specifier: workspace:*
+        version: link:../../modules/biblioteca
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
@@ -280,6 +289,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@app/agenda':
+        specifier: workspace:*
+        version: link:../../modules/agenda
       '@app/arquivos':
         specifier: workspace:*
         version: link:../../modules/arquivos
@@ -350,6 +362,33 @@ importers:
       vite:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)
+
+  modules/agenda:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/tarefas':
+        specifier: workspace:*
+        version: link:../tarefas
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   modules/arquivos:
     dependencies:

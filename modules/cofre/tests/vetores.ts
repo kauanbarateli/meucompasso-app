@@ -139,11 +139,11 @@ async function conferir() {
   await prova("nonces variam, enviam-se resumos e a chave do Cofre é zerada", async () => {
     const sorteios: Uint8Array[] = [];
     const original = crypto.getRandomValues;
-    crypto.getRandomValues = (bytes) => {
+    crypto.getRandomValues = ((bytes: Uint8Array) => {
       const valor = original.call(crypto, bytes);
       if (bytes instanceof Uint8Array) sorteios.push(bytes);
       return valor as typeof bytes;
-    };
+    }) as typeof crypto.getRandomValues;
     const senha = "Frase sintética para guardar ☁";
     try {
       const primeira = await cofre.preparar(senha);

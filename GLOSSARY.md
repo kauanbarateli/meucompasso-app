@@ -106,6 +106,20 @@ O espaço individual de credenciais com desbloqueio próprio, fora da busca gera
 **Chave de recuperação do Cofre**:
 Chave única gerada no aparelho durante a configuração. A pessoa a guarda separada da senha do **Cofre** e confirma que guardou antes do primeiro item. Retomar uma configuração interrompida gera outra chave.
 
+## Agenda
+
+**Evento próprio**:
+Um compromisso pessoal criado na Agenda, com título e, se a pessoa quiser, local e descrição. Pode ocupar um horário ou o dia inteiro e pode se repetir.
+
+**Série**:
+A regra que gera ocorrências de um evento próprio a partir de seu dia inicial.
+
+**Exceção**:
+Uma alteração ou exclusão aplicada a uma ocorrência identificada pelo dia original na série.
+
+**Reserva de tempo**:
+Um horário na Agenda ligado a uma tarefa, com duração própria. Excluir a tarefa esconde a reserva, e restaurar a tarefa devolve a reserva à Agenda.
+
 ## Leitura
 
 **Biblioteca**:

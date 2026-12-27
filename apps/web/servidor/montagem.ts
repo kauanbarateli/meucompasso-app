@@ -1,5 +1,6 @@
 /** Junta os módulos, o banco e a identidade na API e na fila. Regra não mora aqui. */
 import { randomFillSync } from "node:crypto";
+import { criarAgendaNoServidor } from "@app/agenda/servidor";
 import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Relogio } from "@app/base/relogio";
@@ -26,6 +27,7 @@ import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
 const relogio = { agora: () => instante(new Date().toISOString()) };
 const ids = criarGeradorDeIds({ relogio, preencherComAleatorios: randomFillSync });
 const registrar = (registro: object) => console.log(JSON.stringify(registro));
+const agendaNoServidor = criarAgendaNoServidor(registrar);
 
 export const CONTA = contaNoServidor;
 export function cofreLiberado(titular: string): boolean {
@@ -37,6 +39,7 @@ export function cofreLiberado(titular: string): boolean {
 export const MODULOS = [
   contaNoServidor,
   tarefasNoServidor,
+  agendaNoServidor,
   bibliotecaNoServidor,
   arquivosNoServidor,
   moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),

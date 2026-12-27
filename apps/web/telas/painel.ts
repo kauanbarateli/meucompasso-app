@@ -1,5 +1,6 @@
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
+import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
@@ -10,7 +11,12 @@ import {
   type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
-import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/tarefas/interface";
+import {
+  type AcaoRegistradaDaTarefa,
+  blocoDeTarefasDeHoje,
+  ContadorDeTarefas,
+  ListaDeTarefas,
+} from "@app/tarefas/interface";
 import { createElement } from "react";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
@@ -20,7 +26,9 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
   blocoDoDrive,
   blocoDeLeituraAtual,
+  blocoDaAgenda,
 ];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
 const TelaPainel = () => {
   const { dados, erro } = useMinhaConta();
   const { relogio } = useCliente();
@@ -68,6 +76,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     Tela: TelaTarefas,
     Contador: ContadorDeTarefas,
   },
+  telaDaAgenda,
   {
     id: "biblioteca",
     titulo: "Biblioteca",

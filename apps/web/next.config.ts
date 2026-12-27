@@ -32,6 +32,7 @@ const configuracao = (fase: string): NextConfig => ({
   },
   // Os pacotes do repositório chegam em TypeScript.
   transpilePackages: [
+    "@app/agenda",
     "@app/arquivos",
     "@app/base",
     "@app/biblioteca",
