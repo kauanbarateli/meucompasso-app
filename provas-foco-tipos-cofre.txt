@@ -1,4 +1,4 @@
-provas/foco-tipos-cofre (6b174c452bc6ccec5039f68d2a0a25fc8fc9a522): VERDE
+provas/foco-tipos-cofre (a2871eb79df61a38f1f2ea120f89fa17838b7d10): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 25 s
+tipos: success, 22 s
