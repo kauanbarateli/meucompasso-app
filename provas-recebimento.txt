@@ -1,26 +1,60 @@
-provas/recebimento (0d7d19196b74efacddbd88a41f2540ca0466879c): VERMELHO
-minutos: 31
+provas/recebimento (3ac0c126b37788fcc2799e7ee8194837c7d0bff4): VERMELHO
+minutos: 45
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
 compilacao: success, 22 s
-roteiro-1de4: failure, 471 s (preparo 61 s), 226 passaram, 1 falharam, 74 pulados
-  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark ⇒ Error: Bom dia, Pessoa. deve ser igual a 04f2ddc em 1280 expect(received).toBe(expected) // Object.is equality Expected: true Received: false
-roteiro-3de4: failure, 421 s (preparo 61 s), 143 passaram, 4 falharam, 124 pulados
-  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=6019 [pid=6019][err] Cannot parse arguments: Unknown option --lang=
-  [next-safari] cadastro.spec.ts › primeiro acesso: escrever antes de a tela saber do envio antigo › sem resposta à pergunta, salvar espera um limite e reaproveita o envio ⇒ Test timeout of 30000ms exceeded.
-  [next-safari] historico-de-janela.spec.ts › tema light › recarregar uma janela aberta não acrescenta uma volta vazia ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Ajustes', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Ajustes', exact: true }) with timeout 5000ms - waiting for getByRol
-  [next-safari] historico-de-janela.spec.ts › tema dark › recarregar uma janela aberta não acrescenta uma volta vazia ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Ajustes', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Ajustes', exact: true }) with timeout 5000ms - waiting for getByRol
-roteiro-4de4: success, 415 s (preparo 69 s), 242 passaram, 0 falharam, 88 pulados
-testes-1de2: success, 229 s (preparo 19 s), 1365 passaram, 0 falharam, 98 pulados
-testes-2de2: failure, 107 s (preparo 20 s), 1168 passaram, 1 falharam, 79 pulados
-  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro ⇒ AssertionError: expected function to throw an error, but it didn't at /home/runner/work/meucompasso-app/meucompasso-app/packages/base/tests/tempo.test.ts:142:51 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
-tipos: success, 18 s
-sem relatório: roteiro-2de4
-não rodou: roteiro aceite.spec.ts
-não rodou: roteiro cobertura.spec.ts
-não rodou: roteiro conta-e-painel.spec.ts
-não rodou: roteiro drive.spec.ts
-não rodou: roteiro marca.spec.ts
-não rodou: roteiro politica.spec.ts
-não rodou: roteiro tarefas-capturas.spec.ts
-não rodou: roteiro tarefas-coberta.spec.ts
-não rodou: roteiro tarefas.spec.ts
+roteiro-1de4: success, 375 s (preparo 67 s), 196 passaram, 0 falharam, 60 pulados
+roteiro-2de4: success, 510 s (preparo 64 s), 251 passaram, 0 falharam, 179 pulados
+roteiro-3de4: failure, 521 s (preparo 61 s), 190 passaram, 1 falharam, 107 pulados
+  [next-safari] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Descrição sintética" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descr
+roteiro-4de4: failure, 515 s (preparo 63 s), 208 passaram, 1 falharam, 119 pulados
+  [next-safari] cadastro.spec.ts › o primeiro acesso tem as medidas dos quadros 5-162 e 5-195 ⇒ Error: page.evaluate: Error: .primeira-previa-caixa
+testes-1de2: success, 325 s (preparo 27 s), 982 passaram, 0 falharam, 79 pulados
+testes-2de2: failure, 148 s (preparo 19 s), 1566 passaram, 1 falharam, 98 pulados
+  apps/web/tests/timbro.banco.test.ts › recusa fim da sessão antes de concluir um envio aberto ⇒ TypeError: Cannot read properties of undefined (reading 'items') at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro.banco.test.ts:611:54 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+tipos: failure, 20 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/reunioes/lib/pedido.ts:19:22 lint/complexity/noUselessEscapeInRegex  FIXABLE  ━━━━━━━━━━━━━━
+    i The character doesn't need to be escaped.
+      17 │ function conferirEstrutura(texto: string) {
+      18 │   const niveis: Nivel[] = [];
+    > 19 │   const sinais = /[{}\[\]",:]/g;
+         │                      ^^
+      20 │   let chave = "";
+      21 │   for (let sinal = sinais.exec(texto); sinal !== null; sinal = sinais.exec(texto)) {
+    i The character should only be escaped if it is outside a character class or under the `v` flag.
+    i Safe fix: Unescape the character.
+      19 │ ··const·sinais·=·/[{}\[\]",:]/g;
+         │                      -
+  apps/web/roteiro/drive-capturas.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      757 757 │   }
+      758 758 │
+      759     │ - test("transcrição·no·Drive·indica·origem·e·leitura·indisponível",·async·({·app,·browserName,·casca,·page·})·=>·{
+          759 │ + test("transcrição·no·Drive·indica·origem·e·leitura·indisponível",·async·({
+          760 │ + ··app,
+          761 │ + ··browserName,
+          762 │ + ··casca,
+          763 │ + ··page,
+          764 │ + })·=>·{
+      760 765 │     const capturar = casca === "next" && browserName === "chromium";
+      761 766 │     const combinacoes = capturar
+      ······· │
+      770 775 │     const dados = { ...dadosDoDrive(), items: [transcricao] };
+      771 776 │     if (casca === "memoria") {
+      772     │ - ····await·page.evaluate((drive)·=>·{·window.memoria.drive·=·drive;·},·dados);
+          777 │ + ····await·page.evaluate((drive)·=>·{
+          778 │ + ······window.memoria.drive·=·drive;
+          779 │ + ····},·dados);
+      773 780 │     } else {
+      774     │ - ····await·page.route("**/api/v1/consultas/drive",·(rota)·=>·rota.fulfill({·json:·{·data:·dados·}·}));
+          781 │ + ····await·page.route("**/api/v1/consultas/drive",·(rota)·=>
+          782 │ + ······rota.fulfill({·json:·{·data:·dados·}·}),
+          783 │ + ····);
+      775 784 │     }
+      776 785 │     await page.getByRole("link", { name: "Drive", exact: true }).click();
+  apps/web/roteiro/memoria/dados.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      193 193 │         if (leitura !== undefined) return leitura;
+      194 194 │         if (nome === "drive") {
+      195     │ - ········return·controle.drive·??·{·items:·[],·total_bytes:·0,·trash_bytes:·0,·uploads_available:·false·};
