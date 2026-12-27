@@ -1,0 +1,4 @@
+provas/foco-ab-trabalho-2 (176fbf5fe45c79fd966a552321791cee0b0ac746): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 36 s, 11 passaram, 0 falharam, 0 pulados
