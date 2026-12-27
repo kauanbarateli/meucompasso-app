@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pedido de recebimento",
+  "x-copia": {
+    "storage_view": "sync_records",
+    "sources": [
+      { "entity_type": "tarefa", "read_query": "listaDeTarefas" },
+      { "entity_type": "habito", "read_query": "rotinaDeHabitos" }
+    ]
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "request_id", "cursor"],
+  "properties": {
+    "contract": { "const": "sync/v1" },
+    "request_id": { "type": "string", "minLength": 1 },
+    "cursor": { "type": ["string", "null"], "minLength": 1 },
+    "types": {
+      "type": "array",
+      "items": { "enum": ["tarefa", "habito"] },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  }
+}
