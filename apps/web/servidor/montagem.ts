@@ -57,7 +57,7 @@ import {
 } from "@app/servidor/email";
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
-import { criarInterruptores } from "@app/servidor/interruptores";
+import { criarInterruptores, desativadoPelaPessoa } from "@app/servidor/interruptores";
 import {
   agendar,
   type ModuloDeclarado,
@@ -101,6 +101,7 @@ const capturaNoServidor = criarCapturaNoServidor(DESTINOS_DA_CAPTURA);
 export const NOMES_DOS_ALVOS = {
   tarefas: "Tarefas",
   projetos: "Projetos",
+  clickup: "ClickUp",
   habitos: "Hábitos",
   agenda: "Agenda",
   financas: "Finanças",
@@ -327,6 +328,15 @@ export function montar(
     (await conexoesParaIa(contexto))
       .filter((item) => item.servico === "clickup" && item.permissoes.includes("consultar_tarefas"))
       .map((item) => item.id);
+  // Com Conexões desativadas, a busca não usa conta nenhuma.
+  const contasDoClickUp = async (contexto: Parameters<typeof conexoesParaIa>[0]) =>
+    (await desativadoPelaPessoa(contexto, "conexoes"))
+      ? []
+      : (await conexoesParaIa(contexto))
+          .filter(
+            (item) => item.servico === "clickup" && item.permissoes.includes("consultar_tarefas"),
+          )
+          .map((item) => ({ id: item.id, nome: item.rotulo }));
   const transporteClickUp = simulados.find(
     (item) => item.servico === "clickup",
   )?.transportarClickUp;
@@ -349,7 +359,9 @@ export function montar(
   };
   const clickup = criarClickupNoServidor(
     autorizadas,
-    transporteClickUp ? { portas, ids, transportar: transporteClickUp } : undefined,
+    transporteClickUp
+      ? { portas, ids, transportar: transporteClickUp, contas: contasDoClickUp }
+      : undefined,
   );
   const origemClickUp = origemDeTarefasClickUp(autorizadas, (conta, consulta) =>
     banco.lerComoPessoa(conta.titular, (transacao) => consulta({ ...conta, banco: transacao })),

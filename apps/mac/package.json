@@ -21,6 +21,7 @@
     "@app/biblioteca": "workspace:*",
     "@app/busca": "workspace:*",
     "@app/captura": "workspace:*",
+    "@app/clickup": "workspace:*",
     "@app/cliente": "workspace:*",
     "@app/cofre": "workspace:*",
     "@app/conta": "workspace:*",

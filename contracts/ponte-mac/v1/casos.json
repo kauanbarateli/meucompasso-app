@@ -2089,8 +2089,8 @@
     }
   },
   {
-    "caso": "a página entrega miniatura limitada para a cópia da conta ativa",
-    "recusa": null,
+    "caso": "a página não entrega bytes para a cópia da conta ativa",
+    "recusa": "campo_invalido",
     "pedido": {
       "contract": "ponte-mac/v1",
       "type": "copia",
@@ -2310,6 +2310,93 @@
       "completed": 0,
       "next": null,
       "email": "sintetico@exemplo.invalid"
+    }
+  },
+  {
+    "caso": "procura no ClickUp com uma letra só",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "procurarNoClickUp",
+      "params": {
+        "termo": "e"
+      }
+    }
+  },
+  {
+    "caso": "procura no ClickUp sem o que procurar",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "procurarNoClickUp",
+      "params": {
+        "continuar": "WyJhIl0"
+      }
+    }
+  },
+  {
+    "caso": "procura no ClickUp com parâmetro a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "procurarNoClickUp",
+      "params": {
+        "termo": "etapa",
+        "grupo": "tarefa"
+      }
+    }
+  },
+  {
+    "caso": "procura no ClickUp com ponto de continuação fora do formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "procurarNoClickUp",
+      "params": {
+        "termo": "etapa",
+        "continuar": "a b"
+      }
+    }
+  },
+  {
+    "caso": "tarefa do ClickUp sem identificador",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "tarefaNoClickUp",
+      "params": {
+        "conexao": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21"
+      }
+    }
+  },
+  {
+    "caso": "tarefa do ClickUp com caminho no identificador",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "tarefaNoClickUp",
+      "params": {
+        "identificador": "../outra"
+      }
+    }
+  },
+  {
+    "caso": "tarefa do ClickUp com conexão que não é identificador",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "tarefaNoClickUp",
+      "params": {
+        "identificador": "86a1b2c3",
+        "conexao": "minha"
+      }
     }
   }
 ]

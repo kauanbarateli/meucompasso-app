@@ -60,6 +60,10 @@ A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJ
 
 Consulta fora da tabela não leva `params`. Parâmetro desconhecido, `params` vazio ou valor fora do formato são `campo_invalido`, decidido no app. A tabela está em `Ponte.swift` e em `packages/cliente/mac.ts`; consulta nova com parâmetro muda os dois.
 
+## A consulta de fora
+
+`procurarNoClickUp` e `tarefaNoClickUp` leem um provedor na hora. São consultas com texto digitado: o app as manda por `POST /api/v1/consultas/<nome>`, com a entrada no corpo, e espera o prazo longo. Só existem com internet: a cópia não responde por elas e nada do que vem é guardado. Sem rede, a resposta é `sem_internet` e a tela diz que a busca precisa de internet.
+
 ## A conta
 
 - `account` é o identificador opaco da conta da sessão em uso: letras, números, `-` e `_`, até 64. Nunca nome, e-mail ou sessão: o que tiver outro formato vira `error` com `sem_resposta`.
@@ -134,6 +138,7 @@ URL de armazenamento, credencial nem bytes do arquivo.
 No pedido `diagnostico`, a página envia somente `code` e `screen` das listas do esquema. O app encaminha o aviso pela própria rede. Uma resposta de falha do serviço pode trazer `request_id`, que a página mostra junto do erro.
 O canal `temaDaJanela` também aceita um objeto com `theme` (`sistema`, `claro` ou `grafite`), `transparency` e `reduce_motion` (booleanos). O app valida os três campos e guarda somente essas escolhas para a primeira pintura; mensagens no formato anterior continuam aceitas.
 
+A cópia aceita `capaLer` sem identificador de conta e `capaGuardar` com identificadores da imagem e da transferência nativa, versão e foco. A página não envia bytes: o app obtém a miniatura da transferência concluída e da conta ativa. A gravação confere novamente a capa atual no serviço; a cópia valida e cifra a miniatura. A sessão e a conta ativa limitam a leitura; até as cópias antigas são reprocessadas antes de chegar à página, com o limite de miniatura do ADR 0097.
 A cópia aceita `capaLer` sem identificador de conta e `capaGuardar` com identificador da imagem, versão, foco, tipo e miniatura em base64 de até 512.000 bytes. A gravação confere novamente a capa atual da conta no serviço; a cópia valida e cifra a miniatura. A sessão e a conta ativa limitam a leitura.
 
 A cada leitura de `escolhasDeModulos` que o serviço responde, o app guarda cifrados na cópia os identificadores das áreas desativadas. A cópia aceita `areasLer`, sem parâmetro, e responde `{"desativadas": [...]}`: é o que a busca respeita sem internet.

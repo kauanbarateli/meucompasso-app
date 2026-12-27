@@ -1,5 +1,5 @@
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
-import { identificador } from "@app/base/identificadores";
+import { type Id, identificador } from "@app/base/identificadores";
 import { diaCivilDe, instante } from "@app/base/tempo";
 import {
   lerPaginaClickUp,
@@ -77,6 +77,7 @@ import {
 } from "@app/servidor/modulo";
 import { pedidoDeCatalogo, semEntrada, tarefaRecebida } from "./contrato.ts";
 import { agruparSituacao } from "./dominio.ts";
+import { consultasDaBuscaDoClickUp, type FontesDaBusca } from "./lib/busca.ts";
 import {
   type AutorizacaoDaCarga,
   comandoDeAgrupamento,
@@ -200,6 +201,8 @@ export function criarClickupNoServidor(
     portas: PortasDaCarga & AutorizacaoDaCarga;
     ids: GeradorDeIds;
     transportar: TransporteClickUp;
+    /** Os nomes das contas, para a busca dizer de onde cada resultado veio. */
+    contas?: FontesDaBusca["contas"];
   },
 ): ModuloDeclarado {
   const paginas = carga && trabalhoDaCarga(carga.portas, carga.ids, carga.transportar);
@@ -263,6 +266,15 @@ export function criarClickupNoServidor(
     },
     ...(trabalho && { trabalho }),
     consultas: {
+      ...(carga &&
+        consultasDaBuscaDoClickUp({
+          portas: carga.portas,
+          transportar: carga.transportar,
+          contas:
+            carga.contas ??
+            (async (contexto) =>
+              (await autorizadas(contexto)).map((id) => ({ id: id as Id, nome: "ClickUp" }))),
+        })),
       catalogoClickUp: {
         soNoAplicativo: true,
         entrada: pedidoDeCatalogo,
@@ -336,8 +348,12 @@ export function criarClickupNoServidor(
       tarefasClickUp: {
         soNoAplicativo: true,
         entrada: semEntrada,
-        carregar: (contexto) => listarTarefas(contexto, autorizadas),
-        montar: (tarefas) => ({ tarefas }),
+        // `conectado` diz à tela se vale oferecer a busca.
+        async carregar(contexto) {
+          const conectado = (await autorizadas(contexto)).length > 0;
+          return { conectado, tarefas: await listarTarefas(contexto, autorizadas) };
+        },
+        montar: (dados) => dados,
       },
     },
     dadosDaConta: {

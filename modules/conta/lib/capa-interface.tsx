@@ -1,13 +1,21 @@
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
+import { type FocoDaCapa, RecorteDaCapa } from "@app/ui/recorte-de-imagem";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { respostaDaCapa } from "../contrato.ts";
-import { type FocoDaCapa, RecorteDaCapa } from "./recorte-da-capa.tsx";
+import { type PortaDeRecorteNativo, RecorteNativo } from "./recorte-nativo.tsx";
 import "./capa.css";
 
 export interface PortaDaCapa {
   enviar?(arquivo: File): Promise<string>;
+  recorteNativo?: PortaDeRecorteNativo;
+  guardarMiniatura?(
+    imagem: string,
+    transferencia: string,
+    versao: number,
+    foco: FocoDaCapa,
+  ): Promise<void>;
   ler(id: string, sinal: AbortSignal): Promise<string>;
 }
 const ContextoDaCapa = createContext<PortaDaCapa | null>(null);
@@ -96,11 +104,29 @@ export function AjusteDaCapa() {
       throw new Error(recibo.message ?? "A imagem mudou em outro lugar. Confira e tente de novo.");
     }
     await consulta.revalidar();
+    return consulta.ler();
   }
   async function aplicar(arquivo: File, foco: FocoDaCapa) {
     if (!porta?.enviar) throw new Error("A escolha da imagem não está disponível neste aparelho.");
     const id = await porta.enviar(arquivo);
     await guardar({ image_id: id, focus_x: foco.x, focus_y: foco.y });
+    dialogo.current?.close();
+  }
+  async function aplicarNativa(resultado: { id: string; transferencia: string }) {
+    const foco = { x: 5000, y: 5000 };
+    const atualizada = await guardar({ image_id: resultado.id, focus_x: foco.x, focus_y: foco.y });
+    if (!atualizada || atualizada.cover.image_id !== resultado.id)
+      throw new Error("A imagem foi enviada, mas não foi possível confirmar a capa atual.");
+    try {
+      await porta?.guardarMiniatura?.(
+        resultado.id,
+        resultado.transferencia,
+        atualizada.version,
+        foco,
+      );
+    } catch {
+      definirErro("A capa foi aplicada, mas a miniatura não ficou disponível sem internet.");
+    }
     dialogo.current?.close();
   }
   async function restaurar() {
@@ -120,7 +146,9 @@ export function AjusteDaCapa() {
     <div className="conta-capa-ajuste">
       <h3>Imagem do Painel</h3>
       <p>Padrão da conta</p>
-      {!porta?.enviar && <p>Para trocar a imagem, use a versão web por enquanto.</p>}
+      {!porta?.enviar && !porta?.recorteNativo && (
+        <p>Para trocar a imagem, use a versão web por enquanto.</p>
+      )}
       {consulta.erro && <p role="alert">Não foi possível carregar a imagem do Painel.</p>}
       {erro && <p role="alert">{erro}</p>}
       <div className="conta-recorte-acoes">
@@ -128,7 +156,7 @@ export function AjusteDaCapa() {
           ref={acionador}
           type="button"
           variante="contorno"
-          disabled={!porta?.enviar || !consulta.dados || ocupado}
+          disabled={(!porta?.enviar && !porta?.recorteNativo) || !consulta.dados || ocupado}
           onClick={() => definirAberto(true)}
         >
           Escolher imagem do Painel
@@ -153,11 +181,29 @@ export function AjusteDaCapa() {
             <h2>Imagem do Painel</h2>
           </DialogoCabecalho>
           <DialogoCorpo>
-            <RecorteDaCapa
-              aplicar={aplicar}
-              cancelar={() => dialogo.current?.close()}
-              aoOcupar={definirEnviando}
-            />
+            {porta?.recorteNativo ? (
+              <RecorteNativo
+                porta={porta.recorteNativo}
+                proporcao={1224 / 198}
+                aplicar={aplicarNativa}
+                cancelar={() => dialogo.current?.close()}
+                aoOcupar={definirEnviando}
+              />
+            ) : (
+              <RecorteDaCapa
+                className="conta-capa-recorte"
+                classeAcoes="conta-recorte-acoes"
+                idArquivo="conta-capa-arquivo"
+                larguraMinima={1224}
+                mensagemMinimo="Esta imagem é pequena para o Painel. Use uma com pelo menos 1.224 px de largura."
+                larguraPrevia={1224}
+                alturaPrevia={198}
+                larguraPreviaEstreita={320}
+                aplicar={aplicar}
+                cancelar={() => dialogo.current?.close()}
+                aoOcupar={definirEnviando}
+              />
+            )}
           </DialogoCorpo>
         </Dialogo>
       )}

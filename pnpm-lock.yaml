@@ -262,6 +262,9 @@ importers:
       '@app/captura':
         specifier: workspace:*
         version: link:../../modules/captura
+      '@app/clickup':
+        specifier: workspace:*
+        version: link:../../modules/clickup
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente

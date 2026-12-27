@@ -3,7 +3,13 @@
  * O formato é o de `contracts/ponte-mac/v1`; quem recusa de verdade é o app, em Swift.
  */
 import { type Instante, instante } from "@app/base/tempo";
-import { FalhaDeDados, type OpcoesDaConsulta, type PortaDeDados, type Recibo } from "./dados.ts";
+import {
+  CONSULTAS_DE_FORA,
+  FalhaDeDados,
+  type OpcoesDaConsulta,
+  type PortaDeDados,
+  type Recibo,
+} from "./dados.ts";
 import { type AvisoDeDiagnostico, idDoPedido } from "./diagnostico.ts";
 
 const CONTRATO = "ponte-mac/v1";
@@ -53,6 +59,8 @@ const MES = /^[0-9]{4}-(?:0[1-9]|1[0-2])$/;
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
   // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
   buscar: { termo: /^[\s\S]{1,100}$/, grupo: /^[a-z0-9_]{1,40}$/ },
+  procurarNoClickUp: { termo: /^[\s\S]{2,200}$/u, continuar: /^[A-Za-z0-9_-]{1,2000}$/ },
+  tarefaNoClickUp: { identificador: /^[A-Za-z0-9_-]{1,64}$/, conexao: ID },
   eventosDoGoogle: { conexao: ID, atualizar: /^(?:true|false)$/ },
   detalheDaTranscricao: { id: ID },
   trechosDaTranscricao: { id: ID, offset: /^(?:0|[1-9][0-9]{0,5})$/ },
@@ -84,6 +92,8 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
 /** Sem estes, o pedido com parâmetros não diz o que ler. */
 const OBRIGATORIOS: Record<string, readonly string[]> = {
   buscar: ["termo"],
+  procurarNoClickUp: ["termo"],
+  tarefaNoClickUp: ["identificador"],
   eventosDoGoogle: ["conexao"],
   avisoDoItem: ["tipo", "id"],
   historicoDeLeitura: ["id"],
@@ -259,31 +269,23 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
     const basicos = ["contract", "type", "action"];
     const inicio = campos(mensagem, basicos);
     const ler = mensagem.action === "ler";
-    if (mensagem.action === "capaGuardar") {
-      const escrito = mensagem.bytes;
+    if (mensagem.action === "capaGuardar" && Object.hasOwn(mensagem, "transfer_id")) {
       const valido =
         campos(mensagem, [
           ...basicos,
           "image_id",
+          "transfer_id",
           "version",
           "focus_x",
           "focus_y",
-          "mime",
-          "bytes",
         ]) &&
         texto(mensagem.image_id, ID) &&
+        texto(mensagem.transfer_id, ID) &&
         Number.isSafeInteger(mensagem.version) &&
         Number(mensagem.version) > 0 &&
         [mensagem.focus_x, mensagem.focus_y].every(
           (foco) => Number.isSafeInteger(foco) && Number(foco) >= 0 && Number(foco) <= 10000,
-        ) &&
-        (mensagem.mime === "image/jpeg" || mensagem.mime === "image/png") &&
-        typeof escrito === "string" &&
-        escrito.length > 0 &&
-        escrito.length <= 682668 &&
-        /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(escrito) &&
-        (escrito.length / 4) * 3 - (escrito.endsWith("==") ? 2 : escrito.endsWith("=") ? 1 : 0) <=
-          512000;
+        );
       return valido ? { mensagem } : { recusa: "campo_invalido" };
     }
     const valida =
@@ -508,8 +510,10 @@ export async function abrirDadosDoMac({
         // Para a tela, não alcançar o serviço é não ter resposta: o reenvio é seguro.
         const preservar =
           pedido.type === "consultar" && canal.preservarSemInternet?.(conferido.mensagem);
+        // A consulta de fora não se reenvia sozinha: a tela diz que falta internet.
+        const deFora = CONSULTAS_DE_FORA.has(String(pedido.name));
         throw new FalhaDeDados(
-          code === "sem_internet" && !preservar ? "sem_resposta" : code,
+          code === "sem_internet" && !preservar && !deFora ? "sem_resposta" : code,
           message,
           code === "indisponivel" ? idDoPedido(conhecida.request_id) : undefined,
         );
@@ -624,6 +628,7 @@ export function acessoDoMac(canal: CanalDaPonte) {
 const TIPOS_DRIVE = new Set([
   "escolherArquivos",
   "escolherImagem",
+  "lerImagem",
   "recortarImagem",
   "descartarImagem",
   "iniciarEnvio",
@@ -637,6 +642,8 @@ function pedidoDoDrive(pedido: Objeto): boolean {
   switch (pedido.type) {
     case "escolherImagem":
       return campos(pedido, ["contract", "type"]);
+    case "lerImagem":
+      return campos(pedido, ["contract", "type", "object_id"]) && texto(pedido.object_id, ID);
     case "descartarImagem":
       return campos(pedido, ["contract", "type", "selection_id"]) && texto(pedido.selection_id, ID);
     case "recortarImagem": {
@@ -748,6 +755,16 @@ export function driveDoMac(canal: CanalDaPonte) {
   }
 
   return {
+    async lerImagem(id: string): Promise<string> {
+      const dado = await pedir({ type: "lerImagem", object_id: id });
+      if (
+        typeof dado !== "string" ||
+        dado.length > 170_691 ||
+        !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(dado)
+      )
+        return falha();
+      return dado;
+    },
     async escolherImagem(): Promise<{
       id: string;
       width: number;

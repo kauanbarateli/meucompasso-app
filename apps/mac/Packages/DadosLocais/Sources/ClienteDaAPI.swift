@@ -52,7 +52,7 @@ public actor ClienteDaAPI: Servico {
     private let versoes: VersoesDoApp
     private let origem: String
     private let sessao: URLSession
-    private let sessaoDeFinalizacao: URLSession
+    private let sessaoDemorada: URLSession
     /// Depois de `app_desatualizado`, nada mais é enviado até o app ser trocado.
     private var desatualizado: ResultadoDoServico?
     /// A conta da sessão, dita pela entrada. Sessão e conta vivem só na memória, juntas.
@@ -98,12 +98,14 @@ public actor ClienteDaAPI: Servico {
         let finalizacao = sessao.copy() as! URLSessionConfiguration
         finalizacao.timeoutIntervalForRequest = 120
         finalizacao.timeoutIntervalForResource = 120
-        self.sessaoDeFinalizacao = URLSession(
+        self.sessaoDemorada = URLSession(
             configuration: finalizacao, delegate: SemRedirecionar(), delegateQueue: nil)
     }
 
+    /// As que o serviço responde lendo um provedor na hora, com o prazo longo.
+    static let consultasDeFora: Set<String> = ["procurarNoClickUp", "tarefaNoClickUp"]
     /// Consultas cujo parâmetro é texto digitado. A mesma lista está no cliente da web.
-    static let consultasNoCorpo: Set<String> = ["buscar"]
+    static let consultasNoCorpo: Set<String> = consultasDeFora.union(["buscar"])
 
     public func consultar(_ nome: String, parametros: [String: String] = [:], tela: Int) async
         -> RespostaDoServico
@@ -116,8 +118,9 @@ public actor ClienteDaAPI: Servico {
         if Self.consultasNoCorpo.contains(nome) {
             guard let corpo = try? JSONSerialization.data(withJSONObject: parametros)
             else { return RespostaDoServico(Self.semResposta) }
-            return await autenticado(
-                pedido("POST", caminho, corpo), tela: tela, leitura: .consulta(formato)).resposta
+            let leitura: Leitura =
+                Self.consultasDeFora.contains(nome) ? .consultaDeFora(formato) : .consulta(formato)
+            return await autenticado(pedido("POST", caminho, corpo), tela: tela, leitura: leitura).resposta
         }
         if !parametros.isEmpty {
             var busca = URLComponents()
@@ -432,9 +435,10 @@ public actor ClienteDaAPI: Servico {
         let dados: Data
         let resposta: URLResponse
         do {
-            if case .finalizacaoDeArquivo = leitura {
-                (dados, resposta) = try await sessaoDeFinalizacao.data(for: pedido)
-            } else {
+            switch leitura {
+            case .finalizacaoDeArquivo, .consultaDeFora:
+                (dados, resposta) = try await sessaoDemorada.data(for: pedido)
+            default:
                 (dados, resposta) = try await sessao.data(for: pedido)
             }
         } catch let erro as URLError where Self.naoAlcancou.contains(erro.code) {
@@ -462,6 +466,7 @@ public actor ClienteDaAPI: Servico {
     /// De onde sai o que se lê, e o formato que ele tem de ter.
     private enum Leitura {
         case consulta(RespostaDoContrato.Formato)
+        case consultaDeFora(RespostaDoContrato.Formato)
         case recibo
         case recebimento
         case arquivo
@@ -484,7 +489,7 @@ public actor ClienteDaAPI: Servico {
             if codigo == "indisponivel", let pedido = corpo["request_id"] as? String,
                 UUID(uuidString: pedido) != nil {
                 switch leitura {
-                case .consulta, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
+                case .consulta, .consultaDeFora, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
                 case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo: break
                 }
             }
@@ -492,7 +497,7 @@ public actor ClienteDaAPI: Servico {
         }
         let valor: Any? =
             switch leitura {
-            case .consulta(let formato): corpo["data"].flatMap(formato.ler)
+            case .consulta(let formato), .consultaDeFora(let formato): corpo["data"].flatMap(formato.ler)
             case .recibo: corpo["receipt"].flatMap(RespostaDoContrato.lerRecibo)
             case .recebimento: corpo
             case .entrada, .arquivo, .finalizacaoDeArquivo: corpo["data"]

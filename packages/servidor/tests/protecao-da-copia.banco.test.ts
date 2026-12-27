@@ -33,7 +33,7 @@ it("pausa comandos sem recibo, preserva leitura e exclusão e retoma pelo interr
     );
   const bloqueada = await enviar();
   expect(bloqueada.status).toBe(503);
-  const erro = (await bloqueada.json()).error;
+  const { error: erro } = (await bloqueada.json()) as { error: { code: string; message: string } };
   expect(erro.code).toBe("indisponivel");
   expect(erro.message).toMatch(/gravações.*pausadas/i);
   expect(
@@ -57,7 +57,8 @@ it("pausa comandos sem recibo, preserva leitura e exclusão e retoma pelo interr
   try {
     const retomada = await enviar();
     expect(retomada.status).toBe(200);
-    expect((await retomada.json()).receipt.result).toBe("applied");
+    const corpo = (await retomada.json()) as { receipt: { result: string } };
+    expect(corpo.receipt.result).toBe("applied");
   } finally {
     await ambiente.comoAdmin("UPDATE recovery.copy_control SET protection_enabled = true");
     await ambiente.comoAdmin(

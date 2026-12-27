@@ -23,6 +23,8 @@ package final class DriveNoMac {
     var transferencias: [UUID: EnvioNativoDoDrive] = [:]
     var imagemEscolhida: (id: UUID, imagem: ImagemParaRecorte)?
     var versaoDaImagem = UUID()
+    var miniaturasConcluidas: [UUID: (objeto: UUID, dados: Data)] = [:]
+    var prazosDeMiniaturas: [UUID: Task<Void, Never>] = [:]
     var prazoDaImagem: Task<Void, Never>?
     private var consultas: [ContinuousClock.Instant] = []
     private var painelEmUso = false
@@ -65,6 +67,9 @@ package final class DriveNoMac {
         abrir?.cancel()
         escolhas.removeAll()
         descartarImagem()
+        prazosDeMiniaturas.values.forEach { $0.cancel() }
+        prazosDeMiniaturas.removeAll()
+        miniaturasConcluidas.removeAll()
         for envio in transferencias.values {
             if let tarefa = envio.tarefa { tarefa.cancel() }
             else { envio.soltarCopia() }
@@ -85,6 +90,8 @@ package final class DriveNoMac {
             let valor: Any
             expirar()
             switch pedido {
+            case .lerImagem(let id):
+                valor = try await lerMiniatura(id, tela: tela, geracao: atual)
             case .escolherImagem:
                 valor = try await escolherImagem(janela: janela, geracao: atual)
             case .descartarImagem(let id):
@@ -258,7 +265,7 @@ package final class DriveNoMac {
         }
     }
 
-    private func leitura(_ id: UUID, tela: Int) async throws -> DriveTransporte.Leitura {
+    func leitura(_ id: UUID, tela: Int) async throws -> DriveTransporte.Leitura {
         let resposta = await cliente.arquivo(.abrir(id), tela: tela)
         let dados = try FalhaDoDrive.doServico(resposta)
         let leitura = try JSONDecoder().decode(DriveTransporte.Leitura.self, from: dados)

@@ -69,6 +69,7 @@ extension DriveNoMac {
                 identidade: try CopiaDoDrive.identificar(reserva.arquivo), vence: relogio.now + .seconds(600))
             let envio = EnvioNativoDoDrive(escolha: escolha, pasta: nil, item: nil, nome: nil)
             envio.finalidade = finalidade
+            if finalidade == "capa_painel" { envio.miniatura = try ImagemParaRecorte(dados: dados).miniatura }
             envio.copia = (cota, reserva, SHA256.hash(data: dados).map { String(format: "%02x", $0) }.joined())
             transferencias[envio.id] = envio
             descartarImagem()
@@ -78,5 +79,40 @@ extension DriveNoMac {
             cota.devolver(reserva)
             throw error
         }
+    }
+    func guardarMiniaturaConcluida(_ envio: EnvioNativoDoDrive) {
+        guard envio.finalidade == "capa_painel", let objeto = envio.item, let dados = envio.miniatura else { return }
+        let id = envio.id
+        miniaturasConcluidas[id] = (objeto, dados)
+        envio.miniatura = nil
+        prazosDeMiniaturas[id] = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(600)) } catch { return }
+            self?.miniaturasConcluidas.removeValue(forKey: id)
+            self?.prazosDeMiniaturas.removeValue(forKey: id)
+        }
+    }
+
+    /// A casca usa a miniatura sem passá-la pela página e só para o objeto concluído.
+    package func miniaturaDaCapa(transferencia: UUID, objeto: UUID) -> Data? {
+        guard let miniatura = miniaturasConcluidas[transferencia], miniatura.objeto == objeto else { return nil }
+        return miniatura.dados
+    }
+
+    func lerMiniatura(_ id: UUID, tela: Int, geracao atual: UUID) async throws -> String {
+        let arquivo = try await leitura(id, tela: tela)
+        guard arquivo.type != .pdf, arquivo.size <= TipoDoDrive.limiteDoArquivoGuardado else { throw FalhaDoDrive.integridade }
+        let cota = try await cota()
+        let tamanho = arquivo.size
+        let reserva = try await Task.detached { try cota.reservar(bytes: tamanho, paraCopiar: false) }.value
+        defer { cota.devolver(reserva) }
+        try conferirGeracao(atual)
+        try await transporte.baixar(arquivo, para: reserva.arquivo)
+        try conferirGeracao(atual)
+        let miniatura = try await Task.detached(priority: .utility) {
+            try ImagemParaRecorte(dados: Data(contentsOf: reserva.arquivo),
+                limiteDeEntrada: TipoDoDrive.limiteDoArquivoGuardado).miniatura
+        }.value
+        try conferirGeracao(atual)
+        return "data:image/jpeg;base64," + miniatura.base64EncodedString()
     }
 }

@@ -17,6 +17,7 @@ import {
   origemDaTarefa,
   TelaCapturas,
 } from "@app/captura/interface";
+import { buscaDoClickUp } from "@app/clickup/interface";
 import { useCliente } from "@app/cliente/interface";
 import {
   AjustesDeAparencia,
@@ -50,6 +51,7 @@ import {
   TelaProjetos,
 } from "@app/projetos/interface";
 import {
+  type AcaoRegistradaDaBarra,
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
   ContadorDeTarefas,
@@ -80,6 +82,11 @@ const campoDoProjetoSeAtivo = {
   Acao: (props: ComponentProps<typeof campoDoProjeto.Acao>) =>
     createElement(SeAtiva, { modulo: "projetos" }, createElement(campoDoProjeto.Acao, props)),
 };
+const buscaDoClickUpSeAtiva = {
+  ...buscaDoClickUp,
+  Acao: () => createElement(SeAtiva, { modulo: "clickup" }, createElement(buscaDoClickUp.Acao)),
+};
+export const ACOES_DA_BARRA_DE_TAREFAS: readonly AcaoRegistradaDaBarra[] = [buscaDoClickUpSeAtiva];
 /** "Projetos" junto de um registro que não é tarefa; sai com a área desativada. */
 const projetosDo = (tipo: string, id: string) =>
   createElement(SeAtiva, { modulo: "projetos" }, createElement(ProjetosDoRegistro, { tipo, id }));

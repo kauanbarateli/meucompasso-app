@@ -101,6 +101,7 @@
   "ponte-mac/v1/pedido.diagnostico.exemplo.json": "b99836e3a20f96a0f5d7d69185389e2b03304d1d45f439208f188cd23f6018c5",
   "ponte-mac/v1/resposta.falha-do-pedido.exemplo.json": "42991e2ff6e269f4bb2ce904c5a4a51428b69990c5c2319d34c47a1a73d1324f",
   "ponte-mac/v1/pedido.origem-captura.exemplo.json": "6ff76f8f7488bafcb9a977ebb5c9c35a350d24558be5f5dacbd23993905af747",
+  "ponte-mac/v1/pedido.procurar-clickup.exemplo.json": "273cb31b058cb265fb0c56ceb87078fdddefbc986ddfd501b49e2165c2218131",
   "ponte-mac/v1/pedido.mudar-painel.exemplo.json": "8676eb7f2afc43f71f6413c8ad61e469d5d93ba25c08e481250abd61e47f982b",
   "ponte-mac/v1/pedido.detalhe-transcricao.exemplo.json": "b27181cd0255b817ab47d6797953bcff4a1410523fe6f793a1b09719f353e062",
   "ponte-mac/v1/pedido.trechos-transcricao.exemplo.json": "ea80d4dda54c935837573e0027095ee3c46fd1c9a8d36e8bf253eb3e47693902",
@@ -112,6 +113,9 @@
   "ponte-mac/v1/pedido.alterar-capa.exemplo.json": "b81f3bee47eed3a9af8c9ec0694739d7b37328ae5f28bdb308fb8b2011309e68",
   "ponte-mac/v1/pedido.eventos-google.exemplo.json": "e7f851fcf372702ae4792cdc4f38709d4fc212a6d55084cdf1775289686d4c9d",
   "ponte-mac/v1/pedido.filtro-google.exemplo.json": "907701307a03ee7521ff525bdad3002af3987136ce9d3f942eb695a10cbfdeb4",
-  "ponte-mac/v1/pedido.resumo-barra.exemplo.json": "9ec9ce5474fa1b9488b63a5cddc54e546e618c2ee0d2835e71305e064f7ebc03",
-  "ponte-mac/v1/pedido.previa-extrato.exemplo.json": "ffd93ca69b57c8bc8b12c854af7e471175d182bb920d899902df87ad88d30ee8"
+  "ponte-mac/v1/pedido.resumo-barra.exemplo.json": "1eb7d1dbe3b8d9be71838a4086af349a9f0b6b9beee7ebb4d8958716ebf3746a",
+  "ponte-mac/v1/pedido.previa-extrato.exemplo.json": "ffd93ca69b57c8bc8b12c854af7e471175d182bb920d899902df87ad88d30ee8",
+  "ponte-mac/v1/pedido.guardar-capa-nativa.exemplo.json": "90b59d5d974b9d700589f9ead90248f14300c4e4e058d0a10ce9d3bbe0f1d224",
+  "ponte-mac/v1/pedido.ler-imagem.exemplo.json": "ba539d2c44d123d609ce7f5e220b725d0f5592b6b4948e52b224e2720ec8ad11",
+  "ponte-mac/v1/resposta-drive.ler-imagem.exemplo.json": "76f86b2cd5da3fa2d74c4aad8df9d8e1f782373c4926733c9f5aaf92aebc9fed"
 }

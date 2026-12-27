@@ -126,7 +126,7 @@ function Todos({ abrir }: { abrir: (id: string) => void }) {
       {erro && (
         <AvisoDeFalha texto="Não foi possível atualizar." tentar={() => void tentarDeNovo()} />
       )}
-      <Lidos dados={dados} abrir={abrir} />
+      <Lidos dados={dados} abrir={abrir} reler={() => void tentarDeNovo()} />
       {novo && (
         <JanelaDoNome
           projeto={null}
@@ -139,9 +139,28 @@ function Todos({ abrir }: { abrir: (id: string) => void }) {
   );
 }
 
-function Lidos({ dados, abrir }: { dados: ProjetosLidos; abrir: (id: string) => void }) {
+function Lidos({
+  dados,
+  abrir,
+  reler,
+}: {
+  dados: ProjetosLidos;
+  abrir: (id: string) => void;
+  reler: () => void;
+}) {
   const { navegacao } = useCliente();
+  const [pastaAberta, definirPastaAberta] = useState<string | null>(null);
   const { concluir, enviando, falha } = useAcoesDaTarefa(() => {});
+  const arquivo = useEnvio();
+  async function restaurar(id: string, version: number) {
+    const recibo = await arquivo.enviar({
+      command: "desarquivarProjeto",
+      entity_id: id,
+      observed_version: version,
+      changes: { archived: { seen: true, next: false } },
+    });
+    if (recibo) reler();
+  }
   const ativos = dados.projetos.filter((projeto) => !projeto.arquivado);
   const arquivados = dados.projetos.filter((projeto) => projeto.arquivado);
   return (
@@ -159,7 +178,14 @@ function Lidos({ dados, abrir }: { dados: ProjetosLidos; abrir: (id: string) => 
           <ul className="projetos-cartoes">
             {ativos.map((projeto) => (
               <li key={projeto.id}>
-                <Cartao projeto={projeto} aoAbrir={abrir} />
+                <Cartao
+                  projeto={projeto}
+                  aoAbrir={abrir}
+                  aberto={pastaAberta === projeto.id}
+                  alternar={() =>
+                    definirPastaAberta((atual) => (atual === projeto.id ? null : projeto.id))
+                  }
+                />
               </li>
             ))}
           </ul>
@@ -209,10 +235,22 @@ function Lidos({ dados, abrir }: { dados: ProjetosLidos; abrir: (id: string) => 
                 <Botao variante="texto" onClick={() => abrir(projeto.id)}>
                   {projeto.nome}
                 </Botao>
-                <span>{fraseDoProgresso(projeto.progresso)}</span>
+                <span>Arquivada · {fraseDoProgresso(projeto.progresso)}</span>
+                <Botao
+                  variante="suave"
+                  disabled={arquivo.enviando}
+                  onClick={() => void restaurar(projeto.id, projeto.version)}
+                >
+                  Restaurar
+                </Botao>
               </li>
             ))}
           </ul>
+          {arquivo.falha && (
+            <p role="alert" className="erro">
+              {arquivo.falha}
+            </p>
+          )}
         </Bloco>
       )}
     </div>

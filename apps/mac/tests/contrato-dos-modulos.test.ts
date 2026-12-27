@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CONSULTAS_DE_FORA } from "@app/cliente/dados";
 import {
   isCallExpression,
   isImportDeclaration,
@@ -113,6 +114,18 @@ function codigosDosModulos(nomes: string[], faltas: string[]) {
   }
   return porModulo;
 }
+
+// Só entram no módulo com o provedor montado: o registro de prova não as traz.
+it("toda consulta de fora tem formato e exemplo no Mac", () => {
+  const consultas = chavesDoSwift("consultas");
+  for (const nome of CONSULTAS_DE_FORA) {
+    expect(consultas.has(nome), nome).toBe(true);
+    expect(
+      exemplos.some((caso) => caso.consulta === nome && Object.hasOwn(caso.pagina, "dados")),
+      nome,
+    ).toBe(true);
+  }
+});
 
 it("toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo", () => {
   const faltas: string[] = [];

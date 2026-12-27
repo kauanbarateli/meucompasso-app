@@ -400,6 +400,8 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         }
         switch pedido {
         case .situacao: return situacao(tela: tela)
+        case .capaGuardarNativa:
+            return Self.falha("invalido", "A miniatura precisa ser conferida pelo app.")
         case .capaGuardar(let id, let versao, let focoX, let focoY, let tipo, let bytes):
             let resposta = await consultar("capaDoPainel", parametros: [:], tela: tela)
             if case .falha = resposta.resultado { return resposta }
@@ -436,11 +438,12 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
                       let registro = try CapaEmCopia(banco: geracao.abrirCopia()).ler() else {
                     return RespostaDoServico(.dados(Data("null".utf8)))
                 }
+                let miniatura = try miniaturaParaAPagina(registro.miniatura)
                 let valor: [String: Any] = [
                     "account": sessao.copia.titular,
                     "image_id": registro.id.uuidString.lowercased(), "version": registro.versao,
                     "focus_x": registro.focoX, "focus_y": registro.focoY,
-                    "type": registro.tipo, "bytes": registro.miniatura.base64EncodedString(),
+                    "type": "image/jpeg", "bytes": miniatura.base64EncodedString(),
                 ]
                 return RespostaDoServico(.dados(try JSONSerialization.data(withJSONObject: valor)))
             } catch {

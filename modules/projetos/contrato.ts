@@ -19,6 +19,12 @@ export const edicaoDeProjeto = z.object({ name: nome });
 export const arquivamentoDeProjeto = z.object({ archived: z.literal(true) });
 export const desarquivamentoDeProjeto = z.object({ archived: z.literal(false) });
 export const restauracaoDeProjeto = z.object({ deleted: z.literal(false) });
+export const mudancaDaCapa = z
+  .strictObject({
+    cover_id: z.uuid().nullable().optional(),
+    pending_cover_id: z.uuid().nullable().optional(),
+  })
+  .refine((campos) => Object.keys(campos).length > 0);
 /** Nulo desliga a tarefa do projeto. */
 export const vinculoDaTarefa = z.object({ project: id.nullable() });
 
@@ -41,6 +47,9 @@ const projetoNaLista = z.object({
   version: versao,
   nome: z.string(),
   arquivado: z.boolean(),
+  capa_id: z.uuid().nullable(),
+  capa_pendente_id: z.uuid().nullable(),
+  folhas: z.array(z.object({ id, title: z.string() })).max(2),
   progresso: progressoLido,
   /** O dia da próxima tarefa em aberto com prazo. */
   proxima: z.string().nullable(),

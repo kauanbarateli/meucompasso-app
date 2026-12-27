@@ -29,7 +29,11 @@ import {
   type Tarefa,
   type TarefaDoDia,
 } from "./dominio.ts";
-import type { AcaoRegistradaDaTarefa, ColunaRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
+import type {
+  AcaoRegistradaDaBarra,
+  AcaoRegistradaDaTarefa,
+  ColunaRegistradaDaTarefa,
+} from "./lib/acoes-registradas.tsx";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
 import { ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
@@ -37,6 +41,7 @@ import { retomarEnvio } from "./lib/retomada.ts";
 import "./lib/tarefas.css";
 
 export type {
+  AcaoRegistradaDaBarra,
   AcaoRegistradaDaTarefa,
   ColunaRegistradaDaTarefa,
 } from "./lib/acoes-registradas.tsx";
@@ -393,6 +398,7 @@ function useEstadoDeTarefas(
 
 interface AcoesExtras {
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
+  acoesDaBarra?: readonly AcaoRegistradaDaBarra[] | undefined;
   colunaExtra?: ColunaRegistradaDaTarefa | undefined;
 }
 
@@ -408,6 +414,7 @@ export function ProvedorDeTarefas({
   somenteLeitura = false,
   motivoIndisponivel,
   acoesExtras,
+  acoesDaBarra,
   colunaExtra,
   escrita,
 }: {
@@ -419,7 +426,9 @@ export function ProvedorDeTarefas({
 } & AcoesExtras) {
   const estado = useEstadoDeTarefas(retomar, somenteLeitura, escrita);
   return (
-    <ContextoDeTarefas.Provider value={{ ...estado, acoesExtras, colunaExtra, motivoIndisponivel }}>
+    <ContextoDeTarefas.Provider
+      value={{ ...estado, acoesExtras, acoesDaBarra, colunaExtra, motivoIndisponivel }}
+    >
       {children}
     </ContextoDeTarefas.Provider>
   );
@@ -700,13 +709,14 @@ export const blocoDeTarefasDeHoje = {
 };
 
 /** Lista e Painel usam a mesma leitura e a mesma atualização em memória. */
-export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
+export function ListaDeTarefas({ acoesExtras, acoesDaBarra }: AcoesExtras = {}) {
   const {
     dados,
     hoje,
     erro,
     tentarDeNovo,
     acoesExtras: acoesDoProvedor,
+    acoesDaBarra: barraDoProvedor,
     colunaExtra,
     escrita,
     corrigir,
@@ -727,6 +737,7 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
       <ListaDeTarefasInterna
         observarAlteracoes={escrita?.observar}
         acoesExtras={acoesExtras ?? acoesDoProvedor}
+        acoesDaBarra={acoesDaBarra ?? barraDoProvedor}
         colunaExtra={colunaExtra}
         avisoDoEnvio={
           escrita

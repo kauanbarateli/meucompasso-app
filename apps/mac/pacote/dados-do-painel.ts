@@ -82,6 +82,24 @@ async function lerCopia(canal: CanalDaPonte) {
   throw new Error("A cópia não coube nesta leitura.");
 }
 
+export async function guardarCapaNativa(
+  canal: CanalDaPonte,
+  image_id: string,
+  transfer_id: string,
+  version: number,
+  focus_x: number,
+  focus_y: number,
+): Promise<void> {
+  const resultado = await pedir(canal, "capaGuardar", {
+    image_id,
+    transfer_id,
+    version,
+    focus_x,
+    focus_y,
+  });
+  if (resultado !== null) throw new Error("Não foi possível guardar a miniatura da capa.");
+}
+
 export async function lerCapaDaCopia(canal: CanalDaPonte, conta: string) {
   const dado = await pedir(canal, "capaLer");
   if (

@@ -19,7 +19,14 @@ import { paginaTemNonce } from "../nonce-da-pagina.ts";
 import { Assinatura } from "./assinatura.tsx";
 import { DESTINOS_NA_TELA } from "./destinos-na-tela.ts";
 import { ENDERECOS } from "./enderecos.ts";
-import { ACOES_DAS_TAREFAS, CAPTURAS, COLUNA_DAS_TAREFAS, SECOES, TELAS } from "./painel.ts";
+import {
+  ACOES_DA_BARRA_DE_TAREFAS,
+  ACOES_DAS_TAREFAS,
+  CAPTURAS,
+  COLUNA_DAS_TAREFAS,
+  SECOES,
+  TELAS,
+} from "./painel.ts";
 
 class FronteiraDoProvedor extends Component<
   { children: ReactNode; reserva: ReactNode },
@@ -116,6 +123,7 @@ export function EstruturaDaCasca({
       <ProvedorDeTarefas
         retomar={navegacao.endereco !== "/primeiro-acesso"}
         acoesExtras={ACOES_DAS_TAREFAS}
+        acoesDaBarra={ACOES_DA_BARRA_DE_TAREFAS}
         colunaExtra={COLUNA_DAS_TAREFAS}
       >
         {navegacao.endereco === "/primeiro-acesso" ? (

@@ -299,7 +299,15 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(.copia(let pedido)):
             guard quemPediu === webView, let copia else { return recusar(.tipoDesconhecido) }
             let geracao = geracaoDoResumo
-            let resposta = await copia.responder(pedido, tela: tela)
+            let pronto: PedidoDaCopiaNaPonte
+            if case .capaGuardarNativa(let id, let transferencia, let versao, let focoX, let focoY) = pedido {
+                guard let miniatura = drive?.miniaturaDaCapa(transferencia: transferencia, objeto: id) else {
+                    return (Ponte.resposta(.falha(codigo: "invalido", mensagem: "A imagem não está mais disponível.")), nil)
+                }
+                pronto = .capaGuardar(id: id, versao: versao, focoX: focoX, focoY: focoY,
+                                      tipo: "image/jpeg", bytes: miniatura)
+            } else { pronto = pedido }
+            let resposta = await copia.responder(pronto, tela: tela)
             await observarRecusa(resposta.resultado)
             // A leitura do serviço leva a relação junto; a gravação local só replaneja.
             if case .dados = resposta.resultado, case .motor(let motor) = pedido {

@@ -39,7 +39,20 @@ export interface Recibo {
  * Consultas cujo parâmetro é texto digitado pela pessoa. Vão por POST, no corpo, porque o
  * endereço fica em registro de acesso e em histórico.
  */
-export const CONSULTAS_NO_CORPO: ReadonlySet<string> = new Set(["buscar"]);
+export const CONSULTAS_NO_CORPO: ReadonlySet<string> = new Set([
+  "buscar",
+  "procurarNoClickUp",
+  "tarefaNoClickUp",
+]);
+
+/**
+ * Das de cima, as que o serviço responde lendo um provedor na hora: demoram mais, só existem com
+ * internet e a tela diz quando falta.
+ */
+export const CONSULTAS_DE_FORA: ReadonlySet<string> = new Set([
+  "procurarNoClickUp",
+  "tarefaNoClickUp",
+]);
 
 export interface OpcoesDaConsulta {
   /** Usada quando a resposta decide se uma gravação pode seguir. */

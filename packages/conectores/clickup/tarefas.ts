@@ -31,6 +31,23 @@ export interface PaginaClickUp {
   tarefas: TarefaClickUp[];
   proxima: number | null;
 }
+/** O que a busca mostra. O nome do espaço não vem na tarefa: quem chama o conhece. */
+export interface TarefaEncontradaClickUp {
+  id: string;
+  titulo: string;
+  workspace: string;
+  espaco: string;
+  lista: { id: string; nome: string };
+  responsaveis: readonly string[];
+  situacao: string;
+  tipo: string;
+  prazo: string | null;
+  url: string | null;
+}
+export interface PaginaEncontradaClickUp {
+  tarefas: TarefaEncontradaClickUp[];
+  proxima: number | null;
+}
 interface Pedido {
   acesso: string;
   sinal: AbortSignal;
@@ -56,6 +73,8 @@ async function obter<T>(
   pedido: Pedido,
   url: URL,
   ler: (valor: unknown) => T,
+  /** Na leitura de um item, a recusa e o que não existe são respostas, e não falha da conta. */
+  semAcesso?: T,
 ): Promise<ResultadoClickUp<T>> {
   try {
     pedido.sinal.throwIfAborted();
@@ -66,6 +85,8 @@ async function obter<T>(
         signal: pedido.sinal,
       }),
     );
+    if (semAcesso !== undefined && [401, 403, 404].includes(resposta.status))
+      return { situacao: "ok", dados: semAcesso };
     if (resposta.status === 401 || resposta.status === 403) return { situacao: "revogada" };
     if (resposta.status === 429) {
       const valor = resposta.headers.get("retry-after");
@@ -190,4 +211,65 @@ export function lerPaginaClickUp(
     if (typeof dados.last_page !== "boolean") throw new Error();
     return { tarefas, proxima: dados.last_page ? null : pedido.pagina + 1 };
   });
+}
+
+function lerEncontrada(valor: unknown, workspace: string): TarefaEncontradaClickUp {
+  const linha = objeto(valor);
+  const estado = objeto(linha.status);
+  const pasta = objeto(linha.list);
+  return {
+    id: id(linha.id),
+    titulo: texto(linha.name),
+    workspace,
+    espaco: id(objeto(linha.space).id),
+    lista: { id: id(pasta.id), nome: typeof pasta.name === "string" ? pasta.name : "" },
+    responsaveis: lista(linha.assignees).flatMap((item) => {
+      const pessoa = objeto(item);
+      return typeof pessoa.username === "string" && pessoa.username ? [pessoa.username] : [];
+    }),
+    situacao: texto(estado.status),
+    tipo: typeof estado.type === "string" ? estado.type : "unknown",
+    prazo: typeof linha.due_date === "string" ? linha.due_date : null,
+    url: typeof linha.url === "string" ? linha.url : null,
+  };
+}
+
+/**
+ * Uma página das listas ou dos espaços dados, de qualquer responsável, com subtarefas e
+ * fechadas. O provedor não procura por título: quem chama compara.
+ */
+export function procurarPaginaClickUp(
+  pedido: Pedido & {
+    workspace: string;
+    pagina: number;
+  } & ({ listas: readonly string[] } | { espacos: readonly string[] }),
+) {
+  if (!Number.isSafeInteger(pedido.pagina) || pedido.pagina < 0)
+    throw new Error("Pedido de página inválido.");
+  const [filtro, valores] =
+    "listas" in pedido ? ["list_ids[]", pedido.listas] : ["space_ids[]", pedido.espacos];
+  // Sem filtro o provedor devolveria a conta inteira, fora do que foi escolhido.
+  if (!valores.length) throw new Error("Pedido de página inválido.");
+  const url = new URL(`${API}/team/${encodeURIComponent(pedido.workspace)}/task`);
+  url.searchParams.set("page", String(pedido.pagina));
+  url.searchParams.set("include_closed", "true");
+  url.searchParams.set("subtasks", "true");
+  for (const valor of valores) url.searchParams.append(filtro, valor);
+  return obter(pedido, url, (resposta): PaginaEncontradaClickUp => {
+    const dados = objeto(resposta);
+    const tarefas = lista(dados.tasks).map((item) => lerEncontrada(item, pedido.workspace));
+    if (typeof dados.last_page !== "boolean") throw new Error();
+    return { tarefas, proxima: dados.last_page ? null : pedido.pagina + 1 };
+  });
+}
+
+/** Qualquer tarefa que a conta alcança. Nulo quando não existe ou o acesso não chega nela. */
+export function lerTarefaClickUp(pedido: Pedido & { tarefa: string }) {
+  const url = new URL(`${API}/task/${encodeURIComponent(pedido.tarefa)}`);
+  return obter<TarefaEncontradaClickUp | null>(
+    pedido,
+    url,
+    (resposta) => lerEncontrada(resposta, id(objeto(resposta).team_id)),
+    null,
+  );
 }

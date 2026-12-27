@@ -4,7 +4,7 @@ import { diaCivilDe, instante } from "@app/base/tempo";
 import type { Consulta, Contexto } from "@app/servidor/modulo";
 import { lerResumosDeTarefas, type ResumoDaTarefa } from "@app/tarefas/servidor";
 import { projetoPedido, semEntrada } from "../contrato.ts";
-import { emAberto, porEntrega, progresso } from "../dominio.ts";
+import { emAberto, porEntrega, progresso, selecionarFolhas } from "../dominio.ts";
 import { linhasDosVinculos, projetosVivos, vinculoGuardado, vinculosVivos } from "./leitura.ts";
 
 const ENTREGAS = 4;
@@ -39,6 +39,9 @@ function resumo(projeto: ProjetoLido, tarefas: readonly Ligada[]) {
     version: projeto.version,
     nome: projeto.name,
     arquivado: projeto.archived,
+    capa_id: projeto.cover_id,
+    capa_pendente_id: projeto.pending_cover_id,
+    folhas: selecionarFolhas(tarefas).map(({ id, title }) => ({ id, title })),
     progresso: progresso(tarefas.map(({ status }) => status)),
     proxima: proxima?.due_on ?? null,
   };

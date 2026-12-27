@@ -15,6 +15,7 @@ import {
   origemDaTarefa,
   TelaCapturas,
 } from "@app/captura/interface";
+import { buscaDoClickUp } from "@app/clickup/interface";
 import { useCliente } from "@app/cliente/interface";
 import {
   AjustesDeAparencia,
@@ -44,6 +45,7 @@ import {
 } from "@app/painel/interface";
 import { DispositivosDeTranscricao } from "@app/reunioes/interface";
 import {
+  type AcaoRegistradaDaBarra,
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
   ContadorDeTarefas,
@@ -79,6 +81,11 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
   { ...blocoDeLeituraAtual, modelos: ["faculdade"] },
   blocoDaAgenda,
 ];
+const buscaDoClickUpSeAtiva = {
+  ...buscaDoClickUp,
+  Acao: () => createElement(SeAtiva, { modulo: "clickup" }, createElement(buscaDoClickUp.Acao)),
+};
+export const ACOES_DA_BARRA_DE_TAREFAS: readonly AcaoRegistradaDaBarra[] = [buscaDoClickUpSeAtiva];
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
   acaoDeReservarTempo,
   origemDaTarefa,

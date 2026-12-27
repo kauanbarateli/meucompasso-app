@@ -15,6 +15,7 @@ import {
   Icone,
   TelaEstado,
 } from "@app/ui";
+import { RecorteDaFoto } from "@app/ui/recorte-de-imagem";
 import {
   createContext,
   type FormEvent,
@@ -36,21 +37,28 @@ import {
 } from "./dominio.ts";
 import { AjusteDaCapa } from "./lib/capa-interface.tsx";
 import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
-import { RecorteDaFoto } from "./lib/recorte-da-foto.tsx";
+import { type PortaDeRecorteNativo, RecorteNativo } from "./lib/recorte-nativo.tsx";
 import { SecaoDeAparencia } from "./lib/secao-de-aparencia.tsx";
 import "./lib/conta.css";
 
 export interface PortaDeFotoDoPerfil {
   enviar(arquivo: File): Promise<string>;
+  recorteNativo?: never;
   ler(id: string, sinal: AbortSignal): Promise<string>;
 }
+interface PortaDeFotoNativa {
+  enviar?: never;
+  recorteNativo: PortaDeRecorteNativo;
+  ler(id: string, sinal: AbortSignal): Promise<string>;
+}
+type PortaDeFoto = PortaDeFotoDoPerfil | PortaDeFotoNativa;
 
-const ContextoDaFoto = createContext<PortaDeFotoDoPerfil | null>(null);
+const ContextoDaFoto = createContext<PortaDeFoto | null>(null);
 export function ProvedorDeFotoDoPerfil({
   porta,
   children,
 }: {
-  porta: PortaDeFotoDoPerfil;
+  porta: PortaDeFoto;
   children: ReactNode;
 }) {
   return <ContextoDaFoto.Provider value={porta}>{children}</ContextoDaFoto.Provider>;
@@ -357,10 +365,17 @@ function DialogoDoPerfil({
     }
   }
   async function trocarFoto(arquivo: File) {
-    if (!porta) throw new Error("A troca de foto ainda não está disponível neste aparelho.");
+    if (!porta?.enviar)
+      throw new Error("A troca de foto ainda não está disponível neste aparelho.");
     const id = await porta.enviar(arquivo);
     const visto = consulta.ler() ?? atual;
     await salvar(visto, { photo_id: { seen: visto.photo_id, next: id } });
+    definirAnterior(visto.photo_id);
+    definirRecortar(false);
+  }
+  async function trocarFotoNativa(resultado: { id: string; transferencia: string }) {
+    const visto = consulta.ler() ?? atual;
+    await salvar(visto, { photo_id: { seen: visto.photo_id, next: resultado.id } });
     definirAnterior(visto.photo_id);
     definirRecortar(false);
   }
@@ -402,11 +417,24 @@ function DialogoDoPerfil({
       </DialogoCabecalho>
       <DialogoCorpo>
         {recortar ? (
-          <RecorteDaFoto
-            aplicar={trocarFoto}
-            cancelar={() => definirRecortar(false)}
-            aoOcupar={definirOcupado}
-          />
+          porta?.recorteNativo ? (
+            <RecorteNativo
+              porta={porta.recorteNativo}
+              proporcao={1}
+              aplicar={trocarFotoNativa}
+              cancelar={() => definirRecortar(false)}
+              aoOcupar={definirOcupado}
+            />
+          ) : (
+            <RecorteDaFoto
+              className="conta-recorte"
+              classeAcoes="conta-recorte-acoes"
+              idArquivo="conta-foto-arquivo"
+              aplicar={trocarFoto}
+              cancelar={() => definirRecortar(false)}
+              aoOcupar={definirOcupado}
+            />
+          )
         ) : (
           <>
             <div className="conta-perfil-identidade">
@@ -839,6 +867,7 @@ export function aplicarAparencia(raiz: HTMLElement, escolha: import("./dominio.t
 
 export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
 export { ProvedorDeCapaDoPainel, useImagemDaCapa } from "./lib/capa-interface.tsx";
+export type { PortaDeRecorteNativo } from "./lib/recorte-nativo.tsx";
 export { SecaoDeAparencia };
 
 function usePreferenciaDoSistema(consulta: string) {

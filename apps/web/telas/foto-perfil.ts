@@ -19,12 +19,14 @@ interface Tentativa {
 export function criarFotosDoPerfil(
   conta: string,
   novoId: () => string,
-  finalidade: "foto_perfil" | "capa_painel" = "foto_perfil",
-): PortaDeFotoDoPerfil {
+  finalidade: "foto_perfil" | "capa_painel" | "capa_projeto" = "foto_perfil",
+): PortaDeFotoDoPerfil & {
+  enviar(arquivo: File, aposReservar?: (id: string) => Promise<void>): Promise<string>;
+} {
   const porta = criarPorta(conta);
   const tentativas = new Map<string, Tentativa>();
   return {
-    async enviar(arquivo) {
+    async enviar(arquivo: File, aposReservar?: (id: string) => Promise<void>) {
       const resumo = Array.from(
         new Uint8Array(await crypto.subtle.digest("SHA-256", await arquivo.arrayBuffer())),
         (byte) => byte.toString(16).padStart(2, "0"),
@@ -50,6 +52,7 @@ export function criarFotosDoPerfil(
             sinal,
           ));
         tentativa.reserva = reserva;
+        if (aposReservar) await aposReservar(reserva.id);
         if (reserva.upload_url && !tentativa.enviada) {
           await porta.enviar(
             reserva.upload_url,
@@ -65,6 +68,7 @@ export function criarFotosDoPerfil(
           sinal,
         );
         tentativa.pronta = true;
+        if (finalidade === "capa_projeto") tentativas.delete(resumo);
         return reserva.id;
       } catch (erro) {
         if (

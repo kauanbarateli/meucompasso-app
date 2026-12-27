@@ -136,6 +136,8 @@ final class PonteTests: XCTestCase {
             ("pedido.entrar.exemplo.json", .entrar),
             ("pedido.cancelar-entrada.exemplo.json", .cancelarEntrada),
             ("pedido.abrir-aceite.exemplo.json", .abrirAceite),
+            ("pedido.procurar-clickup.exemplo.json",
+             .consultar(nome: "procurarNoClickUp", parametros: ["termo": "etapa sintética"])),
         ] {
             XCTAssertEqual(try Ponte.ler(try json(pasta().appendingPathComponent(arquivo))).get(), pedido)
         }

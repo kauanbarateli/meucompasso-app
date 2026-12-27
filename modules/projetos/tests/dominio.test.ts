@@ -7,6 +7,7 @@ import {
   PARES_DE_COR,
   porEntrega,
   progresso,
+  selecionarFolhas,
 } from "../dominio";
 
 const repetir = (situacao: Situacao, vezes: number): Situacao[] => Array(vezes).fill(situacao);
@@ -59,4 +60,35 @@ it("a cor é sempre a mesma para o mesmo projeto e cabe nos pares", () => {
   expect(corDoProjeto(id)).toBe(corDoProjeto(id));
   expect(corDoProjeto(id)).toBeGreaterThanOrEqual(0);
   expect(corDoProjeto(id)).toBeLessThan(PARES_DE_COR);
+});
+
+it("as folhas mostram até duas tarefas em aberto por prazo e não alteram a lista", () => {
+  const tarefas = [
+    { id: "sem-prazo", title: "Sem prazo", status: "open" as const, due_on: null, due_time: null },
+    { id: "feita", title: "Feita", status: "done" as const, due_on: "2026-03-15", due_time: null },
+    {
+      id: "depois",
+      title: "Depois",
+      status: "open" as const,
+      due_on: "2026-03-19",
+      due_time: null,
+    },
+    {
+      id: "antes",
+      title: "Antes",
+      status: "in_progress" as const,
+      due_on: "2026-03-17",
+      due_time: "09:00",
+    },
+    {
+      id: "cancelada",
+      title: "Cancelada",
+      status: "cancelled" as const,
+      due_on: "2026-03-14",
+      due_time: null,
+    },
+  ];
+  expect(selecionarFolhas(tarefas).map((tarefa) => tarefa.id)).toEqual(["antes", "depois"]);
+  expect(tarefas[0]?.id).toBe("sem-prazo");
+  expect(selecionarFolhas(tarefas.filter((tarefa) => tarefa.status === "done"))).toEqual([]);
 });

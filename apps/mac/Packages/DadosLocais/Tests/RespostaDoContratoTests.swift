@@ -103,6 +103,39 @@ final class RespostaDoContratoTests: XCTestCase {
         XCTAssertTrue(tarefa["completed_at"] is NSNull)
     }
 
+    func testConsultaDeForaVaiPorPostComOTermoSoNoCorpo() async throws {
+        let sessao = URLSessionConfiguration.ephemeral
+        sessao.protocolClasses = [Servidor.self]
+        let cliente = try XCTUnwrap(ClienteDaAPI(
+            origem: URL(string: "http://127.0.0.1:3201")!, portador: PortadorDeMentira(),
+            versoes: VersoesDoApp(app: "0.1.0", contrato: 1), sessao: sessao))
+        Servidor.responder(200, #"{"data":{"tarefa":null,"esperarSegundos":null,"falhas":[]}}"#)
+
+        _ = await cliente.consultar("procurarNoClickUp", parametros: ["termo": "termo reservado"], tela: 1)
+        let pedido = try XCTUnwrap(Servidor.pedidos.last)
+        XCTAssertEqual(pedido.metodo, "POST")
+        XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/consultas/procurarNoClickUp")
+        XCTAssertEqual(pedido.objeto, ["termo": "termo reservado"] as NSDictionary)
+
+        let enviados = Servidor.pedidos.count
+        let fora = await cliente.consultar("consultaDesconhecida", parametros: ["termo": "x"], tela: 1).resultado
+        guard case .falha("sem_resposta", _) = fora else { return XCTFail("\(fora)") }
+        XCTAssertEqual(Servidor.pedidos.count, enviados)
+    }
+
+    func testConsultaDeForaSemRedeDizQueFaltaInternet() async throws {
+        let sessao = URLSessionConfiguration.ephemeral
+        sessao.protocolClasses = [Servidor.self]
+        let cliente = try XCTUnwrap(ClienteDaAPI(
+            origem: URL(string: "http://127.0.0.1:3201")!, portador: PortadorDeMentira(),
+            versoes: VersoesDoApp(app: "0.1.0", contrato: 1), sessao: sessao))
+        Servidor.falhar(.notConnectedToInternet)
+
+        let resultado = await cliente.consultar("procurarNoClickUp", parametros: ["termo": "etapa"], tela: 1).resultado
+
+        guard case .falha("sem_internet", _) = resultado else { return XCTFail("\(resultado)") }
+    }
+
     func testConsultaForaDoContratoNaoSaiDoMac() async throws {
         let sessao = URLSessionConfiguration.ephemeral
         sessao.protocolClasses = [Servidor.self]

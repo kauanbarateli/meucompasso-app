@@ -11,36 +11,17 @@
     {
       "$ref": "#/$defs/conta"
     },
-    {
-      "$ref": "#/$defs/acesso"
-    },
-    {
-      "$ref": "#/$defs/copia"
-    },
-    {
-      "$ref": "#/$defs/motor"
-    },
-    {
-      "$ref": "#/$defs/drive"
-    },
-    {
-      "$ref": "#/$defs/saida"
-    },
-    {
-      "$ref": "#/$defs/atualizacao"
-    },
-    {
-      "$ref": "#/$defs/alertas"
-    },
-    {
-      "$ref": "#/$defs/diagnostico"
-    },
-    {
-      "$ref": "#/$defs/resumoDaBarra"
-    },
-    {
-      "$ref": "#/$defs/preverExtrato"
-    }
+    { "$ref": "#/$defs/acesso" },
+    { "$ref": "#/$defs/copia" },
+    { "$ref": "#/$defs/motor" },
+    { "$ref": "#/$defs/drive" },
+    { "$ref": "#/$defs/capaNativa" },
+    { "$ref": "#/$defs/saida" },
+    { "$ref": "#/$defs/atualizacao" },
+    { "$ref": "#/$defs/alertas" },
+    { "$ref": "#/$defs/diagnostico" },
+    { "$ref": "#/$defs/resumoDaBarra" },
+    { "$ref": "#/$defs/preverExtrato" }
   ],
   "$defs": {
     "resumoDaBarra": {
@@ -131,8 +112,69 @@
         }
       }
     },
+    "capaNativa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "type",
+        "action",
+        "image_id",
+        "transfer_id",
+        "version",
+        "focus_x",
+        "focus_y"
+      ],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "copia"
+        },
+        "action": {
+          "const": "capaGuardar"
+        },
+        "image_id": {
+          "$ref": "#/$defs/id"
+        },
+        "transfer_id": {
+          "$ref": "#/$defs/id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "focus_x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "focus_y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
     "drive": {
       "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "object_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "lerImagem"
+            },
+            "object_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
         {
           "type": "object",
           "additionalProperties": false,
@@ -633,8 +675,42 @@
                             }
                           },
                           "else": {
-                            "properties": {
-                              "params": false
+                            "if": { "properties": { "name": { "const": "procurarNoClickUp" } } },
+                            "then": {
+                              "required": ["params"],
+                              "properties": {
+                                "params": {
+                                  "additionalProperties": false,
+                                  "required": ["termo"],
+                                  "properties": {
+                                    "termo": { "type": "string", "minLength": 2, "maxLength": 200 },
+                                    "continuar": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9_-]{1,2000}$"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "else": {
+                              "if": { "properties": { "name": { "const": "tarefaNoClickUp" } } },
+                              "then": {
+                                "required": ["params"],
+                                "properties": {
+                                  "params": {
+                                    "additionalProperties": false,
+                                    "required": ["identificador"],
+                                    "properties": {
+                                      "identificador": {
+                                        "type": "string",
+                                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                      },
+                                      "conexao": { "$ref": "#/$defs/id" }
+                                    }
+                                  }
+                                }
+                              },
+                              "else": { "properties": { "params": false } }
                             }
                           }
                         }

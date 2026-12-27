@@ -1,40 +1,42 @@
 import { useId, useState } from "react";
 import { Botao } from "./interface.tsx";
+import { type RecorteDeArquivo, RecorteDeArquivoWeb } from "./recorte-de-arquivo.tsx";
+import { type CoordenadasDoRecorte, calcularRecorte } from "./recorte-geometria.ts";
 
-export type CoordenadasDoRecorte = { x: number; y: number; width: number; height: number };
-
-/** Frações da imagem orientada, com origem no canto superior esquerdo. */
-export function calcularRecorte(
-  largura: number,
-  altura: number,
-  proporcao: number,
-  zoom: number,
-  horizontal: number,
-  vertical: number,
-): CoordenadasDoRecorte {
-  const larguraDoRecorte = Math.min(largura, altura * proporcao) / zoom;
-  const alturaDoRecorte = larguraDoRecorte / proporcao;
-  const width = larguraDoRecorte / largura;
-  const height = alturaDoRecorte / altura;
-  return { x: (1 - width) * horizontal, y: (1 - height) * vertical, width, height };
-}
+export type { FocoDaCapa } from "./recorte-de-arquivo.tsx";
+export type { CoordenadasDoRecorte } from "./recorte-geometria.ts";
+export { calcularRecorte } from "./recorte-geometria.ts";
 
 /** Recebe somente a miniatura nativa; não abre arquivo nem entrega pixels à aplicação. */
-export function RecorteDeImagem({
-  miniatura,
-  largura,
-  altura,
-  proporcao,
-  aplicar,
-  cancelar,
-}: {
+type RecorteDeMiniatura = {
   miniatura: string;
   largura: number;
   altura: number;
   proporcao: number;
   aplicar(recorte: CoordenadasDoRecorte): void;
   cancelar(): void;
-}) {
+};
+
+export function RecorteDeImagem(props: RecorteDeMiniatura | RecorteDeArquivo) {
+  return "modo" in props ? <RecorteDeArquivoWeb {...props} /> : <RecorteDaMiniatura {...props} />;
+}
+
+export function RecorteDaFoto(props: Omit<Extract<RecorteDeArquivo, { modo: "foto" }>, "modo">) {
+  return <RecorteDeImagem modo="foto" {...props} />;
+}
+
+export function RecorteDaCapa(props: Omit<Extract<RecorteDeArquivo, { modo: "capa" }>, "modo">) {
+  return <RecorteDeImagem modo="capa" {...props} />;
+}
+
+function RecorteDaMiniatura({
+  miniatura,
+  largura,
+  altura,
+  proporcao,
+  aplicar,
+  cancelar,
+}: RecorteDeMiniatura) {
   const id = useId();
   const [zoom, definirZoom] = useState(1);
   const [horizontal, definirHorizontal] = useState(0.5);

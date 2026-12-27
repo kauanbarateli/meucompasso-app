@@ -10,6 +10,7 @@ final class EnvioNativoDoDrive {
     let escolha: DriveNoMac.Escolha
     let pasta: UUID?
     var finalidade: String?
+    var miniatura: Data?
     var nome: String
     var item: UUID?
     var registro: Data?
@@ -56,6 +57,7 @@ extension DriveNoMac {
                 try await transferir(envio, tela: tela, geracao: atual)
                 try conferirGeracao(atual)
                 envio.etapa = .concluida
+                guardarMiniaturaConcluida(envio)
                 envio.soltarCopia()
                 registrar("envio", "ok", desde: inicio)
             } catch {

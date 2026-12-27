@@ -1,10 +1,18 @@
 /** A porta de dados pela API, na mesma origem: o navegador manda o cookie sozinho. */
 import { type Instante, instante } from "@app/base/tempo";
-import { CONSULTAS_NO_CORPO, FalhaDeDados, type PortaDeDados, type Recibo } from "./dados.ts";
+import {
+  CONSULTAS_DE_FORA,
+  CONSULTAS_NO_CORPO,
+  FalhaDeDados,
+  type PortaDeDados,
+  type Recibo,
+} from "./dados.ts";
 import { idDoPedido } from "./diagnostico.ts";
 
 /** Sem resposta neste tempo, a tela devolve o controle. Reenviar é seguro. */
 const ESPERA = 15_000;
+/** A consulta de fora lê várias páginas do provedor antes de responder. */
+const ESPERA_DE_FORA = 60_000;
 const LIMITE_KEEPALIVE = 64 * 1024;
 // A cota do navegador vale para os envios da página, mesmo se a porta for recriada.
 let bytesEmVoo = 0;
@@ -38,7 +46,7 @@ export function criarDadosHttp(
       resposta = await buscar(caminho, {
         ...opcoes,
         headers: { ...opcoes.headers, "x-app-account": conta },
-        signal: AbortSignal.timeout(ESPERA),
+        signal: opcoes.signal ?? AbortSignal.timeout(ESPERA),
       });
       const hora = Date.parse(resposta.headers.get("date") ?? "");
       if (!Number.isNaN(hora)) aoSaberAHora?.(instante(new Date(hora).toISOString()));
@@ -68,6 +76,7 @@ export function criarDadosHttp(
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(parametros ?? {}),
+          ...(CONSULTAS_DE_FORA.has(nome) && { signal: AbortSignal.timeout(ESPERA_DE_FORA) }),
         });
         return resposta.data;
       }

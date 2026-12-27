@@ -70,3 +70,10 @@ export function corDoProjeto(id: string): number {
   for (const letra of id.replaceAll("-", "")) soma = (soma * 31 + letra.charCodeAt(0)) % 9973;
   return soma % PARES_DE_COR;
 }
+
+/** As folhas mostram só as duas próximas tarefas abertas, sem alterar a lista recebida. */
+export function selecionarFolhas<T extends TarefaAberta & { title: string }>(
+  tarefas: readonly T[],
+) {
+  return tarefas.filter(emAberto).sort(porEntrega).slice(0, 2);
+}

@@ -51,3 +51,57 @@ export const tarefaRecebida = z.object({
   responsaveis: z.array(z.string()),
   url: z.string().nullable(),
 });
+
+/** O identificador da tarefa vai em um caminho do provedor: só o que ele usa. */
+const identificadorDaTarefa = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+export const pedidoDeBusca = z.strictObject({
+  termo: z.string().trim().min(2).max(200),
+  /** O ponto de onde a resposta anterior parou. */
+  continuar: z.string().max(2_000).optional(),
+});
+export const pedidoDeTarefa = z.strictObject({
+  identificador: identificadorDaTarefa,
+  conexao: z.uuid().optional(),
+});
+
+const tarefaEncontrada = z.object({
+  conexao: z.uuid(),
+  conta: z.string(),
+  workspace: z.string(),
+  id: z.string(),
+  titulo: z.string(),
+  espaco: z.string(),
+  lista: z.string(),
+  responsaveis: z.array(z.string()),
+  situacao: z.string(),
+  prazo: z.iso.date().nullable(),
+  url: z.url().nullable(),
+});
+const falhaDaBusca = z.object({
+  conta: z.string(),
+  motivo: z.enum(["reconectar", "indisponivel"]),
+});
+/** Preenchido quando o provedor pediu para esperar: antes disso não adianta continuar. */
+const esperarSegundos = z.number().int().positive().nullable();
+
+export const respostaDaBusca = z.object({
+  tarefas: z.array(tarefaEncontrada),
+  continuar: z.string().nullable(),
+  parcial: z.boolean(),
+  esperarSegundos,
+  paginas: z.number().int().nonnegative(),
+  semEspacos: z.boolean(),
+  falhas: z.array(falhaDaBusca),
+});
+export const respostaDaTarefaDoClickUp = z.object({
+  tarefa: tarefaEncontrada.nullable(),
+  esperarSegundos,
+  falhas: z.array(falhaDaBusca),
+});
+
+export type TarefaEncontrada = z.infer<typeof tarefaEncontrada>;
+export type RespostaDaBusca = z.infer<typeof respostaDaBusca>;

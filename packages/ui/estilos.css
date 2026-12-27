@@ -916,7 +916,7 @@ button.item-lista-conteudo {
   position: relative;
   overflow: hidden;
   aspect-ratio: calc(var(--recorte-proporcao));
-  max-width: 512px;
+  max-width: var(--mc-largura-recorte-nativo);
 }
 
 .recorte-previa > img {

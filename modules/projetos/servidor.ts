@@ -1,5 +1,5 @@
 /** Comandos, consultas e dados da conta de Projetos. */
-import type { Id } from "@app/base/identificadores";
+import { type Id, identificador } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
 import type {
   Comando,
@@ -8,7 +8,13 @@ import type {
   ModuloNoServidor,
   OrigemDaBusca,
 } from "@app/servidor/modulo";
-import { definirServidor, SO_COMANDOS_E_BLOCOS } from "@app/servidor/modulo";
+import {
+  apagarObjetosPrivados,
+  definirServidor,
+  SO_COMANDOS_E_BLOCOS,
+  travarContadorDeMudancas,
+} from "@app/servidor/modulo";
+import { sql } from "kysely";
 import {
   arquivamentoDeProjeto,
   desarquivamentoDeProjeto,
@@ -18,10 +24,19 @@ import {
   vinculoDaTarefa,
 } from "./contrato.ts";
 import { DIAS_PARA_DESFAZER_EXCLUSAO } from "./dominio.ts";
+import {
+  alterarCapaDoProjeto,
+  cancelarCapaPendente,
+  entradaDaCapa,
+  FINALIDADE_DA_CAPA,
+} from "./lib/capa-servidor.ts";
 import { consultas } from "./lib/consultas.ts";
 import { impedimentoDoVinculo, projeto, projetoParaRestaurar, vinculo } from "./lib/entidades.ts";
 import { inventario } from "./lib/inventario.ts";
-import { apagarAnteriores, soltarTarefasVencidas } from "./lib/limpeza.ts";
+import {
+  apagarAnteriores as apagarProjetosAnteriores,
+  soltarTarefasVencidas,
+} from "./lib/limpeza.ts";
 import { tabelas } from "./lib/tabelas.ts";
 import { criarVinculos } from "./lib/vinculos.ts";
 
@@ -133,9 +148,19 @@ export function criarProjetosNoServidor({
     desativacao: SO_COMANDOS_E_BLOCOS,
     busca: { fontes: [naBusca], origens: [projetoDoAchado] },
     inventario,
+    finalidadesDeArquivo: {
+      [FINALIDADE_DA_CAPA]: {
+        tamanhoMaximo: 10_000_000,
+        imagem: true,
+        tipos: ["image/jpeg", "image/png"],
+        ladoMaximo: 4096,
+        lerEntrada: entradaDaCapa,
+      },
+    },
     comandos: {
       criarProjeto: { ...noProjeto, operacao: "criar", acaoUtil: true, campos: novoProjeto },
       editarProjeto: { ...editar(edicaoDeProjeto), acaoUtil: true },
+      alterarCapaDoProjeto,
       arquivarProjeto: editar(arquivamentoDeProjeto),
       desarquivarProjeto: editar(desarquivamentoDeProjeto),
       excluirProjeto: { ...noProjeto, operacao: "excluir" },
@@ -144,18 +169,59 @@ export function criarProjetosNoServidor({
       ...vinculos.comandos,
     },
     consultas: { ...consultas, ...vinculos.consultas },
-    excluidos: { prazoEmDias: DIAS_PARA_DESFAZER_EXCLUSAO, apagarAnteriores },
+    excluidos: {
+      prazoEmDias: DIAS_PARA_DESFAZER_EXCLUSAO,
+      async apagarAnteriores(contexto, limite) {
+        // A limpeza disputa a mesma trava que os comandos e a confirmação de arquivos.
+        await travarContadorDeMudancas(contexto);
+        const banco = tabelas(contexto);
+        const pendenciasVencidas = await sql<{ id: string }>`SELECT p.id FROM projects p
+          JOIN stored_objects o ON o.owner_id = p.owner_id AND o.id = p.pending_cover_id
+          WHERE p.owner_id = ${contexto.titular}
+            AND o.created_at < ${contexto.agora}::timestamptz - interval '24 hours'`.execute(
+          contexto.banco,
+        );
+        for (const { id } of pendenciasVencidas.rows)
+          await cancelarCapaPendente(contexto, identificador(id));
+        const capas = await banco
+          .selectFrom("projects")
+          .select(["cover_id", "pending_cover_id"])
+          .where("owner_id", "=", contexto.titular)
+          .where("deleted_at", "<", limite)
+          .execute();
+        // A limpeza compartilhada retira vínculos e avisa a cópia antes dos projetos.
+        await apagarProjetosAnteriores(contexto, limite);
+        await apagarObjetosPrivados(
+          contexto,
+          capas.flatMap(({ cover_id, pending_cover_id }) =>
+            [cover_id, pending_cover_id].filter((id): id is string => id !== null),
+          ),
+          FINALIDADE_DA_CAPA,
+        );
+        const orfaos = await sql<{ id: string }>`SELECT o.id FROM stored_objects o
+          WHERE o.owner_id = ${contexto.titular} AND o.purpose = ${FINALIDADE_DA_CAPA}
+            AND o.created_at < ${contexto.agora}::timestamptz - interval '24 hours'
+            AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.owner_id = o.owner_id
+              AND (p.cover_id = o.id OR p.pending_cover_id = o.id))`.execute(contexto.banco);
+        await apagarObjetosPrivados(
+          contexto,
+          orfaos.rows.map(({ id }) => id),
+          FINALIDADE_DA_CAPA,
+        );
+      },
+    },
     // O vínculo sai antes da tarefa que a limpeza de Tarefas vai apagar.
     antesDeApagar: { tarefas: soltarTarefasVencidas },
-
     dadosDaConta: {
       leitura: {
         projetos: {
           titulo: "Projetos",
           arquivo: "projetos",
+          omitir: ["pending_cover_id"],
           campos: {
             name: { rotulo: "Nome" },
             archived: { rotulo: "Arquivado" },
+            cover_id: { rotulo: "Capa", formato: "arquivo-da-copia" },
             created_at: { rotulo: "Criado em", formato: "instante" },
             deleted_at: { rotulo: "Exclusão", formato: "instante" },
           },
@@ -185,7 +251,7 @@ export function criarProjetosNoServidor({
         return {
           projetos: await banco
             .selectFrom("projects")
-            .select(["id", "version", "name", "archived", "created_at", "deleted_at"])
+            .select(["id", "version", "name", "archived", "cover_id", "created_at", "deleted_at"])
             .where("owner_id", "=", titular)
             .orderBy("id")
             .execute(),
@@ -205,12 +271,31 @@ export function criarProjetosNoServidor({
         };
       },
       async excluir(contexto) {
+        const capas = await tabelas(contexto)
+          .selectFrom("projects")
+          .select(["cover_id", "pending_cover_id"])
+          .where("owner_id", "=", contexto.titular)
+          .execute();
         for (const tabela of ["project_links", "project_tasks", "projects"] as const) {
           await tabelas(contexto)
             .deleteFrom(tabela)
             .where("owner_id", "=", contexto.titular)
             .execute();
         }
+        const objetos = await sql<{
+          id: string;
+        }>`SELECT id FROM stored_objects WHERE owner_id = ${contexto.titular}
+          AND purpose = ${FINALIDADE_DA_CAPA}`.execute(contexto.banco);
+        await apagarObjetosPrivados(
+          contexto,
+          [
+            ...capas.flatMap(({ cover_id, pending_cover_id }) =>
+              [cover_id, pending_cover_id].filter((id): id is string => id !== null),
+            ),
+            ...objetos.rows.map(({ id }) => id),
+          ],
+          FINALIDADE_DA_CAPA,
+        );
       },
     },
   });

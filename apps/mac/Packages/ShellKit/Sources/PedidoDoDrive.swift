@@ -3,6 +3,7 @@ import Foundation
 public enum PedidoDoDrive: Sendable, Equatable {
     case escolher(varios: Bool)
     case escolherImagem
+    case lerImagem(UUID)
     case descartarImagem(UUID)
     case recortarImagem(selecao: UUID, x: Double, y: Double, largura: Double, altura: Double, finalidade: String)
     case iniciar(selecao: UUID, pasta: UUID?, item: UUID?, nome: String?)
@@ -12,7 +13,7 @@ public enum PedidoDoDrive: Sendable, Equatable {
     case abrir(UUID)
 
     static let tipos: Set<String> = [
-        "escolherImagem", "recortarImagem", "descartarImagem", "escolherArquivos", "iniciarEnvio", "estadoDaTransferencia", "cancelarTransferencia", "abrirArquivo",
+        "escolherImagem", "lerImagem", "recortarImagem", "descartarImagem", "escolherArquivos", "iniciarEnvio", "estadoDaTransferencia", "cancelarTransferencia", "abrirArquivo",
     ]
 
     private static func id(_ valor: Any?) -> UUID? {
@@ -32,6 +33,9 @@ public enum PedidoDoDrive: Sendable, Equatable {
         case "escolherImagem":
             guard so() else { throw recusa }
             return .escolherImagem
+        case "lerImagem":
+            guard so("object_id"), let objeto = id(corpo["object_id"]) else { throw recusa }
+            return .lerImagem(objeto)
         case "descartarImagem":
             guard so("selection_id"), let selecao = id(corpo["selection_id"]) else { throw recusa }
             return .descartarImagem(selecao)

@@ -17,6 +17,11 @@
         "data": {
           "oneOf": [
             {
+              "type": "string",
+              "maxLength": 170691,
+              "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
+            },
+            {
               "type": "object",
               "additionalProperties": false,
               "required": ["id", "width", "height", "thumbnail"],

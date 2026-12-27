@@ -37,4 +37,22 @@ final class ImagemNoDriveTests: XCTestCase {
         guard case .falha = resposta.resultado else { return XCTFail("seleção da conta anterior aceita") }
         XCTAssertTrue(drive.transferencias.isEmpty)
     }
+    func testMiniaturaDaCapaSoValeParaOObjetoTransferidoEAContaAtual() throws {
+        let raiz = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: raiz) }
+        let configuracao = ConfiguracaoDoServico(endereco: URL(string: "http://127.0.0.1:3201")!,
+            email: "ensaio@exemplo.invalid", senha: "sintetica")
+        let cliente = try XCTUnwrap(ClienteDaAPI(configuracao: configuracao,
+            versoes: VersoesDoApp(app: "1", contrato: 1)))
+        let drive = try XCTUnwrap(DriveNoMac(cliente: cliente, origem: "https://storage.exemplo.invalid",
+            bucket: "privado", raiz: raiz))
+        defer { drive.encerrar() }
+        let transferencia = UUID(), objeto = UUID(), outro = UUID()
+        let dados = try imagem().miniatura
+        drive.miniaturasConcluidas[transferencia] = (objeto, dados)
+        XCTAssertEqual(drive.miniaturaDaCapa(transferencia: transferencia, objeto: objeto), dados)
+        XCTAssertNil(drive.miniaturaDaCapa(transferencia: transferencia, objeto: outro))
+        drive.invalidar()
+        XCTAssertNil(drive.miniaturaDaCapa(transferencia: transferencia, objeto: objeto))
+    }
 }

@@ -8,6 +8,8 @@ interface Tabelas {
     version: number;
     name: string;
     archived: boolean;
+    cover_id: string | null;
+    pending_cover_id: string | null;
     deleted_at: Date | string | null;
     created_at: Date | string;
     changed_at: Date | string;

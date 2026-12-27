@@ -24,3 +24,7 @@ Projeto com as tarefas ligadas a ele, o quanto falta, com a conta à mostra, e o
 A decisão está no ADR 0060. O uso sem internet no Mac ainda não existe.
 
 Teste: `pnpm vitest run modules/projetos apps/web/tests/projetos.banco.test.ts apps/web/tests/vinculos.banco.test.ts`.
+
+A capa é privada e pertence ao projeto: uma pendência deve ser associada antes da conferência, e só a imagem pronta pode substituir a atual. O cancelamento, a substituição e a exclusão encaminham as chaves para a fila comum; reservas abandonadas são descartadas após 24 horas. Detalhes no [ADR 0061](../../docs/adr/0061-capa-privada-de-projeto.md).
+
+As pastas da lista e do Painel abrem no lugar, uma por vez, com teclado e Escape; apresentam até duas tarefas abertas e a mesma capa 5:4 da página. A casca web fornece a transferência privada, e o recorte é compartilhado com as imagens da conta. Sem transparência, o fundo é sólido.

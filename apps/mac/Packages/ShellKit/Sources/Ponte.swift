@@ -29,6 +29,7 @@ public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
     case motor(PedidoDoMotorNaPonte)
     case situacao
     case capaLer
+    case capaGuardarNativa(id: UUID, transferencia: UUID, versao: Int, focoX: Int, focoY: Int)
     case areasLer
     case capaGuardar(id: UUID, versao: Int, focoX: Int, focoY: Int, tipo: String, bytes: Data)
     case ler(leitura: UUID?, pagina: Int)
@@ -120,12 +121,15 @@ public enum Ponte {
         "eventosDoGoogle": ["conexao"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
         "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "buscar": ["termo"],
+        "procurarNoClickUp": ["termo"], "tarefaNoClickUp": ["identificador"],
     ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
         // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
         "buscar": ["termo": "(?s:.{1,100})", "grupo": "[a-z0-9_]{1,40}"],
+        "procurarNoClickUp": ["termo": #"[\s\S]{2,200}"#, "continuar": "[A-Za-z0-9_-]{1,2000}"],
+        "tarefaNoClickUp": ["identificador": "[A-Za-z0-9_-]{1,64}", "conexao": formatoDeIdentificador],
         "eventosDoGoogle": ["conexao": formatoDeIdentificador, "atualizar": "true|false"],
         "detalheDaTranscricao": ["id": formatoDeIdentificador],
         "trechosDaTranscricao": ["id": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,5}"],
@@ -308,18 +312,18 @@ public enum Ponte {
                 recebimento["cursor"] is NSNull || texto(recebimento["cursor"], "[A-Za-z0-9_.-]{0,1024}")
             else { throw RecusaDaPonte.campoInvalido }
             return .motor(.receber(pedido: id, cursor: recebimento["cursor"] as? String))
-        case "capaGuardar" where campos(pedido, basicos.union(["image_id", "version", "focus_x", "focus_y", "mime", "bytes"])):
-            guard let textoId = pedido["image_id"] as? String, identificador(textoId), let id = UUID(uuidString: textoId),
+        case "capaGuardar" where campos(pedido, basicos.union(["image_id", "transfer_id", "version", "focus_x", "focus_y"])):
+            guard let escrito = pedido["image_id"] as? String, identificador(escrito), let id = UUID(uuidString: escrito),
+                let transferenciaTexto = pedido["transfer_id"] as? String, identificador(transferenciaTexto),
+                let transferencia = UUID(uuidString: transferenciaTexto),
                 versao(pedido["version"]), let versao = pedido["version"] as? Int,
                 let x = pedido["focus_x"] as? NSNumber, CFGetTypeID(x) != CFBooleanGetTypeID(),
                 x.doubleValue == Double(x.intValue), (0...10000).contains(x.intValue),
                 let y = pedido["focus_y"] as? NSNumber, CFGetTypeID(y) != CFBooleanGetTypeID(),
-                y.doubleValue == Double(y.intValue), (0...10000).contains(y.intValue),
-                let tipo = pedido["mime"] as? String, ["image/jpeg", "image/png"].contains(tipo),
-                let escrito = pedido["bytes"] as? String, escrito.utf8.count <= 682668,
-                let bytes = Data(base64Encoded: escrito), !bytes.isEmpty, bytes.count <= 512000
+                y.doubleValue == Double(y.intValue), (0...10000).contains(y.intValue)
             else { throw RecusaDaPonte.campoInvalido }
-            return .capaGuardar(id: id, versao: versao, focoX: x.intValue, focoY: y.intValue, tipo: tipo, bytes: bytes)
+            return .capaGuardarNativa(id: id, transferencia: transferencia, versao: versao,
+                                      focoX: x.intValue, focoY: y.intValue)
         case "capaLer" where campos(pedido, basicos): return .capaLer
         case "areasLer" where campos(pedido, basicos): return .areasLer
         case "situacao" where campos(pedido, basicos): return .situacao

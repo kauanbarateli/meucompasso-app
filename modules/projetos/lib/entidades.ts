@@ -5,6 +5,7 @@ import type { Campos, Contexto, Entidade, Impedimento } from "@app/servidor/modu
 import { lerResumosDeTarefas } from "@app/tarefas/servidor";
 import { sql } from "kysely";
 import { DIAS_PARA_DESFAZER_EXCLUSAO } from "../dominio.ts";
+import { cancelarCapaPendente } from "./capa-servidor.ts";
 import { projetoGuardado, vinculoGuardado } from "./leitura.ts";
 import { tabelas } from "./tabelas.ts";
 
@@ -31,6 +32,8 @@ export const projeto: Entidade = {
         version: versao,
         name: campos.name as string,
         archived: false,
+        cover_id: null,
+        pending_cover_id: null,
         deleted_at: null,
         created_at: agora,
         changed_at: agora,
@@ -39,6 +42,7 @@ export const projeto: Entidade = {
       .execute();
   },
   async atualizar(contexto, id, { versao, campos, agora, canal }) {
+    if (campos.archived === true) await cancelarCapaPendente(contexto, id);
     await tabelas(contexto)
       .updateTable("projects")
       .set({ ...campos, version: versao, changed_at: agora, changed_channel: canal })
@@ -49,6 +53,7 @@ export const projeto: Entidade = {
   // Os vínculos ficam como estão: a leitura os ignora, e desfazer os traz de volta. Quem ligar a
   // tarefa a outro projeto nesse meio tempo troca o vínculo, e desfazer não o toma de volta.
   async remover(contexto, id) {
+    await cancelarCapaPendente(contexto, id);
     await tabelas(contexto)
       .updateTable("projects")
       .set({ deleted_at: contexto.agora, version: sql<number>`version + 1` })

@@ -1,17 +1,19 @@
 /** A página de um projeto: o que falta, as datas e as tarefas dele. */
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { fraseDasCanceladas, fraseDoProgresso } from "../dominio.ts";
+import { fraseDasCanceladas } from "../dominio.ts";
 import { type ProjetoLido, useProjeto } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
+import { usePortaDaCapa } from "./imagem.tsx";
 import { ItensLigados } from "./itens.tsx";
+import { JanelaDaCapa } from "./janela-da-capa.tsx";
 import { JanelaDeExclusao, JanelaDeLigar, JanelaDeNovaTarefa, JanelaDoNome } from "./janelas.tsx";
 import { LinhaDeTarefa } from "./linhas.tsx";
-import { Avanco, AvisoDeFalha, classeDaCor } from "./pecas.tsx";
+import { AvisoDeFalha, classeDaCor, FrenteDaPasta } from "./pecas.tsx";
 import { diaPorExtenso } from "./textos.ts";
 import { useAcoesDaTarefa } from "./usar-tarefas.ts";
 
-type Janela = "nome" | "excluir" | "ligar" | "nova";
+type Janela = "nome" | "excluir" | "ligar" | "nova" | "capa";
 
 export function PaginaDoProjeto({
   id,
@@ -80,6 +82,22 @@ function Aberto({
   const fechar = () => setJanela(null);
   const { concluir, desligar, enviando, falha } = useAcoesDaTarefa(reler);
   const arquivo = useEnvio();
+  const portaDaCapa = usePortaDaCapa();
+  async function removerCapa() {
+    const mudancas = {
+      cover_id: { seen: projeto.capa_id, next: null },
+      ...(projeto.capa_pendente_id && {
+        pending_cover_id: { seen: projeto.capa_pendente_id, next: null },
+      }),
+    };
+    await arquivo.enviar({
+      command: "alterarCapaDoProjeto",
+      entity_id: projeto.id,
+      observed_version: projeto.version,
+      changes: mudancas,
+    });
+    reler();
+  }
   async function arquivar() {
     await arquivo.enviar({
       command: projeto.arquivado ? "desarquivarProjeto" : "arquivarProjeto",
@@ -112,11 +130,11 @@ function Aberto({
           <Botao variante="texto" className="projetos-voltar" onClick={voltar}>
             ‹ Todos os projetos
           </Botao>
-          <div className={`projetos-cartao ${classeDaCor(projeto.id)}`}>
-            <Icone nome="pastas" />
-            <span className="projetos-cartao-nome">{projeto.nome}</span>
-            <Avanco progresso={projeto.progresso} />
-            <span className="projetos-base">{fraseDoProgresso(projeto.progresso)}</span>
+          <div
+            className={`projetos-cartao projetos-cartao--resumo ${classeDaCor(projeto.id)}`}
+            data-arquivada={projeto.arquivado || undefined}
+          >
+            <FrenteDaPasta projeto={projeto} arquivada={projeto.arquivado} />
           </div>
           {canceladas && <p className="projetos-nota">{canceladas}</p>}
           {projeto.arquivado && <p role="status">Arquivado. As tarefas continuam onde estão.</p>}
@@ -127,6 +145,24 @@ function Aberto({
             <dd>{projeto.proxima ? diaPorExtenso(projeto.proxima) : "Sem prazo"}</dd>
           </dl>
           <div className="projetos-acoes">
+            {!projeto.arquivado && (
+              <Botao
+                variante="suave"
+                onClick={abrir("capa")}
+                disabled={!portaDaCapa || arquivo.enviando}
+              >
+                Escolher capa
+              </Botao>
+            )}
+            {!projeto.arquivado && projeto.capa_id && (
+              <Botao
+                variante="texto"
+                onClick={() => void removerCapa()}
+                disabled={arquivo.enviando}
+              >
+                Remover capa
+              </Botao>
+            )}
             <Botao variante="suave" onClick={abrir("nome")}>
               Renomear
             </Botao>
@@ -174,6 +210,14 @@ function Aberto({
         </Bloco>
       </div>
       <ItensLigados projeto={projeto.id} arquivado={projeto.arquivado} />
+      {janela?.de === "capa" && (
+        <JanelaDaCapa
+          projeto={projeto}
+          acionador={janela.acionador}
+          fechar={fechar}
+          reler={reler}
+        />
+      )}
       {janela?.de === "nome" && (
         <JanelaDoNome
           projeto={projeto}

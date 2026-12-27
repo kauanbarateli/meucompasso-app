@@ -76,6 +76,7 @@ enum RespostaDoContrato {
         "situacao_invalida": "Essa mudança de situação não está disponível.",
         "limite_redistribuicao": "Esta coluna tem cartões demais para reorganizar de uma vez.",
         "situacao_externa": "A situação é definida na origem.",
+        "sem_listas": "Escolha ao menos uma lista.",
         "pagamento_no_futuro": "A data do pagamento não pode ser no futuro.",
         "ja_paga": "Esta conta já está paga.",
         "conta_indisponivel": "Esta conta bancária não está disponível.",
@@ -526,6 +527,14 @@ enum RespostaDoContrato {
     ])
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
+    private static let tarefaEncontrada = Formato.objeto([
+        "conexao": identificador, "conta": .texto, "workspace": .texto, "id": .texto, "titulo": .texto,
+        "espaco": .texto, "lista": .texto, "responsaveis": .lista(.texto), "situacao": .texto,
+        "prazo": .nulavel(dia), "url": .nulavel(.como(#"https://app\.clickup\.com/[^\s]*"#)),
+    ])
+    private static let falhasDaBusca = Formato.lista(.objeto([
+        "conta": .texto, "motivo": .um(["reconectar", "indisponivel"]),
+    ]))
     private static let tipoNaBusca = Formato.como("[a-z0-9_]{1,40}")
     private static let destinoDaBusca = Formato.objeto([
         "tela": .como("/[a-z-]*"), "parametro": .como("[a-z]{1,20}"),
@@ -533,6 +542,33 @@ enum RespostaDoContrato {
     private static let trechoComDestaque = Formato.lista(.objeto(["texto": .texto, "destaque": .logico]))
 
     static let consultas: [String: Formato] = [
+        // Só o serviço responde estas duas, e nada do que vem delas é guardado.
+        "procurarNoClickUp": .objeto([
+            "tarefas": .lista(tarefaEncontrada), "continuar": .nulavel(.texto), "parcial": .logico,
+            "esperarSegundos": .nulavel(.positivo), "paginas": .inteiro, "semEspacos": .logico,
+            "falhas": falhasDaBusca,
+        ]),
+        "tarefaNoClickUp": .objeto([
+            "tarefa": .nulavel(tarefaEncontrada), "esperarSegundos": .nulavel(.positivo),
+            "falhas": falhasDaBusca,
+        ]),
+        // No Mac, a lista vem de `listaDeTarefas`; daqui só se lê se há conta conectada.
+        "tarefasClickUp": .objeto(["conectado": .logico]),
+        "catalogoClickUp": .objeto([
+            "itens": .lista(.objeto([
+                "id": identificador, "workspace_id": .texto, "kind": .um(["workspace", "space", "list"]),
+                "external_id": .texto, "space_id": .texto, "name": .texto, "selected": .logico,
+                "loaded_at": .nulavel(instante), "version": .positivo,
+            ])),
+            "situacoes": .lista(.objeto([
+                "id": identificador, "workspace_id": .texto, "original_status": .texto,
+                "local_group": .um(["open", "in_progress", "done"]), "version": .positivo,
+            ])),
+            "cargas": .lista(.objeto([
+                "workspace_id": .texto, "next_page": .inteiro, "quantidade": .inteiro,
+            ])),
+            "descobrindo": .logico, "esperando": .logico,
+        ]),
         "perfisDoPainel": .objeto(["version": .positivo, "state": .nulavel(.texto)]),
         "buscar": .objeto([
             "grupos": .lista(.objeto([

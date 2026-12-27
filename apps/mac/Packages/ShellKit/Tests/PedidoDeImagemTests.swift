@@ -21,4 +21,22 @@ final class PedidoDeImagemTests: XCTestCase {
         booleano["width"] = true
         XCTAssertEqual(Ponte.ler(booleano), .failure(.campoInvalido))
     }
+    func testLeituraDeImagemAceitaSomenteIdentificador() {
+        let pedido: [String: Any] = ["contract": Ponte.contrato, "type": "lerImagem",
+            "object_id": "11111111-1111-4111-8111-111111111111"]
+        guard case .success = Ponte.ler(pedido) else { return XCTFail("leitura recusada") }
+        var comEndereco = pedido
+        comEndereco["url"] = "https://exemplo.invalid"
+        XCTAssertEqual(Ponte.ler(comEndereco), .failure(.campoInvalido))
+    }
+
+    func testCapaNativaRecusaBytesDaPagina() {
+        let pedido: [String: Any] = ["contract": Ponte.contrato, "type": "copia", "action": "capaGuardar",
+            "image_id": "11111111-1111-4111-8111-111111111111", "transfer_id": "22222222-2222-4222-8222-222222222222",
+            "version": 1, "focus_x": 5000, "focus_y": 5000]
+        guard case .success = Ponte.ler(pedido) else { return XCTFail("capa recusada") }
+        var comBytes = pedido
+        comBytes["bytes"] = "YWJj"
+        XCTAssertEqual(Ponte.ler(comBytes), .failure(.campoInvalido))
+    }
 }

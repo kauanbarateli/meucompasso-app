@@ -188,7 +188,27 @@ export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
   carregarSemEfeito?(contexto: Contexto, entrada: Entrada): Promise<Linhas>;
   /** O que aparece. Nulo quer dizer que o registro pedido não existe para este titular. */
   montar(linhas: Linhas, entrada: Entrada): unknown;
+  /**
+   * Leitura na hora em um serviço de fora (MC12-02), no lugar de `carregar` e `montar`: roda sem
+   * transação aberta e lê o banco só por `ler`. Nulo é item que não existe. Ver `consultaDeFora`.
+   */
+  deFora?(ler: Ler, entrada: Entrada, contar: (quantos: number) => void): Promise<unknown>;
 };
+
+/** A consulta de fora não tem o que carregar numa transação, e quem tentar falha. */
+export function consultaDeFora<Entrada>(
+  declaracao: AcessoDaOperacao & {
+    entrada: ZodType<Entrada>;
+    deFora: NonNullable<Consulta<Entrada>["deFora"]>;
+  },
+): Consulta<Entrada, never> {
+  return {
+    ...declaracao,
+    entradaNoCorpo: true,
+    carregar: () => Promise.reject(new Error("consulta_de_fora_em_transacao")),
+    montar: () => null,
+  };
+}
 
 export type CampoDaCopia = {
   rotulo: string;
@@ -591,4 +611,26 @@ export interface LeitorDeConta {
     aceitos?: Readonly<Record<string, number>>;
     cadastro?: Instante;
   } | null>;
+}
+
+/** Desvincula objetos privados da finalidade, deixando os gatilhos agendarem suas chaves. */
+export async function apagarObjetosPrivados(
+  { banco, titular }: Pick<Contexto, "banco" | "titular">,
+  ids: readonly string[],
+  finalidade: string,
+) {
+  if (!ids.length) return;
+  const alvos = sql`SELECT id FROM stored_objects WHERE owner_id = ${titular}
+    AND purpose = ${finalidade} AND id = ANY(${ids}::uuid[])`;
+  await sql`UPDATE stored_objects SET current_key = NULL, current_version_id = NULL, current_sequence = NULL
+    WHERE owner_id = ${titular} AND id IN (${alvos})`.execute(banco);
+  await sql`DELETE FROM stored_versions WHERE owner_id = ${titular} AND object_id IN (${alvos})`.execute(
+    banco,
+  );
+  await sql`DELETE FROM stored_keys WHERE owner_id = ${titular} AND object_id IN (${alvos})`.execute(
+    banco,
+  );
+  await sql`DELETE FROM stored_objects WHERE owner_id = ${titular} AND id IN (${alvos})`.execute(
+    banco,
+  );
 }

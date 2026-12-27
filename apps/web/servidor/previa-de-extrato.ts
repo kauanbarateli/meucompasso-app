@@ -36,11 +36,16 @@ async function lerPedido(pedido: Request) {
     const bytes = Buffer.from(dados.content, "base64");
     if (bytes.byteLength > arquivoMaximo || bytes.toString("base64") !== dados.content)
       throw new Error("Tamanho.");
-    const lido =
-      dados.format === "ofx"
-        ? lerExtratoOfx(bytes)
-        : lerExtratoCsv(bytes, mapaDoExtrato.parse(dados.mapping));
-    return { conta: identificador(dados.account_id), lido };
+    const conta = identificador(dados.account_id);
+    if (dados.format === "ofx") return { conta, lido: lerExtratoOfx(bytes) };
+    const { separador, ...mapa } = mapaDoExtrato.parse(dados.mapping);
+    return {
+      conta,
+      lido: lerExtratoCsv(bytes, {
+        ...mapa,
+        ...(separador === undefined ? {} : { separador }),
+      }),
+    };
   } catch {
     throw new Recusa("invalido", "Confira o formato e o tamanho do extrato.");
   }

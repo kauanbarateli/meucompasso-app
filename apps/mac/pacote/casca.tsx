@@ -66,6 +66,7 @@ import { ligarHabitosAoMotor } from "./habitos-do-motor.ts";
 import { IndicadorDoEnvio } from "./indicador-do-envio.tsx";
 import { ligarNotasAoMotor } from "./notas-do-motor.ts";
 import {
+  ACOES_DA_BARRA_DE_TAREFAS,
   ACOES_DAS_TAREFAS,
   CAPTURAS,
   ProvedorDaReferenciaDoPainel,
@@ -390,6 +391,7 @@ function Telas({
           escrita={escrita}
           motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
           acoesExtras={ACOES_DAS_TAREFAS}
+          acoesDaBarra={ACOES_DA_BARRA_DE_TAREFAS}
         >
           {navegacao.endereco === "/primeiro-acesso" ? (
             estrutura
@@ -1034,7 +1036,12 @@ function Aplicacao({
             aceitesConfirmados={anunciados}
           >
             <GerenteDaTransparenciaDoMac />
-            <CapaDoMac canal={canal} conta={cliente.dados.conta}>
+            <CapaDoMac
+              key={cliente.dados.conta}
+              canal={canal}
+              conta={cliente.dados.conta}
+              semInternet={somenteLeitura}
+            >
               <EnviosDoMac>
                 <ProvedorDaReferenciaDoPainel value={referencia}>
                   <ContextoDoEnvio value={tarefasLocais?.envio}>

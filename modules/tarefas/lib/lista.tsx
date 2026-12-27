@@ -29,7 +29,12 @@ import {
   type TarefasDeHoje,
   transicaoDaTarefa,
 } from "../dominio.ts";
-import type { AcaoRegistradaDaTarefa, ColunaRegistradaDaTarefa } from "./acoes-registradas.tsx";
+import {
+  type AcaoRegistradaDaBarra,
+  type AcaoRegistradaDaTarefa,
+  type ColunaRegistradaDaTarefa,
+  LimiteDaAcaoRegistrada,
+} from "./acoes-registradas.tsx";
 import { Detalhe } from "./detalhe.tsx";
 import { DetalheDeOrigem } from "./detalhe-origem.tsx";
 import type { EscritaDeTarefasNoPainel } from "./escrita-local.ts";
@@ -86,6 +91,7 @@ const useSemColuna = () => SEM_VALOR;
 
 export function ListaDeTarefas({
   acoesExtras,
+  acoesDaBarra,
   colunaExtra,
   hoje,
   erroDoDia,
@@ -104,6 +110,7 @@ export function ListaDeTarefas({
   avisoDoEnvio?: ((tarefa: Tarefa) => ReactNode) | undefined;
   observarAlteracoes?: ((ouvir: () => void) => () => void) | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
+  acoesDaBarra?: readonly AcaoRegistradaDaBarra[] | undefined;
   /** Fixa enquanto a tela existir: o `useValor` dela é um hook. */
   colunaExtra?: ColunaRegistradaDaTarefa | undefined;
   hoje: TarefasDeHoje | null;
@@ -739,6 +746,11 @@ export function ListaDeTarefas({
           <option value="cancelled">Canceladas</option>
           <option value="deleted">Excluídas</option>
         </CampoEscolha>
+        {acoesDaBarra?.map(({ id: idDaAcao, Acao }) => (
+          <LimiteDaAcaoRegistrada key={idDaAcao}>
+            <Acao />
+          </LimiteDaAcaoRegistrada>
+        ))}
       </div>
       {(erro || falhaDaLeitura) && (
         <div role="alert">

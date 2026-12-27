@@ -6,6 +6,9 @@ import { useCliente } from "@app/cliente/interface";
 import { Botao, CampoEscolha, Esqueleto, Lista, Selecao } from "@app/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { respostaCatalogo } from "./contrato.ts";
+import "./lib/busca.css";
+
+export { buscaDoClickUp } from "./lib/busca-tela.tsx";
 
 type Catalogo = ReturnType<typeof respostaCatalogo.parse>;
 type Item = Catalogo["itens"][number];

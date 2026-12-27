@@ -13,8 +13,9 @@ struct ImagemParaRecorte: @unchecked Sendable {
     var largura: Int { imagem.width }
     var altura: Int { imagem.height }
 
-    init(dados: Data) throws {
-        guard (1...Self.limiteDeBytes).contains(dados.count),
+    init(dados: Data, limiteDeEntrada: Int = Self.limiteDeBytes) throws {
+        guard (1...TipoDoDrive.limiteDoArquivoGuardado).contains(limiteDeEntrada),
+            (1...limiteDeEntrada).contains(dados.count),
             let origem = CGImageSourceCreateWithData(dados as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
             CGImageSourceGetCount(origem) == 1,
             let tipo = CGImageSourceGetType(origem) as String?, ["public.jpeg", "public.png"].contains(tipo),
@@ -73,4 +74,9 @@ struct ImagemParaRecorte: @unchecked Sendable {
         guard CGImageDestinationFinalize(destino) else { throw Recusa.imagem }
         return dados as Data
     }
+}
+
+/// Também reprocessa cópias antigas antes de entregar uma prévia à página.
+package func miniaturaParaAPagina(_ dados: Data) throws -> Data {
+    try ImagemParaRecorte(dados: dados).miniatura
 }

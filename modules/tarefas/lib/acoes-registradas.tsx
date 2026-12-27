@@ -7,6 +7,12 @@ export interface AcaoRegistradaDaTarefa {
   Acao: ComponentType<{ tarefa: Pick<Tarefa, "id" | "title"> }>;
 }
 
+/** O que outro módulo põe na barra da tela Tarefas, registrado pela montagem. */
+export interface AcaoRegistradaDaBarra {
+  id: string;
+  Acao: ComponentType;
+}
+
 /**
  * Uma coluna a mais na Lista. `useValor` é chamado uma vez pela lista inteira e devolve o texto de
  * cada tarefa, para quem registra não ler uma vez por linha.

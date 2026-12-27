@@ -8,7 +8,7 @@ Os tokens `--mc-type-apresentacao*` (título e frase de abertura) não vêm do F
 
 `Icone` é o único lugar dos desenhos: o nome é em português e diz o que o desenho é (`alvo`, `capelo`, `circulo-tracejado`). Desenho novo entra no mapa dele, sem importar `lucide-react` fora daqui.
 
-O recorte de imagem em `@app/ui/recorte-de-imagem` recebe miniatura e proporção, e entrega apenas coordenadas. A tela dona descarta a seleção nativa ao cancelar ou desmontar.
+O recorte de imagem em `@app/ui/recorte-de-imagem` compartilha a geometria entre a prévia nativa e as seleções web de foto e capa. A prévia nativa recebe miniatura e proporção e entrega apenas coordenadas; a tela dona descarta a seleção nativa ao cancelar ou desmontar. A foto mantém a saída quadrada, e a capa mantém o arquivo e o ponto de foco.
 
 Testes rápidos: `pnpm vitest run packages/ui/tests`. O roteiro de navegador roda à parte, após `pnpm --filter @app/web vitrine:next:build` e `pnpm --filter @app/web vitrine:build`: `pnpm --filter @app/web vitrine:testar`. Execute as etapas pesadas pela fila da máquina, com um navegador e um trabalhador.
 

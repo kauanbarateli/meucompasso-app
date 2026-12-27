@@ -34,6 +34,7 @@ import type {
   AcessoDaOperacao,
   Contexto,
   LeitorDeConta,
+  Ler,
   ModuloNoServidor,
   Transacao,
 } from "./modulo.ts";
@@ -311,6 +312,31 @@ export function criarApi(fontes: FontesDaApi): Api {
       consultaPrincipal,
       noCorpo ? await lerEntradaDoCorpo(pedido, url, sessao) : Object.fromEntries(url.searchParams),
     );
+    const { deFora } = principal.consulta;
+    if (deFora) {
+      // O serviço de fora não é chamado com transação aberta: o banco se lê em transações curtas.
+      const ler: Ler = (leitura) => comConta(sessao, leitura, undefined, true);
+      // Antes de qualquer coisa sair daqui: a conta, o aceite e o módulo que a pessoa desativou.
+      const conferir = (somenteLeitura: boolean) =>
+        comConta(
+          sessao,
+          (contexto) => exigirModuloLigado(fontes.interruptores, principal.dono, contexto),
+          "consulta",
+          somenteLeitura,
+        );
+      try {
+        await conferir(false);
+      } catch (erro) {
+        // Na pausa da cópia a busca segue, só lendo: nem a visita é contada.
+        if (!(erro instanceof CopiaPausada)) throw erro;
+        await conferir(true);
+      }
+      const data = await deFora(ler, principal.entrada, (quantos) => {
+        nota.contagem = quantos;
+      });
+      if (data === null) throw new Recusa("nao_encontrado");
+      return { data };
+    }
     const outras = adicionais.map((nomeAdicional) => ({
       nome: nomeAdicional,
       ...preparar(encontrar(nomeAdicional), {}),

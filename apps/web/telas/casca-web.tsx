@@ -14,6 +14,7 @@ import {
 } from "@app/cliente/interface";
 import { AvisoDeLimpezaDeRascunhos, ProvedorDeRascunhos } from "@app/cliente/rascunhos-interface";
 import { ProvedorDeCapaDoPainel, ProvedorDeFotoDoPerfil } from "@app/conta/interface";
+import { ProvedorDeCapaDeProjeto } from "@app/projetos/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useState } from "react";
@@ -178,6 +179,9 @@ function ComConta({
   const [capas] = useState(() =>
     criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_painel"),
   );
+  const [capasDeProjeto] = useState(() =>
+    criarFotosDoPerfil(conta, () => cliente.ids.novo(), "capa_projeto"),
+  );
   const [rascunhos] = useState(() => criarGerenciadorDeRascunhos(conta));
   useEffect(() => {
     rascunhos.iniciar();
@@ -195,7 +199,9 @@ function ComConta({
       <ProvedorDeRascunhos porta={rascunhos}>
         <ProvedorDeFotoDoPerfil porta={fotos}>
           <ProvedorDeCapaDoPainel porta={capas}>
-            <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+            <ProvedorDeCapaDeProjeto porta={capasDeProjeto}>
+              <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+            </ProvedorDeCapaDeProjeto>
           </ProvedorDeCapaDoPainel>
         </ProvedorDeFotoDoPerfil>
       </ProvedorDeRascunhos>

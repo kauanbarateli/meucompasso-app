@@ -410,7 +410,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "Os seus projetos: o nome, se está arquivado e o dia em que começou.",
+          nome: "Os seus projetos: nome, situação, início e referências à capa e ao envio pendente.",
           paraQue: "Mostrar os projetos que você criou e quanto falta em cada um.",
           prazo:
             "Enquanto a conta existir. Você pode desfazer a exclusão até o 30º dia. A limpeza diária apaga o projeto em até 33 dias.",

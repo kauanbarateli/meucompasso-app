@@ -124,6 +124,16 @@ describe("adaptador de dados do Mac", () => {
     expect(enviadas).toEqual([ler("pedido.detalhe.exemplo.json")]);
   });
 
+  it("a consulta de fora leva o que se digita na mensagem, e sem internet diz que falta", async () => {
+    const achou = await porta(ler("resposta.dados.exemplo.json"));
+    await achou.dados.consultar("procurarNoClickUp", { termo: "etapa sintética" });
+    expect(achou.enviadas).toEqual([ler("pedido.procurar-clickup.exemplo.json")]);
+
+    const semRede = await porta(SEM_INTERNET);
+    const busca = semRede.dados.consultar("procurarNoClickUp", { termo: "etapa" });
+    expect(await falha(busca)).toEqual(["sem_internet", SEM_INTERNET.error.message]);
+  });
+
   it("sem nenhum parâmetro, o pedido vai sem o campo, que a ponte recusaria vazio", async () => {
     const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
 
@@ -523,6 +533,36 @@ describe("recorte nativo de imagem", () => {
     expect(recusaDoPedido({ ...pedido, bytes: "imagem" })).toBe("campo_invalido");
     expect(recusaDoPedido({ ...pedido, x: 0.8 })).toBe("campo_invalido");
     expect(recusaDoPedido({ ...pedido, purpose: "drive_pdf" })).toBe("campo_invalido");
+  });
+});
+
+describe("imagem nativa no Mac", () => {
+  it("aceita a guarda da capa por transferência e recusa bytes junto dela", () => {
+    const pedido = {
+      contract: "ponte-mac/v1",
+      type: "copia",
+      action: "capaGuardar",
+      image_id: "11111111-1111-4111-8111-111111111111",
+      transfer_id: "22222222-2222-4222-8222-222222222222",
+      version: 1,
+      focus_x: 5000,
+      focus_y: 5000,
+    };
+    expect(recusaDoPedido(pedido)).toBeNull();
+    expect(recusaDoPedido({ ...pedido, bytes: "YWJj" })).toBe("campo_invalido");
+    const { transfer_id: _, ...semTransferencia } = pedido;
+    expect(recusaDoPedido({ ...semTransferencia, mime: "image/jpeg", bytes: "YWJj" })).toBe(
+      "campo_invalido",
+    );
+  });
+  it("recusa endereço externo na leitura de imagem", () => {
+    const pedido = {
+      contract: "ponte-mac/v1",
+      type: "lerImagem",
+      object_id: "11111111-1111-4111-8111-111111111111",
+    };
+    expect(recusaDoPedido(pedido)).toBeNull();
+    expect(recusaDoPedido({ ...pedido, url: "https://exemplo.invalid" })).toBe("campo_invalido");
   });
 });
 

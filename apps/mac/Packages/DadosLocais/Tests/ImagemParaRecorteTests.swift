@@ -61,4 +61,11 @@ final class ImagemParaRecorteTests: XCTestCase {
         XCTAssertThrowsError(try preparada.recortar(x: 0.8, y: 0, largura: 0.5, altura: 1))
         XCTAssertThrowsError(try preparada.recortar(x: 0, y: 0, largura: 0, altura: 1))
     }
+    func testLeituraAdmiteImagemReprocessadaMaiorQueLimiteDaEscolha() throws {
+        var dados = try imagem(largura: 20, altura: 20)
+        dados.append(Data(repeating: 0, count: 10_000_001 - dados.count))
+        XCTAssertThrowsError(try ImagemParaRecorte(dados: dados))
+        let miniatura = try ImagemParaRecorte(dados: dados, limiteDeEntrada: TipoDoDrive.limiteDoArquivoGuardado).miniatura
+        XCTAssertLessThanOrEqual(miniatura.count, 128_000)
+    }
 }

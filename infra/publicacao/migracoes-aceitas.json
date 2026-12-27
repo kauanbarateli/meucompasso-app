@@ -94,6 +94,11 @@
       "arquivo": "202612271200_restringe_exclusao_de_calendarios.sql",
       "sha256": "992e6ca0410037e7f1aec448bd6bef3cb8fb74ad660f0d0695bd098986732a1b",
       "motivo": "Aceita antes da primeira publicação: substitui cascatas por exclusão explícita dos filhos."
+    },
+    {
+      "arquivo": "202612271300_capa_de_projeto.sql",
+      "sha256": "5f0bffac333a6acee98cfa63f9fe052e356c1f311b946588119d5e2769ef0f4d",
+      "motivo": "As regras e o índice valem só para colunas novas, criadas vazias na mesma migração. Nada foi publicado."
     }
   ],
   "horarioRepetido": [

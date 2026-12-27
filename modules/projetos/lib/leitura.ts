@@ -11,6 +11,8 @@ export const projetoGuardado = (contexto: Contexto, id: Id) =>
       "version",
       "name",
       "archived",
+      "cover_id",
+      "pending_cover_id",
       "deleted_at",
       "created_at",
       "changed_at",
@@ -24,7 +26,7 @@ export const projetoGuardado = (contexto: Contexto, id: Id) =>
 export const projetosVivos = (contexto: Contexto) =>
   tabelas(contexto)
     .selectFrom("projects")
-    .select(["id", "version", "name", "archived", "created_at"])
+    .select(["id", "version", "name", "archived", "cover_id", "pending_cover_id", "created_at"])
     .where("owner_id", "=", contexto.titular)
     .where("deleted_at", "is", null)
     .orderBy("created_at")

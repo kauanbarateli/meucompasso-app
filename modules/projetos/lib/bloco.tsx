@@ -1,6 +1,7 @@
 /** O bloco "Projetos" do Painel: a mesma leitura e a mesma conta da tela. */
 import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
+import { useState } from "react";
 import { useProjetos } from "./consultar.ts";
 import { AvisoDeFalha, Cartao } from "./pecas.tsx";
 import { ENDERECO } from "./tela.tsx";
@@ -12,6 +13,7 @@ const NO_PAINEL = { mudaComDia: false };
 
 export function ProjetosDoPainel() {
   const { dados, erro, tentarDeNovo } = useProjetos(NO_PAINEL);
+  const [pastaAberta, definirPastaAberta] = useState<string | null>(null);
   const { navegacao } = useCliente();
   function abrir(id?: string) {
     navegacao.irPara(ENDERECO);
@@ -46,7 +48,14 @@ export function ProjetosDoPainel() {
         <ul className="projetos-cartoes projetos-cartoes--painel">
           {ativos.slice(0, NO_BLOCO).map((projeto) => (
             <li key={projeto.id}>
-              <Cartao projeto={projeto} aoAbrir={abrir} />
+              <Cartao
+                projeto={projeto}
+                aoAbrir={abrir}
+                aberto={pastaAberta === projeto.id}
+                alternar={() =>
+                  definirPastaAberta((atual) => (atual === projeto.id ? null : projeto.id))
+                }
+              />
             </li>
           ))}
         </ul>

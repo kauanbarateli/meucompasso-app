@@ -260,3 +260,17 @@ it("uma tarefa de A não entra num projeto de B, nem por pedido direto", async (
     await recibo("vincularTarefa", { ...atravessado, entity_id: ambiente.novoId() }, b),
   ).toMatchObject({ code: "nao_encontrado" });
 });
+
+it("as folhas trazem até duas tarefas abertas pela ordem do prazo", async () => {
+  const id = await projeto("Folhas");
+  const depois = await tarefa("Depois", a, "2026-03-20");
+  const antes = await tarefa("Antes", a, "2026-03-17");
+  const feita = await tarefa("Concluída", a, "2026-03-16");
+  for (const tarefaId of [depois, antes, feita]) await ligar(tarefaId, id);
+  await concluir(feita);
+  const lista = (await a.consulta("projetos")).corpo.data;
+  const lido = lista.projetos.find((projeto: { id: string }) => projeto.id === id);
+  expect(lido.folhas.map((folha: { title: string }) => folha.title)).toEqual(["Antes", "Depois"]);
+  const detalhe = (await a.consulta("detalheDoProjeto", { id })).corpo.data;
+  expect(detalhe.projeto.folhas).toEqual(lido.folhas);
+});
