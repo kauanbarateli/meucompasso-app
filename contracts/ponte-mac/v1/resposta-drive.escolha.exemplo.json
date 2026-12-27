@@ -1,0 +1,12 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": true,
+  "data": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Documento.pdf",
+      "type": "application/pdf",
+      "size": 42
+    }
+  ]
+}
