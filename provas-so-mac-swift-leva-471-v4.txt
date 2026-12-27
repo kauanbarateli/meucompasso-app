@@ -1,0 +1,4 @@
+provas/so-mac-swift-leva-471-v4 (2360fc51c9cf792c3bcf2ce94b6be1d9001daa3e): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
