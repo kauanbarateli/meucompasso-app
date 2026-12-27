@@ -1,3 +1,4 @@
+const LINHAS: string[] = [];
 /**
  * REV-OP-03. Copiar para apps/web/tests/ e rodar com --silent=false:
  *   pnpm vitest run --project banco --silent=false apps/web/tests/sonda-rajada.banco.test.ts
@@ -86,10 +87,12 @@ it("R1 pedido seguinte a uma rajada, com e sem conta", { timeout: 120_000 }, asy
       const acima = com.flatMap((x) => sem.map((y) => (x > y ? 1 : x === y ? 0.5 : 0) as number));
       return acima.reduce((soma, x) => soma + x, 0) / (acima.length || 1);
     };
-    process.stdout.write(
+    LINHAS.push(
       `REV R1 rajada de ${tamanho}: rajada com=${mediana(rajada.com).toFixed(1)}ms sem=${mediana(rajada.sem).toFixed(1)}ms` +
         ` acerto=${(separa(rajada) * 100).toFixed(0)}% · seguinte com=${mediana(seguinte.com).toFixed(1)}ms` +
         ` sem=${mediana(seguinte.sem).toFixed(1)}ms acerto=${(separa(seguinte) * 100).toFixed(0)}%\n`,
     );
   }
 });
+
+for (let i = 0; i < 14; i++) it(`REV ${i}`, () => { if (LINHAS[i]) throw new Error(LINHAS[i]); });
