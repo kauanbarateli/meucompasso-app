@@ -1,0 +1,6 @@
+provas/foco-rascunho-2 (2d2b4f9087f98665323e58a31330b4a5615608e4): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 89 s, 53 passaram, 2 falharam, 0 pulados
+  1x [next] rascunhos-recuperacao.spec.ts › A autoriza, perde rede e retoma; B não recebe o texto ⇒ linha 12: Error: locator.check: Clicking the checkbox did not change its state Call log: - waiting for getByLabel('Este navegador é meu') - locator resolved to <input type="checkbox"/> - attempting click action - waiting for element to be visible, enabled and stable - element is visible, enabled and
+  1x [next] rascunhos-recuperacao.spec.ts › trocar senha regrava o rascunho sem expor o texto ⇒ linha 53: Error: locator.check: Clicking the checkbox did not change its state Call log: - waiting for getByLabel('Este navegador é meu') - locator resolved to <input type="checkbox"/> - attempting click action - waiting for element to be visible, enabled and stable - element is visible, enabled and
