@@ -23,6 +23,20 @@
   color: var(--mc-texto-principal);
 }
 
+.dialogo.tarefas-origem--estudo {
+  width: min(
+    calc(var(--mc-tamanho-dialogo) + var(--mc-space-28)),
+    calc(100vw - var(--mc-space-32))
+  );
+}
+
+.tarefas-origem > .dialogo-corpo .tarefas-origem-titulo {
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-subtitulo);
+  letter-spacing: var(--mc-type-subtitulo-tracking);
+  overflow-wrap: anywhere;
+}
+
 .tarefas-origem-link {
   justify-self: start;
   color: var(--mc-acao-horizonte);

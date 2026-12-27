@@ -178,7 +178,13 @@ for (const [qual, endereco, onde, nome] of [
   ["Adicionar do bloco vazio", "/", ".tarefas-de-hoje .tarefas-vazio button", "Nova tarefa"],
   ["Capturar", "/", ".captura-botao", "Capturar"],
   ["o sino", "/", ".avisos-sino", "Central de avisos"],
-  ["Nova tarefa em Tarefas", "/tarefas", ".tarefas-topo button", "Nova tarefa"],
+  // O topo de Tarefas também leva o sino: o botão é escolhido pelo nome.
+  [
+    "Nova tarefa em Tarefas",
+    "/tarefas",
+    '.tarefas-topo >> role=button[name="Nova tarefa"]',
+    "Nova tarefa",
+  ],
 ] as const) {
   test(`em rede lenta, ${qual} abre a janela quando o código chega`, async ({ page }) => {
     await noPainel(page);

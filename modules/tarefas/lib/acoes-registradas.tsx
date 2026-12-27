@@ -5,7 +5,8 @@ import type { Tarefa } from "../dominio.ts";
 export interface AcaoRegistradaDaTarefa {
   id: string;
   origens?: readonly string[];
-  posicao?: "rodape";
+  /** `caminho` entra na linha da origem, ao lado do nome dela. */
+  posicao?: "rodape" | "caminho";
   somenteOrigem?: boolean;
   somenteConcluida?: boolean;
   Acao: ComponentType<{
@@ -28,6 +29,8 @@ export interface AcaoRegistradaDaBarra {
 export interface ColunaRegistradaDaTarefa {
   titulo: string;
   useValor: () => (tarefa: string) => string;
+  /** Um desenho antes do texto, como a miniatura do projeto (21-1054). */
+  useMiniatura?: () => (tarefa: string) => ReactNode;
 }
 
 /** A falha de uma ação registrada não impede que se leia ou edite a tarefa. */

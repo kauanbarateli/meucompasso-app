@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import { diaCivil, somarDias } from "@app/base/tempo";
+import type { Page } from "@playwright/test";
 import type { QuadroDoPercurso } from "./percurso-dos-quadros.ts";
 
 /** Datas dos dados sintéticos seguem o dia civil devolvido pelo serviço para a conta. */
@@ -15,6 +16,16 @@ export function diaDoServico(resposta: unknown, deslocamento = 0): string {
   )
     throw new Error("A consulta de tarefas não devolveu o dia do serviço.");
   return somarDias(diaCivil(resposta.data.hoje), deslocamento);
+}
+
+/** Pergunta o dia ao serviço, pela conta que a própria página está usando. */
+export async function lerDiaDoServico(page: Page, conta: string, deslocamento = 0) {
+  const resposta = await page.request.get("/api/v1/consultas/tarefasDeHoje", {
+    headers: { "x-app-account": conta },
+    timeout: 10_000,
+  });
+  if (!resposta.ok()) throw new Error(`Consultar dia do serviço: HTTP ${resposta.status()}.`);
+  return diaDoServico(await resposta.json(), deslocamento);
 }
 
 /** Preserva os detalhes de asserções e oculta endereços ou credenciais. */
@@ -137,6 +148,9 @@ export function dependenciasDoQuadro(quadro: QuadroDoPercurso): string[] {
     extrato: ["finanças"],
     agenda: ["agenda"],
     notas: ["notas"],
+    "nota-com-tarefa": ["notas", "tarefas"],
+    "nota-rapida": ["notas"],
+    "drive-reuniao": ["pareamento e transcrição"],
     habitos: ["hábitos"],
     estudos: ["estudos"],
     "novo-plano": ["estudos"],

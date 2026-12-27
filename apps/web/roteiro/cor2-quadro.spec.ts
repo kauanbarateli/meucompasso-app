@@ -44,14 +44,22 @@ test("arraste entre cartões preserva o destino indicado", async ({ page, app })
   await abrir(page, app, 4);
   const antes = await ordem(page);
   const a = await caixa(page, alca(page, antes[3] as string) as never);
-  const b = await caixa(page, cartao(page, antes[1] as string));
+  const destino = cartao(page, antes[1] as string);
+  const b = await caixa(page, destino);
   await page.mouse.move(a.x + 20, a.y + 20);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + 10, { steps: 12 });
-  await page.mouse.move(b.x + b.width / 2, b.y - 7);
+  // A marca desloca os cartões: mira novamente a caixa que está na tela agora.
+  const atual = await caixa(page, destino);
+  await page.mouse.move(atual.x + atual.width / 2, atual.y + 3);
+  const marcado = page
+    .locator("li.quadro-destino + li.quadro-cartao")
+    .filter({ has: page.getByRole("button", { name: antes[1] as string, exact: true }) });
+  await expect(marcado).toBeVisible();
+  const marca = await caixa(page, coluna(page, "A fazer").locator("li.quadro-destino"));
+  await page.mouse.move(marca.x + marca.width / 2, marca.y + marca.height / 2);
   await page.mouse.up();
-  await esperar(page);
-  expect(await ordem(page)).toEqual([antes[0], antes[3], antes[1], antes[2]]);
+  await expect.poll(() => ordem(page)).toEqual([antes[0], antes[3], antes[1], antes[2]]);
 });
 
 test("movimento com mais de 30 cartões conserva visibilidade e foco", async ({ page, app }) => {

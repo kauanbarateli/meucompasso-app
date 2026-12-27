@@ -6,6 +6,7 @@ import { ENDERECOS } from "../telas/enderecos.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
 import { type Casca, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
 import { COMANDOS, envios, guardado } from "./envios.ts";
+import { lerDiaDoServico } from "./percurso-rodar.ts";
 
 const TITULO = "Enviar uma proposta sintética";
 
@@ -1051,17 +1052,18 @@ for (const caso of [
   for (const chegou of [true, false]) {
     test(`primeiro acesso cria ${caso.tipo} sem duplicar quando o envio ${chegou ? "chegou" : "não chegou"}`, async ({
       page,
-      app,
     }) => {
+      // Quem cadastra pela tela só diz qual é a conta nos pedidos que a página faz.
+      let conta = "";
+      page.on("request", (pedido) => {
+        conta ||= pedido.headers()["x-app-account"] ?? "";
+      });
       const pessoa = await cadastrar(page);
       const enviados = envios(page);
       let vencimento = "";
       if (caso.tipo === "Conta") {
-        const resposta = await page.request.get("/api/v1/consultas/contasDoMes", {
-          headers: app.cabecalhos(),
-        });
-        expect(resposta.ok()).toBe(true);
-        const { hoje } = (await resposta.json()).data;
+        await expect.poll(() => conta).not.toBe("");
+        const hoje = await lerDiaDoServico(page, conta);
         vencimento = `${hoje.slice(0, 7)}-01`;
       }
       const preencherRegistro = async () => {

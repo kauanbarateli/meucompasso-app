@@ -157,6 +157,19 @@ button.projetos-cartao {
 .projetos-cor--3 progress::-moz-progress-bar {
   background: var(--mc-texto-encontro);
 }
+/* A miniatura do projeto na lista de tarefas (21-1054). */
+.projetos-miniatura {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--mc-size-24);
+  height: var(--mc-size-24);
+  margin-inline-end: var(--mc-space-8);
+  vertical-align: middle;
+  border-radius: var(--mc-radius-8);
+}
+
 .projetos-cartoes--painel .projetos-cartao {
   min-height: 154px;
   padding: var(--mc-space-15);
@@ -299,6 +312,15 @@ button.projetos-cartao {
 
 .projetos-itens {
   margin-top: var(--mc-space-18);
+}
+.projetos-itens .bloco-cabecalho {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--mc-size-61);
+  padding-block: var(--mc-space-8);
+}
+.projetos-itens .bloco-acao {
+  flex: none;
 }
 .projetos-grupo h3 {
   margin: var(--mc-space-12) 0 var(--mc-space-4);

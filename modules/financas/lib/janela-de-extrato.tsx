@@ -556,7 +556,7 @@ export function JanelaDeExtrato({
         ) : previa ? (
           <section aria-label="Prévia do extrato">
             <p>
-              {mesComAno(mes)} · OFX ou CSV · {formato.toUpperCase()}
+              {mesComAno(mes)} · {formato.toUpperCase()}
             </p>
             <h3 ref={tituloDaPrevia} tabIndex={-1}>
               Prévia de {previa.linhas.length}{" "}

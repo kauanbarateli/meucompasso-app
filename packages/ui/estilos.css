@@ -846,12 +846,22 @@ button.item-lista-conteudo {
 .dialogo-rodape {
   min-height: var(--mc-altura-rodape-dialogo);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--mc-space-12);
   margin-top: auto;
-  padding: var(--mc-space-12) var(--mc-space-25) var(--mc-space-12) var(--mc-space-24);
+  padding: var(--mc-space-12) var(--mc-space-24);
   border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+.dialogo-rodape > * {
+  max-width: 100%;
+}
+
+/* Quando as duas ações não cabem na linha, empilham; a de seguir continua à direita. */
+.dialogo-rodape > :last-child:nth-child(2) {
+  margin-inline-start: auto;
 }
 
 .dialogo-cancelar {

@@ -68,7 +68,7 @@ export function EscolhaDaCopiaGoogle({
   const proibido = escolha && !escolha.podeBaixar;
   return (
     <Dialogo
-      className="conexoes-dialogo"
+      className={`conexoes-dialogo${!escolhendo && situacao.tipo === "pronta" ? " conexoes-dialogo--pronta" : ""}`}
       ref={dialogo}
       aria-label={escolhendo ? "Adicionar arquivo" : "Guardar arquivo do Google Drive"}
       acionador={acionador}
@@ -116,6 +116,16 @@ export function EscolhaDaCopiaGoogle({
             <h2 ref={tituloDaCopia} tabIndex={-1}>
               {situacao.tipo === "pronta" ? nome : "Guardar arquivo do Google Drive"}
             </h2>
+            {situacao.tipo === "pronta" && (
+              <Botao
+                variante="texto"
+                className="botao-icone dialogo-fechar"
+                aria-label="Fechar"
+                onClick={() => dialogo.current?.close()}
+              >
+                <Icone nome="fechar" />
+              </Botao>
+            )}
           </DialogoCabecalho>
           <DialogoCorpo>
             {situacao.tipo === "pronta" ? (

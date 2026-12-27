@@ -234,7 +234,8 @@ test("fixa a sessão e devolve o foco no plano", async ({ page, app, casca }) =>
     .getByRole("dialog", { name: "Plano de Cor sintética" })
     .getByRole("button", { name: "Fechar", exact: true })
     .click();
-  const verPlano = page.getByRole("button", { name: "Ver plano" });
+  // Nome exato: "Remover plano" contém "Ver plano", e a janela pode ainda estar fechando.
+  const verPlano = page.getByRole("button", { name: "Ver plano", exact: true });
   await verPlano.click();
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
   await plano.getByRole("button", { name: "Fechar", exact: true }).click();
@@ -1195,7 +1196,7 @@ test("o detalhe sem projeto protege o rascunho", async ({ page, app, casca }) =>
   test.skip(casca !== "next", "A prova controla as respostas do serviço web.");
   await prepararTarefasDeEstudo(page, app);
   await page.getByRole("button", { name: "Sessão sem projeto", exact: true }).click();
-  const detalhe = page.getByRole("dialog", { name: "Tarefa de Estudos" });
+  const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await expect(detalhe.locator(".sessao-de-estudo")).toBeVisible();
   await expect(detalhe.getByText("Carregando projeto…")).toHaveCount(0);
   await expect(detalhe.locator("footer").getByRole("button", { name: "Ver projeto" })).toHaveCount(
@@ -1205,14 +1206,15 @@ test("o detalhe sem projeto protege o rascunho", async ({ page, app, casca }) =>
   await detalhe.getByLabel("Observação").fill("Rascunho no detalhe");
   for (const sair of [
     () => page.keyboard.press("Escape"),
-    () => detalhe.locator("footer").getByRole("button", { name: "Voltar" }).click(),
+    () => detalhe.locator("footer").getByRole("button", { name: "Cancelar" }).click(),
+    () => detalhe.getByRole("button", { name: "Fechar" }).click(),
   ]) {
     await sair();
     await expect(detalhe.getByRole("alert")).toContainText("Descartar as alterações?");
     await detalhe.getByRole("button", { name: "Continuar editando" }).click();
     await expect(detalhe.getByLabel("Observação")).toHaveValue("Rascunho no detalhe");
   }
-  await detalhe.locator("footer").getByRole("button", { name: "Voltar" }).click();
+  await detalhe.locator("footer").getByRole("button", { name: "Cancelar" }).click();
   await detalhe.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(detalhe).toBeHidden();
 });
@@ -1317,7 +1319,9 @@ test("a tarefa abre o projeto do curso", async ({ page, app, casca }) => {
   test.skip(casca !== "next", "A prova controla as respostas do serviço web.");
   const { projeto, nomeProjeto } = await prepararTarefasDeEstudo(page, app);
   await page.getByRole("button", { name: "Sessão com projeto", exact: true }).click();
-  const detalhe = page.getByRole("dialog", { name: "Tarefa de Estudos" });
+  const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
+  // O quadro 22-2575: o nome do projeto ao lado de Estudos.
+  await expect(detalhe.getByText(`Estudos · ${nomeProjeto}`)).toBeVisible();
   await detalhe.locator("footer").getByRole("button", { name: "Ver projeto" }).click();
   await expect(detalhe).toBeHidden();
   await expect(page).toHaveURL(`/projetos?projeto=${projeto}`);

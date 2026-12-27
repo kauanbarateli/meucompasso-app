@@ -38,3 +38,20 @@ export async function esperarBotoesLivresNasVariantes(page: Page, area: Locator)
   await page.emulateMedia({ colorScheme: null });
   if (antes) await page.setViewportSize(antes);
 }
+
+/** Em tela estreita, nenhuma ação do pé encosta na borda da janela (21-6646, 26-2564). */
+export async function esperarAcoesRecuadas(janela: Locator) {
+  const naBorda = await janela.evaluate((dialogo) => {
+    const caixa = dialogo.getBoundingClientRect();
+    const acoes = dialogo.querySelectorAll<HTMLElement>(
+      ".dialogo-rodape .botao, .assistente-acoes .botao",
+    );
+    return [...acoes].flatMap((acao) => {
+      if (!acao.checkVisibility({ visibilityProperty: true })) return [];
+      const { left, right } = acao.getBoundingClientRect();
+      const sobra = [Math.round(left - caixa.left), Math.round(caixa.right - right)];
+      return Math.min(...sobra) >= 16 ? [] : [`"${acao.textContent?.trim()}" ${sobra.join("/")}`];
+    });
+  });
+  expect(naBorda).toEqual([]);
+}

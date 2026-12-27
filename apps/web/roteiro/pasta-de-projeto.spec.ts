@@ -79,3 +79,52 @@ test("o histórico mostra destinatário e link somente enquanto há acesso", asy
   await expect(page.getByText("Pessoa sintética")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Abrir no ClickUp" })).toHaveCount(0);
 });
+
+for (const largura of [320, 1440]) {
+  for (const tema of ["claro", "grafite"] as const) {
+    test(`ações dos blocos do projeto cabem em ${largura}, ${tema}`, async ({
+      page,
+      app,
+      casca,
+    }) => {
+      test.skip(casca !== "next", "O projeto é criado na casca web.");
+      await page.setViewportSize({ width: largura, height: 900 });
+      await app.abrir();
+      await page.evaluate(
+        (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
+        tema,
+      );
+      await page.getByRole("link", { name: "Projetos", exact: true }).click();
+      await page.getByRole("button", { name: "Novo projeto" }).click();
+      const criacao = page.getByRole("dialog", { name: "Novo projeto" });
+      await criacao.getByLabel("Nome do projeto").fill("Projeto sintético");
+      await criacao.getByRole("button", { name: "Salvar" }).click();
+      await expect(page.getByRole("heading", { name: "Projeto sintético" })).toBeVisible();
+      const itens = page.locator(".projetos-itens");
+      await expect(itens.getByRole("button", { name: "Vincular", exact: true })).toBeVisible();
+      const medidas = await page
+        .locator(".projetos-pagina .bloco:has(.bloco-acao > .botao)")
+        .evaluateAll((blocos) =>
+          blocos.map((bloco) => {
+            const botao = bloco.querySelector<HTMLElement>(".bloco-acao > .botao");
+            if (!botao) throw new Error("Ação sem botão.");
+            const caixa = bloco.getBoundingClientRect();
+            const acao = botao.getBoundingClientRect();
+            const texto = document.createRange();
+            texto.selectNodeContents(botao);
+            const conteudo = texto.getBoundingClientRect();
+            return {
+              titulo: bloco.querySelector("h3")?.textContent,
+              cabe: acao.left >= caixa.left - 0.5 && acao.right <= caixa.right + 0.5,
+              textoCabe: conteudo.left >= acao.left - 0.5 && conteudo.right <= acao.right + 0.5,
+            };
+          }),
+        );
+      expect(medidas.some((medida) => medida.titulo === "Itens ligados")).toBe(true);
+      for (const medida of medidas) {
+        expect(medida.cabe, `${medida.titulo}: botão`).toBe(true);
+        expect(medida.textoCabe, `${medida.titulo}: conteúdo`).toBe(true);
+      }
+    });
+  }
+}

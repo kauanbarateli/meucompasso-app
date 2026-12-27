@@ -33,9 +33,7 @@ test("CSV com erro: confirma, reconhece repetição e desfaz", async ({ page, ap
     [1440, 768, 320],
   );
   await janela.getByRole("button", { name: "Ver prévia" }).click();
-  await expect(
-    janela.getByText(`${mesDoResumo} · OFX ou CSV · CSV`, { exact: true }),
-  ).toBeVisible();
+  await expect(janela.getByText(`${mesDoResumo} · CSV`, { exact: true })).toBeVisible();
   await expect(janela.getByText("Compra sintética")).toBeVisible();
   await expect(janela.getByText(/linha 3/i)).toBeVisible();
   await expect(janela.getByRole("button", { name: "Confirmar importação" })).toBeEnabled();

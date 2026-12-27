@@ -1,3 +1,4 @@
+import { esperarAcoesRecuadas } from "./botoes-livres.ts";
 import { expect, test } from "./casca.ts";
 
 test("edita o perfil e só mostra no Painel atalhos HTTPS configurados", async ({
@@ -15,6 +16,10 @@ test("edita o perfil e só mostra no Painel atalhos HTTPS configurados", async (
   // Quadro 21-6646: 484 × 383. O nome é um campo, sem a altura de um formulário de janela inteira.
   // Onde o aparelho não troca foto, a janela ganha a linha que diz isso, e a medida é outra.
   if (casca === "next") expect((await perfil.boundingBox())?.height ?? 0).toBeLessThanOrEqual(400);
+  const tela = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await esperarAcoesRecuadas(perfil);
+  if (tela) await page.setViewportSize(tela);
   await perfil.getByLabel("Nome de exibição").fill("Lia Sintética");
   await perfil.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(perfil).toBeHidden();

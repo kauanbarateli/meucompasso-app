@@ -347,6 +347,7 @@ export function TelaDeTranscricao({
           />
           <Sugestoes
             id={id}
+            reuniao={cabecalho.title}
             revisao={cabecalho.revision}
             atualizarTranscricao={() => tentar((valor) => valor + 1)}
             tempos={tempos}

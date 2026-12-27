@@ -117,6 +117,9 @@ function AvisoDeReleitura({
   );
 }
 
+/** O botão do bloco não repete o nome do que está no alto da Biblioteca. */
+const ADICIONAR_A_LEITURA = "Adicionar livro à leitura atual";
+
 function Adicionar({
   alvo,
   abrir,
@@ -129,7 +132,7 @@ function Adicionar({
       ref={alvo}
       variante="texto"
       className="biblioteca-adicionar"
-      aria-label="Adicionar livro"
+      aria-label={ADICIONAR_A_LEITURA}
       onClick={abrir}
     >
       <Icone nome="mais" tamanho={18} />
@@ -684,7 +687,12 @@ export function Biblioteca({
             ) : (
               <div className="biblioteca-vazio">
                 <p>Adicione um livro para acompanhar sua leitura.</p>
-                <Botao ref={retorno} variante="horizonte" onClick={abrir}>
+                <Botao
+                  ref={retorno}
+                  variante="horizonte"
+                  aria-label={ADICIONAR_A_LEITURA}
+                  onClick={abrir}
+                >
                   <Icone nome="mais" tamanho={16} /> Adicionar livro
                 </Botao>
               </div>

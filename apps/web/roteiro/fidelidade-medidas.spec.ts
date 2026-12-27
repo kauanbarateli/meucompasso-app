@@ -295,8 +295,15 @@ test("primeiro acesso usa cabeçalho do painel e preserva nome longo", async ({ 
     "aria-current",
     "page",
   );
-  perto((await page.locator(".primeiro-registro").boundingBox())?.y, 120);
-  perto((await page.locator(".primeira-previa").boundingBox())?.y, 120);
+  // O nome longo não empurra o sino nem "Capturar": os dois seguem no canto do cabeçalho.
+  const acoes = page.locator(".painel-acoes");
+  await expect(acoes.getByRole("button")).toHaveCount(2);
+  const canto = await acoes.boundingBox();
+  perto(canto?.y, 24);
+  perto((canto?.x ?? 0) + (canto?.width ?? 0), 1406);
+  // Quadro 5-18: os blocos começam em 168, na faixa com perfis menos a sobreposição.
+  perto((await page.locator(".primeiro-registro").boundingBox())?.y, 168);
+  perto((await page.locator(".primeira-previa").boundingBox())?.y, 168);
   for (const [largura, altura] of [
     [390, 844],
     [320, 844],

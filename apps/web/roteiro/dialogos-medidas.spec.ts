@@ -1,4 +1,5 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
+import { esperarAcoesRecuadas } from "./botoes-livres.ts";
 import { expect, test } from "./casca.ts";
 
 async function medir(janela: Locator) {
@@ -39,6 +40,7 @@ function medidor(page: Page, largura: number) {
         expect(limites.direita, chave).toBeLessThanOrEqual(321);
         expect(limites.topo, chave).toBeGreaterThanOrEqual(-1);
         expect(limites.base, chave).toBeLessThanOrEqual(569);
+        await esperarAcoesRecuadas(aberta);
       }
       return aberta;
     },

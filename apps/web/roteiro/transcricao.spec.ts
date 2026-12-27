@@ -364,7 +364,14 @@ test("uma falha ao ler o resumo permite tentar novamente", async ({ app, casca, 
   }
   await page.getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
-  await expect(page.getByText("Não foi possível carregar agora. Tente de novo.")).toBeVisible();
+  // A frase segue a causa: a casca em memória não responde; o serviço do `next` responde com erro.
+  await expect(
+    page.getByText(
+      casca === "memoria"
+        ? "Não foi possível carregar o resumo. Confira sua conexão."
+        : "Não foi possível carregar agora. Tente de novo.",
+    ),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByText("Ainda não há resumo desta reunião.")).toBeVisible();
 });
@@ -587,6 +594,7 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   await page.getByRole("button", { name: "Revisar tarefas" }).click();
   const revisao = page.getByRole("dialog", { name: "Tarefas da reunião" });
   await expect(revisao.getByText("Sugestões da transcrição autorizada do Timbro.")).toBeVisible();
+  await expect(revisao.getByRole("heading", { name: "Reunião sintética curta" })).toBeVisible();
   await expect(revisao.getByRole("button", { name: "Cancelar" })).toBeInViewport({ ratio: 1 });
   const cadastradas = page.getByRole("dialog", { name: "Tarefas cadastradas" });
   // A janela fica dentro do bloco e ainda guarda o título enquanto fecha: conte só na lista.

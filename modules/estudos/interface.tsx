@@ -1127,4 +1127,4 @@ export const camposDaCapturaDeSessao = [
   },
 ] as const;
 
-export { projetoDaTarefaDeEstudo } from "./lib/projeto-na-tarefa.tsx";
+export { ComProjetoDoEstudo, projetoDaTarefaDeEstudo } from "./lib/projeto-na-tarefa.tsx";

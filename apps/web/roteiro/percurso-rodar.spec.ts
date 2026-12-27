@@ -55,6 +55,9 @@ test("o percurso identifica as preparações necessárias por quadro", () => {
   expect(dependenciasDoQuadro(quadro("11-87"))).toContain("primeira tarefa");
   expect(dependenciasDoQuadro(quadro("26-2564"))).toContain("fonte de tarefas para IA");
   expect(quadro("11-87").acao).toBe("resumo-tarefas");
+  expect(quadro("21-6792").acao).toBe("nota-rapida");
+  expect(dependenciasDoQuadro(quadro("21-4171"))).toContain("tarefas");
+  expect(dependenciasDoQuadro(quadro("21-4505"))).toContain("pareamento e transcrição");
 });
 
 test("o nome da captura identifica quadro, tema e largura", () => {

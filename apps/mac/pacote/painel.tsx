@@ -45,6 +45,7 @@ import {
 import { COMANDOS_DOS_ESTUDOS } from "@app/estudos/dominio";
 import {
   AcaoDaSessaoEmTarefas,
+  ComProjetoDoEstudo,
   PropostaDeEstudos,
   projetoDaTarefaDeEstudo,
   TelaEstudos,
@@ -73,6 +74,7 @@ import {
   blocoDeProjetos,
   campoDoProjeto,
   colunaDoProjeto,
+  NomeDoProjeto,
   ProjetosDoRegistro,
   TelaProjetos,
   verProjetoDaTarefa,
@@ -204,6 +206,25 @@ export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
           SeAtiva,
           { modulo: "projetos" },
           createElement(projetoDaTarefaDeEstudo.Acao, props),
+        ),
+      ),
+  },
+  {
+    id: "nome-do-projeto-do-estudo",
+    origens: ["estudos"],
+    posicao: "caminho",
+    somenteOrigem: true,
+    Acao: ({ tarefa }) =>
+      createElement(
+        SeAtiva,
+        { modulo: "estudos" },
+        createElement(
+          SeAtiva,
+          { modulo: "projetos" },
+          createElement(ComProjetoDoEstudo, {
+            tarefa,
+            escrever: (projeto: string) => createElement(NomeDoProjeto, { projeto }),
+          }),
         ),
       ),
   },

@@ -793,7 +793,7 @@
   }
 }
 
-.biblioteca-titulo :where(div) {
+.biblioteca-titulo > div:first-child {
   flex: 1;
   min-width: 0;
 }

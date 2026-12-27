@@ -135,6 +135,7 @@ function JanelaDaReuniao({
 
 export function Sugestoes({
   id,
+  reuniao,
   revisao,
   atualizarTranscricao,
   irParaFala,
@@ -147,6 +148,8 @@ export function Sugestoes({
   /** Quantas sugestões há por revisar, para o topo saber se mostra o botão. */
   aoContar(total: number): void;
   id: string;
+  /** O nome que a janela mostra acima das sugestões (21-6893). */
+  reuniao: string;
   revisao: number;
   atualizarTranscricao(): void;
   irParaFala(id: string): void;
@@ -449,6 +452,7 @@ export function Sugestoes({
               {(fechar) => (
                 <>
                   <p>Sugestões da transcrição autorizada do Timbro.</p>
+                  <h3>{reuniao}</h3>
                   {mensagem && <p role="alert">{mensagem}</p>}
                   {!dados.items.length && <p role="status">Nenhuma sugestão por revisar.</p>}
                   <ul className="sugestoes">

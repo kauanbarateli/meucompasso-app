@@ -164,6 +164,14 @@ button.conexoes-linha:hover {
   max-height: calc(100dvh - var(--mc-space-32));
 }
 
+/* A cópia concluída tem 524 de largura no quadro 21-6681. */
+.dialogo.conexoes-dialogo--pronta {
+  width: min(
+    calc(var(--mc-tamanho-dialogo) + var(--mc-space-40)),
+    calc(100vw - var(--mc-space-32))
+  );
+}
+
 .conexoes-dialogo > .dialogo-corpo {
   align-content: start;
   min-height: 0;

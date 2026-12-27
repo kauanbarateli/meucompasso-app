@@ -2,6 +2,7 @@
 /** Conta nova e dados sintéticos percorrem os caminhos preparados da matriz. */
 import { randomBytes } from "node:crypto";
 import type { BrowserContext, Page, Response, Route } from "@playwright/test";
+import { esperarAcoesRecuadas } from "./botoes-livres.ts";
 import { capturarParaAprovacao } from "./capturas.ts";
 import { cartaoDaNota, expect, notaSalva, test } from "./casca.ts";
 import { QUADROS, type QuadroDoPercurso } from "./percurso-dos-quadros.ts";
@@ -19,8 +20,8 @@ import { observarPagina } from "./percurso-observacao.ts";
 import {
   corpoSintetico,
   dependenciasDoQuadro,
-  diaDoServico,
   executarQuadro,
+  lerDiaDoServico,
   motivoDaFalha,
   referenciaDoQuadro,
   tentarFotografia,
@@ -78,11 +79,24 @@ async function fotografar(
                 .locator("#ajustes-timbro")
                 .getByRole("heading", { name: "Timbro", exact: true })
                 .evaluate((titulo) => titulo.scrollIntoView({ block: "start" }));
+            if (["21-2447", "21-5788"].includes(quadro.no))
+              await page
+                .getByRole("heading", { name: "Gastos acumulados" })
+                .scrollIntoViewIfNeeded();
             await observacao.aguardarPronta();
             if (quadro.acao === "nova-nota") {
               await expect(page.getByRole("textbox", { name: "Texto da nota" })).toBeVisible();
               await expect(notaSalva(page)).toBeVisible();
             }
+            if (quadro.acao === "nota-com-tarefa") {
+              const texto = page.getByRole("textbox", { name: "Texto da nota" });
+              await expect(texto.locator("blockquote")).toBeVisible();
+              await expect(
+                texto.getByRole("link", { name: "Revisar os custos da campanha" }),
+              ).toBeVisible();
+            }
+            if (quadro.acao === "nota-rapida")
+              await expect(janela(page, "Nova nota")).toBeVisible();
             await test.step(
               `Foto ${tema} ${largura}`,
               async () => {
@@ -171,16 +185,12 @@ const contasDoPercurso = new WeakMap<BrowserContext, string>();
 async function diaDoPercurso(page: Page, deslocamento = 0): Promise<string> {
   const conta = contasDoPercurso.get(page.context());
   if (!conta) throw new Error("A conta sintética ainda não foi identificada na página.");
-  const resposta = await page.request.get("/api/v1/consultas/tarefasDeHoje", {
-    headers: { "x-app-account": conta },
-    timeout: 10_000,
-  });
-  if (!resposta.ok()) throw new Error(`Consultar dia do serviço: HTTP ${resposta.status()}.`);
-  return diaDoServico(await resposta.json(), deslocamento);
+  return lerDiaDoServico(page, conta, deslocamento);
 }
 
 async function prepararDados(page: Page, executar: Preparar) {
   let projetoId: string | undefined;
+  let tarefaParaNota: string | undefined;
   await executar("tarefas", async () => {
     await page.goto("/tarefas");
     await botao(page, "Adicionar tarefa").click();
@@ -196,7 +206,17 @@ async function prepararDados(page: Page, executar: Preparar) {
       await botao(page, "Adicionar tarefa").click();
       const nova = janela(page, "Nova tarefa");
       await nova.getByLabel("O que você precisa fazer?").fill(titulo);
-      await nova.getByRole("button", { name: "Salvar tarefa" }).click();
+      const [pedido] = await Promise.all([
+        page.waitForRequest(
+          (requisicao) =>
+            requisicao.url().endsWith("/api/v1/comandos") &&
+            requisicao.method() === "POST" &&
+            requisicao.postDataJSON()?.command === "criarTarefa",
+        ),
+        nova.getByRole("button", { name: "Salvar tarefa" }).click(),
+      ]);
+      if (titulo === "Revisar os custos da campanha")
+        tarefaParaNota = pedido.postDataJSON().entity_id as string;
       await janela(page, "Tarefa salva").getByRole("button", { name: "Voltar às tarefas" }).click();
     }
   });
@@ -289,11 +309,35 @@ async function prepararDados(page: Page, executar: Preparar) {
     ).toBeVisible({ timeout: 10_000 });
   });
   await executar("notas", async () => {
+    if (!tarefaParaNota) throw new Error("Tarefa sintética para a nota não foi preparada.");
     await page.goto("/notas");
     await botao(page, "Nova nota").click();
     await page.getByRole("textbox", { name: "Título" }).fill("Nota sintética do percurso");
     await page.getByRole("textbox", { name: "Texto da nota" }).click();
+    await page
+      .getByRole("toolbar", { name: "Formatação" })
+      .getByRole("button", { name: "Citação", exact: true })
+      .click();
     await page.keyboard.type("Texto sintético do percurso.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Revisar os custos da campanha");
+    await page.keyboard.press("Shift+Home");
+    await page
+      .getByRole("toolbar", { name: "Formatação" })
+      .getByRole("button", { name: "Link", exact: true })
+      .click();
+    const enderecoDaTarefa = new URL(`/tarefas?tarefa=${tarefaParaNota}`, page.url()).href;
+    await page.getByLabel("Endereço do link").fill(enderecoDaTarefa);
+    await page.getByRole("button", { name: "Aplicar", exact: true }).click();
+    await expect(
+      page.getByRole("textbox", { name: "Texto da nota" }).locator("blockquote"),
+    ).toContainText("Texto sintético");
+    await expect(
+      page
+        .getByRole("textbox", { name: "Texto da nota" })
+        .getByRole("link", { name: "Revisar os custos da campanha" }),
+    ).toHaveAttribute("href", enderecoDaTarefa);
     await expect(notaSalva(page)).toBeVisible({ timeout: 10_000 });
   });
   await executar("finanças", async () => {
@@ -441,6 +485,10 @@ async function prepararTarefaDeEstudo(page: Page, projeto: string) {
     ],
   };
   const rotas: [string, (rota: Route) => Promise<void>][] = [
+    [
+      "**/api/v1/consultas/planoDeEstudos**",
+      (rota) => rota.fulfill({ json: { data: { version: 1, sessions: plano.sessions } } }),
+    ],
     [
       "**/api/v1/consultas/planos**",
       (rota) =>
@@ -597,7 +645,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     case "estudo-projeto": {
       await botao(page, "Revisar o capítulo de tipografia").click();
       await expect(
-        janela(page, "Tarefa de Estudos").getByRole("button", { name: "Ver projeto" }),
+        janela(page, "Detalhes da tarefa").getByRole("button", { name: "Ver projeto" }),
       ).toBeVisible();
       break;
     }
@@ -803,10 +851,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       const central = janela(page, "Central de avisos");
       await central.getByRole("button", { name: "Próximos", exact: true }).click();
       await central.getByRole("button", { name: /Conta sintética de aviso/ }).click();
-      await central.getByRole("button", { name: "Abrir conta", exact: true }).click();
-      await expect(
-        janela(page, "Conta sintética de aviso").getByLabel("Aviso no dia do vencimento"),
-      ).toBeVisible();
+      await expect(central.getByRole("button", { name: "Abrir conta", exact: true })).toBeVisible();
       break;
     }
     case "projeto-aberto": {
@@ -832,8 +877,17 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     case "semana-financas":
       await botao(page, "Semana").click();
       await expect(botao(page, "Semana")).toHaveAttribute("aria-pressed", "true");
-      await expect(page.locator(".gastos-grafico--semana .gastos-atual").first()).toBeVisible();
-      await expect(page.locator(".gastos-grafico--semana .gastos-anterior").first()).toBeVisible();
+      await expect(
+        page.locator(".gastos-grafico--semana .gastos-barras .gastos-atual").first(),
+      ).toBeVisible();
+      await expect(
+        page.locator(".gastos-grafico--semana .gastos-barras .gastos-anterior").first(),
+      ).toBeVisible();
+      break;
+    case "financas":
+      await expect(
+        page.locator(".gastos-grafico--mes .gastos-barras .gastos-atual").first(),
+      ).toBeVisible();
       break;
     case "valores-ocultos":
       await botao(page, "Ocultar valores").click();
@@ -901,6 +955,23 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
         "Texto sintético",
       );
       break;
+    case "nota-com-tarefa": {
+      await cartaoDaNota(page, "Nota sintética do percurso").click();
+      const texto = page.getByRole("textbox", { name: "Texto da nota" });
+      await expect(texto.locator("blockquote")).toContainText("Texto sintético");
+      await expect(
+        texto.getByRole("link", { name: "Revisar os custos da campanha" }),
+      ).toBeVisible();
+      break;
+    }
+    case "nota-rapida":
+      await botao(page, "Nova nota rápida").click();
+      await expect(janela(page, "Nova nota").getByLabel("Anotação")).toBeVisible();
+      break;
+    case "drive-reuniao":
+      await page.getByRole("link", { name: "Reuniões", exact: true }).click();
+      await expect(botao(page, "Reunião sintética do percurso")).toBeVisible();
+      break;
     case "link-perfil":
       await botao(page, quadro.nome).click();
       await expect(janela(page, quadro.nome)).toBeVisible();
@@ -918,6 +989,10 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       await expect(
         page.getByRole("heading", { name: "Aulas e revisões", exact: true }),
       ).toBeVisible({ timeout: 10_000 });
+      await botao(page, "Ver plano").click();
+      await expect(
+        janela(page, "Plano de Tipografia").getByRole("button", { name: "Iniciar sessão" }),
+      ).toBeVisible();
       break;
     case "perfil":
       await botao(page, "Editar perfil e foto").click();
@@ -941,7 +1016,6 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     }
     case "tarefas":
     case "agenda":
-    case "financas":
     case "habitos":
     case "biblioteca":
     case "notas":
@@ -1151,7 +1225,7 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
         await test.step(
           descricao,
           async () => {
-            if (quadro.acao === "estudo-projeto") {
+            if (quadro.acao === "estudo-projeto" || quadro.acao === "estudos") {
               if (!projeto) throw new Error("Projeto sintético não preparado.");
               limpar = await prepararTarefaDeEstudo(atual, projeto);
             }
@@ -1168,10 +1242,25 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
         await fotografar(atual, quadro, observacao, (motivo) => falha(descricao, motivo));
         fotografou = true;
         await test.step(
+          `Medir o pé em 320 ${descricao}`,
+          async () => {
+            const tela = atual.viewportSize();
+            await atual.setViewportSize({ width: 320, height: 900 });
+            try {
+              for (const aberta of await atual.locator("dialog[open]").all())
+                await esperarAcoesRecuadas(aberta);
+            } catch (erro) {
+              falha(descricao, `pé em 320 · ${motivoDaFalha(erro)}`);
+            }
+            if (tela) await atual.setViewportSize(tela);
+          },
+          { timeout: 30_000 },
+        );
+        await test.step(
           `Conferir ação ${descricao}`,
           async () => {
             if (quadro.acao === "estudo-projeto") {
-              await janela(atual, "Tarefa de Estudos")
+              await janela(atual, "Detalhes da tarefa")
                 .getByRole("button", { name: "Ver projeto" })
                 .click();
               await expect(

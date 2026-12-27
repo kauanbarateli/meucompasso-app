@@ -1,10 +1,10 @@
 /** O que Projetos registra em Tarefas: o campo do detalhe e a coluna da Lista. */
 import { useCliente, useDepoisDeEnviar } from "@app/cliente/interface";
-import { Botao, CampoEscolha, Esqueleto } from "@app/ui";
+import { Botao, CampoEscolha, Esqueleto, Icone } from "@app/ui";
 import { useCallback, useEffect, useId, useMemo } from "react";
-import { useVinculoDaTarefa, useVinculos } from "./consultar.ts";
+import { useProjetos, useVinculoDaTarefa, useVinculos } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
-import { AvisoDeFalha } from "./pecas.tsx";
+import { AvisoDeFalha, classeDaCor } from "./pecas.tsx";
 
 function CampoDoProjeto({
   tarefa,
@@ -87,6 +87,13 @@ function VerProjetoDaTarefa({
   );
 }
 
+/** O nome, para a linha da origem de uma tarefa (22-2575). */
+export function NomeDoProjeto({ projeto }: { projeto: string }) {
+  const { dados } = useProjetos({ mudaComDia: false });
+  const nome = dados?.projetos.find((um) => um.id === projeto)?.nome;
+  return nome ? ` · ${nome}` : null;
+}
+
 export const verProjetoDaTarefa = {
   id: "ver-projeto",
   origens: ["clickup"],
@@ -107,4 +114,28 @@ function useNomeDoProjeto() {
   return useCallback((tarefa: string) => porTarefa.get(tarefa) ?? "", [porTarefa]);
 }
 
-export const colunaDoProjeto = { titulo: "Projeto", useValor: useNomeDoProjeto };
+/** A miniatura com a cor do projeto, a mesma da pasta dele. */
+function useMiniaturaDoProjeto() {
+  const { dados } = useVinculos();
+  const porTarefa = useMemo(
+    () => new Map(dados?.vinculos.map(({ tarefa, projeto }) => [tarefa as string, projeto]) ?? []),
+    [dados],
+  );
+  return useCallback(
+    (tarefa: string) => {
+      const projeto = porTarefa.get(tarefa);
+      return projeto ? (
+        <span className={`projetos-miniatura ${classeDaCor(projeto)}`} aria-hidden="true">
+          <Icone nome="pasta" tamanho={14} />
+        </span>
+      ) : null;
+    },
+    [porTarefa],
+  );
+}
+
+export const colunaDoProjeto = {
+  titulo: "Projeto",
+  useValor: useNomeDoProjeto,
+  useMiniatura: useMiniaturaDoProjeto,
+};

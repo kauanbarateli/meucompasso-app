@@ -12,6 +12,7 @@ import {
   useRegistrarConsultaDoBloco,
 } from "@app/cliente/interface";
 import {
+  AcaoDoCabecalho,
   avisoSemServico,
   Bloco,
   Botao,
@@ -311,7 +312,11 @@ function CabecalhoDosAjustes() {
         <h1 tabIndex={-1}>Ajustes</h1>
         <p>Conta e preferências</p>
       </div>
-      {perfis && <div className="ajustes-acoes">{perfis.controles}</div>}
+      <div className="ajustes-acoes">
+        {/* O sino ao lado de "Personalizar", como nas outras telas (20-854). */}
+        <AcaoDoCabecalho />
+        {perfis?.controles}
+      </div>
     </div>
   );
 }

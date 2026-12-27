@@ -325,6 +325,15 @@
 [data-coluna-extra] .tarefas-linha {
   grid-template-columns: minmax(0, 1fr) 160px 140px 143px 17px;
 }
+.tarefas-procedencia {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+.tarefas-procedencia > .icone {
+  flex: none;
+  color: var(--mc-texto-apoio);
+}
 .tarefas-extra {
   min-width: 0;
   overflow-wrap: anywhere;

@@ -105,6 +105,8 @@ const alterarEndereco = (nome: string, valor: string | null) => {
 
 const SEM_VALOR = () => "";
 const useSemColuna = () => SEM_VALOR;
+const SEM_DESENHO = () => null;
+const useSemMiniatura = () => SEM_DESENHO;
 
 export type AcoesDaOrigem = (
   tarefa: Tarefa,
@@ -193,6 +195,8 @@ export function ListaDeTarefas({
   const observarRetomada = navegacao.observarRetomada;
   const useColuna = colunaExtra?.useValor ?? useSemColuna;
   const valorDaColuna = useColuna();
+  const useMiniaturaDaColuna = colunaExtra?.useMiniatura ?? useSemMiniatura;
+  const miniaturaDaColuna = useMiniaturaDaColuna();
   const campoFiltro = useRef<HTMLSelectElement>(null);
   const botaoDeNova = useRef<HTMLButtonElement>(null);
   const antesDaCarga = useCliqueAntesDaCarga(botaoDeNova, "nova-tarefa");
@@ -1377,7 +1381,10 @@ export function ListaDeTarefas({
                       )}
                     </div>
                     {colunaExtra && (
-                      <span className="tarefas-extra">{valorDaColuna(tarefa.id)}</span>
+                      <span className="tarefas-extra">
+                        {miniaturaDaColuna(tarefa.id)}
+                        {valorDaColuna(tarefa.id)}
+                      </span>
                     )}
                     <span
                       className={`tarefas-prazo${grupo === "atrasadas" ? " tarefas-prazo--atrasado" : ""}`}
@@ -1385,7 +1392,12 @@ export function ListaDeTarefas({
                       {dia && textoDaData(tarefa, dia, grupo === "atrasadas")}
                       {avisoDoEnvio?.(tarefa)}
                     </span>
-                    {origens.length > 0 && <span>{tarefa.source?.name ?? "Pessoal"}</span>}
+                    {origens.length > 0 && (
+                      <span className="tarefas-procedencia">
+                        <Icone nome={tarefa.source ? "vinculo" : "perfil"} tamanho={16} />
+                        {tarefa.source?.name ?? "Pessoal"}
+                      </span>
+                    )}
                     <span
                       className={
                         filtro === "deleted"
@@ -1477,6 +1489,17 @@ export function ListaDeTarefas({
               {acoesDaOrigem?.(externaAberta, () => setRevisao((valor) => valor + 1))}
             </>
           )}
+          caminho={acoesExtras
+            ?.filter(
+              (acao) =>
+                acao.posicao === "caminho" &&
+                acao.origens?.includes(externaAberta.source?.id ?? ""),
+            )
+            .map(({ id: idDaAcao, Acao }) => (
+              <LimiteDaAcaoRegistrada key={idDaAcao}>
+                <Acao tarefa={externaAberta} />
+              </LimiteDaAcaoRegistrada>
+            ))}
           acoesRodape={(aposFechar) =>
             acoesExtras
               ?.filter(

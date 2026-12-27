@@ -135,9 +135,15 @@ body:has(.assistente-flutuante):has(.captura-flutuante) main {
 }
 .assistente-acoes {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--mc-space-16);
   margin-top: var(--mc-space-32);
+}
+
+/* Estreita, a ação de seguir desce inteira em vez de encostar na borda (26-2564). */
+.assistente-acoes > :last-child:nth-child(2) {
+  margin-inline-start: auto;
 }
 
 .assistente-marca {

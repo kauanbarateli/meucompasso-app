@@ -177,7 +177,8 @@ test("o cabeçalho de Contas usa ícones em linha e conserva a navegação por m
   await app.abrir();
   await page.getByRole("link", { name: "Finanças", exact: true }).click();
   const contas = page.locator(".financas-do-mes");
-  const titulo = contas.locator(".bloco-cabecalho h3");
+  // O bloco também traz "Previsão de <mês>".
+  const titulo = contas.getByRole("heading", { name: /^Contas de / });
   const anterior = contas.getByRole("button", { name: "Mês anterior", exact: true });
   const seguinte = contas.getByRole("button", { name: "Mês seguinte", exact: true });
   const adicionar = contas.getByRole("button", { name: "Adicionar conta a pagar", exact: true });

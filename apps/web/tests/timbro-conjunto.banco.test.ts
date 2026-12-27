@@ -42,7 +42,7 @@ async function pedido(entrada: IncomingMessage): Promise<Request> {
   }
   const body = Buffer.concat(partes);
   return new Request(`${ORIGEM}${entrada.url}`, {
-    method: entrada.method,
+    method: entrada.method ?? "GET",
     headers,
     ...(body.length ? { body } : {}),
   });

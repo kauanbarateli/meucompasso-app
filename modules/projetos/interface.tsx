@@ -6,6 +6,11 @@ import "./lib/projetos.css";
 export { blocoDeProjetos, ProjetosDoPainel } from "./lib/bloco.tsx";
 export type { PortaNativaDeCapaDeProjeto } from "./lib/imagem.tsx";
 export { ProvedorDeCapaDeProjeto } from "./lib/imagem.tsx";
-export { campoDoProjeto, colunaDoProjeto, verProjetoDaTarefa } from "./lib/na-tarefa.tsx";
+export {
+  campoDoProjeto,
+  colunaDoProjeto,
+  NomeDoProjeto,
+  verProjetoDaTarefa,
+} from "./lib/na-tarefa.tsx";
 export { JanelaDoRegistro, ProjetosDoRegistro } from "./lib/no-registro.tsx";
 export { TelaProjetos } from "./lib/tela.tsx";
