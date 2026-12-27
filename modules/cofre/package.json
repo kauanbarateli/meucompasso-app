@@ -1,0 +1,28 @@
+{
+  "name": "@app/cofre",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contrato": "./contrato.ts",
+    "./dominio": "./dominio.ts",
+    "./interface": "./interface.tsx",
+    "./servidor": "./servidor.ts"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/servidor": "workspace:*",
+    "@app/ui": "workspace:*",
+    "hash-wasm": "4.13.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}
