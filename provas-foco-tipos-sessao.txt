@@ -1,4 +1,4 @@
-provas/foco-tipos-sessao (7168e574dda78d02820ef7456e78bed81f2b2cd3): VERDE
+provas/foco-tipos-sessao (818b4eff658944a3af0b9553624fbb0eba2e84f9): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 25 s
+tipos: success, 27 s
