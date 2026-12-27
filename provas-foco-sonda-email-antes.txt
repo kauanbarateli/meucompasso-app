@@ -1,4 +1,7 @@
-provas/foco-sonda-email-antes (4e8085aeedb8f0fb7236536c683cce5bc9032898): VERDE
+provas/foco-sonda-email-antes (a7fd2f67ab832eda63d1cfee04ab8ef9e27e1118): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 58 s, 1 passaram, 0 falharam, 0 pulados
+foco: failure, 53 s, 12 passaram, 3 falharam, 0 pulados
+  1x REV 0 ⇒ Error: REV R1 rajada de 1: rajada com=2.1ms sem=1.8ms acerto=96% · seguinte com=0.9ms sem=0.9ms acerto=42% at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-rajada.banco.test.ts:98:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_
+  1x REV 1 ⇒ Error: REV R1 rajada de 10: rajada com=3.5ms sem=2.9ms acerto=88% · seguinte com=0.8ms sem=0.7ms acerto=63% at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-rajada.banco.test.ts:98:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2
+  1x REV 2 ⇒ Error: REV R1 rajada de 40: rajada com=7.7ms sem=5.3ms acerto=100% · seguinte com=0.6ms sem=0.6ms acerto=56% at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-rajada.banco.test.ts:98:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.
