@@ -1,0 +1,6 @@
+provas/foco-novo-modulo (ec95338c33b7ea00aedb5e4f29b89841b1b91d55): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 14 s, 72 passaram, 2 falharam, 0 pulados
+  1x criarModulo cria a área, inclui Ajustes e menu nas duas cascas e registra servidor e mapa ⇒ Error: Ponto de registro não encontrado em apps/web/servidor/montagem.ts. at substituir (/home/runner/work/meucompasso-app/meucompasso-app/config/modulos/novo.ts:12:37) at criarModulo (/home/runner/work/meucompasso-app/meucompasso-app/config/modulos/novo.ts:124:3) at /home/runner/work/meucompasso-ap
+  1x criarModulo recusa acento e nome já registrado com explicação ⇒ Error: Ponto de registro não encontrado em apps/web/servidor/montagem.ts. at substituir (/home/runner/work/meucompasso-app/meucompasso-app/config/modulos/novo.ts:12:37) at criarModulo (/home/runner/work/meucompasso-app/meucompasso-app/config/modulos/novo.ts:124:3) at /home/runner/work/meucompasso-ap
