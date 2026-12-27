@@ -1,0 +1,15 @@
+provas/so-mac-cofre (0febc4e148834c2eb208cf645199bb419a11e994): VERMELHO
+minutos: 29
+Só o Mac (swift, testes-mac, roteiro-mac-chromium, roteiro-mac-webkit, roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 138 s, 45 passaram, 0 falharam, 0 pulados
+roteiro-mac-chromium: success, 192 s, 216 passaram, 0 falharam, 166 pulados
+roteiro-mac-webkit: success, 545 s, 216 passaram, 0 falharam, 166 pulados
+swift: failure, 88 s
+  error: SwiftCompile normal arm64 apps/mac/Packages/DadosLocais/Tests/CopiaDoDriveTests.swift failed with a nonzero exit code. Command line:     cd apps
+  apps/mac/Packages/DadosLocais/Tests/CopiaDoDriveTests.swift:157:48: [1;31merror: [1;39minstance method 'wait' is unavailable from asynchronous contexts; Await a Task handle instead[0;0m
+  [0;36m|[0;0m                                                `- [1;31merror: [1;39minstance method 'wait' is unavailable from asynchronous contexts; Await a Task handle instead[0;0m
+  apps/mac/Packages/DadosLocais/Tests/CopiaDoDriveTests.swift:167:52: [1;31merror: [1;39minstance method 'wait' is unavailable from asynchronous contexts; Await a Task handle instead[0;0m
+  [0;36m|[0;0m                                                    `- [1;31merror: [1;39minstance method 'wait' is unavailable from asynchronous contexts; Await a Task handle instead[0;0m
+  error: Build failed
+  error: fatalError
+testes-mac: success, 571 s, 135 passaram, 0 falharam, 56 pulados
