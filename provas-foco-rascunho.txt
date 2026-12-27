@@ -1,4 +1,12 @@
-provas/foco-rascunho (d9cbfb1b9fcf363c833901f8e6245c4a3a4d64b3): VERDE
-minutos: 1
+provas/foco-rascunho (f31e1389c8e21e13a7c68597d96eb8cf27571c24): VERMELHO
+minutos: 3
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 32 s, 65 passaram, 0 falharam, 0 pulados
+foco: failure, 175 s, 246 passaram, 4 falharam, 1 pulados
+  1x [next] aceite.spec.ts › falha na saída mantém a tela e oferece nova tentativa ⇒ linha 105: Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "Não foi possível sair. Tente de novo." Error: strict mode violation: getByRole('alert') resolved to 2 elements: 1) <p role="alert" class="erro">Não foi possível sair. Tente de novo.</p> 
+  1x depósito de rascunhos limpa conteúdo que a chave atual não abre, sem apagar o que ela abre ⇒ TypeError: a.limparIlegivel is not a function at /home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/tests/rascunho.test.ts:430:20 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@
+  1x depósito de rascunhos uma limpeza tardia de conteúdo ilegível não apaga dados da sessão seguinte ⇒ TypeError: antiga.limparIlegivel is not a function at /home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/tests/rascunho.test.ts:470:25 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x criar conta decide os atributos do cookie: fora do alcance da página e desta origem ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cadastro.banco.test.ts:94:20 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/n
+  diferença: - []
+  diferença: + [
+  diferença: +   "__Host-draft_browser=EBftB7AFXBqpyv8GSvoq9qvv-I5NwLfEZHlmMQbmPe0; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax",
+  diferença: + ]
