@@ -1,0 +1,4 @@
+provas/foco-estreita-288 (1d5827aba6474f28942ef61b26d892d0f0b4acbc): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 248 s, 100 passaram, 0 falharam, 0 pulados
