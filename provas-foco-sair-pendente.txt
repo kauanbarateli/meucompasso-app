@@ -1,4 +1,4 @@
-provas/foco-sair-pendente (a1eae80d0a58e1032e75e10676a326072950981d): VERDE
+provas/foco-sair-pendente (c61c1a210e6ed1ab2ecc473b8d927b8462c023bd): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 15 s, 203 passaram, 0 falharam, 0 pulados
+foco: success, 46 s, 574 passaram, 0 falharam, 0 pulados
