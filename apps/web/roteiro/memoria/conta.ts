@@ -51,6 +51,7 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
           return Promise.resolve({ ...perfil, fuso: "Fuso/Desconhecido" });
         return Promise.resolve({
           ...structuredClone(perfil),
+          email: new URLSearchParams(location.search).has("contaSeparada") ? null : perfil.email,
           fuso: conhecido() ?? "America/Sao_Paulo",
         });
       }
@@ -73,12 +74,15 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
           email: "clara@exemplo.invalid",
           fuso: "Fuso/Desconhecido",
         });
+      const separada = new URLSearchParams(location.search).has("contaSeparada");
       return porta.consultar(nome, parametros).then((valor) => {
         const conta = valor as { fuso: string };
         return {
           ...conta,
           nome: perfil.name,
-          email: perfil.email,
+          email: separada ? null : perfil.email,
+          emailConfirmado: false,
+          trocaEmailPendente: separada,
           fuso: conhecido() ?? "America/Sao_Paulo",
         };
       });

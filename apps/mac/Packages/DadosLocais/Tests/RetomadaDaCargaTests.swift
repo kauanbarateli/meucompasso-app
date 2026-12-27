@@ -1,5 +1,5 @@
 import CryptoKit
-import DadosLocais
+@testable import DadosLocais
 import Foundation
 import XCTest
 
@@ -85,7 +85,7 @@ final class RetomadaDaCargaTests: XCTestCase {
     func testRecuperaPonteiroPublicadoVazioComPendenciaIntacta() async throws {
         let dados = try montar(publicada: true)
         defer { try? FileManager.default.removeItem(at: dados.pasta) }
-        try Data().write(to: dados.pasta.appendingPathComponent("a/atual"))
+        try Data().write(to: dados.pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/atual"))
         XCTAssertThrowsError(try dados.copia.preparar())
         let diario = try Self.pagina(id: Self.antiga, cursor: "publicada", mais: false, snapshot: false)
         let preparo = PreparoDaCopia(copia: dados.copia) { $0.respostaSintetica(.pagina(diario)) }
@@ -112,8 +112,8 @@ final class RetomadaDaCargaTests: XCTestCase {
             try armazem.gravar(Self.pagina(id: Self.antiga, cursor: "publicada", mais: false), titular: "a", depoisDe: 0)
             try copia.publicar(geracao)
         }
-        let id = try String(contentsOf: pasta.appendingPathComponent("a/em-preparo"), encoding: .utf8)
-        let diretorio = pasta.appendingPathComponent("a").appendingPathComponent(id)
+        let id = try String(contentsOf: pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a") + "/em-preparo"), encoding: .utf8)
+        let diretorio = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("a")).appendingPathComponent(id)
         return (pasta, copia, geracao, armazem, diretorio, SymmetricKey(data: try XCTUnwrap(itens.values.first)))
     }
 

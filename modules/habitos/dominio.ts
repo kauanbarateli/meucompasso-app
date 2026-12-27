@@ -158,6 +158,30 @@ export interface HabitoGuardado extends Omit<Habito, "marcas"> {
   marcas: readonly DiaCivil[];
 }
 
+/** O que este aparelho gravou num dia, com a versão do hábito que o serviço respondeu. */
+export interface DiaConfirmado {
+  id: string;
+  dia: DiaCivil;
+  marcado: boolean;
+  versao: number;
+}
+
+/**
+ * Os dias que este aparelho gravou e que outro mudou depois. Vale a última ação que o serviço
+ * recebeu, e isto só avisa. A leitura que não passou da versão confirmada é atrasada e não conta.
+ */
+export function mudadosEmOutroLugar(
+  confirmados: Iterable<DiaConfirmado>,
+  habitos: readonly Pick<HabitoGuardado, "id" | "version" | "marcas">[],
+): DiaConfirmado[] {
+  return [...confirmados].filter(({ id, dia, marcado, versao }) => {
+    const habito = habitos.find((outro) => outro.id === id);
+    return (
+      habito !== undefined && habito.version > versao && habito.marcas.includes(dia) !== marcado
+    );
+  });
+}
+
 export interface LinhasDaRotina {
   /** O dia da conta no momento em que as linhas foram lidas. */
   hoje: DiaCivil;

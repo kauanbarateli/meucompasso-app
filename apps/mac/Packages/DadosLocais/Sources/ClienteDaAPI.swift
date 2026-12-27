@@ -143,11 +143,23 @@ public actor ClienteDaAPI: Servico {
     }
 
     public func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico {
+        await enviar(operacao, tela: tela, daFila: nil)
+    }
+
+    /// Com a conta dona da fila, o pedido só sai se o acesso for dela.
+    public func enviar(_ operacao: Data, tela: Int, daFila: String?) async -> RespostaDoServico {
         if let desatualizado { return RespostaDoServico(desatualizado) }
         let resposta = await autenticado(
-            pedido("POST", "/api/v1/comandos", operacao), tela: tela, leitura: .recibo).resposta
+            pedido("POST", "/api/v1/comandos", operacao), tela: tela, leitura: .recibo, daFila: daFila).resposta
         if case .falha("app_desatualizado", _) = resposta.resultado { desatualizado = resposta.resultado }
         return resposta
+    }
+
+    /// O corpo privado não passa pela cópia nem pela fila local.
+    public func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
+        guard let formato = RespostaDoContrato.privadas[nome] else { return RespostaDoServico(Self.semResposta) }
+        return await autenticado(
+            pedido("POST", "/api/v1/privadas/\(nome)", entrada), tela: tela, leitura: .privada(formato)).resposta
     }
 
     /// Confere quem pode ler a cópia sem enviar um pedido novo nem mudar a conta da tela.
@@ -182,6 +194,17 @@ public actor ClienteDaAPI: Servico {
         return RespostaDoServico(.dados(conferida), hora: resposta.hora)
     }
 
+    public func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {
+        guard tela >= self.tela, let corpo = try? JSONSerialization.data(withJSONObject: [
+            "code": aviso.codigo.rawValue, "screen": aviso.tela.rawValue,
+        ]) else { return }
+        var envio = pedido("POST", "/api/operacao/diagnostico", corpo)
+        envio.setValue(nil, forHTTPHeaderField: "origin")
+        envio.httpShouldHandleCookies = false
+        envio.timeoutInterval = 2
+        _ = try? await sessao.data(for: envio)
+    }
+
     enum RotaDeArquivo {
         case reservar(Data)
         case finalizar(Data)
@@ -211,6 +234,12 @@ public actor ClienteDaAPI: Servico {
         return resposta
     }
 
+    /// Saindo da conta: a sessão de ensaio, o cookie dela e a conta da tela deixam de existir.
+    public func esquecer() {
+        (contaDaSessao, contaDaTela) = (nil, nil)
+        sessao.configuration.httpCookieStorage?.removeCookies(since: .distantPast)
+    }
+
     private func pedido(_ metodo: String, _ caminho: String, _ corpo: Data? = nil) -> URLRequest {
         var pedido = URLRequest(url: URL(string: origem + caminho)!)
         pedido.httpMethod = metodo
@@ -233,16 +262,16 @@ public actor ClienteDaAPI: Servico {
     }
 
     private func autenticado(
-        _ pedido: URLRequest, tela: Int, leitura: Leitura, titular: String? = nil
+        _ pedido: URLRequest, tela: Int, leitura: Leitura, titular: String? = nil, daFila: String? = nil
     ) async -> (conta: String?, resposta: RespostaDoServico) {
         guard abrirTela(tela) else { return (nil, RespostaDoServico(Self.outraTela)) }
 
         let (conta, resposta) =
             switch prova {
             case .contaDeEnsaio(let ensaio):
-                await comCookie(pedido, ensaio, tela: tela, leitura: leitura, titular: titular)
+                await comCookie(pedido, ensaio, tela: tela, leitura: leitura, titular: titular ?? daFila)
             case .aparelho(let portador):
-                await comToken(pedido, portador, tela: tela, leitura: leitura, titular: titular)
+                await comToken(pedido, portador, tela: tela, leitura: leitura, titular: titular ?? daFila)
             }
         if let titular {
             // Uma recusa pode autorizar a exclusão local: a sessão também precisa valer nessa resposta.
@@ -266,7 +295,7 @@ public actor ClienteDaAPI: Servico {
             guard tela == self.tela, conta == atual, contaDaTela == nil || contaDaTela == conta
             else { return (nil, RespostaDoServico(Self.outraTela, hora: resposta.hora)) }
             contaDaTela = conta
-        case .conta, .falha: break
+        case .conta, .falha, .falhaDoPedido: break
         }
         return (conta, resposta)
     }
@@ -354,6 +383,7 @@ public actor ClienteDaAPI: Servico {
         switch resposta.resultado {
         case .dados(let dados), .recibo(let dados): texto = dados
         case .falha(let codigo, let mensagem): texto = Data("\(codigo) \(mensagem)".utf8)
+        case .falhaDoPedido(let codigo, let mensagem, let pedido): texto = Data("\(codigo) \(mensagem) \(pedido)".utf8)
         case .conta: return resposta
         }
         let repete = segredos.contains { !$0.isEmpty && texto.range(of: Data($0.utf8)) != nil }
@@ -423,6 +453,7 @@ public actor ClienteDaAPI: Servico {
     /// De onde sai o que se lê, e o formato que ele tem de ter.
     private enum Leitura {
         case consulta(RespostaDoContrato.Formato)
+        case privada(RespostaDoContrato.Formato)
         case recibo
         case recebimento
         case arquivo
@@ -442,11 +473,19 @@ public actor ClienteDaAPI: Servico {
                 return .falha(codigo: codigo, mensagem: frase)
             }
             guard let frase = RespostaDoContrato.frases[codigo] else { return Self.semResposta }
+            if codigo == "indisponivel", let pedido = corpo["request_id"] as? String,
+                UUID(uuidString: pedido) != nil {
+                switch leitura {
+                case .consulta, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
+                case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo: break
+                }
+            }
             return .falha(codigo: codigo, mensagem: frase)
         }
         let valor: Any? =
             switch leitura {
             case .consulta(let formato): corpo["data"].flatMap(formato.ler)
+            case .privada(let formato): formato.ler(corpo)
             case .recibo: corpo["receipt"].flatMap(RespostaDoContrato.lerRecibo)
             case .recebimento: corpo
             case .entrada, .arquivo, .finalizacaoDeArquivo: corpo["data"]

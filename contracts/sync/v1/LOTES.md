@@ -40,7 +40,7 @@ Vem em `results`, no lugar do recibo. Os outros comandos do lote seguem.
 | `invalido` | Vira "precisa de atenção", visível, à espera da pessoa |
 | `conflito_de_recibo` | Defeito do cliente: a mesma operação saiu com outro conteúdo |
 | `limite` | Fica pendente, e o envio para por esta rodada |
-| `modulo_desativado`, `sem_permissao`, `indisponivel` e o que não se conhece | Fica pendente até a rodada seguinte, sem segurar os comandos de outros registros |
+| `modulo_desativado` (escolha da pessoa), `modulo_desligado` (interruptor da operação), `sem_permissao`, `indisponivel` e o que não se conhece | Fica pendente até a rodada seguinte, sem segurar os comandos de outros registros |
 
 ## O que segura o quê
 

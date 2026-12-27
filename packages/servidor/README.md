@@ -6,11 +6,14 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 |---|---|
 | `api.ts` | `criarApi`: recebe `Request` e devolve `Response` em `/api/v1/comandos` e `/api/v1/consultas/{nome}` |
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
+| `atividade.ts` | lista os totais diários por série para a operação e calcula a série vigente no agendador |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
 | `exportacao.ts` | pedido, montagem em segundo plano, entrega e remoção da cópia da conta |
 | `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
+| `rascunho.ts` | entrega à sessão web a chave que abre o rascunho cifrado |
 | `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
 | `email.ts` | `criarCorreio`: a fila de envio dos e-mails da conta, cifrada, com repetição, limite por endereço, supressão e contagem do dia; `modeloDeEmail` ([ADR 0063](../../docs/adr/0063-fila-de-email.md)) |
+| `interruptores.ts` | `criarInterruptores`: o que a operação desligou, por módulo e conector, lido em até 10 segundos; `exigirModulo` e `exigirConector` recusam com `modulo_desligado`; `anotarPrevisoesVencidas` ([ADR 0076](../../docs/adr/0076-interruptor-por-modulo-e-conector.md)) |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
@@ -22,6 +25,11 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`). Abaixo de `versoesMinimas`, a resposta é 426 `app_desatualizado`, sem recibo e antes do banco. Só um dos dois cabeçalhos, ou um ilegível, é 400 `invalido`. Sem os dois, como no navegador, nada muda. As rotas fora de `/api/v1` usam `recusarPorVersao`.
 
 **É compatibilidade, não segurança:** quem quiser omite os cabeçalhos. A mínima que vale fica só em `apps/web/servidor/montagem.ts`.
+
+Cada módulo pode declarar em `copia` o tipo, a consulta que autoriza sua leitura
+e uma vista que retorna `owner_id`, `id`, `version` e `fields`. O recebimento
+negocia a lista com o aplicativo e vincula o cursor ao conjunto permitido
+([ADR 0081](../../docs/adr/0081-tipos-da-copia-no-mac.md)).
 
 ## Invariantes
 
@@ -35,12 +43,23 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 - **Identificador usado não volta.** `criar` recusa um `entity_id` que o titular já teve naquele tipo, mesmo excluído: a versão voltaria a 1, e um pedido atrasado acertaria o registro novo. A prova está em `used_identifiers`, que guarda só titular, tipo e identificador e não tem prazo; o diário, sim.
 - **`after` é do mesmo registro.** Tipo e identificador têm de bater. O cliente não se compara, porque quem entra de novo no Mac recebe outro `client_id`.
 - **Excluir com `after` só passa se a operação citada partiu do que a pessoa via.** Juntar mudança alheia, nela ou antes na cadeia, dá conflito.
+- **Clientes nativos delegados** recebem apenas as capacidades configuradas pela casca e continuam fora do acesso de primeira parte. A revalidação de gravação mantém a concessão e o aparelho ativos sob bloqueio até confirmar.
 - **O que o cliente autorizado pode é conferido a cada pedido**, na concessão da pessoa: as capacidades que valem são as atuais que ela também aceitou. O token não as carrega. Cookie e `Bearer` juntos são recusados. Decisão e limites no [ADR 0019](../../docs/adr/0019-autorizacao-unica-de-clientes.md).
 - **Campos de outro módulo.** Uma leitura pode usar `Contexto.temCapacidade` para esconder um campo de outro módulo. A própria operação continua exigindo a capacidade com que foi registrada.
 - **Número fora da faixa não entra.** `1e999` é recusado na leitura do pedido, sem recibo.
-- **Diagnóstico sem conteúdo.** Tipo, nome registrado, canal, código, duração, contagem e identificador do pedido; de erro interno, a classe e o código do banco, nunca a mensagem.
+- **Diagnóstico sem conteúdo.** A lista permite tipo, operação registrada, canal, código, duração, contagem, código do pedido, módulo, versão e referência opaca da conta. A falha leva classe e código técnico permitidos. A guarda expira em 30 dias. O [ADR 0064](../../docs/adr/0064-diagnostico-sem-conteudo.md) descreve os alertas e a entrega.
 - **Confirmação de senha.** Para impedir que um cookie roubado baste para uma ação sensível, `confirmarSenha` confere a senha da própria sessão web no pedido da ação. A porta devolve só o resultado, usa o mesmo limite e a mesma normalização do cadastro, e distingue recusa da senha, sessão ausente, token e falha do serviço. O limite de tentativas será compartilhado com a entrada no MC03-04.
 - **A senha em claro pode ficar na memória.** Ameaça: quem lê a memória do processo a encontra depois de o cadastro terminar. Motivo: o derivado é calculado antes da transação, para nenhuma conexão ficar presa, e chega à biblioteca pelo contexto assíncrono (`identidade.ts`). Uma conexão aberta durante o próprio cadastro herda esse contexto, e a senha fica enquanto ela viver. Limite: nenhum caminho a leva a outro pedido, porque quem espera resposta dessa conexão lê o próprio contexto, e o derivado só é entregue para a mesma senha.
+
+## Pessoas ativas
+
+Cada módulo declara ações úteis no registro de comandos. A lista ordenada de pares módulo/comando define a série. Em Tarefas, criar, editar, concluir e reabrir conta como ação útil. A montagem rejeita declarações do Cofre. Só um comando da pessoa com recibo aplicado pode contar.
+
+O recibo interno recebe o dia civil no fuso da conta e a série, sem mudar o formato público. O dia vem do instante original limitado pelo cadastro e pela chegada. Uma data inválida ou anterior à chegada em mais de 60 dias fica sem dia. A reserva diária projeta uma linha por conta, dia e série a partir dos recibos. Recibos anteriores à classificação não têm o dia original. A limpeza do executor remove as linhas por conta com mais de 90 dias e retira a classificação correspondente dos recibos.
+
+Na reserva diária, calcula-se a janela inclusiva de 30 dias por data do relatório (UTC). Os dias que faltaram entram juntos. Os últimos 68 dias podem receber correções por sincronização atrasada, incluindo a virada do fuso e o retorno D7. Primeira ação é o primeiro dia útil observável na série, no período em que os dados por conta ainda estão guardados. A espera é medida em dias civis desde o cadastro e somada por coorte. O retorno é contado na coorte da primeira ação, pela presença de uma ação exatamente no dia 1 ou 7. Primeira ação, espera e retornos aparecem como “menos de 5” quando a coorte tem menos de cinco pessoas. Uma nova definição reaproveita os recibos das ações em comum no período de guarda. A definição anterior recebe ações até o fim do dia UTC da troca.
+
+A marca de conta de teste ou carga fica em tabela privada e é gravada pela operação; o papel da pessoa não pode lê-la nem alterá-la. A apuração exclui essas contas. A exclusão projeta os recibos que faltam antes da cascata. Conserva só uma contribuição anônima no dia da exclusão; a contagem a inclui enquanto esse dia estiver na janela de 30 dias. A marca expira quando o dia sai da janela. Primeira ação, espera e retornos são reapurados sem a conta excluída. A fila não lê a projeção nem o corpo dos recibos para calcular o total. O comando local de operação fica em `infra/banco`; painel e aviso aos 100 ficam com OP-02.
 
 ## A fila
 
@@ -101,6 +120,15 @@ A tabela fica no esquema `connection_private`, com o papel próprio `app_secrets
 
 **Ameaça.** Quem lê o ambiente do serviço e o banco abre tudo; quem lê só o banco, ou uma cópia dele, não. **Limite.** A chave fica na memória do processo, e o papel `app_service` pode assumir `app_secrets`: a separação protege de consulta errada e de exportação, não de quem executa código no serviço.
 
+## Acompanhar mudanças
+
+Quem precisa saber que um registro mudou declara `acompanha: [tipo]` no próprio registro de módulo. Quem muda o registro não o conhece.
+
+- **O que o comando grava**, na mesma transação: uma linha em `jobs` para cada interessado, com o titular, `kind` (o interessado), `entity_type`, `entity_id` e a hora. Nada do conteúdo, nem qual foi a operação. Sem a linha, não há registro, número nem recibo.
+- **O que o interessado recebe**: `{ tipo, id }` em `trabalho`, e lê o estado atual. A linha pode ser executada depois de outra mudança, mais de uma vez para o mesmo estado, ou quando o registro já não existe: o resultado tem de ser o mesmo.
+- **Duas linhas do mesmo registro podem rodar juntas.** O limite é por módulo, não por registro. Quem grava a partir delas trava o titular (`travarContadorDeMudancas`) ou se apoia em uma unicidade no banco.
+- **Só comando passa por aqui.** A limpeza dos excluídos e a exclusão da conta não avisam ninguém: cada módulo apaga o que guardou.
+
 ## Para um módulo entrar
 
 1. `entidade`: `ler`, `inserir`, `atualizar` e `remover`, sempre filtrando pelo titular.
@@ -150,6 +178,11 @@ Medição isolada no macOS arm64 com PNGs sintéticos de 50 milhões de pixels e
 
 A regra pura confere apenas os campos validados enviados. Para uma decisão que depende do banco, o comando pode declarar `impedimento`: recebe o contexto transacional, o identificador e os campos validados (vazios na exclusão), e devolve código e mensagem ou nulo. Ele roda antes de gravar, depois da validação e da conferência de conflito. A recusa guarda recibo, sem registrar mudança nem consumir identificador. Veja o [ADR 0035](../../docs/adr/0035-validacao-contra-registros.md).
 
+## Chave para rascunho de navegador
+
+A rota só aceita sessão web própria, origem do serviço e conta da tela. O navegador recebe um número aleatório em cookie HttpOnly, Secure e SameSite=Lax; o banco guarda só seu resumo. Cada conta e navegador tem escolha e chave próprias, com prazo de 30 dias; a escolha nasce desligada. A sessão é travada e o aceite conferido antes da entrega na transação da pessoa. A resposta não entra em cache nem em diagnóstico. O texto nunca chega ao serviço, e a chave fica fora da exportação. A tabela tem política por titular e sai com a conta.
+
+**Ameaça:** outra conta, aplicativo conectado ou aba com sessão trocada obter a chave. **Motivo:** sessão própria travada, conta da tela, aceite e política por linha. **Limites:** quem opera o banco pode ler as chaves; código que roda na página autenticada também pode recebê-las. A saída troca a chave do navegador na mesma transação que encerra a sessão; a troca ou recuperação de senha troca as chaves de todos. Sem o cookie do navegador, a saída encerra a sessão sem alterar as chaves dos outros navegadores; a chave sem referência fica até vencer e ser limpa. O executor apaga as linhas vencidas com um dia de folga e só lê o prazo. A interface ainda precisa ser ligada; rotação, limpeza e reversão de falha ainda não foram provadas.
 ## Baixar os dados
 
 A porta `exportacao.ts` monta o trabalho da fila, usa a guarda privada e serve as partes pela API da sessão. A gravação do pedido e do primeiro trabalho acontece na mesma transação. A restrição por titular reúne pedidos simultâneos na mesma cópia.

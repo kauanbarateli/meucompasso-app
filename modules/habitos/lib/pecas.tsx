@@ -133,6 +133,7 @@ function ItemPendente({ item, tentar, descartar }: { item: Pendencia } & Resolve
         {item.arquivado
           ? `${item.nome} está arquivado, e ${o} não foi ${final}.`
           : `${o.charAt(0).toUpperCase()}${o.slice(1)} em ${item.nome} não foi ${final}.`}
+        {item.motivo ? ` ${item.motivo}` : ""}
       </p>
       {perguntando ? (
         <>
@@ -194,6 +195,44 @@ export function Pendencias({
 }
 
 export function Avisos({
+  falha,
+  desatualizado,
+  tentarDeNovo,
+  mudancas,
+}: {
+  falha: string | null;
+  desatualizado: boolean;
+  tentarDeNovo: () => void;
+  mudancas: { textos: readonly string[]; entendi: () => void };
+}) {
+  // O aviso dispensado leva o botão embora: o foco fica onde ele estava.
+  const aqui = useRef<HTMLDivElement>(null);
+  return (
+    <>
+      <div ref={aqui} tabIndex={-1} className="habitos-pendencias">
+        {mudancas.textos.length > 0 && (
+          <div role="status" className="habitos-desatualizados">
+            {mudancas.textos.map((texto) => (
+              <span key={texto}>{texto}</span>
+            ))}
+            <Botao
+              variante="texto"
+              onClick={() => {
+                aqui.current?.focus();
+                mudancas.entendi();
+              }}
+            >
+              Entendi
+            </Botao>
+          </div>
+        )}
+      </div>
+      <Situacao falha={falha} desatualizado={desatualizado} tentarDeNovo={tentarDeNovo} />
+    </>
+  );
+}
+
+function Situacao({
   falha,
   desatualizado,
   tentarDeNovo,

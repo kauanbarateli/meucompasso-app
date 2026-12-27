@@ -104,6 +104,7 @@ export function criarApiDeArquivos(
         const capacidade = escrita ? "arquivos:escrever" : "arquivos:ler";
         if (sessao.capacidades !== "todas" && !sessao.capacidades.has(capacidade))
           throw new Recusa("sem_permissao");
+        await fontes.interruptores?.exigirModulo({ id: "arquivos" });
         if (leitura) {
           let id: Id;
           try {

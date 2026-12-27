@@ -12,6 +12,7 @@ import { navegarSemAvisoDeRascunho } from "@app/cliente/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { limparNaSaida, prepararLimpezaDaSaida } from "./rascunhos-web.ts";
 import "./saida.css";
 
 const CANAL = "saida";
@@ -117,9 +118,13 @@ const canalDeSaida = () => {
 };
 
 export function FormularioDeSair({ conta }: { conta: string }) {
+  const [falha, setFalha] = useState(false);
   async function sair(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const formulario = evento.currentTarget;
+    setFalha(false);
+    const preparo = await prepararLimpezaDaSaida();
+    let sessaoEncerrada = false;
     try {
       const resposta = await fetch("/api/sair", {
         method: "POST",
@@ -130,14 +135,19 @@ export function FormularioDeSair({ conta }: { conta: string }) {
         descartar(() => window.location.assign(resposta.url));
         return;
       }
-      if (!resposta.ok) throw new Error("Não saiu.");
+      if (resposta.status === 401) sessaoEncerrada = true;
+      else if (!resposta.ok) {
+        setFalha(true);
+        return;
+      }
     } catch {
       // Sem confirmação, o envio simples mostra o que aconteceu.
       descartar(() => formulario.submit());
       return;
     }
+    await limparNaSaida(preparo);
     canalDeSaida().postMessage(conta);
-    descartar(() => window.location.replace("/"));
+    descartar(() => window.location.replace(sessaoEncerrada ? "/entrar" : "/"));
   }
   // Sem JavaScript, é um formulário comum.
   return (
@@ -146,6 +156,11 @@ export function FormularioDeSair({ conta }: { conta: string }) {
       <Botao type="submit" variante="contorno">
         Sair
       </Botao>
+      {falha && (
+        <p role="alert" className="erro">
+          Não foi possível sair. Tente de novo.
+        </p>
+      )}
     </form>
   );
 }

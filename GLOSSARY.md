@@ -34,6 +34,9 @@ _Evitar_: perfil
 **Módulo**:
 Uma área do produto, como Estudos. Ocultar o atalho preserva a atividade; desativar o módulo suspende as operações e conexões dele.
 
+**Interruptor**:
+O desligamento de um módulo ou conector pela operação, por defeito ou incidente. Não é a escolha da pessoa de desativar um módulo, não cancela nem apaga nada, e o aviso mostra a previsão de volta.
+
 **Projeto**:
 Um conjunto de entregas e materiais ligados a um objetivo. Sua pasta é uma representação visual.
 
@@ -80,6 +83,11 @@ Um momento exato, igual em qualquer lugar.
 **Fuso**:
 A região cujo relógio vale para a conta.
 
+## Operação
+
+**Diagnóstico**:
+Registro técnico temporário de falhas, tempos de resposta e fila, acessível a quem opera o serviço.
+
 ## Sincronização
 
 **Pendência**:
@@ -92,6 +100,12 @@ O texto de uma mudança que não tem mais onde ser gravada, como a de um registr
 O trecho do histórico do servidor entre duas restaurações. Numa época nova, um número de versão pode repetir com outro conteúdo.
 
 ## Conhecimento, reuniões e assistente
+
+**Nota**:
+Texto com formatação básica que a pessoa escreve e guarda em um caderno.
+
+**Caderno**:
+Agrupamento de notas. **Notas rápidas** não é um caderno criado pela pessoa: são as notas sem caderno.
 
 **Convidado**:
 Pessoa listada em um evento da Agenda. Foto visível ou confirmação de presença não comprova quem falou.

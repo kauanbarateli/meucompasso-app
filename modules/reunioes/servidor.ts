@@ -32,6 +32,7 @@ import {
   validarAutorizacao,
   validarTranscricao,
 } from "./contrato.ts";
+import { conexoesDeTranscricao, encerrarConexaoDeTranscricao } from "./lib/dispositivos.ts";
 import { inventario } from "./lib/inventario.ts";
 import { FalhaDePublicacao, lerPedido } from "./lib/pedido.ts";
 
@@ -39,7 +40,8 @@ export const CAPACIDADE_DE_PUBLICACAO = "transcricoes.publicar";
 
 const PUBLICACOES = "/api/v1/timbro/publications";
 const TRANSCRICOES = "/api/v1/timbro/transcripts";
-export const CAMINHOS_DO_TIMBRO = [PUBLICACOES, TRANSCRICOES] as const;
+const CONTA_LIGADA = "/api/v1/timbro/account";
+export const CAMINHOS_DO_TIMBRO = [PUBLICACOES, TRANSCRICOES, CONTA_LIGADA] as const;
 
 function idNoCaminho(caminho: string, prefixo: string) {
   const id = caminho.slice(prefixo.length + 1);
@@ -224,7 +226,37 @@ export function criarApiDoTimbro(
           );
           throw new Recusa("sem_permissao");
         }
+        await fontes.interruptores?.exigirModulo({ id: "reunioes" });
         const caminho = new URL(pedido.url).pathname;
+        if (caminho === CONTA_LIGADA && pedido.method === "GET") {
+          const conta = await fontes.banco.lerComoPessoa(sessao.titular, async (banco) => {
+            await contaComAceite(fontes, banco, sessao.titular);
+            const { rows } = await sql<{
+              name: string;
+              email: string | null;
+              last_received_at: Date | null;
+            }>`
+              SELECT p.name, p.email, (
+                SELECT max(received_at) FROM meeting_delivery_keys
+                WHERE owner_id = ${sessao.titular} AND client_id = ${sessao.cliente}
+              ) AS last_received_at FROM current_owner_profile() p
+            `.execute(banco);
+            return rows[0];
+          });
+          if (!conta) throw new Recusa("sem_sessao");
+          const primeiro = conta.email
+            ? (Array.from(conta.email.split("@")[0] ?? "")[0] ?? "*")
+            : null;
+          return Response.json(
+            {
+              name: conta.name,
+              email: primeiro === null ? null : `${primeiro}***@***`,
+              lastReceivedAt: conta.last_received_at?.toISOString() ?? null,
+              acceptedContractVersions: [1],
+            },
+            { headers },
+          );
+        }
         const publicacao = idNoCaminho(caminho, PUBLICACOES);
         const envio = pedido.method === "PUT" ? idNoCaminho(caminho, TRANSCRICOES) : undefined;
         const id = envio ?? publicacao;
@@ -370,8 +402,13 @@ const publicacoesNaCopia = parteDaContaPorId(
 export const reunioesNoServidor = definirServidor({
   id: "reunioes",
   inventario,
-  comandos: {},
-  consultas: {},
+  rotulosDeCapacidade: {
+    "transcricoes.publicar": "Publicar transcrições confirmadas",
+    "transcricoes.consultar": "Consultar recibos de publicações",
+    "transcricoes.retirar": "Retirar publicações autorizadas",
+  },
+  comandos: { encerrarConexaoDeTranscricao },
+  consultas: { conexoesDeTranscricao },
   dadosDaConta: {
     partes: [publicacoesNaCopia],
     async exportar({ banco, titular }: Contexto) {

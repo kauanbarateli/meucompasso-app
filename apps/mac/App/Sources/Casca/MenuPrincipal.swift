@@ -19,6 +19,8 @@ enum MenuPrincipal {
         let menu = NSMenu(title: nome)
         item(menu, "Sobre o \(nome)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
         menu.addItem(.separator())
+        item(menu, "Sair da conta…", #selector(Aplicativo.sairDaConta(_:)))
+        menu.addItem(.separator())
         item(menu, "Ocultar \(nome)", #selector(NSApplication.hide(_:)), "h")
         item(menu, "Ocultar outros", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
         item(menu, "Mostrar tudo", #selector(NSApplication.unhideAllApplications(_:)))

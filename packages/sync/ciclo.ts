@@ -9,13 +9,25 @@ export interface CicloDeSincronizacao {
   retomar(): Promise<void>;
   segundoPlano(ativo: boolean): void;
   encerrar(): void;
+  /** Há uma rodada no ar. */
+  emCurso(): boolean;
+  /** Quando a próxima rodada sai sozinha, em milissegundos; nulo sem nenhuma marcada. */
+  proximaTentativa(): number | null;
+}
+
+/** O que a tela usa para saber que o estado do ciclo mudou. Nada aqui muda quando ele roda. */
+export interface AvisosDoCiclo {
+  agora?: () => number;
+  aoMudar?: () => void;
 }
 
 /** Abre a rodada com a sessão e volta a pedir quando o app muda de situação. */
 export function criarCicloDeSincronizacao(
   motor: Motor,
   aoTerminar: (resultado: Resultado) => void = () => {},
+  { agora = Date.now, aoMudar = () => {} }: AvisosDoCiclo = {},
 ): CicloDeSincronizacao {
+  let proxima: number | null = null;
   let encerrado = false;
   let pausado = false;
   let fundo = false;
@@ -28,9 +40,11 @@ export function criarCicloDeSincronizacao(
 
   function agendar() {
     clearTimeout(agendada);
+    proxima = null;
     if (encerrado || pausado || rodada) return;
     const intervalo =
       fundo && !gravou ? EM_SEGUNDO_PLANO : espera || (fundo ? EM_SEGUNDO_PLANO : EM_USO);
+    proxima = agora() + intervalo;
     agendada = setTimeout(() => void pedir(), intervalo);
   }
 
@@ -66,7 +80,10 @@ export function criarCicloDeSincronizacao(
     rodada = executar().finally(() => {
       rodada = undefined;
       agendar();
+      if (!encerrado) aoMudar();
     });
+    proxima = null;
+    aoMudar();
     return rodada;
   }
 
@@ -89,11 +106,15 @@ export function criarCicloDeSincronizacao(
       if (fundo === ativo) return;
       fundo = ativo;
       agendar();
+      aoMudar();
     },
     encerrar() {
       encerrado = true;
       clearTimeout(agendada);
+      proxima = null;
       motor.encerrar();
     },
+    emCurso: () => rodada !== undefined,
+    proximaTentativa: () => proxima,
   };
 }

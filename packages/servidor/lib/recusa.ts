@@ -26,19 +26,35 @@ const RECUSAS = {
     `Você já tem ${LIMITES.arquivos.enviosAbertos} envios abertos. Conclua um deles ou espere vencer.`,
   ],
   indisponivel: [503, "Não foi possível concluir agora. Tente de novo."],
+  modulo_desligado: [
+    503,
+    "Esta área está fora do ar por um tempo. O que estava salvo continua salvo.",
+  ],
 } as const;
 
 export type CodigoSemRecibo = keyof typeof RECUSAS;
+
+export function codigoSemRecibo(codigo: string): codigo is CodigoSemRecibo {
+  return Object.hasOwn(RECUSAS, codigo);
+}
 
 export class Recusa extends Error {
   readonly codigo: CodigoSemRecibo;
   readonly status: number;
 
-  constructor(codigo: CodigoSemRecibo) {
+  constructor(codigo: CodigoSemRecibo, mensagemPropria?: string) {
     const [status, mensagem] = RECUSAS[codigo];
-    super(mensagem);
+    super(mensagemPropria ?? mensagem);
     this.name = "Recusa";
     this.codigo = codigo;
     this.status = status;
+  }
+}
+
+/** Recusa por interruptor: quem enfileirou tenta depois, e a fila não gasta tentativa. */
+export class Desligado extends Recusa {
+  constructor(mensagem?: string) {
+    super("modulo_desligado", mensagem);
+    this.name = "Desligado";
   }
 }

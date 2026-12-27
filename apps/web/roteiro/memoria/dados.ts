@@ -24,6 +24,7 @@ import {
   projetarIntervalo,
   projetarSemana,
   type ReservaDeTempo,
+  selecionarAgendaDoSeuDia,
 } from "@app/agenda/dominio";
 import type { ConsultaDoDrive } from "@app/arquivos/contrato";
 import type { Id } from "@app/base/identificadores";
@@ -34,6 +35,7 @@ import { movimentoDaTarefa } from "@app/tarefas/contrato";
 import {
   montarListaDeTarefas,
   montarTarefasDeHoje,
+  montarTarefasDoSeuDia,
   planejarOrdemNoQuadro,
   situacaoDoMovimento,
   type TarefaDoDia,
@@ -114,6 +116,16 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const biblioteca = estado.biblioteca;
   const cenarioDaIa = sessionStorage.getItem("ajustes_ia_de_prova");
   const ajustesDeIa = ajustesDeIaDeProva(Boolean(cenarioDaIa));
+  let dispositivosDeTranscricao = [
+    {
+      id: "a".repeat(43),
+      name: "Aparelho sintético",
+      app_version: "0.1.0",
+      access_expired: false,
+      last_contact_at: "2026-03-16T14:00:00Z",
+      last_received_at: null as string | null,
+    },
+  ];
   if (cenarioDaIa === "teto_atingido") ajustesDeIa.status = cenarioDaIa;
   const guardar = () => sessionStorage.setItem(CHAVE, JSON.stringify(estado));
   guardar();
@@ -398,7 +410,117 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           throw new FalhaDeDados("sem_permissao", "Sem permissão.");
         return structuredClone(ajustesDeIa);
       }
+      if (nome === "conexoesDeTranscricao")
+        return { devices: structuredClone(dispositivosDeTranscricao) };
       if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
+      // A Central vazia: o sino está no Painel e a seção em Ajustes.
+      if (nome === "centralDeAvisos") {
+        return {
+          agora: "2026-03-16T14:00:00.000Z",
+          fuso: "America/Sao_Paulo",
+          proximos: [],
+          historico: [],
+          naoVistos: 0,
+          tipos: [{ tipo: "tarefa", rotulo: "Tarefas", ligado: true }],
+        };
+      }
+      if (nome === "preferenciasDeAvisos") {
+        return {
+          tipos: [
+            {
+              tipo: "tarefa",
+              rotulo: "Tarefas",
+              ligado: true,
+              emailLigado: false,
+              id: null,
+              version: null,
+            },
+            {
+              tipo: "contaapagar",
+              rotulo: "Contas a pagar",
+              ligado: true,
+              emailLigado: false,
+              id: null,
+              version: null,
+            },
+          ],
+        };
+      }
+      if (nome === "previaDosAvisos") return { avisos: [] };
+      // Nenhuma conta a pagar: o bloco está no Painel e a tela Finanças abre vazia.
+      if (nome === "contasDoPainel") {
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          temContasBancarias: false,
+          saldo: null,
+          hoje: "2026-03-16",
+          fuso: "America/Sao_Paulo",
+          linhas: [],
+          faltam: 0,
+        };
+      }
+      if (nome === "contasDoMes") {
+        const mes = parametros?.mes ?? "2026-03";
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          hoje: "2026-03-16",
+          fuso: "America/Sao_Paulo",
+          mes,
+          contas: [],
+          aPagar: 0,
+          vencidas: [],
+          vencidasAPagar: 0,
+        };
+      }
+      if (nome === "previsaoDoMes") {
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          hoje: "2026-03-16",
+          fuso: "America/Sao_Paulo",
+          mes: parametros?.mes ?? "2026-03",
+          aReceber: 0,
+          aPagar: 0,
+          receber: [],
+        };
+      }
+      if (nome === "extratoDoMes") {
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          temContasBancarias: false,
+          hoje: "2026-03-16",
+          mes: parametros?.mes ?? "2026-03",
+          contasBancarias: [],
+          saldo: null,
+          resultado: 0,
+          lancamentos: [],
+        };
+      }
+      if (nome === "gastosDoPeriodo") {
+        return {
+          oculto: false,
+          versaoDaPreferencia: 1,
+          hoje: "2026-03-16",
+          periodo: parametros?.periodo ?? "mes",
+          gastos: {
+            de: "2026-03-01",
+            ate: "2026-03-16",
+            total: 0,
+            comparacao: {
+              ate: "2026-03-16",
+              atual: 0,
+              anteriorDe: "2026-02-01",
+              anteriorAte: "2026-02-16",
+              anterior: 0,
+            },
+            dias: [],
+            categorias: [],
+          },
+        };
+      }
       if (nome === "exemploOutra") return { pronto: true };
       if (nome === "exemploExpiracao") {
         if (controle.semSessaoDeProva) throw new FalhaDeDados("sem_sessao", "Entre de novo.");
@@ -479,10 +601,13 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         if (reserva && tarefa)
           return { ...reserva, title: tarefa.title, version: reserva.version ?? 1 };
       }
-      if (nome === "semanaDaAgenda" || nome === "agendaDoPainel") {
+      if (nome === "semanaDaAgenda" || nome === "agendaDoPainel" || nome === "agendaDoSeuDia") {
         const reservas = (estado.reservas ?? []).flatMap((reserva): Evento[] => {
           const tarefa = estado.tarefas.find(
-            ({ id, deleted_at }) => id === reserva.task_id && !deleted_at,
+            ({ id, deleted_at, status }) =>
+              id === reserva.task_id &&
+              !deleted_at &&
+              (nome !== "agendaDoSeuDia" || (status !== "done" && status !== "cancelled")),
           );
           return tarefa
             ? [
@@ -501,13 +626,24 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           ...reservas,
         ];
         const today = hoje();
-        const painel = nome === "agendaDoPainel";
+        const painel = nome !== "semanaDaAgenda";
         const date = parametros?.date ? diaCivil(parametros.date) : today;
         const semana = painel
-          ? projetarIntervalo(eventos, today, estado.fuso, relogio.agora())
+          ? projetarIntervalo(
+              eventos,
+              today,
+              estado.fuso,
+              relogio.agora(),
+              nome === "agendaDoSeuDia" ? Number.POSITIVE_INFINITY : undefined,
+            )
           : projetarSemana(eventos, date, estado.fuso);
         const starts_on = painel ? inicioDaSemana(today) : semana.starts_on;
-        const ocorrencias = painel ? semana.occurrences.slice(0, 3) : semana.occurrences;
+        const ocorrencias =
+          nome === "agendaDoSeuDia"
+            ? selecionarAgendaDoSeuDia(semana.occurrences, relogio.agora(), estado.fuso)
+            : painel
+              ? semana.occurrences.slice(0, 3)
+              : semana.occurrences;
         return {
           ...semana,
           starts_on,
@@ -527,6 +663,15 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           controle.drive ?? { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false }
         );
       }
+      if (nome === "tarefasDoSeuDia")
+        return {
+          hoje: hoje(),
+          fuso: estado.fuso,
+          tarefas: montarTarefasDoSeuDia(estado.tarefas, relogio.agora(), estado.fuso),
+        };
+      // A captura grava no serviço; aqui ela só não tem nada.
+      if (nome === "contagemDeCapturas") return { pendentes: 0 };
+      if (nome === "capturaDeOrigem") return { captura: null };
       if (nome !== "tarefasDeHoje") throw new FalhaDeDados("nao_encontrado", "Sem consulta.");
       if (controle.tarefasInvalidas === "vazia") return {};
       const resposta = montarTarefasDeHoje({
@@ -562,10 +707,18 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (!feito) {
         const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
         const conflito = conflitoDeHorario(operacao);
+        let versaoDoAparelho: number | null = null;
+        if (operacao.command === "encerrarConexaoDeTranscricao") {
+          const id = operacao.changes.device_id?.next;
+          if (dispositivosDeTranscricao.some((item) => item.id === id)) {
+            dispositivosDeTranscricao = dispositivosDeTranscricao.filter((item) => item.id !== id);
+            versaoDoAparelho = 1;
+          }
+        }
         const version =
           leitura || conflito !== null
             ? null
-            : (comandoDaIaDeProva(ajustesDeIa, operacao) ?? aplicar(operacao));
+            : (versaoDoAparelho ?? comandoDaIaDeProva(ajustesDeIa, operacao) ?? aplicar(operacao));
         feito = {
           conteudo,
           recibo: leitura ?? {

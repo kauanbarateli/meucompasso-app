@@ -1,3 +1,4 @@
+import { instante } from "@app/base/tempo";
 import { expect, it, vi } from "vitest";
 import { criarOperacoesPrivadasHttp } from "../privadas.ts";
 
@@ -25,4 +26,51 @@ it("entrega o passe da resposta sem colocá-lo na URL", async () => {
     authorization: "passe-sintetico",
   });
   expect(String((buscar.mock.calls[0] as unknown as [string])[0])).not.toContain("passe-sintetico");
+});
+
+it("usa a ponte do Mac sem enviar prova ou passe pela URL nem pela fila local", async () => {
+  const { criarOperacoesPrivadas } = await import("../privadas.ts");
+  const buscar = vi.fn();
+  const passe = "A".repeat(43);
+  const mensagens: unknown[] = [];
+  const canal = {
+    async postMessage(mensagem: unknown) {
+      mensagens.push(mensagem);
+      const tipo = (mensagem as { type: string }).type;
+      return tipo === "privada"
+        ? {
+            contract: "ponte-mac/v1",
+            ok: true,
+            data: { data: { aberto: true }, authorization: passe },
+          }
+        : { contract: "ponte-mac/v1", ok: true, receipt: { result: "applied", version: 1 } };
+    },
+  };
+  const porta = criarOperacoesPrivadas("conta-sintetica", buscar as typeof fetch, canal);
+  expect(await porta.executar("abrirSintetico", { proof: "prova-sintetica" })).toEqual({
+    data: { aberto: true },
+    authorization: passe,
+  });
+  const operacao = {
+    contract: "sync/v1" as const,
+    command: "criarSintetico",
+    operation_id: "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+    entity_id: "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+    observed_version: null,
+    after: null,
+    changes: { envelope: { next: "cifra-sintetica" } },
+    created_at: instante("2026-03-16T14:02:11.000Z"),
+    authorization: passe,
+  };
+  expect(await porta.enviar(operacao)).toMatchObject({ result: "applied" });
+  expect(mensagens).toEqual([
+    {
+      contract: "ponte-mac/v1",
+      type: "privada",
+      name: "abrirSintetico",
+      input: { proof: "prova-sintetica" },
+    },
+    { contract: "ponte-mac/v1", type: "enviarPrivado", operation: operacao },
+  ]);
+  expect(buscar).not.toHaveBeenCalled();
 });

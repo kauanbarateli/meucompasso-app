@@ -11,6 +11,10 @@ Como o app de Mac, e depois o Timbro e os agentes, ganham acesso a uma conta: c�
 | `token.exemplo.json`, `token.mac.exemplo.json` | resposta da troca e da renovação |
 | `erro.concessao.exemplo.json` | recusa definitiva: a concessão não vale mais |
 
+## Encerrar o próprio aparelho
+
+`POST /oauth/aparelho/encerrar`, com `Authorization: Bearer <acesso>` e sem cookie nem corpo. Encerra o aparelho dono daquele acesso e nenhum outro. `204`: encerrado. `401`: o acesso não vale, o cliente não tem aparelho, ou houve entrada mais nova no mesmo aparelho (o pedido é de antes dela), e nada mudou.
+
 ## Regras
 
 - O cliente gera um verificador PKCE e um estado novos a cada tentativa e compara o estado antes de usar o código.

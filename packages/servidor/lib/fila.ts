@@ -108,11 +108,22 @@ export function consultaDeTomada(modulos: readonly string[], agora: Instante) {
  * Um tomador por vez, até confirmar: sem isso, dois contariam os mesmos em curso e passariam
  * juntos do limite.
  */
-export async function tomar(banco: Transacao, modulos: readonly string[], agora: Instante) {
-  await sql`SELECT pg_advisory_xact_lock(hashtext('jobs'))`.execute(banco);
+export async function tomar(
+  banco: Transacao,
+  modulos: readonly string[],
+  agora: Instante,
+  verificarCorreio = false,
+) {
+  const {
+    rows: [estado],
+  } = await sql<{ correio: boolean }>`
+    SELECT pg_advisory_xact_lock(hashtext('jobs')),
+      CASE WHEN ${verificarCorreio} THEN public.correio_pendente(${agora}::timestamptz)
+           ELSE false END AS correio
+  `.execute(banco);
   const recuperadas = await recuperarVencidas(banco, agora);
   const { rows } = await consultaDeTomada(modulos, agora).execute(banco);
-  return { recuperadas, posses: rows as Posse[] };
+  return { recuperadas, posses: rows as Posse[], correio: estado?.correio ?? false };
 }
 
 /** Passado o tempo, o banco encerra a conexão, e nada da transação fica. */
@@ -177,4 +188,24 @@ export async function falhar(
     WHERE ${daPosse(posse)} AND lease_until > ${falha.agora}
   `.execute(banco);
   return numAffectedRows === 1n ? (definitiva ? "falha_definitiva" : "repetir") : "posse_perdida";
+}
+
+/**
+ * O alvo está desligado: o trabalho volta a esperar, sem gastar tentativa. Sem espera, fica com o
+ * horário que tinha.
+ */
+export async function devolver(
+  banco: Transacao,
+  posse: Posse,
+  agora: Instante,
+  esperaMs: number | null,
+) {
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = 'pending', attempts = attempts - 1,
+      run_at = ${esperaMs === null ? sql`run_at` : sql`${somar(agora, esperaMs)}`},
+      lease_until = NULL, version = version + 1,
+      error_type = 'Desligado', error_code = 'modulo_desligado'
+    WHERE ${daPosse(posse)} AND lease_until > ${agora}
+  `.execute(banco);
+  return numAffectedRows === 1n;
 }

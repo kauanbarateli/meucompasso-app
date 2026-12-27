@@ -8,7 +8,7 @@ import {
   type Contexto,
   definirServidor,
 } from "@app/servidor/modulo";
-import { lerTitulosDeTarefas } from "@app/tarefas/servidor";
+import { lerTarefasAbertas, lerTitulosDeTarefas } from "@app/tarefas/servidor";
 import {
   eventoAlterado,
   eventoPedido,
@@ -31,6 +31,7 @@ import {
   projetarIntervalo,
   projetarSemana,
   type Quando,
+  selecionarAgendaDoSeuDia,
   temOcorrencia,
 } from "./dominio.ts";
 import {
@@ -67,6 +68,7 @@ async function impedirIdentificadorOcupado(contexto: Contexto, id: Id) {
 }
 
 const criarEvento: ComandoComImpedimento = {
+  acaoUtil: true,
   operacao: "criar",
   entidade: evento,
   capacidade: ESCREVER,
@@ -86,6 +88,7 @@ async function conflitoDoHorarioVisto(contexto: Contexto, id: Id, campos: Campos
 }
 
 const editarEvento: ComandoComImpedimento = {
+  acaoUtil: true,
   operacao: "editar",
   entidade: evento,
   capacidade: ESCREVER,
@@ -95,6 +98,7 @@ const editarEvento: ComandoComImpedimento = {
 };
 
 const editarOcorrencia: ComandoComImpedimento = {
+  acaoUtil: true,
   operacao: "editar",
   entidade: evento,
   capacidade: ESCREVER,
@@ -124,6 +128,7 @@ const restaurarEvento: Comando = {
 const tarefaAusente = { code: "nao_encontrado", message: "Tarefa não encontrada." } as const;
 
 const criarReserva: ComandoComImpedimento = {
+  acaoUtil: true,
   operacao: "criar",
   entidade: reserva,
   capacidade: ESCREVER,
@@ -143,6 +148,7 @@ const criarReserva: ComandoComImpedimento = {
 };
 
 const moverReserva: ComandoComImpedimento = {
+  acaoUtil: true,
   operacao: "editar",
   entidade: reserva,
   capacidade: ESCREVER,
@@ -164,7 +170,7 @@ const restaurarReserva: Comando = { ...restaurarEvento, entidade: reservaExcluid
 
 interface DiagnosticoDaSemana {
   evento: "projecao";
-  nome: "semanaDaAgenda" | "agendaDoPainel";
+  nome: "semanaDaAgenda" | "agendaDoPainel" | "agendaDoSeuDia";
   codigo: "ok" | "indisponivel";
   duracao_ms: number;
   contagem: number;
@@ -185,6 +191,10 @@ function resumirOcorrencias(ocorrencias: Ocorrencia[], mostrarTitulos: boolean) 
       : { ...ocorrencia, has_description: Boolean(description) },
   );
 }
+
+/** Para quem precisa saber se uma tarefa já ganhou lugar na semana. */
+export const tarefaTemTempoReservado = async (contexto: Contexto, tarefa: Id) =>
+  (await reservasAtivasDaTarefa(contexto, tarefa)).length > 0;
 
 export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana) => void) {
   function registrarProjecao(
@@ -212,15 +222,23 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
       const fusoDaConta = contexto.fuso;
       const hoje = diaCivilDe(contexto.agora, fusoDaConta);
       const data = date ?? hoje;
-      const comeco = nome === "agendaDoPainel" ? hoje : inicioDaSemana(data);
+      const comeco = nome !== "semanaDaAgenda" ? hoje : inicioDaSemana(data);
       // Cobre a diferença entre fusos e o evento de até 24h iniciado antes da janela.
       const desde = estenderJanela(comeco, -4);
       const ate = estenderJanela(somarDias(comeco, 7), 4);
       const linhas = await compromissosNaJanela(contexto, desde, ate);
       const compromissos = await preencherTitulos(contexto, linhas);
+      const idsDasReservas = compromissos.flatMap((evento) =>
+        evento.task_id ? [evento.task_id] : [],
+      );
+      const abertas =
+        nome === "agendaDoSeuDia" ? await lerTarefasAbertas(contexto, idsDasReservas) : null;
       const fusoIncompativel = (zona: string) => /^[+-]/.test(zona);
       const eventos = compromissos.filter(
         (evento) =>
+          (!abertas ||
+            !evento.task_id ||
+            (podeLerTitulos(contexto) && abertas.has(evento.task_id))) &&
           !fusoIncompativel(evento.schedule.time_zone) &&
           !evento.exceptions.some(
             (excecao) =>
@@ -307,6 +325,42 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
             };
           } catch (erro) {
             registrarProjecao("agendaDoPainel", inicio, "indisponivel", 0);
+            throw erro;
+          }
+        },
+      },
+      agendaDoSeuDia: {
+        capacidade: LER,
+        entrada: painelPedido,
+        carregar: (contexto: Contexto) => carregarSemana(contexto, {}, "agendaDoSeuDia"),
+        montar({
+          hoje,
+          fusoDaConta,
+          eventos,
+          agora,
+          inicio,
+          mostrarTitulos,
+        }: Awaited<ReturnType<typeof carregarSemana>>) {
+          try {
+            const { occurrences } = projetarIntervalo(
+              eventos,
+              hoje,
+              fusoDaConta,
+              agora,
+              Number.POSITIVE_INFINITY,
+            );
+            const escolhidas = selecionarAgendaDoSeuDia(occurrences, agora, fusoDaConta);
+            registrarProjecao("agendaDoSeuDia", inicio, "ok", escolhidas.length);
+            const starts_on = inicioDaSemana(hoje);
+            return {
+              starts_on,
+              ends_before: somarDias(starts_on, 7),
+              today: hoje,
+              time_zone: fusoDaConta,
+              occurrences: resumirOcorrencias(escolhidas, mostrarTitulos),
+            };
+          } catch (erro) {
+            registrarProjecao("agendaDoSeuDia", inicio, "indisponivel", 0);
             throw erro;
           }
         },

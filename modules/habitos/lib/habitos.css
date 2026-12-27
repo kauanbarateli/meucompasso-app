@@ -268,6 +268,10 @@
 .habito-editar:hover {
   text-decoration: underline;
 }
+.habito-editar:disabled {
+  cursor: default;
+  text-decoration: none;
+}
 .habito-frequencia {
   display: block;
   color: var(--mc-texto-apoio);

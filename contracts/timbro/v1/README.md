@@ -62,3 +62,7 @@ os metadados do cliente que já autorizou.
 Uma credencial revogada ou uma sessão encerrada durante o envio recebe
 401. A capacidade retirada durante o envio recebe 403. O aceite pendente
 recebe 403 antes da leitura do corpo.
+
+A consulta `GET /v1/timbro/account` devolve o nome da conta ligada, e-mail mascarado, último recebimento deste cliente e versões do contrato aceitas. A credencial vem do pareamento nativo e é invalidada ao encerrar o aparelho.
+
+O código `conta_suspensa` indica que o cliente deve interromper os envios e manter as pendências até a conta voltar a ficar disponível.

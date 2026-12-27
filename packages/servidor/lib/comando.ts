@@ -3,11 +3,23 @@
  * titular, procura o recibo, compara com o estado atual e grava registro, número de mudança,
  * recibo e trabalhos juntos.
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
-import type { Id } from "@app/base/identificadores";
-import { instante } from "@app/base/tempo";
-import type { Campos, Canal, Comando, Contexto, ModuloNoServidor, Registro } from "../modulo.ts";
+import { type Id, identificador } from "@app/base/identificadores";
+import { diaCivilDe, instante } from "@app/base/tempo";
+import { instanteDaAcao } from "../atividade.ts";
+import type { Interruptores } from "../interruptores.ts";
+import type {
+  Campos,
+  Canal,
+  Comando,
+  ComandoComImpedimento,
+  ComandoJunto,
+  Contexto,
+  ModuloNoServidor,
+  Registro,
+  RegistroMudado,
+} from "../modulo.ts";
 import { travarContadorDeMudancas } from "../modulo.ts";
 import { canonico, iguais } from "./canonico.ts";
 import {
@@ -47,12 +59,19 @@ export interface Fontes {
   chave: string;
   ids: GeradorDeIds;
   modulos: readonly ModuloNoServidor[];
+  serieDaAtividade?: string | null;
+  /** Vale também para o módulo que só entra pela junta (ADR 0076). */
+  interruptores?: Pick<Interruptores, "exigirModulo">;
 }
 
 type Decisao = Pick<Recibo, "result" | "code" | "message" | "version"> &
   Partial<Pick<Recibo, "conflicts" | "last_change">> & {
     /** Presente só quando há o que gravar. */
     gravar?: () => Promise<void>;
+    /** O outro registro que muda junto, pedido antes de gravar. */
+    junto?: () => Promise<ComandoJunto | null>;
+    /** Os outros registros que o comando muda, lidos antes de gravar. */
+    tambemMudam?: () => Promise<readonly RegistroMudado[]>;
     /** A mudança partiu do que a pessoa via: não juntou nada que ela não tivesse visto. */
     partiuDoVisto?: boolean;
   };
@@ -61,6 +80,7 @@ const MENSAGENS = {
   invalido: "Confira os campos e tente de novo.",
   nao_encontrado: "Registro não encontrado.",
   operacao_anterior_sem_efeito: "A alteração anterior não foi aplicada. Escolha o que manter.",
+  versao_antiga: "Este registro mudou em outro lugar. Nada foi gravado por cima.",
 } as const;
 
 const recusado = (code: "invalido" | "nao_encontrado", message?: string): Decisao => ({
@@ -175,7 +195,19 @@ async function decidir(
   }
   const lido = conferir(comando, valores);
   if (!("campos" in lido)) return recusado("invalido", lido.motivo);
-  const conflitos = nomes
+  const { jaCumprido, exigeVersaoVista, junto, semJuncao, tambemMudam } =
+    comando as ComandoComImpedimento;
+  if (jaCumprido?.(atual, lido.campos)) {
+    return { result: "applied", code: null, message: null, version: atual.versao };
+  }
+  if (semJuncao && !partiuDoVisto) {
+    return {
+      ...emConflito(atual, []),
+      code: "versao_antiga",
+      message: MENSAGENS.versao_antiga,
+    };
+  }
+  const conflitos = (semJuncao ? [] : nomes)
     .filter(
       (nome) =>
         !iguais(atual.campos[nome], changes[nome]?.seen) &&
@@ -187,11 +219,16 @@ async function decidir(
         : { field: nome, current: atual.campos[nome] },
     );
   if (conflitos.length) return emConflito(atual, conflitos);
+  if (!partiuDoVisto && exigeVersaoVista?.(lido.campos)) return emConflito(atual, []);
 
   const impedido = await recusarPorImpedimento(comando, contexto, id, lido.campos, atual);
   if (impedido) return impedido;
 
-  return aplicado(versao, () => entidade.atualizar(contexto, id, alteracao(versao, lido.campos)));
+  return {
+    ...aplicado(versao, () => entidade.atualizar(contexto, id, alteracao(versao, lido.campos))),
+    ...(junto && { junto: () => junto(contexto, id, lido.campos, atual) }),
+    ...(tambemMudam && { tambemMudam: () => tambemMudam(contexto, id, lido.campos) }),
+  };
 }
 
 /** A operação citada em `after`. Lança quando o titular não a conhece. */
@@ -235,6 +272,89 @@ async function seguinte(pedido: Pedido): Promise<Decisao> {
   return decidir(pedido, previa.entity_version, previa.applied_on_seen);
 }
 
+/** Determinístico: quem repete a operação recebe o recibo dela e não chega a repetir a junta. */
+function operacaoJunta(operacao: string): Id {
+  const bytes = createHash("sha256").update(`junto:${operacao}`).digest();
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x80;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = bytes.toString("hex").slice(0, 32);
+  return identificador(hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-"));
+}
+
+/**
+ * O outro comando, com a mesma pessoa, canal e transação. A capacidade dele também vale, e o
+ * módulo dele precisa estar liberado para o titular e ligado, como num pedido direto.
+ */
+async function executarJunto(outro: ComandoJunto, pedido: Pedido, fontes: Fontes) {
+  const { envelope, contexto, canal, cliente } = pedido;
+  const modulo = fontes.modulos.find(({ comandos }) => Object.hasOwn(comandos, outro.comando));
+  const comando = modulo?.comandos[outro.comando];
+  // Só quem é do aplicativo decide a operação reservada; nenhuma junta chega a uma delas.
+  if (!modulo || !comando || comando.soNoAplicativo) throw new Error("Junta sem comando.");
+  if (modulo.liberado?.(contexto.titular) === false) throw new Recusa("sem_permissao");
+  if (!contexto.temCapacidade?.(comando.capacidade)) throw new Recusa("sem_permissao");
+  // Desligado, lança: a transação inteira se desfaz, sem recibo, e o aparelho tenta depois.
+  await fontes.interruptores?.exigirModulo(modulo, contexto.fuso);
+  return executarComando(
+    {
+      envelope: {
+        contract: "sync/v1",
+        command: outro.comando,
+        operation_id: operacaoJunta(envelope.operation_id),
+        entity_id: outro.entityId,
+        observed_version: outro.observedVersion ?? null,
+        after: null,
+        changes: outro.changes ?? {},
+        created_at: envelope.created_at,
+      },
+      comando,
+      contexto,
+      canal,
+      cliente,
+    },
+    fontes,
+  );
+}
+
+/** Confere o passe no mesmo bloqueio que precede a validação completa e a gravação. */
+export async function conferirPasseDoComando(
+  entrada: unknown,
+  comando: Comando,
+  contexto: Contexto,
+  modulo: ModuloNoServidor,
+): Promise<boolean> {
+  const regra = comando.passe;
+  if (!regra) return true;
+  if (!entrada || typeof entrada !== "object" || Array.isArray(entrada) || !contexto.sessao)
+    return false;
+  const pedido = entrada as Record<string, unknown>;
+  const mudancas = pedido.changes;
+  if (!mudancas || typeof mudancas !== "object" || Array.isArray(mudancas)) return false;
+  const campos = Object.fromEntries(
+    Object.entries(mudancas).map(([nome, mudanca]) => [
+      nome,
+      mudanca && typeof mudanca === "object" && !Array.isArray(mudanca)
+        ? (mudanca as Record<string, unknown>).next
+        : undefined,
+    ]),
+  );
+  const recurso = recursoDeclarado(campos, regra.campoRecurso);
+  const geracao = geracaoDeclarada(campos, regra.campoGeracao);
+  if (!recurso || !geracao) return false;
+  return conferirPasse(
+    contexto.banco,
+    contexto.titular,
+    typeof pedido.authorization === "string" ? pedido.authorization : undefined,
+    {
+      grupo: escopoDeModulo(modulo.id, regra.grupo),
+      recurso,
+      geracao,
+      sessao: contexto.sessao,
+      validadeSegundos: regra.validadeSegundos,
+    },
+  );
+}
+
 export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<Recibo> {
   const { envelope, comando, contexto, canal, cliente } = pedido;
   const { banco, titular, agora } = contexto;
@@ -250,25 +370,11 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   const modulo = fontes.modulos.find((candidato) =>
     Object.hasOwn(candidato.comandos, envelope.command),
   );
-  if (comando.passe) {
-    const { campoRecurso, campoGeracao, validadeSegundos, grupo } = comando.passe;
-    const recurso = recursoDeclarado(camposEnviados, campoRecurso);
-    const geracao = geracaoDeclarada(camposEnviados, campoGeracao);
-    if (
-      !modulo ||
-      !recurso ||
-      !geracao ||
-      !contexto.sessao ||
-      !(await conferirPasse(banco, titular, envelope.authorization, {
-        grupo: escopoDeModulo(modulo.id, grupo),
-        recurso,
-        geracao,
-        sessao: contexto.sessao,
-        validadeSegundos,
-      }))
-    )
-      throw new Recusa("sem_permissao");
-  }
+  if (
+    comando.passe &&
+    (!modulo || !(await conferirPasseDoComando(envelope, comando, contexto, modulo)))
+  )
+    throw new Recusa("sem_permissao");
 
   const guardado = await banco
     .selectFrom("operation_receipts")
@@ -283,12 +389,32 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     return guardado.receipt as Recibo;
   }
 
-  const { gravar, partiuDoVisto = false, ...decisao } = await seguinte(pedido);
+  const { junto, tambemMudam, partiuDoVisto = false, ...decidido } = await seguinte(pedido);
+  let { gravar, ...decisao } = decidido;
   const { entidade } = comando;
   let numero: number | null = null;
+  let anteriorAoGravar = numeroAnterior;
+
+  const outro = gravar && (await junto?.());
+  if (outro) {
+    const feito = await executarJunto(outro, pedido, fontes);
+    if (feito.result === "applied") {
+      // O outro registro já levou um número do diário: este vem depois dele.
+      anteriorAoGravar = await travarContadorDeMudancas(contexto);
+    } else {
+      gravar = undefined;
+      decisao = {
+        result: "rejected",
+        code: outro.recusa?.code ?? feito.code,
+        message: outro.recusa?.message ?? feito.message,
+        version: null,
+      };
+    }
+  }
 
   if (gravar) {
-    numero = numeroAnterior + 1;
+    numero = anteriorAoGravar + 1;
+    const tambem = (await tambemMudam?.()) ?? [];
     await gravar();
     if (comando.invalidarPasses) {
       const recurso = recursoDeclarado(camposEnviados, comando.invalidarPasses.campoRecurso);
@@ -308,7 +434,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     }
     await banco
       .updateTable("change_counters")
-      .set({ last_change: numero })
+      .set({ last_change: numero + tambem.length })
       .where("owner_id", "=", titular)
       .execute();
     await banco
@@ -323,6 +449,24 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
         changed_at: agora,
       })
       .execute();
+    // Numeração seguida: um buraco no diário faz a cópia recomeçar do zero.
+    const principal = numero;
+    for (let inicio = 0; inicio < tambem.length; inicio += 500) {
+      await banco
+        .insertInto("change_log")
+        .values(
+          tambem.slice(inicio, inicio + 500).map((outro, posicao) => ({
+            owner_id: titular,
+            change_number: principal + inicio + posicao + 1,
+            entity_type: outro.tipo,
+            entity_id: outro.id,
+            entity_version: outro.versao,
+            operation_id: envelope.operation_id,
+            changed_at: agora,
+          })),
+        )
+        .execute();
+    }
     const interessados = fontes.modulos.filter((modulo) =>
       modulo.acompanha?.includes(entidade.tipo),
     );
@@ -356,6 +500,11 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
     conflicts: decisao.conflicts ?? [],
     last_change: decisao.last_change ?? null,
   };
+  const atividade =
+    gravar && fontes.serieDaAtividade && comando.acaoUtil && canal !== "trabalho"
+      ? instanteDaAcao(envelope.created_at, agora, contexto.cadastro)
+      : null;
+  const diaDaAcao = atividade ? diaCivilDe(atividade, contexto.fuso) : null;
   const gravado = await banco
     .insertInto("operation_receipts")
     .values({
@@ -373,6 +522,8 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
       client_id: cliente,
       receipt: JSON.stringify(recibo),
       recorded_at: agora,
+      activity_day: diaDaAcao,
+      activity_series: diaDaAcao ? fontes.serieDaAtividade : null,
     })
     .returning("receipt")
     .executeTakeFirstOrThrow();

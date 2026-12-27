@@ -20,6 +20,7 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `acesso` | nenhum | `access` |
 | `entrar` | nenhum: a página não escolhe conta nem endereço | `access` |
 | `cancelarEntrada` | nenhum | `access` |
+| `saida` | `action`: `situacao`, ou `sair` com `pendencias` (o número que a pessoa viu; `null` quando não dava para contar). A conta é a que o app conhece | `data` com `pendencias` e `saiu`, ou `error` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
 
 O pedido de `moverTarefa` leva `board_move.next.source_column`, `column` e `before_id`, como em `pedido.mover.exemplo.json`. A origem informa se a pessoa só alterou a ordem.
@@ -35,7 +36,14 @@ A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJ
 | Consulta | Parâmetro | Formato |
 |---|---|---|
 | `detalheDaTarefa`, `detalheDoEvento`, `detalheDoHabito`, `detalheDaReserva`, `reservasDaTarefa` | `id` | identificador em minúsculas, 36 caracteres |
+| `capturas` | `id`, `antes` | identificadores em minúsculas, opcionais: `id` traz só aquela captura; `antes`, a página de pendentes mais antigas que ela |
+| `detalheDaTarefa`, `detalheDoEvento`, `detalheDoHabito`, `detalheDaReserva`, `reservasDaTarefa`, `detalheDaConta` | `id` | identificador em minúsculas, 36 caracteres |
 | `historicoDeLeitura` | `id`, `registro`, `offset` | `id` do livro obrigatório quando há parâmetros, `registro` opcional no mesmo formato de identificador e `offset` opcional com número decimal de até 16 dígitos, sem sinal ou zero à esquerda |
+| `contasDoMes`, `extratoDoMes`, `previsaoDoMes` | `mes` | mês em `AAAA-MM`, opcional; sem ele, o mês de hoje da conta |
+| `gastosDoPeriodo` | `periodo` | `semana` ou `mes`; sem ele, o mês |
+| `gastosDoDia` | `dia` | dia civil em `AAAA-MM-DD` |
+| `avisoDoItem` | `tipo`, `id` | os dois juntos: tipo em letras minúsculas, até 40, e identificador |
+| `previaDosAvisos` | `fuso` | nome de fuso, até 64 caracteres |
 | `listaDeTarefas` | `status` | `open`, `in_progress`, `paused`, `done`, `cancelled` ou `deleted` |
 | `semanaDaAgenda` | `date` | dia civil em `AAAA-MM-DD`, opcional; sem ele, o serviço usa o dia da conta |
 
@@ -45,6 +53,7 @@ Consulta fora da tabela não leva `params`. Parâmetro desconhecido, `params` va
 
 - `account` é o identificador opaco da conta da sessão em uso: letras, números, `-` e `_`, até 64. Nunca nome, e-mail ou sessão: o que tiver outro formato vira `error` com `sem_resposta`.
 - A tela pergunta antes de montar o Painel e fica presa à conta respondida. Se a sessão passar a ser de outra, o pedido dessa tela recebe `sem_sessao` e nada é lido nem gravado na conta nova.
+- Há 30 dias sem o serviço responder, a cópia responde `sem_contato`: a tela pede internet, nada é apagado e a fila espera. `sem_sessao` segue sendo o acesso recusado.
 - Sem sessão, o app entra antes de responder. Sem serviço alcançado, a resposta é a falha, e a tela não envia nada enquanto não souber a conta.
 
 ## A entrada
@@ -77,7 +86,10 @@ A promessa é rejeitada com uma destas classes, sem o conteúdo da mensagem: `me
 Nada do serviço chega à página sem passar pelo formato dela. A lista é fechada, e vive em `RespostaDoContrato.swift`.
 
 - **Erro.** Só o código, se for um de: `invalido`, `sem_sessao`, `sem_permissao`, `aceite_pendente`, `nao_encontrado`, `conflito_de_recibo`, `operacao_anterior_desconhecida`, `app_desatualizado`, `indisponivel`. A frase é a do app. O texto do serviço não é lido.
+- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `conexoesDeTranscricao`, `rotinaDeHabitos`, `listaDeHabitos` e `detalheDoHabito` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
+- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `capturas`, `contagemDeCapturas` e `capturaDeOrigem` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `fusoDaConta`, `rotinaDeHabitos`, `listaDeHabitos` e `detalheDoHabito` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
+- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `fusoDaConta`, `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`, `contasDoMes`, `contasDoPainel`, `detalheDaConta`, `extratoDoMes`, `previsaoDoMes`, `gastosDoPeriodo`, `gastosDoDia`, `centralDeAvisos`, `avisoDoItem`, `preferenciasDeAvisos` e `previaDosAvisos` saem do Mac. Finanças e Avisos são lidos só pela internet, sem cópia no Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Recibo.** Os campos de `sync/v1`, com os mesmos cuidados. `message` é a frase do app para o `code` do recibo, ou nula. Em `conflicts`, `current` é texto, número, sim ou não, ou nulo.
 - **Segunda camada.** A resposta que repetir um segredo do próprio pedido (o token de acesso, o de renovação ou a instalação) é descartada, ainda que o segredo tenha deixado de valer antes de ela chegar.
 
@@ -111,4 +123,5 @@ recibo e envia o item para a lixeira. Abertura e cancelamento devolvem `data: nu
 Mensagens de falha são fixas para cada código conhecido. A página nunca recebe caminho,
 URL de armazenamento, credencial nem bytes do arquivo.
 
+No pedido `diagnostico`, a página envia somente `code` e `screen` das listas do esquema. O app encaminha o aviso pela própria rede. Uma resposta de falha do serviço pode trazer `request_id`, que a página mostra junto do erro.
 O canal `temaDaJanela` também aceita um objeto com `theme` (`sistema`, `claro` ou `grafite`), `transparency` e `reduce_motion` (booleanos). O app valida os três campos e guarda somente essas escolhas para a primeira pintura; mensagens no formato anterior continuam aceitas.

@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it, vi } from "vitest";
 import { FalhaDeDados, type Operacao } from "../dados.ts";
 import { abrirDadosDoMac, acessoDoMac, type CanalDaPonte, recusaDoPedido } from "../mac.ts";
+import { recusaDoPedidoPrivado } from "../privadas.ts";
 
 const PASTA = new URL("../../../contracts/ponte-mac/v1/", import.meta.url);
 const ler = (arquivo: string) => JSON.parse(readFileSync(new URL(arquivo, PASTA), "utf8"));
@@ -51,12 +52,23 @@ describe("contrato da ponte em TypeScript", () => {
 
   it("aceita os exemplos de pedido", () => {
     for (const arquivo of exemplos("pedido")) {
-      expect(recusaDoPedido(ler(arquivo)), arquivo).toBeNull();
+      const pedido = ler(arquivo) as { type?: string };
+      const recusa =
+        pedido.type === "privada" || pedido.type === "enviarPrivado"
+          ? recusaDoPedidoPrivado(pedido)
+          : recusaDoPedido(pedido);
+      expect(recusa, arquivo).toBeNull();
     }
   });
 
   it.each(ler("casos.json") as Caso[])("decide como o Swift: $caso", (caso) => {
-    expect(recusaDoPedido(montar(caso))).toBe(caso.recusa);
+    const pedido = montar(caso);
+    const tipo = (pedido as { type?: string } | null)?.type;
+    const recusa =
+      tipo === "privada" || tipo === "enviarPrivado"
+        ? recusaDoPedidoPrivado(pedido)
+        : recusaDoPedido(pedido);
+    expect(recusa).toBe(caso.recusa);
   });
 });
 
@@ -97,6 +109,16 @@ const falha = async (promessa: Promise<unknown>) => {
 };
 
 describe("adaptador de dados do Mac", () => {
+  it("exibe o código do pedido que atravessou a ponte numa falha do serviço", async () => {
+    const resposta = ler("resposta.falha-do-pedido.exemplo.json");
+    const { dados } = await porta(resposta);
+    await expect(dados.consultar("tarefasDeHoje")).rejects.toMatchObject({
+      codigo: "indisponivel",
+      pedido: resposta.request_id,
+      message: expect.stringContaining(resposta.request_id),
+    });
+  });
+
   it("pergunta a conta antes de qualquer coisa, e a tela nasce com ela", async () => {
     const { dados, perguntas, enviadas } = await porta(null);
 
@@ -112,6 +134,19 @@ describe("adaptador de dados do Mac", () => {
     await dados.consultar("detalheDaTarefa", { id });
 
     expect(enviadas).toEqual([ler("pedido.detalhe.exemplo.json")]);
+  });
+
+  it("sem nenhum parâmetro, o pedido vai sem o campo, que a ponte recusaria vazio", async () => {
+    const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+
+    await dados.consultar("contasDoMes", {});
+    await dados.consultar("gastosDoPeriodo", { periodo: "semana" });
+
+    const pedido = { contract: "ponte-mac/v1", type: "consultar" };
+    expect(enviadas).toEqual([
+      { ...pedido, name: "contasDoMes" },
+      { ...pedido, name: "gastosDoPeriodo", params: { periodo: "semana" } },
+    ]);
   });
 
   it.each([
@@ -299,6 +334,19 @@ describe("adaptador de dados do Mac", () => {
     );
   });
 
+  it("preserva a falta de rede escolhida pela casca só para consultas", async () => {
+    const canal: CanalDaPonte = {
+      preservarSemInternet: () => true,
+      async postMessage(pedido) {
+        return (pedido as { type: string }).type === "conta" ? CONTA : SEM_INTERNET;
+      },
+    };
+    const dados = await abrirDadosDoMac({ canal });
+    const mensagem = "Sem internet. Confira a conexão e tente de novo.";
+    expect(await falha(dados.consultar("consultaSintetica"))).toEqual(["sem_internet", mensagem]);
+    expect(await falha(dados.enviar(CRIAR))).toEqual(["sem_resposta", mensagem]);
+  });
+
   it("entrega a hora do serviço de cada resposta, também nas de erro", async () => {
     const { dados, aoSaberAHora } = await porta(ler("resposta.hora.exemplo.json"));
     await dados.consultar("tarefasDeHoje");
@@ -429,7 +477,7 @@ describe("entrada do Mac pela ponte", () => {
 });
 
 describe("Hábitos pela ponte do Mac", () => {
-  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito"])(
+  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito", "conexoes-transcricao"])(
     "leva a consulta de %s",
     async (nome) => {
       const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
@@ -450,6 +498,7 @@ describe("Hábitos pela ponte do Mac", () => {
     "desarquivar-habito",
     "marcar-dia",
     "desmarcar-dia",
+    "encerrar-conexao-transcricao",
   ])("leva o comando de %s e recebe o recibo", async (nome) => {
     const pedido = ler(`pedido.${nome}.exemplo.json`);
     const exemplo = ler("resposta.recibo.exemplo.json");

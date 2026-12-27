@@ -11,6 +11,7 @@ import {
   type Catalogo,
   CONTRATO,
   type Comando,
+  impressaoDoComando,
   LIMITES,
   type Mudanca,
   type PedidoDeEnvio,
@@ -91,18 +92,6 @@ export interface OpcoesDoServidor {
   diasDeRetencao?: number;
 }
 
-function ordenado(valor: unknown): unknown {
-  if (Array.isArray(valor)) return valor.map(ordenado);
-  if (valor === null || typeof valor !== "object") return valor;
-  return Object.fromEntries(
-    Object.keys(valor)
-      .sort()
-      .map((chave) => [chave, ordenado((valor as Record<string, unknown>)[chave])]),
-  );
-}
-
-const impressao = (comando: Comando) => JSON.stringify(ordenado(comando));
-
 const recusa = (code: Recusa["code"]): Recusa => ({ code, message: code });
 /** O formato de identificador do contrato: UUID, em minúsculas. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -150,7 +139,7 @@ export function criarServidorEmMemoria({
     const entrada = catalogo[comando.command];
     if (!entrada) return recusa("invalido");
 
-    const marca = impressao(comando);
+    const marca = impressaoDoComando(comando);
     const guardado = dados.recibos[operation_id];
     if (guardado) {
       return guardado.impressao === marca ? guardado.recibo : recusa("conflito_de_recibo");

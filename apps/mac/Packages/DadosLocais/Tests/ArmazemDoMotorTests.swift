@@ -1,4 +1,4 @@
-import DadosLocais
+@testable import DadosLocais
 import Foundation
 import XCTest
 
@@ -43,6 +43,42 @@ final class ArmazemDoMotorTests: XCTestCase {
                 .first { $0.hasSuffix("/motor.sqlite") })
         let bruto = try Data(contentsOf: pasta.appendingPathComponent(arquivo))
         XCTAssertNil(bruto.range(of: Data(titulo.utf8)))
+    }
+
+    func testNasceDaCopiaComTarefasEHabitos() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var chaves: [String: Data] = [:]
+        let copia = try CopiaPorTitular(
+            pasta: pasta, titular: "a",
+            chaves: ChavesDaCopia(
+                ler: { chaves[$0] }, abrir: { chaves[$0] }, guardar: { chaves[$1] = $0 },
+                apagar: { chaves[$0] = nil }, nomes: { Array(chaves.keys) }))
+        let geracao = try copia.preparar()
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let tarefa = "01990000-0000-7000-8000-000000000031"
+        let habito = "01990000-0000-7000-8000-000000000032"
+        let json = """
+            {"contract":"sync/v1","request_id":"\(pedido.request_id)","status":"ok",
+             "server_time":"2026-03-16T14:00:00.000Z","epoch":"epoca","snapshot":true,
+             "cursor":"ponto","has_more":false,"changes":[
+             {"type":"habito","entity_id":"\(habito)","version":1,"operation":"upsert",
+              "fields":{"name":"Ler","icon":"book","started_on":"2026-03-02"}},
+             {"type":"tarefa","entity_id":"\(tarefa)","version":1,"operation":"upsert",
+              "fields":{"title":"Tarefa","description":"","due_on":null,"due_time":null,
+              "status":"open","completed_at":null}}]}
+            """
+        guard case .pagina(let pagina) = LeitorDaCopia.interpretar(Data(json.utf8), pedido: pedido) else {
+            return XCTFail("A página sintética foi recusada")
+        }
+        try ArmazemDaCopia(banco: geracao.abrirCopia()).gravar(pagina, titular: "a", depoisDe: 0)
+        try copia.publicar(geracao)
+        let publicada = try XCTUnwrap(try copia.abrir())
+        XCTAssertEqual(try ArmazemDaCopia(banco: publicada.abrirCopia()).ler().tarefas.map(\.entity_id), [tarefa])
+
+        let motor = try ArmazemDoMotor(geracao: publicada)
+        XCTAssertEqual(try chavesDaPagina(abrir(motor, geracao: publicada)).sorted(),
+                       ["copia." + tarefa, "copia." + habito, "marcos"])
     }
 
     private func abrir(_ armazem: ArmazemDoMotor, geracao: GeracaoDaCopia) throws -> [String: Any] {

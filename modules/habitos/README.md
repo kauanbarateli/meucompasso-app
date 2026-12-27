@@ -6,7 +6,8 @@ Promete guardar os hábitos de um titular, com meta semanal, a marca de cada dia
 |---|---|
 | `dominio.ts` | a semana, a situação de cada dia, a sequência e a rotina que as telas mostram |
 | `contrato.ts` | campos aceitos por comando e consulta, os limites e as origens da marca |
-| `interface.tsx` | `TelaHabitos`, `HabitosDoPainel` e `blocoDeHabitos`, o registro do bloco |
+| `interface.tsx` | `TelaHabitos`, `HabitosDoPainel`, `blocoDeHabitos`, o registro do bloco, e `ProvedorDeHabitosNoMac`, por onde o app do Mac entrega a fila |
+| `local.ts` | as três consultas sobre a cópia do Mac, o catálogo de `marcarDia` e `desmarcarDia` e as marcas na fila |
 | `servidor.ts` | `criarHabito`, `editarHabito`, `pausarHabito`, `retomarHabito`, `arquivarHabito`, `desarquivarHabito`, `marcarDia`, `desmarcarDia`; `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`; exportar e excluir os dados |
 
 Capacidades: `habitos.ler` e `habitos.escrever`.
@@ -33,6 +34,13 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 - O mês é uma grade: cada dia diz a data e quantos registros, e se percorre pelas setas. A cor nunca é o único sinal: o dia com marca traz o número.
 - O hábito nasce com o alvo. O ícone se escolhe na edição, entre alvo, passos, livro, formatura, broto e chama.
 - A rotina se ajusta pela largura do bloco, e não pela da janela. Abaixo de 700, cada hábito vira um grupo, com os sete dias numa linha; a tabela e a leitura continuam as mesmas, por isso os papéis vêm escritos.
+
+## No Mac, sem internet ([ADR 0079](../../docs/adr/0079-habitos-sem-internet-no-mac.md))
+
+- Marcar e desfazer entram na fila do Mac, com ou sem internet. A marca leva o dia da conta na hora do clique.
+- A leitura sai da cópia quando falta internet ou há marca por enviar. A marca que parou não aparece no dia: a tela mostra o que o serviço tem e uma linha diz qual parou, por quê, e deixa descartar.
+- O dia que este aparelho confirmou e outro mudou ganha um aviso, no Mac e no navegador. Não há escolha a fazer: vale a última ação que o serviço recebeu.
+- Sem internet, "Novo hábito", editar e "Desarquivar" ficam parados, com a frase de que é preciso internet.
 
 ## Regras da semana
 

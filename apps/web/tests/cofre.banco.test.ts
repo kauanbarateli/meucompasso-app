@@ -116,10 +116,39 @@ describe("API privada do Cofre", () => {
       );
       return { status: resposta.status, corpo: await resposta.json() };
     };
+    const receber = async (cursor: string | null) => {
+      const resposta = await ambiente.api.tratar(
+        new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
+          method: "POST",
+          headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify({
+            contract: "sync/v1",
+            request_id: ambiente.novoId(),
+            cursor,
+            types: ["cofre", "itemDoCofre"],
+          }),
+        }),
+      );
+      expect(resposta.status).toBe(200);
+      return resposta.json();
+    };
+    const fotografia = await receber(null);
+    expect(fotografia.changes).toEqual([]);
     expect((await enviarCom(criar, "", pessoa)).status).toBe(403);
+    expect((await enviarCom({ ...criar, created_at: "invalido" }, "", pessoa)).status).toBe(403);
+    expect(
+      (await enviarCom({ ...criar, created_at: "invalido" }, authorization, pessoa)).status,
+    ).toBe(400);
     expect((await enviarCom(criar, authorization, outra)).status).toBe(403);
     const gravada = await enviarCom(criar, authorization);
     expect(gravada.corpo.receipt).toMatchObject({ result: "applied", version: 1 });
+    const diarioDaCopia = await receber(fotografia.cursor);
+    expect(diarioDaCopia.changes).toEqual([]);
+    const copia = JSON.stringify(diarioDaCopia);
+    expect(copia).not.toContain(item_id);
+    expect(copia).not.toContain(vault_id);
+    expect(copia).not.toContain(primeiro);
+    expect(copia).not.toContain("itemDoCofre");
     const passeNovo = (
       await privada(pessoa, "pedirPasseDoCofre", { vault_id, generation: 1, proof })
     ).corpo.authorization as string;
@@ -127,6 +156,7 @@ describe("API privada do Cofre", () => {
     const consulta = { vault_id, generation: 1, authorization };
     const listaA = await privada(pessoa, "listarItensDoCofre", consulta);
     expect(listaA.corpo).toEqual({
+      request_id: expect.any(String),
       data: { items: [{ item_id, version: 1, envelope: primeiro }], after: null },
     });
     expect((await privada(outra, "listarItensDoCofre", consulta)).status).toBe(403);
@@ -185,7 +215,10 @@ describe("API privada do Cofre", () => {
     ] as const) {
       const resposta = await privada(pessoa, nome, { vault_id, verifier: via.verifier });
       expect(resposta.status).toBe(200);
-      expect(resposta.corpo).toEqual({ data: { envelope: via.envelope } });
+      expect(resposta.corpo).toEqual({
+        request_id: expect.any(String),
+        data: { envelope: via.envelope },
+      });
       expect(JSON.stringify(resposta.corpo)).not.toContain("authorization");
     }
     const proof = "47xmR0bue6_8Kr-dg1JdZSi29vwpX3P6Y2XeV8P57fk";

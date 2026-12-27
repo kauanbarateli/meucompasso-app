@@ -80,6 +80,34 @@ async function rastro(idade: string) {
 }
 const rastros = async () => [await de("operation_receipts"), await de("change_log")];
 
+describe("chaves vencidas de rascunho", () => {
+  it("limpa só o que venceu com a folga, sem dar ao executor leitura da conta ou da chave", async () => {
+    await ambiente.banco.comoPessoa(a.titular, async (banco) => {
+      for (const [marca, intervalo] of [
+        ["a", "26 hours"],
+        ["b", "23 hours"],
+        ["c", "-24 hours"],
+      ] as const) {
+        await sql`INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)
+          VALUES (${a.titular}, ${marca.repeat(43)}, ${Buffer.alloc(32, 1)}, true, now() - ${intervalo}::interval)`.execute(
+          banco,
+        );
+      }
+    });
+    await expect(
+      ambiente.banco.comoExecutor((banco) =>
+        sql`SELECT browser_hash FROM draft_keys`.execute(banco),
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+    await limpar();
+    const linhas = await ambiente.comoAdmin<{ browser_hash: string }>(
+      "SELECT browser_hash FROM draft_keys WHERE owner_id = $1 ORDER BY browser_hash",
+      [a.titular],
+    );
+    expect(linhas.map((linha) => linha.browser_hash)).toEqual(["b".repeat(43), "c".repeat(43)]);
+  });
+});
+
 describe("recibos e diário", () => {
   it("dentro do prazo nada sai, com o relógio atrasado, certo ou adiantado", async () => {
     await rastro("90 days -1 minute");

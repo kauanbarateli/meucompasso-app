@@ -21,7 +21,8 @@ struct FalhaDoDrive: Error, Sendable {
     static func doServico(_ resposta: RespostaDoServico) throws -> Data {
         switch resposta.resultado {
         case .dados(let dados), .recibo(let dados): return dados
-        case .falha(let codigo, let mensagem): throw Self(codigo: codigo, mensagem: mensagem)
+        case .falha(let codigo, let mensagem), .falhaDoPedido(let codigo, let mensagem, _):
+            throw Self(codigo: codigo, mensagem: mensagem)
         case .conta: throw Self.resposta
         }
     }

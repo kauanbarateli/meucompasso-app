@@ -21,17 +21,24 @@ import {
   CAMPOS_DO_APARELHO,
   DIAS_SEM_CONTATO,
   encerrarAparelho,
+  encerrarAparelhoDoAcesso,
   encerrarAparelhos,
   JANELA_DE_REPETICAO_S,
   marcarContato,
   registrarAparelho,
 } from "./lib/aparelhos.ts";
 import { APLICATIVOS, aplicativo, type CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
+import { confirmacaoDeEmail } from "./lib/confirmacao-de-email.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
+import { disputaDeEndereco } from "./lib/disputa-de-endereco.ts";
 import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/entrada-com-senha.ts";
+import { navegadorDoCookie, resumoDoNavegador } from "./lib/navegador-rascunho.ts";
+import { trocarChaveDoNavegador } from "./lib/rascunhos-sessao.ts";
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
+import { trocaDeEmail } from "./lib/troca-de-email.ts";
 import type { Canal, Transacao } from "./modulo.ts";
 
+export { DIAS_SEM_CONTATO } from "./lib/aparelhos.ts";
 export type { CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 
 export interface Sessao {
@@ -46,6 +53,10 @@ export interface Sessao {
    * vivo. É o que uma operação só do aplicativo exige. A pessoa não concede isso no aceite.
    */
   doAplicativo: boolean;
+  /** Cliente nativo delegado, sem acesso de primeira parte. */
+  nativoDelegado?: boolean;
+  /** Identificador interno da sessão web, nunca entregue à tela. */
+  idDaSessao?: string;
   /** Cabeçalhos adicionais que o verificador pede na resposta. */
   cabecalhos?: Headers;
 }
@@ -83,7 +94,7 @@ export class IdentidadeOcupada extends Error {}
 export async function conferirClienteNaTransacao(
   banco: Transacao,
   pedido: Request,
-  sessao: Pick<Sessao, "titular" | "cliente" | "canal">,
+  sessao: Pick<Sessao, "titular" | "cliente" | "canal" | "nativoDelegado">,
   capacidade: string,
   agora: Instante,
 ): Promise<"sem_sessao" | "sem_permissao" | null> {
@@ -94,7 +105,24 @@ export async function conferirClienteNaTransacao(
   // depois de voltar ao papel da pessoa, antes de ter acesso à escrita do produto.
   await sql`SET LOCAL ROLE NONE`.execute(banco);
   try {
-    const credencial = await sql`
+    const credencial = sessao.nativoDelegado
+      ? await sql`
+      SELECT 1
+      FROM identity."oauthAccessToken" t
+      JOIN identity."oauthClient" c ON c."clientId" = t."clientId"
+      JOIN identity.authorized_client a ON a.owner_id = t."userId" AND a.client_id = t."clientId"
+      JOIN identity.authorization_code_grant g ON g.code_hash = t."authorizationCodeId"
+        AND g.owner_id = a.owner_id AND g.client_id = a.client_id AND g.generation = a.generation
+      JOIN identity.device d ON d.owner_id = g.owner_id AND d.client_id = g.client_id
+        AND d.id = g.device_id AND d.generation = g.device_generation
+      WHERE t.token = ${resumoDe(token)} AND a.owner_id = ${sessao.titular} AND a.client_id = ${sessao.cliente}
+        AND t."expiresAt" > ${agora} AND t.revoked IS NULL AND a.revoked_at IS NULL
+        AND g.ended_at IS NULL AND d.ended_at IS NULL
+        AND d.last_contact_at > ${agora}::timestamptz - make_interval(days => ${DIAS_SEM_CONTATO})
+        AND NOT coalesce(c.disabled, false) AND a.channel = ${sessao.canal}
+      FOR SHARE OF t, c, a, g, d NOWAIT
+    `.execute(banco)
+      : await sql`
       SELECT 1
       FROM identity."oauthAccessToken" t
       JOIN identity."oauthClient" c ON c."clientId" = t."clientId"
@@ -162,6 +190,15 @@ export interface Identidade extends VerificadorDeSessao {
       validar: (email: string) => string | null,
     ): ReturnType<ReturnType<typeof senhasDeAcesso>["trocarSenha"]>;
   };
+  confirmacaoDeEmail: ReturnType<typeof confirmacaoDeEmail>;
+  trocarEmail: ReturnType<typeof trocaDeEmail>;
+  disputa: {
+    emitir: ReturnType<typeof disputaDeEndereco>["emitir"];
+    comecarOutra(
+      dados: { token: string; nome: string; senha: string; agora: Instante },
+      validar: (email: string) => string | null,
+    ): ReturnType<ReturnType<typeof disputaDeEndereco>["comecarOutra"]>;
+  };
   aparelhos: {
     /** Recusa o próximo pedido dele. Falso: a conta não tem este aparelho ativo. */
     encerrar(titular: Id, cliente: string, aparelho: string): Promise<boolean>;
@@ -195,6 +232,19 @@ export interface FontesDaIdentidade {
   origem: string;
   /** O que os aplicativos instalados pedem, com o texto da tela de aceite. */
   capacidadesDosAplicativos?: readonly CapacidadeDoAplicativo[] | undefined;
+  clientesNativosDelegados?:
+    | Readonly<
+        Record<
+          string,
+          {
+            tipo: string;
+            canal: Canal;
+            capacidades: readonly CapacidadeDoAplicativo[];
+            naoEnvia: string;
+          }
+        >
+      >
+    | undefined;
 }
 
 const DIA = 60 * 60 * 24;
@@ -293,6 +343,10 @@ async function sessaoAberta(resposta: Response): Promise<SessaoAberta> {
 
 export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
   const opcoes = opcoesDeLogin(fontes);
+  const nativoDelegado = (cliente: unknown) =>
+    typeof cliente === "string" && Object.hasOwn(fontes.clientesNativosDelegados ?? {}, cliente)
+      ? fontes.clientesNativosDelegados?.[cliente]
+      : undefined;
   const login = betterAuth(opcoes);
   const cookieDaEntrada = getCookies(opcoes).sessionToken;
   const emitirCookie = (token: string) =>
@@ -365,7 +419,8 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     const { code: codigo, client_id: cliente } = corpo;
     if (typeof codigo !== "string" || typeof cliente !== "string") return recusa("invalid_request");
     // Antes de qualquer consulta: com o aparelho mal apresentado, o código continua valendo.
-    const aparelho = aplicativo(cliente) ? apresentacao(corpo) : undefined;
+    const aparelho =
+      aplicativo(cliente) || nativoDelegado(cliente) ? apresentacao(corpo) : undefined;
     if (aparelho === null) return recusa("invalid_request");
     const concessao = resumoDe(codigo);
     const guardado = await fontes.conexoes.query(
@@ -417,7 +472,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       [resumoDe(token), cliente, agora, DIAS_SEM_CONTATO],
     );
     const linha = rows[0];
-    const doAparelho = aplicativo(cliente) !== undefined;
+    const doAparelho = aplicativo(cliente) !== undefined || nativoDelegado(cliente) !== undefined;
     // O aplicativo instalado vive pelo aparelho dele; o resto, pela sessão do navegador.
     const vivo = doAparelho ? linha?.aparelho_ativo : linha?.session_id && linha.session_active;
     if (!linha?.owner_id || linha.revoked_at || !linha.code_hash || !vivo)
@@ -539,8 +594,20 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     }
   }
 
-  const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO, fontes.avisarTrocaDeSenha);
+  const senhas = senhasDeAcesso(
+    fontes.conexoes,
+    VALIDADE_DA_SESSAO,
+    fontes.segredo,
+    fontes.avisarTrocaDeSenha,
+  );
+  const disputa = disputaDeEndereco(fontes.conexoes, fontes.segredo, VALIDADE_DA_SESSAO);
   const portas: Identidade = {
+    confirmacaoDeEmail: confirmacaoDeEmail(fontes.conexoes, fontes.segredo),
+    trocarEmail: trocaDeEmail(fontes.conexoes, fontes.segredo),
+    disputa: {
+      emitir: disputa.emitir,
+      comecarOutra: (dados, validar) => disputa.comecarOutra(dados, validar, emitirCookie),
+    },
     senhas: {
       ...senhas,
       async trocarSenha(pedido, dados, validar) {
@@ -577,6 +644,23 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       }
       // Ela derrubaria a renovação de todos os aparelhos da pessoa. Quem encerra é `aparelhos`.
       if (url.pathname === "/oauth/oauth2/revoke") return new Response(null, { status: 404 });
+      // Quem sai pelo aplicativo encerra o próprio aparelho, com o acesso dele (ADR 0074).
+      if (url.pathname === "/oauth/aparelho/encerrar") {
+        if (pedido.method !== "POST") return new Response(null, { status: 404 });
+        const token = tokenDoPedido(pedido);
+        const encerrou =
+          token !== undefined &&
+          (await encerrarAparelhoDoAcesso(
+            fontes.conexoes,
+            resumoDe(token),
+            agora,
+            Object.keys(APLICATIVOS),
+          ));
+        return new Response(null, {
+          status: encerrou ? 204 : 401,
+          headers: { "cache-control": "no-store" },
+        });
+      }
       if (pedido.method === "POST" && url.pathname === "/oauth/oauth2/token")
         return tratarToken(pedido, agora);
       const resposta =
@@ -668,6 +752,8 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       if (!sessao) return new Response("Entre na sua conta", { status: 401 });
       const cliente = parametros.get("client_id") ?? "";
       const app = aplicativo(cliente);
+      const delegado = nativoDelegado(cliente);
+      const nativo = app ?? delegado;
       // O que o aplicativo da lista pede vem do serviço; o do outro cliente, da concessão dele.
       const permissoes = await fontes.conexoes.query(
         `SELECT a.version, a.generation, p.capability FROM identity.authorized_client a
@@ -675,10 +761,10 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
          WHERE a.owner_id = $1 AND a.client_id = $2 AND a.revoked_at IS NULL ORDER BY p.capability`,
         [sessao.user.id, cliente],
       );
-      const doServico = fontes.capacidadesDosAplicativos ?? [];
-      if (app ? doServico.length === 0 : permissoes.rows.length === 0)
+      const doServico = delegado?.capacidades ?? fontes.capacidadesDosAplicativos ?? [];
+      if (nativo ? doServico.length === 0 : permissoes.rows.length === 0)
         return new Response("Cliente não autorizado", { status: 403 });
-      const capacidadesPedidas: string[] = app
+      const capacidadesPedidas: string[] = nativo
         ? doServico.map((capacidade) => capacidade.nome).sort()
         : permissoes.rows
             .map((linha) => linha.capability)
@@ -717,7 +803,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           cliente,
           pedido: parametros.get("sig") ?? "",
           aceitou,
-          canal: app?.canal,
+          canal: nativo?.canal,
           capacidades: capacidadesPedidas,
           vista: concedida,
         });
@@ -752,8 +838,8 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
         );
       let quemPede: string;
-      if (app) {
-        quemPede = `<p>${escapar(app.tipo)}</p>`;
+      if (nativo) {
+        quemPede = `<p>${escapar(nativo.tipo)}</p>`;
       } else {
         const informado = await login.api.getOAuthClientPublic({
           headers: pedido.headers,
@@ -762,7 +848,11 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         quemPede = `<p>Nome informado pelo cliente: ${escapar(informado.client_name ?? informado.client_id)}. Esse nome não comprova sua identidade.</p>`;
       }
       const conta = escapar(sessao.user.name);
-      const email = escapar(sessao.user.email);
+      const separada = await fontes.conexoes.query(
+        "SELECT 1 FROM identity.separated_access WHERE user_id = $1",
+        [sessao.user.id],
+      );
+      const email = escapar(separada.rowCount ? "Endereço não informado" : sessao.user.email);
       const acessoPersistente = (parametros.get("scope") ?? "")
         .split(" ")
         .includes("offline_access")
@@ -774,11 +864,12 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         : "";
       const capacidades = escapar(
         capacidadesPedidas
-          .map((nome) => (app ? doServico.find((c) => c.nome === nome)?.texto : nome))
+          .map((nome) => (nativo ? doServico.find((c) => c.nome === nome)?.texto : nome))
           .join(", "),
       );
-      const titulo = app ? "Autorizar aplicativo" : "Autorizar cliente";
-      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${titulo}</title><main><h1>${titulo}</h1>${quemPede}<p>Conta: ${conta} (${email})</p><p>Capacidades: ${capacidades}</p>${tambemAbre}${acessoPersistente}<form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}"><button name="aceitar" value="sim">Aceitar</button><button name="aceitar" value="nao">Recusar</button></form></main></html>`;
+      const titulo = nativo ? "Autorizar aplicativo" : "Autorizar cliente";
+      const naoEnvia = delegado ? `<p>${escapar(delegado.naoEnvia)}</p>` : "";
+      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${titulo}</title><main><h1>${titulo}</h1>${quemPede}<p>Conta: ${conta} (${email})</p><p>Capacidades: ${capacidades}</p>${naoEnvia}${tambemAbre}${acessoPersistente}<form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}"><button name="aceitar" value="sim">Aceitar</button><button name="aceitar" value="nao">Recusar</button></form></main></html>`;
       // O navegador aplica form-action também ao 303: sem a origem do retorno, ele o bloqueia.
       const origemRetorno = ["http:", "https:"].includes(retorno.protocol)
         ? retorno.origin
@@ -825,7 +916,12 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
               AND COALESCE(c.disabled, false) = false AND a.revoked_at IS NULL
               AND CASE WHEN t."clientId" = ANY($3::text[]) THEN d.id IS NOT NULL ELSE s.id IS NOT NULL END
             GROUP BY t.id, a.channel, d.id, d.last_contact_at`,
-          [resumoDe(token), agora, Object.keys(APLICATIVOS), DIAS_SEM_CONTATO],
+          [
+            resumoDe(token),
+            agora,
+            [...Object.keys(APLICATIVOS), ...Object.keys(fontes.clientesNativosDelegados ?? {})],
+            DIAS_SEM_CONTATO,
+          ],
         );
         const registro = rows[0];
         if (!registro || !["mac", "timbro", "agente"].includes(registro.channel)) return null;
@@ -845,6 +941,8 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           capacidades: new Set<string>(registro.capabilities),
           // O canal não serve de prova: quem é do aplicativo é o cliente da lista.
           doAplicativo: aplicativo(registro.clientId) !== undefined && registro.aparelho !== null,
+          nativoDelegado:
+            nativoDelegado(registro.clientId) !== undefined && registro.aparelho !== null,
         };
       }
       if (!cookie) return null;
@@ -860,6 +958,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         sessao: marcaDeSessao("web", response.session.id),
         capacidades: "todas",
         doAplicativo: true,
+        idDaSessao: response.session.id,
       };
     },
     async cadastrar({ nome, email, senha: digitada }) {
@@ -926,6 +1025,39 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       throw new RecusaDaConfirmacaoDeSenha(sessaoAusente ? "sem_sessao" : "indisponivel");
     },
     async sair(pedido) {
+      const acesso = await login.api.getSession({
+        headers: pedido.headers,
+        query: { disableRefresh: true },
+      });
+      if (acesso) {
+        const conexao = await fontes.conexoes.connect();
+        try {
+          await conexao.query("BEGIN");
+          const viva = await conexao.query(
+            'SELECT 1 FROM identity."session" WHERE id = $1 AND "userId" = $2 AND "expiresAt" > clock_timestamp() FOR UPDATE',
+            [acesso.session.id, acesso.user.id],
+          );
+          if (viva.rowCount) {
+            const navegador = navegadorDoCookie(pedido.headers.get("cookie"));
+            await trocarChaveDoNavegador(
+              conexao,
+              acesso.user.id,
+              navegador ? resumoDoNavegador(navegador) : null,
+            );
+            await conexao.query('DELETE FROM identity."session" WHERE id = $1 AND "userId" = $2', [
+              acesso.session.id,
+              acesso.user.id,
+            ]);
+          }
+          await conexao.query("COMMIT");
+        } catch (erro) {
+          await conexao.query("ROLLBACK");
+          throw erro;
+        } finally {
+          conexao.release();
+        }
+      }
+      // A biblioteca emite a remoção do cookie; a sessão e a chave já mudaram juntas.
       const resposta = await login.api.signOut({ headers: pedido.headers, asResponse: true });
       if (!resposta.ok) throw new Error("Não foi possível sair.");
       return resposta.headers.getSetCookie();
