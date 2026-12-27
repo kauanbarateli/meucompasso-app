@@ -1,0 +1,5 @@
+provas/foco-estudos-tela-292 (721bfbd212a677ea26203f2c8419a12115d2a994): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 156 s, 24 passaram, 6 falharam, 18 pulados
+  6x [next] estudos.spec.ts › cria o plano até a prova, mostra a prévia e fixa uma sessão ⇒ linha 131: Error: expect(locator).toContainText(expected) failed Locator: locator('dialog.estudos-janela-sessao').getByRole('alert') Expected substring: "Descartar as alterações?" Timeout: 5000ms Error: element(s) not found Call log: - Expect "toContainText" locator('dialog.estudos-janela-sessao').g
