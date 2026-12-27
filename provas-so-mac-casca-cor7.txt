@@ -1,0 +1,5 @@
+provas/so-mac-casca-cor7 (a3a0fd8173ee7b73e93420c5e9c070369b254c96): VERMELHO
+minutos: 3
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 143 s, 76 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › entrar de novo com outra conta, texto numa tela sem janela: a página anterior é largada ⇒ Error: page.evaluate: Execution context was destroyed, most likely because of a navigation
