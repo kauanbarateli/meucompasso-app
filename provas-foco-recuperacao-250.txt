@@ -1,0 +1,5 @@
+provas/foco-recuperacao-250 (bb1a1126c770f2db32532b4db26b39bb65c4f6f3): VERMELHO
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 449 s, 143 passaram, 1 falharam, 0 pulados
+  1x não traz de volta a reunião retirada, e poupa o que foi enviado de novo ⇒ TestTimeoutError: Test timed out in 20000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+
