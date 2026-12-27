@@ -1,0 +1,7 @@
+provas/foco-google-181 (01372d8ea9ca0b8d4e67cdfbdeb91d968dcd804c): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 42 s, 68 passaram, 1 falharam, 0 pulados
+  1x o Drive que recusa o acesso deixa a conta pedindo reconexão ⇒ AssertionError: expected { …(13) } to match object { Object (situacao, motivo) } (11 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_y
+  diferença: -   "motivo": "recusada",
+  diferença: +   "motivo": null,
