@@ -42,6 +42,8 @@ function terminouPorUntil(
     );
     if (!achado) return false;
     const [, ano, mes, dia, hora, minuto, segundo] = achado;
+    // Uma regra ambígua não comprova o fim da série sem consultar a origem.
+    if (inicio.includes("T") !== Boolean(hora)) return false;
     try {
       const data = diaCivil(`${ano}-${mes}-${dia}`);
       const limite = hora

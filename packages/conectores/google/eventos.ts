@@ -170,9 +170,12 @@ export async function proximaOcorrenciaDoGoogle({
       const dados = objeto(await resposta.json());
       if (!Array.isArray(dados.items) || dados.items.length > 1) throw new Error();
       if (dados.items.length) {
-        const fim = ponto(objeto(dados.items[0]).end);
-        if (!fim) throw new Error();
-        return fim;
+        const ocorrencia = objeto(dados.items[0]);
+        if (ocorrencia.status !== "cancelled") {
+          const fim = ponto(ocorrencia.end);
+          if (!fim) throw new Error();
+          return fim;
+        }
       }
       if (
         dados.nextPageToken !== undefined &&

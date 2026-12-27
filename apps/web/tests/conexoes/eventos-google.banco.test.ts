@@ -371,6 +371,7 @@ it("consulta séries com COUNT e conserva exceção movida e resultados incertos
     serie("antes", "RRULE:FREQ=YEARLY;COUNT=3"),
     serie("dia", "RRULE:FREQ=YEARLY;COUNT=6"),
     serie("depois", "RRULE:FREQ=YEARLY;COUNT=7"),
+    serie("exato", "RRULE:FREQ=YEARLY;COUNT=7"),
     serie("falha", "RRULE:FREQ=YEARLY;COUNT=8"),
     serie("until", "RRULE:FREQ=YEARLY;UNTIL=20240101"),
     {
@@ -392,6 +393,12 @@ it("consulta séries com COUNT e conserva exceção movida e resultados incertos
     antes: [{ start: { date: "2025-03-15" }, end: { date: "2025-03-16" } }],
     dia: [{ start: { date: "2025-03-16" }, end: { date: "2025-03-17" } }],
     depois: [{ start: { date: "2025-03-17" }, end: { date: "2025-03-18" } }],
+    exato: [
+      {
+        start: { dateTime: "2025-03-16T13:00:00Z" },
+        end: { dateTime: "2025-03-16T14:00:00Z", timeZone: "UTC" },
+      },
+    ],
     falha: null,
   };
   const pessoa = await bancada.pessoa();
@@ -406,16 +413,17 @@ it("consulta séries com COUNT e conserva exceção movida e resultados incertos
   expect(linhas).toEqual([
     { external_id: "depois", next_retention_check: "2026-03-18" },
     { external_id: "dia", next_retention_check: "2026-03-17" },
+    { external_id: "exato", next_retention_check: "2026-03-16" },
     { external_id: "falha", next_retention_check: null },
     { external_id: "movida", next_retention_check: null },
     { external_id: "movida-para-fora", next_retention_check: null },
   ]);
   expect(consultasDeInstancias).not.toContain("until");
   expect(consultasDeInstancias).toEqual(
-    expect.arrayContaining(["antes", "dia", "depois", "falha"]),
+    expect.arrayContaining(["antes", "dia", "depois", "exato", "falha"]),
   );
   consultasDeInstancias = [];
   await bancada.executor.limpar();
   await bancada.executor.executar();
-  expect(consultasDeInstancias).toEqual(["falha"]);
+  expect(consultasDeInstancias.sort()).toEqual(["exato", "falha"]);
 });
