@@ -1,0 +1,18 @@
+provas/foco-tipos-baixar-dados (5928f0afe59677a12b55c9c3d0a23b6b4b4cd714): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 16 s
+  $ tsc -b
+  modules/arquivos/tests/exportacao-escala.banco.test.ts(3,33): error TS2307: Cannot find module '@app/conta/servidor' or its corresponding type declarations.
+  modules/arquivos/tests/exportacao-escala.banco.test.ts(6,39): error TS2307: Cannot find module '@app/testes/ambiente' or its corresponding type declarations.
+  modules/arquivos/tests/exportacao-escala.banco.test.ts(66,43): error TS7031: Binding element 'final_key' implicitly has an 'any' type.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 787 files in 472ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  ✖ import-nao-resolvido: modules/arquivos/tests/exportacao-escala.banco.test.ts → @app/conta/servidor
+    Import que não aponta para nada escapa das outras regras.
+  ✖ import-nao-resolvido: modules/arquivos/tests/exportacao-escala.banco.test.ts → @app/testes/ambiente
+    Import que não aponta para nada escapa das outras regras.
+  2 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
