@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/acesso-cruzado-clickup.banco.test.ts", "apps/web/tests/clickup-alteracao.banco.test.ts", "apps/web/tests/clickup-busca.banco.test.ts"]}
