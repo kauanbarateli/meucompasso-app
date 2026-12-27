@@ -304,6 +304,48 @@
     }
   },
   {
+    "caso": "Tarefas aceita o recibo aplicado de moverTarefa",
+    "comandos": ["moverTarefa"],
+    "pedido": "pedido.mover-tarefa.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b10",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 2,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b10",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 2,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
     "caso": "recibo recusado leva a frase do app",
     "status": 200,
     "servico": {
