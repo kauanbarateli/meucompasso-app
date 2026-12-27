@@ -143,6 +143,12 @@ describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
           { params: Promise.resolve({ nome: "tarefasDeHoje" }) },
         );
         // A consulta registrada só aceita GET; os outros métodos não chegam a executar uma consulta.
+        if (endereco === "/api/conexoes/[servico]/retorno" && metodo === "GET") {
+          expect(resposta.status).toBe(303);
+          expect(resposta.headers.get("location")).toBe(new URL("/entrar", ORIGEM).href);
+          expect(await resposta.text()).toBe("");
+          continue;
+        }
         const metodoInexistente = endereco === "/api/v1/consultas/[nome]" && metodo !== "GET";
         expect([metodo, resposta.status]).toEqual([metodo, metodoInexistente ? 404 : 401]);
         const corpo = await resposta.text();
@@ -201,6 +207,7 @@ const SEM_TRAVA: Record<string, string> = {
   "/api/aceite": "é onde se aceita",
   "/api/sair": "quem não aceita precisa conseguir sair",
   "/api/trabalhos": "é do agendador, sem sessão de pessoa",
+  "/api/saude/banco": "é de quem publica e vigia: pede o segredo de saúde e não lê dado de pessoa",
 };
 // Endereço desconhecido responde 404 a qualquer um: não há o que prender.
 const travadas = rotas.filter(
@@ -275,6 +282,12 @@ describe("com sessão e texto por aceitar", () => {
         if (endereco === "/oauth/aceite") {
           expect([metodo, resposta.status]).toEqual([metodo, 303]);
           expect(resposta.headers.get("location")).toMatch(/^\/aceite\?voltar=/);
+          continue;
+        }
+        if (endereco === "/api/conexoes/[servico]/retorno" && metodo === "GET") {
+          expect(resposta.status).toBe(303);
+          expect(resposta.headers.get("location")).toBe(new URL("/aceite", ORIGEM).href);
+          expect(await resposta.text()).toBe("");
           continue;
         }
         // Método que o caminho não tem não executa nada, com ou sem aceite.

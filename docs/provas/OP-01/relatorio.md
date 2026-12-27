@@ -28,6 +28,23 @@ Decisões que mudam o que se via antes:
 
 Não documentado pela Vercel, e por isso só a conta confirma: se `lastAliasRequest` é escrito assim que o pedido é aceito; se o programa deixa retirar o domínio de produção; e a unidade de `requestedAt` (se não for milissegundos, a troca cai no prazo).
 
+## Ensaio no código atual
+
+**Incompleto.** Passaram as etapas `preparar` (a versão A publicada no ensaio) e `producao`. As outras seis não rodaram: cada publicação compila o Next, e isso deixou de rodar nesta máquina por falta de memória. Nas publicações feitas, a verificação inteira da versão também não rodou aqui. [ensaio.md](ensaio.md) continua sendo o registro do último ensaio inteiro, de código anterior.
+
+## Compatibilidade depois da privacidade
+
+O inventário que veio com a privacidade compara o catálogo, coluna por coluna, com o que o código declara. Rodado pela versão anterior contra uma coluna nova, reprovou 4 testes: toda publicação que acrescentasse coluna pararia. Ele sai da compatibilidade (`tests/oficina.test.ts`, vermelho antes); a `isolamento.banco` continua e passou com a coluna nova. Não se mediu tabela nova: a lista exata de políticas da `isolamento.banco` pode reprovar uma que o executor da fila precise atravessar.
+
+## Lista de exceções das migrações
+
+| Item | Prova | Resultado |
+|---|---|---|
+| Depois de uma publicação aprovada na produção, linha da lista não passa migração pendente | `tests/publicar.banco.test.ts`, `tests/migracoes.test.ts` | **Cumprido contra o simulador** |
+| A recusa diz o caminho em duas etapas, com os arquivos de exemplo | `tests/migracoes.test.ts` | **Cumprido** |
+
+O arquivo de exemplo 0405 também retira duas regras antigas: essa parte dele só passa pela lista.
+
 ## Oitava correção
 
 Antes da correção reprovavam um caso de troca em andamento e dez de saúde; os casos vizinhos já passavam.
@@ -67,7 +84,13 @@ A decisão de aprovar estava em `voltar` e em `consertar`, com regras diferentes
 | As contraprovas da revisão | entraram como testes, com o resultado seguro. Elas reproduziam os defeitos no código anterior; os testes daqui foram escritos depois da correção | **Cumprido** |
 | `pendencia.ts` menor | de 375 para 256 linhas. O que saiu foi para `registro.ts` e `aprovar.ts`: a soma cresceu | **Cumprido** |
 
-Em `lib/pendencia.ts`, três condições de `oQueFalta` podem sair sem que `tests/pendencia.banco.test.ts` reprove: a leitura do que está no ar aceitando o "não sei", nada no ar com o endereço respondendo, e o retorno sem nome. Não se conferiu se outro arquivo de teste as pega.
+Três condições de `oQueFalta`, em `lib/pendencia.ts`, podiam sair sem que um teste reprovasse. Cada uma ganhou um caso de queda em `tests/pendencia.banco.test.ts`, e nos três a publicação seguinte é recusada sem mover nada:
+
+| Falta saber, ou ainda acontece | O que se faz |
+|---|---|
+| O que está no ar não se lê | a pendência fica |
+| Nada consta no ar e o endereço ainda responde | a pendência fica, e o `consertar` diz isso |
+| Um retorno mandou tirar o que atendia, sem saber o nome | a pendência fica; o `consertar` registra a versão como tirada e não a aceita sozinho: quem opera volta de novo ou a libera pelo nome |
 
 ## Quinta correção
 

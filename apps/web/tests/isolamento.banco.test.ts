@@ -85,8 +85,30 @@ async function contexto<T>(pessoa: Pessoa, trabalho: (contexto: Contexto) => Pro
 it("toda entidade com comando tem uma linha nesta suíte", () => {
   const registradas = new Set(comandos().map((comando) => comando.entidade.tipo));
   expect([...registradas].sort()).toEqual(
-    [...ENTIDADES.map((entidade) => entidade.tipo), ...ENTIDADES_BIBLIOTECA].sort(),
+    ["conexao", ...ENTIDADES.map((entidade) => entidade.tipo), ...ENTIDADES_BIBLIOTECA].sort(),
   );
+});
+
+it("B não desconecta a conta conectada de A pelo registro da montagem", async () => {
+  const id = ambiente.novoId();
+  await contexto(a, ({ banco }) =>
+    sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
+        VALUES (${a.titular}, ${id}, 'fora', 'prova', 'Conta de A', now(), now(), 'web')`.execute(
+      banco,
+    ),
+  );
+  const antes = await linhasDe("connections", a.titular);
+  const tentar = (entity_id: string) =>
+    b.comando("desconectarServico", {
+      entity_id,
+      observed_version: 1,
+      changes: { connected: { seen: true, next: false } },
+    });
+  for (const resposta of [await tentar(id), await tentar(ambiente.novoId())]) {
+    expect(resposta.status).toBe(200);
+    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  }
+  expect(await linhasDe("connections", a.titular)).toEqual(antes);
 });
 
 describe.each(ENTIDADES)("$tipo", (entidade) => {
@@ -332,6 +354,22 @@ describe("toda tabela com dado de pessoa", () => {
           VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x', ${ambiente.novoId()}, '{}',
             now(), now(), 'web')`.execute(banco),
     );
+    const conexao = ambiente.novoId();
+    await contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
+          changed_at, changed_channel)
+        VALUES (${a.titular}, ${conexao}, 'x', 'x', 'x', now(), now(), 'web')`.execute(banco);
+      await sql`INSERT INTO connection_permissions (owner_id, connection_id, permission)
+        VALUES (${a.titular}, ${conexao}, 'x')`.execute(banco);
+      await sql`INSERT INTO connection_requests (owner_id, id, service, state_hash, session_hash,
+          created_at, expires_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'x', ${Buffer.alloc(32, 1)},
+          ${Buffer.alloc(32, 2)}, now(), now() + interval '10 minutes')`.execute(banco);
+      await sql`INSERT INTO connection_revocations (owner_id, id, service, external_id)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x')`.execute(banco);
+      await sql`INSERT INTO connection_account_deletions (owner_id, started_at)
+        VALUES (${a.titular}, now())`.execute(banco);
+    });
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
       expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);

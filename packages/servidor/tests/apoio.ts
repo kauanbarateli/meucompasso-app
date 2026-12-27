@@ -146,6 +146,7 @@ export async function abrirAnotacoes(): Promise<Ambiente> {
   const ambiente = await abrirAmbiente({
     modulos: [anotacoes, interessado, rascunhos],
     conta: contaDeTeste,
+    capacidadesDosAplicativos: [{ nome: "anotacoes.ler", texto: "Ver anotações" }],
   });
   await ambiente.comoAdmin(tabela("test_notes") + tabela("test_drafts"));
   return ambiente;

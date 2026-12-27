@@ -59,8 +59,10 @@ Aconteceu o que nenhuma linha nem mensagem explica: não publique na produção,
 
 ## Exceções de migração
 
-`migracoes-aceitas.json` são as duas exceções, cada uma com o motivo: a regra que já existia antes da recusa, pelo nome e pelo resumo do conteúdo juntos, e o par de arquivos com o mesmo horário, pelos dois nomes. Não se acrescenta linha para fazer uma migração nova passar.
+`migracoes-aceitas.json` são as exceções, cada uma com o motivo: a migração, pelo nome e pelo resumo do conteúdo juntos, e o par de arquivos com o mesmo horário, pelos dois nomes.
+
+A recusa protege a versão que está no ar. Até a primeira publicação na produção não há nenhuma, e quem integra pode aceitar uma migração, por nome, resumo e motivo. Depois dela a lista fecha: na produção, migração pendente que só passaria por uma exceção é recusada, e o caminho é só o aditivo, em duas etapas. Regra em tabela que já existe nasce `NOT VALID` em um arquivo, e o `VALIDATE` vem em outro, como em `202612260405_posse_arquivos.sql` e `202612260406_validar_posse.sql`.
 
 ## Testar
 
-`pnpm vitest run infra/publicacao` (os `*.banco.test.ts` precisam do Docker). O ensaio, longo, roda à parte: `node infra/publicacao/ensaio.ts --registro docs/provas/OP-01/ensaio.md`. Ele passa os passos pesados pela fila de `PUBLICACAO_FILA`, quando há uma. Para não prender a máquina, `--etapa <nome>` faz uma parte por vez (sem nome válido, ele lista as etapas em ordem); entre elas ficam os contêineres e os servidores, e `--etapa fim` desliga.
+`pnpm vitest run infra/publicacao` (os `*.banco.test.ts` precisam do Docker). O ensaio, longo, roda à parte: `node infra/publicacao/ensaio.ts --registro docs/provas/OP-01/ensaio.md`. Ele passa os passos pesados pela fila de `PUBLICACAO_FILA`, quando há uma. Para não prender a máquina, `--etapa <nome>` faz uma parte por vez (sem nome válido, ele lista as etapas em ordem); entre elas ficam os contêineres e os servidores, e `--etapa fim` desliga. Basta um repositório com um commit: a versão anterior do ensaio é o próprio `HEAD`, e as outras duas ele cria. A etapa `workflow` segue o `publicar.yml`; numa cópia sem `.github`, aponte um arquivo com `--fluxo`.

@@ -87,6 +87,9 @@ export function oficina({
         await rodar(anterior, "publicação: compatibilidade", [
           ...["pnpm", "exec", "vitest", "run", "--project", "banco"],
           ...["apps", "modules", "packages"],
+          // O inventário compara o catálogo com o que o código declara: julga o código novo, e
+          // a cópia anterior reprovaria toda coluna nova.
+          ...["--exclude", "**/inventario.banco.test.ts"],
         ]);
       } finally {
         git(anterior, "checkout", "--quiet", "--", MIGRACOES);

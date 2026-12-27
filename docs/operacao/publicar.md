@@ -9,9 +9,9 @@ Um comando, nesta ordem. Falhou um passo, os seguintes não rodam.
 | verificar | `pnpm verificar` |
 | segredos | arquivos e histórico |
 | compilar | compila e procura segredos no que vai ao navegador |
-| prévia da migração | lista o que falta aplicar e recusa o que não é aditivo. Função criada ou trocada sai pelo nome: o corpo não é lido, e alguém precisa revisar |
+| prévia da migração | lista o que falta aplicar e recusa o que não é aditivo; na produção, depois da primeira publicação, a [lista de exceções](../../infra/publicacao/README.md#exceções-de-migração) não vale para o que falta. Função criada ou trocada sai pelo nome: o corpo não é lido, e alguém precisa revisar |
 | o que está no ar | uma versão, nada, ou não sei. Sem saber, ou com a versão no ar sem aprovação, para aqui |
-| compatibilidade | os testes de banco da versão no ar contra o esquema novo |
+| compatibilidade | os testes de banco da versão no ar contra o esquema novo, menos o `inventario.banco`: ele compara o catálogo com o que o código declara, e reprovaria toda coluna nova |
 | migrar | conexão direta, papel que migra |
 | publicar | anota a [pendência](voltar.md#publicação-indeterminada), retira a aprovação antiga desta versão e instala sem pôr no ar |
 | conferir a candidata | no endereço dela, a versão certa responde e o banco também. Se não, nada muda no ar |

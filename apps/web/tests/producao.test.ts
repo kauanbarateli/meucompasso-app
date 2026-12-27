@@ -42,6 +42,30 @@ it("COR7 · build de produção verifica manifesto e recusa rotas de demonstraç
   }
 });
 
+it("FN-07 · recusa o consentimento simulado e as credenciais sintéticas no compilado", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "producao-fn07-"));
+  try {
+    const servidor = join(pasta, "server");
+    mkdirSync(servidor);
+    const manifesto = join(servidor, "app-paths-manifest.json");
+    const script = fileURLToPath(new URL("../verificar-producao.mjs", import.meta.url));
+    const executar = () =>
+      spawnSync(process.execPath, [script, manifesto, join(pasta, "static"), servidor], {
+        encoding: "utf8",
+      });
+    writeFileSync(
+      manifesto,
+      JSON.stringify({ "/simulacao-conexoes/[servico]/route": "app/exemplo.js" }),
+    );
+    expect(executar().status).not.toBe(0);
+    writeFileSync(manifesto, JSON.stringify({ "/page": "app/page.js" }));
+    writeFileSync(join(servidor, "inclusao.js"), 'const teste = "segredo-simulado-acesso";');
+    expect(executar().status).not.toBe(0);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
 it("a verificação de produção aponta credencial ausente somente pelo nome", () => {
   const pasta = mkdtempSync(join(tmpdir(), "producao-armazenamento-"));
   try {

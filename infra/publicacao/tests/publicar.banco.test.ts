@@ -261,6 +261,25 @@ describe("publicar", () => {
     expect((await cenario.hospedagem.atual())?.versao).toBe("um");
   });
 
+  it("depois da primeira publicação na produção, linha da lista não passa migração nova", async () => {
+    const cenario = mundo({ um: atual, dois: atual });
+    const producao = { alvo: alvo("producao", "ensaio") };
+    await rodar(cenario, "um", producao);
+    // A troca de regras da posse, aceita pela lista, volta a ficar pendente: como uma linha nova.
+    await noBanco((conexao) =>
+      conexao.query("DELETE FROM migrations.applied WHERE name = $1", [
+        "202612260405_posse_arquivos.sql",
+      ]),
+    );
+    const antes = await retrato();
+
+    await expect(rodar(cenario, "dois", producao)).rejects.toThrow(
+      /202612260405_posse_arquivos\.sql:\d+ [\s\S]*a lista de exceções fechou[\s\S]*202612260406_validar_posse/,
+    );
+
+    expect(await retrato()).toEqual(antes);
+  });
+
   it("migração que apaga é recusada na prévia, com arquivo e linha", async () => {
     const apaga = {
       "999901010000_prova_apaga.sql": "-- limpa\nALTER TABLE tasks DROP COLUMN title;\n",

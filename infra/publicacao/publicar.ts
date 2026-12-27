@@ -30,7 +30,7 @@ import {
 } from "./lib/pendencia.ts";
 import { lerPendencia } from "./lib/registro.ts";
 import { conferirSaude as conferirSaudeNoAr } from "./lib/saude.ts";
-import { avisarDasFuncoes, conferirMigracoes } from "./migracoes.ts";
+import { avisarDasFuncoes, conferirMigracoes, DUAS_ETAPAS } from "./migracoes.ts";
 import { type Achado, buscarSegredos } from "./segredos.ts";
 
 export interface Publicar {
@@ -301,10 +301,17 @@ export async function publicar(opcoes: Publicar): Promise<{ versao: string }> {
       dizer(novas.length ? `  a aplicar: ${novas.join(", ")}` : "  nenhuma migração pendente");
       const pasta = `${copia}/infra/banco/migracoes`;
       avisarDasFuncoes((aviso) => dizer(`  ${aviso}`), pasta, novas);
-      const recusas = conferirMigracoes(pasta, novas);
+      // Depois da primeira publicação na produção, linha nova na lista de exceções não vale.
+      const listaFechada = depoisDe !== undefined && (await migrador.jaPublicou());
+      const recusas = conferirMigracoes(pasta, novas, { listaFechada });
       if (recusas.length) {
         const lista = recusas.map((r) => `${r.arquivo}:${r.linha} ${r.motivo}`);
-        throw new Error(`a migração não é só aditiva.\n${lista.join("\n")}`);
+        const fechou = listaFechada
+          ? `Já há publicação em ${nome}: a lista de exceções fechou.\n`
+          : "";
+        throw new Error(
+          `a migração não é só aditiva.\n${lista.join("\n")}\n${fechou}${DUAS_ETAPAS}`,
+        );
       }
       return novas;
     });

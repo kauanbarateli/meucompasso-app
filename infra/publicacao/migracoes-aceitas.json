@@ -19,6 +19,31 @@
       "arquivo": "202612260400_aceite_dos_textos.sql",
       "sha256": "695b6b4ab63f82bf44456406478722e7d7919931857aeaf4d0a1a4d28aaa4052",
       "motivo": "Retira de app_person o DELETE em accounts, porque a exclusão passa a ser só pela função. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261000_detalhes_de_tarefas.sql",
+      "sha256": "6be676687a1cd6f650104e65b6ef81c2441c7da657e958b3ba122bf6cc5cab83",
+      "motivo": "Alarga a regra de situação para cinco valores e cria uma regra sobre due_time, coluna nascida no mesmo arquivo, que também lê due_on; com due_time vazio, as linhas antigas passam nas duas. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261020_aparelhos.sql",
+      "sha256": "1474e8ca9a9afead0c394063c986d958606c10f308f6650cbc3f4d8ebde07c78",
+      "motivo": "As restrições são só sobre colunas criadas no mesmo arquivo: vazias nas linhas antigas, que passam. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261040_conexoes.sql",
+      "sha256": "ce96137b5c58367237a1e8ed420ab105729ad16cfe7c7779742ea9cbd2903d79",
+      "motivo": "A unicidade em jobs só vale para kind=conexoes, que nenhuma versão gravou. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261421_retomada_das_conexoes.sql",
+      "sha256": "7a1e29327687cceb821f6756fd8a16a79a52e34d169811dfb103388fa53814d1",
+      "motivo": "Restrição sobre coluna nova, que também lê status; com a coluna vazia, as linhas antigas passam. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261430_retira_reserva_dos_segredos.sql",
+      "sha256": "40b5fe52da3c6b2f113cea99cf032df645a87ef6337375b73a66dfb5748910ac",
+      "motivo": "Apaga colunas que nunca foram publicadas. Aceita antes da primeira publicação na produção: nada foi publicado."
     }
   ],
   "horarioRepetido": [

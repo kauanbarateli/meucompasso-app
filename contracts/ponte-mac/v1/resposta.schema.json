@@ -11,6 +11,35 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "required": ["contract", "ok", "access"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "ok": { "const": true },
+        "server_time": { "$ref": "#/$defs/hora" },
+        "access": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "enum": [
+                "indisponivel",
+                "automatico",
+                "entrada",
+                "entrando",
+                "conectado",
+                "pausado",
+                "trancado"
+              ]
+            },
+            "notice": { "enum": ["recusada", "vencida", "sem_internet", "falhou"] }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "required": ["contract", "ok", "account"],
       "properties": {
         "contract": {

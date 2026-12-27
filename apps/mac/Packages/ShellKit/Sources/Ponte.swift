@@ -24,6 +24,11 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case conta
     /// O envelope de `sync/v1`, já conferido, como JSON.
     case enviar(operacao: Data)
+    /// Onde a entrada está, e o que a página pode pedir dela: nenhum leva mais nada.
+    case acesso
+    case entrar
+    case cancelarEntrada
+    case abrirAceite
 }
 
 public enum Ponte {
@@ -82,6 +87,12 @@ public enum Ponte {
         return com(["ok": true, chave: valor])
     }
 
+    public static func resposta(_ situacao: SituacaoDoAcesso) -> [String: Any] {
+        var acesso = ["status": situacao.estado.rawValue]
+        acesso["notice"] = situacao.aviso?.rawValue
+        return ["contract": contrato, "ok": true, "access": acesso]
+    }
+
     private static func conferir(_ corpo: Any) throws -> PedidoDaPonte {
         guard let pedido = corpo as? [String: Any], cabe(pedido, niveis: profundidade),
             let bytes = tamanho(pedido)
@@ -96,9 +107,11 @@ public enum Ponte {
                 let lidos = parametros(pedido["params"], de: nome)
             else { throw RecusaDaPonte.campoInvalido }
             return .consultar(nome: nome, parametros: lidos)
-        case "conta":
-            guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
-            return .conta
+        case "conta": return try semCampos(pedido, .conta)
+        case "acesso": return try semCampos(pedido, .acesso)
+        case "entrar": return try semCampos(pedido, .entrar)
+        case "cancelarEntrada": return try semCampos(pedido, .cancelarEntrada)
+        case "abrirAceite": return try semCampos(pedido, .abrirAceite)
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -107,6 +120,13 @@ public enum Ponte {
         default:
             throw RecusaDaPonte.tipoDesconhecido
         }
+    }
+
+    private static func semCampos(_ pedido: [String: Any], _ lido: PedidoDaPonte) throws
+        -> PedidoDaPonte
+    {
+        guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
+        return lido
     }
 
     /// Vazio quando o pedido não traz parâmetros; nulo quando traz o que a lista não tem.

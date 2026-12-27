@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it, vi } from "vitest";
 import { FalhaDeDados, type Operacao } from "../dados.ts";
-import { abrirDadosDoMac, type CanalDaPonte, recusaDoPedido } from "../mac.ts";
+import { abrirDadosDoMac, acessoDoMac, type CanalDaPonte, recusaDoPedido } from "../mac.ts";
 
 const PASTA = new URL("../../../contracts/ponte-mac/v1/", import.meta.url);
 const ler = (arquivo: string) => JSON.parse(readFileSync(new URL(arquivo, PASTA), "utf8"));
@@ -274,5 +274,59 @@ describe("adaptador de dados do Mac", () => {
     const [codigo] = await falha(dados.enviar({ ...CRIAR, changes: { title: { next } } }));
     expect(codigo).toBe("invalido");
     expect(enviadas).toEqual([]);
+  });
+});
+
+describe("entrada do Mac pela ponte", () => {
+  function canal(resposta: unknown) {
+    const enviadas: unknown[] = [];
+    const acesso = acessoDoMac({
+      async postMessage(mensagem) {
+        enviadas.push(mensagem);
+        if (resposta instanceof Error) throw resposta;
+        return resposta;
+      },
+    });
+    return { acesso, enviadas };
+  }
+
+  it.each([
+    ["situacao", "pedido.acesso.exemplo.json"],
+    ["entrar", "pedido.entrar.exemplo.json"],
+    ["cancelar", "pedido.cancelar-entrada.exemplo.json"],
+    ["abrirAceite", "pedido.abrir-aceite.exemplo.json"],
+  ] as const)("%s manda só o que o contrato diz", async (pedido, exemplo) => {
+    const { acesso, enviadas } = canal(ler("resposta.acesso.exemplo.json"));
+
+    await expect(acesso[pedido]()).resolves.toEqual({ situacao: "pausado" });
+
+    expect(enviadas).toStrictEqual([ler(exemplo)]);
+  });
+
+  it("lê o acesso guardado que o Chaveiro não entregou", async () => {
+    const resposta = { contract: "ponte-mac/v1", ok: true, access: { status: "trancado" } };
+    await expect(canal(resposta).acesso.situacao()).resolves.toEqual({ situacao: "trancado" });
+    expect(esquema("resposta")(resposta)).toBe(true);
+  });
+
+  it("traz o aviso quando há", async () => {
+    const { acesso } = canal(ler("resposta.acesso-aviso.exemplo.json"));
+    await expect(acesso.situacao()).resolves.toEqual({ situacao: "entrada", aviso: "vencida" });
+  });
+
+  const recusadas = (
+    ler("respostas-recusadas.json") as { caso: string; tipo?: string; resposta: unknown }[]
+  ).filter(({ tipo }) => tipo === "acesso");
+
+  it.each(recusadas)("não aceita como acesso: $caso", async ({ resposta }) => {
+    expect((await falha(canal(resposta).acesso.situacao()))[0]).toBe("sem_resposta");
+    expect(esquema("resposta")(resposta)).toBe(false);
+  });
+
+  it.each([
+    ["a ponte recusa", new Error("campo_invalido")],
+    ["vem uma falha", ler("resposta.sem-internet.exemplo.json")],
+  ])("sem acesso quando %s", async (_caso, resposta) => {
+    expect((await falha(canal(resposta).acesso.entrar()))[0]).toBe("sem_resposta");
   });
 });

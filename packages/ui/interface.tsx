@@ -33,8 +33,10 @@ import {
   List,
   LoaderCircle,
   LockKeyhole,
+  Mail,
   Minus,
   Pause,
+  Plug,
   Plus,
   Search,
   Settings2,
@@ -76,6 +78,7 @@ const icones = {
   aviso: AlertTriangle,
   broto: Sprout,
   busca: Search,
+  "calendar-days": CalendarDays,
   biblioteca: BookOpen,
   calendario: CalendarDays,
   "calendario-marcado": CalendarCheck,
@@ -89,6 +92,7 @@ const icones = {
   fechar: X,
   informacao: CircleHelp,
   lista: ClipboardList,
+  mail: Mail,
   "lista-simples": List,
   livro: BookOpen,
   mais: Plus,
@@ -102,6 +106,7 @@ const icones = {
   "relogio-leitura": Clock3,
   "ritmo-leitura": ChartColumn,
   permissao: LockKeyhole,
+  plug: Plug,
   "seta-diagonal": ArrowUpRight,
   sincronizando: LoaderCircle,
   tarefas: SquareCheckBig,
@@ -341,6 +346,7 @@ export function Dialogo({
   focoAlternativoRef,
   onFocusCapture,
   onClose,
+  onCancel,
   ...props
 }: ComponentProps<"dialog"> &
   NomeDialogo & {
@@ -416,7 +422,11 @@ export function Dialogo({
         }
         onFocusCapture?.(evento);
       }}
+      onCancel={(evento) => {
+        if (evento.target === evento.currentTarget) onCancel?.(evento);
+      }}
       onClose={(evento) => {
+        if (evento.target !== evento.currentTarget) return;
         acabouDeAbrir.current = true;
         let voltou = false;
         const alvo = acionador === undefined ? origem.current : acionador;

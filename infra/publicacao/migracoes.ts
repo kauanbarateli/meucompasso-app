@@ -70,9 +70,24 @@ function horariosRepetidos(todos: string[], exceto: Aceitas["horarioRepetido"]):
   });
 }
 
-/** Julga os arquivos pedidos, ou a pasta inteira. O horário é comparado com a pasta toda. */
-export function conferirMigracoes(pasta = PASTA, arquivos?: string[]): RecusaEmArquivo[] {
-  const { conteudo, horarioRepetido } = aceitas();
+/** O que dizer a quem foi recusado. */
+export const DUAS_ETAPAS =
+  "Regra nova em tabela que já existe vai em duas etapas: um arquivo a cria com NOT VALID, " +
+  "outro roda o VALIDATE, como em 202612260405_posse_arquivos.sql e " +
+  "202612260406_validar_posse.sql.";
+
+/**
+ * Julga os arquivos pedidos, ou a pasta inteira. O horário é comparado com a pasta toda. Com a
+ * lista fechada, nenhuma exceção vale.
+ */
+export function conferirMigracoes(
+  pasta = PASTA,
+  arquivos?: string[],
+  { listaFechada = false } = {},
+): RecusaEmArquivo[] {
+  const { conteudo, horarioRepetido } = listaFechada
+    ? { conteudo: [], horarioRepetido: [] }
+    : aceitas();
   const aceitos = new Set(conteudo.map(({ arquivo, sha256 }) => `${arquivo} ${sha256}`));
   const todos = readdirSync(pasta)
     .filter((nome) => nome.endsWith(".sql"))
@@ -122,6 +137,8 @@ if (import.meta.main) {
   for (const { arquivo, linha, motivo } of recusas) {
     console.error(`✖ ${arquivo}:${linha} ${motivo}`);
   }
-  if (recusas.length) process.exitCode = 1;
-  else console.log("Migrações: só mudanças aditivas.");
+  if (recusas.length) {
+    console.error(DUAS_ETAPAS);
+    process.exitCode = 1;
+  } else console.log("Migrações: só mudanças aditivas.");
 }

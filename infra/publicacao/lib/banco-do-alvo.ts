@@ -17,6 +17,8 @@ export interface Migrador extends Registro {
   pendentes(copia: string): Promise<string[]>;
   /** Aplica com o `migrar` da própria cópia, que é o mesmo dos testes dela. */
   migrar(copia: string): Promise<string[]>;
+  /** Se alguma publicação já foi aprovada neste banco. */
+  jaPublicou(): Promise<boolean>;
   soltar(): Promise<void>;
 }
 
@@ -194,6 +196,11 @@ export async function tomarPublicacao(endereco: string): Promise<Migrador> {
          ON CONFLICT DO NOTHING`,
         [versao, implantacao],
       );
+    },
+    async jaPublicou() {
+      conferirPosse();
+      const { rowCount } = await conexao.query("SELECT 1 FROM publicacao.provadas LIMIT 1");
+      return rowCount === 1;
     },
     agora: async () => performance.now() + desvio,
     async soltar() {

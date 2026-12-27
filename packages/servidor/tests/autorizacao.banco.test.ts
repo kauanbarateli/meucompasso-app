@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { type Ambiente, ORIGEM } from "../../testes/ambiente.ts";
 import { abrirAnotacoes, novaAnotacao } from "./apoio.ts";
 
@@ -492,8 +492,16 @@ it("troca renovação e derruba a família quando há reuso", async () => {
   expect(rotacao.status).toBe(200);
   const segundo = (await rotacao.json()) as { refresh_token: string; access_token: string };
   expect(segundo.refresh_token).not.toBe(primeiro.refresh_token);
-  expect((await renovar(primeiro.refresh_token)).status).toBe(400);
-  expect((await renovar(segundo.refresh_token)).status).toBe(400);
+  // Passada a janela de repetição, o já trocado é reuso.
+  const depois = Date.now() + 61_000;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(depois);
+    expect((await renovar(primeiro.refresh_token)).status).toBe(400);
+    expect((await renovar(segundo.refresh_token)).status).toBe(400);
+  } finally {
+    vi.useRealTimers();
+  }
   const acesso = await ambiente.api.tratar(
     new Request(`${ORIGEM}/api/v1/consultas/listaDeAnotacoes`, {
       headers: { authorization: `Bearer ${segundo.access_token}` },

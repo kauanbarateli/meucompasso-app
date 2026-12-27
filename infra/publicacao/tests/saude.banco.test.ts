@@ -1,7 +1,9 @@
 /** A rota de saúde, pedido e resposta reais, contra o Postgres do contêiner. */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { textosAtuais } from "../../../apps/web/legal/textos.ts";
 import { CONTA, MODULOS } from "../../../apps/web/servidor/montagem.ts";
+import { aceitar } from "../../../modules/conta/servidor.ts";
 import { type Ambiente, abrirAmbiente } from "../../../packages/testes/ambiente.ts";
 import { ACORDAR_MS, bancoDormindo } from "../dormindo.ts";
 import { conferirSaude } from "../lib/saude.ts";
@@ -154,6 +156,7 @@ describe("com o banco dormindo", () => {
 
   it("o primeiro pedido de uma pessoa também, pela montagem do serviço", async () => {
     const pessoa = await ambiente.pessoa();
+    await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
     const { banco, endereco } = await dormindo();
     try {
       vi.stubEnv("BANCO_SERVICO_URL", endereco);

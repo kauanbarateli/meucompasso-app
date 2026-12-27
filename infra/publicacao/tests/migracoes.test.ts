@@ -135,7 +135,13 @@ describe("as migrações do repositório", () => {
     expect(conferirMigracoes(pasta)).toEqual([]);
   });
 
-  it("o comando recusa dizendo arquivo e linha", () => {
+  it("com a lista fechada, o que só passava por ela é recusado", () => {
+    const aceita = ["202612260405_posse_arquivos.sql"];
+    expect(conferirMigracoes(pasta, aceita)).toEqual([]);
+    expect(conferirMigracoes(pasta, aceita, { listaFechada: true })).not.toEqual([]);
+  });
+
+  it("o comando recusa dizendo arquivo e linha, e o caminho em duas etapas", () => {
     const outra = mkdtempSync(join(tmpdir(), "migracoes-"));
     try {
       writeFileSync(join(outra, "202701010000_ruim.sql"), "SELECT 1;\nDROP TABLE tasks;\n");
@@ -144,6 +150,8 @@ describe("as migrações do repositório", () => {
 
       expect(saida.status).toBe(1);
       expect(saida.stderr).toContain("202701010000_ruim.sql:2");
+      expect(saida.stderr).toContain("202612260405_posse_arquivos.sql");
+      expect(saida.stderr).toContain("202612260406_validar_posse.sql");
     } finally {
       rmSync(outra, { recursive: true, force: true });
     }
