@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-rodada-5 (ba0c38d07e6e179304d6ad47c9eb692ce6c6c66f): VERDE
+minutos: 4
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 217 s, 11 passaram, 0 falharam, 0 pulados
