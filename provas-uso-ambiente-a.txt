@@ -1,0 +1,8 @@
+provas/uso-ambiente-a (b9a2fd38d4fac0cfcb420aa4b9844f5abc7bfc17): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 37 s
+uso: failure, 191 s, 61 passaram, 3 falharam, 0 pulados
+  roteiro › primeiro-dia.spec.ts › pula o primeiro acesso: cada área vazia diz o próximo passo ⇒ linha 183: Error: expect(locator).toBeVisible() failed Locator: getByText(/Desligar cancela os próximos avisos/).first() Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByText(/Desligar cancela os próximos avisos/).first() with timeout 5000ms - waiti
+  roteiro › primeiro-dia.spec.ts › cria notas, com ponteiro e com teclado, e recarrega ⇒ linha 365: Error: expect(locator).toBeVisible() failed Locator: getByRole('button', { name: /Receita de pão/ }) Expected: visible Error: strict mode violation: getByRole('button', { name: /Receita de pão/ }) resolved to 2 elements: 1) <button type="button" class="notas-cartao">…</button> aka getByRo
+  roteiro › primeiro-dia.spec.ts › cuida da conta: tema, cópia, área, senha, sair e entrar ⇒ linha 58: Error: baixar os dados: falha na tela expect(locator).toHaveCount(expected) failed Locator: locator('main').getByText(/Não foi possível|Sem resposta\.|Tente de novo|Algo deu errado|Erro inesperado/).visible() Expected: 0 Received: 1 Timeout: 5000ms Call log: - baixar os dados: falha na tel
