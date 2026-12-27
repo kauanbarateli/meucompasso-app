@@ -1,0 +1,50 @@
+provas/foco-tipos-mc03-04 (fbe1f976c536a4f15d2ee0f1770cd0055e23bc74): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 26 s
+  $ tsc -b
+  apps/web/servidor/limite-de-senha.ts(60,40): error TS2322: Type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' is not assignable to type 'Decisao'.
+    Type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' is not assignable to type '{ situacao: "espera"; } | { situacao: "desafio"; desafio: Desafio; }'.
+      Property 'desafio' is missing in type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' but required in type '{ situacao: "desafio"; desafio: Desafio; }'.
+  apps/web/servidor/limite-de-senha.ts(72,44): error TS2322: Type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' is not assignable to type 'Decisao'.
+    Type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' is not assignable to type '{ situacao: "espera"; } | { situacao: "desafio"; desafio: Desafio; }'.
+      Property 'desafio' is missing in type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' but required in type '{ situacao: "desafio"; desafio: Desafio; }'.
+  apps/web/servidor/rotas-de-conexao.ts(141,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/rotas-de-conexao.ts(169,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/limite-de-senha.ts(60,40): error TS2322: Type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' is not assignable to type 'Decisao'.
+    Type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' is not assignable to type '{ situacao: "espera"; } | { situacao: "desafio"; desafio: Desafio; }'.
+      Property 'desafio' is missing in type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' but required in type '{ situacao: "desafio"; desafio: Desafio; }'.
+  apps/web/servidor/limite-de-senha.ts(72,44): error TS2322: Type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' is not assignable to type 'Decisao'.
+    Type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' is not assignable to type '{ situacao: "espera"; } | { situacao: "desafio"; desafio: Desafio; }'.
+      Property 'desafio' is missing in type '{ situacao: "desafio" | "dia_mudou" | "espera"; }' but required in type '{ situacao: "desafio"; desafio: Desafio; }'.
+  apps/web/servidor/rotas-de-conexao.ts(141,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/rotas-de-conexao.ts(169,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/telas/entrada.tsx(43,5): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  apps/web/tests/arquivos.banco.test.ts(1087,15): error TS2375: Type 'ModuloNoServidor | { id: string; comandos: {}; consultas: {}; inventario: never[]; dadosDaConta: { exportar: () => Promise<{}>; excluir: () => Promise<void>; }; finalidadesDeArquivo: ...; }' is not assignable to type 'ModuloNoServid
+    Type '{ id: string; comandos: {}; consultas: {}; inventario: never[]; dadosDaConta: { exportar: () => Promise<{}>; excluir: () => Promise<void>; }; finalidadesDeArquivo: { exemplo: { tamanhoMaximo: number; tipos: ...; imagem: boolean; }; }; }' is not assignable to type 'ModuloNoServidor'.
+      Types of property 'dadosDaConta' are incompatible.
+        Type '{ exportar: () => Promise<{}>; excluir: () => Promise<void>; }' is not assignable to type 'DadosDaConta'.
+          Type '{ exportar: () => Promise<{}>; excluir: () => Promise<void>; }' is not assignable to type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; exportar(contexto: Contexto): Promis
+            Property 'excluirDoTitular' is missing in type '{ exportar: () => Promise<{}>; excluir: () => Promise<void>; }' but required in type '{ excluirDoTitular(contexto: Contexto): Promise<void>; }'.
+  apps/web/tests/arquivos.banco.test.ts(1087,43): error TS2322: Type '{ id: string; comandos: {}; consultas: {}; inventario: never[]; dadosDaConta: { exportar: () => Promise<{}>; excluir: () => Promise<void>; }; finalidadesDeArquivo: { exemplo: { tamanhoMaximo: number; tipos: ...; imagem: boolean; }; 
+    Types of property 'dadosDaConta' are incompatible.
+      Type '{ exportar: () => Promise<{}>; excluir: () => Promise<void>; }' is not assignable to type 'DadosDaConta'.
+        Type '{ exportar: () => Promise<{}>; excluir: () => Promise<void>; }' is not assignable to type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; exportar(contexto: Contexto): Promise<
+          Property 'excluirDoTitular' is missing in type '{ exportar: () => Promise<{}>; excluir: () => Promise<void>; }' but required in type '{ excluirDoTitular(contexto: Contexto): Promise<void>; }'.
+  apps/web/tests/cadastro.banco.test.ts(389,29): error TS2339: Property 'json' does not exist on type '{ status: number; corpo: any; cookies: string[]; cache: string | null; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1922 files in 1505ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
