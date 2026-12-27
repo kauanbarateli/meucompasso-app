@@ -1,4 +1,4 @@
-provas/foco-tipos-perfil (c4fdf66831041324773ca9455d0d468fb80cdec7): VERDE
+provas/foco-tipos-perfil (033a2c3bfebcbac8f4b04c86ea5232054017b5ec): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 24 s
+tipos: success, 20 s
