@@ -1,0 +1,50 @@
+provas/foco-tipos-cofre (e2d8d2b9d93ff8fea84cbd0f6c782094430ac39b): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 22 s
+  $ tsc -b
+  packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
+  packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  apps/mac/pacote/casca.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      523 523 │           {cliente && (
+      524 524 │             <ProvedorDoCliente {...cliente}>
+      525     │ - ············<EnviosDoMac><Telas·{...registro}·/></EnviosDoMac>
+          525 │ + ············<EnviosDoMac>
+          526 │ + ··············<Telas·{...registro}·/>
+          527 │ + ············</EnviosDoMac>
+      526 528 │             </ProvedorDoCliente>
+      527 529 │           )}
+  apps/web/app/[...destino]/page.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      23 23 │     const politica = cabecalhos.get("content-security-policy") ?? "";
+      24 24 │     const numero = cofre
+      25    │ - ····?·nonceDoCofre·&&·/^[A-Za-z0-9+/]{24}$/.test(nonceDoCofre)·&&
+         25 │ + ····?·nonceDoCofre·&&
+         26 │ + ······/^[A-Za-z0-9+/]{24}$/.test(nonceDoCofre)·&&
+      26 27 │         politica.includes(`'nonce-${nonceDoCofre}'`)
+      27 28 │         ? nonceDoCofre
+      28 29 │         : undefined
+      29    │ - ····:·cabecalhos.get("x-nonce")·??·undefined;
+         30 │ + ····:·(cabecalhos.get("x-nonce")·??·undefined);
+      30 31 │     if (cofre && !numero) notFound();
+      31 32 │
+  apps/web/proxy.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      47 47 │       "x-nonce",
+      48 48 │       "x-cofre-nonce",
+      49    │ - ··])·cabecalhos.delete(nome);
+         49 │ + ··])
+         50 │ + ····cabecalhos.delete(nome);
+      50 51 │     const { pathname } = new URL(pedido.url);
+      51 52 │     // Rotas próprias não recebem outra política, mas os cabeçalhos forjados são retirados.
+  apps/web/roteiro/drive-mac-retomada.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      13 13 │       ({ ITEM, SELECOES, ENVIOS }) => {
+      14 14 │         type Pedido = { type: string; name?: string; transfer_id?: string; selection_id?: string };
+      15    │ - ······const·canal·=·(window·as·unknown·as·{
+      16    │ - ········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
+      17    │ - ······}).webkit.messageHandlers.ponte;
+         15 │ + ······const·canal·=·(
