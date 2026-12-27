@@ -1,23 +1,8 @@
-provas/uso-ambiente (0a3843df19e585ed1ee75d4746b3205b9e5f9c7c): VERMELHO
-minutos: 3
+provas/uso-ambiente (7b2c0e83bd3aca83bdda464488a55bbdfdc13061): VERMELHO
+minutos: 8
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 24 s
-uso: failure, 78 s, 51 passaram, 1 falharam, 0 pulados
-  subir de novo guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida ⇒ AssertionError: expected 'A compilação falhou e nada mudou. O m…' to be '' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/infra/uso/tests/subir.test.ts:44:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vi
-  (o roteiro ou os testes não chegaram a rodar)
-  Error: Failed to collect configuration for /[...destino]
-  at ignore-listed frames {
-  [cause]: TypeError: i.COMANDOS_DA_CAPTURA is not iterable
-  at module evaluation (telas/painel.ts:216:6)
-  at <unknown> (app/[...destino]/page.tsx:8:1)
-  at module evaluation (.next-uso/server/chunks/ssr/_1l7fgdmaw7qsz._.js:1:63)
-  214 | /** Os comandos que os módulos declaram. O Cofre não declara nenhum. */
-  215 | const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
-  ❯ unidade infra/uso/tests/subir.test.ts (1 test | 1 failed) 4538ms
-  ❯ subir de novo (1)
-  × guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida 4290ms
-  ✓ banco apps/web/tests/pedido-de-exclusao.banco.test.ts (11 tests) 2050ms
-  ✓ quem esqueceu a senha recupera durante a espera, entra e só então desiste 327ms
-  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-  FAIL unidade infra/uso/tests/subir.test.ts > subir de novo > guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida
-  AssertionError: expected 'A compilação falhou e nada mudou. O m…' to be '' // Object.is equality
+tipos: success, 25 s
+uso: failure, 377 s, 53 passaram, 3 falharam, 0 pulados
+  roteiro › primeiro-dia.spec.ts › cria o primeiro registro de cada área, recarrega e busca ⇒ linha ?: Test timeout of 240000ms exceeded.
+  roteiro › primeiro-dia.spec.ts › cuida da conta: tema, cópia, área, senha, sair e entrar ⇒ linha 128: Error: expect(locator).toContainText(expected) failed Locator: locator('section').filter({ has: getByRole('heading', { name: 'Arquivos', exact: true }) }) Expected substring: "recibo-sintetico.pdf" Error: strict mode violation: locator('section').filter({ has: getByRole('heading', { name:
+  subir de novo guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida ⇒ AssertionError: A versão nova não subiu; a anterior está no ar. O banco não ficou pronto: table public.marca has no primary key : expected 1 to be +0 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/infra/uso/tests/subir.test.ts:53:50 at process.processTicksAndRejections (n
