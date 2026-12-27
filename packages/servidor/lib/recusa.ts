@@ -23,6 +23,14 @@ const RECUSAS = {
   versao_preterida: [409, "Uma versão mais recente já foi salva."],
   operacao_anterior_desconhecida: [409, "Envie antes a alteração anterior e tente de novo."],
   app_desatualizado: [426, "Atualize o app para continuar."],
+  limite_gravacoes_conta_nova: [
+    429,
+    "O limite diário de gravações desta conta foi atingido. Tente novamente amanhã.",
+  ],
+  limite_arquivos_conta_nova: [
+    429,
+    "O limite de arquivos desta conta foi atingido. Exclua arquivos ou tente mais tarde.",
+  ],
   limite_envios: [
     429,
     `Você já tem ${LIMITES.arquivos.enviosAbertos} envios abertos. Conclua um deles ou espere vencer.`,

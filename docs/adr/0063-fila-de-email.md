@@ -31,3 +31,8 @@ As mensagens do login saem por uma fila própria, `identity.email_outbox`, atrá
 - Rota para o provedor avisar devolução e reclamação (`registrarRetorno` é a operação que ela chamará). Depende de saber como o provedor assina o aviso.
 - Envio em produção: sem provedor, a produção não monta a fila e não envia nada.
 - Aviso de cota a partir de `contagemDoDia`, que é do OP-08.
+
+
+### Ajuste MC03-04: recuperação adiada
+
+A recuperação não é descartada por esperar a vaga nem por esgotar tentativas do provedor: continua na fila até sair, ser substituída, recusada pelo provedor ou a conta ser excluída. Enquanto espera o primeiro envio, o token não autoriza troca; sua validade de uma hora começa no envio. Se uma tentativa já feita tiver resposta perdida e a próxima ocorrer depois do vencimento, um token novo substitui o anterior e recebe outra chave de envio. Um token apagado por troca de senha ou uso nunca é recriado. Assim, após resposta perdida e espera longa, podem chegar duas mensagens: a primeira já não vale.

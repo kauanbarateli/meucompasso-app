@@ -153,7 +153,8 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
       if (!configuracao.cabecalhosSeguros)
         throw new Error("Origem de leitura sem cabeçalhos de segurança.");
       const imagem = tipo === "image/jpeg" || tipo === "image/png";
-      if ((!imagem && tipo !== "application/pdf") || imagem !== imagemReprocessada) {
+      const comuns = ["application/pdf", "application/zip", "application/octet-stream"];
+      if ((!imagem && !comuns.includes(tipo)) || imagem !== imagemReprocessada) {
         throw new Error("Tipo de leitura inválido.");
       }
       const assinado = await assinar(
@@ -163,7 +164,11 @@ export function criarArmazenamentoS3(configuracao: ConfiguracaoS3) {
         {},
         {
           "response-content-type": tipo,
-          "response-content-disposition": imagem ? "inline" : "attachment; filename=documento.pdf",
+          "response-content-disposition": imagem
+            ? "inline"
+            : tipo === "application/pdf"
+              ? "attachment; filename=documento.pdf"
+              : "attachment; filename=arquivo",
         },
       );
       return assinado.url.toString();
@@ -367,14 +372,19 @@ export function criarArmazenamentoEmMemoria({
       imagemReprocessada: boolean;
     }): Promise<string> {
       const imagem = tipo === "image/jpeg" || tipo === "image/png";
-      if ((!imagem && tipo !== "application/pdf") || imagem !== imagemReprocessada)
+      const comuns = ["application/pdf", "application/zip", "application/octet-stream"];
+      if ((!imagem && !comuns.includes(tipo)) || imagem !== imagemReprocessada)
         throw new Error("Tipo de leitura inválido.");
       expurgar();
       const id = token();
       leituras.set(id, {
         chave,
         tipo,
-        disposicao: imagem ? "inline" : "attachment; filename=documento.pdf",
+        disposicao: imagem
+          ? "inline"
+          : tipo === "application/pdf"
+            ? "attachment; filename=documento.pdf"
+            : "attachment; filename=arquivo",
         expira: agora().getTime() + LIMITES_DE_ARQUIVOS.leituraSegundos * 1000,
       });
       return `https://memoria.invalid/leitura/${id}`;

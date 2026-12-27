@@ -515,3 +515,176 @@ describe("o índice se refaz e diz o que falta", () => {
     expect(grupo?.itens).toMatchObject([{ id, origem: "Notas rápidas · Arquivada" }]);
   });
 });
+
+it("acha a fala da revisão atual, respeita a lixeira e apaga o índice com a transcrição", async () => {
+  const documento = ambiente.novoId();
+  const fala = ambiente.novoId();
+  const trabalho = ambiente.novoId();
+  const conteudo = {
+    title: "Reunião sintética",
+    revision: 1,
+    speakers: [{ id: "s1", label: "Pessoa sintética", labelStatus: "confirmed" }],
+    utterances: [
+      {
+        id: fala,
+        speakerId: "s1",
+        startMs: 724000,
+        endMs: 726000,
+        text: "comparar os custos lado a lado",
+        flags: [],
+      },
+    ],
+    gaps: [],
+  };
+  await ambiente.comoAdmin(
+    `INSERT INTO drive_entries (owner_id,id,name,modified_at,channel) VALUES ($1,$2,'Reunião sintética',now(),'timbro')`,
+    [a.titular, documento],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO drive_transcripts (owner_id,id,content,stored_size) VALUES ($1,$2,$3::jsonb,100)`,
+    [a.titular, documento, JSON.stringify(conteudo)],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO jobs (owner_id,id,kind,entity_type,entity_id,created_at) VALUES ($1,$2,'reunioes','transcricao',$3,$4)`,
+    [a.titular, trabalho, documento, ambiente.relogio.agora()],
+  );
+  await criarExecutor({
+    ...ambiente.fontes,
+    modulos: MODULOS.filter(({ id }) => id === "reunioes"),
+  }).executar();
+  const resposta = await buscar("custos lado", a);
+  const item = resposta.grupos.find(({ tipo }) => tipo === "fala_reuniao")?.itens[0];
+  expect(item).toMatchObject({ id: fala, documento, origem: "Pessoa sintética · 12:04" });
+  expect(item?.trecho.map(({ texto }) => texto).join("")).toContain("custos lado a lado");
+  expect(await achados("custos lado", b)).toEqual([]);
+
+  await ambiente.comoAdmin(
+    `UPDATE drive_entries SET trash_id=$3, deleted_at=now() WHERE owner_id=$1 AND id=$2`,
+    [a.titular, documento, ambiente.novoId()],
+  );
+  expect(await achados("custos lado", a)).toEqual([]);
+  await ambiente.comoAdmin(
+    `UPDATE drive_entries SET trash_id=NULL, deleted_at=NULL WHERE owner_id=$1 AND id=$2`,
+    [a.titular, documento],
+  );
+  // Uma revisão diferente não pode mostrar o índice anterior, mesmo antes da limpeza.
+  await ambiente.comoAdmin(`UPDATE drive_transcripts SET version=2 WHERE owner_id=$1 AND id=$2`, [
+    a.titular,
+    documento,
+  ]);
+  expect(await achados("custos lado", a)).toEqual([]);
+  await ambiente.comoAdmin(`DELETE FROM drive_transcripts WHERE owner_id=$1 AND id=$2`, [
+    a.titular,
+    documento,
+  ]);
+  expect(
+    await ambiente.comoAdmin(
+      `SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=$2`,
+      [a.titular, documento],
+    ),
+  ).toEqual([]);
+});
+
+it("acha lançamento pela descrição, nunca pelo valor, e respeita valores ocultos", async () => {
+  const id = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO ledger_entries
+    (owner_id,id,kind,amount_cents,occurred_on,description,origin,created_at,changed_at,changed_channel)
+    VALUES ($1,$2,'saida',987654321,'2026-03-12','Despesa sintética','manual',now(),now(),'web')`,
+    [a.titular, id],
+  );
+  const resposta = await buscar("despesa", a);
+  const grupo = resposta.grupos.find(({ tipo }) => tipo === "lancamento");
+  expect(grupo?.itens).toMatchObject([{ id, periodo: "2026-03" }]);
+  expect(JSON.stringify(resposta)).not.toContain("987654321");
+  expect(await achados("987654321", a)).toEqual([]);
+  expect(await achados("despesa", b)).toEqual([]);
+  await ambiente.comoAdmin(
+    `INSERT INTO money_preferences (owner_id,version,hidden,changed_at,changed_channel)
+    VALUES ($1,1,true,now(),'web') ON CONFLICT (owner_id) DO UPDATE SET hidden=true`,
+    [a.titular],
+  );
+  expect(await achados("despesa", a)).toEqual([]);
+});
+
+it("acha arquivo pelo nome e não o mostra após ir à lixeira, mesmo com índice atrasado", async () => {
+  const arquivo = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO stored_objects (owner_id,id,purpose,original_name,created_at)
+    VALUES ($1,$2,'drive_pdf','Caderno sintético.pdf',now())`,
+    [a.titular, arquivo],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO drive_entries (owner_id,id,object_id,name,origin,modified_at,channel)
+    VALUES ($1,$2,$2,'Caderno sintético.pdf','envio',now(),'web')`,
+    [a.titular, arquivo],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO jobs (owner_id,id,kind,entity_type,entity_id,created_at)
+    VALUES ($1,$2,'busca','itemDoDrive',$3,$4)`,
+    [a.titular, ambiente.novoId(), arquivo, ambiente.relogio.agora()],
+  );
+  await fila();
+  expect(await achados("caderno sintetico", a)).toContain(arquivo);
+  expect(await achados("caderno sintetico", b)).toEqual([]);
+  await ambiente.comoAdmin(
+    `UPDATE drive_entries SET trash_id=$3,deleted_at=now() WHERE owner_id=$1 AND id=$2`,
+    [a.titular, arquivo, ambiente.novoId()],
+  );
+  expect(await achados("caderno sintetico", a)).toEqual([]);
+});
+
+it("um módulo de prova não põe campo de dinheiro no índice", async () => {
+  const id = await tarefa("Registro sintético");
+  const tarefas = MODULOS.find((modulo) => modulo.id === "tarefas") as ModuloNoServidor;
+  const original = tarefas.busca?.fontes?.[0];
+  if (!original) throw new Error("Fonte de prova ausente.");
+  const modulo = {
+    ...tarefas,
+    busca: {
+      fontes: [
+        {
+          ...original,
+          async ler(contexto: Parameters<typeof original.ler>[0], ids: readonly Id[]) {
+            return (await original.ler(contexto, ids)).map((item) => ({
+              ...item,
+              campos: [
+                { tipo: "texto" as const, valor: "descrição sintética" },
+                { tipo: "dinheiro" as const, valor: 987654321 },
+              ],
+            }));
+          },
+        },
+      ],
+    },
+  };
+  const busca = criarBuscaNoServidor({ ids: ambiente.fontes.ids, modulos: [modulo] });
+  await criarExecutor({ ...ambiente.fontes, modulos: [busca] }).executar();
+  const linhas = await ambiente.comoAdmin<{ words: string }>(
+    "SELECT words FROM search_entries WHERE owner_id=$1 AND entity_type='tarefa' AND entity_id=$2",
+    [a.titular, id],
+  );
+  expect(linhas).toHaveLength(1);
+  expect(linhas[0]?.words).toContain(" descricao");
+  expect(linhas[0]?.words).not.toContain("987654321");
+});
+
+it("acha curso pelo nome apenas no titular e some ao excluir antes de atualizar o índice", async () => {
+  const id = ambiente.novoId();
+  const state = JSON.stringify({
+    name: "Curso sintético de astronomia",
+    project_id: null,
+    notebook_id: null,
+    subjects: [],
+  });
+  await aplicar("aceitarCurso", { entity_id: id, changes: novos({ state, notebook_name: null }) });
+  await fila();
+  expect(await achados("astronomia", a)).toContain(id);
+  expect(await achados("astronomia", b)).toEqual([]);
+  await aplicar("excluirCurso", {
+    entity_id: id,
+    observed_version: 1,
+    changes: { deleted: { seen: false, next: true } },
+  });
+  expect(await achados("astronomia", a)).toEqual([]);
+});

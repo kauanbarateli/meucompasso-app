@@ -10,9 +10,12 @@ export interface AlvoDoConteudo {
   permissao: string;
 }
 
-/** A situação, a permissão e a geração são da mesma leitura, sem trava no preparar. */
-export async function geracaoDoConteudo(
-  { banco, titular }: Contexto,
+/**
+ * A situação, a permissão e a geração são da mesma leitura, sem trava no preparar. Pede só o
+ * banco e o titular, que é o que o veto de publicação tem.
+ */
+export async function geracaoAtiva(
+  { banco, titular }: Pick<Contexto, "banco" | "titular">,
   { conexao, permissao }: AlvoDoConteudo,
 ) {
   const linha = await banco
@@ -30,6 +33,10 @@ export async function geracaoDoConteudo(
     .executeTakeFirst();
   return (linha?.generation as number | undefined) ?? null;
 }
+
+/** A porta pública pede o contexto inteiro: quem a chama declara o tipo a partir dela. */
+export const geracaoDoConteudo = (contexto: Contexto, alvo: AlvoDoConteudo) =>
+  geracaoAtiva(contexto, alvo);
 
 /** O acesso passa só pela chamada que fala com o serviço. A porta devolve apenas se a chamou. */
 export async function comAcessoDoConector(

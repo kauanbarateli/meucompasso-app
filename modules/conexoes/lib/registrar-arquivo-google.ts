@@ -3,11 +3,17 @@ import { instante } from "@app/base/tempo";
 import type { ComandoComImpedimento } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { z } from "zod";
-import { geracaoDoConteudo } from "./conteudo.ts";
+import { comAcessoDoConector, geracaoDoConteudo } from "./conteudo.ts";
+import {
+  type AcessoRecusado,
+  acessoEmDia,
+  chamarODrive,
+  esperaPedida,
+  renovarRecusado,
+} from "./drive-na-origem.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import { CONSULTAR_DRIVE_AMPLO, GOOGLE } from "./google-constantes.ts";
 import { lerConexao, travarContas } from "./linhas.ts";
-import { chamar, lerCredencial } from "./provedor.ts";
 
 const campos = z.strictObject({
   connection_id: z.uuid(),
@@ -26,7 +32,46 @@ export function registrarArquivoGoogle(fontes: FontesDoModulo): ComandoComImpedi
     operacao: "criar",
     campos,
     sigilosos: ["external_id"],
-    async impedimento(contexto, _id, valores) {
+    /** A origem confirma o arquivo sem transação aberta. O que volta é a autorização usada. */
+    async conferirAntes(ler, gravar, _id, valores) {
+      const { connection_id, external_id } = campos.parse(valores);
+      const conexao = connection_id as Id;
+      const provedor = fontes.provedores.get(GOOGLE);
+      const lerArquivo = provedor?.lerArquivoDrive;
+      if (!provedor || !lerArquivo) return null;
+      let conferida: number | null = null;
+      const recusadas: AcessoRecusado[] = [];
+      let espera = false;
+      await acessoEmDia(fontes, ler, gravar, conexao);
+      await comAcessoDoConector(
+        fontes.segredos,
+        ler,
+        { conexao, permissao: CONSULTAR_DRIVE_AMPLO },
+        async (acesso, geracao) => {
+          const chamada = await chamarODrive(
+            provedor,
+            "conferir_arquivo_drive",
+            fontes,
+            (sinal) => lerArquivo(acesso, external_id, sinal),
+            resposta,
+          );
+          if (chamada.recusada) recusadas.push({ geracao, acesso });
+          espera = chamada.espera;
+          const { lido } = chamada;
+          if (
+            lido?.situacao === "disponivel" &&
+            !lido.arquivo.pasta &&
+            lido.arquivo.id === external_id
+          )
+            conferida = geracao;
+        },
+        fontes.exigirConector,
+      );
+      for (const usado of recusadas) await renovarRecusado(fontes, gravar, conexao, usado);
+      if (espera) throw esperaPedida();
+      return conferida;
+    },
+    async impedimento(contexto, _id, valores, conferido) {
       const entrada = campos.parse(valores);
       const conexao = entrada.connection_id as Id;
       await travarContas(contexto);
@@ -50,25 +95,8 @@ export function registrarArquivoGoogle(fontes: FontesDoModulo): ComandoComImpedi
         .where("external_id", "=", entrada.external_id)
         .executeTakeFirst();
       if (existente) return { code: "ja_existe", message: "Este arquivo já foi escolhido." };
-      const credencial = await lerCredencial(fontes.segredos, contexto, conexao);
-      if (!credencial)
-        return { code: "sem_permissao", message: "A conta não permite consultar este arquivo." };
-      await fontes.exigirConector?.(GOOGLE);
-      const ler = provedor.lerArquivoDrive;
-      const lido = await chamar(
-        provedor,
-        "conferir_arquivo_drive",
-        fontes,
-        (sinal) => ler(credencial.acesso, entrada.external_id, sinal),
-        resposta,
-      );
-      if (
-        (await geracaoDoConteudo(contexto, alvo)) !== geracao ||
-        !lido ||
-        lido.situacao !== "disponivel" ||
-        lido.arquivo.pasta ||
-        lido.arquivo.id !== entrada.external_id
-      )
+      // Só vale o que a origem confirmou com a mesma autorização que está gravada agora.
+      if (conferido !== geracao)
         return { code: "sem_permissao", message: "A conta não alcança este arquivo." };
       return null;
     },

@@ -328,3 +328,62 @@ test("geração trocada durante a troca de senha: a tela diz que pode ter perdid
   await trocarSenha(page, pessoa.senha);
   await expect(page.getByText(/rascunhos antigos podem ter se perdido/)).toBeVisible();
 });
+
+const novaTarefa = async (page: Page) => {
+  await page.goto("/tarefas");
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  return janela(page, "Nova tarefa");
+};
+
+test("Nova tarefa com oferta aberta: fechar pergunta antes e guarda o oferecido", async ({
+  page,
+  context,
+}) => {
+  context.setDefaultTimeout(10_000);
+  await pessoaComEscolha(page);
+  const antiga = await novaTarefa(page);
+  await antiga.getByLabel("O que você precisa fazer?").fill("Texto antigo");
+  await expect(antiga.getByText(PROTEGIDO)).toBeVisible();
+  await page.close({ runBeforeUnload: false });
+  const volta = await context.newPage();
+  const nova = await novaTarefa(volta);
+  await expect(nova.getByText(OFERTA)).toBeVisible();
+  const titulo = nova.getByLabel("O que você precisa fazer?");
+  await titulo.fill("Texto novo");
+  const pergunta = nova.getByRole("heading", { name: "Descartar alterações?" });
+  for (const sair of [
+    () => volta.keyboard.press("Escape"),
+    () => volta.goBack(),
+    () => nova.getByRole("button", { name: "Fechar" }).click(),
+    () => nova.getByRole("button", { name: "Cancelar", exact: true }).click(),
+  ]) {
+    await sair();
+    await expect(pergunta).toBeVisible();
+    await nova.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(titulo).toHaveValue("Texto novo");
+  }
+  await volta.keyboard.press("Escape");
+  await nova.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(nova).toBeHidden();
+  await expect((await novaTarefa(volta)).getByText(OFERTA)).toBeVisible();
+});
+
+test("Nova tarefa com a gravação recusada: Esc pergunta antes", async ({ page }) => {
+  await pessoaComEscolha(page);
+  await page.goto("/tarefas");
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (chave, valor) {
+      if (chave !== "rascunhos") return original.call(this, chave, valor);
+      throw new DOMException("Armazenamento sintético indisponível", "QuotaExceededError");
+    };
+  });
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const nova = janela(page, "Nova tarefa");
+  await nova.getByLabel("O que você precisa fazer?").fill("Texto sem proteção");
+  await expect(nova.getByText("O texto depende desta aba aberta.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(nova.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await nova.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(nova).toBeHidden();
+});

@@ -51,8 +51,10 @@ export interface PedidoDaIa<T> {
   titular: Id;
   fuso: Fuso;
   fontes: readonly { fonte: Fonte; registros: readonly Id[] }[];
-  operacao?: "resumo_reuniao";
+  operacao?: "resumo_reuniao" | "tarefas_reuniao";
   maximoEmCentavos?: number;
+  /** Confere o estado da origem sob a trava do titular, antes da reserva e do envio. */
+  podeEnviar?(contexto: Contexto, carga: readonly { texto: string }[]): Promise<boolean>;
   /** Entrega a confirmação para a transação que conclui o trabalho e verifica sua posse. */
   adiar?(confirmar: (contexto: Contexto) => Promise<boolean>): void;
   interpretar(texto: string): T | null;
@@ -169,7 +171,7 @@ async function chamar(
   provedor: ProvedorDeIa,
   trechos: readonly TrechoDaIa[],
   prazoMs: number,
-  operacao?: "resumo_reuniao",
+  operacao?: "resumo_reuniao" | "tarefas_reuniao",
 ): Promise<RespostaDoProvedor> {
   const sinal = AbortSignal.timeout(prazoMs);
   try {
@@ -210,22 +212,39 @@ async function processar<T>(
   let confirmado = false;
   let cancelar = true;
   try {
-    const mes = await naConta(async (contexto) =>
-      (await reservarUso(contexto, id, fontes, teto, reserva)) ? mesDaIa(contexto) : null,
-    );
-    if (!mes) {
+    const reservaInicial = await naConta(async (contexto) => {
+      if (pedido.podeEnviar) {
+        await travarContadorDeMudancas(contexto);
+        if (!(await pedido.podeEnviar(contexto, carga))) return { codigo: "descartado" as const };
+      }
+      return (await reservarUso(contexto, id, fontes, teto, reserva))
+        ? { codigo: "reservado" as const, mes: mesDaIa(contexto) }
+        : { codigo: "teto_atingido" as const };
+    });
+    if (reservaInicial.codigo !== "reservado") {
       cancelar = false;
-      return { codigo: "teto_atingido", fontes: [] };
+      return { codigo: reservaInicial.codigo, fontes: [] };
     }
+    const mes = reservaInicial.mes;
     // Este marcador precisa estar confirmado antes de uma chamada que o banco não desfaz.
-    if (!(await naConta((contexto) => marcarDespacho(contexto, id)))) {
+    if (
+      !(await naConta(async (contexto) => {
+        if (pedido.podeEnviar) {
+          await travarContadorDeMudancas(contexto);
+          if (!(await pedido.podeEnviar(contexto, carga))) return false;
+        }
+        return marcarDespacho(contexto, id);
+      }))
+    ) {
       return { codigo: "descartado", fontes: [] };
     }
 
     const recusa = await naConta(async (contexto) => {
+      if (pedido.podeEnviar) await travarContadorDeMudancas(contexto);
       await travarOrcamento(contexto);
       await contaComAceite(ambiente, contexto.banco, pedido.titular);
       if ((await comprometido(contexto, mes)) > teto) return "teto_atingido";
+      if (pedido.podeEnviar && !(await pedido.podeEnviar(contexto, carga))) return "descartado";
       if (
         !(await continuamAutorizadas(ambiente, contexto, trechos)) ||
         mes !== ambiente.relogio.agora().slice(0, 7)

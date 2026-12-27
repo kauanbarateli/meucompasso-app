@@ -5,7 +5,7 @@ import {
   ProvedorDeEnviosNoMac,
   TelaDoDrive,
 } from "@app/arquivos/interface";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
 import { acessoDoMac, canalDoApp, driveDoMac } from "@app/cliente/mac";
 import { DriveGoogle } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
@@ -13,7 +13,7 @@ import { type BlocoDoPainel, useAreas } from "@app/painel/interface";
 import { JanelaDoRegistro, ProjetosDoRegistro } from "@app/projetos/interface";
 import { TelaDeTranscricao } from "@app/reunioes/interface";
 import { Bloco } from "@app/ui";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
 const MUDANCA = "drive:navegacao";
 const arquivos: PortaNativaDeArquivos = { modo: "mac", ...driveDoMac(canalDoApp()) };
@@ -62,12 +62,28 @@ export function DriveMac() {
   const { dados } = useMinhaConta();
   const { dados: porta } = useCliente();
   const [transcricao, abrirTranscricao] = useState<string | null>(null);
-  const [janela, abrirJanela] = useState<{
+  const [falaInicial, definirFalaInicial] = useState<string | null>(null);
+  useEffect(() => {
+    function lerDestino() {
+      const url = new URL(window.location.href);
+      const pedida = idDoDrive.safeParse(url.searchParams.get("transcricao")).data;
+      if (!pedida) return;
+      definirFalaInicial(idDoDrive.safeParse(url.searchParams.get("fala")).data ?? null);
+      url.searchParams.delete("transcricao");
+      url.searchParams.delete("fala");
+      history.replaceState(history.state, "", url);
+      abrirTranscricao(pedida);
+    }
+    lerDestino();
+    window.addEventListener("popstate", lerDestino);
+    return () => window.removeEventListener("popstate", lerDestino);
+  }, []);
+  const janela = useJanelaAberta<{
     tipo: string;
     id: string;
     nome: string;
     acionador: HTMLElement;
-  } | null>(null);
+  }>();
   const projetos = !useAreas().desativadas.has("projetos");
   const atual = useSyncExternalStore(observar, lugar, () => null);
   const offline = useSyncExternalStore(
@@ -80,8 +96,12 @@ export function DriveMac() {
       <TelaDeTranscricao
         key={`${porta.conta}:${transcricao}`}
         id={transcricao}
+        falaInicial={falaInicial}
         fuso={dados?.fuso ?? "UTC"}
-        voltar={() => abrirTranscricao(null)}
+        voltar={() => {
+          definirFalaInicial(null);
+          abrirTranscricao(null);
+        }}
         noTopo={projetos ? <ProjetosDoRegistro tipo="reuniao" id={transcricao} /> : undefined}
       />
     );
@@ -99,7 +119,7 @@ export function DriveMac() {
               vincular={
                 projetos
                   ? (id, nome, acionador) =>
-                      abrirJanela({ tipo: "arquivo_google", id, nome, acionador })
+                      janela.abrir({ tipo: "arquivo_google", id, nome, acionador })
                   : undefined
               }
             />
@@ -112,7 +132,7 @@ export function DriveMac() {
             ? {
                 rotulo: "Projetos",
                 abrir: (item, acionador) =>
-                  abrirJanela({
+                  janela.abrir({
                     tipo: item.origin === "timbro" ? "reuniao" : "arquivo",
                     id: item.id,
                     nome: item.name,
@@ -122,7 +142,9 @@ export function DriveMac() {
             : undefined
         }
       />
-      {janela && <JanelaDoRegistro {...janela} aoFechar={() => abrirJanela(null)} />}
+      {janela.montar((registro, fechar) => (
+        <JanelaDoRegistro {...registro} aoFechar={fechar} />
+      ))}
     </>
   );
 }

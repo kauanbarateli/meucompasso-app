@@ -137,6 +137,13 @@ export function useRascunhoProtegido({
     void versao; // Mudança de chave ou de escolha pode liberar a leitura inicial.
     let ativa = true;
     setPronto(false);
+    // A oferta é da gaveta em que foi lida: mudou a tela ou o registro, ela sai.
+    const anterior = ofertaAtual.current;
+    if (anterior && (anterior.tela !== tela || anterior.registro !== registro)) {
+      ofertaAtual.current = null;
+      setOferta(null);
+      setConfirmarSubstituicao(false);
+    }
     if (!ativo || porta?.estado() !== "ligado") {
       setPronto(true);
       setGuardado(false);
@@ -337,6 +344,8 @@ export function useRascunhoProtegido({
     finalizar,
     guardado,
     falha,
+    /** A gaveta desta tela já foi lida: o que houvesse nela já virou oferta ou não. */
+    lida: aberta.current === JSON.stringify([tela, registro]),
     semRede: semRede || queda,
     comTexto: texto !== "",
   };

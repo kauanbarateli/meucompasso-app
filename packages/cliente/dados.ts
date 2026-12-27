@@ -44,6 +44,11 @@ export const CONSULTAS_NO_CORPO: ReadonlySet<string> = new Set([
   "navegarDriveGoogle",
   "procurarNoClickUp",
   "tarefaNoClickUp",
+  "previaDoPlano",
+  "previaDaRegra",
+  "pesquisarGmail",
+  "mensagemGmail",
+  "metadadosDaCopiaDoGoogle",
 ]);
 
 /**
@@ -54,6 +59,9 @@ export const CONSULTAS_DE_FORA: ReadonlySet<string> = new Set([
   "navegarDriveGoogle",
   "procurarNoClickUp",
   "tarefaNoClickUp",
+  "pesquisarGmail",
+  "mensagemGmail",
+  "metadadosDaCopiaDoGoogle",
 ]);
 
 export interface OpcoesDaConsulta {
@@ -84,10 +92,13 @@ export class FalhaDeDados extends Error {
   /** `sem_resposta` ou o código estável do serviço. */
   readonly codigo: string;
   readonly pedido: string | undefined;
+  /** Prazo informado pelo serviço antes de novos envios. */
+  readonly esperaMs: number | undefined;
 
-  constructor(codigo: string, mensagem: string, pedido?: string) {
+  constructor(codigo: string, mensagem: string, pedido?: string, esperaMs?: number) {
     super(pedido ? `${mensagem} Código do pedido: ${pedido}.` : mensagem);
     this.pedido = pedido;
+    this.esperaMs = esperaMs;
     this.name = "FalhaDeDados";
     this.codigo = codigo;
   }

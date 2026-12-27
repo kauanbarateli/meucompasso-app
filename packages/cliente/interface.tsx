@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-query";
 import {
   createContext,
+  Fragment,
   type ReactNode,
   type RefObject,
   useCallback,
@@ -23,7 +24,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { FalhaDeDados, type FontesDaOperacao, type PortaDeDados } from "./dados.ts";
+import { abrirJanela, fecharJanela, type JanelaDaVez, nenhumaJanela } from "./lib/janela.ts";
 import { criarMemoriaDaConta } from "./lib/memoria-da-conta.ts";
+import { avisosDaConta, dispensarAvisoDeLote, observarLotes, versaoDeLotes } from "./lote.ts";
 
 export interface PortaDeNavegacao {
   endereco: string;
@@ -34,6 +37,8 @@ export interface PortaDeNavegacao {
 }
 
 export interface Cliente extends FontesDaOperacao {
+  /** A casca informa quando não alcança o serviço. */
+  semInternet?: boolean;
   /** A casca pode pausar o fechamento das janelas enquanto a tela está suspensa. */
   segurarJanelas?: boolean | (() => boolean);
   /** A casca compartilha o mesmo registro com a porta que trata o aceite. */
@@ -174,6 +179,22 @@ interface OpcoesDoHistoricoDaJanela {
   segurar?: () => boolean;
   aoImpedirVolta?: () => void;
   aoFechar: () => void;
+}
+
+/**
+ * A janela aberta numa tela que abre uma de cada vez. A que fechou ainda avisa depois de sumir
+ * (o evento do navegador, a resposta de um envio), e nesse intervalo outra já pode ter sido
+ * pedida. Por isso se desenha por `montar`: cada pedido nasce uma janela nova, e o `fechar` que
+ * ela recebe só fecha a ela. O `fechar` de fora do `montar` fecha a janela daquele desenho.
+ */
+export function useJanelaAberta<Aberta>() {
+  const [estado, definir] = useState<JanelaDaVez<Aberta>>(nenhumaJanela);
+  const { aberta, vez } = estado;
+  const abrir = useCallback((nova: Aberta) => definir((antes) => abrirJanela(antes, nova)), []);
+  const fechar = useCallback(() => definir((antes) => fecharJanela(antes, vez)), [vez]);
+  const montar = (desenhar: (aberta: Aberta, fechar: () => void) => ReactNode) =>
+    aberta === null ? null : <Fragment key={vez}>{desenhar(aberta, fechar)}</Fragment>;
+  return { aberta, abrir, fechar, montar };
 }
 
 /** Uma janela ocupa uma entrada; a casca pode impedir a volta enquanto está pausada. */
@@ -508,6 +529,7 @@ export function ProvedorDoCliente({
         <ContextoDeJanelas.Provider value={janelas}>
           <ContextoDaMemoria.Provider value={memoria}>
             <GuardaDaMemoria />
+            <AvisosDeLote />
             <ContextoDosEnvios.Provider value={ouvintes}>
               <GerenteDoDia>{children}</GerenteDoDia>
             </ContextoDosEnvios.Provider>
@@ -515,6 +537,57 @@ export function ProvedorDoCliente({
         </ContextoDeJanelas.Provider>
       </QueryClientProvider>
     </Contexto.Provider>
+  );
+}
+
+/** O resultado continua visível ao trocar de tela; os títulos vivem só nesta memória. */
+function AvisosDeLote() {
+  const { dados } = useCliente();
+  useSyncExternalStore(observarLotes, versaoDeLotes, () => 0);
+  const avisos = avisosDaConta(dados.conta);
+  useProtegerRascunho(avisos.some((aviso) => aviso.ativo));
+  if (!avisos.length) return null;
+  return (
+    <aside aria-label="Andamento dos lotes">
+      {avisos.map((aviso) => (
+        <div key={aviso.id} role="status">
+          <p>
+            {aviso.acao}: {aviso.concluidos} de {aviso.total} processados
+            {aviso.ativo ? "; envio em andamento" : ""}.
+          </p>
+          {aviso.falhas.length > 0 && (
+            <>
+              <p>Confira estes registros:</p>
+              <ul>
+                {aviso.falhas.map((item) => (
+                  <li key={item.id}>
+                    {item.titulo}
+                    {item.naFila
+                      ? ": guardado na fila deste Mac."
+                      : ": sem confirmação ou recusado."}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {aviso.naoEnviados.length > 0 && (
+            <>
+              <p>Não enviados:</p>
+              <ul>
+                {aviso.naoEnviados.map((item) => (
+                  <li key={item.id}>{item.titulo}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {!aviso.ativo && (
+            <button type="button" onClick={() => dispensarAvisoDeLote(dados.conta, aviso.id)}>
+              Dispensar aviso de lote
+            </button>
+          )}
+        </div>
+      ))}
+    </aside>
   );
 }
 

@@ -7,6 +7,9 @@ const PASTAS_FORA = new Set([
   ".git",
   ".maestri",
   ".next",
+  // O ambiente de uso (`infra/uso`) reveza as duas compilações.
+  ".next-uso",
+  ".next-uso-b",
   "coverage",
   "dist",
   "node_modules",

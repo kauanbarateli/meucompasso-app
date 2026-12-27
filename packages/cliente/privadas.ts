@@ -99,7 +99,10 @@ export function recusaDoPedidoPrivado(pedido: unknown): import("./mac.ts").Recus
     )
       return "campo_invalido";
     const { authorization, ...operation } = valor.operation as Record<string, unknown>;
-    if (typeof authorization !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(authorization))
+    if (
+      authorization !== undefined &&
+      (typeof authorization !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(authorization))
+    )
       return "campo_invalido";
     return recusaDoPedido({ contract: "ponte-mac/v1", type: "enviar", operation });
   }
@@ -164,7 +167,7 @@ export function criarOperacoesPrivadas(
         ...(typeof valor.authorization === "string" && { authorization: valor.authorization }),
       };
     },
-    async enviar(operation: Operacao & { authorization: string }): Promise<Recibo> {
+    async enviar(operation: Operacao & { authorization?: string }): Promise<Recibo> {
       if (!ponte) return criarDadosHttp(conta, { buscar }).enviar(operation);
       const recibo = await pedir("receipt", { type: "enviarPrivado", operation });
       if (!recibo || typeof recibo !== "object")

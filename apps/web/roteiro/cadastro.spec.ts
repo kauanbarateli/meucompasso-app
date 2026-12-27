@@ -3,15 +3,14 @@ import { randomBytes } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Casca, capturasDoMotor, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
+import { type Casca, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
 import { COMANDOS, envios, guardado } from "./envios.ts";
 
-const TITULO = "Enviar a proposta para a Ana";
-/** Fora de `outputDir`, que o roteiro apaga a cada execução. */
-const CAPTURAS = "../../test-results/capturas-mc03-01";
+const TITULO = "Enviar uma proposta sintética";
 
 test.skip(({ casca }) => casca !== "next", "O cadastro é da casca web.");
-test.use({ timezoneId: "America/Manaus", video: "on" });
+test.use({ timezoneId: "America/Manaus", video: process.env.CAPTURAS === "1" ? "on" : "off" });
 
 const novaPessoa = () => ({
   nome: "Clara Sintética",
@@ -170,7 +169,7 @@ test("primeira tarefa conserva o texto antes de hidratar", async ({ page }) => {
   expect(await guardado(page)).toBeNull();
 });
 
-test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ page }, info) => {
+test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByRole("link", { name: "Criar conta" }).click();
   const fuso = page.getByLabel("Fuso horário");
@@ -224,10 +223,15 @@ test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ 
     });
   }
   await expect(linha).toContainText("Hoje");
-  await page.screenshot({ path: `${capturasDoMotor(CAPTURAS)}/gravacao-fim.png` });
+  await capturarParaAprovacao(page, {
+    ticket: "MC03-01",
+    titulo: "Primeiro acesso",
+    tela: "cadastro",
+    estado: "fim",
+    tema: "claro",
+    largura: page.viewportSize()?.width ?? 1440,
+  });
   await page.close();
-  await page.video()?.saveAs(`${capturasDoMotor(CAPTURAS)}/cadastro-ate-a-primeira-tarefa.webm`);
-  info.annotations.push({ type: "gravação", description: capturasDoMotor(CAPTURAS) });
 });
 
 test("a página pública leva ao cadastro, e no celular segue sem botão", async ({ page }) => {
@@ -607,18 +611,31 @@ for (const tema of ["light", "dark"] as const) {
   }) => {
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     const conferir = async (nome: string) => {
-      await page.screenshot({
-        path: `${capturasDoMotor(CAPTURAS)}/${nome}-${tema}.png`,
-        fullPage: true,
-      });
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "MC03-01",
+          titulo: "Primeiro acesso",
+          tela: "cadastro",
+          estado: nome,
+          tema: tema === "dark" ? "grafite" : "claro",
+          largura: page.viewportSize()?.width ?? 1440,
+        },
+        { fullPage: true },
+      );
       await page.keyboard.press("Tab");
       expect(await auditarPagina(page, "main"), nome).toEqual([]);
     };
 
     await page.goto("/conheca");
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({
-      path: `${capturasDoMotor(CAPTURAS)}/publica-cadastro-aberto-${tema}.png`,
+    await capturarParaAprovacao(page, {
+      ticket: "MC03-01",
+      titulo: "Primeiro acesso",
+      tela: "cadastro",
+      estado: "publica",
+      tema: tema === "dark" ? "grafite" : "claro",
+      largura: page.viewportSize()?.width ?? 1440,
     });
     expect(await auditarPagina(page), "página pública").toEqual([]);
 
@@ -630,10 +647,18 @@ for (const tema of ["light", "dark"] as const) {
       await page.keyboard.press(`${opcao}Shift+Tab`);
       await page.keyboard.press(`${opcao}Tab`);
       await expect(alvo).toBeFocused();
-      await page.screenshot({
-        path: `${capturasDoMotor(CAPTURAS)}/${nome}-${tema}.png`,
-        fullPage: true,
-      });
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "MC03-01",
+          titulo: "Primeiro acesso",
+          tela: "cadastro",
+          estado: nome,
+          tema: tema === "dark" ? "grafite" : "claro",
+          largura: page.viewportSize()?.width ?? 1440,
+        },
+        { fullPage: true },
+      );
     };
 
     await page.goto("/entrar");
@@ -705,10 +730,18 @@ test("sem marcar o aceite não nasce conta, e ler os textos não apaga o digitad
       await page.goto("/criar-conta");
       await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Manaus");
       const nome = `cadastro-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
-      await page.screenshot({
-        path: `${capturasDoMotor("../../test-results/capturas-lg-03")}/${nome}`,
-        fullPage: true,
-      });
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "LG-03",
+          titulo: "Entrada e cadastro",
+          tela: nome.startsWith("entrada") ? "entrada" : "cadastro",
+          estado: "normal",
+          tema: tema === "dark" ? "grafite" : "claro",
+          largura,
+        },
+        { fullPage: true },
+      );
       await page.keyboard.press("Tab");
       expect(await auditarPagina(page, "main"), nome).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
@@ -732,12 +765,62 @@ for (const tema of ["light", "dark"] as const) {
       ]);
       await page.evaluate(() => document.fonts.ready);
       const nome = `entrada-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
-      await page.screenshot({
-        path: `${capturasDoMotor("../../test-results/capturas-lg-03")}/${nome}`,
-        fullPage: true,
-      });
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "LG-03",
+          titulo: "Entrada e cadastro",
+          tela: nome.startsWith("entrada") ? "entrada" : "cadastro",
+          estado: "normal",
+          tema: tema === "dark" ? "grafite" : "claro",
+          largura,
+        },
+        { fullPage: true },
+      );
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
       expect(await auditarPagina(page, "footer"), nome).toEqual([]);
     }
   });
 }
+
+test("o desafio de cadastro é anunciado, preserva os campos e envia a resposta", async ({
+  page,
+}) => {
+  let pedidos = 0;
+  let enviado: unknown;
+  await page.route("**/api/conta", async (rota) => {
+    pedidos++;
+    enviado = rota.request().postDataJSON();
+    if (pedidos === 1) {
+      await rota.fulfill({
+        status: 429,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: {
+            code: "desafio_necessario",
+            message: "Resolva o desafio para continuar.",
+            desafio: { token: "prova-sintetica", pergunta: "Quanto é cinco mais três?" },
+          },
+        }),
+      });
+      return;
+    }
+    await rota.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { message: "Ensaio recebido." } }),
+    });
+  });
+  const pessoa = novaPessoa();
+  await page.goto("/criar-conta");
+  await preencher(page, pessoa);
+  await criar(page);
+  await expect(page.locator("form").getByRole("alert")).toContainText("Resolva o desafio");
+  await expect(page.getByLabel("Nome")).toHaveValue(pessoa.nome);
+  await expect(page.getByLabel("E-mail")).toHaveValue(pessoa.email);
+  await expect(page.getByLabel("Senha")).toHaveValue(pessoa.senha);
+  await page.getByLabel("Quanto é cinco mais três?").fill("8");
+  await criar(page);
+  await expect.poll(() => pedidos).toBe(2);
+  expect(enviado).toMatchObject({ desafio: { token: "prova-sintetica", resposta: "8" } });
+});

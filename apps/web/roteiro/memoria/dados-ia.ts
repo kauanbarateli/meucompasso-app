@@ -42,7 +42,7 @@ export function ajustesDeIaDeProva(configurada: boolean): AjustesDaIa {
       {
         source: { module: "arquivos" },
         label: "Drive",
-        data: "Texto dos arquivos escolhidos.",
+        data: "Texto dos arquivos escolhidos, incluindo transcrições de reuniões.",
         authorized: false,
         available: true,
         permission: null,

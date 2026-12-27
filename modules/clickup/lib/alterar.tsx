@@ -6,7 +6,7 @@
  */
 import type { Fuso } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useJanelaAberta } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -55,7 +55,7 @@ export function AlterarNoClickUp({
   /** Vindo do Quadro: a janela já abre, com a coluna para onde o cartão foi levado. */
   destino?: { coluna: Coluna; aoFechar: () => void } | undefined;
 }) {
-  const [aberta, abrir] = useState(false);
+  const janela = useJanelaAberta<true>();
   if (tarefa.source?.id !== "clickup") return null;
   if (destino) {
     return (
@@ -71,10 +71,36 @@ export function AlterarNoClickUp({
   }
   return (
     <div className="clickup-alterar">
-      <Botao variante="contorno" onClick={() => abrir(true)}>
+      <Botao variante="contorno" onClick={() => janela.abrir(true)}>
         Alterar no ClickUp
       </Botao>
-      {aberta && <Janela id={tarefa.id} aoMudar={aoMudar} aoFechar={() => abrir(false)} />}
+      {janela.montar((_, fechar) => (
+        <Janela id={tarefa.id} aoMudar={aoMudar} aoFechar={fechar} />
+      ))}
+    </div>
+  );
+}
+
+type Preparar = (operacao: string) => Promise<{ result: string; message: string | null }>;
+
+/**
+ * A proposta do assistente ou de um agente (ADR 0127): a mesma janela relê a tarefa, quem propôs
+ * prepara a operação, e a pessoa confirma aqui como em qualquer mudança.
+ */
+export function ConfirmarPropostaNoClickUp({
+  tarefa,
+  preparar,
+  aoMudar,
+  aoFechar,
+}: {
+  tarefa: string;
+  preparar: Preparar;
+  aoMudar: () => void;
+  aoFechar: () => void;
+}) {
+  return (
+    <div className="clickup-alterar">
+      <Janela id={tarefa} preparar={preparar} aoMudar={aoMudar} aoFechar={aoFechar} />
     </div>
   );
 }
@@ -82,14 +108,20 @@ export function AlterarNoClickUp({
 function Janela({
   id,
   coluna,
+  preparar,
   aoMudar,
   aoFechar,
 }: {
   id: string;
   coluna?: Coluna;
+  preparar?: Preparar;
   aoMudar: () => void;
   aoFechar: () => void;
 }) {
+  // Quem abre cria a função a cada desenho; ela não pode refazer a leitura.
+  const daProposta = Boolean(preparar);
+  const preparoDaProposta = useRef(preparar);
+  preparoDaProposta.current = preparar;
   const cliente = useCliente();
   const [tarefa, definirTarefa] = useState<Tarefa | null>(null);
   const [operacaoId, definirOperacaoId] = useState<string | null>(null);
@@ -131,7 +163,8 @@ function Janela({
     try {
       const dados = await lerTarefa();
       anterior.current = dados.conferidaEm;
-      if (dados.operacao) definirOperacaoId(dados.operacao.id);
+      // A proposta prepara a sua própria operação, sobre a leitura que vai chegar.
+      if (dados.operacao && !daProposta) definirOperacaoId(dados.operacao.id);
       if (!dados.podeAlterar) return definirRelendo(false);
       const recibo = await enviar({
         command: "conferirTarefaClickUp",
@@ -144,7 +177,7 @@ function Janela({
       definirRelendo(false);
       definirFalha(motivoDaFalha(erro));
     }
-  }, [lerTarefa, enviar]);
+  }, [lerTarefa, enviar, daProposta]);
 
   useEffect(() => {
     void reler();
@@ -165,9 +198,23 @@ function Janela({
     return () => clearInterval(intervalo);
   }, [relendo, lerTarefa]);
 
+  const preparada = useRef(false);
+  useEffect(() => {
+    const preparo = preparoDaProposta.current;
+    if (!preparo || relendo || preparada.current || !tarefa?.lida || !tarefa.podeAlterar) return;
+    preparada.current = true;
+    const nova = cliente.ids.novo();
+    void preparo(nova)
+      .then((recibo) => {
+        if (recibo.result === "applied") definirOperacaoId(nova);
+        else definirFalha(recibo.message ?? "A tarefa mudou. Confira.");
+      })
+      .catch((erro) => definirFalha(motivoDaFalha(erro)));
+  }, [relendo, tarefa, cliente]);
+
   // O formulário nasce da leitura nova, uma vez: depois é a pessoa quem manda nele.
   useEffect(() => {
-    if (relendo || form || !tarefa?.lida) return;
+    if (daProposta || relendo || form || !tarefa?.lida) return;
     const daColuna = tarefa.situacoes.filter((situacao) => situacao.grupo === coluna);
     definirForm({
       // Com duas situações na mesma coluna, quem escolhe a exata é a pessoa.
@@ -175,7 +222,7 @@ function Janela({
       due: tarefa.prazo ?? "",
       descricao: tarefa.descricao,
     });
-  }, [relendo, form, tarefa, coluna]);
+  }, [daProposta, relendo, form, tarefa, coluna]);
 
   const lerOperacao = useCallback(
     async (operacaoLida: string) => {
@@ -337,7 +384,9 @@ function Janela({
       <DialogoCorpo>
         {motivo && <p role="alert">{motivo}</p>}
         {falha && <p role="alert">{falha}</p>}
-        {!motivo && relendo && <Esqueleto rotulo="Conferindo no ClickUp…" />}
+        {!motivo && (relendo || (daProposta && !falha)) && (
+          <Esqueleto rotulo="Conferindo no ClickUp…" />
+        )}
         {!motivo && !relendo && tarefa && form && (
           <form id={`${campos}-form`} onSubmit={(evento) => void revisar(evento)}>
             <CampoEscolha

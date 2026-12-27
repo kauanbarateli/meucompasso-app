@@ -4,6 +4,7 @@ import { z } from "zod";
 import { PapelRecusado, TransacaoCortada } from "../banco.ts";
 import { CONECTORES } from "../interruptores.ts";
 import type { ModuloNoServidor } from "../modulo.ts";
+import { nomesDeRegistroDosAgentes } from "./aplicativos.ts";
 import { DA_IDENTIDADE } from "./limpeza.ts";
 import { codigoSemRecibo } from "./recusa.ts";
 
@@ -84,6 +85,7 @@ const codigos = new Set([
   "outro_emissor",
   "publicacao_retirada",
   "retirada_indisponivel",
+  "reuniao_retirada",
   "revisao_antiga",
   "revisao_indisponivel",
   "sessao_diferente",
@@ -147,11 +149,14 @@ export const TRABALHOS_DO_SERVICO = {
 /** Os nomes variáveis vêm do registro local de módulos e operações. */
 export function catalogoDeDiagnostico(modulos: readonly ModuloNoServidor[]): CatalogoDeDiagnostico {
   const ids = modulos.map(({ id }) => id);
+  // O registro do agente de fora diz o cliente e a ferramenta num nome só.
+  const dosAgentes = nomesDeRegistroDosAgentes(modulos);
   return {
     modulo: new Set(ids),
     comando: new Set([
       ...modulos.flatMap(({ comandos }) => Object.keys(comandos)),
       ...ROTAS_DE_FORA,
+      ...dosAgentes,
     ]),
     consulta: new Set([
       ...modulos.flatMap(({ consultas, privadas }) => [
@@ -159,6 +164,7 @@ export function catalogoDeDiagnostico(modulos: readonly ModuloNoServidor[]): Cat
         ...Object.keys(privadas ?? {}),
       ]),
       ...ROTAS_DE_FORA,
+      ...dosAgentes,
     ]),
     trabalho: new Set([...ids, ...Object.values(TRABALHOS_DO_SERVICO)]),
     interruptor: new Set([...ids, ...CONECTORES]),

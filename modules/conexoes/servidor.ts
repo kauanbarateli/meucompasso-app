@@ -45,6 +45,7 @@ export {
 } from "./lib/leitura-para-avisos.ts";
 
 import { arquivoGoogleVinculavel } from "./lib/arquivo-google-vinculavel.ts";
+import { arquivosGoogleNaBusca } from "./lib/busca-drive.ts";
 import {
   type AlvoDoConteudo,
   comAcessoDoConector,
@@ -54,11 +55,18 @@ import {
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
 import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
 import { comandoDesligarDrive } from "./lib/desligar-drive.ts";
+import { comandoDesligarGmail } from "./lib/desligar-gmail.ts";
+import { travarDiario } from "./lib/diario-google.ts";
 import { limparEventosVencidos } from "./lib/eventos-google.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
 import { comandoDesligarFotos, consultaDeFotoDoParticipante } from "./lib/fotos.ts";
 import { inventario } from "./lib/inventario.ts";
 import { permissoesDe, travarContas } from "./lib/linhas.ts";
+import {
+  autorizacaoDaCopiaGoogle,
+  metadadosDaCopiaGoogle,
+  receberCopiaGoogle,
+} from "./lib/metadados-da-copia-google.ts";
 import { navegacaoDoDrive } from "./lib/navegacao-drive.ts";
 import { registrarArquivoGoogle } from "./lib/registrar-arquivo-google.ts";
 import { planejarRetencao } from "./lib/retencao-google.ts";
@@ -98,6 +106,16 @@ export interface Conexoes {
     conexao: Id,
     geracao: number,
     ocorrencia: OcorrenciaDoConector,
+  ): Promise<boolean>;
+  metadadosDaCopiaGoogle(
+    ler: Ler,
+    pedido: Parameters<typeof metadadosDaCopiaGoogle>[2],
+  ): ReturnType<typeof metadadosDaCopiaGoogle>;
+  autorizacaoDaCopiaGoogle: typeof autorizacaoDaCopiaGoogle;
+  receberCopiaGoogle(
+    ler: Ler,
+    pedido: Parameters<typeof receberCopiaGoogle>[2],
+    usar: Parameters<typeof receberCopiaGoogle>[3],
   ): Promise<boolean>;
   publicarConteudo: typeof publicarConteudo;
   publicarCalendariosDoGoogle(
@@ -142,6 +160,26 @@ export async function conexoesParaIa(
   );
 }
 
+/** Contas da pessoa que podem ser escolhidas na pesquisa do Gmail, inclusive as que precisam reconectar. */
+export async function contasGoogleParaGmail({
+  banco,
+  titular,
+}: Contexto): Promise<readonly { id: Id; nome: string; reconectar: boolean }[]> {
+  const contas = await banco
+    .selectFrom("connections")
+    .select(["id", "label", "status"])
+    .where("owner_id", "=", titular)
+    .where("service", "=", "google")
+    .where("status", "in", ["active", "needs_reconnect"])
+    .orderBy("id")
+    .execute();
+  return contas.map((conta) => ({
+    id: conta.id as Id,
+    nome: conta.label,
+    reconectar: conta.status === "needs_reconnect",
+  }));
+}
+
 function fontesDoModulo(dados: CadastroDoModulo): FontesDoModulo {
   return {
     ...dados,
@@ -169,9 +207,11 @@ function definirModulo(fontes: FontesDoModulo) {
     },
     inventario,
     vinculaveis: [arquivoGoogleVinculavel(fontes)],
+    busca: { fontes: [arquivosGoogleNaBusca(fontes)] },
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),
       desligarAgendaDoGoogle: comandoDesligarAgenda,
+      desligarGmailDoGoogle: comandoDesligarGmail,
       desligarFotosDoGoogle: comandoDesligarFotos,
       desligarDriveDoGoogle: comandoDesligarDrive(fontes),
       registrarArquivoGoogle: registrarArquivoGoogle(fontes),
@@ -192,6 +232,7 @@ function definirModulo(fontes: FontesDoModulo) {
     excluidos: {
       prazoEmDias: 0,
       async apagarAnteriores(contexto) {
+        await travarDiario(contexto);
         await travarContas(contexto);
         await limparPedidos(fontes, contexto);
         await limparEventosVencidos(contexto);
@@ -222,6 +263,9 @@ export function criarConexoes(dados: FontesDasConexoes): Conexoes {
     ajustarCalendario: (contexto, calendario) =>
       ajustarSincronizacaoDoCalendario(fontes, contexto, calendario),
     geracaoDoConteudo,
+    metadadosDaCopiaGoogle: (ler, pedido) => metadadosDaCopiaGoogle(fontes, ler, pedido),
+    autorizacaoDaCopiaGoogle,
+    receberCopiaGoogle: (ler, pedido, usar) => receberCopiaGoogle(fontes, ler, pedido, usar),
     comAcessoDoConector: (ler, alvo, usar) =>
       comAcessoDoConector(fontes.segredos, ler, alvo, usar, fontes.exigirConector),
     informarOcorrencia: (contexto, id, geracao, ocorrencia) =>

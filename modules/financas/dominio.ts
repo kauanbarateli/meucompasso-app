@@ -598,4 +598,4 @@ export {
   preverExtrato,
   protegerTextoNaPlanilha,
 } from "./lib/extrato.ts";
-export { type LinhaDoOfx, lerExtratoOfx } from "./lib/ofx.ts";
+export { type LinhaDoOfx, lerExtratoOfx, MoedaDoOfxInvalida } from "./lib/ofx.ts";

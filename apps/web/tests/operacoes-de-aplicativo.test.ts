@@ -9,6 +9,10 @@ it("reserva operações sem capacidade delegável ao Cofre", () => {
   expect(Object.keys(operacoes).sort()).toEqual([
     "configurarCofre",
     "confirmarCofre",
+    // O item chega cifrado pelo aparelho e só o próprio aplicativo o grava: aplicativo ligado
+    // por capacidade não escreve no Cofre nem substitui um item pelo seu.
+    "criarItemDoCofre",
+    "editarItemDoCofre",
     "situacaoDoCofre",
   ]);
   for (const [nome, operacao] of Object.entries(operacoes)) {

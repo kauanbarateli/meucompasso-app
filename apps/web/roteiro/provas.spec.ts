@@ -1,15 +1,14 @@
 /**
- * Grava as capturas das telas, nos dois temas, e o vídeo do percurso. Só roda quando
- * PROVAS diz a pasta de destino; o resto do roteiro não depende dele.
+ * Grava as capturas das telas do percurso nos dois temas. Só roda quando
+ * CAPTURAS=1 pede os registros; o resto do roteiro não depende dele.
  */
 import type { Page } from "@playwright/test";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
-const PASTA = process.env.PROVAS ?? "";
-const TITULO = "Enviar a proposta para a Ana";
+const TITULO = "Enviar proposta sintética";
 
-test.skip(!PASTA, "Só com PROVAS.");
-test.use({ video: { mode: "on", size: { width: 1440, height: 900 } } });
+test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
 
 async function captura(page: Page, nome: string) {
   for (const [esquema, tema] of [
@@ -17,7 +16,15 @@ async function captura(page: Page, nome: string) {
     ["dark", "grafite"],
   ] as const) {
     await page.emulateMedia({ colorScheme: esquema, reducedMotion: "reduce" });
-    await page.screenshot({ path: `${PASTA}/${nome}-${tema}.png` });
+    const largura = page.viewportSize()?.width ?? 1440;
+    await capturarParaAprovacao(page, {
+      ticket: "MC06-01",
+      titulo: "Percurso de tarefas",
+      tela: "percurso",
+      estado: nome,
+      tema,
+      largura,
+    });
   }
   await page.emulateMedia({ colorScheme: "light" });
 }
@@ -53,9 +60,7 @@ test("o percurso, do acesso à tarefa concluída", async ({ page, app, casca }) 
   await expect(bloco.getByRole("checkbox", { name: TITULO })).toBeChecked();
   await captura(page, "painel-com-concluida");
 
-  const video = page.video();
   await page.close();
-  await video?.saveAs(`${PASTA}/percurso.webm`);
 });
 
 test("a janela em cada prazo, com a data do quadro", async ({ page, app }, execucao) => {

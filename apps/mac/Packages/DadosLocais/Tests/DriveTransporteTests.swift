@@ -50,6 +50,23 @@ final class DriveTransporteTests: XCTestCase {
         }
     }
 
+    func testBaixaArquivoComumConferindoResumoEAssinatura() async throws {
+        let transporte = try self.transporte()
+        let diretorio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: diretorio, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: diretorio) }
+        for (tipo, bytes, nome, url) in [
+            (TipoDoDrive.zip, ArmazenamentoSintetico.zip, "teste.docx", endereco + "&zip=1"),
+            (TipoDoDrive.binario, ArmazenamentoSintetico.pdf, "teste.bin", endereco),
+        ] {
+            let resumo = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            let destino = diretorio.appendingPathComponent(nome)
+            try await transporte.baixar(.init(id: "objeto", version_id: "versao", url: url,
+                type: tipo, size: bytes.count, sha256: resumo, name: nome), para: destino)
+            XCTAssertEqual(try Data(contentsOf: destino), bytes)
+        }
+    }
+
     private func transporte() throws -> DriveTransporte {
         let destino = try XCTUnwrap(DestinoDoDrive(origem: "https://storage.exemplo.invalid", bucket: "privado"))
         return DriveTransporte(destino: destino) {
@@ -62,6 +79,7 @@ final class DriveTransporteTests: XCTestCase {
 
 private final class ArmazenamentoSintetico: URLProtocol {
     static let pdf = Data("%PDF-1.7\nSintético\n".utf8)
+    static let zip = Data([0x50, 0x4b, 0x03, 0x04, 0x01])
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -81,7 +99,7 @@ private final class ArmazenamentoSintetico: URLProtocol {
             (dados, status) = (Data(), 302)
             cabecalhos["Location"] = "https://terceiro.exemplo.invalid/sintetico"
         } else {
-            (dados, status) = (Self.pdf, 200)
+            (dados, status) = (url.query?.contains("zip=1") == true ? Self.zip : Self.pdf, 200)
         }
         cabecalhos["Content-Length"] = String(dados.count)
         let resposta = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: cabecalhos)!

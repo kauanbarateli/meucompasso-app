@@ -1,6 +1,12 @@
 import type { Id } from "@app/base/identificadores";
 import type { Instante } from "@app/base/tempo";
-import { type Alvo, type Contexto, reabrirCancelados, type Trabalho } from "@app/servidor/modulo";
+import {
+  type Alvo,
+  type Contexto,
+  type Ler,
+  reabrirCancelados,
+  type Trabalho,
+} from "@app/servidor/modulo";
 import { LIMITES } from "../contrato.ts";
 import {
   aceitaResultado,
@@ -17,7 +23,7 @@ import {
   prepararListaDoGoogle,
   publicarCalendariosDoGoogle,
 } from "./calendarios-google.ts";
-import { travarDiario } from "./diario-google.ts";
+import { soltarArquivosDoGoogle, travarDiario } from "./diario-google.ts";
 import {
   desistirDosEventos,
   type EventosPreparados,
@@ -138,6 +144,51 @@ async function renovarCredencialRecusada(
   await planejarRenovacao(fontes, contexto, id, imediata);
 }
 
+/**
+ * A origem recusou um acesso numa chamada fora da transação. Como na Agenda, a conta segue ligada
+ * e a renovação é pedida: só a recusa dela pede reconexão. Trocado o acesso no meio do caminho, a
+ * recusa era do antigo e nada muda.
+ */
+export async function pedirRenovacao(
+  fontes: FontesDoModulo,
+  contexto: Contexto,
+  id: Id,
+  usado: { geracao: number; acesso: string },
+) {
+  await travarDiario(contexto);
+  const conexao = await lerConexao(contexto, id, "escrita");
+  if (!conexao || !aceitaResultado(conexao, usado.geracao)) return;
+  const credencial = await lerCredencial(fontes.segredos, contexto, id);
+  if (credencial?.acesso !== usado.acesso) return;
+  await renovarCredencialRecusada(fontes, contexto, conexao, credencial);
+}
+
+/**
+ * O acesso vencido é renovado antes de uma chamada feita fora da transação, pelo mesmo caminho da
+ * fila e sem esperar por ela. Falha passageira não grava nada: fica com a fila.
+ */
+export async function renovarSeVenceu(fontes: FontesDoModulo, ler: Ler, gravar: Ler, id: Id) {
+  const vencida = await ler(async (contexto) => {
+    const conexao = await lerConexao(contexto, id);
+    if (conexao?.situacao !== "ativa") return null;
+    const credencial = await lerCredencial(fontes.segredos, contexto, id);
+    return credencial?.venceEm && credencial.venceEm <= contexto.agora ? credencial : null;
+  });
+  if (!vencida) return;
+  const preparada = await trabalhoDasConexoes(fontes).preparar?.({ tipo: RENOVAR, id }, ler);
+  if (preparada?.tipo !== RENOVAR || !preparada.resposta) return;
+  await gravar(async (contexto) => {
+    await travarDiario(contexto);
+    const conexao = await lerConexao(contexto, id, "escrita");
+    // Renovada por outro caminho durante a chamada: esta resposta não muda nada.
+    if (conexao?.situacao === "ativa") {
+      const atual = await lerCredencial(fontes.segredos, contexto, id);
+      if (atual?.acesso !== vencida.acesso) return;
+    }
+    await aplicarRenovacao(fontes, contexto, conexao, preparada, planejarRenovacao);
+  });
+}
+
 type Renovacao = ReturnType<typeof respostaDaRenovacao.parse>;
 type Preparado =
   | {
@@ -207,7 +258,10 @@ export async function encerrarRevogacao(
 ) {
   const { banco, titular } = contexto;
   await fontes.segredos.apagar(banco, titular, conexao.id);
-  if (conexao.servico === GOOGLE) await apagarCalendariosDoGoogle(contexto, conexao.id);
+  if (conexao.servico === GOOGLE) {
+    await apagarCalendariosDoGoogle(contexto, conexao.id);
+    await soltarArquivosDoGoogle(contexto, conexao, fontes.chaveDosResumos);
+  }
   // Um retorno já em curso ainda precisa dar destino à credencial que o provedor emitir.
   await banco
     .updateTable("connection_requests")
@@ -276,6 +330,8 @@ async function aplicarRenovacao(
   contexto: Contexto,
   conexao: LinhaDeConexao | null,
   preparada: Extract<Preparado, { tipo: typeof RENOVAR }>,
+  /** Quem não é a fila reagenda a renovação à espera, em vez de planejar outra. */
+  agendarProxima = renovarNaHora,
 ) {
   const { conta, geracao, resposta } = preparada;
   const nova = credencialRenovada(preparada, contexto.agora);
@@ -331,7 +387,7 @@ async function aplicarRenovacao(
       retry_count: 0,
     });
   }
-  await renovarNaHora(fontes, contexto, conexao.id, nova);
+  await agendarProxima(fontes, contexto, conexao.id, nova);
   if (conexao.servico === GOOGLE) await planejarListaDoGoogle(fontes, contexto, conexao.id);
 }
 
@@ -405,6 +461,8 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
         resposta,
       };
     },
+    // O comando trava o contador e depois a fila: o trabalho segue a mesma ordem.
+    antesDaPosse: travarDiario,
     async gravar(contexto, { id, tipo }, _acoes, preparado) {
       if (preparado?.tipo === REVOGAR_CONCESSAO)
         return gravarRevogacao(fontes, contexto, id, preparado);
@@ -420,8 +478,6 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
         }
         return;
       }
-      // Daqui para baixo se apaga evento, e o diário é travado antes da conexão, como no comando.
-      await travarDiario(contexto);
       const conexao = await lerConexao(contexto, id, "escrita");
       if (preparado?.tipo === RENOVAR)
         return aplicarRenovacao(fontes, contexto, conexao, preparado);

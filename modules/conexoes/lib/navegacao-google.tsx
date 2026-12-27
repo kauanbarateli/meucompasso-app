@@ -10,8 +10,10 @@ type Pagina = ReturnType<typeof respostaDeNavegacaoGoogle.parse>;
 export function NavegacaoGoogle({
   conexao,
   vincular,
+  copiar,
 }: {
   conexao: string;
+  copiar?: ((id: string, nome: string, acionador: HTMLElement) => void) | undefined;
   vincular?: ((id: string, nome: string, acionador: HTMLElement) => void) | undefined;
 }) {
   const cliente = useCliente();
@@ -73,10 +75,14 @@ export function NavegacaoGoogle({
     verUnidades(false);
     escolherPagina("");
   }
-  async function vincularArquivo(item: Pagina["arquivos"][number], acionador: HTMLElement) {
-    if (!vincular || vinculando) return;
+  async function vincularArquivo(
+    item: Pagina["arquivos"][number],
+    acionador: HTMLElement,
+    acao: (id: string, nome: string, acionador: HTMLElement) => void,
+  ) {
+    if (vinculando) return;
     if (item.local) {
-      vincular(item.local, item.nome, acionador);
+      acao(item.local, item.nome, acionador);
       return;
     }
     definirVinculando(true);
@@ -107,7 +113,7 @@ export function NavegacaoGoogle({
             }
           : atual,
       );
-      vincular(id, item.nome, acionador);
+      acao(id, item.nome, acionador);
     } catch {
       if (montada.current) falhar(true);
     } finally {
@@ -202,11 +208,22 @@ export function NavegacaoGoogle({
                   <a href={item.link} target="_blank" rel="noopener noreferrer">
                     {item.nome}
                   </a>
+                  {copiar && (
+                    <Botao
+                      variante="texto"
+                      disabled={vinculando}
+                      onClick={(evento) => void vincularArquivo(item, evento.currentTarget, copiar)}
+                    >
+                      Copiar ou vincular
+                    </Botao>
+                  )}
                   {vincular && (
                     <Botao
                       variante="texto"
                       disabled={vinculando}
-                      onClick={(evento) => void vincularArquivo(item, evento.currentTarget)}
+                      onClick={(evento) =>
+                        void vincularArquivo(item, evento.currentTarget, vincular)
+                      }
                     >
                       Projetos
                     </Botao>

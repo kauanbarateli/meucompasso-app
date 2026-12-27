@@ -7,6 +7,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import { type Id, identificador } from "@app/base/identificadores";
 import { diaCivilDe, instante } from "@app/base/tempo";
+import { sql } from "kysely";
 import { instanteDaAcao } from "../atividade.ts";
 import { exigirModuloLigado, type Interruptores } from "../interruptores.ts";
 import type {
@@ -31,6 +32,7 @@ import {
   type LimiteDeTentativas,
   recursoDeclarado,
 } from "./controle-de-acesso.ts";
+import { type CotasDeContaNova, exigirCotaDeGravacao } from "./cotas-conta-nova.ts";
 import type { Envelope } from "./envelope.ts";
 import { recusarPorImpedimento } from "./impedimento.ts";
 import { Recusa } from "./recusa.ts";
@@ -55,7 +57,16 @@ export interface Pedido {
   contexto: Contexto;
   canal: Canal;
   cliente: string;
+  /** O que `conferirAntes` respondeu, fora da transação. */
+  conferido?: unknown;
   tentativa?: { limite: LimiteDeTentativas; epoca: string };
+  provaDaConta?: {
+    derivado: string;
+    sessaoWeb: string | null;
+    tokenHash: string | null;
+    cliente: string | null;
+    aparelho: string | null;
+  };
 }
 
 export interface Fontes {
@@ -65,6 +76,7 @@ export interface Fontes {
   serieDaAtividade?: string | null;
   /** Vale também para o módulo que só entra pela junta (ADR 0076). */
   interruptores?: Pick<Interruptores, "exigirModulo">;
+  cotasDeContaNova?: () => CotasDeContaNova | null;
 }
 
 type Decisao = Pick<Recibo, "result" | "code" | "message" | "version"> &
@@ -141,7 +153,7 @@ function conferir(comando: Comando, valores: Campos): { campos: Campos } | { mot
  * caso, `anteriorLimpa` diz se aquela versão só tinha o que a pessoa via.
  */
 async function decidir(
-  { envelope, comando, contexto, canal }: Pedido,
+  { envelope, comando, contexto, canal, conferido }: Pedido,
   versaoObservada: number | null,
   anteriorLimpa = true,
 ): Promise<Decisao> {
@@ -180,7 +192,14 @@ async function decidir(
     }
     const lido = conferir(comando, valores);
     if (!("campos" in lido)) return recusado("invalido", lido.motivo);
-    const impedido = await recusarPorImpedimento(comando, contexto, id, lido.campos);
+    const impedido = await recusarPorImpedimento(
+      comando,
+      contexto,
+      id,
+      lido.campos,
+      undefined,
+      conferido,
+    );
     if (impedido) return impedido;
     if (atual) {
       const versao = atual.versao + 1;
@@ -188,9 +207,14 @@ async function decidir(
         entidade.atualizar(contexto, id, alteracao(versao, lido.campos)),
       );
     }
+    const { juntoNaCriacao, tambemMudamNaCriacao } = comando as ComandoComImpedimento;
     return {
       ...aplicado(1, () => entidade.inserir(contexto, id, alteracao(1, lido.campos))),
       criou: true,
+      ...(juntoNaCriacao && { junto: () => juntoNaCriacao(contexto, id, lido.campos) }),
+      ...(tambemMudamNaCriacao && {
+        tambemMudam: () => tambemMudamNaCriacao(contexto, id, lido.campos),
+      }),
     };
   }
 
@@ -416,7 +440,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   const resumo = createHmac("sha256", fontes.chave).update(canonico(conteudo)).digest();
 
   // Trava a linha até o fim: é o que ordena as gravações do titular.
-  const numeroAnterior = await travarContadorDeMudancas(contexto);
+  await travarContadorDeMudancas(contexto);
   const camposEnviados = Object.fromEntries(
     Object.entries(envelope.changes).map(([campo, mudanca]) => [campo, mudanca.next]),
   );
@@ -432,19 +456,17 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   const guardado = await reciboExistente(envelope, contexto, fontes.chave);
   if (guardado) return guardado;
 
+  const cotas = canal === "trabalho" ? null : (fontes.cotasDeContaNova?.() ?? null);
+  await exigirCotaDeGravacao(contexto, cotas);
   const { junto, tambemMudam, criou, partiuDoVisto = false, ...decidido } = await seguinte(pedido);
   let { gravar, ...decisao } = decidido;
   const { entidade } = comando;
   let numero: number | null = null;
-  let anteriorAoGravar = numeroAnterior;
 
   const outro = gravar && (await junto?.());
   if (outro) {
     const feito = await executarJunto(outro, pedido, fontes);
-    if (feito.result === "applied") {
-      // O outro registro já levou um número do diário: este vem depois dele.
-      anteriorAoGravar = await travarContadorDeMudancas(contexto);
-    } else {
+    if (feito.result !== "applied") {
       gravar = undefined;
       decisao = {
         result: "rejected",
@@ -456,6 +478,8 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   }
 
   if (gravar) {
+    // Um comando associado pode ter ocupado a última vaga nesta mesma transação.
+    await exigirCotaDeGravacao(contexto, cotas);
     if (
       pedido.tentativa &&
       !(await concluirTentativaNaTransacao(
@@ -466,9 +490,21 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
       ))
     )
       throw new Recusa("sem_permissao");
-    numero = anteriorAoGravar + 1;
+    if (comando.confirmarSenhaDaConta) {
+      const prova = pedido.provaDaConta;
+      if (!pedido.tentativa || !prova) throw new Recusa("sem_permissao");
+      const { rows } = await sql<{ correta: boolean }>`
+        SELECT public.confirmar_credencial_da_escrita(
+          ${prova.derivado}, ${prova.sessaoWeb}::uuid, ${prova.tokenHash},
+          ${prova.cliente}, ${prova.aparelho}
+        ) AS correta
+      `.execute(banco);
+      if (!rows[0]?.correta) throw new Recusa("sem_permissao");
+    }
     const tambem = (await tambemMudam?.()) ?? [];
     await gravar();
+    // Só agora: o registro que vai junto e o que o módulo anota ao gravar já levaram números.
+    numero = (await travarContadorDeMudancas(contexto)) + 1;
     if (comando.invalidarPasses) {
       const recurso = recursoDeclarado(camposEnviados, comando.invalidarPasses.campoRecurso);
       if (!modulo || !recurso) throw new Recusa("invalido");

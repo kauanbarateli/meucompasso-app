@@ -2,7 +2,7 @@
 
 /** A entrada mínima. Não há quadro no Figma: só componentes do pacote. */
 import { Bloco, Botao, Campo, CampoSenha, useHidratado } from "@app/ui";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import "./entrada.css";
 import { RodapeLegal } from "./rodape-legal.tsx";
 
@@ -31,6 +31,21 @@ export function CascaDaEntrada({
   );
 }
 
+export interface DadosDaEntrada {
+  email: string;
+  senha: string;
+  desafio?: { token: string; resposta: string };
+}
+
+export class EntradaRecusada extends Error {
+  readonly desafio: { token: string; pergunta: string } | undefined;
+  constructor(mensagem: string, desafio?: { token: string; pergunta: string }) {
+    super(mensagem);
+    this.name = "EntradaRecusada";
+    this.desafio = desafio;
+  }
+}
+
 export function Entrada({
   nome,
   frase,
@@ -43,13 +58,19 @@ export function Entrada({
   /** Só com o cadastro aberto. */
   criarConta?: boolean;
   /** Resolve quando a sessão existe. A mensagem do erro vai para a pessoa. */
-  entrar(dados: { email: string; senha: string }): Promise<void>;
+  entrar(dados: DadosDaEntrada): Promise<void>;
 }) {
   const hidratado = useHidratado();
   const campoSenha = useRef<HTMLInputElement>(null);
   const emAndamento = useRef(false);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
+  const [desafio, setDesafio] = useState<{ token: string; pergunta: string }>();
+  const formulario = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (desafio)
+      formulario.current?.querySelector<HTMLElement>('[name="resposta-desafio"]')?.focus();
+  }, [desafio]);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -60,12 +81,20 @@ export function Entrada({
     setFalha(null);
     try {
       // Só volta a liberar o botão quando falha: depois de entrar, a página troca.
-      await entrar({ email: String(campos.get("email")), senha: String(campos.get("senha")) });
+      await entrar({
+        email: String(campos.get("email")),
+        senha: String(campos.get("senha")),
+        ...(desafio && {
+          desafio: { token: desafio.token, resposta: String(campos.get("resposta-desafio") ?? "") },
+        }),
+      });
     } catch (erro) {
       setFalha(erro instanceof Error ? erro.message : "Não foi possível entrar.");
       emAndamento.current = false;
       setEnviando(false);
-      if (campoSenha.current) {
+      if (erro instanceof EntradaRecusada && erro.desafio) {
+        setDesafio(erro.desafio);
+      } else if (campoSenha.current) {
         campoSenha.current.value = "";
         campoSenha.current.focus();
       }
@@ -76,7 +105,7 @@ export function Entrada({
     <CascaDaEntrada nome={nome} frase={frase}>
       <Bloco titulo="Entrar">
         {/* `post` para a senha nunca ir para o endereço se o código da página não carregar. */}
-        <form method="post" className="entrada-formulario" onSubmit={enviar}>
+        <form ref={formulario} method="post" className="entrada-formulario" onSubmit={enviar}>
           <Campo
             id="email"
             name="email"
@@ -93,6 +122,15 @@ export function Entrada({
             autoComplete="current-password"
             required
           />
+          {desafio && (
+            <Campo
+              id="resposta-desafio"
+              name="resposta-desafio"
+              rotulo={desafio.pergunta}
+              autoComplete="off"
+              required
+            />
+          )}
           <a className="entrada-recuperar" href="/recuperar-senha">
             Esqueci minha senha
           </a>

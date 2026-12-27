@@ -262,7 +262,7 @@ test("retomar edição de tarefa mudada exige escolher entre os dois valores", a
   await nova.getByLabel("O que você precisa fazer?").fill("Tarefa sintética original");
   await nova.getByRole("button", { name: "Salvar tarefa" }).click();
   // Salva, a janela passa a se chamar "Tarefa salva".
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   await page.getByRole("button", { name: "Tarefa sintética original", exact: true }).click();
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await detalhe.getByLabel("Título", { exact: true }).fill("Minha alteração sintética");
@@ -336,7 +336,7 @@ test("salvar uma tarefa remove a oferta do rascunho", async ({ page }) => {
   await janela.getByLabel("O que você precisa fazer?").fill("Tarefa sintética salva");
   await expect(janela.getByText("Rascunho protegido neste navegador.")).toBeVisible();
   await janela.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   await page.getByRole("button", { name: "Nova tarefa", exact: true }).click();
   const outra = page.getByRole("dialog", { name: "Nova tarefa" });
   await expect(outra.getByRole("button", { name: "Continuar", exact: true })).toHaveCount(0);

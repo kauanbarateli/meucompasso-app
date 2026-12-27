@@ -137,3 +137,14 @@ export function acessoConcedido(
 export function precisaRenovar(venceEm: Instante | null, agora: Instante, folgaMs: number) {
   return venceEm !== null && Date.parse(venceEm) - Date.parse(agora) <= folgaMs;
 }
+
+/** A classificação vem da identidade verificada. Desconhecida não dispensa a confirmação. */
+export function recusaDaCopiaDoGoogle(entrada: {
+  podeBaixar: boolean;
+  organizacao: "sim" | "desconhecida";
+  confirmou: boolean;
+}): "download_proibido" | "confirmacao_necessaria" | null {
+  if (!entrada.podeBaixar) return "download_proibido";
+  if (!entrada.confirmou) return "confirmacao_necessaria";
+  return null;
+}

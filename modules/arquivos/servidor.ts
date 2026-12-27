@@ -1,6 +1,6 @@
 import type { Id } from "@app/base/identificadores";
 import { limparNomeDeArquivo } from "@app/base/nome-de-arquivo";
-import type { Instante } from "@app/base/tempo";
+import { type Instante, instante } from "@app/base/tempo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import type { Banco } from "@app/servidor/banco";
 import {
@@ -13,6 +13,7 @@ import {
   type DeclaracaoDeTabela,
   definirServidor,
   type Entidade,
+  type FonteDeBusca,
   type Impedimento,
   parteDaContaPorId,
   SO_COMANDOS_E_BLOCOS,
@@ -39,6 +40,16 @@ import {
   verificarDestino,
 } from "./dominio.ts";
 
+import {
+  copiasNaExportacao,
+  criarCopiaDoDrive,
+  type FontesDaCopia,
+  inventarioDeCopias,
+  type PreparadoDaCopia,
+  TIPO_DA_COPIA,
+  type TrabalhoDaCopia,
+} from "./lib/copia.ts";
+import { consultasDoGmail, type FontesDoGmail } from "./lib/gmail.ts";
 import { inventario } from "./lib/inventario.ts";
 import { arquivoVinculavel } from "./lib/vinculavel.ts";
 
@@ -90,7 +101,7 @@ async function impedimentoDeCriacao(
     const reserva = await sql`
       SELECT id FROM stored_objects
       WHERE owner_id = ${titular} AND id = ${id}
-        AND purpose IN ('drive_pdf', 'drive_imagem') AND current_version_id IS NULL
+        AND purpose IN ('drive_pdf', 'drive_imagem', 'drive_comum') AND current_version_id IS NULL
     `.execute(banco);
     if (!reserva.rows.length) return recusa("envio_invalido");
   }
@@ -369,6 +380,18 @@ export async function revisarTranscricaoNoDrive(
   return true;
 }
 
+/**
+ * Apaga de vez o texto e a entrada das transcrições retiradas, na transação de quem retira. Sem
+ * lixeira: o que a pessoa retirou não volta.
+ */
+export async function excluirTranscricoesDoDrive({ banco, titular }: Contexto, ids: readonly Id[]) {
+  if (!ids.length) return;
+  await sql`DELETE FROM drive_transcripts
+    WHERE owner_id = ${titular} AND id = ANY(${[...ids]}::uuid[])`.execute(banco);
+  await sql`DELETE FROM drive_entries
+    WHERE owner_id = ${titular} AND id = ANY(${[...ids]}::uuid[])`.execute(banco);
+}
+
 /** Os identificadores das falas guardadas, para saber quais somem numa revisão. */
 export async function falasDaTranscricaoNoDrive(banco: Transacao, titular: Id, id: string) {
   const { rows } = await sql<{ id: string }>`
@@ -377,6 +400,31 @@ export async function falasDaTranscricaoNoDrive(banco: Transacao, titular: Id, i
     WHERE t.owner_id = ${titular} AND t.id = ${id}
   `.execute(banco);
   return rows.map((fala) => fala.id);
+}
+
+/** Documentos ativos para a fonte de busca de Reuniões, sempre no retrato do titular. */
+export async function transcricoesParaBusca(
+  contexto: Contexto,
+  ids: readonly Id[],
+  travar = false,
+  incluirLixeira = false,
+) {
+  if (!ids.length) return [];
+  const { rows } = await sql<{
+    id: Id;
+    nome: string;
+    version: number;
+    modified_at: Date;
+    content: {
+      speakers: { id: string; label: string }[];
+      utterances: { id: Id; speakerId: string; startMs: number; text: string }[];
+    };
+  }>`SELECT t.id, t.version, t.content, e.name AS nome, e.modified_at
+    FROM drive_transcripts t JOIN drive_entries e ON e.owner_id=t.owner_id AND e.id=t.id
+    WHERE t.owner_id=${contexto.titular} AND t.id=ANY(${[...ids]}::uuid[])
+      AND (${incluirLixeira} OR e.trash_id IS NULL)
+    ${travar ? sql`FOR UPDATE OF t` : sql``}`.execute(contexto.banco);
+  return rows;
 }
 
 /** Lê apenas um documento ativo do titular; não devolve texto na listagem. */
@@ -395,7 +443,7 @@ export async function cabecalhoDaTranscricao(banco: Transacao, titular: Id, id: 
 /** Revisão sem o conteúdo, usada para recusar um pedido preparado sobre outra versão. */
 export async function revisaoDaTranscricao(banco: Transacao, titular: Id, id: string) {
   const { rows } = await sql<{ revision: number }>`
-    SELECT (t.content->>'revision')::integer AS revision FROM drive_transcripts t
+    SELECT t.version AS revision FROM drive_transcripts t
     JOIN drive_entries e ON e.owner_id=t.owner_id AND e.id=t.id
     WHERE t.owner_id=${titular} AND t.id=${id} AND e.trash_id IS NULL
   `.execute(banco);
@@ -406,6 +454,30 @@ export async function revisaoDaTranscricao(banco: Transacao, titular: Id, id: st
 export async function transcricaoParaIa(banco: Transacao, titular: Id, id: string) {
   const { rows } = await sql<{ revision: number; utterances: { id: string; text: string }[] }>`
     SELECT (t.content->>'revision')::integer AS revision, t.content->'utterances' AS utterances
+    FROM drive_transcripts t JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
+    WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
+  `.execute(banco);
+  return rows[0] ?? null;
+}
+
+export interface TranscricaoLida {
+  revision: number;
+  title: string;
+  startedAt: string;
+  speakers: { id: string; label: string; labelStatus: "provisional" | "suggested" | "confirmed" }[];
+  utterances: { id: string; speakerId: string; text: string }[];
+}
+
+/** A transcrição fora da lixeira, com quem disse cada fala, para o que se propõe a partir dela. */
+export async function lerTranscricaoInteira(
+  banco: Transacao,
+  titular: Id,
+  id: string,
+): Promise<TranscricaoLida | null> {
+  const { rows } = await sql<TranscricaoLida>`
+    SELECT (t.content->>'revision')::integer AS revision, e.name AS title,
+      t.content->>'startedAt' AS "startedAt", t.content->'speakers' AS speakers,
+      t.content->'utterances' AS utterances
     FROM drive_transcripts t JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
     WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
   `.execute(banco);
@@ -556,7 +628,7 @@ async function apagarItens(contexto: Contexto, modo: "tudo" | "lixeira", corte: 
   const ids = apagados.rows.flatMap(({ object_id }) => (object_id === null ? [] : [object_id]));
   if (modo === "tudo") {
     const restantes = await sql<{ id: string }>`
-      SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose IN ('drive_pdf', 'drive_imagem')
+      SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose IN ('drive_pdf', 'drive_imagem', 'drive_comum')
     `.execute(banco);
     await apagarObjetos(
       contexto,
@@ -662,6 +734,24 @@ function trabalhoDeRemocao(
       }
     },
   };
+}
+
+type Remocao = Trabalho<ResultadoDaRemocao>;
+
+/** A fila é uma por módulo: o tipo do alvo diz qual dos dois executa. */
+function comACopia(remocao: Remocao, copia: TrabalhoDaCopia, daCopia: (tipo: string) => boolean) {
+  const trabalho: Trabalho<ResultadoDaRemocao | PreparadoDaCopia> = {
+    async preparar(alvo, ler) {
+      if (daCopia(alvo.tipo)) return (await copia.preparar?.(alvo, ler)) as PreparadoDaCopia;
+      return (await remocao.preparar?.(alvo, ler)) as ResultadoDaRemocao;
+    },
+    async gravar(contexto, alvo, acoes, preparado) {
+      if (daCopia(alvo.tipo))
+        return copia.gravar(contexto, alvo, acoes, preparado as PreparadoDaCopia);
+      return remocao.gravar(contexto, alvo, acoes, preparado as ResultadoDaRemocao);
+    },
+  };
+  return { ...trabalho, desistir: copia.desistir };
 }
 
 async function lerEntradaDeArquivo(banco: Transacao, titular: Id, objeto: Id) {
@@ -781,24 +871,93 @@ const transcricoesNaCopia = parteDaContaPorId(
   },
 );
 
+/** Somente arquivos ativos; a lixeira desaparece mesmo com o índice atrasado. */
+const arquivosNaBusca: FonteDeBusca = {
+  tipo: "arquivo",
+  acompanhaTipo: "itemDoDrive",
+  grupo: "Arquivos",
+  ordem: 6,
+  capacidade: LER,
+  destino: { tela: "/drive", parametro: "arquivo" },
+  async ler({ banco, titular }, ids) {
+    if (!ids.length) return [];
+    const { rows } = await sql<{ id: Id; name: string; origin: string | null; modified_at: Date }>`
+      SELECT id, name, origin, modified_at FROM drive_entries
+      WHERE owner_id=${titular} AND id=ANY(${[...ids]}::uuid[])
+        AND object_id IS NOT NULL AND trash_id IS NULL`.execute(banco);
+    return rows.map((linha) => ({
+      id: linha.id,
+      titulo: linha.name,
+      texto: "",
+      origem:
+        linha.origin === "upload"
+          ? "Enviado por você"
+          : linha.origin === "timbro"
+            ? "Timbro"
+            : linha.origin,
+      mudadoEm: instante(new Date(linha.modified_at).toISOString()),
+    }));
+  },
+  async listar({ banco, titular }, depois, limite) {
+    const { rows } = await sql<{ id: Id }>`SELECT id FROM drive_entries
+      WHERE owner_id=${titular} AND object_id IS NOT NULL AND trash_id IS NULL
+        AND (${depois}::uuid IS NULL OR id > ${depois}::uuid) ORDER BY id LIMIT ${limite}`.execute(
+      banco,
+    );
+    return rows.map(({ id }) => id);
+  },
+};
+
 export function criarArquivosNoServidor(opcoes?: {
   disponivel?: boolean;
   banco?: Banco;
   armazenamento?: ArmazenamentoDeArquivos;
+  gmail?: FontesDoGmail;
+  /** A cópia do Google Drive: só com banco e armazenamento (ADR 0116). */
+  copia?: FontesDaCopia;
 }) {
+  const copia = criarCopiaDoDrive(
+    { arvore, travarDrive, apagarObjetos, agendarRemocoes, recusa },
+    {
+      ...(opcoes?.copia && { fontes: opcoes.copia }),
+      ...(opcoes?.banco && { banco: opcoes.banco }),
+      ...(opcoes?.armazenamento && { armazenamento: opcoes.armazenamento }),
+    },
+  );
+  const remocao =
+    opcoes?.banco && opcoes.armazenamento
+      ? trabalhoDeRemocao(opcoes.banco, opcoes.armazenamento)
+      : null;
+  const conferencia = copia.conferirPublicacao && {
+    conferirPublicacao: copia.conferirPublicacao,
+  };
   return definirServidor({
     id: "arquivos",
     // A fila do Drive só apaga o que já foi excluído: continua.
     desativacao: { ...SO_COMANDOS_E_BLOCOS, segue: async () => true },
     vinculaveis: [arquivoVinculavel],
-    inventario: [...inventario, inventarioDeTranscricoes],
+    busca: { fontes: [arquivosNaBusca] },
+    inventario: [...inventario, inventarioDeTranscricoes, inventarioDeCopias],
     rotulosDeCapacidade: {
       [LER]: "Ler o Drive",
       [ESCREVER]: "Organizar e alterar arquivos e pastas",
     },
     finalidadesDeArquivo: {
-      drive_pdf: { ...FINALIDADES_DRIVE.drive_pdf, lerEntrada: lerEntradaDeArquivo },
-      drive_imagem: { ...FINALIDADES_DRIVE.drive_imagem, lerEntrada: lerEntradaDeArquivo },
+      drive_pdf: {
+        ...FINALIDADES_DRIVE.drive_pdf,
+        lerEntrada: lerEntradaDeArquivo,
+        ...conferencia,
+      },
+      drive_comum: {
+        ...FINALIDADES_DRIVE.drive_comum,
+        lerEntrada: lerEntradaDeArquivo,
+        ...conferencia,
+      },
+      drive_imagem: {
+        ...FINALIDADES_DRIVE.drive_imagem,
+        lerEntrada: lerEntradaDeArquivo,
+        ...conferencia,
+      },
     },
     comandos: {
       criarPasta,
@@ -806,8 +965,12 @@ export function criarArquivosNoServidor(opcoes?: {
       editarItemDoDrive,
       excluirItemDoDrive,
       esvaziarLixeiraDoDrive,
+      copiarDoGoogle: copia.copiarDoGoogle,
+      cancelarCopiaDoGoogle: copia.cancelarCopiaDoGoogle,
     },
     consultas: {
+      ...(opcoes?.gmail && consultasDoGmail(opcoes.gmail)),
+      ...copia.consultas,
       drive: {
         capacidade: LER,
         entrada: semParametros,
@@ -818,18 +981,23 @@ export function criarArquivosNoServidor(opcoes?: {
         }),
       },
     },
-    ...(opcoes?.banco &&
-      opcoes.armazenamento && { trabalho: trabalhoDeRemocao(opcoes.banco, opcoes.armazenamento) }),
+    // Um módulo, um executor: a remoção de chaves e, com a origem configurada, a cópia.
+    ...(remocao && {
+      trabalho: copia.trabalho ? comACopia(remocao, copia.trabalho, copia.daCopia) : remocao,
+    }),
+    ...(copia.trabalho && { acompanha: [TIPO_DA_COPIA] }),
     excluidos: {
       prazoEmDias: PRAZO_LIXEIRA,
       async apagarAnteriores(contexto: Contexto, corte: Instante) {
         await apagarItens(contexto, "lixeira", corte);
+        await sql`DELETE FROM drive_copies WHERE owner_id = ${contexto.titular}
+          AND status <> 'copiando' AND changed_at <= ${corte}`.execute(contexto.banco);
         await agendarRemocoes(contexto, null, "vencidas");
       },
     },
     dadosDaConta: {
       // As versões e os bytes já entram pela guarda comum. Aqui saem a organização e os vínculos.
-      partes: [itensNaCopia, transcricoesNaCopia],
+      partes: [itensNaCopia, transcricoesNaCopia, copiasNaExportacao],
       async exportar(contexto: Contexto) {
         const drive = await carregarDrive(contexto);
         const { banco, titular } = contexto;
@@ -852,9 +1020,18 @@ export function criarArquivosNoServidor(opcoes?: {
           SELECT id, content FROM drive_transcripts WHERE owner_id = ${titular} ORDER BY id
         `.execute(banco)
         ).rows;
-        return { ...drive, versions, transcripts };
+        const copies = (
+          await sql`SELECT id, connection_id, format, name, status, reason, object_id, created_at,
+              changed_at FROM drive_copies WHERE owner_id = ${titular} ORDER BY id`.execute(banco)
+        ).rows;
+        return { ...drive, versions, transcripts, copies };
       },
-      excluirDoTitular: (contexto: Contexto) => apagarItens(contexto, "tudo", null),
+      async excluirDoTitular(contexto: Contexto) {
+        await apagarItens(contexto, "tudo", null);
+        await sql`DELETE FROM drive_copies WHERE owner_id = ${contexto.titular}`.execute(
+          contexto.banco,
+        );
+      },
     },
   });
 }

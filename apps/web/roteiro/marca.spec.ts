@@ -14,7 +14,7 @@ test("a marca configurada carrega como imagem também no pacote", async ({ page,
   await expect(marca).toHaveAttribute("height", "35.2381");
 });
 
-test("marca no Grafite é branca", async ({ page, app }, info) => {
+test("marca no Grafite é branca", async ({ page, app }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await app.abrir();
   const marca = page.getByRole("img", { name: lerProduto().nome, exact: true });
@@ -25,9 +25,7 @@ test("marca no Grafite é branca", async ({ page, app }, info) => {
     el.parentElement.style.backgroundColor = "rgb(0, 0, 0)";
     menu.style.backgroundColor = "rgb(0, 0, 0)";
   });
-  const captura = (await marca.screenshot({ path: info.outputPath("marca-grafite.png") })).toString(
-    "base64",
-  );
+  const captura = (await marca.screenshot()).toString("base64");
   const medida = await page.evaluate(async (dados) => {
     const imagem = new Image();
     imagem.src = `data:image/png;base64,${dados}`;

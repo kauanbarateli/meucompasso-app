@@ -268,7 +268,15 @@ export function Mc06Harness() {
   return (
     <ProvedorDoCliente dados={ligacao.dados} ids={ids} relogio={relogio} navegacao={navegacao}>
       <div data-rede-do-ensaio={redeBoa ? "online" : "offline"}>
-        <ProvedorDeTarefas retomar={false} somenteLeitura={!redeBoa} escrita={ligacao.escrita}>
+        <ProvedorDeTarefas
+          retomar={false}
+          somenteLeitura={!redeBoa}
+          escrita={
+            new URLSearchParams(location.search).get("semFila") === "sim"
+              ? undefined
+              : ligacao.escrita
+          }
+        >
           <ListaDeTarefas />
         </ProvedorDeTarefas>
       </div>

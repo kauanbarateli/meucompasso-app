@@ -110,11 +110,14 @@ export function JanelaDeBusca({
         setTimeout(() => pedirComando(item.comando, (tela) => navegacao.irPara(tela), acionador));
         return;
       }
+      if (item.endereco) return;
       // Depois de a janela sair do histórico: a tela do registro lê o parâmetro do endereço.
       setTimeout(() => {
         navegacao.irPara(item.destino.tela);
         const url = new URL(location.href);
-        url.searchParams.set(item.destino.parametro, item.registro.id);
+        url.searchParams.set(item.destino.parametro, item.documento ?? item.registro.id);
+        if (item.documento) url.searchParams.set("fala", item.registro.id);
+        if (item.periodo) url.searchParams.set("mes", item.periodo);
         history.replaceState(history.state, "", url);
         // A tela que já estava aberta só relê o endereço quando ele anuncia que mudou.
         dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
@@ -192,6 +195,8 @@ export function JanelaDeBusca({
       return;
     }
     escolhido.current = opcao;
+    if (opcao.tipo === "item" && opcao.endereco)
+      window.open(opcao.endereco, "_blank", "noopener,noreferrer");
     // Guardar o que foi aberto não pode atrasar nem impedir a abertura.
     if (opcao.tipo === "item" && !noAparelho) {
       void porta
@@ -296,10 +301,10 @@ export function JanelaDeBusca({
       <DialogoCorpo>
         <Campo
           id={`${base}-campo`}
-          rotulo="Buscar tarefas, notas e projetos"
+          rotulo="Buscar no aplicativo"
           rotuloOculto
           icone="busca"
-          placeholder="Buscar tarefas, notas e projetos"
+          placeholder="Buscar no aplicativo"
           type="text"
           inputMode="search"
           autoComplete="off"

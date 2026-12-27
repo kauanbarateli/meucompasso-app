@@ -8,6 +8,7 @@ import type { Sessao } from "../identidade.ts";
 import type { FinalidadeDeArquivo, Transacao } from "../modulo.ts";
 import { contaComAceite } from "./aceite.ts";
 import { canonico } from "./canonico.ts";
+import { exigirCotaDeArquivo } from "./cotas-conta-nova.ts";
 import {
   ImagemGrande,
   ImagemInvalida,
@@ -16,6 +17,34 @@ import {
 } from "./imagens.ts";
 import { LIMITES } from "./limites.ts";
 import { Recusa } from "./recusa.ts";
+
+/** Reconhece o contêiner ZIP pelos bytes; o desconhecido continua binário sem prévia. */
+function tipoDeArquivoComum(inicio: Buffer, cauda: Buffer, tamanho: number): string {
+  const zipLocal = inicio.length >= 4 && inicio.readUInt32LE(0) === 0x04034b50;
+  if (zipLocal) {
+    for (let posicao = cauda.length - 22; posicao >= 0; posicao--) {
+      if (cauda.readUInt32LE(posicao) !== 0x06054b50) continue;
+      const comentario = cauda.readUInt16LE(posicao + 20);
+      const tamanhoDaLista = cauda.readUInt32LE(posicao + 12);
+      const inicioDaLista = cauda.readUInt32LE(posicao + 16);
+      const listaNaCauda = inicioDaLista - (tamanho - cauda.length);
+      if (
+        posicao + 22 + comentario === cauda.length &&
+        cauda.readUInt16LE(posicao + 4) === 0 &&
+        cauda.readUInt16LE(posicao + 6) === 0 &&
+        cauda.readUInt16LE(posicao + 8) > 0 &&
+        cauda.readUInt16LE(posicao + 8) === cauda.readUInt16LE(posicao + 10) &&
+        tamanhoDaLista >= 46 &&
+        listaNaCauda >= 0 &&
+        listaNaCauda + 4 <= posicao &&
+        cauda.readUInt32LE(listaNaCauda) === 0x02014b50 &&
+        inicioDaLista + tamanhoDaLista === tamanho - (cauda.length - posicao)
+      )
+        return "application/zip";
+    }
+  }
+  return "application/octet-stream";
+}
 
 class ArquivoInvalido extends Error {}
 type ResultadoNoBanco = "applied" | "rejected" | "conflict";
@@ -242,6 +271,7 @@ export async function finalizarArquivo(
   let armazenado: Buffer | null = null;
   let tamanhoArmazenado = tamanho;
   const partesImagem: Buffer[] = [];
+  const partesDoComum: Buffer[] = [];
   let tipo: string | null = null;
   let cauda = Buffer.alloc(0);
   const conferido = chegada.pipeThrough(
@@ -261,6 +291,8 @@ export async function finalizarArquivo(
         hash.update(parte);
         const fim = parte.byteLength > 2048 ? parte.subarray(parte.byteLength - 2048) : parte;
         cauda = Buffer.from(Buffer.concat([cauda, fim]).subarray(-2048));
+        if (preparo.finalidade.tipos.includes("application/octet-stream") && tamanho <= 10_000_000)
+          partesDoComum.push(Buffer.from(parte));
         if (preparo.finalidade.imagem) partesImagem.push(Buffer.from(parte));
         else controle.enqueue(parte);
       },
@@ -283,7 +315,13 @@ export async function finalizarArquivo(
           !preparo.finalidade.imagem
         )
           tipo = "application/pdf";
-        else throw new ArquivoInvalido();
+        else if (preparo.finalidade.tipos.includes("application/octet-stream")) {
+          const amostra = partesDoComum.length ? Buffer.concat(partesDoComum) : cauda;
+          const detectado = tipoDeArquivoComum(inicio, amostra, vistos);
+          tipo = preparo.finalidade.tipos.includes(detectado)
+            ? detectado
+            : "application/octet-stream";
+        } else throw new ArquivoInvalido();
         armazenado = digest;
       },
     }),
@@ -316,6 +354,19 @@ export async function finalizarArquivo(
       tipo = imagem.tipo;
       tamanhoArmazenado = imagem.bytes.byteLength;
       if (tamanhoArmazenado > LIMITES.arquivos.arquivoBytes) throw new ImagemInvalida();
+      const cotas = fontes.cotasDeContaNova?.() ?? null;
+      if (cotas)
+        await fontes.banco.comoPessoa(sessao.titular, async (banco) => {
+          await travarContador(banco);
+          await exigirCotaDeArquivo(banco, sessao.titular, cotas, tamanhoArmazenado, versao);
+          const atualizada = await sql<{ id: string }>`UPDATE stored_versions
+          SET quota_reserved_size = greatest(declared_size, ${tamanhoArmazenado})
+          WHERE owner_id = ${sessao.titular} AND id = ${versao} AND status = 'checking'
+            AND checking_token = ${preparo.token} AND checking_until > statement_timestamp() RETURNING id`.execute(
+            banco,
+          );
+          if (!atualizada.rows[0]) throw new Recusa("em_andamento");
+        });
       armazenado = createHash("sha256").update(imagem.bytes).digest();
       const bytes = new ReadableStream<Uint8Array>({
         start(controle) {
@@ -363,6 +414,23 @@ export async function finalizarArquivo(
       );
       await registrar(banco, "conflict");
       return "conflict" as const;
+    }
+    // A finalidade pode apenas vetar, depois de todas as verificações e antes de publicar.
+    if (
+      preparo.finalidade.conferirPublicacao &&
+      !(await preparo.finalidade.conferirPublicacao({
+        banco,
+        titular: sessao.titular,
+        objeto,
+        versao,
+      }))
+    ) {
+      await sql`UPDATE stored_versions SET status = 'invalid', checking_token = NULL,
+        checking_until = NULL, finished_at = statement_timestamp(), version = version + 1
+        WHERE owner_id = ${sessao.titular} AND id = ${versao} AND status = 'checking'
+          AND checking_token = ${preparo.token}`.execute(banco);
+      await registrar(banco, "rejected");
+      return "rejected" as const;
     }
     const gravada = await sql<{
       id: string;

@@ -27,8 +27,6 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
   const [enviando, setEnviando] = useState(false);
   /** Sem resposta, o mesmo pedido sai de novo como a mesma operação. */
   const anterior = useRef<{ conteudo: string; operacao: Operacao } | null>(null);
-  const quemPediu = useRef<HTMLElement | null>(null);
-
   if (!dados) {
     if (!erro) return <Esqueleto rotulo="Carregando atalhos…" />;
     const codigo = erro instanceof FalhaDeDados ? erro.codigo : null;
@@ -92,12 +90,6 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
     void gravar(novas);
   }
 
-  function encerrar() {
-    setTrocando(null);
-    const volta = quemPediu.current;
-    setTimeout(() => volta?.focus());
-  }
-
   function ouvir(evento: KeyboardEvent, comando: ComandoDeTeclado) {
     // Tab sai da escolha, como de qualquer campo.
     if (evento.key === "Tab" && !evento.altKey && !evento.ctrlKey && !evento.metaKey) return;
@@ -105,7 +97,7 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
     // A tecla é da escolha: nem a busca nem outro atalho a usam.
     evento.preventDefault();
     evento.stopPropagation();
-    if (evento.key === "Escape") return encerrar();
+    if (evento.key === "Escape") return setTrocando(null);
     const combinacao = combinacaoDe(evento);
     if (!combinacao) return setAviso("Use Control, Option ou Command junto de outra tecla.");
     const nome = nomeDaCombinacao(combinacao, apple);
@@ -115,10 +107,12 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
     if (outro)
       return setAviso(`${nome} já é de “${outro.nome}”. Tire de lá primeiro ou escolha outra.`);
     setAviso(null);
-    encerrar();
+    setTrocando(null);
     escolher(comando, combinacao);
   }
 
+  // Enquanto grava, os botões usam `aria-disabled`: com `disabled` o navegador tiraria o foco. O
+  // que fica sem ter o que fazer manda o foco adiante no próprio clique.
   return (
     <Bloco titulo="Atalhos do teclado" icone="lista">
       <p className="atalhos-explicacao">
@@ -148,10 +142,11 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
               ) : (
                 <Botao
                   variante="contorno"
-                  disabled={enviando}
+                  aria-disabled={enviando}
                   aria-label={`Trocar o atalho: ${comando.nome}`}
                   onClick={(evento) => {
-                    quemPediu.current = evento.currentTarget;
+                    // O Safari não foca o botão clicado, e é ele que ouve a combinação.
+                    evento.currentTarget.focus();
                     setAviso(null);
                     setTrocando(comando.id);
                   }}
@@ -161,9 +156,14 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
               )}
               <Botao
                 variante="texto"
-                disabled={enviando || !combinacao}
+                disabled={!combinacao}
+                aria-disabled={enviando}
                 aria-label={`Tirar o atalho: ${comando.nome}`}
-                onClick={() => escolher(comando, null)}
+                onClick={(evento) => {
+                  // Sem atalho não há o que tirar: o foco vai ao Trocar da linha.
+                  evento.currentTarget.closest("li")?.querySelector("button")?.focus();
+                  escolher(comando, null);
+                }}
               >
                 Tirar
               </Botao>
@@ -179,8 +179,13 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
       )}
       <Botao
         variante="texto"
-        disabled={enviando || !Object.keys(escolhas).length}
-        onClick={() => {
+        disabled={!Object.keys(escolhas).length}
+        aria-disabled={enviando}
+        onClick={(evento) => {
+          // Depois de restaurar não há o que restaurar: o foco vai ao começo da lista.
+          evento.currentTarget.parentElement
+            ?.querySelector<HTMLButtonElement>("li button")
+            ?.focus();
           setAviso(null);
           void gravar({});
         }}

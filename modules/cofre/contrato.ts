@@ -56,6 +56,15 @@ export const pedidoDeTroca = z.strictObject({
   recovery_verifier_hash: resumo,
 });
 
+/** A confirmação é explícita: a senha é da conta e nunca é gravada pelo Cofre. */
+export const pedidoDeReinicio = z.strictObject({
+  vault_id: idDoCofre,
+  revision: z.number().int().positive(),
+  generation: z.number().int().positive().safe(),
+  account_password: z.string().min(1).max(1024),
+  confirm: z.literal(true),
+});
+
 /** As provas só seguem no corpo de operações privadas e nunca no diário. */
 export const pedidoDeAbertura = z.strictObject({
   vault_id: idDoCofre,

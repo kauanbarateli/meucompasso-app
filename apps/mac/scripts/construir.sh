@@ -15,6 +15,7 @@
 #   CHAVE_DAS_VERSOES         chave pública Ed25519, em base64; sem a variável, a de identidade.json.
 #                             Sem endereço ou sem chave, o app não procura atualização
 #   IDENTIDADE_DE_ASSINATURA  ver assinar.sh
+#   GRUPO_DO_WIDGET          grupo habilitado pela equipe Apple; vazio não inclui o widget
 set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -56,6 +57,13 @@ if [ -n "$proprio" ]; then
     { echo "--identificador só vale para o app de teste e termina em .teste." >&2; exit 64; }
   identificador="$proprio"
 fi
+if [ -n "${GRUPO_DO_WIDGET:-}" ]; then
+  [[ "$GRUPO_DO_WIDGET" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "Grupo do widget inválido." >&2; exit 64; }
+  [ -z "$ensaio$teste" ] || { echo "O app de ensaio ou teste não usa o grupo do app real." >&2; exit 64; }
+  [ -n "${IDENTIDADE_DE_ASSINATURA:-}" ] && [ "$IDENTIDADE_DE_ASSINATURA" != "-" ] ||
+    { echo "O widget precisa da identidade de assinatura da equipe." >&2; exit 64; }
+fi
+
 contrato="$(ler "$raiz/contracts/sync/v1/comando.schema.json" properties.contract.const)"
 contrato="${contrato##*/v}"
 
@@ -64,7 +72,7 @@ contrato="${contrato##*/v}"
 opcoes=(-c release --arch arm64 --package-path "$raiz/apps/mac"
   --scratch-path "$raiz/dist/mac/swift${ensaio:+-ensaio}")
 [ -n "$ensaio" ] && opcoes+=(-Xswiftc -DENSAIO)
-swift build "${opcoes[@]}"
+swift build "${opcoes[@]}" --product Principal
 binario="$(swift build "${opcoes[@]}" --show-bin-path)/Principal"
 
 app="$destino/$arquivo.app"
@@ -122,5 +130,37 @@ fi
 
 if [ -n "$recibo" ]; then printf '%s' "$recibo" >"$app/Contents/Resources/recibo"; fi
 
-bash "$raiz/apps/mac/scripts/assinar.sh" "$app" "$identificador"
+entitlements="$raiz/apps/mac/App/entitlements.plist"
+if [ -n "${GRUPO_DO_WIDGET:-}" ]; then
+  swift build "${opcoes[@]}" --product ExtensaoWidget
+  widget="$app/Contents/PlugIns/ResumoWidget.appex"
+  mkdir -p "$widget/Contents/MacOS"
+  cp "$(swift build "${opcoes[@]}" --show-bin-path)/ExtensaoWidget" "$widget/Contents/MacOS/ExtensaoWidget"
+  wi="$widget/Contents/Info.plist"
+  plutil -create xml1 "$wi"
+  plutil -insert CFBundleIdentifier -string "$identificador.widget" "$wi"
+  plutil -insert CFBundleExecutable -string ExtensaoWidget "$wi"
+  plutil -insert CFBundleName -string "Seu dia" "$wi"
+  plutil -insert CFBundlePackageType -string 'XPC!' "$wi"
+  plutil -insert CFBundleInfoDictionaryVersion -string 6.0 "$wi"
+  plutil -insert CFBundleShortVersionString -string "${versao:-$(ler "$identidade" versao)}" "$wi"
+  plutil -insert CFBundleVersion -string "${compilacao:-$(ler "$identidade" compilacao)}" "$wi"
+  plutil -insert LSMinimumSystemVersion -string "$(ler "$identidade" sistemaMinimo)" "$wi"
+  plutil -insert GrupoDoWidget -string "$GRUPO_DO_WIDGET" "$wi"
+  plutil -insert NSExtension -json '{"NSExtensionPointIdentifier":"com.apple.widgetkit-extension"}' "$wi"
+  texto GrupoDoWidget "$GRUPO_DO_WIDGET"
+  entitlements="$(mktemp -t widget-entitlements)"
+  widget_entitlements="$(mktemp -t widget-extensao)"
+  trap 'rm -f "$entitlements" "$widget_entitlements"' EXIT
+  cp "$raiz/apps/mac/App/entitlements.plist" "$entitlements"
+  plutil -insert com.apple.security.application-groups -json "[\"$GRUPO_DO_WIDGET\"]" "$entitlements"
+  plutil -create xml1 "$widget_entitlements"
+  plutil -insert com.apple.security.app-sandbox -bool true "$widget_entitlements"
+  plutil -insert com.apple.security.application-groups -json "[\"$GRUPO_DO_WIDGET\"]" "$widget_entitlements"
+  codesign --force --sign "$IDENTIDADE_DE_ASSINATURA" --options runtime --timestamp \
+    --identifier "$identificador.widget" --entitlements "$widget_entitlements" "$widget"
+  codesign --verify --strict "$widget"
+fi
+
+bash "$raiz/apps/mac/scripts/assinar.sh" "$app" "$identificador" "$entitlements"
 echo "$app"

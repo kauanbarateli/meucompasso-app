@@ -8,6 +8,7 @@ import {
   type PortaDeDadosDoMac,
   recusaDoPedido,
 } from "@app/cliente/mac";
+import { catalogoLocalDeEstudos, preferenciaInicialDeEstudos } from "@app/estudos/local";
 import { catalogoLocalDeHabitos } from "@app/habitos/local";
 import { catalogoLocalDeNotas } from "@app/notas/local";
 import { ID_DO_ESTADO_DO_PAINEL } from "@app/painel/dominio";
@@ -197,6 +198,7 @@ export function criarSincronizacaoDoMac(
       ...catalogoLocalDeTarefas,
       ...catalogoLocalDeCaptura,
       ...catalogoLocalDeHabitos,
+      ...catalogoLocalDeEstudos,
       ...catalogoLocalDeNotas,
       ...catalogoLocalDoPainel,
       ...catalogoLocalDeProjetos,
@@ -208,6 +210,7 @@ export function criarSincronizacaoDoMac(
         version: 1,
         fields: { state: null },
       },
+      preferenciaInicialDeEstudos,
     ],
     transporte: { titular: dados.conta, enviar, receber },
   });

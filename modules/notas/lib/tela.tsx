@@ -1,6 +1,18 @@
 /** A tela de Notas: cadernos e notas à esquerda, a nota aberta à direita. */
-import { useCliente, useConsulta, useRevalidar } from "@app/cliente/interface";
+
+import { FalhaGuardadaNaFila } from "@app/cliente/dados";
+import {
+  useCliente,
+  useConsulta,
+  useJanelaAberta,
+  useProtegerRascunho,
+  useRevalidar,
+} from "@app/cliente/interface";
+import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
 import { Botao, Esqueleto, Icone, type NomeIcone, TelaEstado } from "@app/ui";
+import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
+import { MenuDeContexto } from "@app/ui/menu-de-contexto";
+import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type NotaNaLista, respostaCadernos, respostaNota, respostaNotas } from "../contrato.ts";
 import { escreverDocumento, lerDocumento, primeiraLinha } from "../dominio.ts";
@@ -66,12 +78,42 @@ export function TelaNotas({
   );
 
   const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [loteEmCurso, setLoteEmCurso] = useState(false);
+  const exclusaoEmLote = useJanelaAberta<HTMLElement>();
+  const [destinoDoLote, setDestinoDoLote] = useState("");
+  const [resultadoDoLote, setResultadoDoLote] = useState<{
+    texto: string;
+    falhas: Array<{ id: string; texto: string }>;
+    inversos: Array<{
+      id: string;
+      titulo: string;
+      versao: number;
+      campo: "archived" | "notebook_id";
+      antes: string | boolean | null;
+      depois: string | boolean | null;
+      depoisDe?: string;
+    }>;
+  } | null>(null);
+  useProtegerRascunho(loteEmCurso);
   const [aberta, setAberta] = useState<string | null>(null);
+  useEffect(() => {
+    const abrirCaderno = () => {
+      const url = new URL(location.href);
+      const id = url.searchParams.get("caderno");
+      if (!id || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return;
+      url.searchParams.delete("caderno");
+      history.replaceState(history.state, "", url);
+      setFiltro(id);
+    };
+    abrirCaderno();
+    window.addEventListener("popstate", abrirCaderno);
+    return () => window.removeEventListener("popstate", abrirCaderno);
+  }, []);
   /** A nota cujas versões estão lado a lado no painel. */
   const [comparando, setComparando] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; desfazer?: () => void } | null>(null);
-  const [janela, setJanela] = useState<Janela | null>(null);
+  const janela = useJanelaAberta<Janela>();
   const [recorte, setRecorte] = useState<{ filtro: Filtro; itens: NotaNaLista[] } | null>(null);
   const cartoes = useRef(new Map<string, HTMLButtonElement>());
   const anterior = useRef<string | null>(null);
@@ -123,6 +165,7 @@ export function TelaNotas({
     truncada && recorte?.filtro === filtro && filtro !== "todas"
       ? recorte.itens
       : lidas.filter((nota) => filtro === "todas" || (nota.notebook_id ?? "quick") === filtro);
+  const selecao = useSelecaoMultipla(doFiltro.map((nota) => nota.id));
   /** As que ainda não existem no serviço aparecem na lista, para não sumirem da vista. */
   const novas = [...edicoes.notas.values()].filter(
     ({ salvamento }) =>
@@ -236,7 +279,7 @@ export function TelaNotas({
     const { salvamento } = edicao;
     await salvamento.salvarJa();
     if (!confirmado && salvamento.pendente()) {
-      setJanela({ tipo: "nao-salva" });
+      janela.abrir({ tipo: "nao-salva" });
       return;
     }
     // A que já foi excluída em outro lugar não se exclui de novo: só sai desta tela.
@@ -261,6 +304,182 @@ export function TelaNotas({
         });
       },
     });
+  }
+
+  function devolverFocoDoLote(id?: string) {
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      (id ? cartoes.current.get(id) : null)?.focus();
+      if (document.activeElement === document.body)
+        document.querySelector<HTMLElement>(".notas-topo h1")?.focus();
+    });
+  }
+
+  async function organizarSelecionadas(
+    campo: "archived" | "notebook_id",
+    depois: boolean | string | null,
+  ) {
+    if (loteEmCurso) return;
+    const selecionadas = doFiltro.filter((nota) => selecao.escolhidos.has(nota.id));
+    const comTextoPendente = selecionadas.filter((nota) =>
+      edicoes.notas.get(nota.id)?.salvamento.pendente(),
+    );
+    const prontas = selecionadas.filter(
+      (nota) => !edicoes.notas.get(nota.id)?.salvamento.pendente(),
+    );
+    const antesPorId = new Map(
+      prontas.map((nota) => [nota.id, campo === "archived" ? nota.archived : nota.notebook_id]),
+    );
+    const trabalhos = prepararLote(
+      prontas.map((nota) => ({
+        titulo: tituloNaLista(nota.title, nota.first_line),
+        comando: {
+          command: "organizarNota",
+          entity_id: nota.id,
+          observed_version: nota.version,
+          changes: { [campo]: { seen: antesPorId.get(nota.id), next: depois } },
+        },
+      })),
+      { ids, relogio },
+    );
+    setLoteEmCurso(true);
+    try {
+      const resultado = await enviarLote(trabalhos, porta, {
+        simultaneos: 1,
+        acompanhamento: { conta: porta.conta, acao: "Lote de notas" },
+      });
+      const naFila = resultado.falhas.filter(({ erro }) => erro instanceof FalhaGuardadaNaFila);
+      const inversos = [
+        ...resultado.enviados
+          .filter(({ resposta }) => podeDesfazer(resposta))
+          .map(({ trabalho, resposta }) => ({
+            id: trabalho.id,
+            titulo: trabalho.titulo,
+            versao: resposta.version ?? 0,
+            campo,
+            antes: antesPorId.get(trabalho.id) ?? null,
+            depois,
+          })),
+        ...naFila.map(({ trabalho }) => ({
+          id: trabalho.id,
+          titulo: trabalho.titulo,
+          versao: trabalho.pedido.observed_version ?? 1,
+          campo,
+          antes: antesPorId.get(trabalho.id) ?? null,
+          depois,
+          depoisDe: trabalho.pedido.operation_id,
+        })),
+      ];
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} notas alteradas.${naFila.length ? ` ${naFila.length} na fila deste Mac.` : ""}`,
+        inversos,
+        falhas: [
+          ...resultado.falhas
+            .filter(({ erro }) => !(erro instanceof FalhaGuardadaNaFila))
+            .map(({ trabalho }) => ({ id: trabalho.id, texto: trabalho.titulo })),
+          ...comTextoPendente.map((nota) => ({
+            id: nota.id,
+            texto: `${tituloNaLista(nota.title, nota.first_line)}: salve o texto antes de organizar.`,
+          })),
+        ],
+      });
+      selecao.limpar();
+      devolverFocoDoLote(selecionadas[0]?.id);
+      revalidar(["notas", "cadernos"]);
+    } finally {
+      setLoteEmCurso(false);
+    }
+  }
+  async function excluirSelecionadas() {
+    if (loteEmCurso) return;
+    const selecionadas = doFiltro.filter((nota) => selecao.escolhidos.has(nota.id));
+    const pendentes = selecionadas.filter((nota) =>
+      edicoes.notas.get(nota.id)?.salvamento.pendente(),
+    );
+    const prontas = selecionadas.filter(
+      (nota) => !edicoes.notas.get(nota.id)?.salvamento.pendente(),
+    );
+    const trabalhos = prepararLote(
+      prontas.map((nota) => ({
+        titulo: tituloNaLista(nota.title, nota.first_line),
+        comando: excluirNota(nota.id, nota.version),
+      })),
+      { ids, relogio },
+    );
+    setLoteEmCurso(true);
+    try {
+      const resultado = await enviarLote(trabalhos, porta, {
+        simultaneos: 1,
+        acompanhamento: { conta: porta.conta, acao: "Lote de notas" },
+      });
+      for (const { trabalho } of resultado.enviados) {
+        edicoes.descartar(trabalho.id);
+        if (aberta === trabalho.id) setAberta(null);
+      }
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} notas excluídas.`,
+        inversos: [],
+        falhas: [
+          ...resultado.falhas.map(({ trabalho, erro }) => ({
+            id: trabalho.id,
+            texto:
+              erro instanceof FalhaGuardadaNaFila
+                ? `${trabalho.titulo}: guardada na fila deste Mac.`
+                : trabalho.titulo,
+          })),
+          ...pendentes.map((nota) => ({
+            id: nota.id,
+            texto: `${tituloNaLista(nota.title, nota.first_line)}: salve o texto antes de excluir.`,
+          })),
+        ],
+      });
+      selecao.limpar();
+      devolverFocoDoLote(selecionadas[0]?.id);
+      revalidar(["notas", "cadernos", "notasExcluidas"]);
+    } finally {
+      setLoteEmCurso(false);
+    }
+  }
+  async function desfazerNotas() {
+    if (!resultadoDoLote || loteEmCurso) return;
+    const trabalhos = prepararLote(
+      resultadoDoLote.inversos.map((item) => ({
+        titulo: item.titulo,
+        comando: {
+          command: "organizarNota",
+          entity_id: item.id,
+          observed_version: item.versao,
+          changes: { [item.campo]: { seen: item.depois, next: item.antes } },
+        },
+      })),
+      { ids, relogio },
+    );
+    const comDependencias = trabalhos.map((trabalho) => {
+      const anterior = resultadoDoLote.inversos.find((item) => item.id === trabalho.id)?.depoisDe;
+      return anterior ? { ...trabalho, pedido: { ...trabalho.pedido, after: anterior } } : trabalho;
+    });
+    setLoteEmCurso(true);
+    try {
+      const resultado = await enviarLote(comDependencias, porta, {
+        simultaneos: 1,
+        acompanhamento: { conta: porta.conta, acao: "Lote de notas" },
+      });
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} notas desfeitas.`,
+        inversos: [],
+        falhas: resultado.falhas.map(({ trabalho, erro }) => ({
+          id: trabalho.id,
+          texto:
+            erro instanceof FalhaGuardadaNaFila
+              ? `${trabalho.titulo}: guardada na fila deste Mac.`
+              : trabalho.titulo,
+        })),
+      });
+      devolverFocoDoLote(resultadoDoLote.inversos[0]?.id);
+      revalidar(["notas", "cadernos"]);
+    } finally {
+      setLoteEmCurso(false);
+    }
   }
 
   if (!cadernos.dados || !todas.dados) {
@@ -308,22 +527,53 @@ export function TelaNotas({
     versoes = 0,
   ) => (
     <li key={id}>
-      <button
-        type="button"
-        className="notas-cartao"
-        aria-current={aberta === id ? "true" : undefined}
-        ref={(elemento) => {
-          if (elemento) cartoes.current.set(id, elemento);
-          else cartoes.current.delete(id);
-        }}
-        onClick={() => void abrir(id)}
+      {doFiltro.some((nota) => nota.id === id) && (
+        <input
+          type="checkbox"
+          aria-label={`Selecionar ${titulo}`}
+          checked={selecao.escolhidos.has(id)}
+          onChange={() => {}}
+          onKeyDown={(evento) => selecao.teclado(evento, id)}
+          onClick={(evento) =>
+            selecao.escolher(id, { intervalo: evento.shiftKey, adicionar: true })
+          }
+        />
+      )}
+      <MenuDeContexto
+        rotulo={`Menu da nota ${titulo}`}
+        acoes={[{ id: "abrir", texto: "Abrir", executar: () => cartoes.current.get(id)?.click() }]}
       >
-        <Icone nome="arquivo" />
-        <span className="notas-cartao-titulo">{titulo}</span>
-        <span className="notas-cartao-caderno">{caderno}</span>
-        <span className="notas-cartao-data">{naoSalva ? "Não foi salvo" : detalhe}</span>
-        {versoes > 0 && <span className="notas-cartao-versoes">≠ Duas versões</span>}
-      </button>
+        <button
+          type="button"
+          className="notas-cartao"
+          aria-current={aberta === id ? "true" : undefined}
+          ref={(elemento) => {
+            if (elemento) {
+              cartoes.current.set(id, elemento);
+              selecao.elementos.current.set(id, elemento);
+            } else {
+              cartoes.current.delete(id);
+              selecao.elementos.current.delete(id);
+            }
+          }}
+          onKeyDown={(evento) => selecao.teclado(evento, id)}
+          onClick={(evento) => {
+            if (evento.shiftKey || evento.metaKey || evento.ctrlKey) {
+              evento.preventDefault();
+              selecao.escolher(id, {
+                intervalo: evento.shiftKey,
+                adicionar: evento.metaKey || evento.ctrlKey,
+              });
+            } else void abrir(id);
+          }}
+        >
+          <Icone nome="arquivo" />
+          <span className="notas-cartao-titulo">{titulo}</span>
+          <span className="notas-cartao-caderno">{caderno}</span>
+          <span className="notas-cartao-data">{naoSalva ? "Não foi salvo" : detalhe}</span>
+          {versoes > 0 && <span className="notas-cartao-versoes">≠ Duas versões</span>}
+        </button>
+      </MenuDeContexto>
     </li>
   );
 
@@ -348,6 +598,88 @@ export function TelaNotas({
         )}
       </p>
 
+      {selecao.escolhidos.size > 0 && (
+        <div role="status">
+          {selecao.escolhidos.size} notas selecionadas.
+          <Botao
+            disabled={loteEmCurso}
+            onClick={() => void organizarSelecionadas("archived", true)}
+          >
+            Arquivar selecionadas
+          </Botao>
+          <Botao
+            disabled={loteEmCurso}
+            onClick={(evento) => exclusaoEmLote.abrir(evento.currentTarget)}
+          >
+            Excluir selecionadas
+          </Botao>
+          <label>
+            Destino{" "}
+            <select
+              value={destinoDoLote}
+              onChange={(evento) => setDestinoDoLote(evento.currentTarget.value)}
+            >
+              <option value="">Escolha o destino</option>
+              <option value="quick">Notas rápidas</option>
+              {lista.map((caderno) => (
+                <option key={caderno.id} value={caderno.id}>
+                  {caderno.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Botao
+            disabled={loteEmCurso || !destinoDoLote}
+            onClick={() =>
+              void organizarSelecionadas(
+                "notebook_id",
+                destinoDoLote === "quick" ? null : destinoDoLote,
+              )
+            }
+          >
+            Mover selecionadas
+          </Botao>
+          <Botao
+            variante="texto"
+            onClick={() => {
+              const foco = [...selecao.escolhidos][0];
+              selecao.limpar();
+              devolverFocoDoLote(foco);
+            }}
+          >
+            Limpar seleção
+          </Botao>
+        </div>
+      )}
+      {exclusaoEmLote.montar((acionador, fechar) => (
+        <ConfirmarExclusao
+          quantidade={selecao.escolhidos.size}
+          nome="notas"
+          acionador={acionador}
+          aoFechar={fechar}
+          aoConfirmar={() => void excluirSelecionadas()}
+        />
+      ))}
+      {resultadoDoLote && (
+        <div role="status">
+          {resultadoDoLote.texto}
+          {resultadoDoLote.inversos.length > 0 && (
+            <Botao disabled={loteEmCurso} onClick={() => void desfazerNotas()}>
+              Desfazer
+            </Botao>
+          )}
+          {resultadoDoLote.falhas.length > 0 && (
+            <>
+              <p>Confira estes registros:</p>
+              <ul>
+                {resultadoDoLote.falhas.map((falha) => (
+                  <li key={falha.id}>{falha.texto}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       <div className="notas-colunas">
         <div className="notas-indice">
           <section className="bloco" aria-labelledby="notas-cadernos">
@@ -364,20 +696,20 @@ export function TelaNotas({
               {linhaDeCaderno("excluidas", "Excluídas", null, "arquivo")}
             </ul>
             <div className="notas-acoes-do-caderno">
-              <Botao variante="texto" onClick={() => setJanela({ tipo: "novo" })}>
+              <Botao variante="texto" onClick={() => janela.abrir({ tipo: "novo" })}>
                 Novo caderno
               </Botao>
               {cadernoAberto && (
                 <>
                   <Botao
                     variante="texto"
-                    onClick={() => setJanela({ tipo: "renomear", caderno: cadernoAberto })}
+                    onClick={() => janela.abrir({ tipo: "renomear", caderno: cadernoAberto })}
                   >
                     Renomear caderno
                   </Botao>
                   <Botao
                     variante="texto"
-                    onClick={() => setJanela({ tipo: "excluir", caderno: cadernoAberto })}
+                    onClick={() => janela.abrir({ tipo: "excluir", caderno: cadernoAberto })}
                   >
                     Excluir caderno
                   </Botao>
@@ -435,7 +767,7 @@ export function TelaNotas({
                 )}
               </>
             )}
-            <Botao variante="suave" onClick={() => setJanela({ tipo: "rapida" })}>
+            <Botao variante="suave" onClick={() => janela.abrir({ tipo: "rapida" })}>
               <Icone nome="mais" /> Nova nota rápida
             </Botao>
           </section>
@@ -508,43 +840,44 @@ export function TelaNotas({
         </section>
       </div>
 
-      {janela?.tipo === "rapida" && (
-        <JanelaDeNotaRapida
-          edicoes={edicoes}
-          aoFechar={() => {
-            setJanela(null);
-            revalidar(["cadernos", "notas"]);
-          }}
-        />
-      )}
-      {(janela?.tipo === "novo" || janela?.tipo === "renomear") && (
-        <JanelaDeNome
-          caderno={janela.tipo === "renomear" ? janela.caderno : null}
-          aoFeito={(id) => {
-            setFiltro(id);
-            revalidar(["cadernos", "notas"]);
-          }}
-          aoFechar={() => setJanela(null)}
-        />
-      )}
-      {janela?.tipo === "nao-salva" && (
-        <JanelaDeTextoPorSalvar
-          aoExcluir={() => void excluir(true)}
-          aoFechar={() => setJanela(null)}
-        />
-      )}
-      {janela?.tipo === "excluir" && (
-        <JanelaDeExclusao
-          caderno={janela.caderno}
-          outros={lista.filter(({ id }) => id !== janela.caderno.id)}
-          aoFeito={() => {
-            setFiltro("todas");
-            setAviso({ texto: "Caderno excluído." });
-            revalidar(["cadernos", "notas", "notasExcluidas"]);
-          }}
-          aoFechar={() => setJanela(null)}
-        />
-      )}
+      {janela.montar((pedida, fechar) => (
+        <>
+          {pedida.tipo === "rapida" && (
+            <JanelaDeNotaRapida
+              edicoes={edicoes}
+              aoFechar={() => {
+                fechar();
+                revalidar(["cadernos", "notas"]);
+              }}
+            />
+          )}
+          {(pedida.tipo === "novo" || pedida.tipo === "renomear") && (
+            <JanelaDeNome
+              caderno={pedida.tipo === "renomear" ? pedida.caderno : null}
+              aoFeito={(id) => {
+                setFiltro(id);
+                revalidar(["cadernos", "notas"]);
+              }}
+              aoFechar={fechar}
+            />
+          )}
+          {pedida.tipo === "nao-salva" && (
+            <JanelaDeTextoPorSalvar aoExcluir={() => void excluir(true)} aoFechar={fechar} />
+          )}
+          {pedida.tipo === "excluir" && (
+            <JanelaDeExclusao
+              caderno={pedida.caderno}
+              outros={lista.filter(({ id }) => id !== pedida.caderno.id)}
+              aoFeito={() => {
+                setFiltro("todas");
+                setAviso({ texto: "Caderno excluído." });
+                revalidar(["cadernos", "notas", "notasExcluidas"]);
+              }}
+              aoFechar={fechar}
+            />
+          )}
+        </>
+      ))}
     </div>
   );
 }

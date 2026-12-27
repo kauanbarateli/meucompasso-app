@@ -18,7 +18,12 @@ import {
   respostaDetalheDoEvento,
   semanaPedida,
 } from "./contrato.ts";
-import { type DefinicaoDeEvento, type Evento, inicioDaSemana } from "./dominio.ts";
+import {
+  type DefinicaoDeEvento,
+  type Evento,
+  horarioNoRelogio,
+  inicioDaSemana,
+} from "./dominio.ts";
 import {
   montarAgendaDoPainel,
   montarAgendaDoSeuDia,
@@ -144,6 +149,19 @@ export const temAgendaNaCopia = ({ registros }: Visao) =>
   registros.some(({ type }) => TIPOS_NA_COPIA.has(type));
 
 export const leituraDaAgendaDoMotor = (visao: Visao): LeituraLocalDaAgenda => ({ visao });
+
+/** Onde estão, na cópia, os compromissos pedidos: é o que o plano de estudos lê sem rede. */
+export function horariosNaCopia(visao: Visao, ids: readonly string[], fusoDaConta: Fuso) {
+  const pedidos = new Set(ids);
+  const lidos = new Map<string, NonNullable<ReturnType<typeof horarioNoRelogio>>>();
+  for (const registro of doTipo(visao, "evento")) {
+    if (!pedidos.has(registro.entity_id)) continue;
+    const definicao = definicaoDoRegistro(registro);
+    const horario = definicao && horarioNoRelogio(definicao.schedule, fusoDaConta);
+    if (horario) lidos.set(registro.entity_id, horario);
+  }
+  return lidos;
+}
 
 interface ContaDaCopia {
   id: string;

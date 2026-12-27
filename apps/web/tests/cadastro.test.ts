@@ -3,6 +3,15 @@ import { TEXTOS } from "../legal/textos.ts";
 import { cadastroAberto } from "../servidor/cadastro.ts";
 
 describe("o interruptor do cadastro", () => {
+  it("a pausa fecha mesmo em casa e só o valor sim a ativa", () => {
+    expect(cadastroAberto({ APP_ORIGEM: "http://localhost:3000", CADASTRO_PAUSADO: "sim" })).toBe(
+      false,
+    );
+    expect(cadastroAberto({ APP_ORIGEM: "http://localhost:3000", CADASTRO_PAUSADO: "nao" })).toBe(
+      true,
+    );
+  });
+
   it.each([
     "http://localhost:3000",
     "http://127.0.0.1:3104",
@@ -30,6 +39,7 @@ describe("o interruptor do cadastro", () => {
   const RESPONDE = {
     RESPONSAVEL_PELOS_DADOS: "Organização de Teste",
     CONTATO_PARA_DADOS: "dados@exemplo.test",
+    CABECALHO_DE_REDE: "x-forwarded-for",
   };
 
   /** Os textos de hoje como ficam depois da revisão jurídica. */
@@ -65,12 +75,22 @@ describe("o interruptor do cadastro", () => {
   it("fora de casa, não abre sem quem responde pelos dados e sem o contato", () => {
     const publicado = { CADASTRO_ABERTO: "sim", APP_ORIGEM: "https://exemplo.com" };
     expect(cadastroAberto({ ...publicado, ...RESPONDE }, REVISADOS)).toBe(true);
-    for (const falta of Object.keys(RESPONDE)) {
+    for (const falta of ["RESPONSAVEL_PELOS_DADOS", "CONTATO_PARA_DADOS"]) {
       for (const valor of [undefined, "", "   "]) {
         const ambiente = { ...publicado, ...RESPONDE, [falta]: valor };
         expect(cadastroAberto(ambiente, REVISADOS)).toBe(false);
       }
     }
+  });
+
+  it("fora de casa, exige o cabeçalho confiável de rede configurado", () => {
+    const publicado = { CADASTRO_ABERTO: "sim", APP_ORIGEM: "https://exemplo.com", ...RESPONDE };
+    for (const CABECALHO_DE_REDE of [undefined, "", "   ", "nome inválido", "a,b"]) {
+      expect(cadastroAberto({ ...publicado, CABECALHO_DE_REDE }, REVISADOS)).toBe(false);
+    }
+    expect(cadastroAberto({ ...publicado, CABECALHO_DE_REDE: "x-forwarded-for" }, REVISADOS)).toBe(
+      true,
+    );
   });
 
   it("CADASTRO_ABERTO=sim abre fora de casa, e outro valor fecha até em casa", () => {

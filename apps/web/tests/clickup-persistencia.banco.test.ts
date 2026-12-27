@@ -48,6 +48,7 @@ beforeAll(async () => {
     conta: contaNoServidor,
     provedores: [],
     segredos: criarSegredos(null),
+    chaveDosResumos: "chave-sintetica",
     relogio: ambiente.relogio,
     ids: { novo: ambiente.novoId },
     retorno: () => "https://exemplo.invalid/retorno",

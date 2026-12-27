@@ -2,7 +2,12 @@
 
 import { type DiaCivil, diaCivilDe, type Fuso, paredeDe, somarDias } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
+import {
+  useCliente,
+  useConsulta,
+  useHistoricoDoDialogo,
+  useJanelaAberta,
+} from "@app/cliente/interface";
 import {
   Bloco,
   Botao,
@@ -164,10 +169,10 @@ function AgendaDoPainel() {
     if (mascara && dados?.google && filtrosIguais(mascara, dados.google.filter))
       mascararFiltro(clienteDados.conta, null);
   }, [clienteDados.conta, dados, mascara]);
-  const [externa, setExterna] = useState<{
+  const externa = useJanelaAberta<{
     ocorrencia: HorarioDaSemana;
     acionador: HTMLElement;
-  } | null>(null);
+  }>();
   if (!dados && !erro) {
     return (
       <Bloco titulo="Agenda" icone="calendario">
@@ -304,7 +309,7 @@ function AgendaDoPainel() {
                     data-categoria={ocorrencia.category}
                     data-recusado={ocorrencia.external.response === "recusado" || undefined}
                     onClick={(evento) =>
-                      setExterna({
+                      externa.abrir({
                         ocorrencia: ocorrencia as HorarioDaSemana,
                         acionador: evento.currentTarget,
                       })
@@ -342,20 +347,19 @@ function AgendaDoPainel() {
           })}
         </ol>
       )}
-      {externa && (
+      {externa.montar(({ ocorrencia, acionador }, fechar) => (
         <DetalheExterno
-          key={`${externa.ocorrencia.event_id}:${externa.ocorrencia.original_date}`}
-          ocorrencia={externa.ocorrencia}
-          acionador={externa.acionador}
+          ocorrencia={ocorrencia}
+          acionador={acionador}
           fuso={dados.time_zone}
           versao={dados.google?.version}
           aoAtualizar={tentarDeNovo}
           aoFechar={() => {
-            setExterna(null);
+            fechar();
             tentarDeNovo();
           }}
         />
-      )}
+      ))}
     </Bloco>
   );
 }

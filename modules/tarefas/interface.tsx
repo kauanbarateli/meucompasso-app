@@ -672,6 +672,7 @@ export function TarefasDeHoje() {
       </Bloco>
       {janela !== null && (
         <NovaTarefa
+          voltar="Voltar ao painel"
           key={janela.abertura}
           acionador={janela.acionador}
           fuso={fuso}
@@ -782,6 +783,7 @@ export function ListaDeTarefas({
       />
       {janela !== null && dados && (
         <NovaTarefa
+          voltar="Voltar às tarefas"
           key={janela.abertura}
           acionador={janela.acionador}
           fuso={dados.fuso}

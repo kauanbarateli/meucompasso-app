@@ -119,11 +119,13 @@ export function JanelaDeExtrato({
       if (pedido === sequencia.current) {
         const codigo = falha instanceof FalhaDeDados ? falha.codigo : "invalido";
         setErro(
-          codigo === "sem_permissao" || codigo === "nao_encontrado"
-            ? "Este acesso não permite conferir o extrato desta conta."
-            : codigo === "sem_resposta" || codigo === "sem_internet"
-              ? "Sem conexão para conferir. Tente novamente quando voltar."
-              : "Não foi possível conferir o arquivo. Confira o formato e tente novamente.",
+          codigo === "moeda_ofx_invalida"
+            ? "O extrato precisa estar em real brasileiro (BRL)."
+            : codigo === "sem_permissao" || codigo === "nao_encontrado"
+              ? "Este acesso não permite conferir o extrato desta conta."
+              : codigo === "sem_resposta" || codigo === "sem_internet"
+                ? "Sem conexão para conferir. Tente novamente quando voltar."
+                : "Não foi possível conferir o arquivo. Confira o formato e tente novamente.",
         );
       }
     } finally {
@@ -312,6 +314,18 @@ export function JanelaDeExtrato({
               Prévia de {previa.linhas.length}{" "}
               {previa.linhas.length === 1 ? "lançamento" : "lançamentos"}
             </h3>
+            {previa.identidadeConta === "divergente" && (
+              <p role="alert">
+                O banco, a agência ou a conta do OFX não corresponde à identidade antes confirmada
+                para esta conta bancária. Confira o arquivo antes de continuar.
+              </p>
+            )}
+            {previa.identidadeConta === "nao_confirmada" && (
+              <p>
+                A identidade deste OFX ainda não foi confirmada. Ela só poderá ser guardada quando a
+                confirmação da importação estiver disponível.
+              </p>
+            )}
             {previa.linhas.length === 0 ? (
               <p>O arquivo não tem lançamentos.</p>
             ) : (

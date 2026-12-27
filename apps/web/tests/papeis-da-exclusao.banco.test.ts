@@ -50,7 +50,7 @@ it("o executor só ultrapassa as próprias permissões por estas funções", asy
 });
 
 /** O papel que apaga só é assumido onde a exclusão acontece. */
-it("só dois lugares do serviço assumem o papel da exclusão", () => {
+it("o papel da exclusão só é assumido onde a exclusão acontece", () => {
   const raiz = new URL("../../../", import.meta.url);
   const fora = new Set(["node_modules", ".next", "tests", "testes", "dist"]);
   const assume = /set_config\(\s*'role',\s*'app_eraser'|SET\s+(LOCAL\s+)?ROLE\s+app_eraser/gi;
@@ -67,5 +67,12 @@ it("só dois lugares do serviço assumem o papel da exclusão", () => {
     }
   };
   for (const pasta of ["apps/web/", "packages/", "modules/"]) varrer(pasta);
-  expect(achados.sort()).toEqual(["packages/servidor/banco.ts", "packages/servidor/eliminacao.ts"]);
+  expect(achados.sort()).toEqual([
+    // A transação da conta em exclusão.
+    "packages/servidor/banco.ts",
+    // A abertura sem os sete dias, e a retomada na última etapa: anotar os códigos da identidade
+    // exige o papel do serviço, na mesma transação em que a conta sai em seguida.
+    "packages/servidor/eliminacao.ts",
+    "packages/servidor/eliminacao.ts",
+  ]);
 });

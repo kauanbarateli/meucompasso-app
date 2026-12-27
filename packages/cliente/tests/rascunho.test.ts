@@ -638,6 +638,45 @@ describe("depósito de rascunhos", () => {
     expect(await atual.ler("nova-tarefa", null)).toEqual(novo);
   });
 
+  it("texto escrito depois de outra aba salvar a mesma gaveta continua protegido", async () => {
+    const memoria = armazenamento();
+    const chave = await gerarChave();
+    const coordenacao = criarTrava();
+    const criar = () =>
+      criarDepositoDeRascunhos({
+        armazenamento: memoria,
+        chave,
+        autorizado: true,
+        cifra: webcrypto as unknown as Crypto,
+        trava: coordenacao,
+        agora,
+      });
+    const primeira = criar();
+    const segunda = criar();
+    const nota = {
+      ...rascunho,
+      tela: "detalhe-nota" as const,
+      registro: "nota-sintetica",
+      versao: 1,
+    };
+    // A primeira viu a gaveta vazia; a segunda escreveu, salvou e a esvaziou.
+    expect(await primeira.ler(nota.tela, nota.registro)).toBeNull();
+    expect(await segunda.gravar(nota)).toBe(true);
+    expect(await segunda.remover(nota.tela, nota.registro)).toBe(true);
+    const depois = { ...nota, descricao: "Texto escrito depois, só na primeira aba" };
+    expect(await primeira.gravar(depois)).toBe(true);
+    expect(await segunda.ler(nota.tela, nota.registro)).toEqual(depois);
+
+    // O que a primeira já tinha gravado e a outra tirou não volta; o que se escreve depois, sim.
+    expect(await segunda.remover(nota.tela, nota.registro)).toBe(true);
+    expect(await primeira.gravar(depois)).toBe(false);
+    expect(await primeira.gravar({ ...depois, versao: 2 })).toBe(false);
+    expect(await segunda.ler(nota.tela, nota.registro)).toBeNull();
+    const maisNovo = { ...depois, descricao: "Mais uma frase nova" };
+    expect(await primeira.gravar(maisNovo)).toBe(true);
+    expect(await segunda.ler(nota.tela, nota.registro)).toEqual(maisNovo);
+  });
+
   it("uma edição antiga não sobrescreve a edição de outra aba", async () => {
     const memoria = armazenamento();
     const coordenacao = criarTrava();

@@ -104,6 +104,7 @@ export function ProvedorDeCaptura({
   } | null>(null);
   const [aviso, setAviso] = useState<(Aviso & { numero: number }) | null>(null);
   const numeros = useRef(0);
+  const janela = useRef<HTMLDialogElement>(null);
   const botaoFlutuante = useRef<HTMLButtonElement>(null);
   const antesDaCarga = useCliqueAntesDaCarga(botaoFlutuante, "capturar");
   const revalidar = useRevalidar();
@@ -114,7 +115,12 @@ export function ProvedorDeCaptura({
     const foco = document.activeElement;
     const origem = acionador ?? (foco instanceof HTMLElement ? foco : null);
     setAviso(null);
-    setAberta((atual) => atual ?? { modo, acionador: origem, numero: ++numeros.current });
+    // Fechada, a janela só sai daqui no aviso seguinte: um pedido nesse intervalo abre outra.
+    setAberta((atual) =>
+      atual && janela.current?.open !== false
+        ? atual
+        : { modo, acionador: origem, numero: ++numeros.current },
+    );
   }, []);
   const avisar = useCallback((novo: Aviso) => setAviso({ ...novo, numero: ++numeros.current }), []);
 
@@ -178,6 +184,7 @@ export function ProvedorDeCaptura({
       {aberta && (
         <JanelaDeCaptura
           key={aberta.numero}
+          janelaRef={janela}
           modo={aberta.modo}
           destinos={destinos}
           acionador={aberta.acionador}

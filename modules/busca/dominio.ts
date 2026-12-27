@@ -115,6 +115,15 @@ export interface Encontravel {
   texto: string;
   origem: string | null;
   mudadoEm: string;
+  campos?: readonly ({ tipo: "texto"; valor: string } | { tipo: "dinheiro"; valor: number })[];
+}
+
+/** A classificação acompanha o campo: dinheiro não vira texto de busca. */
+export function textoPesquisavel(item: Encontravel): string {
+  return [
+    item.texto,
+    ...(item.campos ?? []).flatMap((campo) => (campo.tipo === "texto" ? [campo.valor] : [])),
+  ].join(" ");
 }
 
 export interface Resultado {
@@ -130,7 +139,7 @@ export function ordenar<Item extends Encontravel>(
   termos: readonly string[],
 ): Item[] {
   return itens
-    .filter((item) => casa(termos, item.titulo, item.texto))
+    .filter((item) => casa(termos, item.titulo, textoPesquisavel(item)))
     .map((item) => ({ item, noTitulo: casa(termos, item.titulo) }))
     .sort(
       (a, b) =>
@@ -145,7 +154,7 @@ export function resultado(item: Encontravel, termos: readonly string[]): Resulta
   return {
     id: item.id,
     titulo: destacar(item.titulo, termos),
-    trecho: trecho(item.texto, termos),
+    trecho: trecho(textoPesquisavel(item), termos),
     origem: item.origem,
   };
 }

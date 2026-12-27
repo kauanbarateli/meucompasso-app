@@ -9,8 +9,7 @@ test.beforeEach(({ casca }) => {
 });
 
 const janela = (page: Page) => page.getByRole("dialog", { name: /^Buscar no / });
-const campo = (page: Page) =>
-  page.getByRole("combobox", { name: "Buscar tarefas, notas e projetos" });
+const campo = (page: Page) => page.getByRole("combobox", { name: "Buscar no aplicativo" });
 const botao = (page: Page) => page.getByRole("button", { name: "Buscar", exact: true });
 const opcao = (page: Page, nome: RegExp) => janela(page).getByRole("option", { name: nome });
 /** O índice se monta num trabalho depois do comando: a primeira resposta pode vir sem ele. */
@@ -187,4 +186,82 @@ test("Enter apertado antes da resposta abre o achado do texto escrito", async ({
 
   await expect(janela(page)).toBeHidden();
   await expect(page).toHaveURL(new RegExp(ENDERECOS.tarefas));
+});
+
+test("abre o documento na fala encontrada", async ({ page, app }) => {
+  const documento = "00000000-0000-4000-8000-000000000001";
+  const fala = "00000000-0000-4000-8000-000000000002";
+  const speakers = [{ id: "s1", label: "Pessoa sintética", labelStatus: "confirmed" }];
+  await app.abrir();
+  await page.route("**/api/v1/consultas/buscar", (rota) =>
+    rota.fulfill({
+      json: {
+        data: {
+          grupos: [
+            {
+              tipo: "fala_reuniao",
+              nome: "Trechos de reunião",
+              destino: { tela: "/drive", parametro: "transcricao" },
+              mais: false,
+              itens: [
+                {
+                  id: fala,
+                  documento,
+                  titulo: [{ texto: "Reunião sintética", destaque: false }],
+                  trecho: [{ texto: "custos lado a lado", destaque: true }],
+                  origem: "Pessoa sintética · 12:04",
+                },
+              ],
+            },
+          ],
+          desativados: [],
+          preparando: false,
+          incompleta: false,
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/consultas/detalheDaTranscricao*", (rota) =>
+    rota.fulfill({
+      json: {
+        data: {
+          title: "Reunião sintética",
+          revision: 1,
+          startedAt: "2026-01-01T12:00:00Z",
+          durationMs: 800000,
+          speakers,
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/consultas/trechosDaTranscricao*", (rota) =>
+    rota.fulfill({
+      json: {
+        data: {
+          revision: 1,
+          items: [
+            {
+              kind: "fala",
+              id: fala,
+              speakerId: "s1",
+              startMs: 724000,
+              endMs: 726000,
+              text: "custos lado a lado",
+              flags: [],
+              part: 0,
+              parts: 1,
+            },
+          ],
+          nextOffset: null,
+        },
+      },
+    }),
+  );
+  await botao(page).click();
+  await campo(page).fill("custos lado");
+  await expect(opcao(page, /Reunião sintética/)).toContainText("Pessoa sintética · 12:04");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Reunião sintética" })).toBeVisible();
+  await expect(page.locator(`#fala-${fala}`)).toBeFocused();
+  expect(page.url()).not.toContain("custos");
 });

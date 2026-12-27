@@ -1,4 +1,5 @@
 /** Regressões da tela do Cofre em Chromium ou WebKit, com serviço sintético. */
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
@@ -27,6 +28,7 @@ await new Promise<void>((ok) => servidor.listen(0, "127.0.0.1", ok));
 const { port } = servidor.address() as { port: number };
 
 const SENHA = "Marcação sintética do Cofre ☆ 27";
+const SENHA_RECUPERADA = "Nova senha sintética do Cofre ☆ 28";
 const PASSE = "A".repeat(43);
 let situacao: Record<string, unknown> = { state: "empty" };
 let semRede = false;
@@ -34,6 +36,9 @@ let acessoRecusado = false;
 let passeVale = false;
 let recusarPasse = false;
 let conflitoNoProximo = false;
+let perderRespostaDaTroca = false;
+const recibosDeTroca = new Map<string, object>();
+const enviosDeTroca: string[] = [];
 const envios: string[] = [];
 let configuracao: Record<string, string> = {};
 const itens = new Map<string, { item_id: string; version: number; envelope: string }>();
@@ -64,8 +69,19 @@ await pagina
   );
 await pagina.context().route("**/api/v1/privadas/*", (rota) => {
   const nome = new URL(rota.request().url()).pathname.split("/").at(-1);
-  if (nome === "abrirCofrePorSenha")
-    return rota.fulfill({ json: { data: { envelope: configuracao.password_envelope } } });
+  if (nome === "abrirCofrePorSenha" || nome === "abrirCofrePorRecuperacao") {
+    const { verifier } = rota.request().postDataJSON();
+    const via = nome === "abrirCofrePorSenha" ? "password" : "recovery";
+    const resumo = createHash("sha256")
+      .update(Buffer.from(verifier, "base64url"))
+      .digest("base64url");
+    if (resumo !== configuracao[`${via}_verifier_hash`])
+      return rota.fulfill({
+        status: 403,
+        json: { error: { code: "sem_permissao", message: "Não." } },
+      });
+    return rota.fulfill({ json: { data: { envelope: configuracao[`${via}_envelope`] } } });
+  }
   if (nome === "pedirPasseDoCofre") {
     if (recusarPasse)
       return rota.fulfill({
@@ -86,6 +102,47 @@ await pagina.context().route("**/api/v1/comandos", (rota) => {
   if (command === "editarItemDoCofre" && conflitoNoProximo) {
     conflitoNoProximo = false;
     return rota.fulfill({ json: { receipt: { result: "conflict", version: 2 } } });
+  }
+  if (command === "recomecarCofre") {
+    if (
+      changes.account_password?.next !== "senha sintética da conta" ||
+      changes.confirm?.next !== true
+    )
+      return rota.fulfill({
+        status: 403,
+        json: { error: { code: "sem_permissao", message: "Não." } },
+      });
+    itens.clear();
+    situacao = { state: "empty" };
+    passeVale = false;
+    return rota.fulfill({ json: { receipt: { result: "applied", version: 4 } } });
+  }
+  if (command === "trocarCofrePorRecuperacao" || command === "trocarCofrePorSenha") {
+    enviosDeTroca.push(operation_id);
+    const anterior = recibosDeTroca.get(operation_id);
+    if (anterior) return rota.fulfill({ json: { receipt: anterior } });
+    for (const nome of [
+      "password_salt",
+      "password_envelope",
+      "password_verifier_hash",
+      "recovery_envelope",
+      "recovery_verifier_hash",
+    ])
+      configuracao[nome] = changes[nome].next;
+    situacao = {
+      ...situacao,
+      password_salt: configuracao.password_salt,
+      generation: Number(situacao.generation) + 1,
+      revision: Number(situacao.revision) + 1,
+    };
+    passeVale = false;
+    const receipt = { result: "applied", version: situacao.revision };
+    recibosDeTroca.set(operation_id, receipt);
+    if (perderRespostaDaTroca) {
+      perderRespostaDaTroca = false;
+      return rota.abort();
+    }
+    return rota.fulfill({ json: { receipt } });
   }
   if (command === "configurarCofre") {
     configuracao = Object.fromEntries(
@@ -290,6 +347,84 @@ await provar("bloquear uma aba fecha a outra e avisa perda da edição", async (
   } finally {
     await outra.close();
   }
+});
+
+await provar("recupera em outro aparelho e repete a troca depois da resposta perdida", async () => {
+  itens.clear();
+  await abrir();
+  await guardar("Item preservado na troca");
+  await botao("Bloquear").click();
+  await botao("Desbloquear").first().click();
+  await botao("Usar chave de recuperação").click();
+  await pagina.getByLabel("Chave de recuperação", { exact: true }).fill(partes.join("-"));
+  await botao("Continuar").click();
+  await pagina.getByLabel("Nova senha do Cofre").fill(SENHA_RECUPERADA);
+  await botao("Gerar nova chave").click();
+  const chaveNova = pagina.getByLabel("Nova chave de recuperação");
+  await expect(chaveNova).toBeVisible({ timeout: 30_000 });
+  const novasPartes = ((await chaveNova.textContent()) ?? "").split("-");
+  expect(novasPartes.join("-")).not.toBe(partes.join("-"));
+  await pagina.getByRole("checkbox", { name: /Anotei a nova chave/ }).check();
+  await botao("Continuar").click();
+  for (const campo of await pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).all()) {
+    const rotulo = await pagina
+      .locator(`label[for="${await campo.getAttribute("id")}"]`)
+      .textContent();
+    await campo.fill(novasPartes[Number(rotulo?.split(" ").at(-1)) - 1] ?? "");
+  }
+  perderRespostaDaTroca = true;
+  await botao("Confirmar troca").click();
+  await expect(botao("Tentar de novo")).toBeVisible();
+  await botao("Tentar de novo").click();
+  await expect(pagina.getByText(/Senha e chave alteradas/)).toBeVisible();
+  expect(enviosDeTroca).toHaveLength(2);
+  expect(enviosDeTroca[0]).toBe(enviosDeTroca[1]);
+  await botao("Desbloquear").first().click();
+  await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA_RECUPERADA);
+  await botao("Desbloquear").click();
+  await expect(botao("Item preservado na troca")).toBeVisible({ timeout: 30_000 });
+});
+
+await provar("troca voluntária mantém o item sem recifrá-lo", async () => {
+  await botao("Desbloquear").first().click();
+  await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA_RECUPERADA);
+  await botao("Desbloquear").click();
+  await expect(botao("Item preservado na troca")).toBeVisible({ timeout: 30_000 });
+  const antes = [...itens.values()][0]?.envelope;
+  await botao("Trocar senha e chave").click();
+  await pagina.getByLabel("Senha atual do Cofre").fill(SENHA_RECUPERADA);
+  await botao("Continuar").click();
+  await pagina.getByLabel("Nova senha do Cofre").fill("Outra senha sintética do Cofre ☆ 29");
+  await botao("Gerar nova chave").click();
+  const chave = pagina.getByLabel("Nova chave de recuperação");
+  await expect(chave).toBeVisible({ timeout: 30_000 });
+  const grupos = ((await chave.textContent()) ?? "").split("-");
+  await pagina.getByRole("checkbox", { name: /Anotei a nova chave/ }).check();
+  await botao("Continuar").click();
+  for (const campo of await pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).all()) {
+    const rotulo = await pagina
+      .locator(`label[for="${await campo.getAttribute("id")}"]`)
+      .textContent();
+    await campo.fill(grupos[Number(rotulo?.split(" ").at(-1)) - 1] ?? "");
+  }
+  await botao("Confirmar troca").click();
+  await expect(pagina.getByText(/Senha e chave alteradas/)).toBeVisible();
+  expect([...itens.values()][0]?.envelope).toBe(antes);
+});
+
+await provar("recomeço pede senha da conta e avisa sobre a perda definitiva", async () => {
+  await botao("Desbloquear").first().click();
+  await botao("Perdi a senha e a chave").click();
+  await expect(pagina.getByText(/apagados definitivamente/)).toBeVisible();
+  await pagina.getByLabel("Senha da conta").fill("incorreta");
+  await pagina.getByRole("checkbox", { name: /itens serão apagados/ }).check();
+  await botao("Apagar o Cofre").click();
+  await expect(pagina.getByRole("alert")).toContainText("Confira a senha da conta");
+  await pagina.getByLabel("Senha da conta").fill("senha sintética da conta");
+  await botao("Apagar o Cofre").click();
+  await expect(pagina.getByText(/Cofre foi apagado/)).toBeVisible();
+  await expect(botao("Configurar Cofre").first()).toBeVisible();
+  expect(itens.size).toBe(0);
 });
 
 await navegador.close();

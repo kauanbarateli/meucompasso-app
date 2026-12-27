@@ -23,12 +23,15 @@ public final class Casca: NSObject {
     var resumoDaBarra: ResumoDaBarra?
     var resumoBloqueado = true
     var geracaoDoResumo = 0
+    var widget: WidgetNoMac?
     var aoMudarResumoDaBarra: (@MainActor (ResumoDaBarra?) -> Void)?
     var aoBloquearCaptura: (@MainActor () -> Void)?
     var abrirEntradaDaCaptura: (@MainActor () -> Void)?
     var abrirAjustesDaCaptura: (@MainActor () -> Void)?
     var aoMudarComandos: (@MainActor ([ComandoDoMenu]) -> Void)?
+    var abrirAjustesDoWidget: (@MainActor () -> Void)?
     func bloquearResumoDaBarra() {
+        do { try widget?.limpar() } catch { registro.error("resumo compartilhado não pôde ser apagado") }
         aoBloquearCaptura?()
         geracaoDoResumo += 1
         resumoBloqueado = true
@@ -41,11 +44,18 @@ public final class Casca: NSObject {
     func receberResumoDaBarra(_ resumo: ResumoDaBarra) -> Bool {
         guard !terminandoSaida, !resumoBloqueado, conta == resumo.titular else { return false }
         let proximo = resumo.proximo.map {
-            ResumoDaBarra.Proximo(inicio: $0.inicio, titulo: alertas?.mostrarTitulo == true ? $0.titulo : nil)
+            ResumoDaBarra.Proximo(inicio: $0.inicio, titulo: alertas?.mostrarTitulo == true ? $0.titulo : nil, copiado: $0.copiado)
         }
         let autorizado = ResumoDaBarra(titular: resumo.titular, abertas: resumo.abertas,
-                                      concluidas: resumo.concluidas, proximo: proximo, semInternet: resumo.semInternet)
+                                      concluidas: resumo.concluidas, proximo: proximo, semInternet: resumo.semInternet, tarefas: resumo.tarefas, tituloProprio: resumo.tituloProprio, proximoDaCopia: resumo.proximoDaCopia)
         resumoDaBarra = autorizado
+        if let limite = copia?.vencimentoDoContato(de: resumo.titular), limite > Date(),
+           let hora = copia?.horaDaCopia(de: resumo.titular) {
+            do { try widget?.publicar(autorizado, ate: limite, atualizado: hora) }
+            catch { registro.error("resumo compartilhado não pôde ser guardado") }
+        } else {
+            do { try widget?.limpar() } catch { registro.error("resumo compartilhado não pôde ser apagado") }
+        }
         aoMudarResumoDaBarra?(autorizado)
         return true
     }
@@ -316,6 +326,26 @@ public final class Casca: NSObject {
         }
     }
 
+    /// O diálogo por texto não pode fazer um clique antigo navegar na conta seguinte.
+    func irParaTarefaDoWidget(_ id: String, titular: String) {
+        guard tarefaDoWidgetAutorizada(id, titular: titular) else { return }
+        let geracao = geracaoDoResumo
+        pedirParaLargar { [weak self] como in
+            guard let self, self.tarefaDoWidgetAutorizada(id, titular: titular, geracao: geracao) else { return }
+            let caminho = "tarefas?tarefa=\(id)"
+            switch como {
+            case .livre: self.abrir(caminho)
+            case .travada: self.descartarAPagina(indoPara: URL(string: Identidade.inicio + caminho))
+            case .fica: break
+            }
+        }
+    }
+
+    func tarefaDoWidgetAutorizada(_ id: String, titular: String, geracao: Int? = nil) -> Bool {
+        (geracao == nil || geracao == geracaoDoResumo) && !terminandoSaida && !resumoBloqueado && conta == titular &&
+            widget?.permiteAbrir(id, titular: titular) == true
+    }
+
     public func abrir(_ caminho: String = "") {
         guard !terminandoSaida, let url = URL(string: Identidade.inicio + caminho) else { return }
         webView.load(URLRequest(url: url))
@@ -358,6 +388,10 @@ extension Casca: WKScriptMessageHandlerWithReply {
             let resposta = await servico.consultar(nome, parametros: parametros, tela: tela)
             await observarRecusa(resposta.resultado)
             return (responder(resposta), nil)
+        case .success(.consultarEmLote(let consultas)):
+            let respostas = await servico.consultarEmLote(consultas, tela: tela)
+            for resposta in respostas { await observarRecusa(resposta.resultado) }
+            return (Ponte.resposta(lote: respostas), nil)
         case .success(.preverExtrato(let corpo)):
             let resposta = await servico.preverExtrato(corpo, tela: tela)
             await observarRecusa(resposta.resultado)
@@ -413,6 +447,14 @@ extension Casca: WKScriptMessageHandlerWithReply {
             return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.alertas(let pedido)):
             return (responder(await atenderOsAlertas(pedido)), nil)
+        case .success(.widget(let acao)):
+            guard quemPediu === webView else { return recusar(.origemRecusada) }
+            if acao == "ajustes" {
+                guard widget != nil, let abrirAjustesDoWidget else { return recusar(.campoInvalido) }
+                abrirAjustesDoWidget()
+            }
+            let dados = try? JSONSerialization.data(withJSONObject: ["disponivel": widget != nil])
+            return (Ponte.resposta(.dados(dados ?? Data("null".utf8))), nil)
         case .success(.ajustesDaCaptura):
             guard quemPediu === webView, let abrirAjustesDaCaptura else { return recusar(.origemRecusada) }
             abrirAjustesDaCaptura()

@@ -197,6 +197,9 @@ interface Tabelas {
     version: Generated<number>;
     account_id: string;
     mapping: unknown;
+    ofx_bank_id: Generated<string | null>;
+    ofx_branch_id: Generated<string | null>;
+    ofx_account_id: Generated<string | null>;
     changed_at: Date | string;
   };
   statement_import_batches: {
@@ -215,6 +218,10 @@ interface Tabelas {
     batch_id: string;
     account_id: string;
     row_number: number;
+    ofx_bank_id: Generated<string | null>;
+    ofx_branch_id: Generated<string | null>;
+    ofx_account_id: Generated<string | null>;
+    ofx_fitid: Generated<string | null>;
     occurred_on: string;
     description: string;
     amount_cents: number;

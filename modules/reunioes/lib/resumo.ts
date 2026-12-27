@@ -31,8 +31,9 @@ export async function consultarResumo(contexto: Contexto, id: Id, prever?: Preve
     status: string;
     source_revision: number;
     content: unknown;
+    derivative_revision: number | null;
   }>`
-    SELECT s.version, s.status, s.source_revision, d.content
+    SELECT s.version, s.status, s.source_revision, d.content, d.source_revision AS derivative_revision
     FROM meeting_summary_state s LEFT JOIN meeting_derivatives d
       ON d.owner_id = s.owner_id AND d.transcript_id = s.id AND d.kind = 'resumo'
     WHERE s.owner_id = ${contexto.titular} AND s.id = ${id}
@@ -47,7 +48,7 @@ export async function consultarResumo(contexto: Contexto, id: Id, prever?: Preve
     version: estado?.version ?? null,
     status: desatualizado ? "desatualizado" : (estado?.status ?? "vazio"),
     points:
-      !desatualizado && estado?.status === "pronto"
+      !desatualizado && estado?.derivative_revision === transcricao.revision && estado.content
         ? (estado.content as { pontos: unknown[] }).pontos
         : [],
     availability: previsao.codigo,
@@ -100,9 +101,6 @@ export function comandosDeResumo(prever?: PreverResumo) {
       contexto.banco,
     );
     const request = identificador(rows[0]?.id ?? "");
-    await sql`DELETE FROM meeting_derivatives WHERE owner_id = ${contexto.titular} AND transcript_id = ${id} AND kind = 'resumo'`.execute(
-      contexto.banco,
-    );
     await sql`
       INSERT INTO meeting_summary_state (owner_id,id,version,source_revision,status,request_id,estimated_cents,changed_at,changed_channel)
       VALUES (${contexto.titular},${id},${alteracao.versao},${dados.revision},'gerando',${request},${dados.estimated_cents},${alteracao.agora},${alteracao.canal})
@@ -144,6 +142,11 @@ export function comandosDeResumo(prever?: PreverResumo) {
       const estimativa: PrevisaoDoResumo = prever
         ? await prever(contexto, id)
         : { codigo: "indisponivel" };
+      if (estimativa.codigo === "teto_atingido")
+        return {
+          code: "teto_atingido",
+          message: "O limite mensal da inteligência artificial foi atingido.",
+        };
       if (estimativa.codigo !== "disponivel")
         return {
           code: "sem_permissao",

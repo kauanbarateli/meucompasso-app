@@ -1,6 +1,6 @@
 "use client";
 
-import { useCliente, useHistoricoDoDialogo } from "@app/cliente/interface";
+import { useCliente, useHistoricoDoDialogo, useJanelaAberta } from "@app/cliente/interface";
 import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, Icone } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { type RespostaDoDia, respostaDoDia } from "../contrato.ts";
@@ -197,7 +197,7 @@ function Janela({
 }
 
 export function AssistenteFlutuante({ semInternet = false }: { semInternet?: boolean }) {
-  const [acionador, setAcionador] = useState<HTMLElement | null>(null);
+  const janela = useJanelaAberta<HTMLElement>();
   return (
     <>
       <button
@@ -205,19 +205,15 @@ export function AssistenteFlutuante({ semInternet = false }: { semInternet?: boo
         className="assistente-flutuante"
         aria-label="Perguntar ao Timbro"
         aria-haspopup="dialog"
-        onClick={(evento) => setAcionador(evento.currentTarget)}
+        onClick={(evento) => janela.abrir(evento.currentTarget)}
       >
         <span className="assistente-marca">
           <img src={new URL("./marca-do-assistente.svg", import.meta.url).href} alt="" />
         </span>
       </button>
-      {acionador && (
-        <Janela
-          acionador={acionador}
-          aoFechar={() => setAcionador(null)}
-          semInternet={semInternet}
-        />
-      )}
+      {janela.montar((acionador, fechar) => (
+        <Janela acionador={acionador} aoFechar={fechar} semInternet={semInternet} />
+      ))}
     </>
   );
 }

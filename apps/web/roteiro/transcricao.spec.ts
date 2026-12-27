@@ -40,6 +40,21 @@ async function preparar(page: Page, casca: "next" | "memoria") {
     }, drive);
     return;
   }
+  await page.route("**/api/v1/consultas/sugestoesDaReuniao?*", (rota) =>
+    rota.fulfill({
+      json: {
+        data: {
+          revision: 1,
+          version: null,
+          status: "vazio",
+          availability: "sem_fontes",
+          estimated_cents: null,
+          items: [],
+          cadastradas: [],
+        },
+      },
+    }),
+  );
   await page.route("**/api/v1/consultas/drive", (rota) => rota.fulfill({ json: { data: drive } }));
   await page.route("**/api/v1/consultas/detalheDaTranscricao?*", (rota) => {
     const id = new URL(rota.request().url()).searchParams.get("id");
@@ -314,4 +329,108 @@ test("gera e apaga um resumo depois de mostrar o custo", async ({ app, casca, pa
   await page.getByRole("button", { name: "Apagar resumo" }).click();
   await expect(page.getByText("Ainda não há resumo desta reunião.")).toBeVisible();
   await expect(page.getByText("Ponto sintético")).toHaveCount(0);
+});
+
+test("uma falha ao ler o resumo permite tentar novamente", async ({ app, casca, page }) => {
+  await app.abrir();
+  await preparar(page, casca);
+  const resumo = {
+    revision: 1,
+    version: null,
+    status: "vazio" as const,
+    points: [],
+    availability: "sem_fontes" as const,
+    estimated_cents: null,
+    parts: null,
+  };
+  if (casca === "memoria")
+    await page.evaluate((valor) => {
+      window.memoria.resumoDaReuniao = valor;
+      window.memoria.falhaDoResumo = true;
+    }, resumo);
+  else {
+    let primeira = true;
+    await page.route("**/api/v1/consultas/resumoDaReuniao?*", (rota) => {
+      if (primeira) {
+        primeira = false;
+        return rota.fulfill({
+          status: 503,
+          json: { error: { code: "indisponivel", message: "Indisponível." } },
+        });
+      }
+      return rota.fulfill({ json: { data: resumo } });
+    });
+  }
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
+  await expect(
+    page.getByText("Não foi possível carregar o resumo. Confira sua conexão."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.getByText("Ainda não há resumo desta reunião.")).toBeVisible();
+});
+
+test("não mistura resumo de revisão nova com a transcrição antiga", async ({
+  app,
+  casca,
+  page,
+}) => {
+  await app.abrir();
+  await preparar(page, casca);
+  const resumo = {
+    revision: 2,
+    version: 2,
+    status: "pronto" as const,
+    points: [{ texto: "Resumo da revisão nova", falas: ["00000000-0000-4000-8000-000000000002"] }],
+    availability: "disponivel" as const,
+    estimated_cents: 1,
+    parts: 1,
+  };
+  if (casca === "memoria")
+    await page.evaluate((valor) => {
+      window.memoria.resumoDaReuniao = valor;
+    }, resumo);
+  else
+    await page.route("**/api/v1/consultas/resumoDaReuniao?*", (rota) =>
+      rota.fulfill({ json: { data: resumo } }),
+    );
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
+  await expect(page.getByText("Resumo da revisão nova")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Atualizar transcrição" })).toBeVisible();
+  await expect(page.getByText("Fala sintética 2.")).toBeVisible();
+});
+
+test("o resumo pronto deixa de ser consultado periodicamente", async ({ app, casca, page }) => {
+  await app.abrir();
+  await preparar(page, casca);
+  const resumo = {
+    revision: 1,
+    version: 1,
+    status: "pronto" as const,
+    points: [{ texto: "Resumo sem sondagem", falas: ["00000000-0000-4000-8000-000000000002"] }],
+    availability: "disponivel" as const,
+    estimated_cents: 1,
+    parts: 1,
+  };
+  let chamadas = 0;
+  if (casca === "memoria")
+    await page.evaluate((valor) => {
+      window.memoria.resumoDaReuniao = valor;
+    }, resumo);
+  else
+    await page.route("**/api/v1/consultas/resumoDaReuniao?*", (rota) => {
+      chamadas++;
+      return rota.fulfill({ json: { data: resumo } });
+    });
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
+  await expect(page.getByText("Resumo sem sondagem")).toBeVisible();
+  const contagem = () =>
+    casca === "memoria"
+      ? page.evaluate(() => window.memoria.consultasPorNome.resumoDaReuniao ?? 0)
+      : Promise.resolve(chamadas);
+  const antes = await contagem();
+  await page.waitForTimeout(5500);
+  expect(await contagem()).toBe(antes);
 });

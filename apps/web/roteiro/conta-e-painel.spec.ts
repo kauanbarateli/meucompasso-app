@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { criarConta, entrar, expect, test } from "./casca.ts";
 
 test("contador mostra atrasadas e muda antes da confirmação", async ({ page, app }) => {
@@ -149,13 +150,21 @@ test("troca de conta na mesma aba descarta resposta atrasada e contador anterior
 });
 
 for (const tema of ["light", "dark"] as const) {
-  test(`captura o cadastro e a primeira tarefa em ${tema}`, async ({ page, casca }, info) => {
-    test.skip(casca !== "next", "O cadastro é da casca web.");
+  test(`captura o cadastro e a primeira tarefa em ${tema}`, async ({ page, casca }) => {
+    test.skip(process.env.CAPTURAS !== "1" || casca !== "next", "O cadastro é da casca web.");
+    await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await page.goto("/criar-conta");
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: info.outputPath(`cadastro-${tema}.png`) });
+    await capturarParaAprovacao(page, {
+      ticket: "MC03-01",
+      titulo: "Primeiro acesso",
+      tela: "acesso",
+      estado: "cadastro",
+      tema: tema === "dark" ? "grafite" : "claro",
+      largura: 1440,
+    });
     await page.getByLabel("Nome").fill("Pessoa Sintética");
     await page.getByLabel("E-mail").fill(`${randomBytes(6).toString("hex")}@exemplo.invalid`);
     await page.getByLabel("Senha").fill(`cavalo-${randomBytes(6).toString("hex")}`);
@@ -163,13 +172,20 @@ for (const tema of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Criar conta" }).click();
     await page.getByLabel("Título da tarefa").fill("Organizar os próximos passos");
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await page.screenshot({ path: info.outputPath(`primeira-tarefa-${tema}.png`) });
+    await capturarParaAprovacao(page, {
+      ticket: "MC03-01",
+      titulo: "Primeiro acesso",
+      tela: "acesso",
+      estado: "primeira-tarefa",
+      tema: tema === "dark" ? "grafite" : "claro",
+      largura: 1440,
+    });
     await page.getByRole("button", { name: "Salvar no painel" }).click();
     await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
     await expect(page.getByText("Organizar os próximos passos")).toBeVisible();
   });
 
-  test(`captura o Painel e os Ajustes em ${tema}`, async ({ page, casca }, info) => {
+  test(`captura o Painel e os Ajustes em ${tema}`, async ({ page, casca }) => {
     test.skip(casca !== "next", "O perfil é da casca web.");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
@@ -190,11 +206,25 @@ for (const tema of ["light", "dark"] as const) {
       tarefas.getByRole("checkbox", { name: "Organizar os próximos passos", exact: true }),
     ).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await page.screenshot({ path: info.outputPath(`painel-${tema}.png`) });
+    await capturarParaAprovacao(page, {
+      ticket: "MC03-01",
+      titulo: "Primeiro acesso",
+      tela: "acesso",
+      estado: "painel",
+      tema: tema === "dark" ? "grafite" : "claro",
+      largura: 1440,
+    });
     await page.getByRole("link", { name: /Minha conta/ }).click();
     await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await page.screenshot({ path: info.outputPath(`ajustes-${tema}.png`) });
+    await capturarParaAprovacao(page, {
+      ticket: "MC03-01",
+      titulo: "Primeiro acesso",
+      tela: "acesso",
+      estado: "ajustes",
+      tema: tema === "dark" ? "grafite" : "claro",
+      largura: 1440,
+    });
   });
 }
 

@@ -1,15 +1,16 @@
 // capturas: MC04-01
-import { mkdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
-const pasta = resolve(import.meta.dirname, "../../../test-results/fidelidade/MC04-01");
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
 
 for (const tema of ["light", "dark"] as const) {
   for (const largura of [320, 1440] as const) {
     test(`Perfis do Painel ${tema} ${largura}`, async ({ page, app, casca }) => {
       test.skip(casca !== "memoria" || process.env.CAPTURAS !== "1", "Capturas sob pedido.");
-      await mkdir(pasta, { recursive: true });
+      await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
       await page.setViewportSize({ width: largura, height: 900 });
       await page.emulateMedia({ colorScheme: tema });
       await app.abrir();
@@ -28,14 +29,28 @@ for (const tema of ["light", "dark"] as const) {
         .getByRole("button", { name: "Faculdade", exact: true })
         .click();
       await expect(page.getByRole("dialog", { name: "Personalizar painel" })).toBeVisible();
-      await page.screenshot({ path: join(pasta, `perfis-edicao-${tema}-${largura}.png`) });
+      await capturarParaAprovacao(page, {
+        ticket: "MC04-01",
+        titulo: "Perfis do Painel",
+        tela: "perfis",
+        estado: "edicao",
+        tema: tema === "dark" ? "grafite" : "claro",
+        largura,
+      });
       await page
         .getByRole("dialog", { name: "Personalizar painel" })
         .getByRole("button", { name: "Fechar" })
         .click();
       await page.getByRole("button", { name: /Escolher perfil/ }).click();
       await expect(page.getByRole("dialog", { name: "Perfis do painel" })).toBeVisible();
-      await page.screenshot({ path: join(pasta, `perfis-escolha-${tema}-${largura}.png`) });
+      await capturarParaAprovacao(page, {
+        ticket: "MC04-01",
+        titulo: "Perfis do Painel",
+        tela: "perfis",
+        estado: "escolha",
+        tema: tema === "dark" ? "grafite" : "claro",
+        largura,
+      });
       for (const perfil of ["Visão geral", "Trabalho", "Faculdade"]) {
         await page
           .getByRole("dialog", { name: "Perfis do painel" })
@@ -44,8 +59,13 @@ for (const tema of ["light", "dark"] as const) {
         await expect(
           page.getByRole("button", { name: `Escolher perfil: ${perfil}` }),
         ).toBeVisible();
-        await page.screenshot({
-          path: join(pasta, `perfil-${perfil.replaceAll(" ", "-")}-${tema}-${largura}.png`),
+        await capturarParaAprovacao(page, {
+          ticket: "MC04-01",
+          titulo: "Perfis do Painel",
+          tela: "perfil",
+          estado: perfil,
+          tema: tema === "dark" ? "grafite" : "claro",
+          largura,
         });
         if (perfil !== "Faculdade")
           await page.getByRole("button", { name: /Escolher perfil/ }).click();

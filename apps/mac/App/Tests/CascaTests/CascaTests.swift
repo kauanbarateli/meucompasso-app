@@ -54,6 +54,20 @@ final class CascaTests: XCTestCase {
         try FileManager.default.removeItem(at: pasta)
     }
 
+    func testTextoDoGmailApareceSemInterpretarMarcacao() async throws {
+        _ = try await js(
+            """
+            const corpo = document.createElement('pre');
+            corpo.id = 'gmail-sintetico';
+            corpo.textContent = '<img src="https://rastreador.invalid/p" onerror="alert(1)">Texto sintetico';
+            document.body.append(corpo);
+            """)
+        let texto = try await js("return document.getElementById('gmail-sintetico').textContent") as? String
+        XCTAssertTrue(texto?.contains("Texto sintetico") == true)
+        let filhos = try await js("return document.querySelectorAll('#gmail-sintetico img, #gmail-sintetico script, #gmail-sintetico iframe').length") as? Int
+        XCTAssertEqual(filhos, 0)
+    }
+
     func testJanelaPassivaPertenceAInstalacaoENaoMudaComAJanela() async throws {
         let nome = "ensaio.janela.\(UUID().uuidString)"
         let preferencias = try XCTUnwrap(UserDefaults(suiteName: nome))

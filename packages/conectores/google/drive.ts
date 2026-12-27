@@ -28,7 +28,17 @@ export class CredencialDoDriveRejeitada extends Error {
     super("A autorização do Google Drive precisa ser renovada.");
   }
 }
+
+/** Limite de chamadas: o arquivo continua lá, e quem perguntou tenta de novo depois. */
+export class EsperaPedidaPeloDrive extends Error {
+  constructor() {
+    super("O Google Drive pediu para esperar.");
+  }
+}
 const ORIGEM = "https://www.googleapis.com/drive/v3/";
+/** Leva ao arquivo no Google, que confere o acesso de quem abre. */
+export const linkDoArquivoDoGoogle = (id: string) =>
+  `https://drive.google.com/open?id=${encodeURIComponent(id)}`;
 const identificador = (valor: string) => /^[A-Za-z0-9_-]{1,200}$/.test(valor);
 function objeto(valor: unknown): Record<string, unknown> {
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) throw new Error();
@@ -58,7 +68,7 @@ function arquivo(valor: unknown): ArquivoDoGoogle {
     nome: dado.name,
     tipo: dado.mimeType,
     pasta: dado.mimeType === "application/vnd.google-apps.folder",
-    link: `https://drive.google.com/open?id=${encodeURIComponent(dado.id)}`,
+    link: linkDoArquivoDoGoogle(dado.id),
   };
 }
 function pagina(url: URL, valor: string | null | undefined) {
@@ -69,7 +79,7 @@ function pagina(url: URL, valor: string | null | undefined) {
 }
 async function requisitar(url: URL, { acesso, sinal, transportar }: Pedido): Promise<Response> {
   sinal.throwIfAborted();
-  return transportar(
+  const resposta = await transportar(
     new Request(url, {
       method: "GET",
       headers: { authorization: `Bearer ${acesso}` },
@@ -77,13 +87,31 @@ async function requisitar(url: URL, { acesso, sinal, transportar }: Pedido): Pro
       signal: sinal,
     }),
   );
+  if (await limiteDeChamadas(resposta)) throw new EsperaPedidaPeloDrive();
+  return resposta;
+}
+/** O Google usa 429 e também 403 com a razão: este 403 não é falta de acesso ao arquivo. */
+async function limiteDeChamadas(resposta: Response) {
+  if (resposta.status === 429) return true;
+  if (resposta.status !== 403) return false;
+  const corpo = (await resposta.json().catch(() => null)) as {
+    error?: { errors?: { reason?: unknown }[] };
+  } | null;
+  const razoes = corpo?.error?.errors;
+  return (
+    Array.isArray(razoes) &&
+    razoes.some(
+      (um) => um?.reason === "rateLimitExceeded" || um?.reason === "userRateLimitExceeded",
+    )
+  );
 }
 function conferirResposta(resposta: Response) {
   if (resposta.status === 401) throw new CredencialDoDriveRejeitada();
   if (!resposta.ok) throw new Error();
 }
 function falhar(erro: unknown): never {
-  if (erro instanceof CredencialDoDriveRejeitada) throw erro;
+  if (erro instanceof CredencialDoDriveRejeitada || erro instanceof EsperaPedidaPeloDrive)
+    throw erro;
   // A mensagem do transporte pode conter credencial, consulta ou nome de arquivo.
   throw new Error("Não foi possível consultar o Google Drive.");
 }

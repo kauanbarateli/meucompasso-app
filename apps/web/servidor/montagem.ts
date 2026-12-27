@@ -4,7 +4,7 @@ import { createHmac, randomBytes, randomFillSync } from "node:crypto";
 import { isIP } from "node:net";
 import { criarAgendaNoServidor, podeMostrarFotoDaConta } from "@app/agenda/servidor";
 import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
-import { moduloDoAssistente } from "@app/assistente/servidor";
+import { criarPropostas, moduloDoAssistente, type Propostas } from "@app/assistente/servidor";
 import {
   avisosComEmailPendente,
   conferirAvisoParaEmail,
@@ -30,26 +30,32 @@ import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@ap
 import { criarIaSimulada } from "@app/conectores/simulador-ia";
 import {
   conexoesParaIa,
+  contasGoogleParaGmail,
   criarConexoes,
   moduloDeConexoes,
   type Provedor,
 } from "@app/conexoes/servidor";
 import {
+  contaComRevogacaoDeAgente,
   contaNoServidor,
   contaPodeReceberAviso,
   emailConfirmadoDaConta,
   enderecoDaContaParaAviso,
 } from "@app/conta/servidor";
+import { aulasPorProjeto, estudosNoServidor } from "@app/estudos/servidor";
 import { contaAPagarAindaAvisa, criarFinancasNoServidor } from "@app/financas/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
 import { notasNoServidor } from "@app/notas/servidor";
 import { painelNoServidor } from "@app/painel/servidor";
 import { criarProjetosNoServidor, reunirVinculaveis } from "@app/projetos/servidor";
 import {
+  bytesDeTranscricao,
   calendarioComTranscricaoAutorizada,
   criarReunioesNoServidor,
+  gravacoesDeTranscricao,
   reunioesNoServidor,
 } from "@app/reunioes/servidor";
+import { criarServidorDeAgentes } from "@app/servidor/agentes";
 import {
   type Api,
   criarApi,
@@ -57,6 +63,7 @@ import {
   type FontesDaApi,
   recusarPorVersao,
 } from "@app/servidor/api";
+import { criarFinalizadorDoServico } from "@app/servidor/arquivos";
 import { versaoDasAcoes } from "@app/servidor/atividade";
 import { type Banco, criarBanco, foraDoPrazoDaCopia } from "@app/servidor/banco";
 import { criarRecebimentoDeDiagnostico, type EnviarAlerta } from "@app/servidor/diagnostico";
@@ -72,6 +79,7 @@ import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/ide
 import { criarInterruptores, desativadoPelaPessoa } from "@app/servidor/interruptores";
 import {
   agendar,
+  type Contexto,
   type ModuloDeclarado,
   type ModuloNoServidor,
   type TipoVinculavel,
@@ -96,6 +104,7 @@ import { montarDiagnostico } from "./diagnostico.ts";
 import { compromissos } from "./fonte-de-compromissos.ts";
 import { fonteDeOcorrenciasDeTranscricao } from "./fonte-de-transcricao.ts";
 import { FONTES_DE_AVISOS } from "./fontes-de-avisos.ts";
+import { limitarSenha } from "./limite-de-senha.ts";
 import { registroDeExclusoesDoAmbiente } from "./registro-de-exclusoes.ts";
 import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
 import { criarResumoComIa } from "./resumo-ia.ts";
@@ -122,6 +131,7 @@ export const NOMES_DOS_ALVOS = {
   projetos: "Projetos",
   clickup: "ClickUp",
   habitos: "Hábitos",
+  estudos: "Estudos",
   agenda: "Agenda",
   financas: "Finanças",
   avisos: "Avisos",
@@ -178,7 +188,11 @@ const POLITICA_DO_ASSISTENTE = {
       titulo: "Biblioteca",
       dados: "Dados dos livros e dos registros de leitura escolhidos.",
     },
-    { modulo: "arquivos", titulo: "Drive", dados: "Texto dos arquivos escolhidos." },
+    {
+      modulo: "arquivos",
+      titulo: "Drive",
+      dados: "Texto dos arquivos escolhidos, incluindo transcrições de reuniões.",
+    },
   ],
   conexoes: [],
 } as const;
@@ -189,6 +203,7 @@ const destinoDoAviso = (tipo: string, item: string, dia?: string) => {
     tarefa: ["/tarefas", "tarefa"],
     contaapagar: ["/financas", "conta"],
     compromisso: ["/agenda", "semana"],
+    propostadoassistente: ["/ajustes/inteligencia-artificial", "proposta"],
   };
   const alvo = destinos[tipo];
   return alvo ? `${alvo[0]}?${alvo[1]}=${encodeURIComponent(dia ?? item)}` : null;
@@ -200,8 +215,12 @@ const AREAS = [
   tarefasNoServidor,
   clickupNoServidor,
   // Os tipos vinculáveis saem do próprio registro: quem chega depois só declara os seus.
-  criarProjetosNoServidor({ modulos: (): readonly ModuloNoServidor[] => MODULOS }),
+  criarProjetosNoServidor({
+    modulos: (): readonly ModuloNoServidor[] => MODULOS,
+    lerAulas: aulasPorProjeto,
+  }),
   habitosNoServidor,
+  estudosNoServidor,
   criarFinancasNoServidor({ ids }),
   agendaNoServidor,
   criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, compromissos, ids, registrar, destinoDoAviso }),
@@ -219,7 +238,13 @@ const AREAS = [
     chave: "",
     ids,
   }).modulo,
-  moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
+  moduloDeConexoes({
+    provedores: [],
+    segredos: criarSegredos(null),
+    chaveDosResumos: "",
+    ids,
+    registrar,
+  }),
   criarCofreNoServidor(cofreLiberado),
   moduloDoAssistente(POLITICA_DO_ASSISTENTE),
   painelNoServidor,
@@ -272,7 +297,11 @@ interface Montagem {
    * conferida, e a sessão não é lida de novo. Só para o pedido de que a sessão saiu.
    */
   apiDaPintura: (sessao: Sessao) => Api;
+  /** O servidor MCP dos agentes de fora (ADR 0125). */
+  agentes: (pedido: Request) => Promise<Response>;
   executor: Executor;
+  /** A porta das ações propostas, também para os agentes de fora (ADR 0127). */
+  propostas: Propostas;
   rotasDeConexao: ReturnType<typeof criarRotasDeConexao>;
   receberAvisoClickUp: ReturnType<typeof criarRotaDeAvisosClickUp>;
   simulados: ReturnType<typeof provedoresDeDesenvolvimento>;
@@ -305,6 +334,9 @@ export function montar(
   receberDiagnostico?: (registro: Diagnostico) => void,
   enviarAlerta?: EnviarAlerta,
 ): Montagem {
+  // Ainda não há desafio real: ativar o limite em produção falha fechado.
+  if (process.env.NODE_ENV === "production" && process.env.ABUSO_LIMITES_ATIVOS === "sim")
+    throw new Error("Limites de abuso exigem desafio real.");
   // O endereço é o do papel do serviço. Com o papel que migra, a API recusa atender.
   const connectionString = exigirAmbiente("BANCO_SERVICO_URL");
   const banco = criarBanco({ connectionString });
@@ -318,6 +350,11 @@ export function montar(
     conexoes: banco.conexoes,
     segredo: exigirAmbiente("SESSAO_SEGREDO"),
     origem,
+    limiteDeSenhaAtivo: () => process.env.ABUSO_LIMITES_ATIVOS === "sim",
+    reservarCredencial: async (sessao) => {
+      const reserva = await limitarSenha(banco.conexoes, null, { credencial: sessao });
+      return reserva.situacao === "permitido" ? { concluir: reserva.concluir } : null;
+    },
     ...OPCOES_DOS_CLIENTES,
   });
   const chave = exigirAmbiente("RECIBO_CHAVE");
@@ -359,6 +396,7 @@ export function montar(
       ...reais,
     ],
     segredos,
+    chaveDosResumos: chave,
     relogio,
     ids,
     retorno: (servico) => new URL(`/api/conexoes/${servico}/retorno`, origem).href,
@@ -460,12 +498,15 @@ export function montar(
       },
     }),
   });
+  const registroDeExclusoes = registroDeExclusoesDoAmbiente(process.env, origem);
   const configurados: ModuloNoServidor[] = comConfigurados(MODULOS, [
     conexoes.modulo,
     criarReunioesNoServidor(
       resumoComIa.prever,
       (contexto, calendario) => conexoes.ajustarCalendario(contexto, identificador(calendario)),
       fonteDeOcorrenciasDeTranscricao,
+      // A cópia do marcador da reunião retirada vai ao mesmo registro das contas (ADR 0120).
+      { ...(registroDeExclusoes && { registro: registroDeExclusoes }) },
     ),
     operacoes.modulo,
     clickup,
@@ -482,19 +523,84 @@ export function montar(
       emailConfirmado: emailConfirmadoDaConta,
     }),
     criarArquivosNoServidor({
+      gmail: {
+        habilitado: Boolean(simulados.find((item) => item.servico === "google")?.transporteGmail),
+        contas: async (contexto) =>
+          (await desativadoPelaPessoa(contexto, "conexoes")) ? [] : contasGoogleParaGmail(contexto),
+        geracaoDoConteudo: conexoes.geracaoDoConteudo,
+        comAcessoDoConector: conexoes.comAcessoDoConector,
+        transporte: simulados.find((item) => item.servico === "google")?.transporteGmail ?? {
+          procurar: async () => {
+            throw new Error("Indisponível.");
+          },
+          abrir: async () => {
+            throw new Error("Indisponível.");
+          },
+        },
+      },
       disponivel: Boolean(armazenamento),
       ...(armazenamento && {
         banco: bancoDoExecutor,
         armazenamento: armazenamento.porta,
       }),
+      // A cópia do Drive (ADR 0116) lê o Google pelo conector real; o simulado da construção
+      // não tem seletor, e as provas montam a própria origem.
+      copia: {
+        habilitado: reais.some((provedor) => provedor.servico === "google"),
+        autorizar: async (contexto, { conexao, item }) =>
+          (await desativadoPelaPessoa(contexto, "conexoes"))
+            ? null
+            : conexoes.autorizacaoDaCopiaGoogle(contexto, { conexao, arquivo: item }),
+        async metadados(ler, { conexao, item, sinal }) {
+          if (await ler((contexto) => desativadoPelaPessoa(contexto, "conexoes"))) return null;
+          return conexoes.metadadosDaCopiaGoogle(ler, {
+            conexao,
+            arquivo: item,
+            sinal,
+            transportar: (pedido) => fetch(pedido),
+          });
+        },
+        receber: (ler, { conexao, item, ...pedido }, usar) =>
+          conexoes.receberCopiaGoogle(
+            ler,
+            { ...pedido, conexao, arquivo: item, transportar: (chamada) => fetch(chamada) },
+            usar,
+          ),
+        finalizar: (titular, pedido) => finalizarCopia(titular, pedido),
+      },
     }),
   ]);
   // Por último: a busca lê o que os módulos já configurados declaram.
-  const modulos = comConfigurados(configurados, [
+  // O que o assistente propõe e o que os agentes de fora propõem passam pela mesma porta.
+  const dasPropostas = {
+    modulos: configurados,
+    desligado: (modulo: string) => interruptores.desligado("module", modulo),
+    operacoes,
+    ids,
+    // A central de avisos olha de novo a proposta que entrou ou saiu sem comando.
+    aoMudar: (contexto: Contexto, proposta: Id) =>
+      agendar(contexto, {
+        id: ids.novo(),
+        modulo: "avisos",
+        tipo: "propostadoassistente",
+        entidade: proposta,
+      }),
+  };
+  const propostas = criarPropostas(dasPropostas);
+  const modulos: ModuloNoServidor[] = comConfigurados(configurados, [
     resumoComIa.moduloComPerguntas({
-      modulos: configurados,
-      desligado: (modulo) => interruptores.desligado("module", modulo),
+      ...dasPropostas,
+      // Regras pessoais: quem acompanha o que elas criam é o conjunto final dos módulos.
+      seguidores: () => modulos,
+      aoMudarRegra: (contexto, regra) =>
+        agendar(contexto, {
+          id: ids.novo(),
+          modulo: "avisos",
+          tipo: "regraPessoal",
+          entidade: regra,
+        }),
     }),
+    contaComRevogacaoDeAgente(propostas.cancelarPropostasDoCliente),
     criarBuscaNoServidor({
       modulos: configurados.filter(({ id }) => id !== "busca"),
       ids,
@@ -667,6 +773,16 @@ export function montar(
   const fontes: Montagem["fontes"] = {
     aceitesExigidos,
     banco,
+    cotasDeContaNova: () =>
+      process.env.ABUSO_LIMITES_ATIVOS === "sim"
+        ? {
+            dias: Number(process.env.LIMITE_CONTA_NOVA_DIAS ?? "7"),
+            gravacoesPorDia: Number(process.env.LIMITE_CONTA_NOVA_GRAVACOES_DIA ?? "1000"),
+            arquivosBytes: Number(process.env.LIMITE_CONTA_NOVA_ARQUIVOS_BYTES ?? "20000000"),
+            outrasGravacoes: gravacoesDeTranscricao,
+            outrosBytes: bytesDeTranscricao,
+          }
+        : null,
     sessoes: identidade,
     conta: CONTA,
     modulos,
@@ -690,7 +806,17 @@ export function montar(
     exclusoes: FORA_DA_EXPORTACAO,
     ...(armazenamento && { armazenamento: armazenamento.porta }),
   });
-  const registroDeExclusoes = registroDeExclusoesDoAmbiente(process.env, origem);
+  // A finalização que o trabalho da cópia pede usa o banco do executor, não o dos pedidos.
+  let finalizador: ReturnType<typeof criarFinalizadorDoServico> | undefined;
+  function finalizarCopia(...pedido: Parameters<ReturnType<typeof criarFinalizadorDoServico>>) {
+    if (!armazenamento) throw new Error("Armazenamento indisponível.");
+    finalizador ??= criarFinalizadorDoServico({
+      ...fontes,
+      banco: bancoDoExecutor,
+      armazenamento: armazenamento.porta,
+    });
+    return finalizador(...pedido);
+  }
   const executor = criarExecutor({
     // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
     // Cabem os cinco de cada módulo e a tomada.
@@ -713,6 +839,15 @@ export function montar(
   const api = criarApi(fontes);
   const apiDaPintura = (sessao: Sessao) =>
     criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
+  // Quem desliga o Assistente desliga o uso por IA, e os agentes de fora param junto.
+  const agentes = criarServidorDeAgentes({
+    ...fontes,
+    propostas,
+    origem,
+    identidade,
+    apiDaSessao: apiDaPintura,
+    exige: fontes.modulos.filter(({ id }) => id === "assistente"),
+  });
   const rotasDeConexao = criarRotasDeConexao({ ...fontes, aceitesExigidos, conexoes });
   const receberAvisoClickUp = criarRotaDeAvisosClickUp({
     banco,
@@ -727,6 +862,7 @@ export function montar(
   });
   return {
     api,
+    propostas,
     receberDiagnostico: diagnostico.ativo
       ? criarRecebimentoDeDiagnostico({
           origem,
@@ -742,7 +878,9 @@ export function montar(
       : null,
     apiDeExportacao,
     fontes,
+    aoChegarTranscricao: resumoComIa.aoChegarTranscricao,
     apiDaPintura,
+    agentes,
     executor,
     identidade,
     caixaDeEmail,

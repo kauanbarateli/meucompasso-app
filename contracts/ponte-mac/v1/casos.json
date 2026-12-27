@@ -1844,6 +1844,30 @@
     "recusa": "campo_invalido"
   },
   {
+    "caso": "curso com o identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "curso",
+      "params": {
+        "id": "01990000-0000-7000-8000-000000000023"
+      }
+    }
+  },
+  {
+    "caso": "curso com parâmetro que não é identificador",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "curso",
+      "params": {
+        "id": "x"
+      }
+    }
+  },
+  {
     "caso": "detalhe do hábito com o identificador",
     "recusa": null,
     "pedido": {
@@ -2478,6 +2502,80 @@
     }
   },
   {
+    "caso": "o plano pede o próprio identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "planoDeEstudos",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "a prévia leva o pedido em texto",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "previaDoPlano",
+      "params": {
+        "pedido": "{}"
+      }
+    }
+  },
+  {
+    "caso": "a prévia com campo a mais é recusada",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "previaDoPlano",
+      "params": {
+        "pedido": "{}",
+        "sinteticoExtra": "1"
+      }
+    }
+  },
+  {
+    "caso": "sugestões pedem a transcrição",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "sugestoesDaReuniao",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "a origem da reunião pede a tarefa",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "origemDaReuniao",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "sugestões com campo a mais são recusadas",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "sugestoesDaReuniao",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "sinteticoExtra": "1"
+      }
+    }
+  },
+  {
     "caso": "resumo pede a transcrição",
     "recusa": null,
     "pedido": {
@@ -2588,6 +2686,226 @@
       "type": "comandos",
       "commands": [{ "id": "tarefas.nova", "name": "Nova tarefa", "shortcut": "Alt+Shift+KeyT" }],
       "account": "conta-a"
+    }
+  },
+  {
+    "caso": "pesquisa de Gmail com campos fechados",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "pesquisarGmail",
+      "params": {
+        "texto": "plano sintético",
+        "comAnexo": "true",
+        "contas": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21"
+      }
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Gmail recusa campo extra",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "pesquisarGmail",
+      "params": {
+        "texto": "plano",
+        "corpo": "não"
+      }
+    }
+  },
+  {
+    "caso": "mensagem do Gmail sem conta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "mensagemGmail",
+      "params": {
+        "mensagem": "msg-sintetica"
+      }
+    }
+  },
+  {
+    "caso": "previsão das sugestões com estimate 1",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "sugestoesDaReuniao",
+      "params": { "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14", "estimate": "1" }
+    }
+  },
+  {
+    "caso": "previsão do resumo com estimate 1",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "resumoDaReuniao",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "estimate": "1"
+      }
+    }
+  },
+  {
+    "caso": "previsão do resumo com estimate 2",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "resumoDaReuniao",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "estimate": "2"
+      }
+    }
+  },
+  {
+    "caso": "lote vazio",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultarLote",
+      "queries": []
+    }
+  },
+  {
+    "caso": "lote com mais de vinte",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultarLote",
+      "queries": [
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "tarefasDeHoje"
+        }
+      ]
+    }
+  },
+  {
+    "caso": "lote com texto digitado",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultarLote",
+      "queries": [
+        {
+          "name": "tarefasDeHoje"
+        },
+        {
+          "name": "buscar",
+          "params": {
+            "termo": "x"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "caso": "lote com campo a mais no item",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultarLote",
+      "queries": [
+        {
+          "name": "tarefasDeHoje",
+          "conta": "x"
+        }
+      ]
+    }
+  },
+  {
+    "caso": "lote com conta escolhida pela página",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultarLote",
+      "queries": [
+        {
+          "name": "tarefasDeHoje"
+        }
+      ],
+      "account": "x"
+    }
+  },
+  {
+    "caso": "lote com parâmetro que a consulta não leva",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultarLote",
+      "queries": [
+        {
+          "name": "tarefasDeHoje",
+          "params": {
+            "id": "x"
+          }
+        }
+      ]
     }
   }
 ]

@@ -223,6 +223,19 @@ it("o recebimento e a recusa por antiguidade chegam ao diagnóstico, sem texto",
   expect(aceitas.map((nota) => nota?.codigo ?? null)).toEqual(["ok", "ok", "revisao_antiga"]);
 });
 
+it("a recusa da reunião retirada chega ao diagnóstico", () => {
+  const catalogo = catalogoDeDiagnostico(MODULOS);
+  const nota = {
+    evento: "comando",
+    nome: "publicacaoDeTranscricao",
+    canal: "timbro",
+    codigo: "reuniao_retirada",
+    duracao_ms: 1,
+    request_id: "5ad3a3a0-0000-4000-8000-000000000001",
+  };
+  expect(filtrarDiagnostico(nota, catalogo)?.codigo).toBe("reuniao_retirada");
+});
+
 it("a revisão pulada informa a atual, de onde o aplicativo volta a contar", async () => {
   const { texto } = await primeira();
   expect((await autorizar(macUm, texto, 3)).corpo).toMatchObject({

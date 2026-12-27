@@ -9,6 +9,15 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(Ponte.ler(["contract": "ponte-mac/v1", "type": "abrirDriveGoogle", "url": "https://exemplo.invalid"]), .failure(.campoInvalido))
     }
 
+    func testOLoteRecusaAConsultaDoCofre() {
+        XCTAssertEqual(
+            Ponte.ler([
+                "contract": "ponte-mac/v1", "type": "consultarLote",
+                "queries": [["name": "tarefasDeHoje"], ["name": "situacaoDoCofre"]],
+            ]),
+            .failure(.campoInvalido))
+    }
+
     func testAceitaTodosOsExemplosDePedido() throws {
         let exemplos = try arquivosDoContrato().filter {
             $0.lastPathComponent.hasPrefix("pedido.") && $0.lastPathComponent.hasSuffix(".exemplo.json")
@@ -128,7 +137,7 @@ final class PonteTests: XCTestCase {
     }
 
     func testDiagnosticoDistingueAsTelasNovas() throws {
-        for tela in [AvisoDeDiagnostico.Tela.habitos, .agenda, .financas] {
+        for tela in [AvisoDeDiagnostico.Tela.habitos, .agenda, .financas, .estudos] {
             let pedido: [String: Any] = ["contract": "ponte-mac/v1", "type": "diagnostico",
                                          "code": "falha_interface", "screen": tela.rawValue]
             XCTAssertEqual(try Ponte.ler(pedido).get(), .diagnostico(.init(codigo: .falhaInterface, tela: tela)))

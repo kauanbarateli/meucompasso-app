@@ -2,7 +2,7 @@
 
 import { fuso } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
 import {
   Bloco,
   Botao,
@@ -41,6 +41,8 @@ import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
 import { type PortaDeRecorteNativo, RecorteNativo } from "./lib/recorte-nativo.tsx";
 import { SecaoDeAparencia } from "./lib/secao-de-aparencia.tsx";
 import "./lib/conta.css";
+
+export { AjustesDeAgentes } from "./lib/agentes.tsx";
 
 export interface PortaDeFotoDoPerfil {
   enviar(arquivo: File): Promise<string>;
@@ -698,12 +700,12 @@ export function MeuPerfil({
 }: PreviaDoFuso & { children?: ReactNode; somenteNavegador?: boolean }) {
   const perfil = usePerfilDaConta();
   const salvar = useEdicaoDoPerfil();
-  const [acionador, definirAcionador] = useState<HTMLElement | null>(null);
-  const [linkAberto, definirLinkAberto] = useState<{
+  const doPerfil = useJanelaAberta<HTMLElement>();
+  const doAtalho = useJanelaAberta<{
     atalho: AtalhoDoPerfil;
     acionador: HTMLElement;
     perfil: PerfilDaConta;
-  } | null>(null);
+  }>();
   const [excluido, definirExcluido] = useState<AtalhoDoPerfil | null>(null);
   const [erroAtalho, definirErroAtalho] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);
@@ -767,20 +769,15 @@ export function MeuPerfil({
               <Botao
                 type="button"
                 variante="texto"
-                onClick={(evento) => definirAcionador(evento.currentTarget)}
+                onClick={(evento) => doPerfil.abrir(evento.currentTarget)}
               >
                 Editar perfil e foto
               </Botao>
             </div>
           </div>
-          {acionador && (
-            <DialogoDoPerfil
-              perfil={dados}
-              acionador={acionador}
-              fechar={() => definirAcionador(null)}
-              salvar={salvar}
-            />
-          )}
+          {doPerfil.montar((acionador, fechar) => (
+            <DialogoDoPerfil perfil={dados} acionador={acionador} fechar={fechar} salvar={salvar} />
+          ))}
           <dl className="conta-perfil-dados">
             <div>
               <dt>E-mail</dt>
@@ -806,7 +803,7 @@ export function MeuPerfil({
                     variante="texto"
                     className="conta-atalho-editar"
                     onClick={(evento) =>
-                      definirLinkAberto({ atalho, acionador: evento.currentTarget, perfil: dados })
+                      doAtalho.abrir({ atalho, acionador: evento.currentTarget, perfil: dados })
                     }
                   >
                     <Icone nome={ICONES_DOS_ATALHOS[atalho.type]} tamanho={20} />
@@ -844,14 +841,14 @@ export function MeuPerfil({
               </p>
             )}
           </div>
-          {linkAberto && (
+          {doAtalho.montar((aberto, fechar) => (
             <DialogoDoAtalho
-              {...linkAberto}
-              fechar={() => definirLinkAberto(null)}
+              {...aberto}
+              fechar={fechar}
               salvar={salvar}
               aoExcluir={definirExcluido}
             />
-          )}
+          ))}
         </>
       ) : (
         <>

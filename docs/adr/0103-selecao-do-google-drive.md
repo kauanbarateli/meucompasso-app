@@ -10,6 +10,10 @@ No primeiro uso por conexão, a autorização existente pede `drive.file` junto 
 
 A leitura ampla usa a permissão independente `consultar_drive_amplo` com `drive.readonly`, é restrita e só fica disponível com `GOOGLE_DRIVE_AMPLO=sim`, desligada no início e dependente da aprovação do Google. O escopo é pedido só no primeiro uso por conexão e sua recusa preserva a Agenda. `drive.file` não autoriza navegar por tudo nem listar unidades compartilhadas. O vínculo guarda a conexão, o identificador e a situação; o nome é lido na origem quando necessário e nunca guardado ou registrado em diagnóstico. Sem acesso, apresenta-se como indisponível. Desligar o Drive da conexão não revoga o Google e preserva a Agenda. O vínculo com projetos entra pelo registro do MC08-03.
 
+Desconectada a conta, a referência fica sem conexão e guarda só um resumo dela: HMAC com a chave do ambiente e o titular na entrada, sobre o identificador `sub`. O número e o endereço não ficam. A mesma conta Google em dois titulares tem resumos diferentes, e religar compara igualdade. O resumo é gravado quando a conexão sai e fica até a exclusão da conta. Trocada a chave do ambiente, as referências soltas deixam de religar sozinhas.
+
+Toda chamada ao Drive é feita fora de transação. Acesso vencido é renovado antes. O 401 pede a renovação, como na Agenda, e a conta segue ligada: só a renovação recusada pede reconexão, e um acesso trocado durante a chamada não muda nada. O limite de chamadas pede espera.
+
 ## Limites e prova
 
 O simulador deve provar troca de conta no seletor, perda de acesso, isolamento entre titulares e entre as três contas Google e ausência de alterações ao Drive. Ele não comprova como a autorização de arquivo selecionado se propaga para uma credencial anterior. O comportamento real, inclusive essa propagação e a eventual necessidade de trocar o código do seletor, só se confirma com conta de verdade autorizada pelo responsável; não há conta nem chave real neste trabalho.

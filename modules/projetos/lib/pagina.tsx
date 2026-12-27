@@ -1,6 +1,7 @@
 /** A página de um projeto: o que falta, as datas e as tarefas dele. */
+import { useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { fraseDasCanceladas } from "../dominio.ts";
 import { type ProjetoLido, useProjeto } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
@@ -19,10 +20,12 @@ export function PaginaDoProjeto({
   id,
   voltar,
   aoExcluir,
+  proporCurso,
 }: {
   id: string;
   voltar: () => void;
   aoExcluir: (projeto: { id: string; nome: string; version: number }) => void;
+  proporCurso?: ((id: string, nome: string) => void) | undefined;
 }) {
   const { lido, erro, reler } = useProjeto(id);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -56,6 +59,7 @@ export function PaginaDoProjeto({
       voltar={voltar}
       aoExcluir={aoExcluir}
       titulo={titulo}
+      proporCurso={proporCurso}
     />
   );
 }
@@ -67,6 +71,7 @@ function Aberto({
   voltar,
   aoExcluir,
   titulo,
+  proporCurso,
 }: {
   lido: ProjetoLido;
   desatualizado: boolean;
@@ -74,12 +79,12 @@ function Aberto({
   voltar: () => void;
   aoExcluir: (projeto: { id: string; nome: string; version: number }) => void;
   titulo: RefObject<HTMLHeadingElement | null>;
+  proporCurso?: ((id: string, nome: string) => void) | undefined;
 }) {
   const { projeto, tarefas, semProjeto, hoje } = lido;
-  const [janela, setJanela] = useState<{ de: Janela; acionador: HTMLElement } | null>(null);
+  const janela = useJanelaAberta<{ de: Janela; acionador: HTMLElement }>();
   const abrir = (de: Janela) => (evento: { currentTarget: HTMLElement }) =>
-    setJanela({ de, acionador: evento.currentTarget });
-  const fechar = () => setJanela(null);
+    janela.abrir({ de, acionador: evento.currentTarget });
   const { concluir, desligar, enviando, falha } = useAcoesDaTarefa(reler);
   const arquivo = useEnvio();
   const portaDaCapa = usePortaDaCapa();
@@ -209,49 +214,58 @@ function Aberto({
           )}
         </Bloco>
       </div>
+      {proporCurso && !projeto.arquivado && projeto.progresso.base !== "aulas" && (
+        <Botao variante="contorno" onClick={() => proporCurso(projeto.id, projeto.nome)}>
+          Adicionar curso
+        </Botao>
+      )}
       <ItensLigados projeto={projeto.id} arquivado={projeto.arquivado} />
-      {janela?.de === "capa" && (
-        <JanelaDaCapa
-          projeto={projeto}
-          acionador={janela.acionador}
-          fechar={fechar}
-          reler={reler}
-        />
-      )}
-      {janela?.de === "nome" && (
-        <JanelaDoNome
-          projeto={projeto}
-          acionador={janela.acionador}
-          aoFechar={fechar}
-          aoSalvar={reler}
-        />
-      )}
-      {janela?.de === "excluir" && (
-        <JanelaDeExclusao
-          projeto={projeto}
-          ligadas={projeto.progresso.contam + projeto.progresso.canceladas}
-          acionador={janela.acionador}
-          aoFechar={fechar}
-          aoExcluir={(version) => aoExcluir({ id: projeto.id, nome: projeto.nome, version })}
-        />
-      )}
-      {janela?.de === "ligar" && (
-        <JanelaDeLigar
-          projeto={projeto.id}
-          tarefas={semProjeto}
-          acionador={janela.acionador}
-          aoFechar={fechar}
-          aoLigar={reler}
-        />
-      )}
-      {janela?.de === "nova" && (
-        <JanelaDeNovaTarefa
-          projeto={projeto.id}
-          acionador={janela.acionador}
-          aoFechar={fechar}
-          aoCriar={reler}
-        />
-      )}
+      {janela.montar((aberta, fechar) => (
+        <>
+          {aberta.de === "capa" && (
+            <JanelaDaCapa
+              projeto={projeto}
+              acionador={aberta.acionador}
+              fechar={fechar}
+              reler={reler}
+            />
+          )}
+          {aberta.de === "nome" && (
+            <JanelaDoNome
+              projeto={projeto}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoSalvar={reler}
+            />
+          )}
+          {aberta.de === "excluir" && (
+            <JanelaDeExclusao
+              projeto={projeto}
+              ligadas={tarefas.length}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoExcluir={(version) => aoExcluir({ id: projeto.id, nome: projeto.nome, version })}
+            />
+          )}
+          {aberta.de === "ligar" && (
+            <JanelaDeLigar
+              projeto={projeto.id}
+              tarefas={semProjeto}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoLigar={reler}
+            />
+          )}
+          {aberta.de === "nova" && (
+            <JanelaDeNovaTarefa
+              projeto={projeto.id}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoCriar={reler}
+            />
+          )}
+        </>
+      ))}
     </>
   );
 }

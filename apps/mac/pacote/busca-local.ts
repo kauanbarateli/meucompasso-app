@@ -31,6 +31,11 @@ export type ProcuraNaCopia = (
 const FORA_DA_COPIA = [
   ["projetos", "Projetos"],
   ["biblioteca", "Biblioteca"],
+  ["estudos", "Estudos"],
+  ["arquivos", "Arquivos"],
+  ["reunioes", "Reuniões"],
+  ["conexoes", "Google Drive"],
+  ["financas", "Finanças"],
 ] as const;
 
 const textoDaNota = (conteudo: string | null) => {

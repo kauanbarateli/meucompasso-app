@@ -960,3 +960,24 @@ button.item-lista-conteudo {
   left: calc(var(--recorte-esquerda) * -1%);
   top: calc(var(--recorte-topo) * -1%);
 }
+
+.menu-contexto {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--mc-space-4);
+}
+.menu-contexto-lista {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  display: grid;
+  min-width: var(--mc-largura-menu-contexto);
+  padding: var(--mc-space-4);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  box-shadow: var(--mc-shadow-painel);
+}

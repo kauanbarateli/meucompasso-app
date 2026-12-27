@@ -16,6 +16,6 @@ export interface ProvedorDeIa {
   chamar(
     trechos: readonly TrechoDaIa[],
     sinal: AbortSignal,
-    opcoes?: { operacao: "resumo_reuniao" },
+    opcoes?: { operacao: "resumo_reuniao" | "tarefas_reuniao" },
   ): Promise<unknown>;
 }

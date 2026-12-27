@@ -8,6 +8,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       owner_id: "identificacao",
       id: "tecnico",
       connection_id: "tecnico",
+      google_identity_hash: "identificacao",
       external_id: "identificacao",
       status: "tecnico",
       version: "tecnico",
@@ -16,7 +17,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       changed_channel: "tecnico",
     },
     guarda:
-      "A referência a arquivo escolhido no Google Drive e sua conexão de origem, sem nome nem conteúdo.",
+      "A referência a arquivo escolhido no Google Drive e sua conexão de origem, sem nome nem conteúdo. Desconectada a conta, um resumo dela, que não mostra qual é.",
     para: "Permitir ligar o original a projetos e reconhecer uma referência indisponível.",
     prazo: "Até a exclusão da conta.",
     recebe: ["hospedagem", "banco"],

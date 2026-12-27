@@ -99,10 +99,25 @@ describe("busca na cópia do Mac", () => {
       )("tipografia", null, nenhuma);
 
     const resposta = await com([]);
-    expect(resposta.fora).toEqual(["Projetos", "Biblioteca"]);
+    expect(resposta.fora).toEqual([
+      "Projetos",
+      "Biblioteca",
+      "Estudos",
+      "Arquivos",
+      "Reuniões",
+      "Google Drive",
+      "Finanças",
+    ]);
     expect(resposta.grupos[0]?.itens[0]?.origem).toBe("Notas rápidas · Arquivada");
     // Área desativada não é falta da cópia.
-    expect((await com(["projetos"])).fora).toEqual(["Biblioteca"]);
+    expect((await com(["projetos"])).fora).toEqual([
+      "Biblioteca",
+      "Estudos",
+      "Arquivos",
+      "Reuniões",
+      "Google Drive",
+      "Finanças",
+    ]);
   });
 
   it("sem leitura conferida, diz que não há cópia em vez de dizer que nada foi achado", async () => {

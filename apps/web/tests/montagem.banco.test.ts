@@ -117,6 +117,8 @@ describe("montagem do serviço", () => {
   });
 
   it("entrega a IA indisponível e as fontes desligadas na montagem padrão", async () => {
+    // Fora de produção há um fornecedor simulado. O publicado nunca pode ter um de mentira.
+    vi.stubEnv("NODE_ENV", "production");
     const { chamar } = await montagemCom("app_service");
     const resposta = await chamar("/api/v1/consultas/ajustesDeIa");
     expect(resposta.status).toBe(200);

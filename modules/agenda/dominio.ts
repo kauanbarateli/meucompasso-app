@@ -981,6 +981,57 @@ export function compromissosDosConvites(
   });
 }
 
+/**
+ * Um compromisso com hora no relógio da conta: o dia, o minuto do dia e quanto dura. Nulo no dia
+ * inteiro.
+ */
+export function horarioNoRelogio(schedule: Horario, fusoDaConta: Fuso) {
+  if (schedule.time === null) return null;
+  const parede = paredeDe(intervaloDoHorario(schedule, fusoDaConta).starts_at, fusoDaConta);
+  return {
+    data: diaCivil(parede.slice(0, 10)),
+    inicio: Number(parede.slice(11, 13)) * 60 + Number(parede.slice(14, 16)),
+    minutos: schedule.duration_minutes,
+  };
+}
+
+export interface PeriodoOcupado {
+  data: DiaCivil;
+  /** Minutos desde a meia-noite, no relógio da conta. */
+  inicio: number;
+  fim: number;
+}
+
+/**
+ * Os intervalos partidos por dia civil da conta, para quem precisa saber o que já está tomado.
+ * Só entra o que cai em `de` ou depois e antes de `ate`.
+ */
+export function periodosOcupados(
+  intervalos: Iterable<{ starts_at: string; ends_at: string }>,
+  fusoDaConta: Fuso,
+  de: DiaCivil,
+  ate: DiaCivil,
+): PeriodoOcupado[] {
+  const periodos: PeriodoOcupado[] = [];
+  const noRelogio = (momento: string) => {
+    const parede = paredeDe(instante(momento), fusoDaConta);
+    return {
+      data: diaCivil(parede.slice(0, 10)),
+      minuto: Number(parede.slice(11, 13)) * 60 + Number(parede.slice(14, 16)),
+    };
+  };
+  for (const { starts_at, ends_at } of intervalos) {
+    const comeco = noRelogio(starts_at);
+    const termino = noRelogio(ends_at);
+    for (let data = comeco.data; data <= termino.data && data < ate; data = somarDias(data, 1)) {
+      const inicio = data === comeco.data ? comeco.minuto : 0;
+      const fim = data === termino.data ? termino.minuto : 24 * 60;
+      if (data >= de && fim > inicio) periodos.push({ data, inicio, fim });
+    }
+  }
+  return periodos.sort((a, b) => a.data.localeCompare(b.data) || a.inicio - b.inicio);
+}
+
 /** Uma ocorrência de uma origem específica; não junta convites de calendários diferentes. */
 export interface OcorrenciaParaTranscricao {
   calendario: string;

@@ -1,7 +1,7 @@
 /** Os casos em que o texto sumia sem aviso (revisão do MC02-08, V1 a V4) e os acertos de junto. */
 import type { BrowserContext, Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
+import { type Acesso, cartaoDaNota, criarConta, entrar, expect, notaSalva, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O rascunho protegido é web.");
 test.use({ locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
@@ -225,11 +225,11 @@ test("V4 nota mudada: o editor fica parado enquanto o Continuar espera", async (
   // O relógio passa da pausa de quem escreve sem o caso ficar parado nela.
   const salva = async (aba: Page) => {
     await aba.clock.fastForward(6_000);
-    await expect(aba.locator(".nota-situacao").getByText("Salvo", { exact: true })).toBeVisible();
+    await expect(notaSalva(aba)).toBeVisible();
   };
   const abrir = async (aba: Page) => {
     await aba.goto(ENDERECOS.notas);
-    await aba.getByRole("button", { name: /Ata sintética/ }).click();
+    await cartaoDaNota(aba, "Ata sintética").click();
     await texto(aba).click();
   };
   await page.clock.install();
@@ -273,6 +273,8 @@ test("V4 nota mudada: o editor fica parado enquanto o Continuar espera", async (
 test("evento novo sem recibo, reaberto e reenviado, não volta a oferecer o rascunho", async ({
   page,
 }) => {
+  // Um passo que travar diz o nome, em vez de só esgotar o caso.
+  page.setDefaultTimeout(10_000);
   await pessoaComEscolha(page);
   const nova = await novoEvento(page, "Evento sem recibo");
   await expect(nova.getByText(PROTEGIDO)).toBeVisible();
@@ -287,10 +289,8 @@ test("evento novo sem recibo, reaberto e reenviado, não volta a oferecer o rasc
   await nova.getByRole("button", { name: "Salvar compromisso" }).click();
   await expect(nova.getByRole("alert")).toBeVisible();
   await nova.getByRole("button", { name: "Fechar" }).click();
-  await page
-    .getByRole("button", { name: /Criar evento às 08:00/ })
-    .first()
-    .click();
+  // O pedido chegou, e a semana relida mostra o evento em cima das 08:00: reabre-se pelo botão.
+  await page.getByRole("button", { name: "Novo evento" }).first().click();
   // Reaberta com o pedido sem recibo, a janela oferece o reenvio.
   await nova.getByRole("button", { name: "Enviar novamente" }).click();
   await expect(nova).toBeHidden();
@@ -306,7 +306,7 @@ test("o aviso de limpeza some quando a limpeza se completa", async ({ page }) =>
   const nova = janela(page, "Nova tarefa");
   await nova.getByLabel("O que você precisa fazer?").fill("Tarefa sintética para descartar");
   await nova.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   const tarefa = page.getByRole("button", { name: "Tarefa sintética para descartar", exact: true });
   await tarefa.click();
   const folha = janela(page, "Detalhes da tarefa");

@@ -27,7 +27,13 @@ import {
   marcarContato,
   registrarAparelho,
 } from "./lib/aparelhos.ts";
-import { APLICATIVOS, aplicativo, type CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
+import {
+  AGENTES,
+  APLICATIVOS,
+  agente,
+  aplicativo,
+  type CapacidadeDoAplicativo,
+} from "./lib/aplicativos.ts";
 import { confirmacaoDeEmail } from "./lib/confirmacao-de-email.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
 import { disputaDeEndereco } from "./lib/disputa-de-endereco.ts";
@@ -45,7 +51,7 @@ import { trocaDeEmail } from "./lib/troca-de-email.ts";
 import type { Canal, Transacao } from "./modulo.ts";
 
 export { DIAS_SEM_CONTATO } from "./lib/aparelhos.ts";
-export type { CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
+export { AGENTES, agente, type CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 
 export interface Sessao {
   titular: Id;
@@ -65,8 +71,6 @@ export interface Sessao {
   aparelho?: string;
   /** Identificador interno da sessão web, nunca entregue à tela. */
   idDaSessao?: string;
-  /** Cabeçalhos adicionais que o verificador pede na resposta. */
-  cabecalhos?: Headers;
 }
 
 /**
@@ -85,8 +89,11 @@ export interface VerificadorDeSessao {
   sessaoDe(
     pedido: Request,
     agora: Instante,
-    opcoes?: { renovar?: boolean },
+    /** `deAgente`: só o servidor MCP pede, e aí só o acesso de um agente de fora vale. */
+    opcoes?: { renovar?: boolean; deAgente?: boolean },
   ): Promise<Sessao | null>;
+  /** O derivado fica só no serviço e é reconferido na transação da escrita. */
+  verificarSenhaDaConta?(titular: Id, senha: string): Promise<string | null>;
 }
 
 const tokenDoPedido = (pedido: Request) =>
@@ -95,6 +102,20 @@ const tokenDoPedido = (pedido: Request) =>
     : /^Bearer ([A-Za-z0-9_-]+)$/i.exec(pedido.headers.get("authorization") ?? "")?.[1];
 
 const resumoDe = (valor: string) => createHash("sha256").update(valor).digest("base64url");
+
+/** Identifica a sessão para sua reconferência dentro da transação, sem guardar o token. */
+export function vinculoDaSessaoParaGravacao(pedido: Request, sessao: Sessao) {
+  if (sessao.canal === "web" && sessao.idDaSessao)
+    return { sessaoWeb: sessao.idDaSessao, tokenHash: null, cliente: null, aparelho: null };
+  const token = tokenDoPedido(pedido);
+  if (sessao.canal !== "mac" || !sessao.doAplicativo || !sessao.aparelho || !token) return null;
+  return {
+    sessaoWeb: null,
+    tokenHash: resumoDe(token),
+    cliente: sessao.cliente,
+    aparelho: sessao.aparelho,
+  };
+}
 
 export class IdentidadeOcupada extends Error {}
 
@@ -226,6 +247,7 @@ const RECUSAS_DA_CONFIRMACAO = {
   sem_sessao: "Entre de novo para continuar.",
   canal_nao_permitido: "Confirme a senha pelo navegador.",
   senha_longa: "A senha ultrapassa o limite permitido.",
+  limite: "Muitas tentativas. Aguarde e tente novamente.",
   indisponivel: "Não foi possível conferir a senha agora. Tente de novo.",
 } as const;
 
@@ -242,10 +264,17 @@ export class RecusaDaConfirmacaoDeSenha extends Error {
 export interface FontesDaIdentidade {
   conexoes: Pool;
   segredo: string;
+  /** Reserva própria da sessão já verificada; nulo quando a credencial precisa aguardar. */
+  reservarCredencial?: (
+    sessao: string,
+  ) => Promise<{ concluir: (correta: boolean) => Promise<void> } | null>;
+  limiteDeSenhaAtivo?: () => boolean;
   /** Endereço público do serviço. */
   origem: string;
   /** O que os aplicativos instalados pedem, com o texto da tela de aceite. */
   capacidadesDosAplicativos?: readonly CapacidadeDoAplicativo[] | undefined;
+  /** O que se pode dar a um agente de fora; a pessoa escolhe quais, no aceite. */
+  capacidadesDosAgentes?: readonly CapacidadeDoAplicativo[] | undefined;
   clientesNativosDelegados?:
     | Readonly<
         Record<
@@ -409,11 +438,22 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     }
   }
 
-  /** O que o aplicativo diz de si não segue para a biblioteca: o serviço o usa e o esquece. */
+  /**
+   * O cliente MCP diz para qual recurso quer o acesso (RFC 8707). Só existe um, e quem o prende é
+   * o serviço: a biblioteca não o conhece e o recusaria.
+   */
+  const recursoDosAgentes = `${fontes.origem}/api/mcp`;
+  const recursoErrado = (cliente: unknown, recurso: unknown) =>
+    agente(cliente) !== undefined && recurso !== undefined && recurso !== recursoDosAgentes;
+
+  /** O que o cliente diz de si não segue para a biblioteca: o serviço o usa e o esquece. */
   function semAparelho(pedido: Request, corpo: Record<string, unknown>): Request {
-    if (!CAMPOS_DO_APARELHO.some((campo) => campo in corpo)) return pedido;
+    const fora: readonly string[] = agente(corpo.client_id)
+      ? [...CAMPOS_DO_APARELHO, "resource"]
+      : CAMPOS_DO_APARELHO;
+    if (!fora.some((campo) => campo in corpo)) return pedido;
     const resto = Object.fromEntries(
-      Object.entries(corpo).filter(([chave]) => !CAMPOS_DO_APARELHO.includes(chave as never)),
+      Object.entries(corpo).filter(([chave]) => !fora.includes(chave)),
     );
     const cabecalhos = new Headers(pedido.headers);
     cabecalhos.delete("content-length");
@@ -433,8 +473,13 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     const { code: codigo, client_id: cliente } = corpo;
     if (typeof codigo !== "string" || typeof cliente !== "string") return recusa("invalid_request");
     // Antes de qualquer consulta: com o aparelho mal apresentado, o código continua valendo.
-    const aparelho =
-      aplicativo(cliente) || nativoDelegado(cliente) ? apresentacao(corpo) : undefined;
+    // O agente não diz de qual instalação é: há um aparelho por agente em cada conta.
+    const deFora = agente(cliente);
+    const aparelho = deFora
+      ? { instalacao: cliente, nome: deFora.tipo, versao: "mcp" }
+      : aplicativo(cliente) || nativoDelegado(cliente)
+        ? apresentacao(corpo)
+        : undefined;
     if (aparelho === null) return recusa("invalid_request");
     const concessao = resumoDe(codigo);
     const guardado = await fontes.conexoes.query(
@@ -454,6 +499,8 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       agora,
     });
     if (!registrado) return recusa("invalid_grant");
+    // O agente não precisa saber o identificador da conta nem o do aparelho dele.
+    if (deFora) return resposta;
     const tokens = (await resposta.json()) as Record<string, unknown>;
     const cabecalhos = new Headers(resposta.headers);
     cabecalhos.delete("content-length");
@@ -509,7 +556,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         { error: "conta_suspensa" },
         { status: 403, headers: { "cache-control": "no-store" } },
       );
-    const doAparelho = aplicativo(cliente) !== undefined || nativoDelegado(cliente) !== undefined;
+    const doAparelho = [aplicativo, nativoDelegado, agente].some((de) => de(cliente));
 
     // O aplicativo instalado vive pelo aparelho dele; o resto, pela sessão do navegador.
     const vivo = doAparelho ? linha?.aparelho_ativo : linha?.session_id && linha.session_active;
@@ -538,6 +585,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
   async function tratarToken(pedido: Request, agora: Instante): Promise<Response> {
     const corpo = await corpoDoToken(pedido);
     if (!corpo) return recusa("invalid_request");
+    if (recursoErrado(corpo.client_id, corpo.resource)) return recusa("invalid_target");
     if (corpo.grant_type === "authorization_code") return trocarCodigo(pedido, corpo, agora);
     if (corpo.grant_type === "refresh_token") return renovarAcesso(pedido, corpo, agora);
     return recusa("unsupported_grant_type");
@@ -652,11 +700,17 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         });
         if (!acesso || acesso.user.id !== pedido.headers.get("x-app-account"))
           return { situacao: "sem_sessao" };
-        return senhas.trocarSenha(
+        const reserva = fontes.reservarCredencial
+          ? await fontes.reservarCredencial(acesso.session.id)
+          : undefined;
+        if (reserva === null) return { situacao: "limite" };
+        const resultado = await senhas.trocarSenha(
           { ...dados, titular: acesso.user.id, sessao: acesso.session.id },
           validar,
           emitirCookie,
         );
+        await reserva?.concluir(resultado.situacao !== "senha_atual_incorreta");
+        return resultado;
       },
     },
     aparelhos: {
@@ -673,6 +727,12 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         const valores = new Set((prompts[0] ?? "").split(" ").filter(Boolean));
         valores.add("consent");
         url.searchParams.set("prompt", [...valores].join(" "));
+        if (agente(url.searchParams.get("client_id"))) {
+          const recursos = url.searchParams.getAll("resource");
+          if (recursos.some((recurso) => recurso !== recursoDosAgentes))
+            return Response.json({ error: "invalid_target" }, { status: 400 });
+          url.searchParams.delete("resource");
+        }
         pedido = new Request(url, pedido);
       }
       // Ela derrubaria a renovação de todos os aparelhos da pessoa. Quem encerra é `aparelhos`.
@@ -786,7 +846,8 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       const cliente = parametros.get("client_id") ?? "";
       const app = aplicativo(cliente);
       const delegado = nativoDelegado(cliente);
-      const nativo = app ?? delegado;
+      const deFora = agente(cliente);
+      const nativo = app ?? delegado ?? deFora;
       // O que o aplicativo da lista pede vem do serviço; o do outro cliente, da concessão dele.
       const permissoes = await fontes.conexoes.query(
         `SELECT a.version, a.generation, p.capability FROM identity.authorized_client a
@@ -794,7 +855,10 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
          WHERE a.owner_id = $1 AND a.client_id = $2 AND a.revoked_at IS NULL ORDER BY p.capability`,
         [sessao.user.id, cliente],
       );
-      const doServico = delegado?.capacidades ?? fontes.capacidadesDosAplicativos ?? [];
+      const doServico =
+        delegado?.capacidades ??
+        (deFora ? fontes.capacidadesDosAgentes : fontes.capacidadesDosAplicativos) ??
+        [];
       if (nativo ? doServico.length === 0 : permissoes.rows.length === 0)
         return new Response("Cliente não autorizado", { status: 403 });
       const capacidadesPedidas: string[] = nativo
@@ -831,13 +895,20 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         )
           return new Response("As capacidades mudaram; revise o pedido", { status: 409 });
         const aceitou = corpo.get("aceitar") === "sim";
+        // Do agente, a concessão é o que a pessoa marcou, entre o que foi oferecido.
+        const marcadas = new Set(corpo.getAll("capacidade"));
+        const concedidas = deFora
+          ? capacidadesPedidas.filter((nome) => marcadas.has(nome))
+          : capacidadesPedidas;
+        if (deFora && aceitou && concedidas.length === 0)
+          return new Response("Marque o que o agente pode fazer, ou recuse.", { status: 400 });
         const gravada = await responderPedido({
           titular: sessao.user.id,
           cliente,
           pedido: parametros.get("sig") ?? "",
           aceitou,
           canal: nativo?.canal,
-          capacidades: capacidadesPedidas,
+          capacidades: concedidas,
           vista: concedida,
         });
         if (gravada === "respondido")
@@ -895,14 +966,21 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       const tambemAbre = app
         ? "<p>Ele também abre o Cofre quando a conta tiver acesso a ele.</p>"
         : "";
-      const capacidades = escapar(
-        capacidadesPedidas
-          .map((nome) => (nativo ? doServico.find((c) => c.nome === nome)?.texto : nome))
-          .join(", "),
-      );
+      const textoDe = (nome: string) =>
+        nativo ? (doServico.find((c) => c.nome === nome)?.texto ?? nome) : nome;
+      const capacidades = deFora
+        ? `<p>Só aceite se você acabou de pedir isso no seu agente. O nome acima não prova quem está pedindo.</p><fieldset><legend>O que ele pode ver e propor</legend>${capacidadesPedidas
+            .map(
+              (nome) =>
+                `<p><label><input type="checkbox" name="capacidade" value="${escapar(nome)}"> ${escapar(textoDe(nome))}</label></p>`,
+            )
+            .join(
+              "",
+            )}</fieldset><p>O que o agente ler sai daqui e passa ao serviço dele. Ele não abre o Cofre, não executa nada no seu computador e não confirma nada em seu nome. Você corta o acesso em Ajustes, em Agentes conectados.</p>`
+        : `<p>Capacidades: ${escapar(capacidadesPedidas.map(textoDe).join(", "))}</p>`;
       const titulo = nativo ? "Autorizar aplicativo" : "Autorizar cliente";
       const naoEnvia = delegado ? `<p>${escapar(delegado.naoEnvia)}</p>` : "";
-      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${titulo}</title><main><h1>${titulo}</h1>${quemPede}<p>Conta: ${conta} (${email})</p><p>Capacidades: ${capacidades}</p>${naoEnvia}${tambemAbre}${acessoPersistente}<form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}"><button name="aceitar" value="sim">Aceitar</button><button name="aceitar" value="nao">Recusar</button></form></main></html>`;
+      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${titulo}</title><main><h1>${titulo}</h1>${quemPede}<p>Conta: ${conta} (${email})</p>${deFora ? "" : capacidades}${naoEnvia}${tambemAbre}${acessoPersistente}<form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}">${deFora ? capacidades : ""}<button name="aceitar" value="sim">Aceitar</button><button name="aceitar" value="nao">Recusar</button></form></main></html>`;
       // O navegador aplica form-action também ao 303: sem a origem do retorno, ele o bloqueia.
       const origemRetorno = ["http:", "https:"].includes(retorno.protocol)
         ? retorno.origin
@@ -915,7 +993,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         },
       });
     },
-    async sessaoDe(pedido, agora, { renovar = true } = {}) {
+    async sessaoDe(pedido, agora, { renovar = true, deAgente = false } = {}) {
       const autorizacao = pedido.headers.get("authorization");
       const cookie = pedido.headers.has("cookie");
       if (autorizacao && cookie) return null;
@@ -952,7 +1030,11 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           [
             resumoDe(token),
             agora,
-            [...Object.keys(APLICATIVOS), ...Object.keys(fontes.clientesNativosDelegados ?? {})],
+            [
+              ...Object.keys(APLICATIVOS),
+              ...Object.keys(fontes.clientesNativosDelegados ?? {}),
+              ...Object.keys(AGENTES),
+            ],
             DIAS_SEM_CONTATO,
           ],
         );
@@ -960,6 +1042,8 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         // Sem isto o app pediria para entrar de novo e guardaria a cópia de uma conta que acabou.
         if (!registro && (await contaExcluida(token, agora))) throw new Recusa("conta_excluida");
         if (!registro || !["mac", "timbro", "agente"].includes(registro.channel)) return null;
+        // O acesso de um agente de fora só abre o servidor MCP: nem a API, nem as páginas.
+        if ((agente(registro.clientId) !== undefined) !== deAgente) return null;
         if (registro.copia_sobrando)
           await apagarCopiasAnteriores(fontes.conexoes, registro.concessao, registro.refreshId);
         if (registro.contato_antigo)
@@ -1021,9 +1105,22 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           asResponse: true,
         }),
       );
-      if (resposta.status === 401) return null;
+      if (resposta.status === 400 || resposta.status === 401) return null;
       if (!resposta.ok) throw new Error("Não foi possível entrar.");
       return sessaoAberta(resposta);
+    },
+    async verificarSenhaDaConta(titular, senha) {
+      if (!senha || senha.length > 1024) return null;
+      const { rows } = await fontes.conexoes.query<{ password: string }>(
+        `SELECT password FROM identity.account
+         WHERE "userId" = $1 AND "providerId" = 'credential' AND password IS NOT NULL`,
+        [titular],
+      );
+      const derivado = rows[0]?.password;
+      return derivado &&
+        (await verifyPassword({ hash: derivado, password: naFormaGuardada(senha) }))
+        ? derivado
+        : null;
     },
     async provarSessao(pedido, titular) {
       const acesso = await login.api.getSession({
@@ -1067,15 +1164,29 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           headers: new Headers({ cookie }),
           query: { disableRefresh: true, disableCookieCache: true },
         };
+        let reserva: { concluir: (correta: boolean) => Promise<void> } | undefined;
+        if (fontes.reservarCredencial && (fontes.limiteDeSenhaAtivo?.() ?? true)) {
+          const acesso = await login.api.getSession(sessao);
+          if (!acesso) throw new RecusaDaConfirmacaoDeSenha("sem_sessao");
+          const solicitada = await fontes.reservarCredencial(acesso.session.id);
+          if (!solicitada) throw new RecusaDaConfirmacaoDeSenha("limite");
+          reserva = solicitada;
+        }
         const resposta = await login.api.verifyPassword({
           ...sessao,
           body: { password: senha },
           asResponse: true,
         });
-        if (resposta.ok) return true;
+        if (resposta.ok) {
+          await reserva?.concluir(true);
+          return true;
+        }
         if (resposta.status === 400) {
           const dados = (await resposta.json()) as { code?: string };
-          if (dados.code === "INVALID_PASSWORD") return false;
+          if (dados.code === "INVALID_PASSWORD") {
+            await reserva?.concluir(false);
+            return false;
+          }
         }
         // O middleware sensível converge falha na leitura do banco e sessão ausente em 401.
         // A leitura direta preserva a falha do banco, sem renovar a sessão.

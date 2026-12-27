@@ -273,13 +273,19 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     { contaTentativa = true } = {},
   ) {
     const aviso = AVISOS.includes(linha.kind);
-    const tentativas = linha.attempts + (contaTentativa ? 1 : 0);
-    const esgotado = !aviso && contaTentativa && tentativas >= LIMITES_DE_EMAIL.tentativas;
+    const numero = linha.attempts + (contaTentativa ? 1 : 0);
+    const tentativas =
+      linha.kind === "recuperacao" ? Math.min(numero, LIMITES_DE_EMAIL.tentativas) : numero;
+    const esgotado =
+      linha.kind !== "recuperacao" &&
+      !aviso &&
+      contaTentativa &&
+      tentativas >= LIMITES_DE_EMAIL.tentativas;
     // O aviso ainda tenta uma última vez perto do fim do prazo.
     const ultima = new Date(linha.expires_at.getTime() - MINUTO);
     const antecipar = aviso && pretendido > ultima && new Date(agora()) < ultima;
     const quando = antecipar ? ultima : pretendido;
-    if (esgotado || quando >= linha.expires_at) {
+    if (esgotado || (linha.kind !== "recuperacao" && quando >= linha.expires_at)) {
       // O descarte pelo teto do dia guarda o motivo, no registro e na contagem.
       const motivo = codigo === "limite_do_dia" ? codigo : "desistencia";
       return descartar(linha, motivo, motivo);
@@ -345,9 +351,69 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     return Boolean(rowCount);
   }
 
+  /** O token só nasce para uso no envio; uma troca de senha apaga a reserva e impede renovação. */
+  async function prepararLink(linha: Linha, conteudo: Conteudo): Promise<Conteudo | null> {
+    if (linha.kind !== "recuperacao" || !conteudo.link) return conteudo;
+    const anterior = resumoDoLink(conteudo.link);
+    return emTransacao(conexoes, async (conexao) => {
+      const posse = await conexao.query(
+        `SELECT 1 FROM identity.email_outbox WHERE ${daPosse} FOR UPDATE`,
+        [linha.id, linha.lease_number],
+      );
+      if (!posse.rowCount) return null;
+      const { rows } = await conexao.query<{
+        address_hash: string | null;
+        valido: boolean;
+        queued: boolean;
+        email_queue_id: string | null;
+      }>(
+        "SELECT address_hash, queued, email_queue_id, expires_at > greatest($3::timestamptz, clock_timestamp()) + interval '30 seconds' AS valido" +
+          " FROM identity.password_recovery WHERE token_hash = $1 AND owner_id = $2 FOR UPDATE",
+        [anterior, linha.owner_id, agora()],
+      );
+      const registro = rows[0];
+      if (!registro || (registro.email_queue_id && registro.email_queue_id !== linha.id))
+        return null;
+      if (registro.queued) {
+        await conexao.query(
+          "UPDATE identity.password_recovery SET queued = false, email_queue_id = $3, expires_at = greatest($4::timestamptz, clock_timestamp()) + interval '1 hour' WHERE token_hash = $1 AND owner_id = $2",
+          [anterior, linha.owner_id, linha.id, agora()],
+        );
+        return conteudo;
+      }
+      if (registro.valido) {
+        if (!registro.email_queue_id)
+          await conexao.query(
+            "UPDATE identity.password_recovery SET email_queue_id = $3 WHERE token_hash = $1 AND owner_id = $2",
+            [anterior, linha.owner_id, linha.id],
+          );
+        return conteudo;
+      }
+      const token = randomBytes(32).toString("base64url");
+      const link = new URL(conteudo.link as string);
+      link.hash = token;
+      const renovado = { ...conteudo, link: link.href };
+      await conexao.query(
+        "DELETE FROM identity.password_recovery WHERE token_hash = $1 AND owner_id = $2",
+        [anterior, linha.owner_id],
+      );
+      await conexao.query(`UPDATE identity.email_outbox SET sealed = $3 WHERE ${daPosse}`, [
+        linha.id,
+        linha.lease_number,
+        selar(linha, renovado),
+      ]);
+      await conexao.query(
+        "INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at, address_hash, email_queue_id)" +
+          " VALUES ($1, $2, greatest($3::timestamptz, clock_timestamp()) + interval '1 hour', $4, $5)",
+        [resumoDoLink(link.href), linha.owner_id, agora(), registro.address_hash, linha.id],
+      );
+      return renovado;
+    });
+  }
+
   /** O que ainda pode sair, conferido na hora de enviar; ou o motivo para não sair. */
   async function conferir(linha: Linha): Promise<Conteudo | string> {
-    if (linha.expires_at <= new Date(agora())) return "vencido";
+    if (linha.kind !== "recuperacao" && linha.expires_at <= new Date(agora())) return "vencido";
     const conteudo = abrir(linha);
     if (!conteudo) return "ilegivel";
     const { rows } = await conexoes.query("SELECT identity.email_owner($1) AS dono", [
@@ -358,17 +424,14 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     const semDono = !AVISOS.includes(linha.kind) && !conteudo.declarada;
     if (semDono && rows[0]?.dono !== linha.owner_id) return "cancelado";
     if (await suprimido(conexoes, conteudo.para, linha.kind)) return "suprimido";
-    if (
-      (linha.kind === "recuperacao" || linha.kind === "disputa") &&
-      !(await linkVale(linha, conteudo.link ?? ""))
-    ) {
+    if (linha.kind === "disputa" && !(await linkVale(linha, conteudo.link ?? ""))) {
       return "cancelado";
     }
     return conteudo;
   }
 
   async function entregar(linha: Linha) {
-    const conteudo = await conferir(linha);
+    let conteudo = await conferir(linha);
     if (typeof conteudo === "string") {
       return descartar(linha, conteudo, DESFECHOS[conteudo]);
     }
@@ -380,6 +443,9 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
       if (vaga) return adiar(linha, vaga, "limite_por_endereco", { contaTentativa: false });
     }
 
+    const preparado = await prepararLink(linha, conteudo);
+    if (!preparado) return descartar(linha, "cancelado", DESFECHOS.cancelado);
+    conteudo = preparado;
     const inicio = performance.now();
     const espera = LIMITES_DE_EMAIL.esperasMs[linha.attempts] ?? 30 * MINUTO;
     const { para, link, codigo, cancelamento } = conteudo;
@@ -396,7 +462,9 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
       resposta = await comPrazo((sinal) =>
         provedor.enviar(mensagem, {
           de: { nome: nomeDoRemetente(), endereco: remetente },
-          chave: linha.id,
+          // O mesmo link repete a mesma chave; um token renovado é outra mensagem.
+          chave:
+            linha.kind === "recuperacao" && link ? `${linha.id}:${resumoDoLink(link)}` : linha.id,
           ...(linha.kind === "aviso" &&
             cancelamento && {
               cabecalhos: {
@@ -584,6 +652,16 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
             await contar(conexao, "suprimido");
             return anotar(mensagem.tipo, "suprimido");
           }
+          if (mensagem.tipo === "recuperacao") {
+            if (!link) return;
+            const valida = await conexao.query(
+              "SELECT 1 FROM identity.password_recovery WHERE token_hash = $1 AND owner_id = $2" +
+                " AND email_queue_id IS NULL AND expires_at > greatest($3::timestamptz, clock_timestamp()) FOR UPDATE",
+              [resumoDoLink(link), owner_id, agora()],
+            );
+            // Um pedido revogado não pode remover o pedido anterior ainda válido.
+            if (!valida.rowCount) return;
+          }
           const dadosDoAviso = createHash("sha256")
             .update(`aviso|${owner_id}|${ocorrencia}`)
             .digest();
@@ -623,9 +701,20 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
               address_hash,
               selar(linha, conteudo),
               agora(),
-              depois(LIMITES_DE_EMAIL.validadeMs[linha.kind]),
+              linha.kind === "recuperacao"
+                ? new Date("9999-12-31T23:59:59Z")
+                : depois(LIMITES_DE_EMAIL.validadeMs[linha.kind]),
             ],
           );
+          if (linha.kind === "recuperacao" && link) {
+            const vinculada = await conexao.query(
+              "UPDATE identity.password_recovery SET queued = true, email_queue_id = $3" +
+                " WHERE token_hash = $1 AND owner_id = $2 AND email_queue_id IS NULL",
+              [resumoDoLink(link), owner_id, linha.id],
+            );
+            if (!vinculada.rowCount)
+              await conexao.query("DELETE FROM identity.email_outbox WHERE id = $1", [linha.id]);
+          }
         });
       } catch (erro) {
         // A conta declarada não existe.

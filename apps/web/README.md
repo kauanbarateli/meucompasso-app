@@ -49,6 +49,9 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 
 `vercel.json` declara `/api/trabalhos` a cada 30 minutos, em `schedules`. A hospedagem manda `Authorization: Bearer <CRON_SECRET>`. No plano gratuito, o [limite](https://vercel.com/docs/schedules/limits) é de uma vez a cada 15 minutos, com até 15 de atraso; `schedules` está em beta. O formato antigo, `crons`, aceita [só uma vez por dia](https://vercel.com/docs/schedules) no gratuito e não serve. Nada foi publicado: confira de novo na publicação.
 
+## Origem de rede para limites de abuso
+
+`CABECALHO_DE_REDE` identifica o único cabeçalho fornecido por um proxy confiável. O valor previsto é `x-forwarded-for` quando a hospedagem for a primeira fronteira e sobrescrever valores externos. Antes da abertura, OP-01 precisa conferir no serviço publicado, enviando um valor forjado. Essa verificação ainda não foi feita. Quando a proteção estiver concluída, sem a configuração o cadastro fora da máquina ficará fechado, e a origem desconhecida seguirá o limite geral ([ADR 0066](../../docs/adr/0066-origem-e-limites-de-abuso.md)).
 `regions` põe as funções em São Paulo (`gru1`), junto do banco; o plano gratuito aceita [uma região](https://vercel.com/docs/functions/configuring-functions/region). `git.deploymentEnabled` desligado impede a publicação automática a cada envio: quem publica é o comando de [docs/operacao](../../docs/operacao/publicar.md), depois de conferir.
 
 `/api/saude` diz a versão no ar sem tocar no banco. `/api/saude/banco` consulta o banco e exige `SAUDE_SEGREDO`.
@@ -60,9 +63,25 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `BANCO_SERVICO_URL` | endereço do banco com o papel `app_service` |
 | `APP_ORIGEM` | endereço público, a única origem que pode escrever; dele sai o endereço canônico da página pública |
 | `CADASTRO_ABERTO` | opcional: `sim` abre o cadastro fora de casa, se houver responsável e contato; outro valor fecha |
+| `CADASTRO_PAUSADO` | opcional: `sim` pausa a criação de contas e mantém a entrada disponível |
 | `RESPONSAVEL_PELOS_DADOS`, `CONTATO_PARA_DADOS` | quem responde e o e-mail ou endereço `https` de contato. Sem os dois, as páginas dizem que serão definidos |
 | `SESSAO_SEGREDO` | segredo das sessões, com 32 caracteres ou mais |
-| `RECIBO_CHAVE` | chave do resumo de conteúdo dos recibos |
+| `RECIBO_CHAVE` | chave dos recibos e, com rótulo separado, do desafio simulado |
+| `ABUSO_LIMITES_ATIVOS` | opcional: `sim` ativa os limites já implementados; desligado por padrão até as provas e a revisão |
+| `TETO_CADASTROS_24H` | opcional: teto global de contas novas em 24 horas; zero, o padrão, desliga |
+| `LIMITE_CADASTRO_REDE_HORA` | opcional: tentativas sem desafio por rede e hora; padrão 10 |
+| `LIMITE_CADASTRO_GERAL_HORA` | opcional: tentativas sem desafio em todo o serviço por hora; padrão 1000 |
+| `LIMITE_RECUPERACAO_REDE_HORA` | opcional: pedidos de recuperação sem desafio por rede e hora; padrão 10 |
+| `LIMITE_RECUPERACAO_GERAL_HORA` | opcional: pedidos de recuperação sem desafio por hora no serviço; padrão 1000 |
+| `LIMITE_SENHA_TENTATIVAS` | opcional: tentativas incorretas por conta e rede ou por credencial em quinze minutos; padrão 10 |
+| `LIMITE_SENHA_AGREGADO` | opcional: erros por conta somados em todas as redes antes do desafio; padrão 10 |
+| `LIMITE_SENHA_GERAL_HORA` | opcional: entradas sem origem conhecida por hora antes do desafio; padrão 1000 |
+| `LIMITE_CODIGO_CONFIRMACAO` | opcional: tentativas de código por conta em quinze minutos; padrão 5 |
+| `LIMITE_TROCAS_SENHA` | opcional: trocas de senha autenticadas por conta em quinze minutos; padrão 3 |
+| `LIMITE_CONTA_NOVA_DIAS` | opcional: período da proteção de conta nova; padrão 7 dias |
+| `LIMITE_CONTA_NOVA_GRAVACOES_DIA` | opcional: gravações por dia UTC para conta nova; padrão 1000 |
+| `LIMITE_CONTA_NOVA_ARQUIVOS_BYTES` | opcional: bytes em arquivos e reservas para conta nova; padrão 20000000 |
+| `DESAFIO_SIMULADO` | opcional: `sim` liga o simulador sintético para provas; ele não protege produção |
 | `EMAIL_REMETENTE` | opcional sem provedor: quem envia os e-mails da conta. Vazio ou inválido desliga só o e-mail |
 | `EMAIL_SEGREDO` | `1:` e 32 caracteres ou mais: a cifra da fila de e-mail. Exigido só com envio de verdade ([E-mail](../../docs/operacao/email.md)) |
 | `ARQUIVOS_SIMULADOS` | só no computador, com endereço e banco desta máquina: `1` liga o armazenamento de mentira, para o roteiro de navegador. A compilação de produção recusa a variável |

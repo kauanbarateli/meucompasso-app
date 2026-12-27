@@ -53,7 +53,7 @@ async function cenario() {
   const executor = criarExecutor(fontes);
   const consultar = async (quem: Pessoa) => {
     const r = await api.tratar(
-      new Request(`${ORIGEM}/api/v1/consultas/resumoDaReuniao?id=${documento}`, {
+      new Request(`${ORIGEM}/api/v1/consultas/resumoDaReuniao?id=${documento}&estimate=1`, {
         headers: quem.cabecalhos,
       }),
     );
@@ -172,7 +172,7 @@ it("uma revisão no meio do envio descarta a resposta antiga e mantém o resumo 
       await apagarDerivadosDaTranscricao(contexto, c.documento, 2);
     });
     await ambiente.comoAdmin(
-      "UPDATE drive_transcripts SET content=jsonb_set(content, '{revision}', '2'::jsonb) WHERE owner_id=$1 AND id=$2",
+      "UPDATE drive_transcripts SET version=2, content=jsonb_set(content, '{revision}', '2'::jsonb) WHERE owner_id=$1 AND id=$2",
       [c.pessoa.titular, c.documento],
     );
   } finally {
@@ -295,4 +295,82 @@ it("prevê o custo de uma reunião longa antes de enviar suas partes", async () 
   await c.executor.executar();
   expect(c.simulador.chamadas).toHaveLength(1);
   expect(c.simulador.chamadas[0]?.length).toBe(antes.parts);
+});
+
+it("repete uma gravação transitória sem chamar a IA de novo", async () => {
+  const c = await cenario();
+  await c.autorizar();
+  expect((await c.gerar()).receipt.result).toBe("applied");
+  await ambiente.comoAdmin("CREATE SEQUENCE public.contar_gravacao_resumo");
+  try {
+    await ambiente.comoAdmin(
+      "GRANT USAGE, SELECT ON SEQUENCE public.contar_gravacao_resumo TO app_person",
+    );
+    await ambiente.comoAdmin(
+      "CREATE FUNCTION public.falhar_primeira_gravacao_resumo() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF nextval('public.contar_gravacao_resumo') = 1 THEN RAISE EXCEPTION 'falha sintética'; END IF; RETURN NEW; END $$",
+    );
+    await ambiente.comoAdmin(
+      "CREATE TRIGGER falhar_primeira_gravacao_resumo BEFORE INSERT ON public.meeting_derivatives FOR EACH ROW EXECUTE FUNCTION public.falhar_primeira_gravacao_resumo()",
+    );
+    await c.executor.executar();
+    expect(c.simulador.chamadas).toHaveLength(1);
+    expect((await c.consultar(c.pessoa)).corpo.data.status).toBe("pronto");
+    expect(
+      await ambiente.comoAdmin("SELECT last_value FROM public.contar_gravacao_resumo"),
+    ).toEqual([{ last_value: "2" }]);
+  } finally {
+    await ambiente.comoAdmin(
+      "DROP TRIGGER IF EXISTS falhar_primeira_gravacao_resumo ON public.meeting_derivatives",
+    );
+    await ambiente.comoAdmin("DROP FUNCTION IF EXISTS public.falhar_primeira_gravacao_resumo()");
+    await ambiente.comoAdmin("DROP SEQUENCE IF EXISTS public.contar_gravacao_resumo");
+  }
+});
+
+it("ao atingir o teto, a recusa explica o limite em vez da permissão", async () => {
+  const c = await cenario();
+  await c.autorizar();
+  await ambiente.comoAdmin(
+    "INSERT INTO ai_usage (owner_id,id,month,requested_at,sources,reserved_cents) VALUES ($1,$2,$3,now(),ARRAY['modulo:arquivos'],10)",
+    [c.pessoa.titular, ambiente.novoId(), ambiente.relogio.agora().slice(0, 7)],
+  );
+  const resposta = await c.gerar();
+  expect(resposta.receipt).toMatchObject({
+    result: "rejected",
+    code: "teto_atingido",
+    message: "O limite mensal da inteligência artificial foi atingido.",
+  });
+  expect(c.simulador.chamadas).toEqual([]);
+});
+
+it("ao esgotar as tentativas da fila, a geração deixa de ficar em andamento", async () => {
+  const c = await cenario();
+  await c.autorizar();
+  expect((await c.gerar()).receipt.result).toBe("applied");
+  await ambiente.comoAdmin(
+    "UPDATE jobs SET attempts=7 WHERE owner_id=$1 AND kind='assistente' AND entity_type='resumo_reuniao'",
+    [c.pessoa.titular],
+  );
+  await ambiente.comoAdmin(
+    "CREATE FUNCTION public.falhar_tomada_do_resumo() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'falha sintética'; END $$",
+  );
+  try {
+    await ambiente.comoAdmin(
+      "CREATE TRIGGER falhar_tomada_do_resumo BEFORE UPDATE ON public.meeting_summary_state FOR EACH ROW WHEN (NEW.status = 'executando') EXECUTE FUNCTION public.falhar_tomada_do_resumo()",
+    );
+    await c.executor.executar();
+    expect(c.simulador.chamadas).toEqual([]);
+    expect((await c.consultar(c.pessoa)).corpo.data.status).toBe("falhou");
+    expect(
+      await ambiente.comoAdmin(
+        "SELECT status FROM jobs WHERE owner_id=$1 AND kind='assistente' AND entity_type='resumo_reuniao'",
+        [c.pessoa.titular],
+      ),
+    ).toEqual([{ status: "failed" }]);
+  } finally {
+    await ambiente.comoAdmin(
+      "DROP TRIGGER IF EXISTS falhar_tomada_do_resumo ON public.meeting_summary_state",
+    );
+    await ambiente.comoAdmin("DROP FUNCTION IF EXISTS public.falhar_tomada_do_resumo()");
+  }
 });

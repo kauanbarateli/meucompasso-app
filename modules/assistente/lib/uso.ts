@@ -111,6 +111,70 @@ export const dadosDoAssistente: DadosDaConta = {
         changed_at: { rotulo: "Alterada em", formato: "instante" },
       },
     },
+    propostas: {
+      titulo: "Ações propostas",
+      arquivo: "acoes-propostas",
+      campos: {
+        origin: {
+          rotulo: "Quem propôs",
+          valores: { assistente: "Timbro", agente: "Um agente" },
+          codigos: ["assistente", "agente"],
+        },
+        agent_client: {
+          rotulo: "Agente",
+          valores: { "agente-claude-code": "Claude Code", "agente-codex": "Codex" },
+          codigos: ["agente-claude-code", "agente-codex"],
+        },
+        title: { rotulo: "Ação" },
+        destination: { rotulo: "Onde" },
+        input: { rotulo: "Pedido" },
+        state: {
+          rotulo: "Situação",
+          valores: {
+            pendente: "Pendente",
+            confirmada: "Feita",
+            recusada: "Recusada",
+            cancelada: "Cancelada",
+            desfeita: "Desfeita",
+          },
+          codigos: ["pendente", "confirmada", "recusada", "cancelada", "desfeita"],
+        },
+        created_at: { rotulo: "Proposta em", formato: "instante" },
+        decided_at: { rotulo: "Decidida em", formato: "instante" },
+      },
+    },
+    regras: {
+      titulo: "Regras pessoais",
+      arquivo: "regras-pessoais",
+      campos: {
+        model: { rotulo: "Modelo" },
+        scope: { rotulo: "O que acompanha" },
+        status: { rotulo: "Situação" },
+        created_at: { rotulo: "Criada em", formato: "instante" },
+      },
+    },
+    execucoes: {
+      titulo: "Execuções das regras pessoais",
+      arquivo: "execucoes-das-regras",
+      campos: {
+        rule_id: { rotulo: "Identificador da regra" },
+        source_id: { rotulo: "Identificador da origem" },
+        reason: { rotulo: "Motivo de não ter rodado" },
+        created_at: { rotulo: "Em", formato: "instante" },
+        undone_at: { rotulo: "Desfeita em", formato: "instante" },
+      },
+    },
+    itens: {
+      titulo: "O que as regras pessoais criaram",
+      arquivo: "itens-das-regras",
+      campos: {
+        run_id: { rotulo: "Identificador da execução" },
+        title: { rotulo: "Título" },
+        record_id: { rotulo: "Registro criado" },
+        status: { rotulo: "Situação" },
+        created_at: { rotulo: "Em", formato: "instante" },
+      },
+    },
     uso: {
       titulo: "Uso de inteligência artificial",
       arquivo: "uso-de-ia",
@@ -144,12 +208,29 @@ export const dadosDoAssistente: DadosDaConta = {
       ])
       .orderBy("id")
       .execute();
-    return { permissoes, uso };
+    const { rows: propostas } = await sql<Record<string, unknown>>`
+      SELECT origin, agent_client, title, destination, input::text AS input, state, created_at,
+        decided_at
+      FROM assistant_proposals WHERE owner_id = ${titular} ORDER BY created_at, id`.execute(banco);
+    const { rows: regras } = await sql<Record<string, unknown>>`
+      SELECT model, scope::text AS scope, status, created_at FROM personal_rules
+      WHERE owner_id = ${titular} ORDER BY created_at, id`.execute(banco);
+    const { rows: execucoes } = await sql<Record<string, unknown>>`
+      SELECT id, rule_id, source_id, reason, created_at, undone_at FROM personal_rule_runs
+      WHERE owner_id = ${titular} ORDER BY created_at, id`.execute(banco);
+    const { rows: itens } = await sql<Record<string, unknown>>`
+      SELECT run_id, title, record_id, status, created_at FROM personal_rule_items
+      WHERE owner_id = ${titular} ORDER BY created_at, id`.execute(banco);
+    return { permissoes, propostas, regras, execucoes, itens, uso };
   },
   async excluirDoTitular(contexto) {
     const { banco, titular } = contexto;
     await travarOrcamento(contexto);
     await banco.deleteFrom("ai_usage").where("owner_id", "=", titular).execute();
     await banco.deleteFrom("ai_permissions").where("owner_id", "=", titular).execute();
+    await sql`DELETE FROM assistant_proposals WHERE owner_id = ${titular}`.execute(banco);
+    await sql`DELETE FROM personal_rule_items WHERE owner_id = ${titular}`.execute(banco);
+    await sql`DELETE FROM personal_rule_runs WHERE owner_id = ${titular}`.execute(banco);
+    await sql`DELETE FROM personal_rules WHERE owner_id = ${titular}`.execute(banco);
   },
 };

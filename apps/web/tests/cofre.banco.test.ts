@@ -2,6 +2,7 @@ import { fuso, instante } from "@app/base/tempo";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
 import { criarApi } from "@app/servidor/api";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import vetores from "../../../docs/provas/PR-08/vetores/cofre-v1.json" with { type: "json" };
@@ -70,8 +71,8 @@ async function privada(pessoa: Pessoa, nome: string, dados: object) {
   return { status: resposta.status, corpo: await resposta.json() };
 }
 
-async function cofreConfirmado() {
-  const pessoa = await ambiente.pessoa();
+async function cofreConfirmado(existente?: Pessoa) {
+  const pessoa = existente ?? (await ambiente.pessoa());
   lista.add(pessoa.titular);
   const vault_id = ambiente.novoId();
   const pedido = configurar(pessoa, vault_id);
@@ -80,6 +81,47 @@ async function cofreConfirmado() {
     "applied",
   );
   return { pessoa, vault_id };
+}
+
+/** Uma conta sintética com senha conhecida, para a confirmação de recomeço. */
+async function contaComSenha(senha: string): Promise<Pessoa> {
+  const modelo = await ambiente.pessoa();
+  const email = `${crypto.randomUUID()}@exemplo.invalid`;
+  const titular = await ambiente.identidade.criarAcesso({ nome: "Sintética", email, senha });
+  await ambiente.banco.comoPessoa(titular, (banco) =>
+    CONTA.criar(banco, { titular, fuso: fuso("UTC") }, ambiente.relogio.agora()),
+  );
+  const cookie = await ambiente.identidade.entrar({ email, senha });
+  const cabecalhos = { cookie, "x-app-account": titular as string };
+  const enviar: Pessoa["enviar"] = async (operacao) => {
+    const resposta = await ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { ...cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(operacao),
+      }),
+    );
+    return { status: resposta.status, corpo: await resposta.json(), cabecalhos: resposta.headers };
+  };
+  return {
+    ...modelo,
+    titular,
+    cookie,
+    cabecalhos,
+    enviar,
+    comando: (nome, dados) => enviar(modelo.envelope(nome, dados)),
+  };
+}
+
+function recomecar(pessoa: Pessoa, vault_id: string, senha: string) {
+  const campos = { vault_id, revision: 2, generation: 1, account_password: senha, confirm: true };
+  return pessoa.envelope("recomecarCofre", {
+    entity_id: vault_id,
+    observed_version: 2,
+    changes: Object.fromEntries(
+      Object.entries(campos).map(([nome, next]) => [nome, { seen: null, next }]),
+    ),
+  });
 }
 
 describe("API privada do Cofre", () => {
@@ -269,11 +311,51 @@ describe("API privada do Cofre", () => {
     expect(antes[0]).toEqual({ generation: 1, version: 2 });
     const alheia = await outra.enviar(pedido);
     expect(alheia.corpo.receipt?.result).not.toBe("applied");
+    await ambiente.comoAdmin(`
+      CREATE FUNCTION falhar_troca_sintetica() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'falha sintética'; END $$;
+      CREATE TRIGGER falhar_troca_sintetica AFTER UPDATE ON vaults
+      FOR EACH ROW WHEN (NEW.generation > OLD.generation) EXECUTE FUNCTION falhar_troca_sintetica();
+    `);
+    try {
+      expect((await pessoa.enviar(pedido)).status).toBeGreaterThanOrEqual(500);
+      const ainda = await ambiente.comoAdmin<{ generation: number; version: number }>(
+        "SELECT generation, version FROM vaults WHERE owner_id = $1",
+        [pessoa.titular],
+      );
+      expect(ainda[0]).toEqual({ generation: 1, version: 2 });
+      expect(
+        (
+          await privada(pessoa, "abrirCofrePorRecuperacao", {
+            vault_id,
+            verifier: anterior.recuperacao.verifier,
+          })
+        ).corpo.data,
+      ).toEqual({ envelope: anterior.recuperacao.envelope });
+      expect(
+        (
+          await privada(pessoa, "listarItensDoCofre", {
+            vault_id,
+            generation: 1,
+            authorization: passe.corpo.authorization,
+          })
+        ).status,
+      ).toBe(200);
+    } finally {
+      await ambiente.comoAdmin(
+        "DROP TRIGGER falhar_troca_sintetica ON vaults; DROP FUNCTION falhar_troca_sintetica()",
+      );
+    }
     const primeiro = await pessoa.enviar(pedido);
     expect(primeiro.corpo.receipt).toMatchObject({ result: "applied", version: 3 });
     expect(JSON.stringify(primeiro.corpo)).not.toContain(campos.verifier);
     expect(JSON.stringify(primeiro.corpo)).not.toContain(campos.proof);
     expect((await pessoa.enviar(pedido)).corpo.receipt).toEqual(primeiro.corpo.receipt);
+    const atrasada = pessoa.envelope("trocarCofrePorRecuperacao", {
+      ...pedido,
+      operation_id: ambiente.novoId(),
+    });
+    expect((await pessoa.enviar(atrasada)).corpo.receipt.result).toBe("conflict");
     expect(
       (
         await privada(pessoa, "listarItensDoCofre", {
@@ -303,6 +385,14 @@ describe("API privada do Cofre", () => {
       (
         await privada(pessoa, "abrirCofrePorRecuperacao", {
           vault_id,
+          verifier: anterior.recuperacao.verifier,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await privada(pessoa, "abrirCofrePorRecuperacao", {
+          vault_id,
           verifier: nova.recuperacao.verifier,
         })
       ).corpo.data,
@@ -312,6 +402,291 @@ describe("API privada do Cofre", () => {
       [pessoa.titular],
     );
     expect(estado[0]).toEqual({ generation: 2, version: 3 });
+  });
+
+  it("recomeçar exige a senha da conta, apaga só o Cofre e repete o recibo", async () => {
+    const senha = "senha sintética da conta para recomeço";
+    const pessoa = await contaComSenha(senha);
+    const { vault_id } = await cofreConfirmado(pessoa);
+    const outro = await cofreConfirmado();
+    const proof = "47xmR0bue6_8Kr-dg1JdZSi29vwpX3P6Y2XeV8P57fk";
+    const passe = await privada(pessoa, "pedirPasseDoCofre", { vault_id, generation: 1, proof });
+    const envelope = Buffer.concat([Buffer.from([1]), Buffer.alloc(284, 2)]).toString("base64url");
+    const item = pessoa.envelope("criarItemDoCofre", {
+      changes: Object.fromEntries(
+        Object.entries({ vault_id, generation: 1, envelope, deleted: false }).map(
+          ([nome, next]) => [nome, { next }],
+        ),
+      ),
+    });
+    const gravado = await ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify({ ...item, authorization: passe.corpo.authorization }),
+      }),
+    );
+    expect(
+      z.object({ receipt: z.object({ result: z.string() }) }).parse(await gravado.json()).receipt
+        .result,
+    ).toBe("applied");
+    expect((await pessoa.enviar(recomecar(pessoa, vault_id, "senha incorreta"))).status).toBe(403);
+    const pedido = recomecar(pessoa, vault_id, senha);
+    await ambiente.comoAdmin(`
+      CREATE FUNCTION falhar_recomeco_sintetico() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'falha sintética'; END $$;
+      CREATE TRIGGER falhar_recomeco_sintetico AFTER DELETE ON vaults
+      FOR EACH ROW EXECUTE FUNCTION falhar_recomeco_sintetico();
+    `);
+    try {
+      expect((await pessoa.enviar(pedido)).status).toBeGreaterThanOrEqual(500);
+      expect(
+        await ambiente.comoAdmin("SELECT 1 FROM vault_items WHERE owner_id = $1", [pessoa.titular]),
+      ).toHaveLength(1);
+      expect(
+        await ambiente.comoAdmin("SELECT 1 FROM vaults WHERE owner_id = $1", [pessoa.titular]),
+      ).toHaveLength(1);
+      expect(
+        await ambiente.comoAdmin("SELECT 1 FROM vault_retired_ids WHERE owner_id = $1", [
+          pessoa.titular,
+        ]),
+      ).toEqual([]);
+    } finally {
+      await ambiente.comoAdmin(
+        "DROP TRIGGER falhar_recomeco_sintetico ON vaults; DROP FUNCTION falhar_recomeco_sintetico()",
+      );
+    }
+    const feito = await pessoa.enviar(pedido);
+    expect(feito.corpo.receipt).toMatchObject({ result: "applied", version: 3 });
+    expect(JSON.stringify(feito.corpo)).not.toContain(senha);
+    expect(JSON.stringify(ambiente.diagnosticos)).not.toContain(senha);
+    const recibos = await ambiente.comoAdmin(
+      "SELECT receipt FROM operation_receipts WHERE owner_id = $1",
+      [pessoa.titular],
+    );
+    expect(JSON.stringify(recibos)).not.toContain(senha);
+    expect((await pessoa.enviar(pedido)).corpo.receipt).toEqual(feito.corpo.receipt);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM vault_items WHERE owner_id = $1", [pessoa.titular]),
+    ).toEqual([]);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM vaults WHERE owner_id = $1", [pessoa.titular]),
+    ).toEqual([]);
+    expect(
+      await ambiente.comoAdmin(
+        "SELECT 1 FROM vault_retired_ids WHERE owner_id = $1 AND vault_id = $2",
+        [pessoa.titular, vault_id],
+      ),
+    ).toHaveLength(1);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM accounts WHERE owner_id = $1", [pessoa.titular]),
+    ).toHaveLength(1);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM vaults WHERE owner_id = $1 AND vault_id = $2", [
+        outro.pessoa.titular,
+        outro.vault_id,
+      ]),
+    ).toHaveLength(1);
+    expect((await pessoa.enviar(configurar(pessoa, vault_id))).corpo.receipt.code).toBe(
+      "cofre_repetido",
+    );
+    expect(
+      (
+        await privada(pessoa, "listarItensDoCofre", {
+          vault_id,
+          generation: 1,
+          authorization: passe.corpo.authorization,
+        })
+      ).status,
+    ).toBe(403);
+  });
+
+  it("limita por conta a senha de recomeço mesmo com identificadores inventados", async () => {
+    const senha = "senha sintética da conta limitada";
+    const pessoa = await contaComSenha(senha);
+    const { vault_id } = await cofreConfirmado(pessoa);
+    for (let n = 0; n < 5; n++) {
+      expect(
+        (await pessoa.enviar(recomecar(pessoa, ambiente.novoId(), "senha incorreta"))).status,
+      ).toBe(403);
+    }
+    expect((await pessoa.enviar(recomecar(pessoa, vault_id, senha))).status).toBe(403);
+    const tentativas = await ambiente.comoAdmin<{ resource_id: string; failures: number }>(
+      "SELECT resource_id, failures FROM private_access_attempts WHERE owner_id = $1 AND channel = 'senhaDaConta'",
+      [pessoa.titular],
+    );
+    expect(tentativas).toEqual([{ resource_id: pessoa.titular, failures: 5 }]);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM vaults WHERE owner_id = $1", [pessoa.titular]),
+    ).toHaveLength(1);
+    const prazo = async () =>
+      (
+        await ambiente.comoAdmin<{ segundos: number }>(
+          "SELECT extract(epoch FROM blocked_until - updated_at)::int AS segundos FROM private_access_attempts WHERE owner_id = $1 AND channel = 'senhaDaConta'",
+          [pessoa.titular],
+        )
+      )[0]?.segundos;
+    expect(await prazo()).toBe(60);
+    const vencer = () =>
+      ambiente.comoAdmin(
+        "UPDATE private_access_attempts SET blocked_until = now() - interval '1 second' WHERE owner_id = $1 AND channel = 'senhaDaConta'",
+        [pessoa.titular],
+      );
+    await vencer();
+    expect((await pessoa.enviar(recomecar(pessoa, vault_id, "senha incorreta"))).status).toBe(403);
+    expect((await pessoa.enviar(recomecar(pessoa, vault_id, senha))).status).toBe(403);
+    expect(await prazo()).toBe(120);
+    await vencer();
+    expect((await pessoa.enviar(recomecar(pessoa, vault_id, senha))).corpo.receipt.result).toBe(
+      "applied",
+    );
+  });
+
+  it("pedidos simultâneos de recomeço só conferem cinco senhas por conta", async () => {
+    const pessoa = await contaComSenha("senha sintética para concorrência");
+    await cofreConfirmado(pessoa);
+    const original = ambiente.identidade.verificarSenhaDaConta;
+    if (!original) throw new Error("Conferência de senha ausente.");
+    let conferidas = 0;
+    const api = criarApi({
+      ...ambiente.fontes,
+      sessoes: {
+        sessaoDe: ambiente.identidade.sessaoDe,
+        async verificarSenhaDaConta(titular, digitada) {
+          conferidas++;
+          return original(titular, digitada);
+        },
+      },
+    });
+    const respostas = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        api.tratar(
+          new Request(`${ORIGEM}/api/v1/comandos`, {
+            method: "POST",
+            headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+            body: JSON.stringify(recomecar(pessoa, ambiente.novoId(), "senha incorreta")),
+          }),
+        ),
+      ),
+    );
+    expect(respostas.every((resposta) => resposta.status === 403)).toBe(true);
+    expect(conferidas).toBe(5);
+  });
+
+  it("a confirmação transacional não aceita senha e sessão de outra conta", async () => {
+    const senha = "senha sintética da conta A isolada";
+    const pessoa = await contaComSenha(senha);
+    const outra = await ambiente.pessoa();
+    const conferir = ambiente.identidade.verificarSenhaDaConta;
+    if (!conferir) throw new Error("Conferência de senha ausente.");
+    const derivado = await conferir(pessoa.titular, senha);
+    const sessao = await ambiente.identidade.sessaoDe(
+      new Request(ORIGEM, { headers: pessoa.cabecalhos }),
+      ambiente.relogio.agora(),
+      { renovar: false },
+    );
+    expect(derivado).toBeTruthy();
+    expect(sessao?.idDaSessao).toBeTruthy();
+    const resultado = await ambiente.banco.comoPessoa(
+      outra.titular,
+      async (banco) =>
+        (
+          await sql<{ correta: boolean }>`SELECT public.confirmar_credencial_da_escrita(
+        ${derivado}, ${sessao?.idDaSessao}::uuid, NULL, NULL, NULL
+      ) AS correta`.execute(banco)
+        ).rows,
+    );
+    expect(resultado).toEqual([{ correta: false }]);
+  });
+
+  it("troca da senha da conta durante a confirmação impede o recomeço", async () => {
+    const senha = "senha sintética anterior da conta";
+    const pessoa = await contaComSenha(senha);
+    const outra = await ambiente.pessoa();
+    const { vault_id } = await cofreConfirmado(pessoa);
+    const original = ambiente.identidade.verificarSenhaDaConta;
+    if (!original) throw new Error("Conferência de senha ausente.");
+    const api = criarApi({
+      ...ambiente.fontes,
+      sessoes: {
+        sessaoDe: ambiente.identidade.sessaoDe,
+        async verificarSenhaDaConta(titular, digitada) {
+          const derivado = await original(titular, digitada);
+          await ambiente.comoAdmin(
+            `UPDATE identity.account SET password = (
+          SELECT password FROM identity.account WHERE "userId" = $2 AND "providerId" = 'credential'
+        ) WHERE "userId" = $1 AND "providerId" = 'credential'`,
+            [titular, outra.titular],
+          );
+          return derivado;
+        },
+      },
+    });
+    const resposta = await api.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(recomecar(pessoa, vault_id, senha)),
+      }),
+    );
+    expect(resposta.status).toBe(403);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM vaults WHERE owner_id = $1 AND vault_id = $2", [
+        pessoa.titular,
+        vault_id,
+      ]),
+    ).toHaveLength(1);
+  });
+
+  it("encerrar o Mac durante a confirmação impede o recomeço", async () => {
+    const senha = "senha sintética para o aparelho encerrado";
+    const pessoa = await contaComSenha(senha);
+    const { vault_id } = await cofreConfirmado(pessoa);
+    const aparelho = await mac(ambiente).entrar(pessoa);
+    const original = ambiente.identidade.verificarSenhaDaConta;
+    if (!original) throw new Error("Conferência de senha ausente.");
+    const api = criarApi({
+      ...ambiente.fontes,
+      sessoes: {
+        sessaoDe: ambiente.identidade.sessaoDe,
+        async verificarSenhaDaConta(titular, digitada) {
+          const derivado = await original(titular, digitada);
+          await ambiente.identidade.aparelhos.encerrar(titular, "app-mac", aparelho.aparelho);
+          return derivado;
+        },
+      },
+    });
+    const resposta = await api.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${aparelho.acesso}`, "content-type": "application/json" },
+        body: JSON.stringify(recomecar(pessoa, vault_id, senha)),
+      }),
+    );
+    expect(resposta.status).toBe(403);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM vaults WHERE owner_id = $1 AND vault_id = $2", [
+        pessoa.titular,
+        vault_id,
+      ]),
+    ).toHaveLength(1);
+  });
+
+  it("o Mac de primeira parte pode confirmar a senha da conta no recomeço", async () => {
+    const senha = "senha sintética da conta no Mac";
+    const pessoa = await contaComSenha(senha);
+    const { vault_id } = await cofreConfirmado(pessoa);
+    const aparelho = await mac(ambiente).entrar(pessoa);
+    const pedido = recomecar(pessoa, vault_id, senha);
+    const resposta = await ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${aparelho.acesso}`, "content-type": "application/json" },
+        body: JSON.stringify(pedido),
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    expect(await resposta.json()).toMatchObject({ receipt: { result: "applied" } });
   });
 
   it("dois Macs ativos da mesma conta têm passes próprios e fecham juntos", async () => {
@@ -486,7 +861,14 @@ describe("API privada do Cofre", () => {
       expect(await resumo(await api.tratar(consulta("situacaoDoCofre")))).toEqual(
         await resumo(await api.tratar(consulta("consultaAusente"))),
       );
-      for (const nome of ["configurarCofre", "confirmarCofre"]) {
+      const comandosPrivados = [
+        "configurarCofre",
+        "confirmarCofre",
+        "recomecarCofre",
+        "trocarCofrePorSenha",
+        "trocarCofrePorRecuperacao",
+      ];
+      for (const nome of comandosPrivados) {
         expect(await resumo(await api.tratar(comando(nome)))).toEqual(
           await resumo(await api.tratar(comando("comandoAusente"))),
         );
@@ -495,7 +877,7 @@ describe("API privada do Cofre", () => {
         await resumo(await adicional("consultaAusente")),
       );
       const nomes = ambiente.diagnosticos.slice(inicio).map(({ nome }) => nome);
-      for (const privado of ["situacaoDoCofre", "configurarCofre", "confirmarCofre"]) {
+      for (const privado of ["situacaoDoCofre", ...comandosPrivados]) {
         expect(nomes).not.toContain(privado);
       }
     },

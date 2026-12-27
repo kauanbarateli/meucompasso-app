@@ -36,6 +36,19 @@ export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
   { nome: "arquivos:escrever", texto: "Enviar e organizar os seus arquivos do Drive" },
 ];
 
+/** O que se pode marcar para um agente de fora (MC26-01): consultar e propor, nunca confirmar. */
+export const CAPACIDADES_DOS_AGENTES: readonly CapacidadeDoAplicativo[] = [
+  { nome: "tarefas.ler", texto: "Ver as suas tarefas" },
+  { nome: "notas.ler", texto: "Ver os seus cadernos e notas" },
+  { nome: "agenda.ler", texto: "Ver os seus compromissos na Agenda" },
+  { nome: "tarefas.propor", texto: "Propor tarefas novas, para você confirmar" },
+  { nome: "clickup.ler", texto: "Ver as tarefas que você trouxe do ClickUp" },
+  {
+    nome: "externo.propor",
+    texto: "Propor concluir tarefas do ClickUp que ele vê, para você confirmar",
+  },
+];
+
 /** O cliente de transcrições recebe apenas estas capacidades, separadas das do Mac. */
 export const CLIENTES_NATIVOS_DELEGADOS = {
   timbro: {
@@ -55,4 +68,5 @@ export const CLIENTES_NATIVOS_DELEGADOS = {
 export const OPCOES_DOS_CLIENTES = {
   capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
   clientesNativosDelegados: CLIENTES_NATIVOS_DELEGADOS,
+  capacidadesDosAgentes: CAPACIDADES_DOS_AGENTES,
 } as const;

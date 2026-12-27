@@ -48,6 +48,8 @@ import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./dados-ia.ts";
 import { aplicarAoHabito, type HabitoEmMemoria } from "./habitos.ts";
 
 interface Estado {
+  preferenciaDeEstudos?: { version: number; selected: string | null };
+  cursos?: { id: string; version: number; state: string; deleted: boolean }[];
   perfisDoPainel?: { version: number; state: string | null };
   aparencia?: {
     theme: "sistema" | "claro" | "grafite";
@@ -75,7 +77,24 @@ export interface Controle {
   googleContas?: unknown;
   googleArquivos?: unknown;
   googleNavegacao?: unknown;
+  googleMetadados?: unknown;
+  consultasDeCopia?: { conexao: string; item: string }[];
+  operacoesDeCopia?: Operacao[];
+  googleCopias?: {
+    id: string;
+    estado: "copiando" | "pronta" | "falhou";
+    versao: number;
+    motivo: string | null;
+    formato: string;
+    arquivo: string | null;
+    criada_em: string;
+    conexao: string;
+    item: string;
+    nome: string | null;
+    destino: string | null;
+  }[];
   resumoDaReuniao?: ResumoDaReuniao;
+  falhaDoResumo?: boolean;
   falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
   proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
   corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
@@ -116,6 +135,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const estado: Estado = guardado
     ? JSON.parse(guardado)
     : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], habitos: [], recibos: {} };
+  estado.cursos ??= [];
+  estado.preferenciaDeEstudos ??= { version: 1, selected: null };
   estado.perfisDoPainel ??= { version: 1, state: null };
   estado.aparencia ??= { theme: "sistema", transparency: true, reduce_motion: false, version: 1 };
   estado.habitos ??= [];
@@ -245,6 +266,30 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     const novos = Object.fromEntries(
       Object.entries(changes).map(([campo, { next }]) => [campo, next]),
     );
+    if (command === "selecionarCurso") {
+      const escolha = estado.preferenciaDeEstudos;
+      if (
+        !escolha ||
+        escolha.version !== observed_version ||
+        (novos.selected !== null && typeof novos.selected !== "string")
+      )
+        return null;
+      escolha.selected = novos.selected as string | null;
+      return ++escolha.version;
+    }
+    if (command === "aceitarCurso") {
+      if (estado.cursos?.some((item) => item.id === entity_id) || typeof novos.state !== "string")
+        return null;
+      estado.cursos?.push({ id: entity_id, version: 1, state: novos.state, deleted: false });
+      return 1;
+    }
+    if (["editarCurso", "excluirCurso", "restaurarCurso"].includes(command)) {
+      const curso = estado.cursos?.find((item) => item.id === entity_id);
+      if (!curso || curso.version !== observed_version) return null;
+      if (typeof novos.state === "string") curso.state = novos.state;
+      if (typeof novos.deleted === "boolean") curso.deleted = novos.deleted;
+      return ++curso.version;
+    }
     if (command === "mudarPainel") {
       const atual = estado.perfisDoPainel;
       const mudanca = changes.state;
@@ -437,6 +482,13 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "preferenciaDeEstudos") return structuredClone(estado.preferenciaDeEstudos);
+      if (nome === "cursos")
+        return { items: structuredClone(estado.cursos?.filter((curso) => !curso.deleted) ?? []) };
+      if (nome === "curso")
+        return structuredClone(
+          estado.cursos?.find((curso) => curso.id === parametros?.id && !curso.deleted) ?? null,
+        );
       if (nome === "perfisDoPainel") return structuredClone(estado.perfisDoPainel);
       if (nome === "ajustesDeIa") {
         if (cenarioDaIa === "sem_permissao")
@@ -475,6 +527,18 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         );
       if (nome === "arquivosGoogle") return structuredClone(controle.googleArquivos ?? null);
       if (nome === "navegarDriveGoogle") return structuredClone(controle.googleNavegacao ?? null);
+      if (nome === "metadadosDaCopiaDoGoogle") {
+        controle.consultasDeCopia ??= [];
+        controle.consultasDeCopia.push({
+          conexao: parametros?.conexao ?? "",
+          item: parametros?.item ?? "",
+        });
+        return structuredClone(
+          controle.googleMetadados ?? { disponivel: false, motivo: "origem_indisponivel" },
+        );
+      }
+      if (nome === "copiasDoGoogle")
+        return { copias: structuredClone(controle.googleCopias ?? []) };
       // A Central vazia: o sino está no Painel e a seção em Ajustes.
       if (nome === "centralDeAvisos") {
         return {
@@ -650,8 +714,14 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (controle.derrubarConsultas) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
       if (nome === "minhaConta")
         return {
-          nome: "Clara Sintética",
-          email: "clara@exemplo.invalid",
+          nome:
+            sessionStorage.getItem("capturas-sinteticas") === "1"
+              ? "Pessoa Sintética"
+              : "Clara Sintética",
+          email:
+            sessionStorage.getItem("capturas-sinteticas") === "1"
+              ? "pessoa-sintetica@exemplo.invalid"
+              : "clara@exemplo.invalid",
           fuso: estado.fuso,
           aparencia: structuredClone(estado.aparencia),
         };
@@ -770,7 +840,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
       if (leitura !== undefined) return leitura;
-      if (nome === "resumoDaReuniao")
+      if (nome === "resumoDaReuniao") {
+        if (controle.falhaDoResumo) {
+          delete controle.falhaDoResumo;
+          throw new FalhaDeDados("sem_resposta", "Sem resposta.");
+        }
         return (
           controle.resumoDaReuniao ?? {
             revision: 1,
@@ -782,6 +856,17 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
             parts: null,
           }
         );
+      }
+      if (nome === "sugestoesDaReuniao")
+        return {
+          revision: 1,
+          version: null,
+          status: "vazio",
+          availability: "sem_fontes",
+          estimated_cents: null,
+          items: [],
+          cadastradas: [],
+        };
       if (nome === "detalheDaTranscricao" || nome === "trechosDaTranscricao") {
         const curta = "00000000-0000-4000-8000-000000000101";
         const longa = "00000000-0000-4000-8000-000000000102";
@@ -849,6 +934,10 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     async enviar(operacao) {
       controle.enviosPorNome[operacao.command] =
         (controle.enviosPorNome[operacao.command] ?? 0) + 1;
+      if (["copiarDoGoogle", "cancelarCopiaDoGoogle"].includes(operacao.command)) {
+        controle.operacoesDeCopia ??= [];
+        controle.operacoesDeCopia.push(structuredClone(operacao));
+      }
       const falha = controle.proximaFalhaDeEnvio;
       delete controle.proximaFalhaDeEnvio;
       if (falha === "aceite_pendente")
@@ -945,10 +1034,50 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
             versaoDoAparelho = 1;
           }
         }
+        let versaoDaCopia: number | null = null;
+        if (operacao.command === "copiarDoGoogle") {
+          const conexao = operacao.changes.connection_id?.next;
+          const item = operacao.changes.item_id?.next;
+          const formato = operacao.changes.formato?.next;
+          const destino = operacao.changes.destino?.next;
+          if (
+            typeof conexao === "string" &&
+            typeof item === "string" &&
+            typeof formato === "string" &&
+            (typeof destino === "string" || destino === null) &&
+            operacao.changes.confirmou_organizacao?.next === true
+          ) {
+            controle.googleCopias ??= [];
+            controle.googleCopias.unshift({
+              id: operacao.entity_id,
+              estado: "copiando",
+              versao: 1,
+              motivo: null,
+              formato,
+              arquivo: null,
+              criada_em: relogio.agora(),
+              conexao,
+              item,
+              nome: "Documento sintético",
+              destino,
+            });
+            versaoDaCopia = 1;
+          }
+        }
+        if (operacao.command === "cancelarCopiaDoGoogle") {
+          const copia = controle.googleCopias?.find((item) => item.id === operacao.entity_id);
+          if (copia && copia.estado === "copiando" && copia.versao === operacao.observed_version) {
+            copia.estado = "falhou";
+            copia.motivo = "cancelada";
+            copia.versao++;
+            versaoDaCopia = copia.versao;
+          }
+        }
         const version =
           leitura || conflito !== null
             ? null
-            : (versaoDoVinculo ??
+            : (versaoDaCopia ??
+              versaoDoVinculo ??
               versaoDaRegra ??
               versaoDoAparelho ??
               comandoDaIaDeProva(ajustesDeIa, operacao) ??

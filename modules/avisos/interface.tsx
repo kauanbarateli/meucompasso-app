@@ -2,7 +2,12 @@
 
 /** O sino com a Central, o aviso da tarefa, os Ajustes e a prévia da troca de fuso. */
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useConsulta, useDepoisDeEnviar } from "@app/cliente/interface";
+import {
+  useCliente,
+  useConsulta,
+  useDepoisDeEnviar,
+  useJanelaAberta,
+} from "@app/cliente/interface";
 import {
   Bloco,
   Botao,
@@ -79,7 +84,7 @@ export function SinoDeAvisos({ enderecoDoItem }: { enderecoDoItem: EnderecoDoIte
   // A virada do dia não muda a contagem: a Central relê ao abrir.
   const consulta = useConsulta("centralDeAvisos", { validar: lerCentral, mudaComDia: false });
   const { revalidar } = consulta;
-  const [aberta, setAberta] = useState<HTMLElement | null>(null);
+  const central = useJanelaAberta<HTMLElement>();
   const sino = useRef<HTMLButtonElement>(null);
   const antesDaCarga = useCliqueAntesDaCarga(sino, "avisos");
   const horas = (consulta.dados?.proximos ?? []).map(({ devido }) => Date.parse(devido));
@@ -99,7 +104,7 @@ export function SinoDeAvisos({ enderecoDoItem }: { enderecoDoItem: EnderecoDoIte
         }
         onClick={(evento) => {
           void revalidar();
-          setAberta(evento.currentTarget);
+          central.abrir(evento.currentTarget);
         }}
       >
         <Icone nome="sino" />
@@ -109,14 +114,14 @@ export function SinoDeAvisos({ enderecoDoItem }: { enderecoDoItem: EnderecoDoIte
           </span>
         )}
       </Botao>
-      {aberta && (
+      {central.montar((acionador, fechar) => (
         <Central
-          acionador={aberta}
+          acionador={acionador}
           consulta={{ ...consulta, semPermissao: semPermissao(consulta.erro) }}
           enderecoDoItem={enderecoDoItem}
-          aoFechar={() => setAberta(null)}
+          aoFechar={fechar}
         />
-      )}
+      ))}
     </>
   );
 }

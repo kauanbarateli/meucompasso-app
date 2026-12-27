@@ -1,9 +1,13 @@
 import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
 import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, type OpcoesDoRoteiro, test } from "./casca.ts";
 
-const estreitas = process.env.MC16_CAPTURAS === "estreitas";
-const capturasPedidas = estreitas || process.env.MC16_CAPTURAS === "1";
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
+
+const capturasPedidas = process.env.CAPTURAS === "1";
 
 const cadastrar = async (page: Page, total = "240") => {
   await page.getByRole("button", { name: "Adicionar livro", exact: true }).click();
@@ -184,20 +188,26 @@ test("capturas da Biblioteca, Painel e correção nos dois temas", async ({ page
   await expect(page.getByRole("button", { name: "Corrigir", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: /^Dispensar:/ }).click();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const pasta = "../../test-results/capturas-mc16-01";
-  for (const tema of ["claro", "grafite"]) {
+  for (const tema of ["claro", "grafite"] as const) {
     await page.evaluate(
       (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
       tema,
     );
-    for (const width of estreitas ? [420, 320] : [1440, 1100, 420, 320]) {
+    for (const width of [1440, 768, 320]) {
       await page.setViewportSize({ width, height: 900 });
       const captura = (nome: string) =>
-        page.screenshot({
-          path: `${pasta}/${nome}-${width}-${tema}.png`,
-          fullPage: nome !== "corrigir",
-          animations: "disabled",
-        });
+        capturarParaAprovacao(
+          page,
+          {
+            ticket: "MC16-01",
+            titulo: "Biblioteca",
+            tela: "biblioteca",
+            estado: nome,
+            tema,
+            largura: width,
+          },
+          { fullPage: nome !== "corrigir" },
+        );
       await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
       await expect(page.getByText("35%", { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -262,21 +272,28 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
   async function capturar(nome: string, janela = false) {
-    for (const tema of ["claro", "grafite"]) {
+    for (const tema of ["claro", "grafite"] as const) {
       await page.evaluate(
         (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
         tema,
       );
-      for (const width of estreitas ? [420] : [1440, 420]) {
+      for (const width of [1440, 768, 320]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         );
-        await page.screenshot({
-          path: `../../test-results/capturas-mc16-01/${nome}-${width}-${tema}.png`,
-          fullPage: !janela,
-          animations: "disabled",
-        });
+        await capturarParaAprovacao(
+          page,
+          {
+            ticket: "MC16-01",
+            titulo: "Biblioteca",
+            tela: "biblioteca",
+            estado: nome,
+            tema,
+            largura: width,
+          },
+          { fullPage: !janela },
+        );
       }
     }
   }
@@ -397,24 +414,31 @@ test("capturas de um dia só com página e de hoje em destaque", async ({ page, 
     "font-weight",
     "700",
   );
-  for (const tema of ["claro", "grafite"]) {
+  for (const tema of ["claro", "grafite"] as const) {
     await page.evaluate(
       (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
       tema,
     );
-    for (const width of estreitas ? [420] : [1440, 420]) {
+    for (const width of [1440, 768, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.screenshot({
-        path: `../../test-results/capturas-mc16-01/dia-so-de-pagina-${width}-${tema}.png`,
-        fullPage: true,
-        animations: "disabled",
-      });
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "MC16-01",
+          titulo: "Biblioteca",
+          tela: "biblioteca",
+          estado: "dia-so-de-pagina",
+          tema,
+          largura: width,
+        },
+        { fullPage: true },
+      );
     }
   }
 });
 
 test("capturas da composição do Painel com Hábitos em prova", async ({ page, app, casca }) => {
-  test.skip(casca !== "memoria" || process.env.MC16_CAPTURAS !== "1");
+  test.skip(casca !== "memoria" || process.env.CAPTURAS !== "1");
   await app.abrir();
   await cadastrar(page);
   await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
@@ -433,16 +457,24 @@ test("capturas da composição do Painel com Hábitos em prova", async ({ page, 
   const leitura = await page.locator(".biblioteca-painel").boundingBox();
   expect(vizinho?.x).toBe(leitura?.x);
   expect(vizinho?.y ?? 0).toBeGreaterThan(leitura?.y ?? 0);
-  for (const tema of ["claro", "grafite"]) {
+  for (const tema of ["claro", "grafite"] as const) {
     await page.evaluate(
       (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
       tema,
     );
-    await page.screenshot({
-      path: `../../test-results/capturas-mc16-01/painel-com-habitos-prova-1440-${tema}.png`,
-      fullPage: true,
-      animations: "disabled",
-    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await capturarParaAprovacao(
+      page,
+      {
+        ticket: "MC16-01",
+        titulo: "Biblioteca no Painel",
+        tela: "painel",
+        estado: "com-habitos",
+        tema,
+        largura: 1440,
+      },
+      { fullPage: true },
+    );
   }
 });
 

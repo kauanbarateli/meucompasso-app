@@ -1,14 +1,13 @@
 // capturas: MC04-05
-import { fileURLToPath } from "node:url";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
-
-const destino = new URL("../../../test-results/fidelidade/MC04-05/", import.meta.url);
 
 test("Seu dia com zero, um e três registros nos dois temas", async ({ page, app, casca }) => {
   test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
   test.skip(casca !== "memoria", "Os registros sintéticos vivem na porta em memória.");
   test.setTimeout(90_000);
+  await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
   for (const tema of ["claro", "grafite"] as const) {
     for (const largura of [1440, 320] as const) {
       await page.setViewportSize({ width: largura, height: 900 });
@@ -39,11 +38,18 @@ test("Seu dia com zero, um e três registros nos dois temas", async ({ page, app
         } else await expect(page.getByRole("heading", { name: "Seu dia" })).toHaveCount(0);
         if (quantidade === 2) continue;
         expect.soft(await auditarPagina(page), `${tema} ${largura} ${quantidade}`).toEqual([]);
-        await page.screenshot({
-          path: fileURLToPath(new URL(`${tema}-${largura}-${quantidade}.png`, destino)),
-          animations: "disabled",
-          style: "nextjs-portal { display: none; }",
-        });
+        await capturarParaAprovacao(
+          page,
+          {
+            ticket: "MC04-05",
+            titulo: "Seu dia",
+            tela: "seu-dia",
+            estado: `${quantidade}-registros`,
+            tema,
+            largura,
+          },
+          { style: "nextjs-portal { display: none; }" },
+        );
       }
     }
   }

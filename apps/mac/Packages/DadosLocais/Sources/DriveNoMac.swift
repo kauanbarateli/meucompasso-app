@@ -341,6 +341,7 @@ private extension TipoDoDrive {
         case .pdf: .pdf
         case .jpeg: .jpeg
         case .png: .png
+        case .zip, .binario: .data
         }
     }
 }

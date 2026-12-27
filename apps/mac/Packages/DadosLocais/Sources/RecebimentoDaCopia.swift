@@ -131,6 +131,76 @@ public struct PerfisDoPainelEmCopia: Codable, Sendable {
     }
 }
 
+public struct CursoEmCopia: Codable, Sendable {
+    public let state: String
+    public let deleted: Bool
+    private struct Aula: Decodable { let id: String; let name: String; let minutes: Int; let completed: Bool }
+    private struct Materia: Decodable {
+        let id: String; let name: String; let subject: String; let status: String; let icon: String
+        let exam_name: String?; let exam_on: String?; let lessons: [Aula]
+    }
+    private struct Estado: Decodable { let name: String; let project_id: String?; let notebook_id: String?; let subjects: [Materia] }
+    var valido: Bool {
+        guard state.utf8.count <= 400_000, let dados = state.data(using: .utf8),
+              let curso = try? JSONDecoder().decode(Estado.self, from: dados),
+              !curso.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              curso.name.count <= 200, curso.subjects.count <= 200,
+              curso.project_id.map({ UUID(uuidString: $0) != nil }) ?? true,
+              curso.notebook_id.map({ UUID(uuidString: $0) != nil }) ?? true
+        else { return false }
+        var ids = Set<String>()
+        for materia in curso.subjects {
+            guard UUID(uuidString: materia.id) != nil, ids.insert(materia.id).inserted,
+                  !materia.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  materia.name.count <= 200, materia.subject.count <= 500,
+                  ["a_comecar", "em_andamento", "concluida"].contains(materia.status),
+                  ["book", "type", "palette", "panels", "graduation"].contains(materia.icon),
+                  materia.lessons.count <= 2000 else { return false }
+            for aula in materia.lessons {
+                guard UUID(uuidString: aula.id) != nil, ids.insert(aula.id).inserted,
+                      !aula.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      aula.name.count <= 200, (1...1440).contains(aula.minutes) else { return false }
+            }
+        }
+        return true
+    }
+}
+
+public struct PreferenciaDeEstudosEmCopia: Codable, Sendable {
+    public let selected: String?
+    var valido: Bool { selected.map { UUID(uuidString: $0) != nil } ?? true }
+    private enum Campo: String, CodingKey { case selected }
+    public func encode(to encoder: any Encoder) throws {
+        var campos = encoder.container(keyedBy: Campo.self)
+        try campos.encode(selected, forKey: .selected)
+    }
+}
+
+public struct PlanoDeEstudosEmCopia: Codable, Sendable {
+    public let state: String
+    public let deleted: Bool
+    private struct Sessao: Decodable {
+        let id: String; let date: String; let start: Int; let minutes: Int; let kind: String
+        let lesson_id: String?; let part: Int; let parts: Int; let fixed: Bool
+    }
+    private struct Estado: Decodable {
+        let course_id: String; let subject_id: String; let exam_on: String; let minutes_per_day: Int
+        let weekdays: [Int]; let from: Int; let to: Int; let removed: [String]; let sessions: [Sessao]
+    }
+    var valido: Bool {
+        guard state.utf8.count <= 1_000_000, let dados = state.data(using: .utf8),
+              let plano = try? JSONDecoder().decode(Estado.self, from: dados),
+              UUID(uuidString: plano.course_id) != nil, UUID(uuidString: plano.subject_id) != nil,
+              plano.weekdays.allSatisfy((0...6).contains), plano.sessions.count <= 3000
+        else { return false }
+        return plano.sessions.allSatisfy { sessao in
+            UUID(uuidString: sessao.id) != nil && (0...1440).contains(sessao.start)
+                && (1...1440).contains(sessao.minutes)
+                && ["aula", "revisao_fim", "revisao_vespera"].contains(sessao.kind)
+        }
+    }
+}
+
 public struct MudancaDaCopia: Codable, Sendable {
     public let type: String
     public let entity_id: String
@@ -139,15 +209,18 @@ public struct MudancaDaCopia: Codable, Sendable {
     /// Os campos de uma tarefa. Os dos outros tipos vêm no campo com o nome do tipo, e viajam
     /// como `fields`.
     public let fields: TarefaEmCopia?
+    public let curso: CursoEmCopia?
     public let habito: HabitoEmCopia?
     public let caderno: CadernoEmCopia?
     public let nota: NotaEmCopia?
     public let perfisDoPainel: PerfisDoPainelEmCopia?
+    public let preferenciaDeEstudos: PreferenciaDeEstudosEmCopia?
     public let versaoDeNota: VersaoEmCopia?
     public let agenda: AgendaEmCopia?
     public let projeto: ProjetoEmCopia?
     public let vinculoDaTarefa: VinculoDaTarefaEmCopia?
     public let vinculoDeProjeto: VinculoEmCopia?
+    public let planoDeEstudos: PlanoDeEstudosEmCopia?
 
     private enum Campo: String, CodingKey { case type, entity_id, version, operation, fields }
 
@@ -158,9 +231,11 @@ public struct MudancaDaCopia: Codable, Sendable {
         version = try campos.decode(Int.self, forKey: .version)
         operation = try campos.decode(String.self, forKey: .operation)
         fields = type == "tarefa" ? try campos.decodeIfPresent(TarefaEmCopia.self, forKey: .fields) : nil
+        curso = type == "curso" ? try campos.decodeIfPresent(CursoEmCopia.self, forKey: .fields) : nil
         habito = type == "habito" ? try campos.decodeIfPresent(HabitoEmCopia.self, forKey: .fields) : nil
         caderno = type == "caderno" ? try campos.decodeIfPresent(CadernoEmCopia.self, forKey: .fields) : nil
         nota = type == "nota" ? try campos.decodeIfPresent(NotaEmCopia.self, forKey: .fields) : nil
+        preferenciaDeEstudos = type == "preferencia_estudos" ? try campos.decodeIfPresent(PreferenciaDeEstudosEmCopia.self, forKey: .fields) : nil
         perfisDoPainel = type == "perfis_painel" ? try campos.decodeIfPresent(PerfisDoPainelEmCopia.self, forKey: .fields) : nil
         versaoDeNota = type == "versao_de_nota"
             ? try campos.decodeIfPresent(VersaoEmCopia.self, forKey: .fields) : nil
@@ -171,6 +246,8 @@ public struct MudancaDaCopia: Codable, Sendable {
             ? try campos.decodeIfPresent(VinculoDaTarefaEmCopia.self, forKey: .fields) : nil
         vinculoDeProjeto = type == "vinculo_de_projeto"
             ? try campos.decodeIfPresent(VinculoEmCopia.self, forKey: .fields) : nil
+        planoDeEstudos = type == "plano_de_estudos"
+            ? try campos.decodeIfPresent(PlanoDeEstudosEmCopia.self, forKey: .fields) : nil
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -180,20 +257,24 @@ public struct MudancaDaCopia: Codable, Sendable {
         try campos.encode(version, forKey: .version)
         try campos.encode(operation, forKey: .operation)
         try campos.encodeIfPresent(fields, forKey: .fields)
+        try campos.encodeIfPresent(curso, forKey: .fields)
         try campos.encodeIfPresent(habito, forKey: .fields)
         try campos.encodeIfPresent(caderno, forKey: .fields)
         try campos.encodeIfPresent(nota, forKey: .fields)
         try campos.encodeIfPresent(perfisDoPainel, forKey: .fields)
+        try campos.encodeIfPresent(preferenciaDeEstudos, forKey: .fields)
         try campos.encodeIfPresent(versaoDeNota, forKey: .fields)
         try campos.encodeIfPresent(agenda, forKey: .fields)
         try campos.encodeIfPresent(projeto, forKey: .fields)
         try campos.encodeIfPresent(vinculoDaTarefa, forKey: .fields)
         try campos.encodeIfPresent(vinculoDeProjeto, forKey: .fields)
+        try campos.encodeIfPresent(planoDeEstudos, forKey: .fields)
     }
 
     // Só se anuncia um tipo quando o formato dele está instalado aqui.
     private static let formatos: [String: @Sendable (MudancaDaCopia) -> Bool] = [
         "caderno": { $0.caderno?.valido == true },
+        "curso": { $0.curso?.valido == true },
         "evento": { $0.agenda?.valido("evento") == true },
         "evento_google": { $0.agenda?.valido("evento_google") == true },
         "habito": { $0.habito?.valido == true },
@@ -201,6 +282,8 @@ public struct MudancaDaCopia: Codable, Sendable {
         "projeto": { $0.projeto?.valido == true },
         "projeto_da_tarefa": { $0.vinculoDaTarefa?.valido == true },
         "perfis_painel": { $0.perfisDoPainel?.valido == true },
+        "plano_de_estudos": { $0.planoDeEstudos?.valido == true },
+        "preferencia_estudos": { $0.preferenciaDeEstudos?.valido == true },
         "preferencia_agenda_google": { $0.agenda?.valido("preferencia_agenda_google") == true },
         "reserva": { $0.agenda?.valido("reserva") == true },
         "tarefa": { $0.fields.map(validarTarefa) ?? false },
@@ -235,9 +318,9 @@ public struct MudancaDaCopia: Codable, Sendable {
         else { return false }
         switch operation {
         case "delete":
-            return fields == nil && habito == nil && caderno == nil && nota == nil && perfisDoPainel == nil
-                && versaoDeNota == nil && agenda == nil && projeto == nil && vinculoDaTarefa == nil
-                && vinculoDeProjeto == nil
+            return fields == nil && curso == nil && habito == nil && caderno == nil && nota == nil && perfisDoPainel == nil
+                && preferenciaDeEstudos == nil && versaoDeNota == nil && agenda == nil && projeto == nil
+                && vinculoDaTarefa == nil && vinculoDeProjeto == nil && planoDeEstudos == nil
         case "upsert": return validar(self)
         default: return false
         }

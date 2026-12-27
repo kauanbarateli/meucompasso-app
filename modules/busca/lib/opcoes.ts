@@ -11,6 +11,9 @@ export type Opcao =
       chave: string;
       registro: { tipo: string; id: string };
       destino: Destino;
+      documento?: string;
+      endereco?: string;
+      periodo?: string;
       titulo: readonly Parte[];
       trecho: readonly Parte[];
       origem: string | null;
@@ -31,6 +34,9 @@ export function gruposDosResultados(resposta: RespostaDaBusca, ampliado: boolean
           chave: `${grupo.tipo}-${item.id}`,
           registro: { tipo: grupo.tipo, id: item.id },
           destino: grupo.destino,
+          ...(item.documento ? { documento: item.documento } : {}),
+          ...(item.endereco ? { endereco: item.endereco } : {}),
+          ...(item.periodo ? { periodo: item.periodo } : {}),
           titulo: item.titulo,
           trecho: item.trecho,
           origem: item.origem,
@@ -61,6 +67,9 @@ export function grupoDosRecentes(resposta: RespostaDosRecentes): Grupo[] {
         chave: `recente-${item.tipo}-${item.id}`,
         registro: { tipo: item.tipo, id: item.id },
         destino: item.destino,
+        ...(item.documento ? { documento: item.documento } : {}),
+        ...(item.endereco ? { endereco: item.endereco } : {}),
+        ...(item.periodo ? { periodo: item.periodo } : {}),
         titulo: [{ texto: item.titulo, destaque: false }],
         trecho: [],
         origem: item.grupo,

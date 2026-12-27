@@ -3,12 +3,16 @@
  * publica: hoje as rotas do Next.js, depois um serviço próprio.
  */
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
-import type { Id } from "@app/base/identificadores";
+import { type Id, identificador } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { sql } from "kysely";
 import { versaoDasAcoes } from "./atividade.ts";
 import { type Banco, CopiaPausada } from "./banco.ts";
-import type { Sessao, VerificadorDeSessao } from "./identidade.ts";
+import {
+  type Sessao,
+  type VerificadorDeSessao,
+  vinculoDaSessaoParaGravacao,
+} from "./identidade.ts";
 import { exigirModuloLigado, type Interruptores } from "./interruptores.ts";
 import { contaComAceite } from "./lib/aceite.ts";
 import { escondidaDeQuemPede, podeAlcancar } from "./lib/acesso.ts";
@@ -20,6 +24,7 @@ import {
   recursoDeclarado,
   reservarTentativa,
 } from "./lib/controle-de-acesso.ts";
+import type { CotasDeContaNova } from "./lib/cotas-conta-nova.ts";
 import {
   catalogoDeDiagnostico,
   type Diagnostico,
@@ -28,7 +33,7 @@ import {
   protegerRegistro,
   type RegistrarDiagnostico,
 } from "./lib/diagnostico.ts";
-import { lerEnvelope } from "./lib/envelope.ts";
+import { type Envelope, lerEnvelope } from "./lib/envelope.ts";
 import { criarTratadorDePrivadas } from "./lib/operacao-privada.ts";
 import {
   consultaDoRecebimento,
@@ -40,6 +45,7 @@ import { Recusa } from "./lib/recusa.ts";
 import { codigoPorVersao, type VersoesMinimas } from "./lib/versao.ts";
 import type {
   AcessoDaOperacao,
+  ComandoComImpedimento,
   Contexto,
   LeitorDeConta,
   Ler,
@@ -49,6 +55,7 @@ import type {
 import { travarContadorDeMudancas } from "./modulo.ts";
 
 export type { Recibo } from "./lib/comando.ts";
+export { exigirCotaDeArquivo, exigirCotaDeGravacao } from "./lib/cotas-conta-nova.ts";
 export { type Diagnostico, filtrarDiagnostico } from "./lib/diagnostico.ts";
 export type { VersoesMinimas } from "./lib/versao.ts";
 export { contaComAceite, descreverFalha, Recusa };
@@ -84,6 +91,8 @@ export interface FontesDaApi {
   versoesMinimas?: VersoesMinimas;
   /** Módulo desligado pela operação responde `modulo_desligado` (ADR 0076). */
   interruptores?: Interruptores;
+  /** Proteção configurável para contas recentes; nulo mantém a política desligada. */
+  cotasDeContaNova?: () => CotasDeContaNova | null;
 }
 
 export interface Api {
@@ -110,6 +119,8 @@ const CORPO_MAXIMO = 256 * 1024;
 const RECEBIMENTO = "/api/v1/sync/recebimento";
 const COMANDOS = /^\/api\/v1\/comandos$/;
 const CONSULTAS = /^\/api\/v1\/consultas\/([A-Za-z]+)$/;
+const LOTE = "/api/v1/lote-de-consultas";
+const CONSULTAS_POR_LOTE = 20;
 const PRIVADAS = /^\/api\/v1\/privadas\/([a-z][A-Za-z0-9]{0,63})$/;
 
 /** `1e999` vira infinito na leitura e nulo no resumo do recibo: passaria por repetição. */
@@ -257,6 +268,36 @@ export function criarApi(fontes: FontesDaApi): Api {
       throw new Recusa("sem_permissao");
   }
 
+  /**
+   * O que o comando pergunta a um serviço de fora, sem transação aberta. O banco se lê em
+   * transações curtas, com o módulo conferido em cada uma.
+   */
+  async function conferirAntes(
+    sessao: Sessao,
+    comando: ComandoComImpedimento,
+    dono: ModuloNoServidor,
+    envelope: Envelope,
+  ) {
+    if (!comando.conferirAntes) return undefined;
+    const campos = comando.campos?.safeParse(
+      Object.fromEntries(Object.entries(envelope.changes).map(([nome, m]) => [nome, m.next])),
+    );
+    // O pedido malformado segue para a resposta de sempre, sem chamar ninguém.
+    if (!campos?.success) return undefined;
+    const gravar: Ler = (escrita) => comConta(sessao, escrita);
+    const ler: Ler = (leitura) =>
+      comConta(
+        sessao,
+        async (contexto) => {
+          await exigirModuloLigado(fontes.interruptores, dono, contexto);
+          return leitura(contexto);
+        },
+        undefined,
+        true,
+      );
+    return comando.conferirAntes(ler, gravar, identificador(envelope.entity_id), campos.data);
+  }
+
   async function comandar(pedido: Request, sessao: Sessao, nota: Diagnostico) {
     conferirOrigem(pedido, sessao);
     const { valor, tamanho } = await lerCorpo(pedido, corpoDosComandos);
@@ -275,8 +316,22 @@ export function criarApi(fontes: FontesDaApi): Api {
     nota.modulo = modulo;
     autorizar(sessao, comando);
     await recusarDesligado(sessao, dono);
+    const conferido = envelopeComum
+      ? await conferirAntes(sessao, comando, dono, envelopeComum)
+      : undefined;
 
     let tentativa: { limite: LimiteDeTentativas; epoca: string } | undefined;
+    let provaDaConta:
+      | {
+          derivado: string;
+          sessaoWeb: string | null;
+          tokenHash: string | null;
+          cliente: string | null;
+          aparelho: string | null;
+        }
+      | undefined;
+    if (comando.confirmarSenhaDaConta && (!comando.tentativas || !comando.soNoAplicativo))
+      throw new Recusa("sem_permissao");
     if (comando.tentativas) {
       // Repetir uma troca já gravada não depende de uma credencial que ela mesma revogou.
       if (!envelopeComum || comando.passe) throw new Recusa("sem_permissao");
@@ -297,13 +352,34 @@ export function criarApi(fontes: FontesDaApi): Api {
       const campos = Object.fromEntries(
         Object.entries(envelopeComum.changes).map(([nome, valor]) => [nome, valor.next]),
       );
-      const recurso = recursoDeclarado(campos, regra.campoRecurso);
+      const recurso = comando.confirmarSenhaDaConta
+        ? sessao.titular
+        : recursoDeclarado(campos, regra.campoRecurso);
       if (!recurso) throw new Recusa("sem_permissao");
       const limite = { ...regra, grupo: escopoDeModulo(dono.id, regra.grupo), recurso };
       if (!(await reservarTentativa(banco, sessao.titular, limite)))
         throw new Recusa("sem_permissao");
       const epoca = await observarEpoca(banco, sessao.titular, limite.grupo, limite.recurso);
       tentativa = { limite, epoca };
+      if (comando.confirmarSenhaDaConta) {
+        const senha = campos[comando.confirmarSenhaDaConta.campo];
+        const verificarSenha = fontes.sessoes.verificarSenhaDaConta;
+        if (typeof senha !== "string" || !sessao.sessao || !verificarSenha)
+          throw new Recusa("sem_permissao");
+        // A época precede esta segunda conferência: saída e revogação em voo mudam a época.
+        const atual = await fontes.sessoes.sessaoDe(pedido, relogio.agora(), { renovar: false });
+        if (
+          !atual?.doAplicativo ||
+          atual.titular !== sessao.titular ||
+          atual.sessao !== sessao.sessao
+        )
+          throw new Recusa("sem_permissao");
+        const vinculo = vinculoDaSessaoParaGravacao(pedido, atual);
+        if (!vinculo) throw new Recusa("sem_permissao");
+        const derivado = await verificarSenha(sessao.titular, senha);
+        if (!derivado) throw new Recusa("sem_permissao");
+        provaDaConta = { derivado, ...vinculo };
+      }
     }
 
     const recibo = await comConta(
@@ -326,7 +402,9 @@ export function criarApi(fontes: FontesDaApi): Api {
             contexto,
             canal: sessao.canal,
             cliente: sessao.cliente,
+            conferido,
             ...(tentativa && { tentativa }),
+            ...(provaDaConta && { provaDaConta }),
           },
           { ...fontes, serieDaAtividade },
         );
@@ -412,9 +490,14 @@ export function criarApi(fontes: FontesDaApi): Api {
         if (!(erro instanceof CopiaPausada)) throw erro;
         await conferir(true);
       }
-      const data = await deFora(ler, principal.entrada, (quantos) => {
-        nota.contagem = quantos;
-      });
+      const data = await deFora(
+        ler,
+        principal.entrada,
+        (quantos) => {
+          nota.contagem = quantos;
+        },
+        (escrita) => comConta(sessao, escrita),
+      );
       if (data === null) throw new Recusa("nao_encontrado");
       return { data };
     }
@@ -458,6 +541,101 @@ export function criarApi(fontes: FontesDaApi): Api {
       : { data: resultado.data };
   }
 
+  /**
+   * Várias consultas num pedido e numa leitura só (ADR 0134). Cada uma passa pelo que passaria
+   * sozinha, e a recusa ou a falha de uma fica só nela.
+   */
+  async function consultarEmLote(
+    pedido: Request,
+    url: URL,
+    sessao: Sessao,
+    nota: Diagnostico,
+    registrarItem: (item: Diagnostico) => void,
+  ) {
+    const { consultas, ...resto } = (await lerEntradaDoCorpo(pedido, url, sessao)) as Record<
+      string,
+      unknown
+    >;
+    if (
+      !Array.isArray(consultas) ||
+      consultas.length === 0 ||
+      consultas.length > CONSULTAS_POR_LOTE ||
+      Object.keys(resto).length
+    )
+      throw new Recusa("invalido");
+    const preparadas = consultas.map((item: unknown) => {
+      const { nome, params = {}, ...sobra } = (item ?? {}) as Record<string, unknown>;
+      if (typeof nome !== "string" || Object.keys(sobra).length) throw new Recusa("invalido");
+      try {
+        const achada = procurar((modulo) => modulo.consultas, nome, sessao);
+        if (!achada) throw new Recusa("nao_encontrado");
+        const { operacao, dono, modulo } = achada;
+        // Texto digitado, leitura de fora e o que o módulo reserva só vão sozinhos.
+        if (operacao.entradaNoCorpo || operacao.deFora || dono.foraDoLote)
+          throw new Recusa("invalido");
+        autorizar(sessao, operacao);
+        const entrada = operacao.entrada.safeParse(params);
+        if (!entrada.success) throw new Recusa("invalido");
+        return { nome, modulo, dono, consulta: operacao, entrada: entrada.data };
+      } catch (erro) {
+        if (!(erro instanceof Recusa)) throw erro;
+        return { erro };
+      }
+    });
+    nota.contagem = preparadas.length;
+    const executar = (somenteLeitura: boolean) =>
+      comConta(
+        sessao,
+        async (contexto) => {
+          const respostas: object[] = [];
+          for (const item of preparadas) {
+            if ("erro" in item) {
+              const { codigo, message } = item.erro as Recusa;
+              respostas.push({ error: { code: codigo, message } });
+              continue;
+            }
+            const { consulta, dono, entrada } = item;
+            // A falha de uma desfaz só o que ela fez; a transação segue para as outras.
+            await sql`SAVEPOINT item_do_lote`.execute(contexto.banco);
+            try {
+              const { interruptores } = fontes;
+              if (!dono.nuncaDesliga && (await interruptores?.desligado("module", dono.id)))
+                await interruptores?.exigirModulo(dono, contexto.fuso);
+              const carregar = somenteLeitura
+                ? (consulta.carregarSemEfeito ?? consulta.carregar)
+                : consulta.carregar;
+              const data = consulta.montar(await carregar(contexto, entrada), entrada);
+              if (data === null) throw new Recusa("nao_encontrado");
+              respostas.push({ data });
+            } catch (erro) {
+              if (erro instanceof CopiaPausada) throw erro;
+              await sql`ROLLBACK TO SAVEPOINT item_do_lote`.execute(contexto.banco);
+              const recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
+              if (recusa !== erro)
+                registrarItem({
+                  ...nota,
+                  nome: item.nome,
+                  modulo: item.modulo,
+                  codigo: recusa.codigo,
+                  falha: descreverFalha(erro),
+                });
+              respostas.push({ error: { code: recusa.codigo, message: recusa.message } });
+            }
+            await sql`RELEASE SAVEPOINT item_do_lote`.execute(contexto.banco);
+          }
+          return respostas;
+        },
+        "consulta",
+        somenteLeitura,
+      );
+    try {
+      return { data: await executar(false) };
+    } catch (erro) {
+      if (!(erro instanceof CopiaPausada)) throw erro;
+      return { data: await executar(true) };
+    }
+  }
+
   /** A falha do gatilho não muda a resposta: o agendador ainda passa. */
   function disparar(request_id: string) {
     try {
@@ -485,6 +663,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       const escrita = COMANDOS.test(url.pathname);
       const nomePrivada = PRIVADAS.exec(url.pathname)?.[1];
       const recebimento = url.pathname === RECEBIMENTO;
+      const emLote = url.pathname === LOTE;
       const nota: Diagnostico = {
         evento: escrita ? "comando" : "consulta",
         arquivo: "api.ts",
@@ -513,7 +692,11 @@ export function criarApi(fontes: FontesDaApi): Api {
         // Consulta com texto livre e operação privada usam POST; a privada verifica sessão e aceite primeiro.
         const porCorpo = Boolean(consulta) && consultasNoCorpo.has(consulta as string);
         const rota =
-          escrita || nomePrivada || recebimento || porCorpo ? "POST" : consulta ? "GET" : null;
+          escrita || nomePrivada || recebimento || emLote || porCorpo
+            ? "POST"
+            : consulta
+              ? "GET"
+              : null;
         if (!nomePrivada && pedido.method !== rota) throw new Recusa("nao_encontrado");
         let sessao: Sessao | null;
         try {
@@ -523,12 +706,6 @@ export function criarApi(fontes: FontesDaApi): Api {
           throw erro;
         }
         if (!sessao) throw new Recusa("sem_sessao");
-        // Da biblioteca de login só interessa o cookie, renovado quando a sessão é renovada.
-        if (!nomePrivada) {
-          for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
-            cabecalhos.append("set-cookie", cookie);
-          }
-        }
         // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
         conferirConta(pedido, sessao);
         nota.canal = sessao.canal;
@@ -602,6 +779,10 @@ export function criarApi(fontes: FontesDaApi): Api {
           await comConta(sessao, async () => undefined, undefined, true);
           if (pedido.method !== "POST") throw new Recusa("nao_encontrado");
           corpo = await privada(pedido, nomePrivada, sessao, nota);
+        } else if (emLote) {
+          corpo = await consultarEmLote(pedido, url, sessao, nota, (item) =>
+            registrar(item, sessao.titular),
+          );
         } else {
           corpo = consulta
             ? await consultar(

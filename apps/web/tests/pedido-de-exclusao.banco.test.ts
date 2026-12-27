@@ -58,6 +58,7 @@ function api(extra: Partial<Parameters<typeof criarApiDaExclusao>[0]> = {}) {
     identidade: ambiente.identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
     ...extra,
   });

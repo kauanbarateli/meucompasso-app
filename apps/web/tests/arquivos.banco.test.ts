@@ -5,7 +5,7 @@ import { criarSimuladorS3 } from "@app/conectores/simulador-armazenamento";
 import { criarApiDeArquivos } from "@app/servidor/arquivos";
 import { abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { MODULO_DE_TESTE } from "@app/testes/modulo";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
 function pdfSintetico(): Uint8Array<ArrayBuffer> {
@@ -1058,4 +1058,181 @@ it("regrava imagem orientada e retira a localização", async () => {
     });
     expect(recusada.status, `entrada inválida ${indice}`).toBe(400);
   }
+});
+
+it.each([
+  {
+    descricao: "sem conferência adicional",
+    instalar: false,
+    permitir: true,
+    valido: true,
+    status: 200,
+    estado: "ready",
+    chamadas: 0,
+  },
+  {
+    descricao: "com veto adicional",
+    instalar: true,
+    permitir: false,
+    valido: true,
+    status: 400,
+    estado: "invalid",
+    chamadas: 1,
+  },
+  {
+    descricao: "com conteúdo inválido e conferência permissiva",
+    instalar: true,
+    permitir: true,
+    valido: false,
+    status: 400,
+    estado: "invalid",
+    chamadas: 0,
+  },
+])("a publicação $descricao mantém as conferências do arquivo", async (caso) => {
+  const pessoa = await ambiente.pessoa();
+  const agora = () => new Date(ambiente.relogio.agora());
+  const acesso = { accessKeyId: "SINTETICA", secretAccessKey: "segredo-sintetico" };
+  const simulador = criarSimuladorS3({ acesso, agora });
+  const armazenamento = criarArmazenamentoS3({
+    acesso,
+    agora,
+    origem: "https://armazenamento.exemplo.invalid",
+    regiao: "local",
+    bucket: "privado",
+    enviar: simulador.atender,
+    cabecalhosSeguros: true,
+  });
+  const conferirPublicacao = vi.fn(async () => caso.permitir);
+  const modulo = {
+    ...MODULO_DE_TESTE,
+    dadosDaConta: {
+      exportar: async () => ({}),
+      excluir: async () => {},
+      excluirDoTitular: async () => {},
+    },
+    finalidadesDeArquivo: {
+      exemplo: {
+        tamanhoMaximo: 1024,
+        tipos: ["application/pdf"],
+        imagem: false,
+        ...(caso.instalar && { conferirPublicacao }),
+      },
+    },
+  };
+  const api = criarApiDeArquivos({
+    ...ambiente.fontes,
+    armazenamento,
+    modulos: [...ambiente.fontes.modulos, modulo],
+  });
+  const bytes = caso.valido ? pdfSintetico() : new TextEncoder().encode("conteudo que não é PDF");
+  const enviar = (acao: string, corpo: object) =>
+    api.tratar(
+      new Request(`${ORIGEM}/api/v1/arquivos/${acao}`, {
+        method: "POST",
+        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(corpo),
+      }),
+    );
+  const pedido = await enviar("pedir", {
+    operation_id: ambiente.novoId(),
+    purpose: "exemplo",
+    name: "sintetico.pdf",
+    size: bytes.byteLength,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  });
+  expect(pedido.status).toBe(200);
+  const { data } = (await pedido.json()) as {
+    data: {
+      id: string;
+      version_id: string;
+      upload_url: string;
+      upload_headers: Record<string, string>;
+    };
+  };
+  expect(
+    (
+      await simulador.atender(
+        new Request(data.upload_url, { method: "PUT", headers: data.upload_headers, body: bytes }),
+      )
+    ).status,
+  ).toBe(200);
+  const resposta = await enviar("finalizar", {
+    operation_id: ambiente.novoId(),
+    id: data.id,
+    version_id: data.version_id,
+  });
+  expect(resposta.status).toBe(caso.status);
+  expect(conferirPublicacao).toHaveBeenCalledTimes(caso.chamadas);
+  expect(
+    await ambiente.comoAdmin("SELECT status FROM stored_versions WHERE owner_id = $1 AND id = $2", [
+      pessoa.titular,
+      data.version_id,
+    ]),
+  ).toEqual([{ status: caso.estado }]);
+  const [objeto] = await ambiente.comoAdmin<{ current_version_id: string | null }>(
+    "SELECT current_version_id FROM stored_objects WHERE owner_id = $1 AND id = $2",
+    [pessoa.titular, data.id],
+  );
+  expect(objeto?.current_version_id).toBe(caso.valido && caso.permitir ? data.version_id : null);
+});
+
+it("conta nova reserva cota de arquivos sem cobrar reenvio e a conta antiga não é limitada", async () => {
+  const pessoa = await ambiente.pessoa();
+  await ambiente.comoAdmin(
+    "UPDATE accounts SET created_at = clock_timestamp() WHERE owner_id = $1",
+    [pessoa.titular],
+  );
+  const agora = () => new Date(ambiente.relogio.agora());
+  const acesso = { accessKeyId: "SINTETICA", secretAccessKey: "segredo-sintetico" };
+  const simulador = criarSimuladorS3({ acesso, agora });
+  const armazenamento = criarArmazenamentoS3({
+    acesso,
+    agora,
+    origem: "https://armazenamento.exemplo.invalid",
+    regiao: "local",
+    bucket: "privado",
+    enviar: simulador.atender,
+    cabecalhosSeguros: true,
+  });
+  const exemplo = {
+    ...MODULO_DE_TESTE,
+    dadosDaConta: {
+      exportar: async () => ({}),
+      excluir: async () => {},
+      excluirDoTitular: async () => {},
+    },
+    finalidadesDeArquivo: {
+      exemplo: { tamanhoMaximo: 123, tipos: ["application/pdf"], imagem: false },
+    },
+  };
+  const api = criarApiDeArquivos({
+    ...ambiente.fontes,
+    armazenamento,
+    modulos: [...ambiente.fontes.modulos, exemplo],
+    cotasDeContaNova: () => ({ dias: 7, gravacoesPorDia: 1000, arquivosBytes: 10 }),
+  });
+  const corpo = () => ({
+    operation_id: ambiente.novoId(),
+    purpose: "exemplo",
+    name: "sintetico.pdf",
+    size: 6,
+    sha256: "a".repeat(64),
+  });
+  const pedir = (dados: object) =>
+    api.tratar(
+      new Request(`${ORIGEM}/api/v1/arquivos/pedir`, {
+        method: "POST",
+        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(dados),
+      }),
+    );
+  const primeiro = corpo();
+  expect((await pedir(primeiro)).status).toBe(200);
+  expect((await pedir(primeiro)).status).toBe(200);
+  expect((await pedir(corpo())).status).toBe(429);
+  await ambiente.comoAdmin(
+    "UPDATE accounts SET created_at = clock_timestamp() - interval '8 days' WHERE owner_id = $1",
+    [pessoa.titular],
+  );
+  expect((await pedir(corpo())).status).toBe(200);
 });

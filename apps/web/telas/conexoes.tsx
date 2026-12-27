@@ -40,7 +40,7 @@ export function ConexoesWeb() {
   async function autorizar(
     servico: string,
     reconectar?: string,
-    finalidade?: "fotos" | "drive" | "drive_amplo",
+    finalidade?: "fotos" | "drive" | "drive_amplo" | "gmail",
   ) {
     let resposta: Response;
     try {

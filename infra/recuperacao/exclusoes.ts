@@ -23,6 +23,8 @@ const FORMATOS = {
   consent: { owner_id: UUID, client_id: NOME, capability: NOME },
   /** Autorização de IA retirada em uma versão da autorização. */
   ai_permission: { owner_id: UUID, id: UUID, version: /^[1-9][0-9]{0,9}$/ },
+  /** Reunião retirada: a sessão e o documento que ela tinha, ou o nulo se nada tinha chegado. */
+  meeting: { owner_id: UUID, session_id: UUID, document_id: UUID },
   /** Registro excluído. */
   record: { table: /^[a-z_]+$/, owner_id: UUID, id: UUID, version: /^[1-9][0-9]{0,18}$/ },
 } as const;
@@ -373,6 +375,48 @@ async function emTransacaoDeExclusao(conexao: pg.Client, apagar: () => Promise<b
   }
 }
 
+/**
+ * Repõe o marcador e apaga o texto que o ponto ainda trazia. Só o documento anotado sai: o que
+ * foi enviado de novo depois tem outro. O trabalho agendado limpa os derivados.
+ */
+async function reaplicarRetirada(
+  conexao: pg.Client,
+  { owner_id, session_id, document_id }: Extract<Exclusao, { kind: "meeting" }>,
+) {
+  const marcada = await conexao.query(
+    `INSERT INTO meeting_withdrawals (owner_id, session_id, withdrawn_at, recorded_at)
+     SELECT $1, $2, now(), now() WHERE EXISTS (SELECT FROM accounts WHERE owner_id = $1)
+     ON CONFLICT (owner_id, session_id) DO NOTHING`,
+    [owner_id, session_id],
+  );
+  const publicacoes = await conexao.query(
+    `UPDATE meeting_publications SET withdrawn_at = now()
+      WHERE owner_id = $1 AND session_id = $2 AND withdrawn_at IS NULL
+        AND (document_id = $3 OR (document_id IS NULL AND NOT after_withdrawal))`,
+    [owner_id, session_id, document_id],
+  );
+  const valores = [owner_id, document_id];
+  await conexao.query(
+    "DELETE FROM jobs WHERE owner_id = $1 AND kind = 'reunioes' AND entity_id = $2",
+    valores,
+  );
+  const texto = await conexao.query(
+    "DELETE FROM drive_transcripts WHERE owner_id = $1 AND id = $2",
+    valores,
+  );
+  await conexao.query("DELETE FROM drive_entries WHERE owner_id = $1 AND id = $2", valores);
+  const mudou = Boolean(marcada.rowCount || publicacoes.rowCount || texto.rowCount);
+  if (mudou) {
+    await conexao.query(
+      `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+       SELECT $1, gen_random_uuid(), 'reunioes', 'retirada', $2, now()
+        WHERE EXISTS (SELECT FROM accounts WHERE owner_id = $1)`,
+      [owner_id, session_id],
+    );
+  }
+  return mudou;
+}
+
 /** As outras tabelas com titular, das que ninguém mais aponta para as que todas apontam. */
 async function tabelasDoTitular(conexao: pg.Client): Promise<string[]> {
   // Só tabelas. As visões da cópia do Mac também têm titular: apagar por elas falha quando há
@@ -462,6 +506,11 @@ async function reaplicarUma(conexao: pg.Client, e: Exclusao, doTitular: string[]
       [e.owner_id, e.client_id, e.capability],
     );
     mudou = Boolean(rowCount);
+  } else if (e.kind === "meeting") {
+    if (!doTitular.includes("meeting_withdrawals")) {
+      throw new Error("Retirada de reunião que o ponto não tem como marcar.");
+    }
+    mudou = await emTransacaoDeExclusao(conexao, () => reaplicarRetirada(conexao, e));
   } else if (e.kind === "ai_permission") {
     if (doTitular.includes("ai_permissions")) {
       const { rowCount } = await conexao.query(

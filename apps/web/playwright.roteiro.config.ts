@@ -12,10 +12,9 @@ const NEXT = origemDoRoteiro();
 const MEMORIA = `http://127.0.0.1:${roteiroMemoria}`;
 const TELA = { width: 1440, height: 900 };
 const CHROMIUM_EM_PORTUGUES = { launchOptions: { args: ["--lang=pt-BR"] } };
-const capturasDoDrive = process.env.MC21_CAPTURAS === "1";
-const capturasDaIa = process.env.MC24_CAPTURAS === "1";
 const provaDaGuardaLocal = "**/diagnostico.spec.ts";
 const janelasDoDrive = "**/drive-janelas.spec.ts";
+const ignorar = (...outros: string[]) => outros;
 
 /**
  * `roteiro:uso`: o servidor sobe como o ambiente de uso, com a compilação de
@@ -32,7 +31,7 @@ const AMBIENTE_DE_USO = {
 
 // Antes de o Playwright subir os servidores; os trabalhadores releem este arquivo com eles no ar.
 if (process.env.TEST_WORKER_INDEX === undefined) {
-  await exigirPortasLivres(...(capturasDaIa ? [roteiroMemoria] : [roteiroNext, roteiroMemoria]));
+  await exigirPortasLivres(roteiroNext, roteiroMemoria);
 }
 
 export default defineConfig<OpcoesDoRoteiro>({
@@ -45,31 +44,9 @@ export default defineConfig<OpcoesDoRoteiro>({
   projects: [
     {
       name: "next",
-      testIgnore: "**/cor2-quadro.spec.ts",
-      // A comparação visual deve existir mesmo se uma prova de janela reprovar.
-      ...(capturasDoDrive && { teardown: "drive-janelas-chromium" }),
+      testIgnore: ignorar("**/cor2-quadro.spec.ts"),
       use: { ...CHROMIUM_EM_PORTUGUES, baseURL: NEXT, casca: "next" },
     },
-    ...(capturasDoDrive
-      ? [
-          {
-            name: "drive-janelas-chromium",
-            testMatch: janelasDoDrive,
-            teardown: "drive-janelas-webkit",
-            use: { ...CHROMIUM_EM_PORTUGUES, baseURL: NEXT, casca: "next" as const },
-          },
-          {
-            name: "drive-janelas-webkit",
-            testMatch: janelasDoDrive,
-            use: {
-              ...devices["Desktop Safari"],
-              viewport: TELA,
-              baseURL: NEXT,
-              casca: "next" as const,
-            },
-          },
-        ]
-      : []),
     {
       name: "drive-webkit",
       testMatch: ["**/drive.spec.ts", janelasDoDrive],
@@ -77,12 +54,13 @@ export default defineConfig<OpcoesDoRoteiro>({
     },
     {
       name: "memoria",
-      testIgnore: provaDaGuardaLocal,
+      testIgnore: ignorar(provaDaGuardaLocal),
       use: { ...CHROMIUM_EM_PORTUGUES, baseURL: MEMORIA, casca: "memoria" },
     },
     // O WebKit também confere a sessão, o Painel e as janelas na casca web.
     {
       name: "next-safari",
+      testIgnore: ignorar(),
       testMatch: [
         "aceite.spec.ts",
         provaDaGuardaLocal,
@@ -105,22 +83,24 @@ export default defineConfig<OpcoesDoRoteiro>({
     // O motor do Safari, que é o da casca do Mac, trata foco e diálogo do seu jeito.
     {
       name: "safari",
-      testIgnore: provaDaGuardaLocal,
+      testIgnore: ignorar(provaDaGuardaLocal),
       use: { ...devices["Desktop Safari"], viewport: TELA, baseURL: MEMORIA, casca: "memoria" },
     },
   ],
   webServer: [
-    ...(capturasDaIa
-      ? []
-      : [
-          {
-            command: `pnpm exec next start -H localhost -p ${roteiroNext}`,
-            // Enviar capa e arquivo pede armazenamento: o simulado, só com tudo nesta máquina.
-            env: { DIAGNOSTICO_ATIVO: "1", ARQUIVOS_SIMULADOS: "1", ...(emUso && AMBIENTE_DE_USO) },
-            url: `${NEXT}/entrar`,
-            reuseExistingServer: false,
-          },
-        ]),
+    {
+      command: `pnpm exec next start -H localhost -p ${roteiroNext}`,
+      env: {
+        DIAGNOSTICO_ATIVO: "1",
+        ARQUIVOS_SIMULADOS: "1",
+        ...(process.env.CAPTURAS === "1" && {
+          NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=./roteiro/relogio-de-capturas.cjs`,
+        }),
+        ...(emUso && AMBIENTE_DE_USO),
+      },
+      url: `${NEXT}/entrar`,
+      reuseExistingServer: false,
+    },
     {
       command: `pnpm exec vite preview --config vite.roteiro.config.ts --host 127.0.0.1 --port ${roteiroMemoria}`,
       url: MEMORIA,

@@ -34,5 +34,52 @@ it("o Cofre não se registra, nem outro módulo registra um registro dele", () =
 
 it("a busca acompanha só o que os módulos declaram", () => {
   const busca = (MODULOS as readonly ModuloNoServidor[]).find(({ id }) => id === "busca");
-  expect(busca?.acompanha).toEqual(["tarefa", "nota", "projeto", "obra"]);
+  expect(busca?.acompanha).toEqual([
+    "tarefa",
+    "nota",
+    "projeto",
+    "obra",
+    "curso",
+    "itemDoDrive",
+    "fala_reuniao",
+    "arquivo_google",
+    "lancamento",
+  ]);
+});
+
+it("as áreas pesquisáveis existentes declaram as fontes e Cofre e ClickUp ficam fora", () => {
+  const modulos = MODULOS as readonly ModuloNoServidor[];
+  for (const [modulo, tipo] of [
+    ["arquivos", "arquivo"],
+    ["reunioes", "fala_reuniao"],
+    ["conexoes", "arquivo_google"],
+    ["biblioteca", "obra"],
+    ["estudos", "curso"],
+    ["financas", "lancamento"],
+  ]) {
+    expect(
+      modulos
+        .find((item) => item.id === modulo)
+        ?.busca?.fontes?.some((fonte) => fonte.tipo === tipo),
+    ).toBe(true);
+  }
+  for (const modulo of ["cofre", "clickup"])
+    expect(modulos.find((item) => item.id === modulo)?.busca?.fontes ?? []).toEqual([]);
+});
+
+it("declara para cada tipo novo a fonte ou o motivo de ficar fora", () => {
+  const modulos = MODULOS as readonly ModuloNoServidor[];
+  for (const [modulo, tipo] of [
+    ["reunioes", "sugestaoDeTarefa"],
+    ["estudos", "plano_de_estudos"],
+    ["estudos", "sessao_de_estudos"],
+    ["financas", "extrato_ofx"],
+  ]) {
+    const busca = modulos.find((item) => item.id === modulo)?.busca;
+    const fonte = busca?.fontes?.some((item) => item.tipo === tipo) ?? false;
+    const recusa = busca?.recusados?.find((item) => item.tipo === tipo);
+    expect(Number(fonte) + Number(Boolean(recusa)), `${modulo}/${tipo}`).toBe(1);
+    if (recusa) expect(recusa.motivo.trim()).not.toBe("");
+  }
+  expect(registrar("biblioteca", "sugestaoDeTarefa")).toThrow("Tipo recusado registrado na busca");
 });

@@ -1,8 +1,16 @@
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
 import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
 import { type FocoDaCapa, RecorteDaCapa } from "@app/ui/recorte-de-imagem";
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { respostaDaCapa } from "../contrato.ts";
 import { type PortaDeRecorteNativo, RecorteNativo } from "./recorte-nativo.tsx";
 import "./capa.css";
@@ -19,6 +27,15 @@ export interface PortaDaCapa {
   ler(id: string, sinal: AbortSignal): Promise<string>;
 }
 const ContextoDaCapa = createContext<PortaDaCapa | null>(null);
+
+/** Abre a janela quando ela nasce: cada pedido monta uma, e a que fechou não volta a abrir. */
+function AbrirAoNascer({ dialogo }: { dialogo: RefObject<HTMLDialogElement | null> }) {
+  useEffect(() => {
+    dialogo.current?.showModal();
+  }, [dialogo]);
+  return null;
+}
+
 export function ProvedorDeCapaDoPainel({
   porta,
   children,
@@ -69,16 +86,13 @@ export function AjusteDaCapa() {
   const porta = useContext(ContextoDaCapa);
   const cliente = useCliente();
   const consulta = useCapa();
-  const [aberto, definirAberto] = useState(false);
+  const janela = useJanelaAberta<true>();
   const [ocupado, definirOcupado] = useState(false);
   const [enviando, definirEnviando] = useState(false);
   const [erro, definirErro] = useState("");
   const dialogo = useRef<HTMLDialogElement>(null);
   const acionador = useRef<HTMLButtonElement>(null);
   const pendentes = useRef(new Map<string, Operacao>());
-  useEffect(() => {
-    if (aberto) dialogo.current?.showModal();
-  }, [aberto]);
   async function guardar(proxima: { image_id: string | null; focus_x: number; focus_y: number }) {
     const atual = consulta.ler() ?? consulta.dados;
     if (!atual) throw new Error("Não foi possível carregar a imagem do Painel.");
@@ -157,7 +171,7 @@ export function AjusteDaCapa() {
           type="button"
           variante="contorno"
           disabled={(!porta?.enviar && !porta?.recorteNativo) || !consulta.dados || ocupado}
-          onClick={() => definirAberto(true)}
+          onClick={() => janela.abrir(true)}
         >
           Escolher imagem do Painel
         </Botao>
@@ -167,46 +181,49 @@ export function AjusteDaCapa() {
           </Botao>
         )}
       </div>
-      {aberto && acionador.current && (
-        <Dialogo
-          ref={dialogo}
-          aria-label="Imagem do Painel"
-          acionador={acionador.current}
-          onClose={() => definirAberto(false)}
-          onCancel={(evento) => {
-            if (enviando) evento.preventDefault();
-          }}
-        >
-          <DialogoCabecalho>
-            <h2>Imagem do Painel</h2>
-          </DialogoCabecalho>
-          <DialogoCorpo>
-            {porta?.recorteNativo ? (
-              <RecorteNativo
-                porta={porta.recorteNativo}
-                proporcao={1224 / 198}
-                aplicar={aplicarNativa}
-                cancelar={() => dialogo.current?.close()}
-                aoOcupar={definirEnviando}
-              />
-            ) : (
-              <RecorteDaCapa
-                className="conta-capa-recorte"
-                classeAcoes="conta-recorte-acoes"
-                idArquivo="conta-capa-arquivo"
-                larguraMinima={1224}
-                mensagemMinimo="Esta imagem é pequena para o Painel. Use uma com pelo menos 1.224 px de largura."
-                larguraPrevia={1224}
-                alturaPrevia={198}
-                larguraPreviaEstreita={320}
-                aplicar={aplicar}
-                cancelar={() => dialogo.current?.close()}
-                aoOcupar={definirEnviando}
-              />
-            )}
-          </DialogoCorpo>
-        </Dialogo>
-      )}
+      {janela.montar((_, fechar) => (
+        <>
+          <Dialogo
+            ref={dialogo}
+            aria-label="Imagem do Painel"
+            acionador={acionador.current}
+            onClose={fechar}
+            onCancel={(evento) => {
+              if (enviando) evento.preventDefault();
+            }}
+          >
+            <DialogoCabecalho>
+              <h2>Imagem do Painel</h2>
+            </DialogoCabecalho>
+            <DialogoCorpo>
+              {porta?.recorteNativo ? (
+                <RecorteNativo
+                  porta={porta.recorteNativo}
+                  proporcao={1224 / 198}
+                  aplicar={aplicarNativa}
+                  cancelar={() => dialogo.current?.close()}
+                  aoOcupar={definirEnviando}
+                />
+              ) : (
+                <RecorteDaCapa
+                  className="conta-capa-recorte"
+                  classeAcoes="conta-recorte-acoes"
+                  idArquivo="conta-capa-arquivo"
+                  larguraMinima={1224}
+                  mensagemMinimo="Esta imagem é pequena para o Painel. Use uma com pelo menos 1.224 px de largura."
+                  larguraPrevia={1224}
+                  alturaPrevia={198}
+                  larguraPreviaEstreita={320}
+                  aplicar={aplicar}
+                  cancelar={() => dialogo.current?.close()}
+                  aoOcupar={definirEnviando}
+                />
+              )}
+            </DialogoCorpo>
+          </Dialogo>
+          <AbrirAoNascer dialogo={dialogo} />
+        </>
+      ))}
     </div>
   );
 }

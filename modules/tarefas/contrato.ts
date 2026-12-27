@@ -45,6 +45,14 @@ export const pausaDeTarefa = z.object({ status: z.literal("paused") });
 export const cancelamentoDeTarefa = z.object({ status: z.literal("cancelled") });
 export const exclusaoDeTarefa = z.strictObject({});
 export const restauracaoDeTarefa = z.object({ deleted: z.literal(false) });
+export const restauracaoComEdicao = z
+  .strictObject({
+    deleted: z.literal(false),
+    title: titulo,
+    due_on: prazo,
+    due_time: hora,
+  })
+  .refine((campos) => !campos.due_time || campos.due_on !== null);
 export const conclusaoDeTarefa = z.object({ status: z.literal("done") });
 export const reaberturaDeTarefa = z.object({ status: z.literal("open") });
 
@@ -59,6 +67,10 @@ export const movimentoDaTarefa = z.strictObject({
 export const semEntrada = z.object({});
 export const filtroDeTarefas = z.object({
   status: z.enum(["open", "in_progress", "paused", "done", "cancelled", "deleted"]).optional(),
+});
+/** O que um agente de fora pode pedir: a lixeira fica de fora. */
+export const filtroDeTarefasDoAgente = z.strictObject({
+  status: z.enum(["open", "in_progress", "paused", "done", "cancelled"]).optional(),
 });
 
 export const tarefaPedida = z.object({ id: z.uuid().toLowerCase() });

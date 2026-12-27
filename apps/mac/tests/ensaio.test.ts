@@ -907,24 +907,48 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     expect(await app.js(`return ${cartoes};`), await app.texto()).toEqual([titulo, outra]);
     expect((await app.estado()).url).toBe("pacote://app/tarefas?visualizacao=quadro");
 
-    rede.controle.semRede = true;
+    const banco = criarBanco({ connectionString: process.env.BANCO_SERVICO_URL ?? "" });
+    const situacaoNoServico = () =>
+      banco.comoPessoa(titularDoEnsaio, (base) =>
+        base
+          .selectFrom("tasks")
+          .select("status")
+          .where("owner_id", "=", titularDoEnsaio)
+          .where("id", "=", segunda)
+          .executeTakeFirst(),
+      );
     try {
+      rede.controle.semRede = true;
       await app.js('window.dispatchEvent(new Event("focus"));');
-      await app.ate(comTexto("Conecte-se à internet para mover tarefas."));
+      await app.ate(comTexto("Sem internet"));
       const alca = `document.querySelector('[data-alca-quadro="${segunda}"]')`;
-      const controles = `[...document.querySelectorAll('[data-cartao-quadro="${segunda}"] input, [data-cartao-quadro="${segunda}"] button:not(.quadro-titulo)')]`;
-      expect(await app.js(`return ${controles}.length;`)).toBe(3);
-      expect(
-        await app.js(`return ${controles}.every((controle) => controle.disabled &&
-          document.getElementById(controle.getAttribute("aria-describedby"))?.textContent ===
-          "Conecte-se à internet para mover tarefas.");`),
-      ).toBe(true);
-      const antesDoClique = rede.controle.comandos;
-      await app.js(`${alca}.click();`);
-      expect(rede.controle.comandos).toBe(antesDoClique);
-      expect(await app.js(`return ${cartoes};`)).toEqual([titulo, outra]);
+      expect(await app.js(`return !${alca}.disabled;`)).toBe(true);
+      await app.js(
+        `${alca}.focus(); ${alca}.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));`,
+      );
+      await app.js(
+        `${alca}.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));`,
+      );
+      await app.js(
+        `${alca}.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));`,
+      );
+      await app.ate(
+        `document.querySelector('[data-coluna-quadro="done"] [data-cartao-quadro="${segunda}"]')`,
+      );
+      await app.ate('document.querySelector(".envio-indicador")');
+      await app.js('document.querySelector(".envio-indicador").click();');
+      await app.ate(
+        "/[1-9][0-9]* mudanças? esper(?:a|am) a internet/.test(document.body.innerText)",
+      );
+      expect(await situacaoNoServico()).toMatchObject({ status: "in_progress" });
+      rede.controle.semRede = false;
+      await app.js('window.dispatchEvent(new Event("focus"));');
+      await expect
+        .poll(async () => (await situacaoNoServico())?.status, { timeout: 20_000 })
+        .toBe("done");
     } finally {
       rede.controle.semRede = false;
+      await banco.fechar();
     }
     await app.fechar();
   });

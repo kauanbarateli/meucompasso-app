@@ -140,6 +140,10 @@ export function criarEliminacao(fontes: FontesDaEliminacao) {
       "account_export_files",
       "account_exports",
       "draft_keys",
+      // O controle de acesso do que é reservado: tentativas, épocas e passes.
+      "private_access_attempts",
+      "private_access_epochs",
+      "private_access_passes",
     ]) {
       await sql`DELETE FROM ${sql.table(tabela)} ${doTitular}`.execute(banco);
     }

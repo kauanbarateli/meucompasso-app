@@ -120,6 +120,7 @@ export async function excluirConta(servidor: Servidor, titular: string) {
       "DELETE FROM meeting_delivery_keys WHERE owner_id = $1",
       "DELETE FROM meeting_publications WHERE owner_id = $1",
       "DELETE FROM drive_transcripts WHERE owner_id = $1",
+      "DELETE FROM drive_copies WHERE owner_id = $1",
       "DELETE FROM drive_entries WHERE owner_id = $1",
       "UPDATE account_profiles SET photo_id = NULL, panel_cover_id = NULL WHERE owner_id = $1",
       "DELETE FROM stored_versions WHERE owner_id = $1",

@@ -10,6 +10,8 @@ Promete a conta mínima (titular e fuso), o cadastro por e-mail e senha a consul
 | `contrato.ts` | o que o cadastro e a consulta aceitam, e os limites |
 | `servidor.ts` | `cadastrar`, que exige o aceite; `aceitar`; `contaNoServidor`: a consulta `minhaConta`, ler e criar a conta, exportar e excluir os dados |
 
+**Agentes conectados** ([ADR 0125](../../docs/adr/0125-agentes-de-fora-por-mcp.md)): a consulta `agentesConectados` diz o que cada agente de fora pode fazer e quando usou o acesso, e o comando `encerrarAgente` o revoga na hora. O que sai junto, como as propostas pendentes, quem diz é a montagem (`contaComRevogacaoDeAgente`).
+
 ## Invariantes
 
 - `minhaConta` devolve `{ nome, email, emailConfirmado, trocaEmailPendente, fuso }` de quem está na sessão, sem parâmetro. Pede a capacidade `conta.ler`, que cliente autorizado nenhum recebe por padrão. Nome e e-mail não entram em sessão, diagnóstico nem recibo ([ADR 0024](../../docs/adr/0024-login-dentro-do-servico.md)).

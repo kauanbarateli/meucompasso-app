@@ -414,6 +414,10 @@
   .estrutura .menu-marca {
     display: none;
   }
+  .estrutura .menu-busca {
+    flex: 0 0 auto;
+    margin: 0;
+  }
   /*
    * Com mais telas do que cabem, o menu rola de lado por dentro, e a página nunca. A folga em
    * volta, desfeita pela margem, é onde o anel de foco cabe sem ser cortado.
@@ -429,8 +433,11 @@
     scroll-padding-inline: var(--mc-space-6);
     scrollbar-width: none;
   }
-  /* Recuo curto: na borda aparece o começo do item seguinte, e se vê que há mais. */
-  .estrutura .menu nav a {
+  /*
+   * Recuo curto: na borda aparece o começo do item seguinte, e se vê que há mais. A classe no
+   * seletor é o que vence a folga da tela larga; sem ela os dois últimos itens não cabem em 320.
+   */
+  .estrutura .menu nav .menu-item {
     flex: 0 0 auto;
     min-height: var(--mc-size-44);
     height: var(--mc-size-44);

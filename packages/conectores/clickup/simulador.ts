@@ -132,7 +132,9 @@ export function criarClickUpSimulado() {
     if (pedido.method !== "GET") return new Response(null, { status: 404 });
     if (tipo === "task" && chave && !recurso) {
       const tarefa = achar(conta, chave);
-      return tarefa ? Response.json(tarefa) : new Response(null, { status: 404 });
+      // O provedor recusa do mesmo jeito a tarefa que não existe e a que a conta não alcança.
+      if (!tarefa) return Response.json({ ECODE: "OAUTH_027" }, { status: 401 });
+      return Response.json({ ...tarefa, team_id: conta.workspace });
     }
     if (tipo === "list" && chave && !recurso) {
       return Response.json({ id: chave, statuses: situacoesDe(conta, chave) });
@@ -149,12 +151,6 @@ export function criarClickUpSimulado() {
       return Response.json({ folders: conta.folders[chave] ?? [] });
     if ((tipo === "space" || tipo === "folder") && recurso === "list" && chave)
       return Response.json({ lists: conta.lists[chave] ?? [] });
-    if (tipo === "task" && chave && !recurso) {
-      const tarefa = conta.tasks.find((t) => t.id === chave);
-      // O provedor recusa do mesmo jeito a tarefa que não existe e a que a conta não alcança.
-      if (!tarefa) return Response.json({ ECODE: "OAUTH_027" }, { status: 401 });
-      return Response.json({ ...tarefa, team_id: conta.workspace });
-    }
     if (tipo === "team" && chave === conta.workspace && recurso === "task") {
       const numero = Number(url.searchParams.get("page") ?? "0");
       if (!Number.isSafeInteger(numero) || numero < 0) return new Response(null, { status: 400 });

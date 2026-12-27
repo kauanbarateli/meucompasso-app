@@ -44,6 +44,18 @@ export const respostaDaBusca = z.strictObject({
       itens: z.array(
         z.strictObject({
           id,
+          documento: id.optional(),
+          periodo: z
+            .string()
+            .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+            .optional(),
+          endereco: z
+            .url()
+            .refine((s) => {
+              const u = new URL(s);
+              return u.protocol === "https:" && !u.username && !u.password;
+            })
+            .optional(),
           titulo: z.array(parte),
           trecho: z.array(parte),
           origem: z.string().nullable(),
@@ -62,6 +74,26 @@ export const respostaDaBusca = z.strictObject({
 export type RespostaDaBusca = z.infer<typeof respostaDaBusca>;
 
 export const respostaDosRecentes = z.strictObject({
-  itens: z.array(z.strictObject({ tipo, grupo: z.string(), destino, id, titulo: z.string() })),
+  itens: z.array(
+    z.strictObject({
+      tipo,
+      grupo: z.string(),
+      destino,
+      id,
+      titulo: z.string(),
+      documento: id.optional(),
+      periodo: z
+        .string()
+        .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+        .optional(),
+      endereco: z
+        .url()
+        .refine((s) => {
+          const u = new URL(s);
+          return u.protocol === "https:" && !u.username && !u.password;
+        })
+        .optional(),
+    }),
+  ),
 });
 export type RespostaDosRecentes = z.infer<typeof respostaDosRecentes>;

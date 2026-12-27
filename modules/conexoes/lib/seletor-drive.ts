@@ -1,11 +1,14 @@
 /** Estado do seletor: não aceita identidade informada pelo navegador. */
+
 import { createHash, randomBytes } from "node:crypto";
 import type { Id } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
+import { CredencialDoDriveRejeitada } from "@app/conectores/google/drive";
 import type { Contexto, Ler } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { apagarPedido } from "./autorizacao.ts";
 import { comAcessoDoConector, geracaoDoConteudo } from "./conteudo.ts";
+import { type AcessoRecusado, acessoEmDia, renovarRecusado } from "./drive-na-origem.ts";
 import type { Fontes } from "./fontes.ts";
 import { CONSULTAR_DRIVE, GOOGLE, SELETOR_DRIVE } from "./google-constantes.ts";
 import { lerConexao, travarContas } from "./linhas.ts";
@@ -116,38 +119,54 @@ export async function concluirSeletorDrive(
   };
   await conferirGeracao();
   let aceitos: readonly string[] | null = null;
-  const chamou = await comAcessoDoConector(
-    fontes.segredos,
-    ler,
-    { conexao: pedido.conexao, permissao: CONSULTAR_DRIVE },
-    async (acesso, geracao) => {
-      if (geracao !== pedido.geracao) throw new Error("Seleção indisponível.");
+  const recusados: AcessoRecusado[] = [];
+  const escolher = async (acesso: string, geracao: number) => {
+    if (geracao !== pedido.geracao) throw new Error("Seleção indisponível.");
+    aceitos = await seletor.conferir(
+      acesso,
+      entrada.ids,
+      conferirGeracao,
+      AbortSignal.timeout(fontes.prazoMs),
+    );
+    // Só trocamos o código quando a escolha ainda não está acessível: a credencial
+    // recebida é descartada, sem revogar a autorização da identidade verificada.
+    if (aceitos.length < new Set(entrada.ids).size) {
+      await fontes.exigirConector?.(GOOGLE);
+      await seletor.trocarCodigo(
+        entrada.codigo,
+        pedido.verificador,
+        AbortSignal.timeout(fontes.prazoMs),
+      );
+      await conferirGeracao();
       aceitos = await seletor.conferir(
         acesso,
         entrada.ids,
         conferirGeracao,
         AbortSignal.timeout(fontes.prazoMs),
       );
-      // Só trocamos o código quando a escolha ainda não está acessível: a credencial
-      // recebida é descartada, sem revogar a autorização da identidade verificada.
-      if (aceitos.length < new Set(entrada.ids).size) {
-        await fontes.exigirConector?.(GOOGLE);
-        await seletor.trocarCodigo(
-          entrada.codigo,
-          pedido.verificador,
-          AbortSignal.timeout(fontes.prazoMs),
-        );
-        await conferirGeracao();
-        aceitos = await seletor.conferir(
-          acesso,
-          entrada.ids,
-          conferirGeracao,
-          AbortSignal.timeout(fontes.prazoMs),
-        );
-      }
-    },
-    fontes.exigirConector,
-  );
+    }
+  };
+  let chamou: boolean;
+  await acessoEmDia(fontes, ler, ler, pedido.conexao);
+  try {
+    chamou = await comAcessoDoConector(
+      fontes.segredos,
+      ler,
+      { conexao: pedido.conexao, permissao: CONSULTAR_DRIVE },
+      async (acesso, geracao) => {
+        try {
+          await escolher(acesso, geracao);
+        } catch (erro) {
+          if (erro instanceof CredencialDoDriveRejeitada) recusados.push({ geracao, acesso });
+          throw erro;
+        }
+      },
+      fontes.exigirConector,
+    );
+  } catch (erro) {
+    for (const usado of recusados) await renovarRecusado(fontes, ler, pedido.conexao, usado);
+    throw erro;
+  }
   if (!chamou || !aceitos) return null;
   await conferirGeracao();
   const validados: readonly string[] = aceitos;

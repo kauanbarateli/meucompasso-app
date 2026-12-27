@@ -263,6 +263,7 @@ it("depois de começada, a desistência não vale, mesmo dentro do mesmo instant
     identidade: ambiente.identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
   });
   const resposta = await tratar(

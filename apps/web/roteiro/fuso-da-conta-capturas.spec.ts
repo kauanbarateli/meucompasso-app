@@ -1,30 +1,35 @@
 // capturas: MC14-02
 /** Os estados sem quadro de MC14-02, nos dois temas, para a aprovação do responsável. */
-import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
-const destino = new URL("../../../test-results/fidelidade/MC14-02/", import.meta.url);
 const temas = ["claro", "grafite"] as const;
 const larguras = [1440, 320] as const;
 
 async function fotografar(page: Page, largura: number, arquivo: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
-  await page.screenshot({
-    path: fileURLToPath(new URL(arquivo, destino)),
-    animations: "disabled",
-    style: "nextjs-portal { display: none; }",
-  });
+  const partes = /^(.*)-(claro|grafite)-(\d+)\.png$/.exec(arquivo);
+  if (!partes) throw new Error("Nome de captura inválido.");
+  await capturarParaAprovacao(
+    page,
+    {
+      ticket: "MC14-02",
+      titulo: "Fuso da conta",
+      tela: "fuso",
+      estado: partes[1] ?? "estado",
+      tema: partes[2] as "claro" | "grafite",
+      largura,
+    },
+    { style: "nextjs-portal { display: none; }" },
+  );
 }
 
 test.use({ timezoneId: "Europe/Lisbon" });
 
 test("capturas do fuso da conta", async ({ page, app, casca }) => {
-  test.skip(
-    process.env.CAPTURAS !== "1" && process.env.MC14_02_CAPTURAS !== "1",
-    "Só quando as capturas são pedidas.",
-  );
+  test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
   test.skip(casca !== "memoria", "A conta sintética vive na porta em memória.");
   test.setTimeout(90_000);
   await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));

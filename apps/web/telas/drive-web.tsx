@@ -3,7 +3,7 @@
 import { type ConsultaDoDrive, idDoDrive } from "@app/arquivos/contrato";
 import { type LugarDoDrive, type PortaDeArquivos, TelaDoDrive } from "@app/arquivos/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
 import { DriveGoogle } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { useAreas } from "@app/painel/interface";
@@ -133,29 +133,40 @@ export function DriveWeb() {
   const arquivos = useMemo(() => criarPorta(dados.conta), [dados.conta]);
   const atual = useSyncExternalStore(observar, lugar, () => null);
   const [transcricao, abrirTranscricao] = useState<string | null>(null);
-  // Quem chega por uma ligação traz a transcrição no endereço; lida, ela sai dele.
+  const [falaInicial, definirFalaInicial] = useState<string | null>(null);
   useEffect(() => {
-    const busca = new URL(window.location.href);
-    const pedida = idDoDrive.safeParse(busca.searchParams.get("transcricao")).data;
-    if (!pedida) return;
-    busca.searchParams.delete("transcricao");
-    window.history.replaceState(window.history.state, "", busca);
-    abrirTranscricao(pedida);
+    function lerDestino() {
+      const url = new URL(window.location.href);
+      const pedida = idDoDrive.safeParse(url.searchParams.get("transcricao")).data;
+      if (!pedida) return;
+      definirFalaInicial(idDoDrive.safeParse(url.searchParams.get("fala")).data ?? null);
+      url.searchParams.delete("transcricao");
+      url.searchParams.delete("fala");
+      history.replaceState(history.state, "", url);
+      abrirTranscricao(pedida);
+    }
+    lerDestino();
+    window.addEventListener("popstate", lerDestino);
+    return () => window.removeEventListener("popstate", lerDestino);
   }, []);
-  const [janela, abrirJanela] = useState<{
+  const janela = useJanelaAberta<{
     tipo: string;
     id: string;
     nome: string;
     acionador: HTMLElement;
-  } | null>(null);
+  }>();
   const projetos = !useAreas().desativadas.has("projetos");
   if (transcricao)
     return (
       <TelaDeTranscricao
         key={`${dados.conta}:${transcricao}`}
         id={transcricao}
+        falaInicial={falaInicial}
         fuso={conta?.fuso ?? "UTC"}
-        voltar={() => abrirTranscricao(null)}
+        voltar={() => {
+          definirFalaInicial(null);
+          abrirTranscricao(null);
+        }}
         noTopo={projetos ? <ProjetosDoRegistro tipo="reuniao" id={transcricao} /> : undefined}
       />
     );
@@ -170,7 +181,7 @@ export function DriveWeb() {
             vincular={
               projetos
                 ? (id, nome, acionador) =>
-                    abrirJanela({ tipo: "arquivo_google", id, nome, acionador })
+                    janela.abrir({ tipo: "arquivo_google", id, nome, acionador })
                 : undefined
             }
           />
@@ -181,7 +192,7 @@ export function DriveWeb() {
             ? {
                 rotulo: "Projetos",
                 abrir: (item, acionador) =>
-                  abrirJanela({
+                  janela.abrir({
                     tipo: item.origin === "timbro" ? "reuniao" : "arquivo",
                     id: item.id,
                     nome: item.name,
@@ -191,7 +202,9 @@ export function DriveWeb() {
             : undefined
         }
       />
-      {janela && <JanelaDoRegistro {...janela} aoFechar={() => abrirJanela(null)} />}
+      {janela.montar((registro, fechar) => (
+        <JanelaDoRegistro {...registro} aoFechar={fechar} />
+      ))}
     </>
   );
 }

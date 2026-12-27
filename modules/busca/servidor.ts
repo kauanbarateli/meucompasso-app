@@ -63,6 +63,7 @@ function reunir(modulos: readonly ModuloNoServidor[]) {
   );
   const fontes = new Map<string, Declarada<FonteDeBusca>>();
   const origens: Declarada<OrigemDaBusca>[] = [];
+  const recusados = new Set<string>();
   for (const { id, busca } of modulos) {
     if (!busca) continue;
     if (id === "cofre") throw new Error("O Cofre não se registra na busca.");
@@ -71,7 +72,14 @@ function reunir(modulos: readonly ModuloNoServidor[]) {
       if (fontes.has(fonte.tipo)) throw new Error(`Tipo de busca repetido: ${fonte.tipo}.`);
       fontes.set(fonte.tipo, { modulo: id, declaracao: fonte });
     }
+    for (const recusa of busca.recusados ?? []) {
+      if (!recusa.motivo.trim()) throw new Error(`Recusa sem motivo: ${recusa.tipo}.`);
+      recusados.add(recusa.tipo);
+    }
     for (const origem of busca.origens ?? []) origens.push({ modulo: id, declaracao: origem });
+  }
+  for (const tipo of recusados) {
+    if (fontes.has(tipo)) throw new Error(`Tipo recusado registrado na busca: ${tipo}.`);
   }
   const emOrdem = [...fontes.values()].sort((a, b) => a.declaracao.ordem - b.declaracao.ordem);
   return { fontes: new Map(emOrdem.map((f) => [f.declaracao.tipo, f])), origens };
@@ -144,7 +152,20 @@ export function criarBuscaNoServidor({
       .where("status", "=", "failed")
       .where(daMontagem)
       .executeTakeFirst();
-    return { preparando: Boolean(pendente), incompleta: Boolean(falha) };
+    const reunioes = await tabelas(contexto)
+      .selectFrom("jobs")
+      .select("status")
+      .where("owner_id", "=", contexto.titular)
+      .where("kind", "=", "reunioes")
+      .where("entity_type", "=", "transcricao")
+      .where("status", "in", ["pending", "running", "failed"])
+      .execute();
+    return {
+      preparando:
+        Boolean(pendente) ||
+        reunioes.some(({ status }) => status === "pending" || status === "running"),
+      incompleta: Boolean(falha) || reunioes.some(({ status }) => status === "failed"),
+    };
   }
 
   const buscar: Consulta<{ termo: string; grupo?: string | undefined }, RespostaDaBusca> = {
@@ -169,7 +190,9 @@ export function criarBuscaNoServidor({
           resposta.desativados.push({ nome: fonte.grupo, por });
           continue;
         }
-        const apontados = await candidatos(contexto, fonte.tipo, termos, limite);
+        const apontados = fonte.candidatos
+          ? await fonte.candidatos(contexto, termos, FOLGA * (limite + 1))
+          : await candidatos(contexto, fonte.tipo, termos, limite);
         // O que saiu da fonte, ou não casa mais, fica de fora, diga o índice o que disser.
         const achados = ordenar(await fonte.ler(contexto, apontados), termos);
         if (!achados.length) continue;
@@ -186,7 +209,12 @@ export function criarBuscaNoServidor({
           mais: achados.length > limite,
           itens: mostrados.map((item) => {
             const origem = [item.origem, nomes.get(item.id as Id)].filter(Boolean).join(" · ");
-            return resultado({ ...item, origem: origem || null }, termos);
+            return {
+              ...resultado({ ...item, origem: origem || null }, termos),
+              ...(item.documento ? { documento: item.documento } : {}),
+              ...(item.endereco ? { endereco: item.endereco } : {}),
+              ...(item.periodo ? { periodo: item.periodo } : {}),
+            };
           }),
         });
       }
@@ -207,7 +235,10 @@ export function criarBuscaNoServidor({
         .orderBy("id", "desc")
         .limit(RECENTES)
         .execute();
-      const lidos = new Map<string, string>();
+      const lidos = new Map<
+        string,
+        { titulo: string; documento?: Id; endereco?: string; periodo?: string }
+      >();
       for (const [tipo, { modulo, declaracao: fonte }] of fontes) {
         const doTipo = linhas.filter((linha) => linha.entity_type === tipo);
         if (!doTipo.length || !contexto.alcanca?.(fonte) || (await parado(contexto, modulo)))
@@ -216,13 +247,13 @@ export function criarBuscaNoServidor({
           contexto,
           doTipo.map((linha) => linha.entity_id as Id),
         );
-        for (const item of itens) lidos.set(`${tipo}:${item.id}`, item.titulo);
+        for (const item of itens) lidos.set(`${tipo}:${item.id}`, item);
       }
       return {
         itens: linhas.flatMap(({ entity_type, entity_id }) => {
-          const titulo = lidos.get(`${entity_type}:${entity_id}`);
+          const item = lidos.get(`${entity_type}:${entity_id}`);
           const fonte = fontes.get(entity_type)?.declaracao;
-          return titulo === undefined || !fonte
+          return item === undefined || !fonte
             ? []
             : [
                 {
@@ -230,7 +261,10 @@ export function criarBuscaNoServidor({
                   grupo: fonte.grupo,
                   destino: fonte.destino,
                   id: entity_id,
-                  titulo,
+                  titulo: item.titulo,
+                  ...(item.documento ? { documento: item.documento } : {}),
+                  ...(item.endereco ? { endereco: item.endereco } : {}),
+                  ...(item.periodo ? { periodo: item.periodo } : {}),
                 },
               ];
         }),
@@ -345,7 +379,9 @@ export function criarBuscaNoServidor({
     comandos: { registrarAbertura, salvarAtalhos },
     consultas: { buscar, buscasRecentes, atalhos },
     // Quem muda o registro não conhece a busca: o comando grava o trabalho para ela.
-    acompanha: [...fontes.keys()],
+    acompanha: [...fontes.values()].map(
+      ({ declaracao }) => declaracao.acompanhaTipo ?? declaracao.tipo,
+    ),
     trabalho: trabalhoDoIndice(
       new Map([...fontes].map(([tipo, { declaracao }]) => [tipo, declaracao])),
       ids,

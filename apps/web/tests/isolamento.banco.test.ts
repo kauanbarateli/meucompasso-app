@@ -341,6 +341,11 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   expect([...registradas].sort()).toEqual(
     [
       "aparencia",
+      // O arquivo escolhido no Google se prova em conexoes/drive-seletor.banco.test.ts.
+      "arquivoGoogle",
+      // Os atalhos e a revogação de agente têm os casos deles abaixo.
+      "atalhos_do_teclado",
+      "encerramentoDeAgente",
       // A abertura pela busca se prova em busca.banco.test.ts, com duas pessoas.
       "busca_abertura",
       "calendarioDoGoogle",
@@ -348,9 +353,13 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "capaDoPainel",
       "cofre",
       "conexao",
+      // A cópia do Drive se prova em copia-drive.banco.test.ts, com duas pessoas.
+      "copiaDoGoogle",
       "itemDoCofre", // A entrada privada e o passe são provados em cofre.banco.test.ts.
       // O fuso da conta se prova em fuso-da-conta.banco.test.ts: ela não nasce por comando.
       "conta",
+      // Cursos e a escolha do último são isolados entre A e B no caso abaixo.
+      "curso",
       "encerramentoDeTranscricao",
       // A escolha por área se prova em escolhas-de-modulo.banco.test.ts, com duas pessoas.
       "modulo",
@@ -360,8 +369,24 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       // Os perfis e a preferência do Google são isolados entre A e B nos casos abaixo.
       "perfis_painel",
       "preferencia_agenda_google",
+      // Isolada em propostas.banco.test.ts: B não vê nem decide a proposta de A.
+      "propostadoassistente",
+      // As regras pessoais se provam em regras-pessoais.banco.test.ts, com duas pessoas.
+      "execucaoDaRegra",
+      "itemDaRegra",
+      "regraPessoal",
+      // A regra por calendário se prova em aviso-de-compromisso.banco.test.ts, com duas pessoas.
+      "regraDeTranscricaoPorCalendario",
       // A consulta é isolada em resumo-reuniao.banco.test.ts; as tabelas são conferidas abaixo.
       "resumoDaReuniao",
+      // Procurar, aceitar e recusar sugestões de reunião são isolados no caso abaixo.
+      "procuraDeTarefas",
+      "sugestaoDeTarefa",
+      // O vínculo com o evento se prova em leitura-transcricao.banco.test.ts, com duas pessoas.
+      "vinculoDeTranscricao",
+      "preferencia_estudos",
+      // O plano de estudos é isolado junto do curso, no caso abaixo.
+      "plano_de_estudos",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,
@@ -434,6 +459,193 @@ it("B não altera a preferência do Google de A, e a escolha de cada uma é só 
   );
   expect(propria.corpo.receipt.result).toBe("applied");
   expect(await linhasDe("agenda_google_preferences", dona.titular)).toEqual(antes);
+});
+
+it("B não vê, não aceita e não usa a reunião de A para criar tarefa", async () => {
+  const [documento, fala, tarefa] = [ambiente.novoId(), ambiente.novoId(), ambiente.novoId()];
+  const conteudo = {
+    revision: 1,
+    startedAt: "2026-03-16T13:00:00.000Z",
+    speakers: [{ id: "s1", label: "Clara", labelStatus: "confirmed" }],
+    utterances: [{ id: fala, speakerId: "s1", text: "Envio a proposta hoje às 16:30" }],
+  };
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_entries (owner_id, id, name, modified_at, channel) VALUES ($1, $2, 'Reunião de A', now(), 'timbro')",
+    [a.titular, documento],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_transcripts (owner_id, id, content, stored_size) VALUES ($1, $2, $3::jsonb, 100)",
+    [a.titular, documento, JSON.stringify(conteudo)],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_suggestion_state (owner_id, id, source_revision, status, changed_at)
+     VALUES ($1, $2, 1, 'pronto', now())`,
+    [a.titular, documento],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_derivatives (owner_id, id, transcript_id, source_revision, kind, content, created_at)
+     VALUES ($1, $2, $3, 1, 'sugestoes', $4::jsonb, now())`,
+    [
+      a.titular,
+      ambiente.novoId(),
+      documento,
+      JSON.stringify({
+        itens: [
+          {
+            tarefa,
+            titulo: "Enviar a proposta",
+            prazo: "2026-03-16",
+            hora: "16:30",
+            fala,
+            marca: "b".repeat(64),
+            ordem: 0,
+            falante: { rotulo: "Clara", situacao: "confirmed" },
+            trecho: "Envio a proposta hoje às 16:30",
+          },
+        ],
+      }),
+    ],
+  );
+  const aceite = (pessoa: Pessoa) =>
+    pessoa.comando("aceitarSugestao", {
+      entity_id: tarefa,
+      observed_version: 1,
+      changes: {
+        status: { seen: "aberta", next: "aceita" },
+        title: { seen: "Enviar a proposta", next: "Enviar a proposta" },
+        due_on: { seen: "2026-03-16", next: "2026-03-16" },
+        due_time: { seen: "16:30", next: "16:30" },
+      },
+    });
+  const tabelas = ["meeting_suggestion_state", "meeting_suggestion_decisions", "tasks"];
+  const deA = () => Promise.all(tabelas.map((tabela) => linhasDe(tabela, a.titular)));
+  const antes = await deA();
+
+  expect((await b.consulta("sugestoesDaReuniao", { id: documento })).status).toBe(404);
+  expect((await aceite(b)).corpo.receipt).toMatchObject({
+    result: "rejected",
+    code: "nao_encontrado",
+  });
+  const aMao = await b.comando("criarTarefaDaFala", {
+    entity_id: ambiente.novoId(),
+    changes: {
+      transcript: { next: documento },
+      revision: { next: 1 },
+      utterance: { next: fala },
+      title: { next: "Tarefa de B" },
+      due_on: { next: null },
+      due_time: { next: null },
+    },
+  });
+  expect(aMao.corpo.receipt.result).toBe("rejected");
+  expect(await deA()).toEqual(antes);
+
+  expect((await aceite(a)).corpo.receipt.result).toBe("applied");
+  expect((await a.consulta("origemDaReuniao", { id: tarefa })).corpo.data.origem).toMatchObject({
+    transcricao: documento,
+    fala,
+  });
+  expect((await b.consulta("origemDaReuniao", { id: tarefa })).corpo.data.origem).toBeNull();
+});
+
+it("B não lê, não altera e não escolhe o curso de A", async () => {
+  const curso = ambiente.novoId();
+  const caderno = ambiente.novoId();
+  const escolha = "01990000-0000-7000-8000-000000000004";
+  const estado = (nome: string) =>
+    JSON.stringify({ name: nome, project_id: null, notebook_id: caderno, subjects: [] });
+  const criar = (pessoa: Pessoa, nome: string) =>
+    pessoa.comando("aceitarCurso", {
+      entity_id: curso,
+      changes: { state: { next: estado(nome) }, notebook_name: { next: `Caderno ${nome}` } },
+    });
+  expect((await criar(a, "Somente A")).corpo.receipt.result).toBe("applied");
+  const escolher = (pessoa: Pessoa) =>
+    pessoa.comando("selecionarCurso", {
+      entity_id: escolha,
+      observed_version: 1,
+      changes: { selected: { seen: null, next: curso } },
+    });
+  expect((await escolher(a)).corpo.receipt.result).toBe("applied");
+  const [plano, sessao] = [ambiente.novoId(), ambiente.novoId()];
+  await ambiente.comoAdmin(
+    `INSERT INTO study_plans (owner_id, id, version, state, deleted, created_at, changed_at, changed_channel)
+     VALUES ($1, $2, 1, $3, false, now(), now(), 'web')`,
+    [
+      a.titular,
+      plano,
+      JSON.stringify({
+        course_id: curso,
+        subject_id: ambiente.novoId(),
+        exam_on: "2026-04-15",
+        minutes_per_day: 30,
+        weekdays: [1],
+        from: 480,
+        to: 1320,
+        removed: [],
+        sessions: [
+          {
+            id: sessao,
+            date: "2026-04-06",
+            start: 1140,
+            minutes: 30,
+            kind: "revisao_vespera",
+            lesson_id: null,
+            part: 1,
+            parts: 1,
+            fixed: false,
+          },
+        ],
+      }),
+    ],
+  );
+  const tabelas = ["study_courses", "study_preferences", "study_plans"];
+  const deA = () => Promise.all(tabelas.map((tabela) => linhasDe(tabela, a.titular)));
+  const antes = await deA();
+
+  // Consulta sem registro responde 404, como o que não existe.
+  expect((await b.consulta("curso", { id: curso })).status).toBe(404);
+  expect((await b.consulta("cursos")).corpo.data.items).toEqual([]);
+  expect((await b.consulta("preferenciaDeEstudos")).corpo.data.selected).toBeNull();
+  expect((await escolher(b)).corpo.receipt.result).toBe("rejected");
+  expect((await b.consulta("planoDeEstudos", { id: plano })).status).toBe(404);
+  expect((await b.consulta("planos")).corpo.data.items).toEqual([]);
+  expect((await b.consulta("planoNaExclusaoDoCurso", { id: curso })).corpo.data.plans).toBe(0);
+  for (const [comando, mudanca] of [
+    [
+      "fixarSessao",
+      { session_id: { seen: sessao, next: sessao }, fixed: { seen: false, next: true } },
+    ],
+    ["excluirPlano", { deleted: { seen: false, next: true } }],
+  ] as const) {
+    const resposta = await b.comando(comando, {
+      entity_id: plano,
+      observed_version: 1,
+      changes: mudanca,
+    });
+    expect(resposta.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  for (const [comando, mudanca] of [
+    ["editarCurso", { state: { seen: estado("Somente A"), next: estado("De B") } }],
+    ["excluirCurso", { deleted: { seen: false, next: true } }],
+    ["restaurarCurso", { deleted: { seen: true, next: false } }],
+  ] as const) {
+    const resposta = await b.comando(comando, {
+      entity_id: curso,
+      observed_version: 1,
+      changes: mudanca,
+    });
+    expect(resposta.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  // O mesmo identificador na conta de B é outro curso, com outro caderno.
+  expect((await criar(b, "Somente B")).corpo.receipt.result).toBe("applied");
+  expect(await deA()).toEqual(antes);
 });
 
 it("B não altera a aparência de A nem obtém seu recibo", async () => {
@@ -544,6 +756,20 @@ it("a projeção de atividade de A não é lida nem alterada por B", async () =>
       a.titular,
     ]),
   ).toEqual([]);
+});
+
+it("B não vê nem revoga o agente de A", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
+     VALUES ($1, 'agente-codex', $2, 'Codex', 'mcp', now())`,
+    [a.titular, "c".repeat(43)],
+  );
+  expect((await b.consulta("agentesConectados")).corpo.data.agents).toEqual([]);
+  const tentativa = await b.comando("encerrarAgente", {
+    changes: { client_id: { next: "agente-codex" } },
+  });
+  expect(tentativa.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect((await a.consulta("agentesConectados")).corpo.data.agents).toHaveLength(1);
 });
 
 it("B não encerra o aparelho de transcrição de A", async () => {
@@ -1340,9 +1566,6 @@ describe("toda tabela com dado de pessoa", () => {
       ORDER BY 1
     `);
     expect(funcoes.map(({ nome }) => nome)).toEqual([
-      // O aviso do ClickUp chega sem sessão, num endereço com o identificador opaco do canal. Só
-      // o titular sai, e só para o serviço: o papel da pessoa não chama (ADR 0107).
-      "clickup_notice_owner",
       "conta_ativa_para_limpeza",
       "conta_ativa_para_renovacao",
       "conta_recuperavel",
@@ -1416,15 +1639,15 @@ describe("toda tabela com dado de pessoa", () => {
     });
     expect(feita.corpo.receipt.result).toBe("applied");
     await contexto(pessoa, async ({ banco }) => {
-      await sql`INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at)
-        VALUES (${pessoa.titular}, ${conta}, '{"data":"dia_mes_ano"}'::jsonb, now())`.execute(
+      await sql`INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at, ofx_bank_id, ofx_branch_id, ofx_account_id)
+        VALUES (${pessoa.titular}, ${conta}, '{"data":"dia_mes_ano"}'::jsonb, now(), '001', '123', '007')`.execute(
         banco,
       );
       await sql`INSERT INTO statement_import_batches (owner_id, id, account_id, created_at, changed_at, changed_channel)
         VALUES (${pessoa.titular}, ${lote}, ${conta}, now(), now(), 'web')`.execute(banco);
       await sql`INSERT INTO statement_import_rows (owner_id, batch_id, account_id, row_number,
-        occurred_on, description, amount_cents, occurrence, action)
-        VALUES (${pessoa.titular}, ${lote}, ${conta}, 1, '2026-03-16', 'Compra sintética', -500, 1, 'create')`.execute(
+        occurred_on, description, amount_cents, occurrence, action, ofx_bank_id, ofx_branch_id, ofx_account_id, ofx_fitid)
+        VALUES (${pessoa.titular}, ${lote}, ${conta}, 1, '2026-03-16', 'Compra sintética', -500, 1, 'create', '001', '123', '007', 'sintetico')`.execute(
         banco,
       );
     });
@@ -1812,6 +2035,12 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${ambiente.novoId()}, ${conexao}, 'arquivo-sintetico', now(), now(), 'web')`.execute(
         banco,
       );
+      await sql`INSERT INTO drive_copies (owner_id, id, connection_id, item_id, generation,
+          source_version, format, object_id, version_id, final_operation_id, created_at, changed_at,
+          changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${conexao}, ${ambiente.novoId()}, 1, '1',
+          'original', ${ambiente.novoId()}, ${ambiente.novoId()}, ${ambiente.novoId()}, now(), now(),
+          'web')`.execute(banco);
       await sql`INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
         VALUES (${a.titular}, ${ambiente.novoId()}, ${calendarioGoogle}, 'evento-sintetico', 'Evento sintético', '2026-03-16', '2026-03-17', now())`.execute(
         banco,
@@ -1857,6 +2086,10 @@ describe("toda tabela com dado de pessoa", () => {
         INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
         VALUES (${a.titular}, ${documento}, '{}'::jsonb, 2)
       `.execute(banco);
+      await sql`INSERT INTO meeting_search_entries (owner_id, transcript_id, id, source_revision, words)
+        VALUES (${a.titular}, ${documento}, ${ambiente.novoId()}, 1, ' fala sintetica')`.execute(
+        banco,
+      );
       await sql`
         INSERT INTO meeting_summary_state (owner_id, id, source_revision, status, estimated_cents, changed_at)
         VALUES (${a.titular}, ${documento}, 1, 'pronto', 1, now())
@@ -1870,6 +2103,25 @@ describe("toda tabela com dado de pessoa", () => {
         INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
         VALUES (${a.titular}, 'cliente-sintetico', ${ambiente.novoId()}, ${publicacao}, now())
       `.execute(banco);
+      // A regra, a referência e o vínculo de calendário, sobre o calendário de A gravado acima.
+      const regra = ambiente.novoId();
+      await sql`
+        INSERT INTO meeting_calendar_rules (owner_id, id, calendar_id, changed_at)
+        SELECT owner_id, ${regra}, id, now() FROM google_calendars
+         WHERE owner_id = ${a.titular} LIMIT 1
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_occurrence_refs (owner_id, id, rule_id, rule_version, device_id,
+          occurrence_key, occurrence_version, starts_at, ends_at, expires_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${regra}, 1, ${"a".repeat(43)},
+          'ocorrencia-sintetica', 'v1', now(), now(), now())
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_event_links (owner_id, document_id, calendar_id, occurrence_key,
+          occurrence_version, starts_at, ends_at, changed_at, changed_channel)
+        SELECT owner_id, ${documento}, id, 'ocorrencia-sintetica', 'v1', now(), now(), now(), 'web'
+          FROM google_calendars WHERE owner_id = ${a.titular} LIMIT 1
+      `.execute(banco);
     });
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
@@ -1879,6 +2131,12 @@ describe("toda tabela com dado de pessoa", () => {
       );
       await sql`INSERT INTO ai_usage (owner_id, id, month, requested_at, sources, reserved_cents)
         VALUES (${a.titular}, ${ambiente.novoId()}, '2026-03', now(), ARRAY['modulo:tarefas'], 1)`.execute(
+        banco,
+      );
+      await sql`INSERT INTO assistant_proposals (owner_id, id, origin, action, risk, input,
+          dedupe_key, title, destination, state, created_at, changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'assistente', 'tarefas.criar', 'reversivel',
+          '{}', 'ensaio', 'Proposta de A', 'Tarefas', 'pendente', now(), now(), 'assistente')`.execute(
         banco,
       );
     });
@@ -1944,10 +2202,12 @@ describe("toda tabela com dado de pessoa", () => {
     });
     expect(aberta.corpo.receipt.result).toBe("applied");
     await semearClickUp(a);
+    // O caso dos atalhos, acima, já gravou os de A: vale a versão que está lá.
+    const atalhos = (await a.consulta("atalhos")).corpo.data;
     const trocados = await a.comando("salvarAtalhos", {
       entity_id: a.titular,
-      observed_version: 1,
-      changes: { combos: { seen: "{}", next: '{"tarefas.nova":null}' } },
+      observed_version: atalhos.version,
+      changes: { combos: { seen: atalhos.combos, next: '{"tarefas.nova":null}' } },
     });
     expect(trocados.corpo.receipt.result).toBe("applied");
     await semearExtrato(a);

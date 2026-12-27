@@ -81,6 +81,7 @@ export interface LeituraLocalDeProjetos {
   linhas: readonly LinhaDaTarefa[];
   ligacoes: readonly Ligacao[];
   tarefas: readonly TarefaResumida[];
+  aulas?: ReadonlyMap<string, readonly TarefaResumida["status"][]>;
 }
 
 const texto = (valor: Campos[string] | undefined) => (typeof valor === "string" ? valor : null);
@@ -164,6 +165,7 @@ export async function projetos(leitura: LeituraLocalDeProjetos, { agora, fuso }:
     hoje: diaCivilDe(agora, fuso),
     lidos: leitura.projetos,
     tarefas: juntarTarefas(vivos(leitura), leitura.tarefas),
+    ...(leitura.aulas && { aulas: leitura.aulas }),
   });
 }
 
@@ -193,6 +195,7 @@ export async function detalheDoProjeto(
       leitura.tarefas,
     ),
     semProjeto: semProjeto(abertas, leitura.linhas, leitura.projetos),
+    aulas: leitura.aulas?.get(id) ?? null,
   });
 }
 

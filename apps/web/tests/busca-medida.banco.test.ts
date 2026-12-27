@@ -28,13 +28,17 @@ const PERGUNTAS: Record<string, readonly Record<string, string>[]> = {
     (termo) => ({ termo }),
   ),
   "uma letra": ["a", "c", "r", "t"].map((termo) => ({ termo })),
+  "falas de 200 reuniões": ["custo", "reuniao sintetica", "inexistente"].map((termo) => ({
+    termo,
+    grupo: "fala_reuniao",
+  })),
   "Ver mais": ["tarefa", "nota"].flatMap((grupo) =>
     ["campanha", "a", "reuniao estudo"].map((termo) => ({ termo, grupo })),
   ),
 };
 const AMOSTRAS = 120;
 
-describe.skipIf(!process.env.MEDIR_BUSCA)("com 10 mil tarefas e mil notas", () => {
+describe.skipIf(!process.env.MEDIR_BUSCA)("com 10 mil tarefas, mil notas e 200 reuniões", () => {
   let ambiente: Ambiente;
   let a: Pessoa;
 
@@ -92,6 +96,27 @@ describe.skipIf(!process.env.MEDIR_BUSCA)("com 10 mil tarefas e mil notas", () =
       "SELECT count(*) AS total FROM search_entries",
     );
     expect(indice?.total).toBe("11020");
+    // Duzentas reuniões sintéticas com quarenta falas cada; não há chamada a provedor.
+    await ambiente.comoAdmin(
+      `WITH entradas AS (
+      INSERT INTO drive_entries (owner_id,id,name,modified_at,channel)
+      SELECT $1,gen_random_uuid(),'Reunião sintética ' || n,$2,'timbro' FROM generate_series(1,200) n
+      RETURNING owner_id,id
+    ), documentos AS (
+      INSERT INTO drive_transcripts (owner_id,id,content,stored_size)
+      SELECT e.owner_id,e.id,jsonb_build_object('revision',1,'speakers',jsonb_build_array(jsonb_build_object('id','s1','label','Pessoa sintética')),
+        'utterances',(SELECT jsonb_agg(jsonb_build_object('id',gen_random_uuid(),'speakerId','s1','startMs',n*1000,'text','custo reuniao sintetica')) FROM generate_series(1,40) n WHERE e.id IS NOT NULL)),100
+      FROM entradas e RETURNING owner_id,id,content
+    ) INSERT INTO meeting_search_entries (owner_id,transcript_id,id,source_revision,words)
+      SELECT d.owner_id,d.id,(fala->>'id')::uuid,1,' custo reuniao sintetica'
+      FROM documentos d CROSS JOIN LATERAL jsonb_array_elements(d.content->'utterances') fala`,
+      [a.titular, agora],
+    );
+    const [falas] = await ambiente.comoAdmin<{ total: string }>(
+      "SELECT count(*) AS total FROM meeting_search_entries WHERE owner_id=$1",
+      [a.titular],
+    );
+    expect(falas?.total).toBe("8000");
     await ambiente.comoAdmin("ANALYZE");
   }, 600_000);
   afterAll(() => ambiente?.fechar());

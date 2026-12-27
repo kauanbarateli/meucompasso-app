@@ -139,11 +139,23 @@ A versão do texto de uma reunião no Drive. A correção é a revisão seguinte
 **Emissor**:
 O Mac que publicou a revisão atual de uma reunião. Outro só a substitui depois de a pessoa confirmar a troca.
 
+**Retirada**:
+O fim da cópia de uma reunião, pelo Timbro ou apagando-a de vez no Drive. Fica só a marca de que foi retirada; volta apenas se a pessoa mandar enviar de novo.
+
 **Sugestão de tarefa**:
 Um possível compromisso identificado em uma reunião. Vira tarefa por confirmação ou por regra pessoal autorizada.
 
 **Tarefa de origem externa**:
 Tarefa cujo sistema de origem controla o estado compartilhado. Pode ter anotações e reservas de tempo particulares. A origem de tarefas publica uma projeção de leitura registrada pela aplicação; falha na origem não impede a lista própria.
+
+**Curso**:
+Um conjunto de matérias e aulas que pode estar ligado a um projeto. Seu progresso conta aulas concluídas sobre o total de aulas.
+
+**Matéria**:
+Uma parte de um curso, com assunto atual, situação, aulas e prova opcional.
+
+**Aula**:
+Uma unidade de estudo da matéria, com duração e conclusão. Começa com 30 minutos até a pessoa mudar.
 
 **Sessão de estudo**:
 Um período de estudo planejado ou concluído, que pode contribuir para um hábito vinculado.
@@ -157,7 +169,7 @@ O registro de que uma conta a pagar foi quitada. Registrar a baixa não moviment
 O espaço individual de credenciais com desbloqueio próprio, fora da busca geral, dos vínculos e do alcance do **Assistente**.
 
 **Chave de recuperação do Cofre**:
-Chave única gerada no aparelho durante a configuração. A pessoa a guarda separada da senha do **Cofre** e confirma que guardou antes do primeiro item. Retomar uma configuração interrompida gera outra chave.
+Chave única gerada no aparelho durante a configuração. A pessoa a guarda separada da senha do **Cofre** e confirma que guardou antes do primeiro item. Retomar uma configuração interrompida gera outra chave. A recuperação ou troca confirmada gera uma chave nova e invalida a anterior.
 
 ## Agenda
 
@@ -196,3 +208,10 @@ Os arquivos e pastas excluídos que a conta ainda pode restaurar. Seus bytes con
 
 **Atalho pessoal**:
 Um endereço HTTPS que a pessoa configura para abrir fora do aplicativo a partir do rodapé do Painel.
+
+**Fala de reunião**:
+Trecho de uma transcrição autorizada, com pessoa identificada e instante relativo ao início da reunião. A busca abre a fala na transcrição original.
+**Lote**:
+Uma ação da tela sobre registros selecionados, enviada como uma operação por registro. O resultado identifica o que foi aplicado, o que ainda não saiu e o que precisa de atenção.
+**Pesquisa no Gmail**:
+Leitura feita na hora nas contas Google escolhidas, sem indexar ou guardar mensagens. Exige permissão de leitura separada por conta.

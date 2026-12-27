@@ -60,6 +60,14 @@ export const comandoDesligarDrive = (fontes: FontesDoModulo): Comando => ({
         .where("consumed_at", "is", null)
         .execute();
       for (const pedido of pedidos) await apagarPedido(fontes.segredos, contexto, pedido.id as Id);
+      // A autorização já aberta volta sem poder religar o Drive.
+      await contexto.banco
+        .updateTable("connection_requests")
+        .set((e) => ({ finalidade: null, version: e("version", "+", 1) }))
+        .where("owner_id", "=", contexto.titular)
+        .where("connection_id", "=", id)
+        .where("finalidade", "in", ["drive", "drive_amplo"])
+        .execute();
       await gravarConexao(contexto, id, { ...conexao, geracao: conexao.geracao + 1 }, canal);
     },
     async inserir() {

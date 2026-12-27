@@ -5,6 +5,8 @@ import type { Situacao } from "@app/tarefas/dominio";
 export const DIAS_PARA_DESFAZER_EXCLUSAO = 30;
 
 export interface Progresso {
+  /** Ausente para a base anterior de tarefas; aulas quando há um curso ligado. */
+  base?: "aulas" | undefined;
   concluidas: number;
   /** As tarefas que contam: todas, menos as canceladas. */
   contam: number;
@@ -33,8 +35,21 @@ export function progresso(situacoes: Iterable<Situacao>): Progresso {
   return { concluidas, contam, canceladas, porcentagem };
 }
 
-export const fraseDoProgresso = ({ concluidas, contam }: Progresso) =>
-  contam ? `${concluidas} de ${contam} ${contam === 1 ? "tarefa" : "tarefas"}` : "Sem etapas";
+/** Quando há curso, até uma lista vazia de aulas substitui a base de tarefas. */
+export function progressoDoProjeto(
+  tarefas: Iterable<Situacao>,
+  aulas: Iterable<Situacao> | null,
+): Progresso {
+  return aulas === null ? progresso(tarefas) : { ...progresso(aulas), base: "aulas" };
+}
+
+export const fraseDoProgresso = ({ concluidas, contam, base }: Progresso) => {
+  if (base === "aulas")
+    return contam ? `${concluidas} de ${contam} ${contam === 1 ? "aula" : "aulas"}` : "Sem aulas";
+  return contam
+    ? `${concluidas} de ${contam} ${contam === 1 ? "tarefa" : "tarefas"}`
+    : "Sem etapas";
+};
 
 export const fraseDasCanceladas = ({ canceladas }: Progresso) =>
   canceladas === 0

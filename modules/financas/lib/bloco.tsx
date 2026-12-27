@@ -1,8 +1,7 @@
 /** O bloco "Finanças" do Painel: o saldo e as contas que faltam, com as vencidas primeiro. */
 import type { Fuso } from "@app/base/tempo";
-import { useCliente, useConsulta, useEsquecer } from "@app/cliente/interface";
+import { useCliente, useConsulta, useEsquecer, useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
-import { useState } from "react";
 import { respostaDoPainel } from "../contrato.ts";
 import { useDesfazer } from "./desfazer.tsx";
 import { JanelaDaConta } from "./janela.tsx";
@@ -21,9 +20,9 @@ export function ContasAPagarDoPainel() {
   const { dados, erro, tentarDeNovo, revalidar, alterar } = useContas();
   const { navegacao } = useCliente();
   const esquecer = useEsquecer();
-  const [janela, setJanela] = useState<{ id: string | null; acionador: HTMLElement } | null>(null);
+  const janela = useJanelaAberta<{ id: string | null; acionador: HTMLElement }>();
   const { guardar, aviso } = useDesfazer(() => void revalidar());
-  const abrir = (id: string | null, acionador: HTMLElement) => setJanela({ id, acionador });
+  const abrir = (id: string | null, acionador: HTMLElement) => janela.abrir({ id, acionador });
   const mostrar = dados && !semInternet(erro) ? dados : null;
 
   return (
@@ -105,19 +104,18 @@ export function ContasAPagarDoPainel() {
           <Esqueleto rotulo="Carregando as contas a pagar…" />
         )}
       </Bloco>
-      {janela && (
+      {janela.montar(({ id, acionador }, fechar) => (
         <JanelaDaConta
-          key={janela.id ?? "nova"}
-          id={janela.id}
-          acionador={janela.acionador}
-          aoFechar={() => setJanela(null)}
+          id={id}
+          acionador={acionador}
+          aoFechar={fechar}
           reler={() => void revalidar()}
           aoMudar={(desfazivel) => {
             guardar(desfazivel ?? null);
             void revalidar();
           }}
         />
-      )}
+      ))}
     </>
   );
 }

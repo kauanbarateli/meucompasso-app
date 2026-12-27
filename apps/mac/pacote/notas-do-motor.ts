@@ -1,5 +1,6 @@
 /** Cadernos e notas sem rede no Mac: o envio guardado e a leitura sobre a cópia. */
-import type { PortaDeDados } from "@app/cliente/dados";
+import { FalhaGuardadaNaFila, type PortaDeDados } from "@app/cliente/dados";
+import { cadernoDeCursoPorSair, comCadernosDeCursosPendentes } from "@app/estudos/local";
 import type { AvisoDeVersaoGuardada } from "@app/notas/contrato";
 import {
   cadernos,
@@ -17,6 +18,7 @@ import {
   versoesDaNota,
   versoesRecusadas,
 } from "@app/notas/local";
+import type { Comando } from "@app/sync/protocolo";
 import { criarEnvioGuardado, type MotorDoEnvio, semServico } from "./envio-guardado.ts";
 
 type Nome = "cadernos" | "notas" | "nota" | "versoesDaNota";
@@ -62,6 +64,7 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
       ["content", "title", "name"].some((campo) => Object.hasOwn(changes, campo)),
     textoParado: "Há um texto desta nota esperando você em Envio deste Mac. Resolva lá primeiro.",
     emOrdem: true,
+    espera: (p, visao) => cadernoDeCursoPorSair(visao, p.changes.notebook_id?.next),
     async aoRecusar(operacao, recibo) {
       if (operacao.command !== "salvarNota" || !recusaPorMudanca(recibo.code)) return null;
       return (await separar(operacao.entity_id)) ? { ...recibo, code: GUARDADA_A_PARTE } : null;
@@ -164,7 +167,7 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
   async function lerLocal(nome: Nome, parametros?: Record<string, string>) {
     if (!aceitaDadosLocais()) return;
     const visao = await motor.visao();
-    const linhas = notasDoMotor(visao);
+    const linhas = notasDoMotor(comCadernosDeCursosPendentes(visao));
     const temAlgo = linhas.notas.length > 0 || linhas.cadernos.length > 0;
     // Sem cópia conferida e sem nada daqui, "nenhuma nota" enganaria.
     if (!temAlgo && !(await motor.temLeituraConferida())) return;
@@ -185,9 +188,16 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
     if (!aceitaDadosLocais()) return resposta;
     const visao = await motor.visao();
     if (!aceitaDadosLocais()) return resposta;
-    const somada = haNotaPorSair(visao)
-      ? comAsPorSair(nome, resposta, visao, parametros)
-      : resposta;
+    let somada = haNotaPorSair(visao) ? comAsPorSair(nome, resposta, visao, parametros) : resposta;
+    if (nome === "cadernos") {
+      const lidos = somada as ReturnType<typeof cadernos>;
+      const conhecidos = new Set(lidos.items.map((item) => item.id));
+      const locais = cadernos(notasDoMotor(comCadernosDeCursosPendentes(visao)));
+      somada = {
+        ...lidos,
+        items: [...lidos.items, ...locais.items.filter((item) => !conhecidos.has(item.id))],
+      };
+    }
     return nome === "nota" ? comFila(somada, visao) : somada;
   }
 
@@ -222,6 +232,16 @@ export function ligarNotasAoMotor<Porta extends PortaDeDados>(
         throw erro;
       }
     },
-    enviar,
+    async enviar(operacao) {
+      if (aceitaDadosLocais() && catalogoLocalDeNotas[operacao.command]) {
+        const visao = await motor.visao().catch(() => null);
+        if (visao && cadernoDeCursoPorSair(visao, operacao.changes.notebook_id?.next)) {
+          await motor.adotar(base.conta, operacao as Comando);
+          void motor.retomar();
+          throw new FalhaGuardadaNaFila(operacao.entity_id);
+        }
+      }
+      return enviar(operacao);
+    },
   };
 }

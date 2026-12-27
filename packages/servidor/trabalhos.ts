@@ -229,6 +229,13 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     return dados && { banco: transacao, titular, fuso: dados.fuso, agora: relogio.agora() };
   }
 
+  /** A trava que o módulo quer antes da linha do trabalho. Sem a conta, não há o que travar. */
+  async function antesDaPosse(transacao: Transacao, posse: Posse) {
+    const trabalho = trabalhoDe(posse);
+    const contexto = trabalho.antesDaPosse && (await contextoDe(transacao, posse.titular));
+    if (contexto) await trabalho.antesDaPosse?.(contexto);
+  }
+
   /**
    * O contexto, se a conta existe, o módulo está ligado e o trabalho ainda é permitido. Lança
    * `Desligado` ou `Desativado`.
@@ -273,6 +280,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     inicio: number,
   ): Promise<Desfecho> {
     await limitarDuracao(transacao);
+    await antesDaPosse(transacao, posse);
     if (!(await travar(transacao, posse, relogio.agora()))) throw new PossePerdida();
     const contexto = preparado === CANCELADO ? null : await liberado(transacao, posse);
     if (contexto) {
@@ -385,6 +393,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       let codigo: Desfecho = "repetir";
       try {
         codigo = await doTrabalho.comoPessoa(posse.titular, async (transacao) => {
+          await antesDaPosse(transacao, posse);
           const desfecho = await falhar(transacao, posse, {
             agora: relogio.agora(),
             esperaMs: erro instanceof EsperarAntes ? erro.segundos * 1000 : 0,
@@ -407,6 +416,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     const inicio = performance.now();
     try {
       await banco.comoPessoa(posse.titular, async (transacao) => {
+        await antesDaPosse(transacao, posse);
         const desfecho = await falhar(transacao, posse, {
           agora: relogio.agora(),
           esperaMs: 0,

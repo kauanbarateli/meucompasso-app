@@ -9,10 +9,11 @@ set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")/../../.." && pwd)"
 app="$1" identificador="$2"
+entitlements="${3:-$raiz/apps/mac/App/entitlements.plist}"
 quem="${IDENTIDADE_DE_ASSINATURA:--}"
 # Com o ambiente endurecido, que a notarização exige.
 opcoes=(--force --sign "$quem" --options runtime --identifier "$identificador"
-  --entitlements "$raiz/apps/mac/App/entitlements.plist")
+  --entitlements "$entitlements")
 if [ "$quem" = "-" ]; then
   # O requisito pelo identificador faz o macOS reconhecer a versão nova como o mesmo app.
   opcoes+=("-r=designated => identifier \"$identificador\"")

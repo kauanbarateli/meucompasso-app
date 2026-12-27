@@ -3,12 +3,19 @@
  * provocam as falhas. Os cenários são os mesmos.
  */
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fuso, instante, somarDias } from "@app/base/tempo";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarBanco } from "@app/servidor/banco";
 import { criarIdentidade } from "@app/servidor/identidade";
 import { exigirBancoLocal } from "@app/testes/banco-local";
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  type BrowserContext,
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { textosAtuais } from "../legal/textos.ts";
 import { type DesfechoDoEnvio, recusaDeProva } from "./envios.ts";
 
@@ -43,7 +50,10 @@ function ambiente(nome: string): string {
 export async function criarConta(
   regiao = "America/Sao_Paulo",
   /** `semAceite` deixa a conta parada na tela do aceite. */
-  { semAceite = false, nome = "Clara Sintética" } = {},
+  {
+    semAceite = false,
+    nome = process.env.CAPTURAS === "1" ? "Pessoa Sintética" : "Clara Sintética",
+  } = {},
 ): Promise<Acesso> {
   const endereco = ambiente("BANCO_SERVICO_URL");
   exigirBancoLocal(endereco);
@@ -106,6 +116,14 @@ export async function entrar(page: Page, { email, senha }: Acesso) {
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 }
+
+/** O "Salvo" que a tela mostra. A linha inteira não serve: o texto do leitor continua "Salvo". */
+export const notaSalva = (page: Page) =>
+  page.locator(".nota-situacao > span:not(.leitor)").filter({ hasText: /^Salvo$/ });
+
+/** O cartão da nota na lista: o botão de opções ao lado dele também leva o título no nome. */
+export const cartaoDaNota = (dono: Page | Locator, titulo: string) =>
+  dono.getByRole("button", { name: titulo }).and(dono.locator(".notas-cartao"));
 
 export interface Casca {
   /** Chega a um Painel vazio, de uma conta nova no fuso pedido. */
@@ -248,8 +266,43 @@ function cascaEmMemoria(page: Page): Casca {
   };
 }
 
+/** A hora das respostas acompanha o relógio do navegador, inclusive nas respostas simuladas. */
+export async function fixarHoraDasConsultas(contexto: BrowserContext) {
+  await contexto.addInitScript(() => {
+    const buscar = window.fetch.bind(window);
+    window.fetch = async (...argumentos) => {
+      const resposta = await buscar(...argumentos);
+      const pedido = argumentos[0];
+      const url =
+        typeof pedido === "string" ? pedido : pedido instanceof URL ? pedido.href : pedido.url;
+      if (!url.includes("/api/v1/consultas/")) return resposta;
+      const cabecalhos = new Headers(resposta.headers);
+      cabecalhos.set("date", new Date().toUTCString());
+      return new Proxy(resposta, {
+        get(alvo, propriedade) {
+          if (propriedade === "headers") return cabecalhos;
+          const valor = Reflect.get(alvo, propriedade, alvo);
+          return typeof valor === "function" ? valor.bind(alvo) : valor;
+        },
+      });
+    };
+  });
+}
+
 export const test = base.extend<OpcoesDoRoteiro & { app: Casca }>({
   casca: ["next", { option: true }],
+  page: async ({ page }, usar, info) => {
+    if (process.env.CAPTURAS === "1") {
+      info.setTimeout(info.timeout + 180_000);
+      await page.addInitScript(() => sessionStorage.setItem("capturas-sinteticas", "1"));
+      // Os testes que instalam o relógio precisam fazê-lo antes de qualquer outra operação nele.
+      if (!readFileSync(info.file, "utf8").includes(".clock.install(")) {
+        await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+      }
+      await fixarHoraDasConsultas(page.context());
+    }
+    await usar(page);
+  },
   app: async ({ page, casca }, usar) => {
     await usar(casca === "next" ? cascaNext(page) : cascaEmMemoria(page));
   },

@@ -6,12 +6,15 @@ import Foundation
 enum RespostaDoContrato {
     static let frases = [
         "invalido": "Confira os campos e tente de novo.",
+        "moeda_ofx_invalida": "O extrato precisa estar em real brasileiro (BRL).",
         "envio_vencido": "O prazo para enviar venceu. Tente de novo.",
         "versao_preterida": "O arquivo mudou. Tente de novo.",
         "limite_excedido": "O arquivo passou do limite de tamanho.",
         "imagem_grande": "A imagem é grande demais.",
         "em_andamento": "A conferência está em andamento. Tente de novo.",
         "envio_cancelado": "Este envio foi cancelado.",
+        "limite_gravacoes_conta_nova": "O limite de gravações desta conta foi atingido. Tente novamente amanhã.",
+        "limite_arquivos_conta_nova": "O limite de arquivos desta conta foi atingido. Exclua arquivos ou tente mais tarde.",
         "limite_envios": "Você já tem 20 envios abertos. Conclua um deles ou espere vencer.",
         "sem_resposta": "Sem resposta. Confira a conexão e tente de novo.",
         "sem_sessao": "Entre de novo para continuar.",
@@ -30,6 +33,16 @@ enum RespostaDoContrato {
 
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
+        "muitas_pendentes": "Há propostas demais esperando confirmação. Peça para a pessoa decidir antes de propor.",
+        "acao_indisponivel": "Essa ação não está disponível agora.",
+        "janela_da_origem": "Confirme pela janela do serviço de origem.",
+        "ja_concluida": "A tarefa já está concluída.",
+        "ja_decidida": "Essa proposta já foi decidida.",
+        "ja_mudou": "O que foi criado já mudou ou foi excluído. Nada foi desfeito.",
+        "proposta_mudou": "A proposta mudou desde que você viu. Confira de novo.",
+        "proposta_repetida": "Já há uma proposta igual esperando a confirmação.",
+        "sem_desfazer": "Essa ação não se desfaz por aqui.",
+        "tarefa_repetida": "Já há uma tarefa aberta com esse título e esse prazo.",
         "indisponivel": "A origem da âncora está indisponível. Tente de novo.",
         "registro_indisponivel": "Este registro não está mais disponível.",
         "nota_grande": "A nota passou do limite. Divida o texto em mais de uma nota.",
@@ -47,6 +60,8 @@ enum RespostaDoContrato {
         "nome_repetido": "Já existe um item com este nome na pasta.",
         "pasta_cheia": "A pasta está cheia.",
         "destino_invalido": "O destino escolhido não está disponível.",
+        "confirmacao_necessaria": "Confirme o aviso sobre a conta antes de copiar.",
+        "copia_pronta": "A cópia já ficou pronta e continua no Drive.",
         "ciclo": "Escolha uma pasta fora deste item.",
         "profundidade": "O destino está fundo demais.",
         "envio_invalido": "Não foi possível registrar o envio.",
@@ -60,6 +75,17 @@ enum RespostaDoContrato {
         "resumo_existente": "O resumo já está pronto ou em andamento.",
         "resumo_em_andamento": "Aguarde a geração terminar.",
         "custo_alterado": "O custo previsto mudou. Confira novamente.",
+        "procura_em_andamento": "A procura já está em andamento.",
+        "sugestao_indisponivel": "Esta sugestão mudou. Confira novamente.",
+        "tarefa_ja_criada": "Esta tarefa já foi criada antes.",
+        "tarefa_alterada": "A tarefa mudou e fica como está.",
+        "agenda_mudou": "A agenda mudou desde a prévia.",
+        "teto_atingido": "O limite mensal da inteligência artificial foi atingido.",
+        "regra_indisponivel": "Esta regra não está disponível.",
+        "fonte_sem_permissao": "Autorize a inteligência artificial a ler o Drive, nos Ajustes, antes de ligar a regra.",
+        "regra_existente": "Já existe uma regra igual a esta.",
+        "regra_sem_desfazer": "Este item não tem o que desfazer.",
+        "calendario_indisponivel": "Este calendário não está disponível.",
         "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
         "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
         "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
@@ -575,7 +601,7 @@ enum RespostaDoContrato {
                 ])),
             ]),
         ])),
-    ])
+    ], opcionais: ["identidadeConta": .um(["nao_confirmada", "correspondente", "divergente"])])
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     private static let tarefaEncontrada = Formato.objeto([
@@ -592,13 +618,108 @@ enum RespostaDoContrato {
     ])
     private static let trechoComDestaque = Formato.lista(.objeto(["texto": .texto, "destaque": .logico]))
 
+    private static let tipoDeSessao = Formato.um(["aula", "revisao_fim", "revisao_vespera"])
+    private static let horarioDaSessao = Formato.objeto([
+        "date": dia, "start": .inteiroAte(1440), "minutes": .positivo,
+    ])
+    private static let sessaoDoPlano: [String: Formato] = [
+        "id": identificador, "date": dia, "start": .inteiroAte(1440), "minutes": .positivo,
+        "kind": tipoDeSessao, "lesson_id": .nulavel(identificador), "part": .positivo, "parts": .positivo,
+    ]
+
+    private static let anexoDoGmail = Formato.objeto([
+        "id": .texto, "nome": .texto, "tipo": .texto, "tamanho": .inteiro, "linkDoDrive": .nulavel(.texto),
+    ])
+    private static let resumoDoGmail = Formato.objeto([
+        "id": .texto, "assunto": .texto, "remetente": .texto, "data": .texto,
+        "anexos": .lista(anexoDoGmail),
+    ])
+
+    private static let cursoDeEstudos: Formato = .objeto([
+        "id": identificador, "version": .positivo, "state": .texto, "deleted": .logico,
+    ])
+
+    private static let motivoDaCopia = Formato.um([
+        "origem_indisponivel", "origem_mudou", "acesso_revogado", "download_proibido",
+        "formato_indisponivel", "exportacao_grande", "arquivo_grande", "destino_indisponivel",
+        "conteudo_invalido", "aceite_pendente", "cancelada",
+    ])
+
     static let consultas: [String: Formato] = [
+        "planos": .objeto(["items": .lista(cursoDeEstudos)]),
+        "planoDeEstudos": .nulavel(.objeto([
+            "version": .positivo, "course_id": identificador, "subject_id": identificador,
+            "exam_on": dia, "minutes_per_day": .positivo, "weekdays": .lista(.inteiroAte(6)),
+            "from": .inteiroAte(1440), "to": .inteiroAte(1440), "removed": .lista(identificador),
+            "sessions": .lista(.objeto(sessaoDoPlano.merging(["fixed": .logico]) { atual, _ in atual })),
+        ])),
+        "previaDoPlano": .nulavel(.alternativas([
+            .objeto([
+                "status": .um(["calculada"]),
+                "sessions": .lista(.objeto([
+                    "date": dia, "start": .inteiroAte(1440), "minutes": .positivo, "kind": tipoDeSessao,
+                    "lesson_id": .nulavel(identificador), "part": .positivo, "parts": .positivo, "title": .texto,
+                ])),
+                "missing": .inteiro,
+                "leftovers": .lista(.objeto([
+                    "kind": tipoDeSessao, "lesson_id": .nulavel(identificador), "minutes": .positivo,
+                    "title": .texto,
+                ])),
+                "minutes_that_fit": .nulavel(.positivo),
+                "changes": .lista(.objeto([
+                    "session_id": identificador, "title": .texto, "before": horarioDaSessao,
+                    "after": .nulavel(horarioDaSessao), "moved": .logico,
+                ])),
+                "added": .inteiro,
+            ]),
+            .objeto(["status": .um(["prova_passada", "prova_distante"])]),
+        ])),
+        "planoNaExclusaoDoCurso": .objeto([
+            "plans": .inteiro, "leaving": .inteiro, "staying": .lista(horarioDaSessao),
+        ]),
+        "pesquisarGmail": .objeto([
+            "disponivel": .logico,
+            "resultados": .lista(.objeto([
+                "conta": identificador, "nome": .texto, "mensagens": .lista(resumoDoGmail),
+                "falha": .nulavel(.um(["sem_permissao", "indisponivel", "reconectar"])),
+            ])),
+        ]),
+        "mensagemGmail": .objeto([
+            "assunto": .texto, "remetente": .texto, "data": .texto, "documento": .texto,
+            "links": .lista(.texto), "anexos": .lista(anexoDoGmail),
+        ]),
+        "cursos": .objeto(["items": .lista(cursoDeEstudos)]),
+        "projetosParaEstudos": .objeto(["items": .lista(.objeto(["id": identificador, "nome": .texto]))]),
+        "curso": .nulavel(cursoDeEstudos),
         "resumoDaReuniao": .objeto([
             "revision": .positivo, "version": .nulavel(.positivo),
             "status": .um(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
             "points": .lista(.objeto(["texto": .texto, "falas": .lista(identificador)])),
             "availability": .um(["disponivel", "sem_fontes", "sem_teto", "teto_atingido", "indisponivel", "aceite_pendente", "fonte_repetida"]),
             "estimated_cents": .nulavel(.inteiro), "parts": .nulavel(.positivo),
+        ]),
+        "sugestoesDaReuniao": .objeto([
+            "revision": .positivo, "version": .nulavel(.positivo),
+            "status": .um(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
+            "availability": .um(["disponivel", "sem_fontes", "sem_teto", "teto_atingido", "indisponivel", "aceite_pendente", "fonte_repetida"]),
+            "estimated_cents": .nulavel(.inteiro),
+            "items": .lista(.objeto([
+                "tarefa": identificador, "version": .positivo, "situacao": .um(["aberta", "desfeita"]),
+                "titulo": .texto, "prazo": .nulavel(dia), "hora": .nulavel(.texto), "fala": identificador,
+                "falante": .objeto(["rotulo": .texto, "situacao": .um(["provisional", "suggested", "confirmed"])]),
+                "trecho": .texto,
+            ])),
+            "cadastradas": .lista(.objeto([
+                "tarefa": identificador, "titulo": .nulavel(.texto), "fala": .nulavel(identificador),
+                "mudou": .logico,
+            ])),
+        ]),
+        "origemDaReuniao": .objeto([
+            "origem": .nulavel(.objeto([
+                "transcricao": identificador, "titulo": .texto, "em": instante,
+                "fala": .nulavel(identificador), "trecho": .nulavel(.texto),
+                "falante": .nulavel(.texto), "mudou": .logico, "regra": .logico,
+            ])),
         ]),
         // Só o serviço responde estas duas, e nada do que vem delas é guardado.
         "procurarNoClickUp": .objeto([
@@ -609,6 +730,12 @@ enum RespostaDoContrato {
         "tarefaNoClickUp": .objeto([
             "tarefa": .nulavel(tarefaEncontrada), "esperarSegundos": .nulavel(.positivo),
             "falhas": falhasDaBusca,
+        ]),
+        "tarefasClickUpDoAgente": .objeto([
+            "tarefas": .lista(.objeto([
+                "id": identificador, "titulo": .texto, "situacao": .texto,
+                "concluida": .logico, "prazo": .nulavel(dia), "lista": .texto,
+            ])),
         ]),
         // No Mac, a lista vem de `listaDeTarefas`; daqui só se lê se há conta conectada.
         "tarefasClickUp": .objeto(["conectado": .logico]),
@@ -655,6 +782,7 @@ enum RespostaDoContrato {
             "seal": .nulavel(.texto), "expired": .logico, "checking": .logico,
             "can_repropose": .logico, "repropose_from": .nulavel(instante),
         ])),
+        "preferenciaDeEstudos": .objeto(["version": .positivo, "selected": .nulavel(identificador)]),
         "perfisDoPainel": .objeto(["version": .positivo, "state": .nulavel(.texto)]),
         "buscar": .objeto([
             "grupos": .lista(.objeto([
@@ -662,7 +790,7 @@ enum RespostaDoContrato {
                 "itens": .lista(.objeto([
                     "id": identificador, "titulo": trechoComDestaque, "trecho": trechoComDestaque,
                     "origem": .nulavel(.texto),
-                ])),
+                ], opcionais: ["documento": identificador, "periodo": .como(#"[0-9]{4}-(0[1-9]|1[0-2])"#), "endereco": .como(#"https://[^/@\s]+/[^\s]*"#)])),
             ])),
             "desativados": .lista(.objeto(["nome": .texto, "por": .um(["voce", "operacao"])])),
             "preparando": .logico, "incompleta": .logico,
@@ -671,7 +799,7 @@ enum RespostaDoContrato {
             "itens": .lista(.objeto([
                 "tipo": tipoNaBusca, "grupo": .texto, "destino": destinoDaBusca, "id": identificador,
                 "titulo": .texto,
-            ])),
+            ], opcionais: ["documento": identificador, "periodo": .como(#"[0-9]{4}-(0[1-9]|1[0-2])"#), "endereco": .como(#"https://[^/@\s]+/[^\s]*"#)])),
         ]),
         "atalhos": .objeto(["combos": .texto, "version": .positivo]),
         "detalheDaTranscricao": .objeto([
@@ -721,6 +849,13 @@ enum RespostaDoContrato {
                     "id": identificador, "calendar_id": identificador,
                     "enabled": .logico, "version": .positivo,
                 ])),
+            ])),
+        ]),
+        "agentesConectados": .objeto([
+            "agents": .lista(.objeto([
+                "id": .como("[A-Za-z0-9_-]{43}"), "client_id": .texto, "name": .texto,
+                "created_at": instante, "last_contact_at": instante, "access_expired": .logico,
+                "capabilities": .lista(.texto),
             ])),
         ]),
         "conexoesDeTranscricao": .objeto([
@@ -838,6 +973,10 @@ enum RespostaDoContrato {
                 ]),
             ]),
         ]),
+        // Os calendários de uma conta do Google, para escolher quais aparecem (Ajustes).
+        "calendariosDoGoogle": .lista(.objeto(
+            ["id": identificador, "nome": .texto, "visible": .logico, "version": .positivo],
+            opcionais: ["carregando": .logico, "atrasadaDesde": .nulavel(instante)])),
         "contasConectadas": .objeto([
             "servicos": .lista(.objeto(["servico": .texto, "nome": .texto, "descricao": .texto], opcionais: ["icone": .um(["plug", "calendar-days", "mail"])])),
             "conectando": .lista(.objeto(["servico": .texto, "nome": .texto, "descricao": .texto], opcionais: ["icone": .um(["plug", "calendar-days", "mail"])])),
@@ -853,6 +992,17 @@ enum RespostaDoContrato {
             "arquivos": .lista(.objeto(["id": .texto, "nome": .texto, "tipo": .texto, "pasta": .logico, "local": .nulavel(identificador), "link": .como(#"https://drive\.google\.com/[^\s]{1,2040}"#)])),
             "unidades": .lista(.objeto(["id": .texto, "nome": .texto])), "proxima": .nulavel(.texto),
         ])),
+        "metadadosDaCopiaDoGoogle": .objeto(["disponivel": .logico], opcionais: [
+            "motivo": motivoDaCopia, "nome": .texto, "tipo": .texto, "nativo": .logico,
+            "tamanho": .nulavel(.inteiro), "versao": .texto, "pode_baixar": .logico,
+            "organizacao": .um(["sim", "desconhecida"]),
+        ]),
+        "copiasDoGoogle": .objeto(["copias": .lista(.objeto([
+            "id": identificador, "versao": .positivo, "estado": .um(["copiando", "pronta", "falhou"]),
+            "motivo": .nulavel(motivoDaCopia), "formato": .um(["pdf", "editavel", "original"]),
+            "arquivo": .nulavel(identificador), "criada_em": instante, "conexao": identificador,
+            "item": identificador, "nome": .nulavel(.texto), "destino": .nulavel(identificador),
+        ]))]),
         "arquivosGoogle": .nulavel(.objeto([
             "conta": .texto, "mais": .logico, "itens": .lista(.objeto([
                 "id": identificador, "nome": .nulavel(.texto),
@@ -863,8 +1013,8 @@ enum RespostaDoContrato {
         "drive": .objeto([
             "items": .lista(.objeto([
                 "id": identificador, "parent_id": .nulavel(identificador), "name": .texto,
-                "kind": .um(["folder", "file"]), "version": .positivo, "origin": .nulavel(.um(["upload", "timbro"])),
-                "media_type": .nulavel(.um(["application/pdf", "image/jpeg", "image/png", "application/json"])),
+                "kind": .um(["folder", "file"]), "version": .positivo, "origin": .nulavel(.um(["upload", "timbro", "google"])),
+                "media_type": .nulavel(.um(["application/pdf", "image/jpeg", "image/png", "application/json", "application/zip", "application/octet-stream"])),
                 "status": .um(["ready", "pending"]), "modified_at": instante,
                 "trash_id": .nulavel(identificador), "deleted_at": .nulavel(instante), "expires_at": .nulavel(instante),
             ])),
@@ -888,10 +1038,12 @@ enum RespostaDoContrato {
             "vinculos": .lista(.objeto(["tarefa": identificador, "projeto": identificador, "nome": .texto])),
         ]),
         "itensDoProjeto": .nulavel(.objeto([
-            "grupos": .lista(.objeto([
-                "tipo": tipoDeRegistro, "titulo": .texto, "icone": .texto, "total": .inteiro,
-                "itens": .lista(itemLigado),
-            ])),
+            "grupos": .lista(.objeto(
+                [
+                    "tipo": tipoDeRegistro, "titulo": .texto, "icone": .texto, "total": .inteiro,
+                    "itens": .lista(itemLigado),
+                ],
+                opcionais: ["deFora": .logico])),
         ])),
         "registrosVinculaveis": .nulavel(.objeto([
             "tipos": .lista(.objeto(["tipo": tipoDeRegistro, "titulo": .texto])),
@@ -998,12 +1150,60 @@ enum RespostaDoContrato {
                 ])),
             ]),
         ]),
+        "regrasPessoais": .objeto([
+            "daily_limit": .positivo,
+            "models": .lista(.objeto([
+                "name": .texto, "title": .texto, "description": .texto, "source_authorized": .logico,
+                "calendars": .lista(.objeto(["id": identificador, "name": .texto])),
+                "examples": .lista(.objeto(["title": .texto, "scope": .texto])),
+            ])),
+            "rules": .lista(.objeto([
+                "id": identificador, "version": .positivo, "model": .texto, "title": .texto, "summary": .texto,
+                "status": .um(["ativa", "desligada", "suspensa", "pausada"]),
+                "notice": .nulavel(.um(["suspensa", "pausada", "limite", "sem_busca"])),
+                "notice_at": .nulavel(instante),
+                "runs": .lista(.objeto([
+                    "id": identificador, "version": .positivo, "at": instante, "reason": .nulavel(.texto),
+                    "undone": .logico,
+                    "items": .lista(.objeto([
+                        "id": identificador, "version": .positivo, "title": .texto,
+                        "record_id": .nulavel(identificador),
+                        "status": .um(["criada", "desfeita", "mantida", "limite"]),
+                    ])),
+                ])),
+            ])),
+        ]),
+        "previaDaRegra": .nulavel(.objeto([
+            "items": .lista(.objeto(["title": .texto, "at": instante, "done": .logico])),
+            "without_search": .inteiro, "daily_limit": .positivo,
+        ])),
         "ajustesDeIa": .objeto([
             "status": .um(["indisponivel", "sem_teto", "teto_atingido", "disponivel"]),
             "policy": .nulavel(politicaDaIa), "provider": .nulavel(.texto), "retention": .nulavel(.texto),
             "renews_at": .nulavel(instante), "timezone": fuso, "sources": .lista(fonteDaIa),
         ]),
+        "propostasDoAssistente": .objeto(["proposals": .lista(proposta)]),
     ]
+
+    private static let campoDaProposta = Formato.alternativas([
+        .objeto(["rotulo": .texto, "texto": .texto]),
+        .objeto(["rotulo": .texto, "dia": dia]),
+        .objeto(["rotulo": .texto, "centavos": .inteiro]),
+        .objeto(["rotulo": .texto, "oculto": .logico]),
+    ])
+    private static let resumoDaProposta = Formato.objeto(
+        ["titulo": .texto, "destino": .texto, "consequencia": .texto, "campos": .lista(campoDaProposta)],
+        opcionais: ["fonte": .objeto(["titulo": .texto, "destino": .texto])])
+    private static let proposta = Formato.objeto([
+        "id": identificador, "version": .positivo, "origin": .um(["assistente", "agente"]),
+        "agent_client": .nulavel(.um(["agente-claude-code", "agente-codex"])),
+        "conversation_id": .nulavel(identificador), "action": .texto, "records": .lista(identificador),
+        "risk": .um(["reversivel", "financeira", "externa"]),
+        "state": .um(["pendente", "confirmada", "recusada", "cancelada", "desfeita"]),
+        "title": .texto, "destination": .texto, "operation_id": .nulavel(identificador),
+        "created_at": instante, "decided_at": .nulavel(instante), "summary": .nulavel(resumoDaProposta),
+        "seal": .nulavel(.como("[0-9a-f]{64}")), "refusal": .nulavel(.texto),
+    ])
 
     private static let recibo = Formato.objeto([
         "contract": .um(["sync/v1"]), "operation_id": identificador, "entity_id": identificador,

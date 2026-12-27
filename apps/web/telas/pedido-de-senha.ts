@@ -9,12 +9,18 @@ const incerta = (caminho: string) => ({
 });
 
 type Resultado =
-  /** `semResposta`: não se sabe se o pedido entrou. */
-  { ok: true } | { ok: false; codigo?: string; mensagem: string; semResposta?: boolean };
+  | { ok: true }
+  | {
+      ok: false;
+      codigo?: string;
+      mensagem: string;
+      semResposta?: boolean;
+      desafio?: { token: string; pergunta: string };
+    };
 
 export async function pedirSobreSenha(
   caminho: string,
-  dados: Record<string, string>,
+  dados: Record<string, string | { token: string; resposta: string }>,
   conta?: string,
   sinal?: AbortSignal,
 ): Promise<Resultado> {
@@ -30,12 +36,20 @@ export async function pedirSobreSenha(
     if (resposta.ok) return { ok: true };
     if (resposta.status >= 500 && caminho === "/api/trocar-senha") return incerta(caminho);
     const corpo = (await resposta.json().catch(() => null)) as {
-      error?: { code?: string; message?: string };
+      error?: {
+        code?: string;
+        message?: string;
+        desafio?: { token?: unknown; pergunta?: unknown };
+      };
     } | null;
     return {
       ok: false,
       ...(corpo?.error?.code && { codigo: corpo.error.code }),
       mensagem: corpo?.error?.message ?? "Não foi possível concluir. Tente de novo.",
+      ...(typeof corpo?.error?.desafio?.token === "string" &&
+        typeof corpo.error.desafio.pergunta === "string" && {
+          desafio: { token: corpo.error.desafio.token, pergunta: corpo.error.desafio.pergunta },
+        }),
     };
   } catch {
     return incerta(caminho);

@@ -13,7 +13,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       changed_at: "tecnico",
     },
     guarda:
-      "O índice da busca: as palavras dos títulos e textos das suas tarefas, notas, projetos e obras da Biblioteca, sem acento. É uma cópia que se refaz a partir dos originais e não vai no arquivo dos seus dados.",
+      "O índice da busca: as palavras dos títulos e textos das suas tarefas, notas, projetos, arquivos, cursos e obras da Biblioteca, sem acento. É uma cópia que se refaz a partir dos originais e não vai no arquivo dos seus dados.",
     para: "Encontrar o que você procura.",
     prazo: "Enquanto o registro e a conta existirem.",
     recebe: ["hospedagem", "banco"],

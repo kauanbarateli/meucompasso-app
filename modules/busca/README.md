@@ -26,3 +26,9 @@ A janela também executa os comandos que cada módulo declara na porta de interf
 A decisão da busca está no ADR 0098.
 
 Teste: `pnpm vitest run modules/busca apps/web/tests/busca.banco.test.ts apps/web/tests/busca-registro.test.ts apps/mac/tests/busca-local.test.ts`. Tempo: `pnpm medir:busca`.
+
+Arquivos ativos do Drive entram pelo nome e origem. Os vínculos selecionados do Google são relidos na origem. Reuniões indexa cada fala com a revisão e relê o documento antes de mostrar falante, momento e trecho; uma retirada elimina o índice por cascata. A abertura leva à fala na web e no Mac. Campos declarados como dinheiro não entram na comparação nem no índice. A medição de 200 reuniões ainda não foi realizada.
+
+Finanças expõe somente a descrição dos lançamentos, enquanto os valores não estão ocultos. A fonte não lê nem indexa valor ou saldo.
+
+Cursos entram pelo nome. Sugestões de reunião, planos e sessões de estudo e prévias OFX têm recusa declarada pelos módulos, com motivo; uma fonte do mesmo tipo não pode ser registrada junto da recusa.

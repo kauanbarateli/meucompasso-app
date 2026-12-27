@@ -31,6 +31,44 @@ final class ClienteDaAPITests: XCTestCase {
         XCTAssertEqual(pedido.cabecalhos["x-app-contract"], "1")
     }
 
+    func testOLoteVaiNumPedidoSoECadaRespostaPassaPeloSeuFormato() async throws {
+        let bloco = String(decoding: Servidor.dadosDoBlocoVazio, as: UTF8.self)
+        Servidor.responder(
+            200,
+            #"{"data":[{"data":\#(bloco)},{"error":{"code":"sem_permissao","message":"texto do serviço"}},{"data":{"segredo":"x"}}]}"#)
+
+        let respostas = try await cliente().consultarEmLote(
+            [
+                ConsultaDaPonte("tarefasDeHoje"),
+                ConsultaDaPonte("listaDeTarefas", parametros: ["status": "open"]),
+                ConsultaDaPonte("tarefasDeHoje"),
+            ], tela: 1)
+
+        XCTAssertEqual(Servidor.pedidos.count, 1)
+        let pedido = try XCTUnwrap(Servidor.pedidos.first)
+        XCTAssertEqual(pedido.metodo, "POST")
+        XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/lote-de-consultas")
+        XCTAssertEqual(
+            pedido.objeto,
+            [
+                "consultas": [
+                    ["nome": "tarefasDeHoje"],
+                    ["nome": "listaDeTarefas", "params": ["status": "open"]],
+                    ["nome": "tarefasDeHoje"],
+                ]
+            ])
+        XCTAssertEqual(respostas.count, 3)
+        XCTAssertEqual(respostas[0].resultado, .dados(Servidor.dadosDoBlocoVazio))
+        guard case .falha("sem_permissao", let frase) = respostas[1].resultado else {
+            return XCTFail("esperava a recusa da segunda")
+        }
+        XCTAssertNotEqual(frase, "texto do serviço")
+        // Fora do formato da consulta, nada chega à página.
+        if case .dados(let dados) = respostas[2].resultado {
+            XCTAssertFalse(String(decoding: dados, as: UTF8.self).contains("segredo"))
+        }
+    }
+
     func testEnvioMandaOEnvelopeComAOrigemEDevolveORecibo() async throws {
         Servidor.responder(200, Servidor.reciboAplicado)
 

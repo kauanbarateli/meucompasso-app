@@ -1,7 +1,7 @@
 /** A leitura é limitada antes da transação; nada do arquivo vai para URL ou diagnóstico. */
 import { identificador } from "@app/base/identificadores";
 import { mapaDoExtrato } from "@app/financas/contrato";
-import { lerExtratoCsv, lerExtratoOfx } from "@app/financas/dominio";
+import { lerExtratoCsv, lerExtratoOfx, MoedaDoOfxInvalida } from "@app/financas/dominio";
 import { conferirLinhasDoExtrato } from "@app/financas/servidor";
 import { contaComAceite, type FontesDaApi, Recusa, recusarPorVersao } from "@app/servidor/api";
 import { z } from "zod";
@@ -46,7 +46,8 @@ async function lerPedido(pedido: Request) {
         ...(separador === undefined ? {} : { separador }),
       }),
     };
-  } catch {
+  } catch (erro) {
+    if (erro instanceof MoedaDoOfxInvalida) throw erro;
     throw new Recusa("invalido", "Confira o formato e o tamanho do extrato.");
   }
 }
@@ -89,6 +90,13 @@ export function criarRotaDaPreviaDeExtrato(fontes: FontesDaApi) {
           },
           dados.conta,
           dados.lido.linhas,
+          "instituicao" in dados.lido
+            ? {
+                instituicao: dados.lido.instituicao,
+                agencia: dados.lido.agencia,
+                conta: dados.lido.conta,
+              }
+            : undefined,
         );
       });
       if (!resultado) throw new Recusa("nao_encontrado");
@@ -100,6 +108,13 @@ export function criarRotaDaPreviaDeExtrato(fontes: FontesDaApi) {
         },
       });
     } catch (erro) {
+      if (erro instanceof MoedaDoOfxInvalida)
+        return responder(400, {
+          error: {
+            code: "moeda_ofx_invalida",
+            message: "O extrato precisa estar em real brasileiro (BRL).",
+          },
+        });
       const recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
       return responder(recusa.status, { error: { code: recusa.codigo, message: recusa.message } });
     }

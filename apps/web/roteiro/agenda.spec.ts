@@ -1,7 +1,13 @@
 import { respostaDetalheDoEvento } from "@app/agenda/contrato";
 import type { Page } from "@playwright/test";
+import { capturarParaAprovacao, capturarVariantes } from "./capturas.ts";
 import { type Casca, expect, test } from "./casca.ts";
+
 import { COMANDOS, envios } from "./envios.ts";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
 
 test.use({ locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
 
@@ -96,7 +102,7 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
   page,
   app,
   casca,
-}, info) => {
+}) => {
   const grade = page.getByRole("region", { name: "Grade semanal" });
   await app.abrir("America/Sao_Paulo");
   expect(await page.evaluate(() => navigator.language)).toBe("pt-BR");
@@ -114,16 +120,28 @@ test("navega nas semanas, mostra colisão e descrição, e registra os dois tema
   await expect.poll(() => new URL(page.url()).searchParams.get("semana")).toBe(semana);
   await expect(grade).toBeVisible();
 
-  const pasta = `../../test-results/capturas-agenda-${info.project.name}`;
   async function capturar(nome: string) {
-    if (casca !== "next") return;
+    if (process.env.CAPTURAS !== "1" || casca !== "next") return;
+    const anterior = page.viewportSize();
+    const larguras = nome.startsWith("dia-estreito-") ? [anterior?.width ?? 320] : [1440, 768, 320];
     for (const [tema, colorScheme] of [
       ["claro", "light"],
       ["grafite", "dark"],
     ] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-      await page.screenshot({ path: `${pasta}/${nome}-${tema}.png` });
+      for (const largura of larguras) {
+        await page.setViewportSize({ width: largura, height: 900 });
+        await capturarParaAprovacao(page, {
+          ticket: "MC11-01",
+          titulo: "Agenda",
+          tela: "agenda",
+          estado: nome.replace(/-\d+$/, ""),
+          tema,
+          largura,
+        });
+      }
     }
+    if (anterior) await page.setViewportSize(anterior);
   }
 
   await expect(page.getByText("Nenhum compromisso nesta semana.")).toBeVisible();
@@ -407,6 +425,11 @@ test("após conflito, a semana relê o horário antes de a pessoa reabrir o comp
   );
   await editar.getByRole("button", { name: "Salvar compromisso" }).click();
   await expect(editar.getByRole("alert")).toContainText("mudou em outro aparelho");
+  await capturarVariantes(
+    page,
+    { ticket: "MC11-01", titulo: "Agenda", tela: "compromisso", estado: "conflito" },
+    [1440, 768, 320],
+  );
   await relida;
   await editar.getByRole("button", { name: "Fechar", exact: true }).click();
   await editar.getByRole("button", { name: "Descartar", exact: true }).click();

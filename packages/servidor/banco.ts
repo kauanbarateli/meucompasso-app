@@ -208,11 +208,13 @@ export function criarBanco(configuracao: PoolConfig): Banco {
           ? transacao.setAccessMode("read only")
           : transacao;
       return comIsolamento.execute(async (transacao) => {
-        await sql`SET LOCAL ROLE app_person`.execute(transacao);
-        // O prazo herdado já corre: o zero o desarma, e o valor seguinte arma o escolhido, sem
-        // alterar a sessão compartilhada. Os dois vão na mesma ida, e o banco avalia em ordem.
+        // Papel e ajustes vão na mesma ida, e o banco avalia em ordem. O prazo herdado já corre:
+        // o zero o desarma, e o valor seguinte arma o escolhido, sem alterar a sessão
+        // compartilhada. A permissão de `write_blocked` é conferida antes da troca de papel:
+        // o login do serviço a tem por conta própria.
         const configuracao = await sql<{ bloqueada: boolean }>`
-            SELECT set_config('app.owner_id', ${titular}, true),
+            SELECT set_config('role', 'app_person', true),
+                   set_config('app.owner_id', ${titular}, true),
                    set_config('lock_timeout', '5s', true),
                    set_config('statement_timeout', '10s', true),
                    set_config('transaction_timeout', '0', true),

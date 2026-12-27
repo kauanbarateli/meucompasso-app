@@ -127,23 +127,24 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
     "  // novo-modulo: areas\n",
     `  // novo-modulo: areas\n  ${nome}NoServidor,\n`,
   );
+  // No site os pontos de registro são marcas, e não o texto do código vizinho, que muda.
   substituir(
     raiz,
     "apps/web/telas/painel.ts",
-    'import { type ComponentProps, createElement, Fragment } from "react";',
-    `import { ${chave} } from "@app/${id}/interface";\nimport { type ComponentProps, createElement, Fragment } from "react";`,
+    "// novo-modulo: imports\n",
+    `// novo-modulo: imports\nimport { ${chave} } from "@app/${id}/interface";\n`,
   );
   substituir(
     raiz,
     "apps/web/telas/painel.ts",
-    '  {\n    id: "inteligencia-artificial",',
-    `  { id: "${id}", modulo: "${id}", titulo: "${titulo}", icone: "painel", endereco: "/ajustes/${id}", lugar: { coluna: "larga", ordem: 20 }, precisaDeInternet: ${!semInternet}, Secao: ${chave} },\n  {\n    id: "inteligencia-artificial",`,
+    "  // novo-modulo: ajustes\n",
+    `  // novo-modulo: ajustes\n  { id: "${id}", modulo: "${id}", titulo: "${titulo}", icone: "painel", endereco: "/ajustes/${id}", lugar: { coluna: "larga", ordem: 20 }, precisaDeInternet: ${!semInternet}, Secao: ${chave} },\n`,
   );
   substituir(
     raiz,
     "apps/web/telas/painel.ts",
-    '  {\n    id: "drive",\n    modulo: "arquivos",',
-    `  { id: "${id}", titulo: "${titulo}", endereco: "/${id}", icone: "painel", Tela: ${chave} },\n  {\n    id: "drive",\n    modulo: "arquivos",`,
+    "  // novo-modulo: telas\n",
+    `  // novo-modulo: telas\n  { id: "${id}", titulo: "${titulo}", endereco: "/${id}", icone: "painel", Tela: ${chave} },\n`,
   );
   substituir(
     raiz,

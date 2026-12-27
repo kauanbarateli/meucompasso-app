@@ -18,6 +18,7 @@ import {
   pedidoDeItem,
   pedidoDeLista,
   pedidoDePasse,
+  pedidoDeReinicio,
   pedidoDeTroca,
 } from "./contrato.ts";
 import { inventarioDoCofre } from "./lib/inventario.ts";
@@ -162,7 +163,7 @@ const acesso = {
   validadeSegundos: 300,
 } as const;
 
-const tentativas = (via: "senha" | "recuperacao") => ({
+const tentativas = (via: "senha" | "recuperacao" | "senhaDaConta") => ({
   grupo: acesso.grupo,
   via,
   campoRecurso: acesso.campoRecurso,
@@ -256,6 +257,59 @@ function trocaPor(via: "senha" | "recuperacao"): ComandoComImpedimento {
     },
   };
 }
+
+/** Recomeçar elimina apenas os envelopes deste Cofre, e aposenta o identificador na mesma transação. */
+const entidadeDeReinicio: Entidade = {
+  ...entidadeDeTroca,
+  async atualizar({ banco, titular }, id, alteracao) {
+    const pedido = pedidoDeReinicio.parse(alteracao.campos);
+    const linha = await banco
+      .selectFrom("vaults")
+      .select("vault_id")
+      .where("owner_id", "=", titular)
+      .where("vault_id", "=", id)
+      .where("vault_id", "=", pedido.vault_id)
+      .where("state", "=", "confirmed")
+      .where("version", "=", pedido.revision)
+      .where("generation", "=", pedido.generation)
+      .executeTakeFirstOrThrow();
+    await banco
+      .insertInto("vault_retired_ids")
+      .values({ owner_id: titular, vault_id: linha.vault_id })
+      .execute();
+    await banco.deleteFrom("vault_items").where("owner_id", "=", titular).execute();
+    await banco
+      .deleteFrom("vaults")
+      .where("owner_id", "=", titular)
+      .where("vault_id", "=", linha.vault_id)
+      .execute();
+  },
+};
+
+const recomecarCofre: ComandoComImpedimento = {
+  soNoAplicativo: true,
+  operacao: "editar",
+  entidade: entidadeDeReinicio,
+  campos: pedidoDeReinicio,
+  sigilosos: ["account_password"],
+  versaoExata: true,
+  semJuncao: true,
+  confirmarSenhaDaConta: { campo: "account_password" },
+  tentativas: { ...tentativas("senhaDaConta"), grupo: "recomeco" },
+  invalidarPasses: { grupo: acesso.grupo, campoRecurso: acesso.campoRecurso },
+  async impedimento(contexto, id, campos) {
+    const pedido = pedidoDeReinicio.parse(campos);
+    const atual = await entidadeDeReinicio.ler(contexto, id);
+    if (
+      atual?.campos.state !== "confirmed" ||
+      atual.campos.vault_id !== pedido.vault_id ||
+      atual.versao !== pedido.revision ||
+      atual.campos.generation !== pedido.generation
+    )
+      throw new Recusa("sem_permissao");
+    return null;
+  },
+};
 
 async function abrirVia(
   contexto: ContextoPrivado,
@@ -390,6 +444,8 @@ const editarItemDoCofre: ComandoComImpedimento = {
 export function criarCofreNoServidor(liberado: (titular: string) => boolean = () => false) {
   return definirServidor({
     id: "cofre",
+    // O que é do Cofre só sai sozinho (ADR 0134).
+    foraDoLote: true,
     desativacao: {
       ...SO_COMANDOS_E_BLOCOS,
       antes: "O Cofre fecha antes: a chave não fica guardada em nenhum lugar.",
@@ -400,6 +456,7 @@ export function criarCofreNoServidor(liberado: (titular: string) => boolean = ()
       confirmarCofre,
       criarItemDoCofre,
       editarItemDoCofre,
+      recomecarCofre,
       trocarCofrePorSenha: trocaPor("senha"),
       trocarCofrePorRecuperacao: trocaPor("recuperacao"),
     },

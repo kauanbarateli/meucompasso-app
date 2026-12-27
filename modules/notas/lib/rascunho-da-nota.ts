@@ -87,11 +87,16 @@ export function useRascunhoDaNota({
       return false;
     },
     aoContinuar(salvo) {
+      // Texto de uma nota que ainda não existia não vai por cima de uma que já existe.
+      if (salvo.versao === null && versao !== null) return false;
       aoRetomar({ title: salvo.titulo, content: salvo.descricao }, salvo.versao);
       return true;
     },
   });
-  if (atual && ativo && !estado.oferta) noRascunho.tentadas.add(gaveta);
+  // Rascunho ainda sem escolha não é desta edição, e ela não o tira de lá. Antes de a gaveta ser
+  // lida (a chave ainda vem do serviço), não se sabe se há um: nada é marcado.
+  if (!estado.oferta && atual && ativo && (estado.lida || estado.guardado))
+    noRascunho.tentadas.add(gaveta);
   if (estado.guardado) noRascunho.guardadas.add(gaveta);
   return { estado, grande: grande && salvamento.pendente() };
 }

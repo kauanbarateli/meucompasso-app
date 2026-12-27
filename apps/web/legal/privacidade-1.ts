@@ -146,7 +146,10 @@ export default {
     },
     {
       titulo: "Se outro aplicativo for ligado à sua conta",
-      paragrafos: ["Isto só existe se você ligar um aplicativo."],
+      paragrafos: [
+        "Isto só existe se você ligar um aplicativo.",
+        "Se for um agente, como o Claude Code ou o Codex, o que ele ler sai daqui e vai para o serviço dele, que passa a tratar esses dados pelas regras dele.",
+      ],
       dados: [
         {
           nome: "Quais aplicativos você ligou e o que autorizou",
@@ -166,6 +169,9 @@ export default {
       paragrafos: [
         "A conexão guarda qual conta você autorizou e as permissões que recebeu. Os códigos usados para autorizar e manter o acesso ficam cifrados.",
         "Quando você desconecta, o aplicativo corta o acesso e tenta obter a confirmação do outro serviço. Os códigos de acesso ficam guardados enquanto essa confirmação estiver pendente.",
+        "Dos arquivos do Google Drive que você escolheu, fica um resumo da conta que os escolheu, para religá-los se você conectar a mesma conta outra vez. O resumo não mostra qual é a conta e fica até a exclusão da sua conta no aplicativo.",
+        "Quando você autoriza as fotos separadamente, mostramos as fotos de participantes obtidas dos contatos daquela conta, somente nos eventos dela; sem correspondência única, mostramos iniciais. As imagens ficam só na memória da tela: não são guardadas nem entram na cópia dos dados.",
+        "A pesquisa no Gmail exige autorização separada para cada conta. Ela consulta a origem na hora e não guarda nem indexa o texto pesquisado, mensagens ou anexos. A leitura está restrita ao simulador nesta etapa; você pode desligá-la sem desligar a Agenda.",
       ],
     },
     {
@@ -286,15 +292,19 @@ export default {
             "A escolha e a chave vencem após trinta dias sem uso; a linha sai com a conta ou na limpeza em até 3 dias após vencer.",
         },
         {
-          nome: "A escolha de envio por calendário e referências opacas às ocorrências e instalações autorizadas.",
-          paraQue:
-            "Respeitar a escolha de quais reuniões podem ser enviadas e verificar cada envio.",
-          prazo:
-            "A escolha fica até a remoção do calendário ou da conta. Referências vencem até trinta dias após a reunião e são removidas com a regra ou a conta.",
+          nome: "A escolha de envio por calendário, situação e versão.",
+          paraQue: "Aplicar somente a escolha expressa da pessoa.",
+          prazo: "Até o calendário ser removido ou a conta ser excluída.",
         },
         {
-          nome: "O vínculo que você escolheu entre uma transcrição e uma ocorrência de calendário.",
-          paraQue: "Mostrar a reunião ligada ao evento escolhido.",
+          nome: "Referência opaca, instalação, ocorrência, versão e prazo de autorização.",
+          paraQue: "Confirmar a mesma ocorrência na autorização e no recebimento.",
+          prazo:
+            "Até a remoção da regra ou a exclusão da conta. A autorização vence até trinta dias após a reunião.",
+        },
+        {
+          nome: "A ligação escolhida entre uma transcrição e a ocorrência de um calendário.",
+          paraQue: "Mostrar a reunião ligada pela pessoa, sem inferir pelo título ou pelo horário.",
           prazo: "Até remover a transcrição, o calendário ou a conta.",
         },
         {
@@ -314,6 +324,11 @@ export default {
           prazo: "Até a exclusão da conta.",
         },
         {
+          nome: "A marca de cada reunião retirada: identificador da sessão e datas, sem título nem texto.",
+          paraQue: "Impedir que uma entrega antiga ou uma restauração traga a reunião de volta.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
           nome: "Os derivados das transcrições, seu tipo e a revisão de origem.",
           paraQue: "Apresentar e retirar os conteúdos derivados da transcrição.",
           prazo: "Até a exclusão da transcrição ou da conta.",
@@ -321,6 +336,31 @@ export default {
         {
           nome: "O andamento do resumo, a revisão e o custo previsto.",
           paraQue: "Informar o estado do resumo e controlar sua geração.",
+          prazo: "Até a exclusão da transcrição ou da conta.",
+        },
+        {
+          nome: "As regras que você ligou: o que cada uma acompanha, o nome com que você aparece nas reuniões e a situação.",
+          paraQue: "Fazer sozinho só o que você autorizou.",
+          prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "Quando cada regra agiu, sobre o quê, e se você desfez.",
+          paraQue: "Mostrar o histórico, desfazer e pausar a regra que errou.",
+          prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "O título e o registro de cada item que uma regra criou ou deixou de criar.",
+          paraQue: "Não criar duas vezes e desfazer só o que a regra criou.",
+          prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "O andamento da procura de tarefas, a revisão e o custo previsto.",
+          paraQue: "Informar o estado da procura e controlar sua execução.",
+          prazo: "Até a exclusão da transcrição ou da conta.",
+        },
+        {
+          nome: "O que você decidiu sobre cada sugestão de tarefa e qual fala a originou, sem o texto dela.",
+          paraQue: "Não propor de novo o que já virou tarefa e ligar a tarefa à reunião.",
           prazo: "Até a exclusão da transcrição ou da conta.",
         },
         {
@@ -366,6 +406,21 @@ export default {
             "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
           prazo:
             "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
+        },
+        {
+          nome: "Seus cursos, matérias, aulas e provas.",
+          paraQue: "Organizar seus estudos e mostrar o progresso pelas aulas.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Seus planos de estudo: a prova, o tempo por dia e o que cada sessão cobre.",
+          paraQue: "Distribuir o estudo na agenda até a prova e replanejar quando você pedir.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "O último curso que você abriu.",
+          paraQue: "Voltar ao curso que você estava vendo, em qualquer aparelho.",
+          prazo: "Enquanto a conta existir.",
         },
         {
           nome: "Os perfis do Painel, seus nomes e a disposição dos blocos.",
@@ -476,7 +531,7 @@ export default {
           prazo: "Enquanto a tarefa e a conta existirem.",
         },
         {
-          nome: "Que notas, compromissos, arquivos, livros, séries, filmes e reuniões você ligou a cada projeto.",
+          nome: "Que cursos, cadernos, notas, compromissos, arquivos, livros, séries, filmes e reuniões você ligou a cada projeto.",
           paraQue: "Reunir no projeto o que tem a ver com ele e levar você ao original.",
           prazo:
             "Enquanto o projeto e a conta existirem. Você pode desfazer a desvinculação até o 30º dia. A limpeza diária apaga o vínculo em até 33 dias.",
@@ -592,7 +647,7 @@ export default {
           prazo: "Enquanto o pagamento existir.",
         },
         {
-          nome: "A escolha de colunas e formatos do extrato para cada conta bancária.",
+          nome: "A escolha de colunas e formatos e os identificadores da conta OFX por conta bancária.",
           paraQue: "Lembrar como ler o próximo extrato dessa conta.",
           prazo: "Enquanto a conta existir.",
         },
@@ -602,7 +657,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "As linhas do extrato importado, com dia, descrição, valor e a ligação escolhida.",
+          nome: "As linhas do extrato importado, com dia, descrição, valor, identificadores OFX e a ligação escolhida.",
           paraQue: "Reconhecer linhas repetidas e reverter somente alterações do lote.",
           prazo: "Enquanto a conta existir. O arquivo original não fica guardado.",
         },
@@ -691,6 +746,22 @@ export default {
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
         },
         {
+          nome: "Um resumo temporário da rede e a contagem de tentativas de cadastro.",
+          paraQue: "Conter cadastros automáticos e proteger a disponibilidade do serviço.",
+          prazo: "Até 24 horas depois do fim da janela de contagem.",
+        },
+        {
+          nome: "Resumos temporários da conta, da rede ou da credencial e resultados de tentativas.",
+          paraQue: "Conter tentativas de senha e de código sem guardar o endereço de rede.",
+          prazo: "Até 24 horas depois do fim da janela de contagem.",
+        },
+        {
+          nome: "Uma reserva temporária de cadastro e um resumo da conta criada.",
+          paraQue: "Conter a criação de contas em concorrência sem guardar o endereço.",
+          prazo:
+            "Janela de 24 horas, mais até 24 horas para limpeza. As linhas ficam fora das cópias.",
+        },
+        {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
           paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
@@ -753,9 +824,19 @@ export default {
           prazo: "Apagado na limpeza diária, até 3 dias depois de nenhum acesso depender dele.",
         },
         {
-          nome: "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
-          paraQue: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
+          nome: "Cada aparelho em que você instalou o aplicativo e cada agente que você conectou: o nome, a versão instalada e a última vez que ele falou com o serviço.",
+          paraQue: "Dar acesso ao aplicativo e ao agente, e deixar você encerrar o de cada um.",
           prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Quantas chamadas cada agente conectado fez no minuto e no dia correntes.",
+          paraQue: "Limitar um agente que repete chamadas sem parar.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As ações que o assistente ou um agente propôs, com o que pediam e o que você decidiu.",
+          paraQue: "Pedir a sua confirmação antes de agir e mostrar o que foi feito.",
+          prazo: "Até 93 dias depois da proposta, ou até a conta ser excluída.",
         },
         {
           nome: "Os dias em que sua conta teve uma ação útil e a versão da lista de ações.",
@@ -869,7 +950,7 @@ export default {
           prazo: "Até a conta ser excluída.",
         },
         {
-          nome: "A referência a arquivo escolhido no Google Drive e sua conexão de origem, sem nome nem conteúdo.",
+          nome: "A referência a arquivo escolhido no Google Drive e sua conexão de origem, sem nome nem conteúdo. Desconectada a conta, um resumo dela, que não mostra qual é.",
           paraQue: "Permitir ligar o original a projetos e reconhecer uma referência indisponível.",
           prazo: "Até a exclusão da conta.",
         },
@@ -901,13 +982,6 @@ export default {
             "Da janela iniciada doze meses atrás ao futuro. O que sai da janela é apagado na limpeza diária; quando não for possível confirmar o fim de uma série, ela fica até a próxima verificação. Desligar a Agenda apaga a cópia imediatamente.",
         },
         {
-          nome: "Fotos de participantes obtidas dos contatos da conta conectada, quando você autoriza as fotos separadamente.",
-          paraQue:
-            "Mostrar a foto somente nos eventos daquela conta conectada; quando não há correspondência única, mostramos iniciais.",
-          prazo:
-            "As imagens ficam apenas temporariamente na memória da tela; saem ao fechar, desligar as fotos ou desconectar. Não entram na cópia dos dados.",
-        },
-        {
           nome: "Em forma cifrada, os códigos de autorização e de acesso à conta no outro serviço.",
           paraQue: "Concluir a autorização, usar e renovar o acesso e confirmar seu encerramento.",
           prazo:
@@ -924,9 +998,14 @@ export default {
           prazo: "Até a exclusão da conta.",
         },
         {
-          nome: "O índice da busca: as palavras dos títulos e textos das suas tarefas, notas, projetos e obras da Biblioteca, sem acento. É uma cópia que se refaz a partir dos originais e não vai no arquivo dos seus dados.",
+          nome: "O índice da busca: as palavras dos títulos e textos das suas tarefas, notas, projetos, arquivos, cursos e obras da Biblioteca, sem acento. É uma cópia que se refaz a partir dos originais e não vai no arquivo dos seus dados.",
           paraQue: "Encontrar o que você procura.",
           prazo: "Enquanto o registro e a conta existirem.",
+        },
+        {
+          nome: "Palavras das falas de transcrições autorizadas, sem acentos, e a revisão da origem.",
+          paraQue: "Encontrar uma fala da reunião.",
+          prazo: "Até a revisão ou retirada da transcrição, ou a exclusão da conta.",
         },
         {
           nome: "Os dez últimos registros que você abriu pela busca: tipo, identificador e hora.",

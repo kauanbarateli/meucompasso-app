@@ -4,7 +4,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 
 | Porta | Promete |
 |---|---|
-| `api.ts` | `criarApi`: recebe `Request` e devolve `Response` em `/api/v1/comandos` e `/api/v1/consultas/{nome}` |
+| `api.ts` | `criarApi`: recebe `Request` e devolve `Response` em `/api/v1/comandos`, `/api/v1/consultas/{nome}` e `/api/v1/lote-de-consultas` (ADR 0134) |
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
 | `atividade.ts` | lista os totais diários por série para a operação e calcula a série vigente no agendador |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
@@ -19,6 +19,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
 | `banco.ts` | `criarBanco` e `comoPessoa`, a única forma de chegar a dado de pessoa, e `lerComoPessoa`, sem escrita; `comoExecutor`, o papel da fila |
+| `limites-de-abuso.ts` | contagens atômicas por rede, conta e credencial para conter abuso |
 | `identidade.ts` | sessão a partir do pedido, por cookie ou `Bearer`, com a biblioteca de login por trás; a pergunta se há cookie de sessão, sem banco; as telas e a troca de código de `/oauth` para Mac, Timbro e agentes |
 
 ## Encerramento da própria ligação
@@ -52,8 +53,11 @@ negocia a lista com o aplicativo e vincula o cursor ao conjunto permitido
 - **O que o cliente autorizado pode é conferido a cada pedido**, na concessão da pessoa: as capacidades que valem são as atuais que ela também aceitou. O token não as carrega. Cookie e `Bearer` juntos são recusados. Decisão e limites no [ADR 0019](../../docs/adr/0019-autorizacao-unica-de-clientes.md).
 - **Campos de outro módulo.** Uma leitura pode usar `Contexto.temCapacidade` para esconder um campo de outro módulo. A própria operação continua exigindo a capacidade com que foi registrada.
 - **Número fora da faixa não entra.** `1e999` é recusado na leitura do pedido, sem recibo.
+- **Cadastro e recuperação protegidos.** Contagens atômicas por rede e gerais usam janelas de hora UTC e resumos com chave diária aleatória; acima do teto, pedem desafio visível. Ameaça: cadastros e pedidos automatizados afetarem a disponibilidade. Limite: o desafio disponível é simulador; os limites ficam desligados e não podem ser ativados em produção sem provedor real. A limpeza remove os contadores até 24 horas depois da janela.
+- **Recuperação por endereço.** O correio controla os envios por endereço; depois dos tetos, espaça a entrega sem calar a recuperação. Para endereço ainda não confirmado, a disputa conserva o limite próprio: atingido o teto, não envia outro link e mantém a resposta uniforme.
+- **Diagnóstico sem conteúdo.** Tipo, nome registrado, canal, código, duração, contagem e identificador do pedido; de erro interno, a classe e o código do banco, nunca a mensagem.
 - **Diagnóstico sem conteúdo.** A lista permite tipo, operação registrada, canal, código, duração, contagem, código do pedido, módulo, versão e referência opaca da conta. A falha leva classe e código técnico permitidos. A guarda expira em 30 dias. O [ADR 0064](../../docs/adr/0064-diagnostico-sem-conteudo.md) descreve os alertas e a entrega.
-- **Confirmação de senha.** Para impedir que um cookie roubado baste para uma ação sensível, `confirmarSenha` confere a senha da própria sessão web no pedido da ação. A porta devolve só o resultado, usa o mesmo limite e a mesma normalização do cadastro, e distingue recusa da senha, sessão ausente, token e falha do serviço. O limite de tentativas será compartilhado com a entrada no MC03-04.
+- **Confirmação de senha.** Para impedir que um cookie roubado baste para uma ação sensível, `confirmarSenha` confere a senha da própria sessão web no pedido da ação. A porta devolve só o resultado, usa o mesmo limite e a mesma normalização do cadastro, e distingue recusa da senha, sessão ausente, token e falha do serviço. Tentativas de ações autenticadas compartilham o limite pela sessão; a entrada conta por conta e rede.
 - **A senha em claro pode ficar na memória.** Ameaça: quem lê a memória do processo a encontra depois de o cadastro terminar. Motivo: o derivado é calculado antes da transação, para nenhuma conexão ficar presa, e chega à biblioteca pelo contexto assíncrono (`identidade.ts`). Uma conexão aberta durante o próprio cadastro herda esse contexto, e a senha fica enquanto ela viver. Limite: nenhum caminho a leva a outro pedido, porque quem espera resposta dessa conexão lê o próprio contexto, e o derivado só é entregue para a mesma senha.
 
 ## Pessoas ativas
@@ -214,6 +218,7 @@ O retrato de registros é somente leitura e tem prazo próprio de 10 minutos par
 
 Provas com PostgreSQL local e dados sintéticos em `packages/servidor/tests/exportacao.banco.test.ts` e `packages/servidor/tests/retrato.banco.test.ts`.
 
+A recuperação pendente permanece na fila até envio, substituição, recusa do provedor ou exclusão da conta. O token fica inativo até a tentativa de envio; depois vale por uma hora. Uma nova tentativa após o vencimento troca o token, sem ressuscitar um pedido revogado.
 A futura exclusão da conta (LG-02) deve chamar `comoPessoa` com `exclusaoDaConta: true` somente no fluxo autenticado de exclusão, para continuar disponível quando a cópia estiver atrasada. A opção não deve ser usada para outros comandos.
 
 Durante a pausa por atraso da cópia, o e-mail de recuperação de senha não é enviado; a pessoa pode tentar de novo depois da retomada.

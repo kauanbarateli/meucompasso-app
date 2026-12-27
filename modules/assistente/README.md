@@ -6,7 +6,7 @@ Controla a autorização de inteligência artificial por módulo e por conta con
 |---|---|
 | `dominio.ts` | Catálogo de fontes, seleção de autorizações exatas e teto em centavos. |
 | `contrato.ts` | Consulta dos Ajustes e comandos de autorização e revogação. |
-| `interface.tsx` | Seção Inteligência artificial em Ajustes na web e no Mac. |
+| `interface.tsx` | Seção Inteligência artificial em Ajustes e as ações propostas, na web e no Mac. |
 | `servidor.ts` | Registro, porta única de chamada, uso, exportação e exclusão. |
 
 Tudo começa desligado. O Cofre fica fora do catálogo. Retirar a autorização durante a chamada descarta o resultado. O registro de uso guarda data, fonte, quantidade e custo. O teto é por titular e por mês UTC. Custo positivo abaixo de um centavo ocupa um centavo. Sem informação confiável sobre o valor cobrado, o máximo reservado continua contado.
@@ -17,3 +17,5 @@ A cópia inclui as permissões e o uso de inteligência artificial. **Ameaça:**
 
 A previsão local consulta apenas fontes já autorizadas e não despacha ao fornecedor. Uma fonte pode fornecer partes do mesmo pedido; a reserva e a confirmação de permissão continuam valendo para o conjunto inteiro.
 A fonte de perguntas de Tarefas compartilha o cálculo do bloco de hoje. A resposta pronta usa a capacidade da sessão e as permissões nativas das origens, sem chamar um fornecedor; a pergunta livre ainda não está ligada. Decisão: [ADR 0114](../../docs/adr/0114-perguntas-com-fontes.md).
+
+As ações que o assistente e os agentes propõem só acontecem com o clique da pessoa, uma por vez. Quem monta o app entrega os módulos a `criarPropostas`, e cada um declara em `acoes` o que aceita que se proponha. Decisão: [ADR 0127](../../docs/adr/0127-acoes-propostas-e-confirmadas.md).

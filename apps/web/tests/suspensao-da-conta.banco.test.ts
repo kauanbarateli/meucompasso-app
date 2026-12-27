@@ -4,12 +4,17 @@ import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { mac } from "../../../packages/servidor/tests/aparelhos-apoio.ts";
+import { CAPACIDADES_DOS_APLICATIVOS } from "../servidor/aplicativos.ts";
 import { criarApiDaExclusao } from "../servidor/exclusao.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
 let ambiente: Ambiente;
 beforeAll(async () => {
-  ambiente = await abrirAmbiente({ conta: CONTA, modulos: MODULOS });
+  ambiente = await abrirAmbiente({
+    conta: CONTA,
+    modulos: MODULOS,
+    capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
+  });
 });
 afterAll(() => ambiente?.fechar());
 
@@ -45,6 +50,7 @@ it("suspende só o titular sem apagar seus dados e permite retomá-los ao desist
     identidade: ambiente.identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
   });
   const resposta = await desistir(
@@ -55,7 +61,7 @@ it("suspende só o titular sem apagar seus dados e permite retomá-los ao desist
   );
   expect(resposta.status).toBe(200);
   expect((await a.consulta("minhaConta")).status).toBe(200);
-  expect((await a.consulta("listaDeTarefas")).corpo.data).toEqual(
+  expect((await a.consulta("listaDeTarefas")).corpo.data.tarefas).toEqual(
     expect.arrayContaining([expect.objectContaining({ id: tarefa })]),
   );
 });
@@ -77,6 +83,7 @@ it("confirma a senha e só o titular pode desistir durante a espera", async () =
     identidade: ambiente.identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
   });
   const pedir = (password: string) =>
@@ -188,6 +195,7 @@ it("desistir conserva o tempo de validade dos aparelhos sem ressuscitar os venci
     identidade: ambiente.identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
   });
   const desistir = () =>
@@ -235,6 +243,7 @@ it("o Mac que estava no 29º dia renova depois da desistência", async () => {
     identidade: ambiente.identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
   });
   expect((await aplicativo.renovar(entrada.renovacao)).status).toBe(403);
@@ -278,6 +287,7 @@ it("não prolonga a folga da resposta perdida pela suspensão", async () => {
     identidade: ambiente.identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
   });
   const desistiu = await tratar(
@@ -357,6 +367,7 @@ it("não suspende se a sessão termina durante a confirmação da senha", async 
     identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
   });
   const resposta = await tratar(
@@ -428,6 +439,7 @@ it("um trabalho já tomado para antes de gravar e volta à fila sem consumir ten
     identidade: ambiente.identidade,
     relogio: ambiente.relogio,
     origem: ORIGEM,
+    aceite: ambiente.fontes,
     exclusaoDisponivel: true,
   });
   const resposta = await tratar(
@@ -443,7 +455,7 @@ it("um trabalho já tomado para antes de gravar e volta à fila sem consumir ten
 
 it("renovações acima do tamanho do pool terminam com suspensão entre consulta e emissão", async () => {
   const pessoa = await ambiente.pessoa();
-  const aplicativo = mac(ambiente);
+  const aplicativo = mac(ambiente, "listaDeTarefas");
   const entradas = [];
   for (let i = 0; i < 11; i++) entradas.push(await aplicativo.entrar(pessoa));
 
@@ -494,6 +506,7 @@ it("renovações acima do tamanho do pool terminam com suspensão entre consulta
       identidade: ambiente.identidade,
       relogio: ambiente.relogio,
       origem: ORIGEM,
+      aceite: ambiente.fontes,
       exclusaoDisponivel: true,
     });
     expect(

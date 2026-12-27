@@ -1,6 +1,6 @@
 /** A tela Finanças: o resumo, as contas a pagar do mês e os lançamentos. */
 import type { Fuso } from "@app/base/tempo";
-import { useCliente, useDiaDeHoje, useEsquecer } from "@app/cliente/interface";
+import { useCliente, useDiaDeHoje, useEsquecer, useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -163,12 +163,14 @@ function Criar({ escolher }: { escolher: (janela: Janela) => void }) {
 export function TelaFinancas() {
   const [mes, setMes] = useState<string | null>(null);
   const { dados, erro, hoje, recarregar, cobrir } = useMes(mes);
-  const [janela, setJanela] = useState<Janela | null>(null);
+  const janela = useJanelaAberta<Janela>();
+  const abrirJanela = janela.abrir;
+  const [buscado, definirBuscado] = useState<{ id: string; mes: string } | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const { guardar, aviso } = useDesfazer(recarregar);
   const esquecer = useEsquecer();
   const abrirConta = (id: string | null, acionador: HTMLElement) =>
-    setJanela({ de: "conta", id, acionador });
+    abrirJanela({ de: "conta", id, acionador });
 
   // Quem vem da Central traz a conta no endereço, que sai dali assim que ela abre.
   useEffect(() => {
@@ -177,8 +179,43 @@ export function TelaFinancas() {
     if (!id || !titulo.current) return;
     url.searchParams.delete("conta");
     history.replaceState(history.state, "", url);
-    setJanela({ de: "conta", id, acionador: titulo.current });
+    abrirJanela({ de: "conta", id, acionador: titulo.current });
+  }, [abrirJanela]);
+
+  useEffect(() => {
+    function lerDestino() {
+      const url = new URL(location.href);
+      const id = url.searchParams.get("lancamento");
+      const periodo = url.searchParams.get("mes");
+      if (
+        !id ||
+        !periodo ||
+        !/^[0-9a-f-]{36}$/.test(id) ||
+        !/^\d{4}-(0[1-9]|1[0-2])$/.test(periodo)
+      )
+        return;
+      url.searchParams.delete("lancamento");
+      url.searchParams.delete("mes");
+      history.replaceState(history.state, "", url);
+      setMes(periodo);
+      definirBuscado({ id, mes: periodo });
+    }
+    lerDestino();
+    window.addEventListener("popstate", lerDestino);
+    return () => window.removeEventListener("popstate", lerDestino);
   }, []);
+  useEffect(() => {
+    if (!buscado || !dados || dados.mes.mes !== buscado.mes || !titulo.current) return;
+    const lancamento = dados.extrato.lancamentos.find((item) => item.id === buscado.id);
+    if (lancamento)
+      abrirJanela({
+        de: "lancamento",
+        id: lancamento.id,
+        transferencia: lancamento.tipo === "transferencia",
+        acionador: titulo.current,
+      });
+    definirBuscado(null);
+  }, [abrirJanela, buscado, dados]);
 
   function mudouOculto(oculto: boolean) {
     if (oculto) cobrir();
@@ -197,7 +234,6 @@ export function TelaFinancas() {
   const mostrar = dados && !semInternet(erro) ? dados : null;
   // Uma releitura que falha não fecha a janela que está aberta, nem leva o que se escreveu.
   const contas = dados?.extrato.contasBancarias ?? [];
-  const fecharJanela = () => setJanela(null);
 
   return (
     <section className="financas">
@@ -208,7 +244,7 @@ export function TelaFinancas() {
           </h1>
           {mostrar && <p>{mesComAno(mostrar.mes.mes)}</p>}
         </div>
-        <Criar escolher={setJanela} />
+        <Criar escolher={abrirJanela} />
       </header>
       {aviso}
       {mostrar ? (
@@ -220,12 +256,12 @@ export function TelaFinancas() {
             extrato={mostrar.extrato}
             aPagar={mostrar.mes.aPagar}
             aoMudar={mudouOculto}
-            adicionarBanco={(acionador) => setJanela({ de: "banco", id: null, acionador })}
-            editarBanco={(id, acionador) => setJanela({ de: "banco", id, acionador })}
+            adicionarBanco={(acionador) => abrirJanela({ de: "banco", id: null, acionador })}
+            editarBanco={(id, acionador) => abrirJanela({ de: "banco", id, acionador })}
           />
           <Cartoes
             extrato={mostrar.extrato}
-            abrir={(aberta, acionador) => setJanela({ ...aberta, acionador })}
+            abrir={(aberta, acionador) => abrirJanela({ ...aberta, acionador })}
           />
           <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
           <Previsao dados={mostrar.previsao} abrir={abrirConta} />
@@ -238,12 +274,12 @@ export function TelaFinancas() {
           </div>
           <Lancamentos
             extrato={mostrar.extrato}
-            importar={(acionador) => setJanela({ de: "extrato", acionador })}
+            importar={(acionador) => abrirJanela({ de: "extrato", acionador })}
             novo={(acionador) =>
-              setJanela({ de: "lancamento", id: null, transferencia: false, acionador })
+              abrirJanela({ de: "lancamento", id: null, transferencia: false, acionador })
             }
             abrir={(lancamento, acionador) =>
-              setJanela({
+              abrirJanela({
                 de: "lancamento",
                 id: lancamento.id,
                 transferencia: lancamento.tipo === "transferencia",
@@ -261,74 +297,77 @@ export function TelaFinancas() {
       ) : (
         <Esqueleto rotulo="Carregando as finanças…" />
       )}
-      {janela?.de === "conta" && (
-        <JanelaDaConta
-          key={janela.id ?? "nova"}
-          id={janela.id}
-          {...(janela.sentido && { sentido: janela.sentido })}
-          acionador={janela.acionador}
-          aoFechar={fecharJanela}
-          reler={recarregar}
-          aoMudar={(desfazivel) => {
-            guardar(desfazivel ?? null);
-            recarregar();
-          }}
-        />
-      )}
-      {janela?.de === "lancamento" && dados && (
-        <JanelaDeLancamento
-          lancamento={dados.extrato.lancamentos.find(({ id }) => id === janela.id) ?? null}
-          transferencia={janela.transferencia}
-          contas={contas}
-          hoje={hoje ?? dados.extrato.hoje}
-          acionador={janela.acionador}
-          aoFechar={fecharJanela}
-          aoMudar={(desfazivel) => {
-            guardar(desfazivel ?? null);
-            recarregar();
-          }}
-        />
-      )}
-      {janela?.de === "extrato" && dados && (
-        <JanelaDeExtrato
-          contas={contas}
-          oculto={dados.extrato.oculto}
-          acionador={janela.acionador}
-          aoFechar={fecharJanela}
-        />
-      )}
-      {janela?.de === "banco" && (
-        <JanelaDeBanco
-          conta={contas.find(({ id }) => id === janela.id) ?? null}
-          acionador={janela.acionador}
-          aoFechar={fecharJanela}
-          aoMudar={recarregar}
-        />
-      )}
-      {janela?.de === "cartao" && (
-        <JanelaDoCartao
-          cartao={janela.cartao}
-          acionador={janela.acionador}
-          aoFechar={fecharJanela}
-          aoMudar={recarregar}
-        />
-      )}
-      {janela?.de === "compra" && (
-        <JanelaDaCompra
-          cartao={janela.cartao}
-          acionador={janela.acionador}
-          aoFechar={fecharJanela}
-          aoMudar={recarregar}
-        />
-      )}
-      {janela?.de === "faturas" && (
-        <JanelaDaFatura
-          cartao={janela.cartao}
-          acionador={janela.acionador}
-          aoFechar={fecharJanela}
-          aoMudar={mudouOsPlanos}
-        />
-      )}
+      {janela.montar((aberta, fechar) => (
+        <>
+          {aberta.de === "conta" && (
+            <JanelaDaConta
+              id={aberta.id}
+              {...(aberta.sentido && { sentido: aberta.sentido })}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              reler={recarregar}
+              aoMudar={(desfazivel) => {
+                guardar(desfazivel ?? null);
+                recarregar();
+              }}
+            />
+          )}
+          {aberta.de === "lancamento" && dados && (
+            <JanelaDeLancamento
+              lancamento={dados.extrato.lancamentos.find(({ id }) => id === aberta.id) ?? null}
+              transferencia={aberta.transferencia}
+              contas={contas}
+              hoje={hoje ?? dados.extrato.hoje}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoMudar={(desfazivel) => {
+                guardar(desfazivel ?? null);
+                recarregar();
+              }}
+            />
+          )}
+          {aberta.de === "extrato" && dados && (
+            <JanelaDeExtrato
+              contas={contas}
+              oculto={dados.extrato.oculto}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+            />
+          )}
+          {aberta.de === "banco" && (
+            <JanelaDeBanco
+              conta={contas.find(({ id }) => id === aberta.id) ?? null}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoMudar={recarregar}
+            />
+          )}
+          {aberta.de === "cartao" && (
+            <JanelaDoCartao
+              cartao={aberta.cartao}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoMudar={recarregar}
+            />
+          )}
+          {aberta.de === "compra" && (
+            <JanelaDaCompra
+              cartao={aberta.cartao}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoMudar={recarregar}
+            />
+          )}
+          {aberta.de === "faturas" && (
+            <JanelaDaFatura
+              cartao={aberta.cartao}
+              acionador={aberta.acionador}
+              aoFechar={fechar}
+              aoMudar={mudouOsPlanos}
+            />
+          )}
+        </>
+      ))}
     </section>
   );
 }

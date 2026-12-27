@@ -77,3 +77,19 @@ describe("ordem e contagem", () => {
     expect(quantidadeDeResultados(7, true)).toBe("7 resultados ou mais");
   });
 });
+
+it("campos declarados como dinheiro não entram no texto pesquisável", () => {
+  const item = {
+    id: "sintetico",
+    titulo: "Lançamento",
+    texto: "",
+    origem: null,
+    mudadoEm: "2026-01-01",
+    campos: [
+      { tipo: "texto" as const, valor: "Despesa sintética" },
+      { tipo: "dinheiro" as const, valor: 987654321 },
+    ],
+  };
+  expect(ordenar([item], ["987654321"])).toEqual([]);
+  expect(ordenar([item], ["despesa"])).toHaveLength(1);
+});

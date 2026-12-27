@@ -134,6 +134,31 @@
       "arquivo": "202612271640_painel_nunca_desliga.sql",
       "sha256": "e241b341fcc86b3fdc37396576f58bfc0c60f6c271e4289ecee256f0ae2c8aa6",
       "motivo": "A regra só recusa desligar o Painel, que nenhuma tela oferece desligar. A tabela é da operação e tem poucas linhas; nada foi publicado."
+    },
+    {
+      "arquivo": "202612271650_revisao_no_diagnostico.sql",
+      "sha256": "c79a646031e16645e4349aa737500ce8332f2ec8032f0010fd481b6f7093f2ab",
+      "motivo": "Troca a regra das chaves do diagnóstico por outra mais larga, com NOT VALID, e o VALIDATE vem em arquivo separado. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612271520_finalidade_gmail.sql",
+      "sha256": "d8f59f1bc6e7ce0a7703adbfeb7f4b18f7643dcfc53efa2340a04bfcd46d274d",
+      "motivo": "Só alarga a lista de finalidades com o Gmail; nenhuma linha deixa de valer e nada foi publicado."
+    },
+    {
+      "arquivo": "202612271700_identidade_ofx.sql",
+      "sha256": "afc78ee77aca7e32ee4972c21e7b983a4e5fe502cc591603bf7f826e05427efc",
+      "motivo": "Colunas novas e vazias: a regra não alcança linha existente e nada foi publicado."
+    },
+    {
+      "arquivo": "202612271540_retirada_de_reuniao.sql",
+      "sha256": "0a68260d69a57a152a6a5347abdd81b7f14bc4829796455f318636a3361ccb52",
+      "motivo": "Recria o índice da revisão recebida só para o que não foi retirado; nenhuma linha sai e nada foi publicado."
+    },
+    {
+      "arquivo": "202612270002_limite_cadastro_por_rede.sql",
+      "sha256": "3f0e443c06aa150c62b0f4784bbe2598aa8218a4e2bf1f736c3013d36b4d0f7c",
+      "motivo": "Tira do serviço a escrita direta na chave diária de rede, criada na migração anterior do mesmo ticket; só as funções fechadas escrevem nela. Nada foi publicado."
     }
   ],
   "horarioRepetido": [
@@ -166,6 +191,13 @@
         "202612271200_versoes_de_nota.sql"
       ],
       "motivo": "Nasceram em branches paralelas; a ordem pelo nome é fixa e nada foi publicado."
+    },
+    {
+      "arquivos": [
+        "202612270001_carga_eventos_google.sql",
+        "202612270001_chave_diaria_de_rede.sql"
+      ],
+      "motivo": "Nasceram em branches paralelas e mexem em tabelas diferentes; a ordem pelo nome é fixa e nada foi publicado."
     }
   ]
 }

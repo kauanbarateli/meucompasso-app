@@ -1,6 +1,6 @@
 import { type DiaCivil, diaCivilDe, fuso, instante, somarDias } from "@app/base/tempo";
 import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useJanelaAberta } from "@app/cliente/interface";
 import { Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { ocorrenciasNoDia } from "../dominio.ts";
@@ -43,10 +43,10 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
     if (mascara && dados?.google && filtrosIguais(mascara, dados.google.filter))
       mascararFiltro(cliente.dados.conta, null);
   }, [cliente.dados.conta, dados, mascara]);
-  const [externa, setExterna] = useState<{
+  const externa = useJanelaAberta<{
     ocorrencia: HorarioDaSemana;
     acionador: HTMLElement;
-  } | null>(null);
+  }>();
   const { atual: janela, abrir: abrirJanela, encerrar } = useAbertura<JanelaAberta>();
   const [aviso, setAviso] = useState<{ texto: string; desfazer?: Comando; erro?: string } | null>(
     null,
@@ -258,7 +258,7 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
             escolherDia={escolherDia}
             criar={(posicao, acionador) => abrirJanela({ modo: "nova", posicao, acionador })}
             abrir={(ocorrencia, acionador) => {
-              if (ocorrencia.external) setExterna({ ocorrencia, acionador });
+              if (ocorrencia.external) externa.abrir({ ocorrencia, acionador });
               else abrirJanela({ modo: "editar", ocorrencia, acionador });
             }}
             mover={(ocorrencia, posicao, acionador) => {
@@ -266,20 +266,19 @@ function TelaAgenda({ noEvento }: { noEvento?: NoEvento }) {
                 abrirJanela({ modo: "mover", ocorrencia, posicao, acionador });
             }}
           />
-          {externa && (
+          {externa.montar(({ ocorrencia, acionador }, fechar) => (
             <DetalheExterno
-              key={`${externa.ocorrencia.event_id}:${externa.ocorrencia.original_date}`}
-              ocorrencia={externa.ocorrencia}
-              acionador={externa.acionador}
+              ocorrencia={ocorrencia}
+              acionador={acionador}
               fuso={dados.time_zone}
               versao={dados.google?.version}
               aoAtualizar={reler}
               aoFechar={() => {
-                setExterna(null);
+                fechar();
                 reler();
               }}
             />
-          )}
+          ))}
           {janela && (
             <JanelaDaAgenda
               key={janela.numero}

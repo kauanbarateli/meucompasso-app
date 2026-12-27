@@ -2,6 +2,21 @@ import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
 
 export const inventario: readonly DeclaracaoDeTabela[] = [
   {
+    tabela: "public.meeting_search_entries",
+    colunas: {
+      owner_id: "identificacao",
+      transcript_id: "identificacao",
+      id: "identificacao",
+      version: "tecnico",
+      source_revision: "tecnico",
+      words: "texto",
+    },
+    guarda: "Palavras das falas de transcrições autorizadas, sem acentos, e a revisão da origem.",
+    para: "Encontrar uma fala da reunião.",
+    prazo: "Até a revisão ou retirada da transcrição, ou a exclusão da conta.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
     tabela: "public.meeting_publications",
     colunas: {
       owner_id: "identificacao",
@@ -19,6 +34,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       occurrence_ref: "tecnico",
       device_id: "identificacao",
       take_over: "tecnico",
+      after_withdrawal: "tecnico",
+      withdrawn_at: "tecnico",
     },
     guarda:
       "Sessão, publicação, revisão, aplicativo e instalação autorizados, troca de instalação confirmada, versão do aviso e referência à cópia recebida.",
@@ -38,6 +55,20 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "O identificador de cada envio, a publicação e a data de recebimento.",
     para: "Reconhecer um reenvio e devolver o mesmo recibo.",
+    prazo: "Até a exclusão da conta.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.meeting_withdrawals",
+    colunas: {
+      owner_id: "identificacao",
+      session_id: "identificacao",
+      withdrawn_at: "tecnico",
+      recorded_at: "tecnico",
+    },
+    guarda:
+      "A marca de cada reunião retirada: identificador da sessão e datas, sem título nem texto.",
+    para: "Impedir que uma entrega antiga ou uma restauração traga a reunião de volta.",
     prazo: "Até a exclusão da conta.",
     recebe: ["hospedagem", "banco"],
   },
@@ -62,6 +93,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     colunas: {
       owner_id: "identificacao",
       id: "tecnico",
+      version: "tecnico",
       rule_id: "identificacao",
       rule_version: "tecnico",
       device_id: "identificacao",
@@ -73,7 +105,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "Referência opaca, instalação, ocorrência, versão e prazo de autorização.",
     para: "Confirmar a mesma ocorrência na autorização e no recebimento.",
-    prazo: "Até a remoção da regra ou a exclusão da conta.",
+    prazo:
+      "Até a remoção da regra ou a exclusão da conta. A autorização vence até trinta dias após a reunião.",
     recebe: ["hospedagem", "banco"],
   },
   {
@@ -127,6 +160,47 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "O andamento do resumo, a revisão e o custo previsto.",
     para: "Informar o estado do resumo e controlar sua geração.",
+    prazo: "Até a exclusão da transcrição ou da conta.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.meeting_suggestion_state",
+    colunas: {
+      owner_id: "identificacao",
+      id: "identificacao",
+      version: "tecnico",
+      source_revision: "tecnico",
+      status: "tecnico",
+      request_id: "tecnico",
+      estimated_cents: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda: "O andamento da procura de tarefas, a revisão e o custo previsto.",
+    para: "Informar o estado da procura e controlar sua execução.",
+    prazo: "Até a exclusão da transcrição ou da conta.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.meeting_suggestion_decisions",
+    colunas: {
+      owner_id: "identificacao",
+      id: "identificacao",
+      version: "tecnico",
+      transcript_id: "identificacao",
+      utterance_id: "identificacao",
+      utterance_print: "tecnico",
+      title_print: "tecnico",
+      ordinal: "tecnico",
+      status: "tecnico",
+      source_revision: "tecnico",
+      task_version: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda:
+      "O que você decidiu sobre cada sugestão de tarefa e qual fala a originou, sem o texto dela.",
+    para: "Não propor de novo o que já virou tarefa e ligar a tarefa à reunião.",
     prazo: "Até a exclusão da transcrição ou da conta.",
     recebe: ["hospedagem", "banco"],
   },

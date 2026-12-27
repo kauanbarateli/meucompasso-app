@@ -79,6 +79,8 @@ const ponteSimulada = {
   entrouOutraConta: false,
   pedidos: [] as string[],
   pedidosDeRede: [] as string[],
+  /** Os nomes das consultas, para a falha do consumo dizer quais saíram. */
+  consultas: [] as string[],
   precisaRenovar() {
     return Date.now() >= acessoSimuladoVence - 60_000;
   },
@@ -137,13 +139,19 @@ type Mensagem =
       type: "alertas";
       action: "situacao" | "pedir" | "ligar" | "desligar" | "mostrarTitulo" | "esconderTitulo";
     }
-  | { type: "consultar"; name: string; params?: Record<string, string> }
+  | { type: "consultar"; name: string; params?: Record<string, string>; doLote?: true }
+  | { type: "consultarLote"; queries: { name: string; params?: Record<string, string> }[] }
   | { type: "enviar"; operation: Operacao };
 
-async function atender(mensagem: Mensagem) {
+type Resposta = { ok: boolean; data?: unknown; error?: unknown };
+
+async function atender(mensagem: Mensagem): Promise<Resposta & Record<string, unknown>> {
   ponteSimulada.pedidos.push(mensagem.type);
+  if (mensagem.type === "consultar") ponteSimulada.consultas.push(mensagem.name);
+  // O que veio de um lote já foi contado nele: a rede é um pedido só.
   if (
-    mensagem.type === "consultar" ||
+    (mensagem.type === "consultar" && !mensagem.doLote) ||
+    mensagem.type === "consultarLote" ||
     mensagem.type === "enviar" ||
     (mensagem.type === "copia" && mensagem.action === "motorReceber")
   ) {
@@ -158,6 +166,26 @@ async function atender(mensagem: Mensagem) {
     ponteSimulada.pedidosDeRede.push(mensagem.type === "copia" ? mensagem.action : mensagem.type);
   }
   const sobreOAcesso = { contract: "ponte-mac/v1", ok: true };
+  // Cada uma passa pelo `postMessage` de agora: o roteiro que intercepta uma consulta a alcança.
+  if (mensagem.type === "consultarLote") {
+    const { webkit } = window as unknown as {
+      webkit: { messageHandlers: { ponte: { postMessage(m: Mensagem): Promise<Resposta> } } };
+    };
+    const respostas = await Promise.all(
+      mensagem.queries.map((uma) =>
+        webkit.messageHandlers.ponte.postMessage({
+          contract: "ponte-mac/v1",
+          type: "consultar",
+          ...uma,
+          doLote: true,
+        } as Mensagem),
+      ),
+    );
+    return {
+      ...sobreOAcesso,
+      data: respostas.map(({ ok, data, error }) => (ok ? { data } : { error })),
+    };
+  }
   // Como no app, a conta de ensaio não tem o que pedir ao navegador.
   if (mensagem.type === "entrar" && lerAcesso().status !== "automatico") {
     ponteSimulada.acessar({ status: "entrando" });
@@ -336,7 +364,7 @@ Object.assign(window, {
         async postMessage(mensagem: Mensagem) {
           const resposta = await atender(structuredClone(mensagem));
           const atendidaPeloServico =
-            resposta.ok && (mensagem.type === "consultar" || mensagem.type === "enviar");
+            resposta.ok && ["consultar", "consultarLote", "enviar"].includes(mensagem.type);
           const hora =
             ponteSimulada.horaDoServico ?? (atendidaPeloServico ? relogio.agora() : undefined);
           return structuredClone({ ...resposta, ...(hora && { server_time: hora }) });

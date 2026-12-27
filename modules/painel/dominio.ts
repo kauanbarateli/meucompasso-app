@@ -364,7 +364,17 @@ export function calcularVeu(amostras: readonly CorDaCapa[], tema: TemaDaCapa) {
   )
     throw new RangeError("Cor inválida.");
   const suficiente = (alpha: number) =>
-    amostras.every((pixel) => contrasteSobreVeu(pixel, tema, alpha) >= 4.5);
+    amostras.every((pixel) => {
+      // A composição e a leitura do navegador quantizam os canais em etapas distintas.
+      const pior = pixel.map((canal) => {
+        const composto = canal * (1 - alpha) + (tema === "claro" ? 255 : 0) * alpha;
+        return Math.max(
+          0,
+          Math.min(255, tema === "claro" ? Math.floor(composto) - 2 : Math.ceil(composto) + 2),
+        );
+      }) as unknown as CorDaCapa;
+      return contrasteSobreVeu(pior, tema, 0) >= 4.5;
+    });
   if (suficiente(0)) return 0;
   let baixo = 0;
   let alto = 1;

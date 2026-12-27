@@ -23,6 +23,8 @@ public protocol CopiaNaCasca: AnyObject {
     func tarefasNoMac(de titular: String) -> TarefasNoMac?
     /// Passados os 30 dias sem o serviço responder.
     func trancadaPorPrazo(de titular: String) -> Bool
+    func vencimentoDoContato(de titular: String) -> Date?
+    func horaDaCopia(de titular: String) -> Date?
 }
 
 /// Sem cópia em disco, não há relação guardada nem o que conferir.
@@ -32,6 +34,8 @@ extension CopiaNaCasca {
     public func apagarPrevistos(de titular: String) {}
     public func tarefasNoMac(de titular: String) -> TarefasNoMac? { nil }
     public func trancadaPorPrazo(de titular: String) -> Bool { false }
+    public func vencimentoDoContato(de titular: String) -> Date? { nil }
+    public func horaDaCopia(de titular: String) -> Date? { nil }
 }
 
 /// Coordena uma cópia por conta da janela. A rede continua sendo o primeiro lugar que dá os dados.
@@ -212,6 +216,19 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         copiaDosAlertas(titular)?.prazoVenceu(agora()) ?? false
     }
 
+    func vencimentoDoContato(de titular: String) -> Date? {
+        copiaDosAlertas(titular)?.vencimentoDoContato(agora())
+    }
+
+    func horaDaCopia(de titular: String) -> Date? {
+        guard let sessao = ativa, sessao.copia.titular == titular, let hora = sessao.ultimaHora else { return nil }
+        let formato = ISO8601DateFormatter()
+        formato.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let data = formato.date(from: hora) { return data }
+        formato.formatOptions = [.withInternetDateTime]
+        return formato.date(from: hora)
+    }
+
     func apagar(de titular: String) async throws {
         // Primeiro param a carga e a leitura da conta: nada grava depois de apagado.
         if ativa?.copia.titular == titular { contaMudou(de: titular, para: nil) }
@@ -240,6 +257,24 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         let sessao = ativa
         let pedido = sessao?.registrarPedido()
         let resposta = await cliente.consultar(nome, parametros: parametros, tela: tela)
+        return await receber(resposta, de: nome, na: sessao, pedido: pedido, tela: tela)
+    }
+
+    /// Num lote, cada resposta vale para a cópia o que valeria sozinha.
+    func consultarEmLote(_ consultas: [ConsultaDaPonte], tela: Int) async -> [RespostaDoServico] {
+        let sessao = ativa
+        let pedido = sessao?.registrarPedido()
+        let respostas = await cliente.consultarEmLote(consultas, tela: tela)
+        var recebidas: [RespostaDoServico] = []
+        for (uma, resposta) in zip(consultas, respostas) {
+            recebidas.append(await receber(resposta, de: uma.nome, na: sessao, pedido: pedido, tela: tela))
+        }
+        return recebidas
+    }
+
+    private func receber(
+        _ resposta: RespostaDoServico, de nome: String, na sessao: Sessao?, pedido: Int?, tela: Int
+    ) async -> RespostaDoServico {
         if let sessao, let pedido, ativa === sessao, tela == sessao.tela {
             switch resposta.resultado {
             case .dados(let dados):

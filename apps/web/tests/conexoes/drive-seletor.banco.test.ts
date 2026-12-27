@@ -1,5 +1,7 @@
 import type { Id } from "@app/base/identificadores";
 import { fuso } from "@app/base/tempo";
+import { respostaDaBusca } from "@app/busca/contrato";
+import { criarBuscaNoServidor } from "@app/busca/servidor";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { type ContaSintetica, criarDriveSimulado } from "@app/conectores/google/simulador-drive";
 import { provedorDoGoogle } from "@app/conexoes/servidor";
@@ -293,13 +295,19 @@ it("o arquivo selecionado entra em projeto pela porta de tipos vinculáveis", as
     kind: { next: "arquivo_google" },
     target: { next: arquivo.id },
   });
-  const resposta = await api.tratar(
-    new Request(`${ORIGEM}/api/v1/consultas/itensDoProjeto?id=${projeto}`, {
-      headers: { cookie: pessoa.cookie, "x-app-account": pessoa.titular },
-    }),
-  );
-  const corpo = await resposta.json();
-  expect(corpo.data.grupos).toEqual(
+  const itens = async (fora = "") => {
+    const resposta = await api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/itensDoProjeto?id=${projeto}${fora}`, {
+        headers: { cookie: pessoa.cookie, "x-app-account": pessoa.titular },
+      }),
+    );
+    return (await resposta.json()).data;
+  };
+  // A leitura da tela não pergunta ao Google: ela marca o grupo que tem nome para buscar.
+  expect((await itens()).grupos).toEqual([
+    expect.objectContaining({ tipo: "arquivo_google", deFora: true }),
+  ]);
+  expect((await itens("&fora=sim")).grupos).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         tipo: "arquivo_google",
@@ -327,7 +335,8 @@ it("a navegação ampla exige concessão por conta e só lê o simulador", async
     );
     return resposta.json();
   }
-  expect((await navegar()).data).toBeNull();
+  // Sem a concessão, a consulta não existe para esta conta: o serviço não responde `data` nulo.
+  expect(await navegar()).toMatchObject({ error: { code: "nao_encontrado" } });
   const resposta = await bancada.iniciarNaApi(pessoa, "google", conexao, undefined, "drive_amplo");
   expect(resposta.status).toBe(200);
   const endereco = ((await resposta.json()) as { data: { endereco: string } }).data.endereco;
@@ -338,15 +347,15 @@ it("a navegação ampla exige concessão por conta e só lê o simulador", async
   expect((await navegar()).data.arquivos).toEqual([
     expect.objectContaining({ id: "arquivo-a", nome: "Sintético" }),
   ]);
-  async function registrar(externo: string) {
+  async function registrar(externo: string, quem = pessoa) {
     const entity_id = bancada.ambiente.novoId();
     const resposta = await bancada.api.tratar(
       new Request(`${ORIGEM}/api/v1/comandos`, {
         method: "POST",
         headers: {
-          cookie: pessoa.cookie,
+          cookie: quem.cookie,
           origin: ORIGEM,
-          "x-app-account": pessoa.titular,
+          "x-app-account": quem.titular,
           "content-type": "application/json",
         },
         body: JSON.stringify({
@@ -380,7 +389,13 @@ it("a navegação ampla exige concessão por conta e só lê o simulador", async
       body: JSON.stringify({ conexao, nome: "Sintético" }),
     }),
   );
-  expect((await alheia.json()).data).toBeNull();
+  expect(alheia.status).toBe(404);
+  // Nem registra pela conta da dona um arquivo que só ela alcança.
+  expect((await registrar("arquivo-a", outra)).recibo).toMatchObject({
+    result: "rejected",
+    code: "sem_permissao",
+  });
+  expect(await linhas(outra)).toEqual([]);
   expect(drive.pedidos().every(({ metodo }) => metodo === "GET")).toBe(true);
 });
 
@@ -401,4 +416,108 @@ it("recusar acesso amplo conserva a Agenda e os arquivos escolhidos", async () =
       expect.objectContaining({ id: "consultar_drive_amplo", concedida: false }),
     ]),
   );
+});
+
+it("a busca relê apenas os vínculos escolhidos e respeita outra conta e o desligamento", async () => {
+  const a = await bancada.pessoa();
+  const b = await bancada.pessoa();
+  const conexao = await conectarDrive(a);
+  await bancada.voltarSeletorNaApi(a, (await abrir(a, conexao)).volta);
+  const modulos = [contaNoServidor, bancada.conexoes.modulo];
+  const busca = criarBuscaNoServidor({ modulos, ids: bancada.ambiente.fontes.ids });
+  const api = criarApi({
+    ...bancada.ambiente.fontes,
+    aceitesExigidos: exigidos(),
+    modulos: [...modulos, busca],
+  });
+  async function procurar(pessoa: Pessoa) {
+    const resposta = await api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/buscar`, {
+        method: "POST",
+        headers: {
+          cookie: pessoa.cookie,
+          "x-app-account": pessoa.titular,
+          origin: ORIGEM,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ termo: "sintetico" }),
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    return respostaDaBusca.parse((await resposta.json()).data);
+  }
+  expect((await procurar(a)).grupos).toMatchObject([
+    { tipo: "arquivo_google", itens: [{ endereco: expect.stringMatching(/^https:\/\//) }] },
+  ]);
+  expect((await procurar(b)).grupos).toEqual([]);
+  const lida = (await bancada.contas(a)).conexoes.find((item) => item.id === conexao);
+  if (!lida) throw new Error("Conexão ausente.");
+  const desligar = await bancada.api.tratar(
+    new Request(`${ORIGEM}/api/v1/comandos`, {
+      method: "POST",
+      headers: {
+        cookie: a.cookie,
+        origin: ORIGEM,
+        "x-app-account": a.titular,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        contract: "sync/v1",
+        command: "desligarDriveDoGoogle",
+        operation_id: bancada.ambiente.novoId(),
+        entity_id: conexao,
+        observed_version: lida.version,
+        after: null,
+        created_at: bancada.ambiente.relogio.agora(),
+        changes: { drive_enabled: { seen: true, next: false } },
+      }),
+    }),
+  );
+  expect((await desligar.json()).receipt.result).toBe("applied");
+  expect((await procurar(a)).grupos).toEqual([]);
+});
+
+it("desconectar a conta solta a referência e a anota no diário", async () => {
+  const pessoa = await bancada.pessoa();
+  const conexao = await conectarDrive(pessoa);
+  await bancada.voltarSeletorNaApi(pessoa, (await abrir(pessoa, conexao)).volta);
+  const [atual] = await bancada.ambiente.comoAdmin<{ version: number }>(
+    "SELECT version FROM connections WHERE owner_id=$1 AND id=$2",
+    [pessoa.titular, conexao],
+  );
+  const resposta = await bancada.api.tratar(
+    new Request(`${ORIGEM}/api/v1/comandos`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: ORIGEM,
+        cookie: pessoa.cookie,
+        "x-app-account": pessoa.titular,
+      },
+      body: JSON.stringify({
+        contract: "sync/v1",
+        operation_id: bancada.ambiente.novoId(),
+        entity_id: conexao,
+        command: "desconectarServico",
+        after: null,
+        observed_version: atual?.version,
+        created_at: bancada.ambiente.relogio.agora(),
+        changes: { connected: { seen: true, next: false } },
+      }),
+    }),
+  );
+  expect((await resposta.json()).receipt.result).toBe("applied");
+  await bancada.executor.executar();
+  bancada.ambiente.relogio.avancar(60_000);
+  await bancada.executor.executar();
+
+  expect(
+    await bancada.ambiente.comoAdmin(
+      `SELECT d.connection_id, d.version, l.entity_version
+         FROM google_drive_items d JOIN change_log l
+           ON l.owner_id = d.owner_id AND l.entity_id = d.id AND l.entity_type = 'arquivoGoogle'
+        WHERE d.owner_id = $1 ORDER BY l.change_number DESC LIMIT 1`,
+      [pessoa.titular],
+    ),
+  ).toEqual([{ connection_id: null, version: 2, entity_version: 2 }]);
 });

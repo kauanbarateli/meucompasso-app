@@ -12,7 +12,8 @@
     "./interface": "./interface.tsx",
     "./mac": "./mac.ts",
     "./rascunho": "./rascunho.ts",
-    "./rascunhos-interface": "./rascunhos-interface.tsx"
+    "./rascunhos-interface": "./rascunhos-interface.tsx",
+    "./lote": "./lote.ts"
   },
   "dependencies": {
     "@app/base": "workspace:*",

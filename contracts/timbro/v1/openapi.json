@@ -53,6 +53,10 @@
               "takeOver": {
                 "type": "boolean",
                 "description": "A pessoa confirmou a troca da instalação emissora para esta revisão. Ausente equivale a false."
+              },
+              "afterWithdrawal": {
+                "type": "boolean",
+                "description": "A pessoa pediu para enviar de novo uma reunião que tinha sido retirada. Sem ele, depois da retirada toda autorização recebe reuniao_retirada. Ausente equivale a false."
               }
             },
             "description": "Autoriza uma revisão específica após prévia individual. A confirmação de troca de emissor vale só para esta autorização."
@@ -337,6 +341,14 @@
                     "revision": 2,
                     "takeOver": true
                   }
+                },
+                "enviarDeNovo": {
+                  "value": {
+                    "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+                    "noticeVersion": "1",
+                    "mode": "manual",
+                    "afterWithdrawal": true
+                  }
                 }
               }
             }
@@ -404,7 +416,7 @@
             }
           },
           "410": {
-            "description": "Autorização retirada",
+            "description": "reuniao_retirada",
             "content": {
               "application/json": {
                 "schema": {
@@ -529,7 +541,7 @@
             }
           },
           "410": {
-            "description": "Autorização retirada",
+            "description": "reuniao_retirada",
             "content": {
               "application/json": {
                 "schema": {
@@ -583,6 +595,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "Reunião retirada: status revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Pedido inválido",
             "content": {
@@ -624,7 +646,7 @@
             }
           },
           "410": {
-            "description": "Autorização retirada",
+            "description": "reuniao_retirada",
             "content": {
               "application/json": {
                 "schema": {
@@ -659,19 +681,9 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Retirada reservada ao TB03-02.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
           }
         },
-        "description": "Reservado ao TB03-02."
+        "description": "Retira a reunião inteira da sessão: apaga o texto na mesma transação, grava o marcador e agenda a limpeza do restante. Repetir, mesmo depois de enviar de novo, devolve revoked sem alcançar outra publicação. Exige a capacidade transcricoes.retirar."
       }
     },
     "/v1/timbro/transcripts/{sessionId}": {
@@ -812,7 +824,7 @@
             }
           },
           "410": {
-            "description": "publicacao_retirada. O documento foi excluído definitivamente.",
+            "description": "reuniao_retirada",
             "content": {
               "application/json": {
                 "schema": {

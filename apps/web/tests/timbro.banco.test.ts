@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { fuso } from "@app/base/tempo";
 import { criarIaSimulada } from "@app/conectores/simulador-ia";
-import { criarApiDoTimbro, criarReunioesNoServidor } from "@app/reunioes/servidor";
+import {
+  bytesDeTranscricao,
+  criarApiDoTimbro,
+  criarReunioesNoServidor,
+  gravacoesDeTranscricao,
+  type RegistroDeRetiradas,
+} from "@app/reunioes/servidor";
 import { criarApi } from "@app/servidor/api";
 import type { Contexto } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
@@ -37,7 +43,7 @@ async function clienteDa(pessoa: Pessoa, nome: string, capacidade = true) {
   );
   if (capacidade) {
     await rodar(
-      "INSERT INTO identity.client_capability (owner_id, client_id, capability) VALUES ($1, $2, 'transcricoes.publicar')",
+      "INSERT INTO identity.client_capability (owner_id, client_id, capability) VALUES ($1, $2, 'transcricoes.publicar'), ($1, $2, 'transcricoes.retirar')",
       [pessoa.titular, nome],
     );
     await rodar(
@@ -169,10 +175,18 @@ it.each(casos)("$name no serviço", async ({ kind, body, code }) => {
     kind === "transcript"
       ? await publicar({ ...dados, publicationId } as typeof exemplo)
       : await enviar("PUT", caminho(publicationId), tokenA, dados);
-  expect(resposta.status).toBe(code === "calendario_indisponivel" ? 403 : code ? 422 : 200);
+  // O caso do contrato valida a forma; esta bancada não tem instalação, regra nem ocorrência.
+  // A autorização completa e seu isolamento são provados em pareamento-timbro.banco.test.ts.
+  const codeDoServico =
+    !code && kind === "authorization" && "mode" in body && body.mode === "calendar"
+      ? "calendario_indisponivel"
+      : code;
+  expect(resposta.status).toBe(
+    codeDoServico === "calendario_indisponivel" ? 403 : codeDoServico ? 422 : 200,
+  );
   const corpo = await resposta.json();
-  if (code) {
-    expect(corpo).toEqual({ code, requestId: expect.any(String) });
+  if (codeDoServico) {
+    expect(corpo).toEqual({ code: codeDoServico, requestId: expect.any(String) });
     const estado = await enviar("GET", caminho(publicationId), tokenA);
     if (kind === "transcript") {
       expect(await estado.json()).toMatchObject({ status: "authorized" });
@@ -247,6 +261,30 @@ it.each([true, false])(
     ).toEqual([{ status: "pending", entity_id: recibos[0].documentId }]);
   },
 );
+
+it("a transcrição recebida avisa quem acompanha regra pessoal (MC25-03)", async () => {
+  const chegadas: string[] = [];
+  const comAviso = criarApiDoTimbro(ambiente.fontes, {
+    aoChegarTranscricao: async (contexto, documento) => {
+      chegadas.push(`${contexto.titular} ${documento}`);
+    },
+  });
+  const dados = await prepararTranscricao();
+  const resposta = await comAviso.tratar(
+    new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": ambiente.novoId(),
+        authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify(dados),
+    }),
+  );
+  expect(resposta.status).toBe(200);
+  const { documentId } = await resposta.json();
+  expect(chegadas).toEqual([`${a.titular} ${documentId}`]);
+});
 
 it("distingue divergência de chave, de conteúdo e de sessão sem expor a mensagem", async () => {
   const dados = await prepararTranscricao();
@@ -448,21 +486,18 @@ it("a cópia eliminada da lixeira do Drive não retorna num reenvio antigo", asy
   ).toEqual([]);
   const reenvio = await publicar(dados, chave);
   expect(reenvio.status).toBe(410);
-  expect(await reenvio.json()).toMatchObject({ code: "publicacao_retirada" });
+  expect(await reenvio.json()).toMatchObject({ code: "reuniao_retirada" });
   const estado = await enviar("GET", caminho(dados.publicationId), tokenA);
-  const repetida = await enviar(
-    "PUT",
-    caminho(dados.publicationId),
-    tokenA,
-    manual(dados.sessionId),
-  );
-  const estadoAtual = await estado.json();
-  expect(await repetida.json()).toEqual(estadoAtual);
-  expect(estadoAtual).toEqual({
+  expect(await estado.json()).toEqual({
     publicationId: dados.publicationId,
     sessionId: dados.sessionId,
     status: "revoked",
   });
+  // Apagar pelo Drive marca a reunião como a retirada pelo Timbro.
+  const nova = await enviar("PUT", caminho(ambiente.novoId()), tokenA, manual(dados.sessionId));
+  expect(nova.status).toBe(410);
+  expect(await nova.json()).toMatchObject({ code: "reuniao_retirada" });
+  expect(await marcador(dados.sessionId)).toHaveLength(1);
 });
 
 it("reutiliza o destino do Drive quando um arquivo ocupa o nome Reuniões", async () => {
@@ -897,6 +932,35 @@ const textoGuardado = async (documento: string) =>
     )
   )[0];
 
+it("a busca sinaliza a revisão preparada e a revisão nova elimina o índice anterior", async () => {
+  const primeira = await publicada();
+  const modulo = MODULOS.find(({ id }) => id === "reunioes");
+  if (!modulo) throw new Error("Módulo ausente.");
+  await criarExecutor({ ...ambiente.fontes, modulos: [modulo] }).executar();
+  expect(
+    await (await enviar("GET", caminho(primeira.dados.publicationId), tokenA)).json(),
+  ).toMatchObject({ status: "searchable" });
+  expect(
+    (
+      await ambiente.comoAdmin(
+        "SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=$2",
+        [a.titular, primeira.documento],
+      )
+    ).length,
+  ).toBeGreaterThan(0);
+  const revisao = await prepararRevisao(primeira.dados, 2);
+  expect((await publicar(revisao.dados)).status).toBe(200);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, primeira.documento],
+    ),
+  ).toEqual([]);
+  expect(
+    await (await enviar("GET", caminho(revisao.dados.publicationId), tokenA)).json(),
+  ).toMatchObject({ status: "received" });
+});
+
 it("a revisão 2 substitui a 1 no mesmo documento, com o número à vista", async () => {
   const primeira = await publicada();
   await ambiente.comoAdmin(
@@ -1061,9 +1125,12 @@ it("republicar apaga o resumo gerado na mesma transação da revisão", async ()
   };
   const consultar = async () => {
     const resposta = await apiDaConta.tratar(
-      new Request(`${ORIGEM}/api/v1/consultas/resumoDaReuniao?id=${primeira.documento}`, {
-        headers: a.cabecalhos,
-      }),
+      new Request(
+        `${ORIGEM}/api/v1/consultas/resumoDaReuniao?id=${primeira.documento}&estimate=1`,
+        {
+          headers: a.cabecalhos,
+        },
+      ),
     );
     expect(resposta.status).toBe(200);
     return (await resposta.json()).data;
@@ -1144,6 +1211,376 @@ it("reunião retirada do Drive não volta por uma revisão nova", async () => {
   }
   expect(await prepararRevisao(primeira.dados, 2)).toMatchObject({
     status: 410,
-    corpo: { code: "publicacao_retirada" },
+    corpo: { code: "reuniao_retirada" },
   });
+});
+
+const retirar = (publicacao: string, token = tokenA) =>
+  enviar("DELETE", caminho(publicacao), token);
+
+const marcador = (sessao: string) =>
+  ambiente.comoAdmin(
+    "SELECT recorded_at FROM meeting_withdrawals WHERE owner_id = $1 AND session_id = $2",
+    [a.titular, sessao],
+  );
+
+const trabalhosDaReuniao = (modulo: ReturnType<typeof criarReunioesNoServidor>) =>
+  criarExecutor({ ...ambiente.fontes, modulos: [modulo] }).executar();
+
+const autorizar = (dados: typeof exemplo, extra: Record<string, unknown> = {}, token = tokenA) =>
+  enviar("PUT", caminho(dados.publicationId), token, { ...manual(dados.sessionId), ...extra });
+
+/** Uma reunião com texto que só ela tem, para procurar depois de retirada. */
+async function reuniaoMarcada() {
+  const trecho = `frase-sintetica-${ambiente.novoId()}`;
+  const dados = {
+    ...exemplo,
+    sessionId: ambiente.novoId(),
+    publicationId: ambiente.novoId(),
+    title: `Reunião ${trecho}`,
+    utterances: exemplo.utterances.map((fala) => ({ ...fala, text: `${fala.text} ${trecho}` })),
+  };
+  expect((await autorizar(dados)).status).toBe(200);
+  const resposta = await publicar(dados);
+  expect(resposta.status).toBe(200);
+  const { documentId } = await resposta.json();
+  return { dados, documento: documentId as string, trecho };
+}
+
+/** Procura o trecho em todas as tabelas: módulo novo que guardar pedaço da reunião aparece aqui. */
+async function tabelasCom(trecho: string) {
+  const tabelas = await ambiente.comoAdmin(
+    `SELECT format('%I.%I', n.nspname, c.relname) AS nome FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      ORDER BY 1`,
+  );
+  const com: string[] = [];
+  for (const { nome } of tabelas as { nome: string }[]) {
+    const [linha] = await ambiente.comoAdmin(
+      `SELECT count(*)::int AS total FROM ${nome} AS inteira WHERE position($1 in inteira::text) > 0`,
+      [trecho],
+    );
+    if ((linha as { total: number }).total) com.push(nome);
+  }
+  return com;
+}
+
+it("retirar pelo Timbro apaga o texto na hora e tira a reunião do Drive", async () => {
+  const { dados, documento, trecho } = await reuniaoMarcada();
+  await trabalhosDaReuniao(criarReunioesNoServidor());
+  expect(
+    (
+      await ambiente.comoAdmin(
+        "SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=$2",
+        [a.titular, documento],
+      )
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(await tabelasCom(trecho)).toEqual(
+    expect.arrayContaining(["public.drive_entries", "public.drive_transcripts"]),
+  );
+
+  const esperado = {
+    publicationId: dados.publicationId,
+    sessionId: dados.sessionId,
+    status: "revoked",
+  };
+  for (const _tentativa of [1, 2]) {
+    const resposta = await retirar(dados.publicationId);
+    expect(resposta.status).toBe(200);
+    expect(await resposta.json()).toEqual(esperado);
+  }
+  expect(await (await enviar("GET", caminho(dados.publicationId), tokenA)).json()).toEqual(
+    esperado,
+  );
+  const drive = await a.consulta("drive");
+  expect(drive.corpo.data.items.map(({ id }: { id: string }) => id)).not.toContain(documento);
+
+  // Antes mesmo do trabalho, nada do texto ou do índice sobra.
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT id FROM meeting_search_entries WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, documento],
+    ),
+  ).toEqual([]);
+  expect(await tabelasCom(trecho)).toEqual([]);
+  await trabalhosDaReuniao(criarReunioesNoServidor());
+  expect(await tabelasCom(trecho)).toEqual([]);
+});
+
+it("uma tentativa antiga, mesmo com autorização nova, recebe recusa definitiva", async () => {
+  const primeira = await publicada();
+  const chave = ambiente.novoId();
+  const emFila = await prepararRevisao(primeira.dados, 2);
+  expect((await retirar(primeira.dados.publicationId)).status).toBe(200);
+
+  const recusa = { status: 410, corpo: { code: "reuniao_retirada" } };
+  for (const resposta of [
+    await publicar(emFila.dados, chave),
+    await publicar(primeira.dados, ambiente.novoId()),
+    await autorizar(emFila.dados, { revision: 2 }),
+  ]) {
+    expect({ status: resposta.status, corpo: await resposta.json() }).toMatchObject(recusa);
+  }
+  // Publicação nova, da mesma instalação ou de outro Mac, também não.
+  for (const token of [tokenA, tokenAOutro]) {
+    expect(await prepararRevisao(primeira.dados, 1, { token })).toMatchObject(recusa);
+    expect(await prepararRevisao(primeira.dados, 3, { token, takeOver: true })).toMatchObject(
+      recusa,
+    );
+  }
+});
+
+it("retirar durante o envio termina sem documento", async () => {
+  const antes = await prepararTranscricao();
+  expect((await retirar(antes.publicationId)).status).toBe(200);
+  expect((await publicar(antes)).status).toBe(410);
+
+  const junto = await prepararTranscricao();
+  const [entrega, retirada] = await Promise.all([publicar(junto), retirar(junto.publicationId)]);
+  expect([200, 410]).toContain(entrega.status);
+  expect(retirada.status).toBe(200);
+  for (const dados of [antes, junto]) {
+    expect(
+      await ambiente.comoAdmin(
+        `SELECT t.id FROM meeting_publications p JOIN drive_transcripts t
+           ON t.owner_id = p.owner_id AND t.id = p.document_id
+          WHERE p.owner_id = $1 AND p.session_id = $2`,
+        [a.titular, dados.sessionId],
+      ),
+    ).toEqual([]);
+  }
+});
+
+it("só enviar de novo traz a reunião de volta, como outra publicação", async () => {
+  const primeira = await publicada();
+  expect((await retirar(primeira.dados.publicationId)).status).toBe(200);
+
+  const nova = { ...primeira.dados, publicationId: ambiente.novoId() };
+  expect((await autorizar(nova, { afterWithdrawal: true })).status).toBe(200);
+  // A autorização repetida precisa dizer a mesma coisa.
+  expect((await autorizar(nova)).status).toBe(409);
+  const entregue = await publicar(nova);
+  expect(entregue.status).toBe(200);
+  const recibo = await entregue.json();
+  expect(recibo).toMatchObject({ status: "received", revision: 1 });
+  expect(recibo.documentId).not.toBe(primeira.documento);
+  const antiga = await enviar("GET", caminho(primeira.dados.publicationId), tokenA);
+  expect(await antiga.json()).toMatchObject({ status: "revoked" });
+  // Retirar de novo a publicação antiga não alcança a nova.
+  expect((await retirar(primeira.dados.publicationId)).status).toBe(200);
+  const atual = await enviar("GET", caminho(nova.publicationId), tokenA);
+  expect(await atual.json()).toMatchObject({ status: "received" });
+
+  // A correção seguinte também leva o campo: sem ele, é uma entrega antiga.
+  const correcao = { ...nova, publicationId: ambiente.novoId(), revision: 2 };
+  expect((await autorizar(correcao, { revision: 2 })).status).toBe(410);
+  expect((await autorizar(correcao, { revision: 2, afterWithdrawal: true })).status).toBe(200);
+  expect(await (await publicar(correcao)).json()).toMatchObject({
+    documentId: recibo.documentId,
+    revision: 2,
+  });
+
+  // Retirada outra vez, a autorização anterior a ela não passa nem com o campo.
+  const pendente = { ...nova, publicationId: ambiente.novoId(), revision: 3 };
+  expect((await autorizar(pendente, { revision: 3, afterWithdrawal: true })).status).toBe(200);
+  expect((await retirar(nova.publicationId)).status).toBe(200);
+  expect((await publicar(pendente)).status).toBe(410);
+});
+
+it("retirar exige a capacidade própria, e não alcança a reunião de outra conta", async () => {
+  const primeira = await publicada();
+  const soPublica = await clienteDa(a, "timbro-so-publica");
+  await ambiente.comoAdmin(
+    "DELETE FROM identity.client_capability WHERE client_id = $1 AND capability = 'transcricoes.retirar'",
+    ["timbro-so-publica"],
+  );
+  expect((await retirar(primeira.dados.publicationId, soPublica)).status).toBe(403);
+  expect((await retirar(primeira.dados.publicationId, tokenB)).status).toBe(404);
+  expect(await marcador(primeira.dados.sessionId)).toEqual([]);
+});
+
+it("o resumo e as sugestões saem junto com a reunião, e a tarefa aceita fica", async () => {
+  const { dados, documento, trecho } = await reuniaoMarcada();
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_derivatives
+       (owner_id, id, transcript_id, source_revision, kind, content, created_at)
+     VALUES ($1, $2, $3, 1, 'resumo', $4::jsonb, now())`,
+    [a.titular, ambiente.novoId(), documento, JSON.stringify({ pontos: [trecho] })],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_summary_state (owner_id, id, source_revision, status, changed_at)
+     VALUES ($1, $2, 1, 'pronto', now())`,
+    [a.titular, documento],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_derivatives
+       (owner_id, id, transcript_id, source_revision, kind, content, created_at)
+     VALUES ($1, $2, $3, 1, 'sugestoes', $4::jsonb, now())`,
+    [a.titular, ambiente.novoId(), documento, JSON.stringify({ itens: [{ trecho }] })],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_suggestion_state (owner_id, id, source_revision, status, changed_at)
+     VALUES ($1, $2, 1, 'pronto', now())`,
+    [a.titular, documento],
+  );
+  // A sugestão aceita: a decisão e a tarefa têm o mesmo identificador.
+  const tarefa = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_suggestion_decisions (owner_id, id, version, transcript_id, utterance_id,
+       utterance_print, ordinal, status, source_revision, task_version, changed_at, changed_channel)
+     VALUES ($1, $2, 1, $3, 'fala-sintetica', repeat('a', 64), 0, 'aceita', 1, 1, now(), 'web')`,
+    [a.titular, tarefa, documento],
+  );
+  const criada = await a.comando("criarTarefa", {
+    entity_id: tarefa,
+    changes: { title: { next: "Tarefa aceita da reunião sintética" } },
+  });
+  expect(criada.corpo.receipt.result).toBe("applied");
+  expect(await tabelasCom(trecho)).toContain("public.meeting_derivatives");
+
+  expect((await retirar(dados.publicationId)).status).toBe(200);
+  expect(await tabelasCom(trecho)).toEqual([]);
+  for (const [tabela, coluna] of [
+    ["meeting_summary_state", "id"],
+    ["meeting_suggestion_state", "id"],
+    ["meeting_suggestion_decisions", "transcript_id"],
+  ])
+    expect(
+      await ambiente.comoAdmin(`SELECT 1 FROM ${tabela} WHERE owner_id = $1 AND ${coluna} = $2`, [
+        a.titular,
+        documento,
+      ]),
+    ).toEqual([]);
+  expect(
+    await ambiente.comoAdmin("SELECT title FROM tasks WHERE owner_id = $1 AND id = $2", [
+      a.titular,
+      tarefa,
+    ]),
+  ).toEqual([{ title: "Tarefa aceita da reunião sintética" }]);
+});
+
+it("o marcador é anotado fora do banco, e o registro fora do ar volta a ser tentado", async () => {
+  const primeira = await publicada();
+  const anotadas: Parameters<RegistroDeRetiradas["registrar"]>[0][] = [];
+  let fora = true;
+  const modulo = criarReunioesNoServidor(undefined, undefined, undefined, {
+    registro: {
+      async registrar(exclusao) {
+        if (fora) throw new Error("Registro sintético fora do ar.");
+        anotadas.push(exclusao);
+      },
+    },
+  });
+  expect((await retirar(primeira.dados.publicationId)).status).toBe(200);
+  await trabalhosDaReuniao(modulo);
+  expect(await marcador(primeira.dados.sessionId)).toEqual([{ recorded_at: null }]);
+
+  fora = false;
+  ambiente.relogio.avancar(61 * 60 * 1000);
+  await trabalhosDaReuniao(modulo);
+  expect(anotadas).toContainEqual({
+    kind: "meeting",
+    owner_id: a.titular,
+    session_id: primeira.dados.sessionId,
+    document_id: primeira.documento,
+  });
+  expect((await marcador(primeira.dados.sessionId))[0]?.recorded_at).not.toBeNull();
+  ambiente.relogio.avancar(-61 * 60 * 1000);
+});
+
+it("transcrição de conta nova conta nos bytes e gravações, mas o reenvio não cobra outra vez", async () => {
+  const pessoa = await ambiente.pessoa();
+  const token = await clienteDa(pessoa, `cota-${ambiente.novoId()}`);
+  await ambiente.comoAdmin(
+    "UPDATE accounts SET created_at = clock_timestamp() WHERE owner_id = $1",
+    [pessoa.titular],
+  );
+  const cotas = {
+    dias: 7,
+    gravacoesPorDia: 1,
+    arquivosBytes: 1,
+    outrasGravacoes: gravacoesDeTranscricao,
+    outrosBytes: bytesDeTranscricao,
+  };
+  const anterior = api;
+  api = criarApiDoTimbro({ ...ambiente.fontes, cotasDeContaNova: () => cotas });
+  try {
+    const dados = await prepararTranscricao(token);
+    const chave = ambiente.novoId();
+    const semEspaco = await publicar(dados, chave, token);
+    expect(semEspaco.status).toBe(429);
+    expect(semEspaco.headers.get("retry-after")).toBe("60");
+    cotas.arquivosBytes = Buffer.byteLength(JSON.stringify(dados), "utf8") + 1024;
+    expect((await publicar(dados, chave, token)).status).toBe(200);
+    expect((await publicar(dados, chave, token)).status).toBe(200);
+    const outra = await prepararTranscricao(token);
+    expect((await publicar(outra, ambiente.novoId(), token)).status).toBe(429);
+    const apiGeral = criarApi({ ...ambiente.fontes, cotasDeContaNova: () => cotas });
+    const resposta = await apiGeral.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(
+          pessoa.envelope("criarTarefa", {
+            changes: {
+              title: { next: "Sintética" },
+              description: { next: "" },
+              due_on: { next: null },
+            },
+          }),
+        ),
+      }),
+    );
+    expect(resposta.status).toBe(429);
+  } finally {
+    api = anterior;
+  }
+});
+
+it("revisão na conta nova substitui os bytes antigos e conta como nova gravação", async () => {
+  const pessoa = await ambiente.pessoa();
+  const token = await clienteDa(pessoa, `revisao-cota-${ambiente.novoId()}`);
+  await ambiente.comoAdmin(
+    "UPDATE accounts SET created_at = clock_timestamp() WHERE owner_id = $1",
+    [pessoa.titular],
+  );
+  const cotas = {
+    dias: 7,
+    gravacoesPorDia: 2,
+    arquivosBytes: 1000000,
+    outrasGravacoes: gravacoesDeTranscricao,
+    outrosBytes: bytesDeTranscricao,
+  };
+  const anterior = api;
+  api = criarApiDoTimbro({ ...ambiente.fontes, cotasDeContaNova: () => cotas });
+  try {
+    const dados = await prepararTranscricao(token);
+    const primeira = await publicar(dados, ambiente.novoId(), token);
+    expect(primeira.status).toBe(200);
+    const recibo = await primeira.json();
+    const [guardada] = await ambiente.comoAdmin<{ stored_size: number }>(
+      "SELECT stored_size FROM drive_transcripts WHERE owner_id = $1 AND id = $2",
+      [pessoa.titular, recibo.documentId],
+    );
+    if (!guardada) throw new Error("Transcrição sintética ausente.");
+    const revisao = await prepararRevisao(dados, 2, { token });
+    expect(revisao.status).toBe(200);
+    const bytesNovos = Buffer.byteLength(JSON.stringify(revisao.dados), "utf8");
+    cotas.arquivosBytes = Math.max(guardada.stored_size, bytesNovos) + 32;
+    expect(guardada.stored_size + bytesNovos).toBeGreaterThan(cotas.arquivosBytes);
+    const chave = ambiente.novoId();
+    const atualizada = await publicar(revisao.dados, chave, token);
+    expect(atualizada.status).toBe(200);
+    expect((await atualizada.json()).documentId).toBe(recibo.documentId);
+    expect((await publicar(revisao.dados, chave, token)).status).toBe(200);
+    const terceira = await prepararRevisao(revisao.dados, 3, { token });
+    expect(terceira.status).toBe(200);
+    const limitada = await publicar(terceira.dados, ambiente.novoId(), token);
+    expect(limitada.status).toBe(429);
+    expect(limitada.headers.get("retry-after")).toBe("60");
+  } finally {
+    api = anterior;
+  }
 });

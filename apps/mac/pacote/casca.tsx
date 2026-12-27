@@ -23,6 +23,7 @@ import {
   abrirDadosDoMac,
   acessoDoMac,
   canalDoApp,
+  canalEmLote,
   type FalhaDaPonte,
   type PortaDeDadosDoMac,
 } from "@app/cliente/mac";
@@ -66,6 +67,7 @@ import { canalComCopia, lerAreasDaCopia, useSituacaoDaCopia } from "./dados-do-p
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
 import type { EnvioNaTela } from "./envio.ts";
+import { ligarEstudosAoMotor } from "./estudos-do-motor.ts";
 import { useDevolverFoco, useFocoNoTitulo } from "./foco.ts";
 import { ligarHabitosAoMotor } from "./habitos-do-motor.ts";
 import { IndicadorDoEnvio } from "./indicador-do-envio.tsx";
@@ -81,6 +83,7 @@ import {
   useComandosDaCasca,
 } from "./painel.tsx";
 import { ligarPainelAoMotor } from "./painel-do-motor.ts";
+import { ligarPlanosAoMotor } from "./planos-do-motor.ts";
 import { ligarProjetosAoMotor } from "./projetos-do-motor.ts";
 import { relogioDoServico } from "./relogio.ts";
 import { resumoDaBarra } from "./resumo-da-barra.ts";
@@ -709,6 +712,7 @@ function Aplicacao({
   const [cliente, setCliente] = useState<(Cliente & { dados: PortaDeDadosDoMac }) | null>(null);
   const [tarefasLocais, setTarefasLocais] = useState<ReturnType<typeof ligarTarefasAoMotor>>();
   const [habitosLocais, setHabitosLocais] = useState<ReturnType<typeof ligarHabitosAoMotor>>();
+  const [dadosDeEstudos, setDadosDeEstudos] = useState<ReturnType<typeof ligarEstudosAoMotor>>();
   const [agendaLocal, setAgendaLocal] = useState<ReturnType<typeof ligarAgendaAoMotor>>();
   const [dadosDoPainel, setDadosDoPainel] = useState<ReturnType<typeof ligarPainelAoMotor>>();
   const [procuraNaCopia, setProcuraNaCopia] = useState<ProcuraNaCopia>();
@@ -811,7 +815,8 @@ function Aplicacao({
     };
     void abrirDadosDoMac({
       canal: canalComCopia(
-        canalDoApp(),
+        // O que é do Cofre vai sozinho (ADR 0134).
+        canalEmLote(canalDoApp(), ["situacaoDoCofre"]),
         () => new Date(relogio.agora()),
         () => !coberta.current && !versaoRecusada.current,
       ),
@@ -992,7 +997,21 @@ function Aplicacao({
       () => semRede.current,
       ligacao.observar,
     );
+    const estudos = ligarEstudosAoMotor(
+      painel,
+      ligacao.motor,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+      ligacao.observar,
+    );
+    const comPlanos = ligarPlanosAoMotor(
+      estudos,
+      ligacao.motor,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+    );
     setDadosDoPainel(painel);
+    setDadosDeEstudos(comPlanos);
     setTarefasLocais({
       ...ligacao,
       dados,
@@ -1001,6 +1020,7 @@ function Aplicacao({
         void comCaptura.retomar().catch(() => {});
         void dados.retomar().catch(() => {});
         void painel.retomar().catch(() => {});
+        void estudos.retomar().catch(() => {});
         return ligacao.retomar();
       },
     });
@@ -1014,6 +1034,8 @@ function Aplicacao({
       ),
     );
     return () => {
+      setDadosDeEstudos(undefined);
+      estudos.encerrarEstudos();
       setDadosDoPainel(undefined);
       painel.encerrarPainel();
       capturaDaJanela.encerrar();
@@ -1103,6 +1125,7 @@ function Aplicacao({
           <ProvedorDoCliente
             {...cliente}
             dados={
+              dadosDeEstudos ??
               dadosDoPainel ??
               agendaLocal?.dados ??
               habitosLocais?.dados ??
@@ -1110,6 +1133,7 @@ function Aplicacao({
               cliente.dados
             }
             aceitesConfirmados={anunciados}
+            semInternet={somenteLeitura}
           >
             <GerenteDaTransparenciaDoMac />
             <CapaDoMac

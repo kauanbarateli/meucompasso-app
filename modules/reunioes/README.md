@@ -18,8 +18,13 @@ Uma correção substitui o texto no mesmo documento, com a revisão seguinte
 é recusada antes de o emissor ser conferido, outro aparelho precisa confirmar a
 troca, e `apagarDerivadosDaTranscricao` elimina os derivados na mesma transação da revisão.
 
+A retirada ([ADR 0120](../../docs/adr/0120-retirada-de-reuniao.md)) apaga o texto
+na hora, deixa o marcador e agenda o trabalho que limpa os derivados e anota o
+marcador fora do banco. `criarReunioesNoServidor` recebe o registro.
+Apagar de vez pelo Drive faz o mesmo, por um gatilho da migração.
+
 A transação grava documento, chave de entrega e trabalho pendente de indexação
-sob a trava do titular. O texto fica no Drive. O recibo leva só o estado e os
+sob a trava do titular. A transcrição conta na cota de gravações e de bytes da conta nova; repetir a mesma entrega não cobra outra vez, e a revisão substitui os bytes anteriores. O texto fica no Drive. O recibo leva só o estado e os
 identificadores. `TIMBRO_RECEBIMENTO=desligado` suspende o envio de texto e mantém
 a consulta disponível. A fila conserva o trabalho até que o indexador entre.
 
@@ -51,3 +56,6 @@ A pessoa autoriza o envio por calendário em Ajustes, independentemente da escol
 
 As provas incluem `modules/reunioes/tests/calendario.test.ts`, `modules/agenda/tests/para-transcricao.test.ts`, `apps/web/tests/pareamento-timbro.banco.test.ts`, `apps/web/tests/leitura-transcricao.banco.test.ts` e os roteiros de Ajustes e leitura. A segurança depende também da integração e das provas com banco, não só da regra pura.
 O registro de derivados vincula conteúdo ao titular, à transcrição, ao tipo e à revisão. A porta `apagarDerivadosDaTranscricao` invalida todos os derivados na transação da revisão; a exclusão da origem também os elimina. O resumo usa a autorização por fonte e a reserva do Assistente. A geração sintética roda em trabalho separado do indexador e não repete chamada de custo incerto. Os textos não entram em diagnóstico. As provas estão em `modules/reunioes/tests/resumo.test.ts`, `apps/web/tests/resumo-reuniao.banco.test.ts` e `apps/web/tests/derivados-de-reuniao.banco.test.ts`.
+
+A fila de preparo monta o índice derivado por fala e revisão. A revisão apaga o índice anterior na própria transação; retirar a transcrição o apaga por chave estrangeira. A busca relê somente o documento ativo pela porta de Arquivos. A recuperação refaz o índice após reaplicar retiradas. Nenhum texto da reunião entra em diagnóstico.
+O registro de derivados vincula conteúdo ao titular, à transcrição, ao tipo e à revisão. A porta `apagarDerivadosDaTranscricao` invalida todos os derivados na transação da revisão; a exclusão da origem também os elimina. O resumo usa a autorização por fonte e a reserva do Assistente. A geração sintética roda em trabalho separado do indexador e não repete chamada de custo incerto. A regeneração conserva o resumo anterior da mesma revisão até a troca; a consulta de estado dispensa a releitura do texto, e a estimativa é pedida separadamente. Os textos não entram em diagnóstico. As provas estão em `modules/reunioes/tests/resumo.test.ts`, `apps/web/tests/resumo-reuniao.banco.test.ts` e `apps/web/tests/derivados-de-reuniao.banco.test.ts`.

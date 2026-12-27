@@ -1091,3 +1091,86 @@ test("o menu devolve a escolha e avisa quando está sem conexão", async ({ page
     )
     .toBe(false);
 });
+
+test("a busca abre e focaliza a fala na transcrição do Mac", async ({ page }) => {
+  const documento = "00000000-0000-4000-8000-000000000001";
+  const fala = "00000000-0000-4000-8000-000000000002";
+  await page.goto("/");
+  await lido(page);
+  await page.evaluate(
+    ({ documento, fala }) => {
+      type Pedido = { type: string; name?: string };
+      const ponte = (
+        window as unknown as {
+          webkit: { messageHandlers: { ponte: { postMessage(pedido: Pedido): Promise<unknown> } } };
+        }
+      ).webkit.messageHandlers.ponte;
+      const enviar = ponte.postMessage.bind(ponte);
+      const speakers = [{ id: "s1", label: "Pessoa sintética", labelStatus: "confirmed" }];
+      ponte.postMessage = (pedido) => {
+        if (pedido.type !== "consultar") return enviar(pedido);
+        const data =
+          pedido.name === "buscar"
+            ? {
+                grupos: [
+                  {
+                    tipo: "fala_reuniao",
+                    nome: "Trechos de reunião",
+                    destino: { tela: "/drive", parametro: "transcricao" },
+                    mais: false,
+                    itens: [
+                      {
+                        id: fala,
+                        documento,
+                        titulo: [{ texto: "Reunião sintética", destaque: false }],
+                        trecho: [{ texto: "custos", destaque: true }],
+                        origem: "Pessoa sintética · 12:04",
+                      },
+                    ],
+                  },
+                ],
+                desativados: [],
+                preparando: false,
+                incompleta: false,
+              }
+            : pedido.name === "detalheDaTranscricao"
+              ? {
+                  title: "Reunião sintética",
+                  revision: 1,
+                  startedAt: "2026-01-01T12:00:00Z",
+                  durationMs: 800000,
+                  speakers,
+                }
+              : pedido.name === "trechosDaTranscricao"
+                ? {
+                    revision: 1,
+                    items: [
+                      {
+                        kind: "fala",
+                        id: fala,
+                        speakerId: "s1",
+                        startMs: 724000,
+                        endMs: 726000,
+                        text: "custos lado a lado",
+                        flags: [],
+                        part: 0,
+                        parts: 1,
+                      },
+                    ],
+                    nextOffset: null,
+                  }
+                : null;
+        return data
+          ? Promise.resolve({ contract: "ponte-mac/v1", ok: true, data })
+          : enviar(pedido);
+      };
+    },
+    { documento, fala },
+  );
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await page.getByRole("combobox", { name: "Buscar no aplicativo" }).fill("custos");
+  await expect(page.getByRole("option", { name: /Reunião sintética/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Reunião sintética" })).toBeVisible();
+  await expect(page.locator(`#fala-${fala}`)).toBeFocused();
+});

@@ -36,5 +36,5 @@ Vai no corpo de um `POST`, porque o endereço fica em registro de acesso. A API 
 ## Limites
 
 - Projetos e Biblioteca não estão na cópia do Mac.
-- Arquivos, reuniões e busca por sentido ficam fora (MC23-02).
+- Arquivos e falas de reunião entram conforme o ADR 0130. Busca por sentido fica fora.
 - A busca compara o começo das palavras: não acha o meio nem tolera erro de digitação.

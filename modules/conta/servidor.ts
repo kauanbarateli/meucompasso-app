@@ -21,6 +21,11 @@ import {
 } from "./contrato.ts";
 import { type Conta, FUSO_DE_RESERVA, recusaDaSenha, regiaoConhecida } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
+import {
+  type AoEncerrarAgente,
+  agentesConectados,
+  criarEncerrarAgente,
+} from "./lib/agentes-servidor.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
 import { mudarAparencia } from "./lib/aparencia-servidor.ts";
 import { alterarCapaDoPainel, lerCapa, montarCapa } from "./lib/capa-servidor.ts";
@@ -187,12 +192,14 @@ export const contaNoServidor = {
       mudarAparencia,
       alterarCapaDoPainel,
       editarPerfil,
+      encerrarAgente: criarEncerrarAgente(),
       trocarFuso: editarConta(trocaDeFuso),
       recusarFuso: editarConta(recusaDeFuso),
     },
     consultas: {
       minhaConta,
       fusoDaConta,
+      agentesConectados,
       capaDoPainel: {
         soNoAplicativo: true,
         capacidadeDoAplicativo: "conta.ler",
@@ -403,12 +410,17 @@ export async function cadastrar(
     banco,
     agora,
     textos,
+    titularExistente,
+    titularAcesso,
   }: {
-    identidade: Pick<Identidade, "cadastrar">;
+    identidade: Pick<Identidade, "cadastrar"> & Partial<Pick<Identidade, "abrirSessao">>;
     banco: Banco;
     agora: Instante;
     /** A versão de agora de cada texto que se aceita para criar a conta. */
     textos: Readonly<Record<string, number>>;
+    /** Se presente, retoma somente esta conta sem criar outra. */
+    titularExistente?: string;
+    titularAcesso?: string;
   },
   { nome, email, senha, fuso: regiao, aceite }: Cadastro,
 ): Promise<ResultadoDoCadastro> {
@@ -423,11 +435,20 @@ export async function cadastrar(
   const motivo = recusaDaSenha(senha, email, RECUSADAS);
   if (motivo) return { situacao: "senha_recusada", motivo };
 
-  const sessao = await identidade.cadastrar({ nome, email, senha });
-  if (!sessao) return { situacao: "email_em_uso" };
+  const titularEsperado = titularExistente ?? titularAcesso;
+  const sessao = titularEsperado
+    ? await identidade.abrirSessao?.({ email, senha })
+    : await identidade.cadastrar({ nome, email, senha });
+  if (!sessao || (titularEsperado && sessao.titular !== titularEsperado))
+    return { situacao: "email_em_uso" };
 
   const { titular, cookies } = sessao;
-  const aceitos = await aceitar(banco, titular, textos, { fuso: regiao, agora });
+  const aceitos = await aceitar(
+    banco,
+    titular,
+    textos,
+    titularExistente ? undefined : { fuso: regiao, agora },
+  );
   return { situacao: "entrou", conta: titular, cookies, aceitos };
 }
 
@@ -506,3 +527,9 @@ export async function solicitarConfirmacao(
   await enviar(prova.email, link.href, prova.codigo, prova.tipo);
   return true;
 }
+
+/** A mesma Conta, com o que a montagem faz sair junto quando a pessoa revoga um agente. */
+export const contaComRevogacaoDeAgente = (aoEncerrar: AoEncerrarAgente) => ({
+  ...contaNoServidor,
+  comandos: { ...contaNoServidor.comandos, encerrarAgente: criarEncerrarAgente(aoEncerrar) },
+});

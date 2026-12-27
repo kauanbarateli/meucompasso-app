@@ -13,6 +13,8 @@ export interface FontesDasConexoes {
   /** Um por serviço. O que é de cada um entra por aqui. */
   provedores: readonly Provedor[];
   segredos: Segredos;
+  /** Do ambiente, estável: com ela se resume a identidade que não se guarda. */
+  chaveDosResumos: string;
   relogio: Relogio;
   ids: GeradorDeIds;
   retorno: (servico: string) => string;
@@ -32,6 +34,7 @@ export type CadastroDoModulo = Pick<
   FontesDasConexoes,
   | "provedores"
   | "segredos"
+  | "chaveDosResumos"
   | "ids"
   | "registrar"
   | "prazoDaChamadaMs"

@@ -171,3 +171,19 @@ export const respostaDaCapa = z.strictObject({
   version: z.number().int().positive(),
   cover: capaDoPainel,
 });
+
+/** Os agentes de fora conectados (MC26-01). */
+export const respostaDosAgentes = z.strictObject({
+  agents: z.array(
+    z.strictObject({
+      id: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+      client_id: z.string(),
+      name: z.string(),
+      created_at: z.string(),
+      last_contact_at: z.string(),
+      access_expired: z.boolean(),
+      capabilities: z.array(z.string()),
+    }),
+  ),
+});
+export type AgenteNaTela = z.infer<typeof respostaDosAgentes>["agents"][number];

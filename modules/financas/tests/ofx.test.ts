@@ -162,3 +162,13 @@ it("rejeita valor zero e estouro sem perder as outras linhas", () => {
     { centavos: 999_999_999 },
   ]);
 });
+
+it("limita campos não confiáveis e não entrega FITID acima do teto", () => {
+  const grande = "x".repeat(256);
+  expect(lerExtratoOfx(utf8(sgml(transacao(grande, "1.00")))).linhas).toMatchObject([
+    { fitid: null, identidadeConfiavel: false },
+  ]);
+  expect(() => lerExtratoOfx(utf8(sgml(transacao("x", "1.00", "x".repeat(4097)))))).toThrow(
+    /limite/i,
+  );
+});

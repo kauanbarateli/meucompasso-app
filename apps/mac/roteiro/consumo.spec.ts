@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+const porNome = (nomes: string[]) =>
+  Object.entries(Object.groupBy(nomes, (nome) => nome))
+    .map(([nome, vezes]) => `${nome} ${vezes?.length}`)
+    .join(", ");
+
 // A renovação é simulada na ponte e a validade é conferida no teste nativo de acesso.
 test("a casca e o motor em repouso contam as chamadas à ponte de rede por oito horas", async ({
   page,
@@ -14,11 +19,13 @@ test("a casca e o motor em repouso contam as chamadas à ponte de rede por oito 
   await page.clock.runFor(8 * 60 * 60_000);
   const repouso = await page.evaluate(() => ({
     pedidos: [...window.ponteSimulada.pedidosDeRede],
+    consultas: [...window.ponteSimulada.consultas].sort(),
     precisaRenovar: window.ponteSimulada.precisaRenovar(),
   }));
+  // O total por nome vem primeiro: o relatório corta a mensagem longa.
   expect(
     repouso.pedidos.length,
-    `Chamadas pela ponte: ${repouso.pedidos.join(", ")}`,
+    `${porNome(repouso.consultas)} | ${porNome(repouso.pedidos)}`,
   ).toBeLessThanOrEqual(12);
 
   // Uma renovação só é necessária se o acesso estiver próximo de vencer ao voltar a usar.

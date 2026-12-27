@@ -21,7 +21,11 @@ function daConta({ banco, titular }: Contexto, id: Id) {
     .where("id", "=", id);
 }
 
-export function comandosDaIa(politica: PoliticaDaIa) {
+export function comandosDaIa(
+  politica: PoliticaDaIa,
+  /** As regras pessoais que dependem da fonte param junto com a autorização. */
+  aoRetirar?: (contexto: Contexto, fonte: string) => Promise<void>,
+) {
   const entidade: Entidade = {
     tipo,
     async ler(contexto, id) {
@@ -83,6 +87,7 @@ export function comandosDaIa(politica: PoliticaDaIa) {
         .where("owner_id", "=", contexto.titular)
         .where("id", "=", id)
         .execute();
+      if (!enabled && linha.source_module) await aoRetirar?.(contexto, linha.source_module);
     },
     async remover() {
       throw new Error("Use os Ajustes para retirar a autorização.");

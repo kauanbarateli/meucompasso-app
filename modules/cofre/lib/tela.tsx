@@ -1,6 +1,11 @@
 import { lerProduto } from "@app/base/produto";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
-import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
+import {
+  useCliente,
+  useConsulta,
+  useHistoricoDoDialogo,
+  useJanelaAberta,
+} from "@app/cliente/interface";
 import { criarOperacoesPrivadas } from "@app/cliente/privadas";
 import {
   Botao,
@@ -26,10 +31,13 @@ import {
 } from "../dominio.ts";
 import { type CofreAberto, CofreAbertoNaTela } from "./aberto.tsx";
 import { prepararAbertura, prepararConfiguracao } from "./formato.ts";
+import { RecomecoDoCofre } from "./recomeco.tsx";
+import { TrocaDoCofre } from "./troca.tsx";
 import "./cofre.css";
 
 type Preparado = Awaited<ReturnType<typeof prepararConfiguracao>>;
-type Passo = "bloqueado" | "senha" | "guardar" | "confirmar" | "acesso" | "aberto";
+type Passo =
+  "bloqueado" | "senha" | "guardar" | "confirmar" | "acesso" | "aberto" | "trocar" | "recomecar";
 type Configuracao = {
   operacao: Operacao;
   preparado: Preparado;
@@ -137,6 +145,7 @@ export function TelaDoCofre() {
   const situacao = useSituacaoDoCofre();
   const [passo, setPasso] = useState<Passo>("bloqueado");
   const [senha, setSenha] = useState("");
+  const [viaTroca, setViaTroca] = useState<"senha" | "recuperacao">("recuperacao");
   const [entendeu, setEntendeu] = useState(false);
   const [anotada, setAnotada] = useState(false);
   const [salva, setSalva] = useState(false);
@@ -149,7 +158,7 @@ export function TelaDoCofre() {
   const [segundo, setSegundo] = useState("");
   const [retomada, setRetomada] = useState(false);
   const [configurado, setConfigurado] = useState(false);
-  const [acionador, setAcionador] = useState<HTMLElement | null>(null);
+  const sobreAProtecao = useJanelaAberta<HTMLElement>();
   const [aberto, setAberto] = useState<CofreAberto | null>(null);
   const abertoAtual = useRef<CofreAberto | null>(null);
   const edicao = useRef(false);
@@ -534,9 +543,14 @@ export function TelaDoCofre() {
     }
   }
 
-  const emAndamento = passo !== "bloqueado" && passo !== "acesso" && passo !== "aberto";
+  const emAndamento =
+    passo !== "bloqueado" &&
+    passo !== "acesso" &&
+    passo !== "aberto" &&
+    passo !== "trocar" &&
+    passo !== "recomecar";
   const abrirProtecao = (evento: MouseEvent<HTMLButtonElement>) =>
-    setAcionador(evento.currentTarget);
+    sobreAProtecao.abrir(evento.currentTarget);
   const codigo = situacao.erro instanceof FalhaDeDados ? situacao.erro.codigo : undefined;
   const indisponivel =
     codigo === "nao_encontrado" || codigo === "sem_permissao" || codigo === "modulo_desativado";
@@ -563,18 +577,34 @@ export function TelaDoCofre() {
           <p>Espaço privado</p>
         </div>
         {passo === "aberto" && (
-          <Botao
-            onClick={() => {
-              if (
-                edicao.current &&
-                !window.confirm("Descartar a edição que ainda não foi salva e bloquear?")
-              )
-                return;
-              interromper();
-            }}
-          >
-            Bloquear
-          </Botao>
+          <div className="cofre-acoes">
+            <Botao
+              variante="contorno"
+              onClick={() => {
+                if (
+                  edicao.current &&
+                  !window.confirm("Descartar a edição não salva para trocar a senha?")
+                )
+                  return;
+                setViaTroca("senha");
+                setPasso("trocar");
+              }}
+            >
+              Trocar senha e chave
+            </Botao>
+            <Botao
+              onClick={() => {
+                if (
+                  edicao.current &&
+                  !window.confirm("Descartar a edição que ainda não foi salva e bloquear?")
+                )
+                  return;
+                interromper();
+              }}
+            >
+              Bloquear
+            </Botao>
+          </div>
         )}
         {situacao.dados && !situacao.erro && passo === "bloqueado" && (
           <Botao onClick={iniciar}>
@@ -641,6 +671,36 @@ export function TelaDoCofre() {
               </Botao>
             </>
           )}
+          {passo === "recomecar" && situacao.dados?.state === "confirmed" && (
+            <RecomecoDoCofre
+              key={cliente.dados.conta}
+              dados={situacao.dados}
+              aoCancelar={() => setPasso("acesso")}
+              aoConcluir={() => {
+                setConfigurado(false);
+                interromper();
+                setAviso("O Cofre foi apagado. Você pode criar outro quando quiser.");
+              }}
+            />
+          )}
+          {passo === "trocar" && situacao.dados?.state === "confirmed" && (
+            <TrocaDoCofre
+              key={cliente.dados.conta}
+              dados={situacao.dados}
+              via={viaTroca}
+              aoCancelar={() => setPasso(abertoAtual.current ? "aberto" : "acesso")}
+              aoConcluir={() => {
+                interromper();
+                setAviso("Senha e chave alteradas. Desbloqueie o Cofre com a nova senha.");
+              }}
+              aoDesatualizar={() => {
+                interromper();
+                setErro(
+                  "O Cofre mudou em outro aparelho. Abra-o novamente antes de tentar a troca.",
+                );
+              }}
+            />
+          )}
           {passo === "acesso" && (
             <>
               <h2 ref={titulo} tabIndex={-1}>
@@ -663,6 +723,27 @@ export function TelaDoCofre() {
                 disabled={ocupado}
                 onChange={(evento) => setSenha(evento.target.value)}
               />
+              <Botao
+                variante="texto"
+                disabled={ocupado}
+                onClick={() => {
+                  setSenha("");
+                  setViaTroca("recuperacao");
+                  setPasso("trocar");
+                }}
+              >
+                Usar chave de recuperação
+              </Botao>
+              <Botao
+                variante="texto"
+                disabled={ocupado}
+                onClick={() => {
+                  setSenha("");
+                  setPasso("recomecar");
+                }}
+              >
+                Perdi a senha e a chave
+              </Botao>
               <div className="cofre-acoes">
                 <Botao variante="contorno" onClick={() => interromper(false)}>
                   Voltar
@@ -823,7 +904,9 @@ export function TelaDoCofre() {
           )}
         </section>
       )}
-      {acionador && <SobreAProtecao acionador={acionador} aoFechar={() => setAcionador(null)} />}
+      {sobreAProtecao.montar((acionador, fechar) => (
+        <SobreAProtecao acionador={acionador} aoFechar={fechar} />
+      ))}
     </div>
   );
 }

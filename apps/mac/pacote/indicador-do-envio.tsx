@@ -3,7 +3,7 @@
  * escolhas. A mudança é anunciada sem mover o foco.
  */
 import { type Fuso, fuso as lerFuso } from "@app/base/tempo";
-import { useHistoricoDoDialogo } from "@app/cliente/interface";
+import { useHistoricoDoDialogo, useJanelaAberta } from "@app/cliente/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { RascunhoRecuperado, ResolverConflito } from "@app/tarefas/interface";
 import {
@@ -70,7 +70,7 @@ export function horaNaTela(momento: number | string, fuso: Fuso, agora = Date.no
 
 export function IndicadorDoEnvio({ envio }: { envio: EnvioNaTela }) {
   const resumo = useSyncExternalStore(envio.observar, envio.resumo, envio.resumo);
-  const [aberta, setAberta] = useState(false);
+  const janela = useJanelaAberta<true>();
   // "Tudo enviado" só se anuncia a quem ouviu antes que algo esperava.
   const [houve, setHouve] = useState(false);
   const situacao = resumo?.situacao ?? "em_dia";
@@ -87,15 +87,16 @@ export function IndicadorDoEnvio({ envio }: { envio: EnvioNaTela }) {
           className="envio-indicador"
           data-situacao={situacao}
           aria-haspopup="dialog"
-          onClick={() => setAberta(true)}
+          onClick={() => janela.abrir(true)}
         >
           <Icone nome={icones[situacao]} tamanho={17} />
           <span className="envio-indicador-texto">{rotulos[situacao]}</span>
         </Botao>
       )}
-      {resumo && aberta && (
-        <JanelaDoEnvio envio={envio} resumo={resumo} aoFechar={() => setAberta(false)} />
-      )}
+      {resumo &&
+        janela.montar((_, fechar) => (
+          <JanelaDoEnvio envio={envio} resumo={resumo} aoFechar={fechar} />
+        ))}
     </>
   );
 }

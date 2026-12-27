@@ -8,6 +8,7 @@ import {
   acessoDoMac,
   type CanalDaPonte,
   canalDoApp,
+  canalEmLote,
   recusaDoPedido,
 } from "../mac.ts";
 import { recusaDoPedidoPrivado } from "../privadas.ts";
@@ -159,6 +160,19 @@ describe("adaptador de dados do Mac", () => {
     const semRede = await porta(SEM_INTERNET);
     const busca = semRede.dados.consultar("procurarNoClickUp", { termo: "etapa" });
     expect(await falha(busca)).toEqual(["sem_internet", SEM_INTERNET.error.message]);
+  });
+
+  it("as consultas do Gmail vão pela ponte sem cópia quando falta internet", async () => {
+    const ligada = await porta(ler("resposta.dados.exemplo.json"));
+    const exemplo = ler("pedido.pesquisar-gmail.exemplo.json");
+    await ligada.dados.consultar("pesquisarGmail", exemplo.params);
+    expect(ligada.enviadas).toEqual([exemplo]);
+    const semRede = await porta(SEM_INTERNET);
+    expect(
+      await falha(
+        semRede.dados.consultar("mensagemGmail", ler("pedido.mensagem-gmail.exemplo.json").params),
+      ),
+    ).toEqual(["sem_internet", SEM_INTERNET.error.message]);
   });
 
   it("sem nenhum parâmetro, o pedido vai sem o campo, que a ponte recusaria vazio", async () => {
@@ -620,4 +634,63 @@ it("manda a prévia no corpo pela ponte e não põe o conteúdo na URL", async (
   };
   expect(await dados.consultarComCorpo?.("extratos/previa", body)).toEqual({ linhas: [] });
   expect(enviadas).toEqual([{ contract: "ponte-mac/v1", type: "preverExtrato", body }]);
+});
+
+describe("consultas juntas num pedido só", () => {
+  const consultar = (name: string) => ({ contract: "ponte-mac/v1", type: "consultar", name });
+  function canalQueResponde(responder: (mensagem: { type: string }) => unknown) {
+    const enviadas: { type: string }[] = [];
+    const canal = canalEmLote(
+      {
+        async postMessage(mensagem) {
+          enviadas.push(mensagem as { type: string });
+          return responder(mensagem as { type: string });
+        },
+      },
+      ["situacaoDoCofre"],
+    );
+    return { canal, enviadas };
+  }
+
+  it("as feitas ao mesmo tempo saem num lote, e cada uma recebe a sua resposta", async () => {
+    const { canal, enviadas } = canalQueResponde(() => ler("resposta.lote.exemplo.json"));
+    const [uma, outra] = await Promise.all([
+      canal.postMessage(consultar("tarefasDeHoje")),
+      canal.postMessage({ ...consultar("listaDeTarefas"), params: { status: "open" } }),
+    ]);
+
+    expect(enviadas).toEqual([ler("pedido.consultar-lote.exemplo.json")]);
+    const hora = "2026-12-27T12:00:00Z";
+    expect(uma).toEqual({
+      contract: "ponte-mac/v1",
+      ok: true,
+      server_time: hora,
+      data: { tarefas: [] },
+    });
+    expect(outra).toMatchObject({ ok: false, error: { code: "sem_permissao" } });
+  });
+
+  it("sozinha, ou fora do lote, a consulta vai como sempre foi", async () => {
+    const { canal, enviadas } = canalQueResponde(() => ler("resposta.dados.exemplo.json"));
+    await canal.postMessage(consultar("tarefasDeHoje"));
+    await Promise.all([
+      canal.postMessage(consultar("situacaoDoCofre")),
+      canal.postMessage(consultar("tarefasDeHoje")),
+    ]);
+
+    expect(enviadas.map(({ type }) => type)).toEqual(["consultar", "consultar", "consultar"]);
+  });
+
+  it("a falta de internet do pedido inteiro vale para cada uma, e a próxima não herda nada", async () => {
+    const semInternet = ler("resposta.sem-internet.exemplo.json");
+    const { canal, enviadas } = canalQueResponde(() => semInternet);
+    const respostas = await Promise.all([
+      canal.postMessage(consultar("tarefasDeHoje")),
+      canal.postMessage(consultar("minhaConta")),
+    ]);
+    await canal.postMessage(consultar("minhaConta"));
+
+    expect(respostas).toEqual([semInternet, semInternet]);
+    expect(enviadas).toHaveLength(2);
+  });
 });

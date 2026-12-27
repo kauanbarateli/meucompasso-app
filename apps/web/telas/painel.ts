@@ -5,7 +5,11 @@ import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { COMANDOS_DOS_HABITOS } from "@app/habitos/dominio";
 import { COMANDOS_DAS_NOTAS } from "@app/notas/dominio";
 import { COMANDOS_DOS_PROJETOS } from "@app/projetos/dominio";
-import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
+import {
+  AjustesDeTranscricao,
+  DispositivosDeTranscricao,
+  reuniaoDaTarefa,
+} from "@app/reunioes/interface";
 import { COMANDOS_DAS_TAREFAS } from "@app/tarefas/dominio";
 
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
@@ -16,7 +20,7 @@ import {
   telaDaAgenda,
   useItensDaAgendaDoSeuDia,
 } from "@app/agenda/interface";
-import { AjustesDeIa } from "@app/assistente/interface";
+import { AcoesPropostas, AjustesDeIa, type JanelaDaOrigem } from "@app/assistente/interface";
 import { AjustesDeAvisos, AvisoNoEvento, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
 import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/interface";
 import {
@@ -26,9 +30,14 @@ import {
   origemDaTarefa,
   TelaCapturas,
 } from "@app/captura/interface";
-import { AlterarNoClickUp, buscaDoClickUp } from "@app/clickup/interface";
+import {
+  AlterarNoClickUp,
+  buscaDoClickUp,
+  ConfirmarPropostaNoClickUp,
+} from "@app/clickup/interface";
 import { useCliente } from "@app/cliente/interface";
 import {
+  AjustesDeAgentes,
   AjustesDeAparencia,
   AtalhosDoPerfil,
   AvisoDeEmailPendente,
@@ -38,6 +47,8 @@ import {
   useMinhaConta,
   usePessoaDoPerfil,
 } from "@app/conta/interface";
+import { COMANDOS_DOS_ESTUDOS } from "@app/estudos/dominio";
+import { PropostaDeEstudos, TelaEstudos } from "@app/estudos/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
@@ -68,6 +79,7 @@ import {
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
+// novo-modulo: imports
 import { type ComponentProps, createElement, Fragment, useMemo } from "react";
 import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
@@ -76,6 +88,22 @@ import { ENDERECOS } from "./enderecos.ts";
 import { ExcluirContaWeb } from "./excluir-conta.tsx";
 import { MeuPerfilWeb } from "./perfil-web.tsx";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
+
+/** A proposta externa é confirmada na janela da própria origem (ADR 0127). */
+const janelaDaOrigem: JanelaDaOrigem = ({ proposta, preparar, aoMudar, aoFechar }) => {
+  const tarefa = proposta.records[0];
+  return proposta.action === "clickup.concluir" && tarefa
+    ? createElement(ConfirmarPropostaNoClickUp, { tarefa, preparar, aoMudar, aoFechar })
+    : null;
+};
+
+const SecaoDoAssistente = () =>
+  createElement(
+    Fragment,
+    null,
+    createElement(AjustesDeIa),
+    createElement(AcoesPropostas, { janelaDaOrigem }),
+  );
 
 export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
@@ -133,6 +161,7 @@ export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
   campoDoProjetoSeAtivo,
   acaoDeReservarTempo,
   origemDaTarefa,
+  reuniaoDaTarefa,
   avisoDaTarefa,
 ];
 export const COLUNA_DAS_TAREFAS = colunaDoProjeto;
@@ -141,6 +170,7 @@ const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?
   tarefa: { tela: ENDERECOS.tarefas, parametro: "tarefa" },
   contaapagar: { tela: ENDERECOS.financas, parametro: "conta", rotulo: "Abrir conta" },
   compromisso: { tela: ENDERECOS.agenda, parametro: "semana", rotulo: "Abrir na Agenda" },
+  regraPessoal: { tela: ENDERECOS.ajustes, parametro: "regra", rotulo: "Abrir nos Ajustes" },
 };
 const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 const SeuDiaDaCasca = () => {
@@ -153,6 +183,14 @@ const SeuDiaDaCasca = () => {
   });
 };
 const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: NoEventoDaAgenda });
+
+const ProjetosComEstudos = () =>
+  createElement<ComponentProps<typeof TelaProjetos>>(TelaProjetos, { Proposta: PropostaDeEstudos });
+
+const EstudosDaCasca = () => {
+  const { pessoa } = usePessoaDoPerfil();
+  return createElement(TelaEstudos, { fuso: pessoa?.fuso ?? null });
+};
 
 const TelaPainel = () => {
   const { pessoa, erro } = usePessoaDoPerfil();
@@ -220,6 +258,7 @@ const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
   ...COMANDOS_DAS_NOTAS,
   ...COMANDOS_DOS_PROJETOS,
   ...COMANDOS_DOS_HABITOS,
+  ...COMANDOS_DOS_ESTUDOS,
 ];
 
 /** Os que valem nesta casca, com as áreas que a conta deixa ligadas. */
@@ -316,6 +355,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     precisaDeInternet: true,
     Secao: AjustesDeAvisos,
   },
+  // novo-modulo: ajustes
   {
     id: "inteligencia-artificial",
     modulo: "assistente",
@@ -324,7 +364,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/inteligencia-artificial",
     lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
-    Secao: AjustesDeIa,
+    Secao: SecaoDoAssistente,
   },
   {
     id: "atalhos",
@@ -335,6 +375,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 7 },
     precisaDeInternet: true,
     Secao: SecaoDeAtalhos,
+  },
+  {
+    id: "agentes",
+    modulo: "conta",
+    titulo: "Agentes conectados",
+    icone: "permissao",
+    endereco: "/ajustes/agentes",
+    lugar: { coluna: "estreita", ordem: 8 },
+    precisaDeInternet: true,
+    Secao: AjustesDeAgentes,
   },
   {
     id: "areas",
@@ -387,7 +437,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     titulo: "Projetos",
     endereco: ENDERECOS.projetos,
     icone: "pastas",
-    Tela: TelaProjetos,
+    Tela: ProjetosComEstudos,
   },
   {
     id: "habitos",
@@ -396,6 +446,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     endereco: ENDERECOS.habitos,
     icone: "alvo",
     Tela: TelaHabitos,
+  },
+  {
+    id: "estudos",
+    titulo: "Estudos",
+    endereco: ENDERECOS.estudos,
+    icone: "capelo",
+    Tela: EstudosDaCasca,
   },
   {
     id: "notas",
@@ -421,6 +478,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     icone: "biblioteca",
     Tela: TelaDaBiblioteca,
   },
+  // novo-modulo: telas
   {
     id: "drive",
     aceitaAssistente: true,

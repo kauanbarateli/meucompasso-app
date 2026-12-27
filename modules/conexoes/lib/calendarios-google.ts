@@ -23,6 +23,7 @@ import {
   listarPaginaDeEventosDoGoogle,
   proximaOcorrenciaDoGoogle,
 } from "@app/conectores/google/eventos";
+import { ESCOPO_DE_LEITURA_GMAIL } from "@app/conectores/google/gmail";
 import type { Canal, Comando, Consulta, Contexto, Ler } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -62,6 +63,7 @@ export function provedorDoGoogle(
   transportar: (pedido: Request) => Promise<Response>,
   configuracaoDoSeletor?: { cliente: string; segredo: string; retorno: string },
   driveAmplo = false,
+  gmailHabilitado = false,
 ): Provedor {
   return {
     servico: GOOGLE,
@@ -81,6 +83,17 @@ export function provedorDoGoogle(
         escopos: [ESCOPO_DE_EVENTOS_GOOGLE],
         acesso: "consultar",
       },
+      ...(gmailHabilitado
+        ? [
+            {
+              id: "consultar_gmail",
+              nome: "Ler mensagens do Gmail",
+              escopos: [ESCOPO_DE_LEITURA_GMAIL],
+              acesso: "consultar" as const,
+              opcional: true,
+            },
+          ]
+        : []),
       {
         id: CONSULTAR_DRIVE,
         nome: "Consultar arquivos escolhidos",

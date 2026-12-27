@@ -14,6 +14,7 @@ import {
   montarProjetos,
   montarVinculosDasTarefas,
   semProjeto,
+  type TarefaResumida,
 } from "./montagem.ts";
 
 const RESERVADA = { soNoAplicativo: true } as const;
@@ -27,55 +28,84 @@ async function ligadas(contexto: Contexto, projeto?: Id): Promise<Ligada[]> {
   return juntarTarefas(vinculos, await lerResumosDeTarefas(contexto, ids));
 }
 
-const projetos: Consulta<object, Parameters<typeof montarProjetos>[0]> = {
-  ...RESERVADA,
-  entrada: semEntrada,
-  carregar: async (contexto) => ({
-    hoje: hojeDe(contexto),
-    lidos: await projetosVivos(contexto),
-    tarefas: await ligadas(contexto),
-  }),
-  montar: montarProjetos,
-};
+export type FonteDeAulas = (
+  contexto: Contexto,
+) => Promise<ReadonlyMap<string, readonly TarefaResumida["status"][]>>;
 
-const detalheDoProjeto: Consulta<{ id: string }, Parameters<typeof montarDetalhe>[0]> = {
-  ...RESERVADA,
-  entrada: projetoPedido,
-  async carregar(contexto, { id }) {
-    const vivos = await projetosVivos(contexto);
-    const lido = vivos.find((projeto) => projeto.id === id);
-    const hoje = hojeDe(contexto);
-    if (!lido) return { hoje, projeto: null, tarefas: [], semProjeto: [] };
-    const abertas = lido.archived ? [] : await lerResumosDeTarefas(contexto);
-    return {
-      hoje,
-      projeto: comInicio(lido, contexto.fuso),
-      tarefas: await ligadas(contexto, lido.id as Id),
-      semProjeto: semProjeto(abertas, await linhasDosVinculos(contexto), vivos),
+export function criarConsultas(lerAulas: FonteDeAulas = async () => new Map()) {
+  const projetos: Consulta<object, Parameters<typeof montarProjetos>[0]> = {
+    ...RESERVADA,
+    entrada: semEntrada,
+    carregar: async (contexto) => ({
+      hoje: hojeDe(contexto),
+      lidos: await projetosVivos(contexto),
+      tarefas: await ligadas(contexto),
+      aulas: await lerAulas(contexto),
+    }),
+    montar: montarProjetos,
+  };
+
+  const detalheDoProjeto: Consulta<{ id: string }, Parameters<typeof montarDetalhe>[0]> = {
+    ...RESERVADA,
+    entrada: projetoPedido,
+    async carregar(contexto, { id }) {
+      const vivos = await projetosVivos(contexto);
+      const lido = vivos.find((projeto) => projeto.id === id);
+      const hoje = hojeDe(contexto);
+      if (!lido) return { hoje, projeto: null, tarefas: [], semProjeto: [] };
+      const abertas = lido.archived ? [] : await lerResumosDeTarefas(contexto);
+      return {
+        hoje,
+        projeto: comInicio(lido, contexto.fuso),
+        tarefas: await ligadas(contexto, lido.id as Id),
+        semProjeto: semProjeto(abertas, await linhasDosVinculos(contexto), vivos),
+        aulas: (await lerAulas(contexto)).get(id) ?? null,
+      };
+    },
+    montar: montarDetalhe,
+  };
+
+  /** O que o campo Projeto do detalhe da tarefa mostra. */
+  const projetoDaTarefa: Consulta<{ id: string }, ReturnType<typeof montarProjetoDaTarefa> | null> =
+    {
+      ...RESERVADA,
+      entrada: projetoPedido,
+      async carregar(contexto, { id }) {
+        const [visivel] = await lerResumosDeTarefas(contexto, [id as Id]);
+        if (!visivel) return null;
+        const guardado = await vinculoGuardado(contexto, visivel.id);
+        return montarProjetoDaTarefa(guardado, await projetosVivos(contexto));
+      },
+      montar: (lido) => lido,
     };
-  },
-  montar: montarDetalhe,
-};
 
-/** O que o campo Projeto do detalhe da tarefa mostra. */
-const projetoDaTarefa: Consulta<{ id: string }, ReturnType<typeof montarProjetoDaTarefa> | null> = {
-  ...RESERVADA,
-  entrada: projetoPedido,
-  async carregar(contexto, { id }) {
-    const [visivel] = await lerResumosDeTarefas(contexto, [id as Id]);
-    if (!visivel) return null;
-    const guardado = await vinculoGuardado(contexto, visivel.id);
-    return montarProjetoDaTarefa(guardado, await projetosVivos(contexto));
-  },
-  montar: (lido) => lido,
-};
+  /** Para a coluna Projeto da Lista: todos os vínculos de uma vez. */
+  const projetosDasTarefas: Consulta<object, Awaited<ReturnType<typeof vinculosVivos>>> = {
+    ...RESERVADA,
+    entrada: semEntrada,
+    carregar: (contexto) => vinculosVivos(contexto),
+    montar: montarVinculosDasTarefas,
+  };
 
-/** Para a coluna Projeto da Lista: todos os vínculos de uma vez. */
-const projetosDasTarefas: Consulta<object, Awaited<ReturnType<typeof vinculosVivos>>> = {
-  ...RESERVADA,
-  entrada: semEntrada,
-  carregar: (contexto) => vinculosVivos(contexto),
-  montar: montarVinculosDasTarefas,
-};
-
-export const consultas = { projetos, detalheDoProjeto, projetoDaTarefa, projetosDasTarefas };
+  const projetosParaEstudos: Consulta<
+    object,
+    {
+      projetos: Awaited<ReturnType<typeof projetosVivos>>;
+      aulas: ReadonlyMap<string, readonly TarefaResumida["status"][]>;
+    }
+  > = {
+    ...RESERVADA,
+    entrada: semEntrada,
+    async carregar(contexto) {
+      return { projetos: await projetosVivos(contexto), aulas: await lerAulas(contexto) };
+    },
+    montar({ projetos, aulas }) {
+      return {
+        items: projetos
+          .filter((projeto) => !projeto.archived && !aulas.has(projeto.id))
+          .map(({ id, name }) => ({ id, nome: name })),
+      };
+    },
+  };
+  return { projetos, detalheDoProjeto, projetoDaTarefa, projetosDasTarefas, projetosParaEstudos };
+}

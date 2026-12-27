@@ -48,6 +48,9 @@ const servico = {
 };
 const segredos = criarSegredos({ atual: 1, porNumero: new Map([[1, randomBytes(32)]]) });
 const tokens = new Map<Id, string>();
+/** Por acesso: as contas dos casos anteriores seguem conferindo na mesma fila. */
+const pedidosPorAcesso = new Map<string, number>();
+const pedidosDe = (token: string) => pedidosPorAcesso.get(token) ?? 0;
 const ids = { novo: () => ambiente.novoId() };
 const autorizadas = async (contexto: Contexto) =>
   (await conexoesParaIa(contexto))
@@ -81,8 +84,11 @@ const portas = {
 const clickup = criarClickupNoServidor(autorizadas, {
   portas,
   ids,
-  transportar: async (pedido) =>
-    foraDoAr ? new Response(null, { status: 503 }) : simulado.transportar(pedido),
+  transportar: async (pedido) => {
+    const acesso = pedido.headers.get("authorization") ?? "";
+    pedidosPorAcesso.set(acesso, pedidosDe(acesso) + 1);
+    return foraDoAr ? new Response(null, { status: 503 }) : simulado.transportar(pedido);
+  },
   avisos: { segredos, servico },
 });
 
@@ -93,6 +99,7 @@ beforeAll(async () => {
     conta: contaNoServidor,
     provedores: [],
     segredos,
+    chaveDosResumos: "chave-sintetica",
     relogio: ambiente.relogio,
     ids,
     retorno: () => "https://exemplo.invalid/retorno",
@@ -393,10 +400,10 @@ it("a espera que o ClickUp pediu não é encurtada pela conferência", async () 
   simulado.limitarProxima(token, 60 * 60);
   await passar(QUINZE);
   await executar();
-  const pedidos = simulado.quantidadeDePedidos();
+  const pedidos = pedidosDe(token);
   await passar(QUINZE + MIN);
   await assentar();
-  expect(simulado.quantidadeDePedidos()).toBe(pedidos);
+  expect(pedidosDe(token)).toBe(pedidos);
   expect(await copia(p)).toBe(1);
 });
 

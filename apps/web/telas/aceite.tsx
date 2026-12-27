@@ -10,6 +10,8 @@ import "./entrada.css";
 import { FormularioDeSair } from "./saida.tsx";
 
 const ERROS: Record<string, string> = {
+  teto: "A criação de contas atingiu o limite temporário. Tente novamente mais tarde.",
+  pausado: "A criação de contas está temporariamente pausada.",
   marque: "Marque que leu e aceita para continuar.",
   mudou: "O texto mudou. Leia de novo e marque.",
   fuso: "Escolha o seu fuso horário.",

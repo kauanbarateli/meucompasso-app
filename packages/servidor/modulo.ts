@@ -131,6 +131,8 @@ export type Comando = AcessoDaOperacao & {
   passe?: ConfiguracaoDoPasse;
   /** Reserva a tentativa antes de conferir a credencial, pela mesma via da leitura privada. */
   tentativas?: ConfiguracaoDasTentativas;
+  /** Exige a senha atual da conta; a tentativa é sempre limitada pelo titular. */
+  confirmarSenhaDaConta?: { campo: string };
   /** Revoga passes do recurso na mesma transação de uma troca de credencial. */
   invalidarPasses?: { grupo: string; campoRecurso: string };
   /** Em bytes, quando o corpo deste comando precisa passar do limite geral do pedido. */
@@ -165,8 +167,20 @@ export type ComandoComImpedimento = Comando & {
    * registro mudou, e não que o pedido está errado. Vindo de aplicativo de fora, a marca não vale.
    */
   regravavel?: true;
+  /**
+   * O que só um serviço de fora responde, perguntado antes da transação do comando, sem nenhuma
+   * aberta, e entregue a `impedimento`, que confere de novo o que o banco diz. Onde ninguém
+   * perguntou, como num trabalho da fila, `impedimento` recebe `undefined` e tem de recusar.
+   * `gravar` é uma transação curta à parte, para o que a resposta do serviço muda por si.
+   */
+  conferirAntes?(ler: Ler, gravar: Ler, id: Id, campos: Campos): Promise<unknown>;
   /** Na mesma transação, após validar os campos e verificar conflitos. Na exclusão, campos é vazio. */
-  impedimento?(contexto: Contexto, id: Id, campos: Campos): Promise<Impedimento | null>;
+  impedimento?(
+    contexto: Contexto,
+    id: Id,
+    campos: Campos,
+    conferido?: unknown,
+  ): Promise<Impedimento | null>;
   /**
    * O que se pede já está feito, por este aparelho ou por outro: responde aplicado, na versão
    * atual, sem gravar e sem comparar o que a pessoa via. Só na edição.
@@ -187,6 +201,14 @@ export type ComandoComImpedimento = Comando & {
     atual: Registro,
     campos: Campos,
   ): readonly { field: string; current?: unknown }[];
+  /** Outro comando antes de inserir, sob a mesma trava e transação. Só na criação. */
+  juntoNaCriacao?(contexto: Contexto, id: Id, campos: Campos): Promise<ComandoJunto | null>;
+  /** Outros registros criados no mesmo ato: entram no diário na mesma transação. */
+  tambemMudamNaCriacao?(
+    contexto: Contexto,
+    id: Id,
+    campos: Campos,
+  ): Promise<readonly RegistroMudado[]>;
   /**
    * Um comando de outro registro, na mesma transação e antes de gravar este. Não sendo aplicado,
    * este é recusado e nada muda. Só na edição.
@@ -214,9 +236,15 @@ export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
   montar(linhas: Linhas, entrada: Entrada): unknown;
   /**
    * Leitura na hora em um serviço de fora (MC12-02), no lugar de `carregar` e `montar`: roda sem
-   * transação aberta e lê o banco só por `ler`. Nulo é item que não existe. Ver `consultaDeFora`.
+   * transação aberta e lê o banco só por `ler`. Nulo é item que não existe. `gravar` é uma
+   * transação curta à parte, para o que a resposta do serviço muda por si. Ver `consultaDeFora`.
    */
-  deFora?(ler: Ler, entrada: Entrada, contar: (quantos: number) => void): Promise<unknown>;
+  deFora?(
+    ler: Ler,
+    entrada: Entrada,
+    contar: (quantos: number) => void,
+    gravar: Ler,
+  ): Promise<unknown>;
 };
 
 /** A consulta de fora não tem o que carregar numa transação, e quem tentar falha. */
@@ -232,6 +260,14 @@ export function consultaDeFora<Entrada>(
     carregar: () => Promise.reject(new Error("consulta_de_fora_em_transacao")),
     montar: () => null,
   };
+}
+
+/** Como `consultaDeFora`, para a entrada que só leva identificadores e pode ir no endereço. */
+export function consultaDeForaPeloEndereco<Entrada>(
+  declaracao: Parameters<typeof consultaDeFora<Entrada>>[0],
+): Consulta<Entrada, never> {
+  const { entradaNoCorpo: _, ...consulta } = consultaDeFora(declaracao);
+  return consulta;
 }
 
 export type CampoDaCopia = {
@@ -373,6 +409,11 @@ export interface Trabalho<Preparado = unknown> {
   /** Falso cancela, sem efeito. */
   permitido?(contexto: Contexto, alvo: Alvo): Promise<boolean>;
   preparar?(alvo: Alvo, ler: Ler): Promise<Preparado>;
+  /**
+   * Trava tomada antes da linha do trabalho, em toda transação que grava por ele. É de quem tem
+   * comando que trava o contador do titular e depois a fila: na ordem inversa, os dois se esperam.
+   */
+  antesDaPosse?(contexto: Contexto): Promise<unknown>;
   /** O registro pode ter mudado desde a preparação: leia de novo o que decide a gravação. */
   gravar(contexto: Contexto, alvo: Alvo, acoes: Acoes, preparado: Preparado): Promise<void>;
 }
@@ -460,6 +501,13 @@ export interface FinalidadeDeArquivo {
   ladoMaximo?: number;
   /** Largura mínima da imagem já orientada, quando exigida pela finalidade. */
   larguraMinima?: number;
+  /** Conferência adicional na transação de publicação. Falso só pode recusar a versão. */
+  conferirPublicacao?(contexto: {
+    banco: Transacao;
+    titular: Id;
+    objeto: Id;
+    versao: Id;
+  }): Promise<boolean>;
   /** A entrada que o módulo mantém para este objeto, quando a finalidade exige uma. */
   lerEntrada?(
     banco: Transacao,
@@ -511,8 +559,16 @@ export interface ItemDaBusca {
   texto: string;
   /** De onde é, como o caderno. Nulo quando não há. */
   origem: string | null;
+  /** Campos classificados: valores em dinheiro nunca são pesquisados nem indexados. */
+  campos?: readonly ({ tipo: "texto"; valor: string } | { tipo: "dinheiro"; valor: number })[];
   /** Desempata a ordem: o mudado há menos tempo vem antes. */
   mudadoEm: Instante;
+  /** Documento que contém a fala encontrada. */
+  documento?: Id;
+  /** Endereço validado da origem de um vínculo externo. */
+  endereco?: string;
+  /** Mês civil para localizar um lançamento. */
+  periodo?: string;
 }
 
 /** Um tipo de registro que se pode achar. A busca não conhece quem o declara (ADR 0098). */
@@ -529,6 +585,14 @@ export type FonteDeBusca = AcessoDaOperacao & {
   ler(contexto: Contexto, ids: readonly Id[]): Promise<readonly ItemDaBusca[]>;
   /** Identificadores que existem, depois de `depois`, em ordem: é por onde o índice se monta. */
   listar(contexto: Contexto, depois: Id | null, limite: number): Promise<readonly Id[]>;
+  /** Tipo do comando que modifica a origem, se tiver nome diferente do tipo de busca. */
+  acompanhaTipo?: string;
+  /** Fonte com índice próprio, mantido pela transação da origem. */
+  candidatos?(
+    contexto: Contexto,
+    termos: readonly string[],
+    limite: number,
+  ): Promise<readonly Id[]>;
   /** Quantos registros por vez na montagem do índice. Menos, para os de texto grande. */
   porPagina?: number;
 };
@@ -543,7 +607,13 @@ export interface OrigemDaBusca {
 /** O que aparece de um registro ligado. O endereço é o caminho do original nas telas. */
 export type RegistroVinculado =
   | { titulo: string; situacao: string | null; destino: string }
-  | { indisponivel: "excluido" | "sem_acesso" };
+  /** `orientacao` diz o que a pessoa pode fazer para voltar a alcançar o original. */
+  | {
+      indisponivel: "excluido" | "sem_acesso";
+      orientacao?: string;
+      /** A origem não respondeu a tempo: não se sabe se ele ainda está lá. */
+      semResposta?: true;
+    };
 
 /**
  * Um tipo de registro que pode ser ligado a outro, como a um projeto (ADR 0099). Quem liga guarda
@@ -563,6 +633,28 @@ export interface TipoVinculavel {
   ): Promise<readonly { id: Id; titulo: string; situacao: string | null }[]>;
   /** Dos pedidos, o que este titular ainda enxerga. O que faltar foi apagado de vez. */
   ler(contexto: Contexto, ids: readonly Id[]): Promise<ReadonlyMap<Id, RegistroVinculado>>;
+  /**
+   * Para o registro que mora num serviço de fora. `ler` e `listar` respondem pelo que o banco diz,
+   * sem chamar ninguém, e isto pergunta o resto à origem, sem transação aberta e com um prazo para
+   * o conjunto: quem não respondeu a tempo sai sem acesso.
+   */
+  lerNaOrigem?(
+    ler: Ler,
+    gravar: Ler,
+    ids: readonly Id[],
+  ): Promise<ReadonlyMap<Id, RegistroVinculado>>;
+}
+
+/** Uma consulta que o módulo deixa um agente de fora fazer (MC26-01). O Cofre não declara. */
+export interface FerramentaDeAgente {
+  /** O nome no MCP: letras, números e sublinhado. */
+  nome: string;
+  /** Em linguagem de gente: o agente lê para decidir quando chamar. */
+  descricao: string;
+  /** Uma consulta deste módulo, delegável: a entrada e a capacidade são as dela. */
+  consulta: string;
+  /** Quando o agente pede menos do que a consulta aceita: vale esta, que só leva textos. */
+  entrada?: ZodType;
 }
 
 export interface ModuloNoServidor {
@@ -571,6 +663,8 @@ export interface ModuloNoServidor {
   rotulosDeCapacidade?: Readonly<Record<string, string>>;
   /** O interruptor de operação não o alcança: conta e cópia dos dados (ADR 0076). */
   nuncaDesliga?: true;
+  /** As consultas dele só vão sozinhas: nunca no lote (ADR 0134). */
+  foraDoLote?: true;
   /** Sem declaração, a pessoa não consegue desativar o módulo. */
   desativacao?: Desativacao;
   /** Se faltar, segue o acesso usual. Se recusar o titular, suas operações ficam invisíveis. */
@@ -595,10 +689,20 @@ export interface ModuloNoServidor {
   acompanha?: readonly string[];
   /** Executa os trabalhos gravados para este módulo. */
   trabalho?: Trabalho;
+  ferramentas?: readonly FerramentaDeAgente[];
   /** As perguntas que este módulo pode responder; o Cofre não declara fontes. */
   perguntas?: readonly FonteDePergunta[];
+  /** O que o assistente pode propor aqui. O Cofre não declara. */
+  acoes?: readonly AcaoProponivel[];
+  /** O que a pessoa pode autorizar a acontecer sozinho aqui (ADR 0126). O Cofre não declara. */
+  regras?: readonly ModeloDeRegra[];
   /** O que a pessoa pode achar deste módulo pela busca. O Cofre não declara. */
-  busca?: { fontes?: readonly FonteDeBusca[]; origens?: readonly OrigemDaBusca[] };
+  busca?: {
+    fontes?: readonly FonteDeBusca[];
+    origens?: readonly OrigemDaBusca[];
+    /** Tipos deliberadamente fora da busca, com motivo verificável na montagem. */
+    recusados?: readonly { tipo: string; motivo: string }[];
+  };
   excluidos?: Excluidos;
   /** Obrigatório: cada tabela do módulo, coluna por coluna. Sem ele, não compila. */
   inventario: readonly DeclaracaoDeTabela[];
@@ -654,6 +758,141 @@ export type FonteDePergunta = AcessoDaOperacao & {
     registros: readonly { id: Id; titulo: string; destino: string; hora: string | null }[];
   }>;
 };
+
+export type RiscoDaAcao = "reversivel" | "externa" | "financeira";
+
+/**
+ * Dinheiro vai em `centavos`, para a tela poder formatar; nunca dentro de um texto. Com os valores
+ * ocultos, o número não sai do serviço: o campo diz `oculto`, e sem vê-lo não se confirma.
+ */
+export type CampoDaProposta = { rotulo: string } & (
+  | { texto: string; dia?: never; centavos?: never; oculto?: never }
+  | { dia: string; texto?: never; centavos?: never; oculto?: never }
+  | { centavos: number; texto?: never; dia?: never; oculto?: never }
+  | { oculto: true; texto?: never; dia?: never; centavos?: never }
+);
+
+/** Como a proposta se mostra antes de confirmar. Quem escreve é o módulo, nunca quem propõe. */
+export interface ResumoDaProposta {
+  titulo: string;
+  destino: string;
+  consequencia: string;
+  campos: readonly CampoDaProposta[];
+  /** O registro de que a proposta fala, com ligação para ele. */
+  fonte?: { titulo: string; destino: string };
+}
+
+export type ConferenciaDaProposta =
+  /** `chave` é igual para o mesmo pedido: a repetição avisa que já existe. */
+  | { resumo: ResumoDaProposta; chave: string; recusa?: never }
+  | { recusa: { code: string; message: string }; resumo?: never; chave?: never };
+
+/**
+ * O que o assistente e os agentes podem propor em um módulo (ADR 0127). Nada daqui executa sem o
+ * clique da pessoa, e o que executa é o mesmo comando da tela.
+ */
+export interface AcaoProponivel {
+  /** Como "tarefas.criar". */
+  nome: string;
+  risco: RiscoDaAcao;
+  /** O que um agente de fora precisa ter para propor. Ausente: só o assistente propõe. */
+  capacidadeDeAgente?: string;
+  /** Uma frase para quem escolhe a ação: o modelo ou o agente. */
+  descricao: string;
+  /** Objeto fechado: campo que sobra é recusado. */
+  entrada: ZodType<Record<string, unknown>>;
+  /** Os registros que a entrada cita, para conferir que foram consultados. */
+  registros?(entrada: Record<string, unknown>): readonly Id[];
+  /**
+   * O estado de agora, ou por que a ação não cabe. Lido de novo na confirmação. `revelar`: a pessoa
+   * pediu para ver o que está oculto.
+   */
+  conferir(
+    contexto: Contexto,
+    entrada: Record<string, unknown>,
+    opcoes?: { revelar?: boolean },
+  ): Promise<ConferenciaDaProposta>;
+  /**
+   * O comando da tela. `id` é o do registro a criar; na externa, o da operação que a janela de
+   * confirmação vai mostrar (ADR 0020).
+   */
+  comando(contexto: Contexto, id: Id, entrada: Record<string, unknown>): Promise<ComandoJunto>;
+  /** Só a pessoal e reversível: tira o que a proposta criou, se ninguém mexeu. */
+  desfazer?(id: Id): ComandoJunto;
+}
+
+/** O que um módulo precisa para criar e desfazer sem sessão, avisando quem acompanha. */
+export interface MeiosDaRegra {
+  seguidores(): readonly Pick<ModuloNoServidor, "id" | "acompanha">[];
+  novoId(): Id;
+}
+
+export interface CandidatoDaRegra {
+  /** O mesmo item dá sempre a mesma chave: processar de novo não cria outro. */
+  chave: Id;
+  titulo: string;
+  /** O registro da fonte de onde saiu, como a reunião. */
+  origem: Id;
+  quando: string;
+  /** Já virou registro, pela pessoa ou por uma regra. */
+  feito: boolean;
+}
+
+/** As escolhas que o formulário da regra oferece. */
+export interface FormularioDaRegra {
+  calendarios: readonly { id: Id; nome: string }[];
+  /** Ações que a pessoa já confirmou e de que dá para partir. */
+  exemplos: readonly { titulo: string; escopo: Record<string, unknown> }[];
+}
+
+/**
+ * Um modelo de regra pessoal (ADR 0126). O módulo dono diz o que a regra lê, o que cria e como
+ * se desfaz; quem guarda a regra, conta o limite e pausa é o Assistente. Só registro pessoal e
+ * reversível.
+ */
+export interface ModeloDeRegra {
+  /** Como "reunioes.promessas". */
+  nome: string;
+  titulo: string;
+  descricao: string;
+  risco: RiscoDaAcao;
+  /** A fonte que a IA lê para a regra: sem a autorização dela, a regra suspende. */
+  fonte: string;
+  /** Os módulos que precisam estar ligados para a regra agir. */
+  modulos: readonly string[];
+  /** Objeto fechado: campo que sobra é recusado. */
+  escopo: ZodType<Record<string, unknown>>;
+  /** Por que este escopo não vale para este titular, ou nada. */
+  conferir(
+    contexto: Contexto,
+    escopo: Record<string, unknown>,
+  ): Promise<{ code: string; message: string } | null>;
+  formulario(contexto: Contexto): Promise<FormularioDaRegra>;
+  /** O escopo em uma frase, para a lista. */
+  resumir(contexto: Contexto, escopo: Record<string, unknown>): Promise<string>;
+  /** Se este registro, recém-chegado, cabe no escopo. */
+  interessa(contexto: Contexto, escopo: Record<string, unknown>, origem: Id): Promise<boolean>;
+  /** Pede a análise paga do registro, se ela ainda não existe. */
+  analisar(contexto: Contexto, origem: Id, centavos: number, novoId: () => Id): Promise<void>;
+  candidatos(
+    contexto: Contexto,
+    escopo: Record<string, unknown>,
+    filtro: { origem: Id } | { desde: string },
+  ): Promise<readonly CandidatoDaRegra[]>;
+  /** Quantos registros do escopo, desde então, ainda não foram analisados. */
+  semAnalise(contexto: Contexto, escopo: Record<string, unknown>, desde: string): Promise<number>;
+  executar(
+    contexto: Contexto,
+    chave: Id,
+    meios: MeiosDaRegra,
+  ): Promise<{ registro: Id; versao: number } | { recusa: { code: string; message: string } }>;
+  /** Tira só o que continua como nasceu. */
+  desfazer(
+    contexto: Contexto,
+    chave: Id,
+    meios: MeiosDaRegra,
+  ): Promise<{ feito: true } | { recusa: { code: string; message: string } }>;
+}
 
 /** O registro do produto: todo módulo diz o que a pessoa pode fazer com ele. */
 export type ModuloDeclarado = ModuloNoServidor & { desativacao: Desativacao };

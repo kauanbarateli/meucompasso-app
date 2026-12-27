@@ -189,14 +189,86 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "identity.daily_network_key",
+    colunas: colunas({ tecnico: "key_day secret" }),
+    semDadoPessoal:
+      "Chave aleatória diária do serviço. Fica fora da cópia; o registro interno do banco pode retê-la pelo prazo do WAL.",
+  },
+  {
+    tabela: "identity.registration_daily_slot",
+    colunas: colunas({ identificacao: "account_hash", tecnico: "id reserved_at completed_at" }),
+    guarda: "Reserva do teto diário e resumo da conta criada.",
+    para: "Conter a criação de contas em concorrência sem guardar o endereço.",
+    prazo: "Janela de 24 horas, mais até 24 horas para limpeza. As linhas ficam fora das cópias.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.password_attempt",
+    colunas: colunas({
+      identificacao: "account_hash group_hash network_hash credential_hash",
+      tecnico: "id created_at outcome",
+    }),
+    guarda: "Resumos temporários da conta, da rede ou da credencial e resultados das tentativas.",
+    para: "Conter tentativas de senha e de código sem guardar o endereço de rede.",
+    prazo: "Até 24 horas depois do fim da janela de contagem.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.password_denial",
+    colunas: colunas({
+      identificacao: "subject_hash",
+      tecnico: "attempts blocked_until expires_at",
+    }),
+    guarda: "Um resumo temporário e a quantidade de pedidos recusados.",
+    para: "Registrar os limites de senha e de código sem guardar endereços em claro.",
+    prazo: "Até 24 horas depois do fim da janela de contagem.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.used_challenge",
+    colunas: colunas({ tecnico: "proof_hash expires_at" }),
+    semDadoPessoal: "Resumos temporários de provas de desafio já usadas, sem conta ou rede.",
+  },
+  {
+    tabela: "identity.registration_rate_limit",
+    colunas: colunas({
+      identificacao: "subject_hash",
+      tecnico: "scope window_end attempts",
+    }),
+    guarda: "Um resumo temporário da rede e contagens de cadastro e entrada sem origem conhecida.",
+    para: "Conter cadastros automáticos e proteger a disponibilidade do serviço.",
+    prazo: "Até 24 horas depois do fim da janela de contagem.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.recovery_network_rate_limit",
+    colunas: colunas({ identificacao: "subject_hash", tecnico: "scope window_end attempts" }),
+    guarda: "Um resumo temporário da rede e a contagem de pedidos de recuperação.",
+    para: "Pedir desafio diante de abuso sem identificar o endereço de recuperação.",
+    prazo: "Até 24 horas depois do fim da janela de contagem.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.recovery_rate_limit",
+    colunas: colunas({
+      identificacao: "subject_hash",
+      tecnico: "accepted_at attempts allowed expires_at",
+    }),
+    guarda: "Um código do endereço de recuperação e contagens temporárias de pedidos.",
+    para: "Limitar pedidos de recuperação e proteger o envio de mensagens.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
     tabela: "identity.password_recovery",
     colunas: colunas({
       identificacao: "owner_id token_hash address_hash",
-      tecnico: "expires_at",
+      tecnico: "expires_at queued email_queue_id",
     }),
     guarda: "O resumo do link de recuperação, a conta e o prazo.",
     para: "Conferir o link uma vez antes de definir uma nova senha.",
-    prazo: APOS_VENCER,
+    prazo:
+      "O token ativo vence em uma hora; o pedido pendente fica até envio, substituição, recusa ou exclusão da conta, e a limpeza remove o restante após vencer.",
     recebe: RECEBE,
   },
   {
@@ -208,7 +280,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     guarda:
       "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
     para: "Enviar confirmação, recuperação, aviso de segurança e aviso solicitado por e-mail, e tentar de novo se o envio cair.",
-    prazo: `Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
+    prazo: `Apagada ao sair, ao ser substituída ou recusada; a recuperação pendente permanece até um desses eventos ou a exclusão da conta. As demais mensagens que vencem são apagadas em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
     recebe: RECEBE,
   },
   {
@@ -381,8 +453,19 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
       tecnico: "client_id app_version generation created_at last_contact_at ended_at",
     }),
     guarda:
-      "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
-    para: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
+      "Cada aparelho em que você instalou o aplicativo e cada agente que você conectou: o nome, a versão instalada e a última vez que ele falou com o serviço.",
+    para: "Dar acesso ao aplicativo e ao agente, e deixar você encerrar o de cada um.",
+    prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.agent_call_rate",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "client_id minute_start minute_calls day day_calls",
+    }),
+    guarda: "Quantas chamadas cada agente conectado fez no minuto e no dia correntes.",
+    para: "Limitar um agente que repete chamadas sem parar.",
     prazo: COM_A_CONTA,
     recebe: RECEBE,
   },
@@ -559,7 +642,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
       identificacao: "owner_id",
       texto: "original_name",
       tecnico:
-        "id object_id version sequence operation_id arrival_key arrival_kind final_key final_kind declared_size declared_sha256 stored_size stored_sha256 media_type status created_at expires_at finished_at checking_token checking_until",
+        "id object_id version sequence operation_id arrival_key arrival_kind final_key final_kind declared_size declared_sha256 stored_size stored_sha256 quota_reserved_size media_type status created_at expires_at finished_at checking_token checking_until",
     }),
     guarda:
       "De cada envio: o nome, o tipo, o tamanho, uma impressão do conteúdo e se ele foi aceito.",

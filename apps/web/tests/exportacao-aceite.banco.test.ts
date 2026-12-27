@@ -48,6 +48,39 @@ const VERSAO_INTERNA = "Controla concorrência e sincronização no serviço.";
 
 const PROJECOES = [
   {
+    modulo: "estudos",
+    tipo: "cursos",
+    tabela: "public.study_courses",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      created_at: "Controle de criação.",
+      changed_at: "Controle de alteração.",
+      changed_channel: "Canal da alteração.",
+    },
+  },
+  {
+    modulo: "estudos",
+    tipo: "planos",
+    tabela: "public.study_plans",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      created_at: "Controle de criação.",
+      changed_at: "Controle de alteração.",
+      changed_channel: "Canal da alteração.",
+    },
+  },
+  {
+    modulo: "estudos",
+    tipo: "preferencia",
+    tabela: "public.study_preferences",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle de alteração.",
+      changed_channel: "Canal da alteração.",
+    },
+  },
+  {
     modulo: "painel",
     tipo: "perfis",
     tabela: "public.panel_profiles",
@@ -105,7 +138,12 @@ const PROJECOES = [
     modulo: "conexoes",
     tipo: "arquivos_google",
     tabela: "public.google_drive_items",
-    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      google_identity_hash:
+        "Resumo da conta Google de origem, que só serve para religar o arquivo.",
+    },
   },
   {
     modulo: "conexoes",
@@ -156,36 +194,6 @@ const PROJECOES = [
     omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
   },
   // ClickUp: saem os dados que a pessoa reconhece; o que está em andamento é técnico, abaixo.
-  {
-    modulo: "clickup",
-    tipo: "tarefasIndisponiveis",
-    tabela: "public.clickup_notice_losses",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
-    tipo: "canaisDeAviso",
-    tabela: "public.clickup_notice_channels",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
-    tipo: "avisosRecebidos",
-    tabela: "public.clickup_notice_events",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
-    tipo: "sequenciasDeAviso",
-    tabela: "public.clickup_notice_watermarks",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
-    tipo: "avisosPendentes",
-    tabela: "public.clickup_notice_pending",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
   {
     modulo: "clickup",
     tipo: "posicoes",
@@ -269,6 +277,21 @@ const PROJECOES = [
     omitidas: { owner_id: VINCULO_INTERNO },
   },
   {
+    modulo: "arquivos",
+    tipo: "copias-do-google-drive",
+    tabela: "public.drive_copies",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      item_id: "Referência interna ao arquivo escolhido no Google.",
+      generation: "Contador técnico da permissão da conexão.",
+      source_version: "Versão técnica do arquivo na origem.",
+      parent_id: "Referência interna à pasta escolhida.",
+      version_id: "Referência interna à versão guardada.",
+      final_operation_id: "Número técnico que impede finalizar duas vezes.",
+    },
+  },
+  {
     modulo: "reunioes",
     tipo: "publicacoes",
     tabela: "public.meeting_publications",
@@ -302,6 +325,12 @@ const PROJECOES = [
     omitidas: { owner_id: VINCULO_INTERNO },
   },
   {
+    modulo: "reunioes",
+    tipo: "sugestoes-decididas",
+    tabela: "public.meeting_suggestion_decisions",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
     modulo: "identidade",
     tipo: "perfil",
     tabela: "identity.user",
@@ -325,6 +354,7 @@ const TABELAS_TECNICAS = {
   "operation_diagnostics.alerts": "Alertas agregados da operação, sem dados da conta.",
   "operation_diagnostics.usage_totals": "Totais de uso agregados, sem referência à conta.",
   "public.meeting_summary_state": "Estado técnico transitório da geração do resumo.",
+  "public.meeting_suggestion_state": "Estado técnico transitório da procura de tarefas.",
   "public.clickup_discoveries": "Pedidos temporários de descoberta de espaços.",
   "public.clickup_loads": "Andamento de uma carga ainda não concluída.",
   "public.clickup_load_items": "Páginas temporárias, ainda não publicadas, de uma carga.",
@@ -388,11 +418,18 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.agenda_events",
       "public.agenda_google_preferences",
       "public.task_positions",
+      "public.study_courses",
+      "public.study_preferences",
+      "public.study_plans",
       "public.projects",
       "public.project_tasks",
       "public.project_links",
       "public.ai_permissions",
       "public.ai_usage",
+      "public.assistant_proposals",
+      "public.personal_rules",
+      "public.personal_rule_runs",
+      "public.personal_rule_items",
       "public.captures",
       "public.notebooks",
       "public.notes",
@@ -495,6 +532,35 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       })
     ).corpo.receipt.result,
   ).toBe("applied");
+  const curso = ambiente.novoId();
+  const estado = JSON.stringify({
+    name: "Curso sintético na cópia",
+    project_id: null,
+    notebook_id: null,
+    subjects: [],
+  });
+  expect(
+    (
+      await pessoa.comando("aceitarCurso", {
+        entity_id: curso,
+        changes: { state: { next: estado }, notebook_name: { next: null } },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+  expect(
+    (
+      await pessoa.comando("selecionarCurso", {
+        entity_id: "01990000-0000-7000-8000-000000000004",
+        observed_version: 1,
+        changes: { selected: { seen: null, next: curso } },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+  await ambiente.comoAdmin(
+    `INSERT INTO study_plans (owner_id, id, version, state, deleted, created_at, changed_at, changed_channel)
+     VALUES ($1, $2, 1, $3, false, now(), now(), 'web')`,
+    [pessoa.titular, ambiente.novoId(), JSON.stringify({ course_id: curso, sessions: [] })],
+  );
   const tarefa = ambiente.novoId();
   const instanteDaCriacao = ambiente.relogio.agora();
   const criada = await pessoa.comando("criarTarefa", {
@@ -603,6 +669,12 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       `INSERT INTO meeting_derivatives (owner_id, id, transcript_id, source_revision, kind, content, created_at)
        VALUES ($1, $2, $3, 1, 'resumo', $4::jsonb, now())`,
       [titular, ambiente.novoId(), documento, JSON.stringify({ pontos: [texto] })],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO meeting_suggestion_decisions (owner_id, id, version, transcript_id, utterance_id,
+         utterance_print, ordinal, status, source_revision, changed_at, changed_channel)
+       VALUES ($1, $2, 2, $3, 'fala-sintetica', repeat('a', 64), 0, 'recusada', 1, now(), 'web')`,
+      [titular, ambiente.novoId(), documento],
     );
     await ambiente.comoAdmin(
       `INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at, document_id, digest)
@@ -733,6 +805,26 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       instanteDaConclusao,
     ],
   );
+  for (const [titular, conexao] of [
+    [pessoa.titular, conexaoA],
+    [outra.titular, conexaoB],
+  ] as const) {
+    await ambiente.comoAdmin(
+      `INSERT INTO drive_copies (owner_id,id,connection_id,item_id,generation,source_version,format,
+         name,object_id,version_id,final_operation_id,status,reason,created_at,changed_at,changed_channel)
+       VALUES ($1,$2,$3,$4,1,'1','original','Cópia sintética.pdf',$5,$6,$7,'falhou','origem_mudou',$8,$8,'web')`,
+      [
+        titular,
+        ambiente.novoId(),
+        conexao,
+        ambiente.novoId(),
+        ambiente.novoId(),
+        ambiente.novoId(),
+        ambiente.novoId(),
+        instanteDaConclusao,
+      ],
+    );
+  }
   // Uma linha de A em cada tabela do ClickUp: a conferência das colunas exige registro.
   const externa = ambiente.novoId();
   await ambiente.comoAdmin(
@@ -832,6 +924,7 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     agora: () => new Date(ambiente.relogio.agora()),
   });
   const moduloDasConexoes = moduloDeConexoes({
+    chaveDosResumos: "chave-sintetica",
     provedores: [
       {
         servico: "servico-sintetico",
@@ -1124,7 +1217,7 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     [
       "public.stored_versions",
       "id original_name media_type",
-      "owner_id object_id version sequence operation_id arrival_key arrival_kind final_key final_kind declared_size declared_sha256 stored_size stored_sha256 status created_at expires_at finished_at checking_token checking_until",
+      "owner_id object_id version sequence operation_id arrival_key arrival_kind final_key final_kind declared_size declared_sha256 stored_size stored_sha256 quota_reserved_size status created_at expires_at finished_at checking_token checking_until",
       "Campos internos para localizar, conferir e entregar bytes. A cópia leva os bytes guardados e o seu estado legível.",
     ],
   ] as const;
@@ -1203,6 +1296,14 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     {
       motivo: "Controle técnico da sincronização, da fila de trabalhos e das chaves da guarda.",
       tabelas: [
+        "identity.daily_network_key",
+        "identity.password_attempt",
+        "identity.password_denial",
+        "identity.recovery_network_rate_limit",
+        "identity.recovery_rate_limit",
+        "identity.registration_daily_slot",
+        "identity.registration_rate_limit",
+        "identity.used_challenge",
         "public.change_counters",
         "public.operation_receipts",
         "public.change_log",

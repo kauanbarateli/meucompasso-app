@@ -11,6 +11,7 @@
     {
       "$ref": "#/$defs/consultar"
     },
+    { "$ref": "#/$defs/consultarLote" },
     {
       "$ref": "#/$defs/enviar"
     },
@@ -29,7 +30,8 @@
     { "$ref": "#/$defs/resumoDaBarra" },
     { "$ref": "#/$defs/preverExtrato" },
     { "$ref": "#/$defs/ajustesDaCaptura" },
-    { "$ref": "#/$defs/comandos" }
+    { "$ref": "#/$defs/comandos" },
+    { "$ref": "#/$defs/widget" }
   ],
   "$defs": {
     "comandos": {
@@ -61,6 +63,16 @@
             }
           }
         }
+      }
+    },
+    "widget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "widget" },
+        "action": { "enum": ["situacao", "ajustes"] }
       }
     },
     "ajustesDaCaptura": {
@@ -100,6 +112,24 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "copy_next": { "type": "boolean" },
+        "own_title": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+        "tasks": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              "title": { "type": "string", "maxLength": 200 }
+            }
+          }
         },
         "next": {
           "oneOf": [
@@ -161,6 +191,7 @@
             "agenda",
             "financas",
             "biblioteca",
+            "estudos",
             "drive",
             "ajustes",
             "perfil",
@@ -425,23 +456,57 @@
         }
       ]
     },
+    "consultarLote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "queries"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "consultarLote" },
+        "queries": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z]{1,64}$",
+                "not": {
+                  "enum": [
+                    "buscar",
+                    "navegarDriveGoogle",
+                    "procurarNoClickUp",
+                    "tarefaNoClickUp",
+                    "previaDoPlano",
+                    "pesquisarGmail",
+                    "mensagemGmail",
+                    "situacaoDoCofre"
+                  ]
+                }
+              },
+              "params": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
     "consultar": {
       "type": "object",
       "additionalProperties": false,
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "name": {
-                "const": "resumoDaReuniao"
-              }
-            }
-          },
+          "if": { "properties": { "name": { "enum": ["resumoDaReuniao", "sugestoesDaReuniao"] } } },
           "then": {
             "required": ["params"],
             "properties": {
               "params": {
-                "required": ["id"]
+                "required": ["id"],
+                "additionalProperties": false,
+                "properties": { "id": { "$ref": "#/$defs/id" }, "estimate": { "const": "1" } }
               }
             }
           }
@@ -502,15 +567,29 @@
               "detalheDoProjeto",
               "detalheDaTranscricao",
               "candidatosDeVinculoDeTranscricao",
-              "resumoDaReuniao",
               "faturasDoCartao",
               "projetoDaTarefa",
-              "reservasDaTarefa"
+              "reservasDaTarefa",
+              "resumoDaReuniao",
+              "sugestoesDaReuniao",
+              "origemDaReuniao",
+              "planoDeEstudos",
+              "planoNaExclusaoDoCurso"
             ]
           }
         }
       },
       "then": {
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "name": { "not": { "enum": ["resumoDaReuniao", "sugestoesDaReuniao"] } }
+              }
+            },
+            "then": { "properties": { "params": { "not": { "required": ["estimate"] } } } }
+          }
+        ],
         "properties": {
           "params": {
             "additionalProperties": false,
@@ -518,7 +597,8 @@
             "properties": {
               "id": {
                 "$ref": "#/$defs/id"
-              }
+              },
+              "estimate": { "const": "1" }
             }
           }
         }
@@ -951,8 +1031,83 @@
                                           }
                                         },
                                         "else": {
-                                          "properties": {
-                                            "params": false
+                                          "if": {
+                                            "properties": { "name": { "const": "pesquisarGmail" } }
+                                          },
+                                          "then": {
+                                            "properties": {
+                                              "params": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "texto": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "remetente": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 254
+                                                  },
+                                                  "depois": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                                                  },
+                                                  "antes": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                                                  },
+                                                  "comAnexo": { "enum": ["true", "false"] },
+                                                  "listar": { "const": "true" },
+                                                  "contas": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,2}$"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "else": {
+                                            "if": {
+                                              "properties": { "name": { "const": "mensagemGmail" } }
+                                            },
+                                            "then": {
+                                              "required": ["params"],
+                                              "properties": {
+                                                "params": {
+                                                  "additionalProperties": false,
+                                                  "required": ["conta", "mensagem"],
+                                                  "properties": {
+                                                    "conta": { "$ref": "#/$defs/id" },
+                                                    "mensagem": {
+                                                      "type": "string",
+                                                      "pattern": "^[A-Za-z0-9_-]{1,200}$"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "else": {
+                                              "if": {
+                                                "properties": {
+                                                  "name": { "const": "metadadosDaCopiaDoGoogle" }
+                                                }
+                                              },
+                                              "then": {
+                                                "required": ["params"],
+                                                "properties": {
+                                                  "params": {
+                                                    "additionalProperties": false,
+                                                    "required": ["conexao", "item"],
+                                                    "properties": {
+                                                      "conexao": { "$ref": "#/$defs/id" },
+                                                      "item": { "$ref": "#/$defs/id" }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "else": { "properties": { "params": false } }
+                                            }
                                           }
                                         }
                                       }
@@ -1448,8 +1603,7 @@
         "observed_version",
         "after",
         "changes",
-        "created_at",
-        "authorization"
+        "created_at"
       ],
       "properties": {
         "contract": {

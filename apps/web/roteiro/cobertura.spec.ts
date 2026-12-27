@@ -4,6 +4,7 @@
  */
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "A cobertura é da casca web.");
@@ -263,7 +264,9 @@ for (const tema of ["light", "dark"] as const) {
         expect(await page.evaluate(() => history.state?.__appJanela)).toBeTruthy();
       }
 
-      await page.clock.install();
+      await page.clock.install(
+        process.env.CAPTURAS === "1" ? { time: new Date("2026-03-18T15:00:00Z") } : undefined,
+      );
       await page.clock.pauseAt(Date.now() + 60_000);
       let liberar = () => {};
       const espera = new Promise<void>((pronto) => {
@@ -306,7 +309,14 @@ for (const tema of ["light", "dark"] as const) {
         expect(caixa.x).toBeGreaterThanOrEqual(0);
         expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
         if (teste.project.name === "next") {
-          await page.screenshot({ path: teste.outputPath(`aviso-${tema}-${largura}.png`) });
+          await capturarParaAprovacao(page, {
+            ticket: "MC02-03",
+            titulo: "Aviso de carregamento",
+            tela: "carregamento",
+            estado: "demorado",
+            tema: tema === "dark" ? "grafite" : "claro",
+            largura,
+          });
         }
 
         if (!marcacaoAntiga) {

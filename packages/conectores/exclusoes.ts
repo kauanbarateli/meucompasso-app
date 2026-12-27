@@ -7,7 +7,17 @@ export interface ContaExcluida {
   owner_id: string;
 }
 
+/** A reunião retirada e o documento que ela tinha, ou o identificador nulo se nada chegou. */
+export interface ReuniaoRetirada {
+  kind: "meeting";
+  owner_id: string;
+  session_id: string;
+  document_id: string;
+}
+
+export type Exclusao = ContaExcluida | ReuniaoRetirada;
+
 export interface RegistroDeExclusoes {
   /** Só volta depois de a anotação estar guardada. Anotar de novo não faz mal. */
-  registrar(exclusao: ContaExcluida, quando: string): Promise<void>;
+  registrar(exclusao: Exclusao, quando: string): Promise<void>;
 }

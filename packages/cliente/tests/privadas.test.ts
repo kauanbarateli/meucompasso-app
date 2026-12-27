@@ -63,6 +63,8 @@ it("usa a ponte do Mac sem enviar prova ou passe pela URL nem pela fila local", 
     authorization: passe,
   };
   expect(await porta.enviar(operacao)).toMatchObject({ result: "applied" });
+  const { authorization: _passe, ...semPasse } = operacao;
+  expect(await porta.enviar(semPasse)).toMatchObject({ result: "applied" });
   expect(mensagens).toEqual([
     {
       contract: "ponte-mac/v1",
@@ -71,6 +73,7 @@ it("usa a ponte do Mac sem enviar prova ou passe pela URL nem pela fila local", 
       input: { proof: "prova-sintetica" },
     },
     { contract: "ponte-mac/v1", type: "enviarPrivado", operation: operacao },
+    { contract: "ponte-mac/v1", type: "enviarPrivado", operation: semPasse },
   ]);
   expect(buscar).not.toHaveBeenCalled();
 });

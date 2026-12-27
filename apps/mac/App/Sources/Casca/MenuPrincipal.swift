@@ -6,12 +6,12 @@ import ShellKit
 @MainActor
 enum MenuPrincipal {
     /// `canalDeTeste` nulo: o app não procura versão, e o menu não oferece.
-    static func montar(nome: String, comVitrine: Bool, transparencia: NSMenuItem?, canalDeTeste: Bool? = nil)
+    static func montar(nome: String, comVitrine: Bool, transparencia: NSMenuItem?, canalDeTeste: Bool? = nil, temWidget: Bool = false)
         -> NSMenu
     {
         let principal = NSMenu()
         let menus = [
-            app(nome, canalDeTeste), arquivo(), editar(), visualizar(transparencia), ir(comVitrine), comandos(), janela(),
+            app(nome, canalDeTeste, temWidget), arquivo(), editar(), visualizar(transparencia), ir(comVitrine), comandos(), janela(),
         ]
         for menu in menus {
             let item = NSMenuItem()
@@ -24,7 +24,7 @@ enum MenuPrincipal {
         return principal
     }
 
-    private static func app(_ nome: String, _ canalDeTeste: Bool?) -> NSMenu {
+    private static func app(_ nome: String, _ canalDeTeste: Bool?, _ temWidget: Bool) -> NSMenu {
         let menu = NSMenu(title: nome)
         item(menu, "Sobre o \(nome)", #selector(Aplicativo.sobre(_:)))
         if let canalDeTeste {
@@ -35,6 +35,7 @@ enum MenuPrincipal {
         menu.addItem(.separator())
         item(menu, "Capturar…", #selector(Aplicativo.capturar(_:)))
         item(menu, "Ajustes da captura…", #selector(Aplicativo.ajustesDaCaptura(_:)))
+        if temWidget { item(menu, "Ajustes do widget…", #selector(Aplicativo.ajustesDoWidget(_:))) }
         item(menu, "Sair da conta…", #selector(Aplicativo.sairDaConta(_:)))
         menu.addItem(.separator())
         item(menu, "Ocultar \(nome)", #selector(NSApplication.hide(_:)), "h")

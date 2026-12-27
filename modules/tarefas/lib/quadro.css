@@ -102,7 +102,7 @@
 }
 .quadro-cartao-topo {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   gap: var(--mc-space-4);
   align-items: center;
   margin-inline-start: calc(-1 * var(--mc-space-10));

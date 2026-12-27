@@ -673,7 +673,7 @@ jobs:
             parte.pulados += numPendingTests;
             for (const um of testResults) {
               for (const caso of um.assertionResults) if (caso.status === "failed") caiu(caso.fullName, caso.failureMessages?.[0] ?? "");
-              if (um.status === "failed" && um.assertionResults.length === 0) caiu(`(não abriu) ${um.name.split("/").slice(-1)[0]}`, um.message ?? "");
+              if (um.status === "failed" && !um.assertionResults.some((caso) => caso.status === "failed")) caiu(`(não abriu) ${um.name.split("/").slice(-1)[0]}`, um.message ?? "");
             }
           }
           const medidas = [];
@@ -813,7 +813,7 @@ jobs:
             parte.pulados += numPendingTests;
             for (const um of testResults) {
               for (const caso of um.assertionResults) if (caso.status === "failed") caiu(caso.fullName, caso.failureMessages?.[0] ?? "");
-              if (um.status === "failed" && um.assertionResults.length === 0) caiu(`(não abriu) ${um.name.split("/").slice(-1)[0]}`, um.message ?? "");
+              if (um.status === "failed" && !um.assertionResults.some((caso) => caso.status === "failed")) caiu(`(não abriu) ${um.name.split("/").slice(-1)[0]}`, um.message ?? "");
             }
           }
           // Metade sem rodar é vermelho: não pode parecer aprovação.

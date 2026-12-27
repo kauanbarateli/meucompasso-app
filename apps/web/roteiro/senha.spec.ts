@@ -2,7 +2,12 @@ import { randomBytes } from "node:crypto";
 import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
-import { capturasDoMotor, criarConta, emitirRecuperacao, entrar, expect, test } from "./casca.ts";
+import { capturarParaAprovacao, capturarVariantes } from "./capturas.ts";
+import { criarConta, emitirRecuperacao, entrar, expect, test } from "./casca.ts";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
 
 test.skip(({ casca }) => casca !== "next", "Entrada e saída usam a casca web.");
 
@@ -132,6 +137,12 @@ test("troca no perfil, sai e voltar não mostra dado da conta", async ({ page })
   await expect(perfil.getByRole("status")).toHaveText(
     "Senha trocada. Os outros aparelhos vão pedir a entrada de novo.",
   );
+  await capturarVariantes(page, {
+    ticket: "MC03-02",
+    titulo: "Senha no perfil",
+    tela: "perfil",
+    estado: "senha-trocada",
+  });
   await expect(atual).toHaveValue("");
   await expect(nova).toHaveValue("");
   await page.getByRole("button", { name: "Sair", exact: true }).click();
@@ -180,10 +191,26 @@ for (const tema of ["light", "dark"] as const) {
     browserName,
   }) => {
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
-    const pasta = capturasDoMotor("../../test-results/capturas-mc03-02");
     const capturar = async (estado: string) => {
+      if (process.env.CAPTURAS !== "1") return;
       await page.evaluate(() => document.fonts.ready);
-      await page.screenshot({ path: `${pasta}/${estado}-${tema}.png`, fullPage: true });
+      const anterior = page.viewportSize();
+      for (const largura of [1440, 320]) {
+        await page.setViewportSize({ width: largura, height: 900 });
+        await capturarParaAprovacao(
+          page,
+          {
+            ticket: "MC03-02",
+            titulo: "Entrada e recuperação",
+            tela: "acesso",
+            estado,
+            tema: tema === "dark" ? "grafite" : "claro",
+            largura,
+          },
+          { fullPage: true },
+        );
+      }
+      if (anterior) await page.setViewportSize(anterior);
     };
     const email = "sem-conta@exemplo.invalid";
     await page.goto("/entrar");
@@ -220,6 +247,7 @@ for (const tema of ["light", "dark"] as const) {
       const larguraDoBotao = await revelar.evaluate((botao) => botao.getBoundingClientRect().width);
       expect(reserva).toBeGreaterThan(larguraDoBotao);
       expect(await auditarPagina(page, "main")).toEqual([]);
+      await capturar("foco-revelar-senha");
       await page.setViewportSize(tamanho);
     }
 
@@ -262,6 +290,7 @@ for (const tema of ["light", "dark"] as const) {
     await nova.fill(senhaNova);
     await page.getByRole("button", { name: "Salvar nova senha" }).click();
     await expect(page.getByText("Senha trocada. Entre com a nova senha.")).toBeVisible();
+    await capturar("senha-recuperada");
     await page.getByRole("link", { name: "Entrar", exact: true }).click();
     await page.goto(link);
     await expect(page.getByRole("heading", { name: "Link inválido" })).toBeVisible();
@@ -277,3 +306,76 @@ for (const tema of ["light", "dark"] as const) {
     await capturar("meu-perfil");
   });
 }
+
+test("recuperação apresenta desafio sem perder o e-mail e envia a resposta", async ({ page }) => {
+  let pedidos = 0;
+  let enviado: unknown;
+  await page.route("**/api/recuperar-senha", async (rota) => {
+    pedidos++;
+    enviado = rota.request().postDataJSON();
+    await rota.fulfill(
+      pedidos === 1
+        ? {
+            status: 429,
+            json: {
+              error: {
+                code: "desafio_necessario",
+                message: "Resolva o desafio para continuar.",
+                desafio: { token: "prova-sintetica", pergunta: "Quanto é cinco mais três?" },
+              },
+            },
+          }
+        : { status: 200, json: { data: {} } },
+    );
+  });
+  await page.goto("/recuperar-senha");
+  await page.getByLabel("E-mail", { exact: true }).fill("pessoa@exemplo.invalid");
+  await page.getByRole("button", { name: "Enviar link" }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Resolva o desafio");
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue("pessoa@exemplo.invalid");
+  await page.getByLabel("Quanto é cinco mais três?").fill("8");
+  await page.getByRole("button", { name: "Enviar link" }).click();
+  await expect.poll(() => pedidos).toBe(2);
+  expect(enviado).toMatchObject({
+    email: "pessoa@exemplo.invalid",
+    desafio: { token: "prova-sintetica", resposta: "8" },
+  });
+});
+
+test("entrada solicita desafio sem perder os campos e envia a resposta", async ({ page }) => {
+  let pedidos = 0;
+  let enviado: unknown;
+  await page.route("**/api/entrar", async (rota) => {
+    pedidos++;
+    enviado = rota.request().postDataJSON();
+    await rota.fulfill(
+      pedidos === 1
+        ? {
+            status: 429,
+            json: {
+              error: {
+                code: "desafio_necessario",
+                message: "Resolva o desafio para continuar.",
+                desafio: { token: "prova-sintetica", pergunta: "Quanto é cinco mais três?" },
+              },
+            },
+          }
+        : { status: 401, json: { error: { message: "Ensaio recebido." } } },
+    );
+  });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail", { exact: true }).fill("pessoa@exemplo.invalid");
+  await page.getByLabel("Senha", { exact: true }).fill("senha sintética");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Resolva o desafio");
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue("pessoa@exemplo.invalid");
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveValue("senha sintética");
+  await page.getByLabel("Quanto é cinco mais três?").fill("8");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect.poll(() => pedidos).toBe(2);
+  expect(enviado).toMatchObject({
+    email: "pessoa@exemplo.invalid",
+    senha: "senha sintética",
+    desafio: { token: "prova-sintetica", resposta: "8" },
+  });
+});

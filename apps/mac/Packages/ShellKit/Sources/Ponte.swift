@@ -49,7 +49,7 @@ public struct AvisoDeDiagnostico: Sendable, Equatable {
     }
 
     public enum Tela: String, Sendable {
-        case painel, tarefas, habitos, agenda, financas, biblioteca, drive, ajustes, perfil, conexoes, entrada
+        case painel, tarefas, habitos, agenda, financas, biblioteca, estudos, drive, ajustes, perfil, conexoes, entrada
         case desconhecida = "nao_encontrado"
     }
 
@@ -73,6 +73,11 @@ public enum PedidoDeAlertas: String, Sendable, Equatable {
 }
 
 public struct ResumoDaBarra: Sendable, Equatable {
+    public struct Tarefa: Sendable, Equatable {
+        public let id: String
+        public let titulo: String
+        public init(id: String, titulo: String) { (self.id, self.titulo) = (id, titulo) }
+    }
     public struct Proximo: Sendable, Equatable {
         public let inicio: String
         public let titulo: String?
@@ -87,13 +92,19 @@ public struct ResumoDaBarra: Sendable, Equatable {
     public let concluidas: Int
     public let proximo: Proximo?
     public let semInternet: Bool
-    public init(titular: String, abertas: Int, concluidas: Int, proximo: Proximo?, semInternet: Bool = false) {
-        (self.titular, self.abertas, self.concluidas, self.proximo, self.semInternet) = (titular, abertas, concluidas, proximo, semInternet)
+    public let tarefas: [Tarefa]
+    public let tituloProprio: String?
+    public let proximoDaCopia: Bool
+    public init(titular: String, abertas: Int, concluidas: Int, proximo: Proximo?, semInternet: Bool = false,
+                tarefas: [Tarefa] = [], tituloProprio: String? = nil, proximoDaCopia: Bool = false) {
+        (self.titular, self.abertas, self.concluidas, self.proximo, self.semInternet, self.tarefas, self.tituloProprio, self.proximoDaCopia) = (titular, abertas, concluidas, proximo, semInternet, tarefas, tituloProprio, proximoDaCopia)
     }
 }
 
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
+    /// Várias consultas num pedido só (ADR 0134).
+    case consultarEmLote([ConsultaDaPonte])
     /// Só a leitura de extrato leva um arquivo em memória no corpo.
     case preverExtrato(corpo: Data)
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
@@ -115,9 +126,19 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case atualizacao(PedidoDeAtualizacao)
     case alertas(PedidoDeAlertas)
     case resumoDaBarra(ResumoDaBarra)
+    case widget(acao: String)
     case ajustesDaCaptura
     /// Os comandos que a tela oferece agora, para o menu.
     case comandos([ComandoDoMenu])
+}
+
+public struct ConsultaDaPonte: Sendable, Equatable {
+    public let nome: String
+    public let parametros: [String: String]
+    public init(_ nome: String, parametros: [String: String] = [:]) {
+        self.nome = nome
+        self.parametros = parametros
+    }
 }
 
 public struct ComandoDoMenu: Sendable, Equatable {
@@ -141,14 +162,19 @@ public enum Ponte {
     private static let formatoDeTipo = "[a-z][a-z_]{0,39}"
     /// Sem estes, o pedido com parâmetros não diz o que ler.
     private static let parametrosObrigatorios = [
+        "curso": ["id"],
+        "previaDoPlano": ["pedido"], "planoDeEstudos": ["id"], "planoNaExclusaoDoCurso": ["id"],
         "arquivosGoogle": ["conexao"], "navegarDriveGoogle": ["conexao"],
         "eventosDoGoogle": ["conexao"],
         "fotoDoParticipante": ["conexao", "evento", "indice"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
         "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "resumoDaReuniao": ["id"],
+        "sugestoesDaReuniao": ["id"], "origemDaReuniao": ["id"],
         "buscar": ["termo"],
         "itensDoProjeto": ["id"], "registrosVinculaveis": ["id"], "projetosDoRegistro": ["tipo", "alvo"],
         "procurarNoClickUp": ["termo"], "tarefaNoClickUp": ["identificador"],
+        "mensagemGmail": ["conta", "mensagem"],
+        "metadadosDaCopiaDoGoogle": ["conexao", "item"],
         "candidatosDeVinculoDeTranscricao": ["id"],
     ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
@@ -156,11 +182,22 @@ public enum Ponte {
     private static let parametrosDasConsultas = [
         "arquivosGoogle": ["conexao": formatoDeIdentificador],
         "navegarDriveGoogle": ["conexao": formatoDeIdentificador, "pasta": "[A-Za-z0-9_-]{1,200}", "unidade": "[A-Za-z0-9_-]{1,200}", "nome": #"[\s\S]{1,200}"#, "pagina": #"[\s\S]{1,2000}"#, "listarUnidades": "true|false"],
-        "resumoDaReuniao": ["id": formatoDeIdentificador],
+        "resumoDaReuniao": ["id": formatoDeIdentificador, "estimate": "1"],
+        "sugestoesDaReuniao": ["id": formatoDeIdentificador, "estimate": "1"],
+        "origemDaReuniao": ["id": formatoDeIdentificador],
         // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
+        "curso": ["id": formatoDeIdentificador],
+        "previaDoPlano": ["pedido": #"[\s\S]{1,100000}"#],
+        "planoDeEstudos": ["id": formatoDeIdentificador],
+        "planoNaExclusaoDoCurso": ["id": formatoDeIdentificador],
         "buscar": ["termo": "(?s:.{1,100})", "grupo": "[a-z0-9_]{1,40}"],
         "procurarNoClickUp": ["termo": #"[\s\S]{2,200}"#, "continuar": "[A-Za-z0-9_-]{1,2000}"],
         "tarefaNoClickUp": ["identificador": "[A-Za-z0-9_-]{1,64}", "conexao": formatoDeIdentificador],
+        "pesquisarGmail": ["texto": #"[\s\S]{1,200}"#, "remetente": #"[\s\S]{1,254}"#,
+            "depois": "[0-9]{4}-[0-9]{2}-[0-9]{2}", "antes": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+            "comAnexo": "true|false", "listar": "true", "contas": "[0-9a-f-]{36}(?:,[0-9a-f-]{36}){0,2}"],
+        "mensagemGmail": ["conta": formatoDeIdentificador, "mensagem": "[A-Za-z0-9_-]{1,200}"],
+        "metadadosDaCopiaDoGoogle": ["conexao": formatoDeIdentificador, "item": formatoDeIdentificador],
         "eventosDoGoogle": ["conexao": formatoDeIdentificador, "atualizar": "true|false"],
         "candidatosDeVinculoDeTranscricao": ["id": formatoDeIdentificador],
         "fotoDoParticipante": ["conexao": formatoDeIdentificador, "evento": formatoDeIdentificador, "indice": "0|[1-9][0-9]{0,2}"],
@@ -177,7 +214,7 @@ public enum Ponte {
         "detalheDoEvento": ["id": formatoDeIdentificador],
         "detalheDoHabito": ["id": formatoDeIdentificador],
         "detalheDoProjeto": ["id": formatoDeIdentificador],
-        "itensDoProjeto": ["id": formatoDeIdentificador, "tipo": formatoDeTipo],
+        "itensDoProjeto": ["id": formatoDeIdentificador, "tipo": formatoDeTipo, "fora": "sim"],
         "projetoDaTarefa": ["id": formatoDeIdentificador],
         "projetosDoRegistro": ["tipo": formatoDeTipo, "alvo": formatoDeIdentificador],
         "registrosVinculaveis": ["id": formatoDeIdentificador, "tipo": formatoDeTipo],
@@ -196,6 +233,13 @@ public enum Ponte {
         "previaDosAvisos": ["fuso": "[A-Za-z0-9_+/-]{1,64}"],
         "reservasDaTarefa": ["id": formatoDeIdentificador],
         "semanaDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
+    ]
+
+    private static let consultasPorLote = 20
+    /// Só vão sozinhas: texto digitado, leitura de fora e o Cofre. A mesma lista está na tela.
+    private static let foraDoLote: Set<String> = [
+        "buscar", "navegarDriveGoogle", "procurarNoClickUp", "tarefaNoClickUp", "previaDoPlano",
+        "pesquisarGmail", "mensagemGmail", "situacaoDoCofre",
     ]
 
     public static func ler(_ corpo: Any) -> Result<PedidoDaPonte, RecusaDaPonte> {
@@ -243,6 +287,18 @@ public enum Ponte {
         return com(["ok": true, chave: valor])
     }
 
+    /// Uma resposta por consulta, na ordem do pedido, cada uma com o limite de quando vai sozinha.
+    public static func resposta(lote respostas: [RespostaDoServico]) -> [String: Any] {
+        let itens: [[String: Any]] = respostas.map {
+            let sozinha = resposta($0.resultado)
+            if sozinha["ok"] as? Bool == true, let dados = sozinha["data"] { return ["data": dados] }
+            return ["error": sozinha["error"] ?? [:]]
+        }
+        var resposta: [String: Any] = ["contract": contrato, "ok": true, "data": itens]
+        resposta["server_time"] = respostas.lazy.compactMap(\.hora).first
+        return resposta
+    }
+
     public static func resposta(_ situacao: SituacaoDoAcesso) -> [String: Any] {
         var acesso = ["status": situacao.estado.rawValue]
         acesso["notice"] = situacao.aviso?.rawValue
@@ -271,6 +327,17 @@ public enum Ponte {
                 formato == "ofx" || corpo["mapping"] is [String: Any]
             else { throw RecusaDaPonte.campoInvalido }
             return .preverExtrato(corpo: try JSONSerialization.data(withJSONObject: corpo))
+        case "consultarLote":
+            guard campos(pedido, ["contract", "type", "queries"]),
+                let lista = pedido["queries"] as? [[String: Any]], (1...consultasPorLote).contains(lista.count)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .consultarEmLote(try lista.map { uma -> ConsultaDaPonte in
+                guard campos(uma, ["name"]) || campos(uma, ["name", "params"]),
+                    let nome = uma["name"] as? String, casa(nome, "[A-Za-z]{1,64}"), !foraDoLote.contains(nome),
+                    let lidos = parametros(uma["params"], de: nome)
+                else { throw RecusaDaPonte.campoInvalido }
+                return ConsultaDaPonte(nome, parametros: lidos)
+            })
         case "consultar":
             let esperados: Set<String> = ["contract", "type", "name"]
             guard campos(pedido, esperados) || campos(pedido, esperados.union(["params"])),
@@ -300,10 +367,13 @@ public enum Ponte {
             return .privada(nome: nome, entrada: try JSONSerialization.data(withJSONObject: entrada))
         case "enviarPrivado":
             guard campos(pedido, ["contract", "type", "operation"]),
-                let operacao = pedido["operation"] as? [String: Any],
-                let autorizacao = operacao["authorization"] as? String,
-                casa(autorizacao, "[A-Za-z0-9_-]{43}")
+                let operacao = pedido["operation"] as? [String: Any]
             else { throw RecusaDaPonte.campoInvalido }
+            if let valor = operacao["authorization"] {
+                guard let autorizacao = valor as? String,
+                    casa(autorizacao, "[A-Za-z0-9_-]{43}")
+                else { throw RecusaDaPonte.campoInvalido }
+            }
             var comum = operacao
             comum.removeValue(forKey: "authorization")
             guard envelope(comum) else { throw RecusaDaPonte.campoInvalido }
@@ -319,6 +389,11 @@ public enum Ponte {
                 let acao = (pedido["action"] as? String).flatMap(PedidoDeAlertas.init(rawValue:))
             else { throw RecusaDaPonte.campoInvalido }
             return .alertas(acao)
+        case "widget":
+            guard campos(pedido, ["contract", "type", "action"]),
+                  let acao = pedido["action"] as? String, ["situacao", "ajustes"].contains(acao)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .widget(acao: acao)
         case "ajustesDaCaptura":
             guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
             return .ajustesDaCaptura
@@ -336,7 +411,14 @@ public enum Ponte {
                 return ComandoDoMenu(id: id, nome: nome, atalho: um["shortcut"] as? String)
             })
         case "resumoDaBarra":
-            guard campos(pedido, ["contract", "type", "account", "open", "completed", "next"]),
+            let basicos: Set<String> = ["contract", "type", "account", "open", "completed", "next"]
+            var esperados = basicos
+            if pedido["tasks"] != nil { esperados.insert("tasks") }
+            if pedido["own_title"] != nil { esperados.insert("own_title") }
+            if pedido["copy_next"] != nil { esperados.insert("copy_next") }
+            guard campos(pedido, esperados),
+                  pedido["copy_next"] == nil || (pedido["copy_next"] as? NSNumber).map({ CFGetTypeID($0) == CFBooleanGetTypeID() }) == true,
+                  pedido["own_title"] == nil || pedido["own_title"] is NSNull || (pedido["own_title"] as? String).map({ $0.unicodeScalars.count <= 200 }) == true,
                   let titular = pedido["account"] as? String, casa(titular, "[A-Za-z0-9_-]{1,64}"),
                   let abertas = contagem(pedido["open"]), let concluidas = contagem(pedido["completed"])
             else { throw RecusaDaPonte.campoInvalido }
@@ -355,7 +437,20 @@ public enum Ponte {
                 proximo = .init(inicio: inicio, titulo: valor["title"] as? String,
                                 copiado: valor["copied"] as? String)
             }
-            return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas, proximo: proximo, semInternet: semInternet))
+            var tarefas: [ResumoDaBarra.Tarefa] = []
+            if let lidas = pedido["tasks"] {
+                guard let lista = lidas as? [[String: Any]], lista.count <= 8 else { throw RecusaDaPonte.campoInvalido }
+                for item in lista {
+                    guard campos(item, ["id", "title"]), let id = item["id"] as? String,
+                          identificador(id), let titulo = item["title"] as? String,
+                          titulo.unicodeScalars.count <= 200 else { throw RecusaDaPonte.campoInvalido }
+                    tarefas.append(.init(id: id, titulo: titulo))
+                }
+            }
+            return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas,
+                                       proximo: proximo, semInternet: semInternet, tarefas: tarefas,
+                                       tituloProprio: pedido["own_title"] as? String,
+                                       proximoDaCopia: pedido["copy_next"] as? Bool ?? false))
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -460,7 +555,9 @@ public enum Ponte {
 
     /// Vazio quando o pedido não traz parâmetros; nulo quando traz o que a lista não tem.
     private static func parametros(_ valor: Any?, de consulta: String) -> [String: String]? {
-        guard let valor else { return consulta == "resumoDaReuniao" ? nil : [:] }
+        guard let valor else {
+            return ["resumoDaReuniao", "sugestoesDaReuniao"].contains(consulta) ? nil : [:]
+        }
         guard let pedidos = valor as? [String: Any], !pedidos.isEmpty,
             let lista = parametrosDasConsultas[consulta]
         else { return nil }
@@ -565,6 +662,8 @@ public protocol Servico: Sendable {
     /// `tela` conta os documentos carregados na janela: cada um nasce para uma conta só, e o
     /// pedido de um que já foi trocado não vale.
     func consultar(_ nome: String, parametros: [String: String], tela: Int) async -> RespostaDoServico
+    /// Na ordem pedida, uma resposta para cada consulta.
+    func consultarEmLote(_ consultas: [ConsultaDaPonte], tela: Int) async -> [RespostaDoServico]
     /// Prévia sem gravação e sem guardar o arquivo.
     func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico
     /// A conta da sessão em uso. A tela que a recebe fica presa a ela.
@@ -576,6 +675,14 @@ public protocol Servico: Sendable {
 }
 
 public extension Servico {
+    /// Quem não junta pede uma a uma.
+    func consultarEmLote(_ consultas: [ConsultaDaPonte], tela: Int) async -> [RespostaDoServico] {
+        var respostas: [RespostaDoServico] = []
+        for uma in consultas {
+            respostas.append(await consultar(uma.nome, parametros: uma.parametros, tela: tela))
+        }
+        return respostas
+    }
     func privada(_ nome: String, entrada: Data, tela: Int) async -> RespostaDoServico {
         RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "Não foi possível concluir agora."))
     }

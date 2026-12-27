@@ -11,6 +11,7 @@
     "vitrine": "vite --config vite.config.ts",
     "vitrine:build": "vite build --config vite.config.ts",
     "vitrine:testar": "playwright test --config playwright.vitrine.config.ts",
+    "gmail:testar": "node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.gmail.config.ts",
     "conexoes:testar": "node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.conexoes.config.ts",
     "legal:testar": "playwright test --config playwright.legal.config.ts",
     "autorizacao:testar": "playwright test --config playwright.autorizacao.config.ts",
@@ -48,7 +49,8 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@app/estudos": "workspace:*"
   },
   "devDependencies": {
     "@app/testes": "workspace:*",

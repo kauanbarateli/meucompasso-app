@@ -8,8 +8,7 @@ test.beforeEach(({ casca }) => {
 });
 
 const busca = (page: Page) => page.getByRole("dialog", { name: /^Buscar no / });
-const campo = (page: Page) =>
-  page.getByRole("combobox", { name: "Buscar tarefas, notas e projetos" });
+const campo = (page: Page) => page.getByRole("combobox", { name: "Buscar no aplicativo" });
 const captura = (page: Page) => page.getByRole("dialog", { name: "Capturar" });
 
 const apple = (page: Page) => page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.userAgent));
@@ -29,10 +28,16 @@ test("vai às telas, cria, conclui e alterna sem o ponteiro", async ({ page, app
   await expect(nova).toBeVisible();
   await page.keyboard.type("Revisar o percurso");
   await page.keyboard.press("Enter");
-  await expect(nova).toBeHidden();
+  // A janela continua aberta, com a confirmação, e o foco em quem a fecha.
+  const salva = page.getByRole("dialog", { name: "Tarefa salva" });
+  await expect(salva.getByRole("button", { name: "Voltar às tarefas" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(salva).toBeHidden();
 
-  const linha = page.getByRole("button", { name: "Revisar o percurso" });
+  // A linha também tem o botão do menu, com o título no nome: aqui é o que abre a tarefa.
+  const linha = page.getByRole("button", { name: "Revisar o percurso", exact: true });
   await linha.focus();
+  await expect(linha).toBeFocused();
   await page.keyboard.press("Alt+Shift+Enter");
   await expect(page.getByRole("checkbox", { name: "Reabrir Revisar o percurso" })).toBeChecked();
 
@@ -95,6 +100,8 @@ test("troca a combinação, recusa a reservada e restaura a de fábrica", async 
   await expect(aviso).toContainText("já é de “Nova tarefa”");
   await page.keyboard.press("Alt+Shift+KeyJ");
   await expect(trocar).toBeFocused();
+  // Liberado de novo, a troca já foi gravada: recarregar antes perderia o pedido.
+  await expect(trocar).toBeEnabled();
 
   // A troca vale depois de recarregar, e a combinação antiga deixa de valer.
   await page.reload();
@@ -106,10 +113,21 @@ test("troca a combinação, recusa a reservada e restaura a de fábrica", async 
   await expect(captura(page)).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Restaurar os atalhos de fábrica" }).click();
-  await expect(
-    page.getByRole("button", { name: "Restaurar os atalhos de fábrica" }),
-  ).toBeDisabled();
+  // Tirar e Restaurar se desabilitam depois de usados: o foco não cai.
+  const tirar = page.getByRole("button", { name: "Tirar o atalho: Capturar" });
+  await tirar.focus();
+  await page.keyboard.press("Enter");
+  await expect(tirar).toBeDisabled();
+  await expect(trocar).toBeFocused();
+  await expect(trocar).toBeEnabled();
+
+  const restaurar = page.getByRole("button", { name: "Restaurar os atalhos de fábrica" });
+  await restaurar.focus();
+  await page.keyboard.press("Enter");
+  await expect(restaurar).toBeDisabled();
+  const primeiro = page.getByRole("button", { name: /^Trocar o atalho: / }).first();
+  await expect(primeiro).toBeFocused();
+  await expect(primeiro).toBeEnabled();
   await page.keyboard.press("Alt+Shift+KeyC");
   await expect(captura(page)).toBeVisible();
 });

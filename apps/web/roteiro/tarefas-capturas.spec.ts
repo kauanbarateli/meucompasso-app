@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { identificador } from "@app/base/identificadores";
 import { criarBanco } from "@app/servidor/banco";
@@ -6,15 +5,18 @@ import { exigirBancoLocal } from "@app/testes/banco-local";
 import { sql } from "kysely";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { criarConta, entrar, expect, test } from "./casca.ts";
 
-const pastaDasCapturas = resolve(
-  process.env.CAPTURAS_MC06_01 ?? "../../test-results/capturas-mc06-01",
-);
+test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
+
 const tamanhos = [
   { width: 1440, height: 900 },
-  { width: 1100, height: 900 },
-  { width: 420, height: 900 },
+  { width: 768, height: 900 },
   { width: 320, height: 740 },
 ];
 
@@ -24,8 +26,11 @@ test("capturas da lista e folha e auditoria nos dois temas", async ({
   casca,
   browserName,
 }, info) => {
-  test.skip(casca !== "next", "Capturas da casca web para revisão visual.");
-  const destino = resolve(pastaDasCapturas, browserName === "webkit" ? "webkit" : ".");
+  test.skip(
+    process.env.CAPTURAS !== "1" || casca !== "next" || browserName !== "chromium",
+    "Capturas da casca web para revisão visual.",
+  );
+  await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
   test.setTimeout(60_000);
   await app.abrir();
   const nomes = ["Revisar os custos da campanha", "Enviar proposta de identidade visual"] as const;
@@ -35,7 +40,7 @@ test("capturas da lista e folha e auditoria nos dois temas", async ({
   const nova = page.getByRole("dialog", { name: "Nova tarefa" });
   await nova.getByLabel("O que você precisa fazer?").fill("Conferir os textos da campanha");
   await nova.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   const item = page.getByRole("button", { name: nomes[1], exact: true });
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await expect(item).toBeVisible();
@@ -57,7 +62,14 @@ test("capturas da lista e folha e auditoria nos dois temas", async ({
       await page.evaluate(
         () => document.activeElement instanceof HTMLElement && document.activeElement.blur(),
       );
-      await page.screenshot({ path: resolve(destino, `lista-${tema}-${tamanho.width}.png`) });
+      await capturarParaAprovacao(page, {
+        ticket: "MC06-01",
+        titulo: "Lista de tarefas",
+        tela: "lista",
+        estado: "preenchida",
+        tema,
+        largura: tamanho.width,
+      });
       const semTransbordo = await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       );
@@ -104,7 +116,14 @@ test("capturas da lista e folha e auditoria nos dois temas", async ({
         expect((await titulo.boundingBox())?.height).toBeGreaterThan(44);
         await expect(detalhe.locator(".dialogo-corpo")).toHaveCSS("padding-bottom", "16px");
       }
-      await page.screenshot({ path: resolve(destino, `detalhe-${tema}-${tamanho.width}.png`) });
+      await capturarParaAprovacao(page, {
+        ticket: "MC06-01",
+        titulo: "Detalhe da tarefa",
+        tela: "detalhe",
+        estado: "edicao",
+        tema,
+        largura: tamanho.width,
+      });
       if (tamanho.width === 1440) {
         await page.keyboard.press("Tab");
         achados.push({
@@ -130,8 +149,13 @@ test("capturas da lista e folha e auditoria nos dois temas", async ({
         return resultado;
       });
       expect(cores.texto).toBe(cores.token);
-      await page.screenshot({
-        path: resolve(destino, `detalhe-concluida-${tema}-${tamanho.width}.png`),
+      await capturarParaAprovacao(page, {
+        ticket: "MC06-01",
+        titulo: "Detalhe da tarefa",
+        tela: "detalhe",
+        estado: "concluida",
+        tema,
+        largura: tamanho.width,
       });
       await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
     }

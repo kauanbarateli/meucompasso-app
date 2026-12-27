@@ -107,9 +107,9 @@ public actor ClienteDaAPI: Servico {
     }
 
     /// As que o serviço responde lendo um provedor na hora, com o prazo longo.
-    static let consultasDeFora: Set<String> = ["procurarNoClickUp", "tarefaNoClickUp", "navegarDriveGoogle"]
+    static let consultasDeFora: Set<String> = ["procurarNoClickUp", "tarefaNoClickUp", "navegarDriveGoogle", "pesquisarGmail", "mensagemGmail", "metadadosDaCopiaDoGoogle"]
     /// Consultas cujo parâmetro é texto digitado. A mesma lista está no cliente da web.
-    static let consultasNoCorpo: Set<String> = consultasDeFora.union(["buscar"])
+    static let consultasNoCorpo: Set<String> = consultasDeFora.union(["buscar", "previaDoPlano"])
 
     public func consultar(_ nome: String, parametros: [String: String] = [:], tela: Int) async
         -> RespostaDoServico
@@ -134,6 +134,53 @@ public actor ClienteDaAPI: Servico {
             caminho += "?" + (busca.percentEncodedQuery ?? "")
         }
         return await autenticado(pedido("GET", caminho), tela: tela, leitura: .consulta(formato)).resposta
+    }
+
+    /// Um pedido ao serviço por várias consultas; cada resposta passa pelo formato da sua.
+    public func consultarEmLote(_ consultas: [ConsultaDaPonte], tela: Int) async -> [RespostaDoServico] {
+        func paraTodas(_ resposta: RespostaDoServico) -> [RespostaDoServico] { consultas.map { _ in resposta } }
+        let pedidas: [[String: Any]] = consultas.map {
+            $0.parametros.isEmpty ? ["nome": $0.nome] : ["nome": $0.nome, "params": $0.parametros]
+        }
+        guard let corpo = try? JSONSerialization.data(withJSONObject: ["consultas": pedidas])
+        else { return paraTodas(RespostaDoServico(Self.semResposta)) }
+        let formatos = consultas.map {
+            Self.consultasNoCorpo.contains($0.nome) ? nil : RespostaDoContrato.consultas[$0.nome]
+        }
+        let resposta = await autenticado(
+            pedido("POST", "/api/v1/lote-de-consultas", corpo), tela: tela, leitura: .lote(formatos)
+        ).resposta
+        guard case .dados(let dados) = resposta.resultado,
+            let itens = try? JSONSerialization.jsonObject(with: dados) as? [[String: Any]],
+            itens.count == consultas.count
+        else { return paraTodas(resposta) }
+        return itens.map { item in
+            if let erro = item["error"] as? [String: String], let codigo = erro["code"],
+                let frase = erro["message"]
+            {
+                return RespostaDoServico(.falha(codigo: codigo, mensagem: frase), hora: resposta.hora)
+            }
+            guard let valor = item["data"],
+                let json = try? JSONSerialization.data(
+                    withJSONObject: valor, options: [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes])
+            else { return RespostaDoServico(Self.semResposta, hora: resposta.hora) }
+            return RespostaDoServico(.dados(json), hora: resposta.hora)
+        }
+    }
+
+    /// O que veio do lote, item a item: só o código conhecido e o que o formato deixa passar.
+    private static func lerLote(_ corpo: Any?, _ formatos: [RespostaDoContrato.Formato?]) -> [[String: Any]]? {
+        guard let itens = corpo as? [[String: Any]], itens.count == formatos.count else { return nil }
+        return zip(itens, formatos).map { item, formato in
+            if let erro = item["error"] as? [String: Any] {
+                if let codigo = erro["code"] as? String, let frase = RespostaDoContrato.frases[codigo] {
+                    return ["error": ["code": codigo, "message": frase]]
+                }
+            } else if let dados = item["data"], let lidos = formato?.ler(dados) {
+                return ["data": lidos]
+            }
+            return [:]
+        }
     }
 
     public func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico {
@@ -481,6 +528,7 @@ public actor ClienteDaAPI: Servico {
     /// De onde sai o que se lê, e o formato que ele tem de ter.
     private enum Leitura {
         case consulta(RespostaDoContrato.Formato)
+        case lote([RespostaDoContrato.Formato?])
         case privada(RespostaDoContrato.Formato)
         case consultaDeFora(RespostaDoContrato.Formato)
         case recibo
@@ -505,7 +553,7 @@ public actor ClienteDaAPI: Servico {
             if codigo == "indisponivel", let pedido = corpo["request_id"] as? String,
                 UUID(uuidString: pedido) != nil {
                 switch leitura {
-                case .consulta, .consultaDeFora, .privada, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
+                case .consulta, .lote, .consultaDeFora, .privada, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
                 case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo: break
                 }
             }
@@ -514,6 +562,7 @@ public actor ClienteDaAPI: Servico {
         let valor: Any? =
             switch leitura {
             case .consulta(let formato), .consultaDeFora(let formato): corpo["data"].flatMap(formato.ler)
+            case .lote(let formatos): Self.lerLote(corpo["data"], formatos)
             case .privada(let formato): formato.ler(corpo)
             case .recibo: corpo["receipt"].flatMap(RespostaDoContrato.lerRecibo)
             case .recebimento: corpo

@@ -8,7 +8,12 @@ import { TIPO_VINCULAVEL as ARQUIVO } from "@app/arquivos/contrato";
 import type { Relogio } from "@app/base/relogio";
 import { TIPO_VINCULAVEL as LIVRO } from "@app/biblioteca/contrato";
 import { FalhaDeDados, FalhaGuardadaNaFila, type PortaDeDados } from "@app/cliente/dados";
-import { notaVinculavelNoAparelho } from "@app/notas/local";
+import {
+  aulasPorProjetoNaCopia,
+  comCadernosDeCursosPendentes,
+  cursoVinculavelNoAparelho,
+} from "@app/estudos/local";
+import { cadernoVinculavelNoAparelho, notaVinculavelNoAparelho } from "@app/notas/local";
 import {
   catalogoLocalDeProjetos,
   DESFAZ,
@@ -31,9 +36,11 @@ import type { criarSincronizacaoDoMac } from "./sincronizacao.ts";
 
 /** Na ordem do serviço. Sem `ler`, a cópia não traz o tipo, e o item aparece sem nome. */
 const REGISTRO: RegistroNoAparelho = [
+  cursoVinculavelNoAparelho,
   COMPROMISSO,
   LIVRO,
   notaVinculavelNoAparelho,
+  cadernoVinculavelNoAparelho,
   ARQUIVO,
   REUNIAO,
 ];
@@ -48,6 +55,11 @@ type Local = (
 /** As que a cópia tem inteiras: com mudança a caminho, ela sabe mais que o serviço. */
 const INTEIRAS: Record<string, Local> = {
   projetos: (leitura, _, quando) => projetos(leitura, quando),
+  projetosParaEstudos: async (leitura) => ({
+    items: leitura.projetos
+      .filter((projeto) => !projeto.archived && !leitura.aulas?.has(projeto.id))
+      .map(({ id, name }) => ({ id, nome: name })),
+  }),
   detalheDoProjeto: (leitura, { id = "" }, quando) => detalheDoProjeto(leitura, { id }, quando),
   projetoDaTarefa: (leitura, { id = "" }) => projetoDaTarefa(leitura, { id }),
   projetosDasTarefas: (leitura) => projetosDasTarefas(leitura),
@@ -61,7 +73,7 @@ const DOS_REGISTROS: Record<string, Local> = {
     registrosVinculaveis(leitura, { id, tipo }, REGISTRO),
 };
 
-const CONTADOS = new Set(["tarefa", "projeto", "projeto_da_tarefa", "vinculo_de_projeto"]);
+const CONTADOS = new Set(["tarefa", "curso", "projeto", "projeto_da_tarefa", "vinculo_de_projeto"]);
 /** O que ainda vai chegar à cópia. O recusado espera a pessoa, e a conta é a do serviço. */
 const A_CAMINHO = new Set(["salvo_neste_aparelho", "aguardando_envio", "recebido"]);
 const mudancaACaminho = ({ registros }: Visao) =>
@@ -92,6 +104,26 @@ const temNaFrente = (visao: Visao, { command, entity_id }: Operacao) =>
       (p.estado === "pendente" || p.entityId === entity_id),
   ) ||
   (command === "vincularTarefa" && Boolean(criacaoPorSair(visao, entity_id)));
+
+/** Um vínculo de caderno espera a criação de que depende. */
+function cadernoPorSair(visao: Visao, command: string, kind: unknown, target: unknown) {
+  if (command !== "vincularRegistro" || kind !== "caderno" || typeof target !== "string")
+    return false;
+  return visao.pendencias.some((pendencia) => {
+    if (pendencia.estado === "recebido") return false;
+    if (pendencia.command === "criarCaderno") return pendencia.entityId === target;
+    if (pendencia.command !== "aceitarCurso" || typeof pendencia.changes.state?.next !== "string")
+      return false;
+    try {
+      return (
+        (JSON.parse(pendencia.changes.state.next) as { notebook_id?: unknown }).notebook_id ===
+        target
+      );
+    } catch {
+      return false;
+    }
+  });
+}
 
 /** O registro como a tela o mostrou. A tarefa sem linha na cópia está sem projeto. */
 function vistoDe({ registros }: Visao, type: string, id: string): Visto | null {
@@ -132,7 +164,9 @@ export function ligarProjetosAoMotor<Porta extends PortaDeDados & { retomar?(): 
     comandos: catalogoLocalDeProjetos,
     temTexto: (changes) => Object.hasOwn(changes, "name"),
     textoParado: "Há uma mudança deste projeto esperando você em Envio deste Mac.",
-    espera: (p, visao) => p.command === "vincularTarefa" && criacaoPresa(visao, p.entityId),
+    espera: (p, visao) =>
+      (p.command === "vincularTarefa" && criacaoPresa(visao, p.entityId)) ||
+      cadernoPorSair(visao, p.command, p.changes.kind?.next, p.changes.target?.next),
   });
 
   /** A tela trata como salvo: o envio é da fila. */
@@ -193,6 +227,17 @@ export function ligarProjetosAoMotor<Porta extends PortaDeDados & { retomar?(): 
       return semRede() || porSair ? registrar(operacao, visao) : base.enviar(operacao);
     }
     if (Object.hasOwn(DESFAZ, operacao.command)) return desfazer(operacao, visao);
+    if (
+      cadernoPorSair(
+        visao,
+        operacao.command,
+        operacao.changes.kind?.next,
+        operacao.changes.target?.next,
+      )
+    ) {
+      await motor.adotar(base.conta, operacao as Comando);
+      return guardado(operacao.entity_id);
+    }
     if (operacao.command === "vincularTarefa" && criacaoPresa(visao, operacao.entity_id)) {
       await motor.adotar(base.conta, operacao as Comando);
       return guardado(operacao.entity_id);
@@ -211,7 +256,10 @@ export function ligarProjetosAoMotor<Porta extends PortaDeDados & { retomar?(): 
     if (soComMudanca && !mudancaACaminho(visao)) return;
     // Logo depois de atualizar o app a cópia não tem projetos: sem nenhum, ela não diz que não há.
     if (!visao.registros.some(({ type }) => type === "projeto")) return;
-    const leitura = await leituraDosProjetosDoMotor(visao);
+    const leitura = {
+      ...(await leituraDosProjetosDoMotor(comCadernosDeCursosPendentes(visao))),
+      aulas: aulasPorProjetoNaCopia(visao),
+    };
     const quando = { agora: relogio.agora(), fuso: motor.fuso() };
     const lido = await local(leitura, parametros ?? {}, quando);
     if (aceitaDadosLocais()) return lido;

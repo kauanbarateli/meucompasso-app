@@ -18,10 +18,12 @@ import {
   conclusaoDeTarefa,
   edicaoDeTarefa,
   filtroDeTarefas,
+  filtroDeTarefasDoAgente,
   inicioDeTarefa,
   novaTarefa,
   pausaDeTarefa,
   reaberturaDeTarefa,
+  restauracaoComEdicao,
   restauracaoDeTarefa,
   semEntrada,
   tarefaPedida,
@@ -40,6 +42,7 @@ import {
   type TarefaDoDia,
   transicaoDaTarefa,
 } from "./dominio.ts";
+import { criarTarefaProposta } from "./lib/acoes-propostas.ts";
 import { tarefa, tarefaParaRestaurar } from "./lib/entidade.ts";
 import { inventario } from "./lib/inventario.ts";
 import { tarefasComPosicao, tarefasDoTitular } from "./lib/leitura.ts";
@@ -190,6 +193,22 @@ const restaurarTarefa: Comando = {
   entidade: tarefaParaRestaurar,
   capacidade: ESCREVER,
   campos: restauracaoDeTarefa,
+};
+
+const restaurarTarefaEditada: ComandoComImpedimento = {
+  operacao: "editar",
+  entidade: tarefaParaRestaurar,
+  capacidade: ESCREVER,
+  soNoAplicativo: true,
+  podeSerJunto: true,
+  semJuncao: true,
+  campos: restauracaoComEdicao,
+  async impedimento(contexto, id) {
+    const atual = await tarefaParaRestaurar.ler(contexto, id);
+    return atual?.campos.deleted === true
+      ? null
+      : { code: "versao_antiga", message: "A tarefa mudou. Confira novamente." };
+  },
 };
 
 const excluirTarefa: Comando = { operacao: "excluir", entidade: tarefa, capacidade: ESCREVER };
@@ -501,6 +520,7 @@ function fonteDasTarefas(consulta: typeof tarefasDeHoje): FonteDePergunta {
 
 const tarefasBase = definirServidor({
   perguntas: [fonteDasTarefas(tarefasDeHoje)],
+  acoes: [criarTarefaProposta],
   busca: { fontes: [naBusca] },
   id: "tarefas",
   desativacao: {
@@ -519,9 +539,29 @@ const tarefasBase = definirServidor({
     reabrirTarefa,
     excluirTarefa,
     restaurarTarefa,
+    restaurarTarefaEditada,
     moverTarefa,
   },
   consultas: { listaDeTarefas, detalheDaTarefa, tarefasDeHoje, tarefasDoSeuDia },
+  ferramentas: [
+    {
+      nome: "tarefas_listar",
+      descricao:
+        "Lista as tarefas da pessoa. Sem status, vêm todas; com status, só as dessa situação.",
+      consulta: "listaDeTarefas",
+      entrada: filtroDeTarefasDoAgente,
+    },
+    {
+      nome: "tarefas_de_hoje",
+      descricao: "As tarefas de hoje e as atrasadas, no fuso da conta.",
+      consulta: "tarefasDeHoje",
+    },
+    {
+      nome: "tarefas_abrir",
+      descricao: "Uma tarefa, pelo identificador que veio em uma lista.",
+      consulta: "detalheDaTarefa",
+    },
+  ],
   excluidos: {
     prazoEmDias: PRAZO_DAS_EXCLUIDAS,
     async apagarAnteriores(contexto, limite) {
@@ -718,6 +758,11 @@ export const tarefasNoServidor = tarefasBase;
 
 /** A composição usa a mesma ordenação das tarefas próprias ao posicionar outra origem. */
 export { planejarOrdemNoQuadro } from "./dominio.ts";
+export {
+  criarTarefaDeRegra,
+  retirarTarefaDeRegra,
+  type SeguidoresDeTarefas,
+} from "./lib/de-regra.ts";
 export { LIMITE_DA_REDISTRIBUICAO, planejarMovimentoDoQuadro } from "./lib/quadro-servidor.ts";
 export async function lerQuadroPessoal(contexto: Contexto) {
   const linhas = await tarefasComPosicao(contexto)

@@ -28,7 +28,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type ConsultaDoDrive, type ItemDoDrive, nomeDoDrive } from "./contrato.ts";
+import { type ConsultaDoDrive, type ItemDoDrive, idDoDrive, nomeDoDrive } from "./contrato.ts";
 import { type EntradaDaArvore, verificarDestino } from "./dominio.ts";
 import { type PortaDeArquivos, useEnvios } from "./lib/envios.ts";
 import {
@@ -37,6 +37,7 @@ import {
   useEnviosNativosCompartilhados,
   useEnviosNoMac,
 } from "./lib/envios-no-mac.ts";
+import { PesquisaGmail } from "./lib/pesquisa-gmail.tsx";
 import "./lib/drive.css";
 
 export type { PortaDeArquivos } from "./lib/envios.ts";
@@ -463,6 +464,33 @@ function DriveOnline({
   const ultimaAbertura = useRef(0);
   const [erro, definirErro] = useState<string | null>(null);
   const [desfazer, definirDesfazer] = useState<ItemDoDrive | null>(null);
+  const [arquivoInicial, definirArquivoInicial] = useState<string | null>(null);
+  useEffect(() => {
+    function lerDestino() {
+      const url = new URL(window.location.href);
+      const id = idDoDrive.safeParse(url.searchParams.get("arquivo")).data;
+      if (!id) return;
+      url.searchParams.delete("arquivo");
+      history.replaceState(history.state, "", url);
+      definirArquivoInicial(id);
+    }
+    lerDestino();
+    window.addEventListener("popstate", lerDestino);
+    return () => window.removeEventListener("popstate", lerDestino);
+  }, []);
+  useEffect(() => {
+    if (!arquivoInicial || !consulta.dados) return;
+    const item = consulta.dados.items.find(
+      (atual) => atual.id === arquivoInicial && !atual.trash_id && atual.kind === "file",
+    );
+    definirArquivoInicial(null);
+    if (!item) {
+      definirErro("Este arquivo não está disponível.");
+      return;
+    }
+    if (item.origin === "timbro" && abrirTranscricao) abrirTranscricao(item.id);
+    else void arquivos.abrir(item.id).catch(() => definirErro("Não foi possível abrir o arquivo."));
+  }, [arquivoInicial, consulta.dados, arquivos, abrirTranscricao]);
   const titulo = useRef<HTMLHeadingElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
   const registrosDeEnvio = useRef(new Map<string, Operacao>());
@@ -727,6 +755,7 @@ function DriveOnline({
           </div>
         )}
       </header>
+      {!lixeira && <PesquisaGmail />}
       {consulta.erro && (
         <p role="status">
           Não foi possível atualizar o Drive.{" "}

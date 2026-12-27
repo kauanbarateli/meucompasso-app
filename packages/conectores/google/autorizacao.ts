@@ -3,6 +3,7 @@ import type { Autorizador, Concessao } from "../autorizacao.ts";
 import { ESCOPO_DE_CALENDARIOS_GOOGLE } from "./calendarios.ts";
 import { ESCOPO_DE_ARQUIVOS_SELECIONADOS, ESCOPO_DE_DRIVE_INTEIRO } from "./drive.ts";
 import { ESCOPO_DE_EVENTOS_GOOGLE } from "./eventos.ts";
+import { ESCOPO_DE_LEITURA_GMAIL } from "./gmail.ts";
 
 const CONSENTIMENTO = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
@@ -56,6 +57,7 @@ export function escoposDeAutorizacaoGoogle(escopos: readonly string[]) {
     "email",
     ...(agenda ? [ESCOPO_DE_CALENDARIOS_GOOGLE] : []),
     ...(eventos ? [ESCOPO_DE_EVENTOS_GOOGLE] : []),
+    ...(escopos.includes(ESCOPO_DE_LEITURA_GMAIL) ? [ESCOPO_DE_LEITURA_GMAIL] : []),
     ...(escopos.includes(ESCOPO_DE_ARQUIVOS_SELECIONADOS) ? [ESCOPO_DE_ARQUIVOS_SELECIONADOS] : []),
     ...(escopos.includes(ESCOPO_DE_DRIVE_INTEIRO) ? [ESCOPO_DE_DRIVE_INTEIRO] : []),
   ];

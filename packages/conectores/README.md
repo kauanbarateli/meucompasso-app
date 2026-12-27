@@ -4,6 +4,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 
 | Porta | Contém |
 |---|---|
+| `desafio.ts` | porta de desafio para confirmar uma ação |
+| `simulador-desafio.ts` | desafio sintético, para testes; não protege produção |
 | `email.ts` | mensagens de e-mail, o que um provedor de envio responde e a caixa local em memória, sem rede |
 | `simulador-email.ts` | provedor de envio sintético: fora do ar, lento, limite, endereço inexistente e resposta perdida |
 | `operacao.ts` | o que um conector entrega para a operação externa confirmada: executar uma vez e conferir |
@@ -22,7 +24,12 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 | `simulador-armazenamento.ts` | origem S3 sintética, com relógio e condição de sobrescrita configuráveis |
 | `google/autorizacao.ts` | consentimento, troca, renovação e confirmação de revogação por transporte recebido como parâmetro |
 | `google/calendarios.ts` | leitura paginada de calendários por transporte recebido como parâmetro |
+| `google/gmail.ts` | porta de pesquisa e leitura restrita, sem transporte real registrado |
+| `google/simulador-gmail.ts` | caixas sintéticas isoladas por credencial, com falha programável |
 | `google/eventos.ts` | leitura paginada de eventos e cursor por calendário |
+| `google/copia-drive.ts` | metadados, download em fluxo e exportação somente de leitura, com limites |
+| `google/simulador-copia-drive.ts` | cópia sintética isolada por conta, sem rede |
+| `google/simulador.ts` | consentimento sintético, calendários e eventos pelas permissões realmente concedidas |
 | `google/simulador.ts` | consentimento sintético, calendários, eventos e fotos pelas permissões realmente concedidas |
 | `google/fotos.ts` | correspondência exata e validação limitada de fotos sintéticas, sem rede |
 
@@ -61,3 +68,5 @@ Documentação oficial consultada em 27/12/2026: [escopos](https://developers.go
 
 `enderecoDoSeletorDoGoogle` prepara somente o endereço do seletor e exige que o chamador faça a guarda de estado de uso único; `concluirCodigoDoSeletor` troca o código apenas no serviço e descarta a credencial sem revogação. `conferirSelecaoDoGoogle` trata os identificadores como sugestões e consulta cada um com a credencial verificada da conexão. A conferência de sessão, titular, estado e geração ainda depende da integração que chama essas funções.
 O adaptador ClickUp não reenvia pedidos: retorna limite ou revogação e deixa a retomada ao chamador. A leitura de cada página confirma a atribuição e o prazo de tarefas fechadas; erro não repete conteúdo do provedor. A interoperabilidade com o serviço real ainda não foi medida. Testar: `pnpm vitest run packages/conectores/tests/clickup.test.ts`.
+
+A porta de cópia Google recebe a identidade conferida da conexão, lê `userinfo` com a mesma credencial e só considera `hd` após comparar `sub`. Se a identificação de organização não puder ser confirmada, devolve `desconhecida`; o chamador não deve dispensar o aviso. A publicação ainda precisa confirmar novamente a geração e a permissão da conexão. As portas de cópia e o simulador aguardam integração e prova do MC22-02; não executam alterações no Drive de origem.

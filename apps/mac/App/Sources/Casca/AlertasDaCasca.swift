@@ -113,7 +113,8 @@ extension Casca {
         }
         if pedido == .esconderTitulo, let resumo = resumoDaBarra, let proximo = resumo.proximo {
             let semTitulo = ResumoDaBarra(titular: resumo.titular, abertas: resumo.abertas,
-                concluidas: resumo.concluidas, proximo: .init(inicio: proximo.inicio, titulo: nil, copiado: proximo.copiado))
+                concluidas: resumo.concluidas, proximo: .init(inicio: proximo.inicio, titulo: nil, copiado: proximo.copiado),
+                semInternet: resumo.semInternet, tarefas: resumo.tarefas, tituloProprio: resumo.tituloProprio, proximoDaCopia: resumo.proximoDaCopia)
             resumoDaBarra = semTitulo
             aoMudarResumoDaBarra?(semTitulo)
         }

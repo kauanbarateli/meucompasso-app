@@ -3,7 +3,7 @@
  * traz nada. Sem quadro no Figma. O que se digita fica na memória da janela.
  */
 import { FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useJanelaAberta } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -338,7 +338,7 @@ function Janela({ aoFechar }: { aoFechar: () => void }) {
 function BotaoDaBusca() {
   const { dados: porta } = useCliente();
   const [conectado, definirConectado] = useState(() => jaConectadas.has(porta));
-  const [aberta, abrir] = useState(false);
+  const janela = useJanelaAberta<true>();
   useEffect(() => {
     let vale = true;
     porta.consultar("tarefasClickUp", undefined, { somenteServico: true }).then(
@@ -358,11 +358,13 @@ function BotaoDaBusca() {
   if (!conectado) return null;
   return (
     <>
-      <Botao variante="contorno" onClick={() => abrir(true)}>
+      <Botao variante="contorno" onClick={() => janela.abrir(true)}>
         <Icone nome="vinculo" tamanho={18} />
         Buscar no ClickUp
       </Botao>
-      {aberta && <Janela aoFechar={() => abrir(false)} />}
+      {janela.montar((_, fechar) => (
+        <Janela aoFechar={fechar} />
+      ))}
     </>
   );
 }

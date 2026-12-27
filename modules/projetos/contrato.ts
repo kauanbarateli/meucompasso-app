@@ -36,6 +36,7 @@ const contagem = z.number().int().nonnegative();
 const situacao = z.enum(["open", "in_progress", "paused", "cancelled", "done"]);
 
 const progressoLido = z.object({
+  base: z.literal("aulas").optional(),
   concluidas: contagem,
   contam: contagem,
   canceladas: contagem,
@@ -102,6 +103,8 @@ export const itensPedidos = z.object({
   id: z.uuid().toLowerCase(),
   /** O tipo que a pessoa pediu para ver por inteiro. */
   tipo: tipoDeRegistro.optional(),
+  /** Só os grupos que moram num serviço de fora, com o que a origem disser deles. */
+  fora: z.literal("sim").optional(),
 });
 export const registrosPedidos = z.object({
   id: z.uuid().toLowerCase(),
@@ -115,7 +118,10 @@ const itemLigado = z.object({
   id,
   version: versao,
   alvo: id,
-  /** Nulos quando o original está indisponível. */
+  /**
+   * Nulos quando o original está indisponível. Nele, `situacao` ainda pode dizer o que fazer para
+   * voltar a alcançá-lo.
+   */
   titulo: z.string().nullable(),
   situacao: z.string().nullable(),
   destino: z.string().nullable(),
@@ -131,6 +137,8 @@ export const respostaDosItens = z
         icone: z.string(),
         total: contagem,
         itens: z.array(itemLigado),
+        /** Falta perguntar à origem: a tela pede o grupo de novo, com `fora`. */
+        deFora: z.boolean().optional(),
       }),
     ),
   })

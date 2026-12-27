@@ -191,7 +191,8 @@ describe("só envia quem ainda tem a posse do trabalho", () => {
     await velho.passo;
 
     expect(na()).toEqual({ chamadas: 0, gravacoes: 0 });
-    expect(await gravada(id)).toEqual({ status: "confirmed", called_at: null });
+    // A fila desistiu do trabalho e a linha já voltou a proposta. Nada foi chamado.
+    expect(await gravada(id)).toEqual({ status: "proposed", called_at: null });
     expect(await detalhe(a, id)).toMatchObject({ status: "proposed", reason: "not_applied" });
   });
 });

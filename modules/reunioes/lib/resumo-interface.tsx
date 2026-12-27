@@ -8,10 +8,14 @@ import { type ResumoDaReuniao, respostaResumoDaReuniao } from "../contrato.ts";
 
 export function Resumo({
   id,
+  revisao,
+  atualizarTranscricao,
   irParaFala,
   tempos,
 }: {
   id: string;
+  revisao: number;
+  atualizarTranscricao(): void;
   irParaFala(id: string): void;
   tempos: ReadonlyMap<string, string>;
 }) {
@@ -29,16 +33,19 @@ export function Resumo({
     let prazo: ReturnType<typeof setTimeout> | undefined;
     async function carregar() {
       try {
-        const resposta = respostaResumoDaReuniao.parse(
+        let resposta = respostaResumoDaReuniao.parse(
           await cliente.dados.consultar("resumoDaReuniao", { id }),
         );
+        if (!["gerando", "executando"].includes(resposta.status) && resposta.revision === revisao) {
+          resposta = respostaResumoDaReuniao.parse(
+            await cliente.dados.consultar("resumoDaReuniao", { id, estimate: "1" }),
+          );
+        }
         if (cancelado) return;
         definir(resposta);
         avisar("");
-        prazo = setTimeout(
-          () => void carregar(),
-          ["gerando", "executando"].includes(resposta.status) ? 2000 : 5000,
-        );
+        if (["gerando", "executando"].includes(resposta.status))
+          prazo = setTimeout(() => void carregar(), 2000);
       } catch {
         if (!cancelado) avisar("Não foi possível carregar o resumo. Confira sua conexão.");
       }
@@ -48,7 +55,7 @@ export function Resumo({
       cancelado = true;
       if (prazo) clearTimeout(prazo);
     };
-  }, [cliente.dados, id, tentativa]);
+  }, [cliente.dados, id, revisao, tentativa]);
 
   async function executar(acao: "gerar" | "apagar") {
     if (!dados || emCurso.current) return;
@@ -100,12 +107,24 @@ export function Resumo({
       : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
           dados.estimated_cents / 100,
         );
+  if (dados && dados.revision !== revisao) {
+    return (
+      <Bloco titulo="Resumo" icone="lista">
+        <p role="status">
+          A transcrição mudou. Atualize a leitura para ver o resumo desta revisão.
+        </p>
+        <Botao variante="contorno" onClick={atualizarTranscricao}>
+          Atualizar transcrição
+        </Botao>
+      </Bloco>
+    );
+  }
   return (
     <Bloco titulo="Resumo" icone="lista">
       {!dados && !erro && <p role="status">Carregando resumo…</p>}
       {erro && <p role="alert">{erro}</p>}
       {mensagem && <p role="alert">{mensagem}</p>}
-      {!dados && erro && (
+      {erro && (
         <Botao variante="contorno" onClick={() => reler((n) => n + 1)}>
           Tentar novamente
         </Botao>
@@ -120,28 +139,29 @@ export function Resumo({
           {dados.status === "desatualizado" && (
             <p role="status">O resumo está desatualizado porque a transcrição mudou.</p>
           )}
-          {dados.status === "pronto" &&
-            (dados.points.length ? (
-              <ul>
-                {dados.points.map((ponto) => (
-                  <li key={JSON.stringify(ponto)}>
-                    <p>{ponto.texto}</p>
-                    {ponto.falas.map((fala) => (
-                      <Botao key={fala} variante="texto" onClick={() => irParaFala(fala)}>
-                        Ver fala {tempos.get(fala) ?? "na transcrição"}
-                      </Botao>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Nenhum ponto pôde ser ligado às falas desta revisão.</p>
-            ))}
+          {dados.points.length > 0 ? (
+            <ul>
+              {dados.points.map((ponto) => (
+                <li key={JSON.stringify(ponto)}>
+                  <p>{ponto.texto}</p>
+                  {ponto.falas.map((fala) => (
+                    <Botao key={fala} variante="texto" onClick={() => irParaFala(fala)}>
+                      Ver fala {tempos.get(fala) ?? "na transcrição"}
+                    </Botao>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          ) : dados.status === "pronto" ? (
+            <p>Nenhum ponto pôde ser ligado às falas desta revisão.</p>
+          ) : null}
           {!permitido && !gerando && (
             <p>
-              {dados.availability === "sem_fontes"
-                ? "Para gerar um resumo, autorize o Drive nos Ajustes de inteligência artificial."
-                : "A geração de resumo está indisponível. Confira os Ajustes de inteligência artificial."}
+              {dados.availability === "teto_atingido"
+                ? "O limite mensal da inteligência artificial foi atingido."
+                : dados.availability === "sem_fontes"
+                  ? "Para gerar um resumo, autorize o Drive nos Ajustes de inteligência artificial."
+                  : "A geração de resumo está indisponível. Confira os Ajustes de inteligência artificial."}
             </p>
           )}
           {permitido && !gerando && custo && (

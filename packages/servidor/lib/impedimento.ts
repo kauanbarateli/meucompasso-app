@@ -7,8 +7,9 @@ export async function recusarPorImpedimento(
   id: Id,
   campos: Campos,
   atual?: Registro,
+  conferido?: unknown,
 ) {
-  const impedido = await comando.impedimento?.(contexto, id, campos);
+  const impedido = await comando.impedimento?.(contexto, id, campos, conferido);
   if (!impedido) return null;
   if ("conflito" in impedido) {
     return {

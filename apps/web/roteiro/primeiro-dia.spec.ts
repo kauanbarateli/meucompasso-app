@@ -16,11 +16,14 @@ import { readFile } from "node:fs/promises";
 import { diaCivilDe, fuso, instante } from "@app/base/tempo";
 import type { Locator, Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { expect, test } from "./casca.ts";
+import { cartaoDaNota, expect, notaSalva, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O primeiro dia começa no cadastro, que é da web.");
 test.describe.configure({ mode: "parallel" });
 test.setTimeout(240_000);
+// Ação que não sai em 30 s é tela que não responde: o relatório diz qual e em que linha, em vez de
+// só estourar o tempo do roteiro. Vale também para a espera de resposta e de arquivo baixado.
+test.use({ actionTimeout: 30_000 });
 
 const EM_USO = process.env.ROTEIRO_USO === "1";
 const AVISO_DO_COFRE = "Só para teste. Não guarde senha de verdade ainda.";
@@ -125,7 +128,14 @@ async function enviarArquivo(page: Page, nome: string, bytes: Buffer) {
   await page
     .locator('input[aria-label="Adicionar arquivo"]')
     .setInputFiles({ name: nome, mimeType: "application/pdf", buffer: bytes });
-  await expect(bloco(page, "Arquivos")).toContainText(nome, { timeout: 30_000 });
+  // A moldura do Drive também é uma seção com o título dentro: o bloco é o de dentro. Enquanto
+  // envia, o nome está só na lista de envios; o menu de ações é do arquivo já guardado.
+  const arquivos = page.locator("section.bloco", {
+    has: page.getByRole("heading", { name: "Arquivos", exact: true }),
+  });
+  await expect(arquivos.locator(`summary[aria-label="Ações de ${nome}"]`)).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /** O que foi baixado, inteiro. */
@@ -249,48 +259,76 @@ test("pula o primeiro acesso: cada área vazia diz o próximo passo", async ({ p
   });
 });
 
-test("cria o primeiro registro de cada área, recarrega e busca", async ({ page }) => {
+/** Uma pessoa nova, já no Painel: cada área tem a sua, e o que travar diz qual área é. */
+async function entrarNoPainel(page: Page) {
   const passo = vigiar(page);
-  const hoje = diaCivilDe(instante(new Date().toISOString()), fuso("America/Sao_Paulo"));
-  const contrato = pdf("contrato sintético");
-
   await passo("criar a conta", async () => {
     await criarConta(page);
   });
   await passo("pular o primeiro acesso", () => pularPrimeiroAcesso(page));
+  return passo;
+}
+
+/** Recarrega a tela da área: o que foi criado continua lá. */
+async function conferir(page: Page, titulo: string, endereco: string, alvos: Locator[]) {
+  await irPara(page, titulo, endereco);
+  await page.reload();
+  for (const alvo of alvos) await expect(alvo.first()).toBeVisible();
+}
+
+async function recarregarOPainel(page: Page) {
+  await irAoPainel(page);
+  await page.reload();
+}
+
+async function novaTarefa(page: Page, titulo: string, com: Modo = "ponteiro") {
+  await acionar(botao(page, "Adicionar tarefa"), com);
+  const nova = janela(page, "Nova tarefa");
+  const campo = nova.getByLabel("O que você precisa fazer?");
+  await campo.fill(titulo);
+  if (com === "teclado") await campo.press("Enter");
+  else await botao(nova, "Salvar tarefa").click();
+  await acionar(botao(page, "Voltar às tarefas"), com);
+  await expect(botao(page, titulo)).toBeVisible();
+}
+
+/** Cria e fica na página do projeto. */
+async function novoProjeto(page: Page, nome: string, com: Modo = "ponteiro") {
+  await acionar(botao(page, "Novo projeto"), com);
+  const novo = janela(page, "Novo projeto");
+  const campo = novo.getByLabel("Nome do projeto");
+  await campo.fill(nome);
+  if (com === "teclado") await campo.press("Enter");
+  else await botao(novo, "Salvar").click();
+  await expect(page.getByRole("heading", { level: 1, name: nome })).toBeVisible();
+}
+
+async function novaNota(page: Page, titulo: string, com: Modo = "ponteiro") {
+  await acionar(botao(page, "Nova nota"), com);
+  const campo = page.getByRole("textbox", { name: "Título" });
+  await expect(campo).toBeFocused();
+  await page.keyboard.type(titulo);
+  const texto = page.getByRole("textbox", { name: "Texto da nota" });
+  await texto.click();
+  await page.keyboard.type("Primeira anotação.");
+  // Com o texto já na nota, o "Salvo" à vista só volta quando o serviço o recebeu.
+  await expect(texto).toContainText("Primeira anotação.");
+  await expect(notaSalva(page)).toBeVisible({ timeout: 15_000 });
+}
+
+test("cria tarefas e projetos, recarrega e confere o Painel", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
 
   await passo("tarefas, com ponteiro e com teclado", async () => {
     await irPara(page, "Tarefas", ENDERECOS.tarefas);
-    for (const [titulo, com] of [
-      ["Entregar o relatório", "ponteiro"],
-      ["Ligar para a escola", "teclado"],
-    ] as const) {
-      await acionar(botao(page, "Adicionar tarefa"), com);
-      const nova = janela(page, "Nova tarefa");
-      const campo = nova.getByLabel("O que você precisa fazer?");
-      await campo.fill(titulo);
-      if (com === "teclado") await campo.press("Enter");
-      else await botao(nova, "Salvar tarefa").click();
-      await acionar(botao(page, "Voltar ao painel"), com);
-      await expect(botao(page, titulo)).toBeVisible();
-    }
+    await novaTarefa(page, "Entregar o relatório");
+    await novaTarefa(page, "Ligar para a escola", "teclado");
   });
-
   await passo("projeto com tarefa", async () => {
     await irPara(page, "Projetos", ENDERECOS.projetos);
-    for (const [nome, com] of [
-      ["Mudança de casa", "teclado"],
-      ["Jardim de inverno", "ponteiro"],
-    ] as const) {
-      await acionar(botao(page, "Novo projeto"), com);
-      const novo = janela(page, "Novo projeto");
-      const campo = novo.getByLabel("Nome do projeto");
-      await campo.fill(nome);
-      if (com === "teclado") await campo.press("Enter");
-      else await botao(novo, "Salvar").click();
-      await expect(page.getByRole("heading", { level: 1, name: nome })).toBeVisible();
-      if (com === "teclado") await botao(page, "‹ Todos os projetos").press("Enter");
-    }
+    await novoProjeto(page, "Mudança de casa", "teclado");
+    await botao(page, "‹ Todos os projetos").press("Enter");
+    await novoProjeto(page, "Jardim de inverno");
     await botao(page, "Nova tarefa").click();
     const tarefa = janela(page, "Nova tarefa");
     await tarefa.getByLabel("Tarefa", { exact: true }).fill("Comprar terra");
@@ -298,23 +336,47 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
     await expect(tarefa).toHaveCount(0);
     await expect(bloco(page, "Tarefas do projeto")).toContainText("Comprar terra");
   });
+  await passo("recarregar o Painel: os mesmos números das áreas", async () => {
+    await recarregarOPainel(page);
+    const contador = await page.locator(".menu-contador").getAttribute("aria-label");
+    expect(contador).toMatch(/\d+ tarefas em aberto/);
+    await expect(bloco(page, "Tarefas de hoje")).toContainText(contador as string);
+    await expect(bloco(page, "Tarefas de hoje")).toContainText("Entregar o relatório");
+    await expect(bloco(page, "Projetos")).toContainText("Jardim de inverno");
+    await expect(bloco(page, "Projetos")).toContainText("Mudança de casa");
+  });
+  await passo("recarregar cada área: tudo continua lá", async () => {
+    await conferir(page, "Tarefas", ENDERECOS.tarefas, [
+      botao(page, "Entregar o relatório"),
+      botao(page, "Ligar para a escola"),
+      botao(page, "Comprar terra"),
+    ]);
+    await conferir(page, "Projetos", ENDERECOS.projetos, [
+      page.getByRole("button", { name: /Pasta Jardim de inverno/ }),
+      page.getByRole("button", { name: /Pasta Mudança de casa/ }),
+    ]);
+  });
+});
+
+test("cria notas, com ponteiro e com teclado, e recarrega", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
 
   await passo("notas, com ponteiro e com teclado", async () => {
     await irPara(page, "Notas", ENDERECOS.notas);
-    for (const [titulo, com] of [
-      ["Receita de pão", "ponteiro"],
-      ["Ideias de viagem", "teclado"],
-    ] as const) {
-      await acionar(botao(page, "Nova nota"), com);
-      const campo = page.getByRole("textbox", { name: "Título" });
-      await expect(campo).toBeFocused();
-      await page.keyboard.type(titulo);
-      await page.getByRole("textbox", { name: "Texto da nota" }).click();
-      await page.keyboard.type("Primeira anotação.");
-      await expect(page.locator(".nota-situacao")).toContainText("Salvo", { timeout: 15_000 });
-    }
-    await expect(page.getByRole("button", { name: /Receita de pão/ })).toBeVisible();
+    await novaNota(page, "Receita de pão");
+    await novaNota(page, "Ideias de viagem", "teclado");
+    await expect(cartaoDaNota(page, "Receita de pão")).toBeVisible();
   });
+  await passo("recarregar Notas", () =>
+    conferir(page, "Notas", ENDERECOS.notas, [
+      cartaoDaNota(page, "Receita de pão"),
+      cartaoDaNota(page, "Ideias de viagem"),
+    ]),
+  );
+});
+
+test("cria compromissos, com ponteiro e com teclado, e recarrega", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
 
   await passo("compromissos, com ponteiro e com teclado", async () => {
     await irPara(page, "Agenda", ENDERECOS.agenda);
@@ -331,6 +393,18 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
       await expect(page.getByRole("button", { name: new RegExp(titulo) }).first()).toBeVisible();
     }
   });
+  await passo("recarregar o Painel e a Agenda", async () => {
+    await recarregarOPainel(page);
+    await expect(bloco(page, "Agenda")).toContainText("Consulta de rotina");
+    await conferir(page, "Agenda", ENDERECOS.agenda, [
+      page.getByRole("button", { name: /Revisão do contrato/ }),
+      page.getByRole("button", { name: /Consulta de rotina/ }),
+    ]);
+  });
+});
+
+test("cria hábitos, marca o dia e recarrega", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
 
   await passo("hábitos criados e marcados", async () => {
     await irPara(page, "Hábitos", ENDERECOS.habitos);
@@ -348,6 +422,18 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
       await expect(dia).toHaveAttribute("aria-pressed", "true");
     }
   });
+  await passo("recarregar o Painel e Hábitos", async () => {
+    await recarregarOPainel(page);
+    await expect(bloco(page, "Hábitos")).toContainText("Caminhar");
+    await conferir(page, "Hábitos", ENDERECOS.habitos, [
+      page.getByRole("button", { name: /^Caminhar, .*, hoje$/, pressed: true }),
+      page.getByRole("button", { name: /^Alongar, .*, hoje$/, pressed: true }),
+    ]);
+  });
+});
+
+test("cria um livro e uma série e recarrega", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
 
   await passo("livro e série", async () => {
     await irPara(page, "Biblioteca", ENDERECOS.biblioteca);
@@ -372,6 +458,20 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
     );
   });
 
+  await passo("recarregar o Painel e a Biblioteca", async () => {
+    await recarregarOPainel(page);
+    await expect(bloco(page, "Leitura atual")).toContainText("Design para todos");
+    await conferir(page, "Biblioteca", ENDERECOS.biblioteca, [
+      page.locator(".biblioteca-livro-titulo"),
+      page.getByRole("list", { name: "Filmes e séries" }).getByText("Cidades invisíveis"),
+    ]);
+  });
+});
+
+test("cria a conta bancária, o lançamento e a conta a pagar e recarrega", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
+  const hoje = diaCivilDe(instante(new Date().toISOString()), fuso("America/Sao_Paulo"));
+
   await passo("conta bancária, lançamento e conta a pagar", async () => {
     await irPara(page, "Finanças", ENDERECOS.financas);
     await botao(page, "Adicionar conta bancária").click();
@@ -383,6 +483,7 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
 
     await botao(page, "Novo lançamento").press("Enter");
     const lancamento = janela(page, "Novo lançamento");
+    await expect(lancamento, "a janela do lançamento abre").toBeVisible();
     await lancamento.getByLabel("Descrição").fill("Mercado da semana");
     await lancamento.getByLabel("Valor em R$").fill("25,00");
     await lancamento.getByLabel("Conta bancária").selectOption({ label: "Banco sintético" });
@@ -404,6 +505,21 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
     await expect(page.locator("main")).toContainText(/975,00/);
   });
 
+  await passo("recarregar o Painel e Finanças", async () => {
+    await recarregarOPainel(page);
+    await expect(bloco(page, "Finanças")).toContainText("Internet de casa");
+    await expect(bloco(page, "Finanças")).toContainText(/975,00/);
+    await conferir(page, "Finanças", ENDERECOS.financas, [
+      page.getByRole("list", { name: "Lançamentos do mês" }).getByText("Mercado da semana"),
+      page.getByRole("button", { name: /Internet de casa/ }),
+    ]);
+  });
+});
+
+test("cria uma pasta, envia um arquivo ao Drive e o recebe igual", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
+  const contrato = pdf("contrato sintético");
+
   await passo("Drive: pasta e arquivo", async () => {
     await irPara(page, "Drive", ENDERECOS.drive);
     await botao(page, "Nova pasta").click();
@@ -415,6 +531,17 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
     expect(await baixar(page, botao(page, "Abrir")), "o arquivo volta igual").toEqual(contrato);
   });
 
+  await passo("recarregar o Drive", () =>
+    conferir(page, "Drive", ENDERECOS.drive, [
+      page.getByRole("link", { name: "Documentos da casa" }),
+      page.getByText("contrato-sintetico.pdf"),
+    ]),
+  );
+});
+
+test("guarda capturas, com ponteiro e com teclado, e recarrega", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
+
   await passo("capturas, com ponteiro e com teclado", async () => {
     await irAoPainel(page);
     for (const [texto, com] of [
@@ -423,6 +550,7 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
     ] as const) {
       await acionar(botao(page, "Capturar"), com);
       const captura = janela(page, "Capturar");
+      await expect(captura, "a janela de capturar abre").toBeVisible();
       await captura.getByLabel("O que você quer guardar?").fill(texto);
       await acionar(botao(captura, "Salvar"), com);
       await expect(captura).toBeHidden();
@@ -430,74 +558,37 @@ test("cria o primeiro registro de cada área, recarrega e busca", async ({ page 
     await expect(page.getByRole("button", { name: /^Pendentes/ })).toContainText("2");
   });
 
-  await passo("recarregar o Painel: os mesmos números das áreas", async () => {
+  await passo("recarregar o Painel: as duas continuam pendentes", async () => {
     await page.reload();
-    const contador = await page.locator(".menu-contador").getAttribute("aria-label");
-    expect(contador).toMatch(/\d+ tarefas em aberto/);
-    await expect(bloco(page, "Tarefas de hoje")).toContainText(contador as string);
-    await expect(bloco(page, "Tarefas de hoje")).toContainText("Entregar o relatório");
-    await expect(bloco(page, "Hábitos")).toContainText("Caminhar");
-    await expect(bloco(page, "Projetos")).toContainText("Jardim de inverno");
-    await expect(bloco(page, "Projetos")).toContainText("Mudança de casa");
-    await expect(bloco(page, "Finanças")).toContainText("Internet de casa");
-    await expect(bloco(page, "Finanças")).toContainText(/975,00/);
-    await expect(bloco(page, "Leitura atual")).toContainText("Design para todos");
-    await expect(bloco(page, "Agenda")).toContainText("Consulta de rotina");
     await expect(page.getByRole("button", { name: /^Pendentes/ })).toContainText("2");
   });
+});
 
-  await passo("recarregar cada área: tudo continua lá", async () => {
-    const conferir = async (titulo: string, endereco: string, alvos: Locator[]) => {
-      await irPara(page, titulo, endereco);
-      await page.reload();
-      for (const alvo of alvos) await expect(alvo.first()).toBeVisible();
-    };
-    await conferir("Tarefas", ENDERECOS.tarefas, [
-      botao(page, "Entregar o relatório"),
-      botao(page, "Ligar para a escola"),
-      botao(page, "Comprar terra"),
-    ]);
-    await conferir("Agenda", ENDERECOS.agenda, [
-      page.getByRole("button", { name: /Revisão do contrato/ }),
-      page.getByRole("button", { name: /Consulta de rotina/ }),
-    ]);
-    await conferir("Projetos", ENDERECOS.projetos, [
-      page.getByRole("button", { name: /Pasta Jardim de inverno/ }),
-      page.getByRole("button", { name: /Pasta Mudança de casa/ }),
-    ]);
-    await conferir("Hábitos", ENDERECOS.habitos, [
-      page.getByRole("button", { name: /^Caminhar, .*, hoje$/, pressed: true }),
-      page.getByRole("button", { name: /^Alongar, .*, hoje$/, pressed: true }),
-    ]);
-    await conferir("Notas", ENDERECOS.notas, [
-      page.getByRole("button", { name: /Receita de pão/ }),
-      page.getByRole("button", { name: /Ideias de viagem/ }),
-    ]);
-    await conferir("Finanças", ENDERECOS.financas, [
-      page.getByRole("list", { name: "Lançamentos do mês" }).getByText("Mercado da semana"),
-      page.getByRole("button", { name: /Internet de casa/ }),
-    ]);
-    await conferir("Biblioteca", ENDERECOS.biblioteca, [
-      page.locator(".biblioteca-livro-titulo"),
-      page.getByRole("list", { name: "Filmes e séries" }).getByText("Cidades invisíveis"),
-    ]);
-    await conferir("Drive", ENDERECOS.drive, [
-      page.getByRole("link", { name: "Documentos da casa" }),
-      page.getByText("contrato-sintetico.pdf"),
-    ]);
+test("busca acha a tarefa, o projeto e a nota criados", async ({ page }) => {
+  const passo = await entrarNoPainel(page);
+
+  await passo("uma tarefa, um projeto e uma nota", async () => {
+    await irPara(page, "Tarefas", ENDERECOS.tarefas);
+    await novaTarefa(page, "Entregar o relatório");
+    await irPara(page, "Projetos", ENDERECOS.projetos);
+    await novoProjeto(page, "Jardim de inverno");
+    await irPara(page, "Notas", ENDERECOS.notas);
+    await novaNota(page, "Receita de pão");
   });
 
   await passo("buscar o que criou", async () => {
     await botao(page, "Buscar").click();
     const busca = janela(page, /^Buscar no /);
-    const campo = busca.getByRole("combobox", { name: "Buscar tarefas, notas e projetos" });
+    const campo = busca.getByRole("combobox", { name: "Buscar no aplicativo" });
     for (const [termo, achado] of [
       ["relatório", /Entregar o relatório/],
       ["Jardim", /Jardim de inverno/],
       ["Receita", /Receita de pão/],
     ] as const) {
       await campo.fill(termo);
-      await expect(busca.getByRole("option", { name: achado })).toBeVisible({ timeout: 20_000 });
+      // A queda mostra o que a janela respondeu: nada encontrado, ainda preparando ou falha.
+      await expect(busca).toContainText(achado, { timeout: 20_000 });
+      await expect(busca.getByRole("option", { name: achado })).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await expect(busca).toHaveCount(0);

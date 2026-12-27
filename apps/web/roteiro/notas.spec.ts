@@ -1,7 +1,7 @@
 /** Escrever, sair, voltar e transformar uma captura em nota, como a pessoa faz. */
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Casca, expect, test } from "./casca.ts";
+import { type Casca, cartaoDaNota, expect, notaSalva, test } from "./casca.ts";
 
 test.beforeEach(({ casca }) => {
   test.skip(casca !== "next", "As notas gravam no serviço.");
@@ -9,7 +9,6 @@ test.beforeEach(({ casca }) => {
 
 const texto = (page: Page) => page.getByRole("textbox", { name: "Texto da nota" });
 const barra = (page: Page) => page.getByRole("toolbar", { name: "Formatação" });
-const situacao = (page: Page) => page.locator(".nota-situacao");
 
 async function abrirNotas(page: Page, app: Casca) {
   await app.abrir();
@@ -29,9 +28,9 @@ test("escreve, salva sozinho e continua lá depois de recarregar", async ({ page
   await page.keyboard.press("Enter");
   await page.keyboard.type("segundo ponto");
 
-  await expect(situacao(page)).toContainText("Salvo", { timeout: 15_000 });
+  await expect(notaSalva(page)).toBeVisible({ timeout: 15_000 });
   await page.reload();
-  await page.getByRole("button", { name: /Reunião sintética/ }).click();
+  await cartaoDaNota(page, "Reunião sintética").click();
 
   await expect(texto(page).getByRole("listitem")).toHaveText(["primeiro ponto", "segundo ponto"]);
 });
@@ -46,7 +45,7 @@ test("sair da nota grava na hora, e o texto volta como estava", async ({ page, a
     await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
   });
   await page.locator(`a[href="${ENDERECOS.notas}"]`).first().click();
-  await page.getByRole("button", { name: /Texto escrito e largado/ }).click();
+  await cartaoDaNota(page, "Texto escrito e largado").click();
 
   await expect(texto(page)).toContainText("Texto escrito e largado em seguida");
 });
@@ -72,7 +71,7 @@ test("uma captura vira nota, que diz de onde veio", async ({ page, app }) => {
   await expect(page.locator(".captura-aviso")).toContainText("Virou nota.");
 
   await page.locator(`a[href="${ENDERECOS.notas}"]`).first().click();
-  await page.getByRole("button", { name: /Ideia que vira nota/ }).click();
+  await cartaoDaNota(page, "Ideia que vira nota").click();
 
   await expect(page.getByRole("link", { name: /Veio de uma captura de/ })).toBeVisible();
   await expect(texto(page)).toContainText("Ideia que vira nota");
@@ -87,7 +86,7 @@ test("estreita, a nota toma o lugar da lista e o voltar devolve o foco", async (
   await janela.getByRole("button", { name: "Salvar" }).click();
   await expect(janela).toHaveCount(0);
 
-  const cartao = page.getByRole("button", { name: /Referências para a próxima/ });
+  const cartao = cartaoDaNota(page, "Referências para a próxima");
   await cartao.click();
   await expect(texto(page)).toBeVisible();
   await expect(cartao).toBeHidden();
@@ -102,12 +101,12 @@ test("arquiva, exclui e restaura, e nada se perde no caminho", async ({ page, ap
   await page.keyboard.type("Roteiro da viagem");
   await texto(page).click();
   await page.keyboard.type("Passagens e hospedagem");
-  await expect(situacao(page)).toContainText("Salvo", { timeout: 15_000 });
+  await expect(notaSalva(page)).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: "Arquivar", exact: true }).click();
   await expect(page.getByText("Nota arquivada.")).toBeVisible();
   await page.getByRole("button", { name: "Arquivadas" }).click();
-  await page.getByRole("button", { name: /Roteiro da viagem/ }).click();
+  await cartaoDaNota(page, "Roteiro da viagem").click();
   await expect(texto(page)).toContainText("Passagens e hospedagem");
 
   await page.getByRole("button", { name: "Excluir nota" }).click();

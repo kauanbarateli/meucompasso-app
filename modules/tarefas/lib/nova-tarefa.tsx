@@ -19,6 +19,7 @@ import { terminarEnvio } from "./retomada.ts";
 import { type PedidoDaTarefa, SalvamentoRecusado } from "./salvamento.ts";
 import { mesmoTitulo, recusaDoTitulo } from "./titulo.ts";
 import { useSalvamento } from "./usar-salvamento.ts";
+import "./lista.css";
 
 const ROTULOS = { hoje: "Hoje", amanha: "Amanhã", sem_data: "Sem data" } as const;
 
@@ -46,6 +47,7 @@ export function NovaTarefa({
   salvarNesteMac,
   tarefaInicial,
   motivoDaCorrecao,
+  voltar: textoDeVoltar,
   acionador,
   avisoDaSessao,
   retorno,
@@ -61,6 +63,8 @@ export function NovaTarefa({
     | undefined;
   tarefaInicial?: Tarefa | undefined;
   motivoDaCorrecao?: string | null | undefined;
+  /** O que o botão da confirmação diz: depende da tela de onde a janela foi aberta. */
+  voltar: "Voltar ao painel" | "Voltar às tarefas";
   /** A tarefa de um envio de antes de recarregar: a janela abre confirmando. */
   recuperada?: Tarefa | null;
   acionador: HTMLButtonElement | null;
@@ -156,15 +160,37 @@ export function NovaTarefa({
     if (salva) voltar.current?.focus();
   }, [salva]);
 
+  // Com a oferta aberta ou a gravação recusada, fechar perderia o título: pergunta antes.
+  const [perguntando, perguntar] = useState(false);
+  const descartado = useRef(false);
+  const continuarEditando = useRef<HTMLButtonElement>(null);
+  const semGuarda = () =>
+    !descartado.current &&
+    !salva &&
+    titulo.length > 0 &&
+    (protegido.oferta !== null || protegido.falha);
+  useEffect(() => {
+    if (perguntando) continuarEditando.current?.focus();
+  }, [perguntando]);
+
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef: janela,
-    segurar: () => emAndamento.current,
+    segurar: () => emAndamento.current || semGuarda(),
+    aoImpedirVolta: () => {
+      if (!emAndamento.current) perguntar(true);
+    },
     aoFechar: () => {
       terminarEnvio();
       aoMudar();
       aoFechar();
     },
   });
+
+  function pedirFechar() {
+    if (emAndamento.current) return;
+    if (semGuarda()) perguntar(true);
+    else fechar();
+  }
 
   // Aceitos os textos com a janela aberta, o aviso sai e o foco vai a quem salva. Nada é salvo
   // sozinho.
@@ -182,7 +208,7 @@ export function NovaTarefa({
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     // O segundo clique chega antes de o botão aparecer ocupado.
-    if (indisponivel || emAndamento.current) return;
+    if (indisponivel || perguntando || emAndamento.current) return;
     const recusa = recusaDoTitulo(titulo);
     if (recusa) {
       setErroDoTitulo(recusa);
@@ -243,7 +269,7 @@ export function NovaTarefa({
         variante="texto"
         className="botao-icone dialogo-fechar"
         aria-label="Fechar"
-        onClick={fechar}
+        onClick={pedirFechar}
       >
         <Icone nome="fechar" />
       </Botao>
@@ -260,7 +286,7 @@ export function NovaTarefa({
       // Enquanto envia, Esc não fecha: a resposta precisa de onde aparecer.
       onCancel={(evento) => {
         evento.preventDefault();
-        if (!emAndamento.current) fechar();
+        pedirFechar();
       }}
       onClose={finalizar}
     >
@@ -279,7 +305,7 @@ export function NovaTarefa({
               onClick={fechar}
             >
               <Icone nome="marcado" tamanho={19} />
-              Voltar ao painel
+              {textoDeVoltar}
               <Icone nome="avancar" tamanho={17} className="tarefa-avancar" />
             </Botao>
           </DialogoCorpo>
@@ -288,7 +314,7 @@ export function NovaTarefa({
         <form noValidate onSubmit={enviar}>
           {cabecalho(tarefaInicial !== undefined ? "Corrigir tarefa" : "Nova tarefa")}
           <DialogoCorpo className="tarefa-nova">
-            {!tarefaInicial && protegido.porta && (
+            {!perguntando && !tarefaInicial && protegido.porta && (
               <AvisoDeRascunho estado={protegido} Botao={Botao} />
             )}
             <Campo
@@ -299,7 +325,7 @@ export function NovaTarefa({
               aria-describedby={avisoDaJanela ? `${nome}-aviso` : undefined}
               autoComplete="off"
               value={titulo}
-              readOnly={enviando}
+              readOnly={enviando || perguntando}
               onChange={(evento) => {
                 setTitulo(evento.currentTarget.value);
                 setErroDoTitulo(null);
@@ -316,7 +342,7 @@ export function NovaTarefa({
                 rotulo="Prazo"
                 variante="linha"
                 value={escolha}
-                disabled={enviando}
+                disabled={enviando || perguntando}
                 onChange={(evento) => {
                   if (emAndamento.current) return;
                   setPrazoMudou(true);
@@ -332,6 +358,33 @@ export function NovaTarefa({
               <span aria-hidden="true">·</span>
               <span>{escolha === "hoje" ? "Tarefa pessoal" : "Pessoal"}</span>
             </p>
+            {perguntando && (
+              <section className="tarefa-alerta" aria-labelledby={`${nome}-descarte`}>
+                <h3 id={`${nome}-descarte`}>Descartar alterações?</h3>
+                <div className="tarefa-acoes">
+                  <Botao
+                    ref={continuarEditando}
+                    variante="contorno"
+                    onClick={() => {
+                      perguntar(false);
+                      campo.current?.focus();
+                    }}
+                  >
+                    Continuar editando
+                  </Botao>
+                  <Botao
+                    onClick={() => {
+                      descartado.current = true;
+                      // O rascunho oferecido, ainda sem escolha, continua guardado.
+                      void protegido.finalizar();
+                      fechar();
+                    }}
+                  >
+                    Descartar
+                  </Botao>
+                </div>
+              </section>
+            )}
             {falha && (
               <span role="alert" className="erro">
                 {falha}
@@ -346,22 +399,24 @@ export function NovaTarefa({
               </span>
             )}
           </DialogoCorpo>
-          <DialogoRodape>
-            <Botao variante="texto" className="dialogo-cancelar" onClick={fechar}>
-              Cancelar
-            </Botao>
-            <Botao
-              ref={botaoDeSalvar}
-              type="submit"
-              variante="horizonte"
-              className="dialogo-salvar"
-              carregando={enviando}
-              disabled={indisponivel}
-              aria-describedby={indisponivel ? motivoIndisponivel : undefined}
-            >
-              Salvar tarefa
-            </Botao>
-          </DialogoRodape>
+          {!perguntando && (
+            <DialogoRodape>
+              <Botao variante="texto" className="dialogo-cancelar" onClick={pedirFechar}>
+                Cancelar
+              </Botao>
+              <Botao
+                ref={botaoDeSalvar}
+                type="submit"
+                variante="horizonte"
+                className="dialogo-salvar"
+                carregando={enviando}
+                disabled={indisponivel}
+                aria-describedby={indisponivel ? motivoIndisponivel : undefined}
+              >
+                Salvar tarefa
+              </Botao>
+            </DialogoRodape>
+          )}
         </form>
       )}
     </Dialogo>

@@ -158,10 +158,12 @@ export function NotaAberta({
     };
   }, [salvamento]);
 
+  /** Nota nova sem texto não está salva nem por salvar: nada a dizer, na tela ou no leitor. */
+  const comSituacao = !nova || salvamento.pendente();
   // Uma vez por mudança: "Salvando" não é anunciado a cada pausa de quem escreve.
   useEffect(() => {
-    if (situacao !== "salvando") setAnunciado(SITUACOES[situacao]);
-  }, [situacao]);
+    if (situacao !== "salvando") setAnunciado(comSituacao ? SITUACOES[situacao] : "");
+  }, [situacao, comSituacao]);
 
   useEffect(() => {
     if (guardadaAParte) comparar.current();
@@ -229,7 +231,7 @@ export function NotaAberta({
       />
       <p className="nota-situacao">
         {alteradaEm && <span>{quando(alteradaEm, agora(), fuso)}</span>}
-        {(!nova || salvamento.pendente()) && <span>{SITUACOES[situacao]}</span>}
+        {comSituacao && <span>{SITUACOES[situacao]}</span>}
         <span role="status" className="leitor">
           {anunciado}
         </span>

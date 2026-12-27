@@ -67,3 +67,23 @@ test("a mesma navegação ampla mostra arquivos e abre o original no navegador",
   await expect(page.getByRole("button", { name: "Unidades compartilhadas" })).toBeVisible();
   await expect(page.getByLabel("Buscar por nome")).toBeVisible();
 });
+
+test("a cópia do Google confirma a origem e não duplica após resposta perdida", async ({
+  page,
+}) => {
+  const { prepararCopiaGoogle, exercitarCopiaGoogle } = await import(
+    "../../web/roteiro/copia-google-cenario.ts"
+  );
+  await page.goto("/");
+  await prepararCopiaGoogle(page);
+  await exercitarCopiaGoogle(page);
+});
+
+test("a cópia do Google explica o aceite pendente no Mac", async ({ page }) => {
+  const { prepararCopiaGoogle, exercitarAceiteDaCopia } = await import(
+    "../../web/roteiro/copia-google-cenario.ts"
+  );
+  await page.goto("/");
+  await prepararCopiaGoogle(page);
+  await exercitarAceiteDaCopia(page);
+});

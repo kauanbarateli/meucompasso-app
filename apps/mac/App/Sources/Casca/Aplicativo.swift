@@ -3,6 +3,7 @@ import AppKit
 import Atualizacao
 import DadosLocais
 import ShellKit
+import ResumoWidget
 import WebKit
 
 /// O app: uma janela com o pacote, os menus e de onde vêm os dados.
@@ -18,6 +19,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     private var statusDaBarra: StatusDaBarra?
     private var janelaDeCaptura: JanelaDeCaptura?
     private var atalhoDeCaptura: AtalhoDeCaptura?
+    private var tarefaDoWidget: PedidoDeAberturaDoWidget?
     #if ENSAIO
         private var ensaio: Ensaio?
     #endif
@@ -101,12 +103,20 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         #endif
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
+        casca.widget = WidgetNoMac(grupo: pacoteDoApp.object(forInfoDictionaryKey: "GrupoDoWidget") as? String)
+        casca.abrirAjustesDoWidget = { [weak self] in self?.ajustesDoWidget(nil) }
         let status = StatusDaBarra { [weak self] in self?.voltarParaAFrente() }
-        casca.aoMudarResumoDaBarra = { [weak status] resumo in status?.atualizar(resumo) }
+        casca.aoMudarResumoDaBarra = { [weak self, weak status] resumo in
+            status?.atualizar(resumo)
+            if resumo != nil { self?.abrirTarefaDoWidgetSePermitida() }
+        }
         self.statusDaBarra = status
         let captura = JanelaDeCaptura(casca: casca)
         self.janelaDeCaptura = captura
-        casca.aoBloquearCaptura = { [weak captura] in captura?.bloquear() }
+        casca.aoBloquearCaptura = { [weak self, weak captura] in
+            captura?.bloquear()
+            self?.invalidarPedidoDoWidget()
+        }
         casca.abrirEntradaDaCaptura = { [weak self] in self?.voltarParaAFrente() }
         let atalho = AtalhoDeCaptura { [weak captura] in captura?.abrir() }
         self.atalhoDeCaptura = atalho
@@ -116,7 +126,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         casca.aoMudarComandos = { comandos in MenuPrincipal.atualizarComandos(comandos) }
         NSApp.mainMenu = MenuPrincipal.montar(
             nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia,
-            canalDeTeste: casca.atualizacao?.canalDeTeste)
+            canalDeTeste: casca.atualizacao?.canalDeTeste, temWidget: casca.widget != nil)
         self.janela = janela
         if casca.temSaidaPorTerminar {
             Task {
@@ -141,6 +151,33 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if !hasVisibleWindows { janela?.makeKeyAndOrderFront(nil) }
         return true
+    }
+
+    public func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard url.scheme == Identidade.esquemaDeLinks, url.query == nil, url.fragment == nil else { continue }
+            if url.host == "entrar", url.path.isEmpty { voltarParaAFrente(); continue }
+            guard let id = EnderecoDeTarefaDoWidget.ler(url, esquema: Identidade.esquemaDeLinks) else { continue }
+            let widget = casca?.widget ?? WidgetNoMac(grupo: pacoteDoApp.object(forInfoDictionaryKey: "GrupoDoWidget") as? String)
+            guard let titular = widget?.titularParaAbrir(id) else { continue }
+            tarefaDoWidget = PedidoDeAberturaDoWidget(tarefa: id, titular: titular, aguardaPrimeiraConta: casca?.conta == nil)
+            voltarParaAFrente()
+            abrirTarefaDoWidgetSePermitida()
+        }
+    }
+
+    private func invalidarPedidoDoWidget() {
+        guard var pedido = tarefaDoWidget else { return }
+        tarefaDoWidget = pedido.manterAposBloqueio(conta: casca?.conta) ? pedido : nil
+    }
+
+    private func abrirTarefaDoWidgetSePermitida() {
+        guard let pedido = tarefaDoWidget, let casca, let titular = casca.conta,
+              !casca.resumoBloqueado, !casca.terminandoSaida, let widget = casca.widget,
+              casca.resumoDaBarra != nil else { return }
+        tarefaDoWidget = nil
+        guard titular == pedido.titular, widget.permiteAbrir(pedido.tarefa, titular: titular) else { return }
+        casca.irParaTarefaDoWidget(pedido.tarefa, titular: titular)
     }
 
     public func applicationWillTerminate(_ notificacao: Notification) {
@@ -183,6 +220,27 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     @objc func recarregar(_ sender: Any?) {
         mostrar()
         casca?.recarregar()
+    }
+
+    @objc func ajustesDoWidget(_ sender: Any?) {
+        guard let widget = casca?.widget else { return }
+        let alerta = NSAlert()
+        alerta.messageText = "Títulos no widget"
+        alerta.informativeText = "Por padrão o widget mostra apenas contagens. Os títulos escolhidos ficam no resumo compartilhado deste Mac."
+        alerta.addButton(withTitle: "Só contagens")
+        alerta.addButton(withTitle: "Mostrar títulos")
+        alerta.addButton(withTitle: "Cancelar")
+        let escolha = alerta.runModal()
+        guard escolha != .alertThirdButtonReturn else { return }
+        do {
+            try widget.escolherTitulos(escolha == .alertSecondButtonReturn)
+            casca?.webView.evaluateJavaScript("window.dispatchEvent(new Event('casca:barra'))", completionHandler: nil)
+        } catch {
+            let falha = NSAlert()
+            falha.messageText = "Não foi possível alterar o widget"
+            falha.informativeText = "Tente novamente."
+            falha.runModal()
+        }
     }
 
     @objc func ajustesDaCaptura(_ sender: Any?) { atalhoDeCaptura?.ajustes() }

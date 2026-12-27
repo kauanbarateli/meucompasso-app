@@ -359,3 +359,8 @@
     margin: var(--mc-space-16) var(--mc-space-12);
   }
 }
+
+.gmail-corpo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

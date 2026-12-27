@@ -1,8 +1,11 @@
 // capturas: LG-01
-import { mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
 
 async function abrirAjustesDaCopia(page: Page, casca: "next" | "memoria") {
   if (casca === "next") await page.goto("/ajustes/baixar-dados");
@@ -23,16 +26,18 @@ async function capturar(page: Page, elemento: Locator, estado: string) {
   const viewport = page.viewportSize();
   for (const largura of [1440, 320]) {
     await page.setViewportSize({ width: largura, height: 900 });
-    for (const tema of ["claro", "grafite"]) {
-      const pasta = resolve("../../test-results/fidelidade/LG-01", tema);
-      await mkdir(pasta, { recursive: true });
+    for (const tema of ["claro", "grafite"] as const) {
       await page.evaluate(
         (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
         tema,
       );
-      await elemento.screenshot({
-        path: resolve(pasta, `${estado}-${largura}.png`),
-        animations: "disabled",
+      await capturarParaAprovacao(elemento, {
+        ticket: "LG-01",
+        titulo: "Baixar meus dados",
+        tela: "baixar-dados",
+        estado,
+        tema,
+        largura,
       });
     }
   }
@@ -83,7 +88,10 @@ test("pede a cópia com teclado e mostra o prazo e as partes numeradas", async (
   await capturar(page, secao, "02-sem-pedido");
   await pedir.focus();
   await page.keyboard.press("Enter");
-  const senha = page.getByLabel("Senha da conta");
+  // A exclusão da conta pede a senha na mesma página: aqui é o campo da janela da cópia.
+  const senha = page
+    .getByRole("dialog", { name: "Confirme sua senha" })
+    .getByLabel("Senha da conta");
   await expect(senha).toBeFocused();
   await capturar(page, page.getByRole("dialog"), "03-confirmacao");
   await senha.fill("Frase sintética do roteiro");

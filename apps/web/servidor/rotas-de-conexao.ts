@@ -99,13 +99,11 @@ export function criarRotasDeConexao({
     });
   }
 
-  async function sessaoDe(pedido: Request, headers: Headers) {
+  async function sessaoDe(pedido: Request) {
     const marca = marcaDaSessao(pedido);
     if (!marca) return null;
     const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
     if (sessao?.canal !== "web") return null;
-    for (const cookie of sessao.cabecalhos?.getSetCookie() ?? [])
-      headers.append("set-cookie", cookie);
     return { titular: sessao.titular, sessao: marca };
   }
 
@@ -135,12 +133,24 @@ export function criarRotasDeConexao({
     return new Response(null, { status: 303, headers });
   }
 
+  /** O que a pessoa resolve sai com o próprio código; `null` é falha nossa. */
+  function recusaDaPessoa(erro: unknown, headers: Headers) {
+    if (!(erro instanceof Recusa)) return null;
+    if (erro.codigo === "sem_sessao" || erro.codigo === "aceite_pendente")
+      return recusar(erro.codigo, headers);
+    if (erro.codigo !== "modulo_desligado" && erro.codigo !== "modulo_desativado") return null;
+    return Response.json(
+      { error: { code: erro.codigo, message: erro.message } },
+      { status: erro.status, headers },
+    );
+  }
+
   return {
     async abrirSeletorDrive(pedido: Request) {
       const headers = cabecalhos();
       if (pedido.headers.get("origin") !== origem) return recusar("sem_permissao", headers);
       try {
-        const sessao = await sessaoDe(pedido, headers);
+        const sessao = await sessaoDe(pedido);
         if (!sessao || pedido.headers.get("x-app-account") !== sessao.titular)
           return recusar("sem_sessao", headers);
         await conferirAceite(sessao.titular);
@@ -154,8 +164,8 @@ export function criarRotasDeConexao({
         });
         if (!endereco) return recusar("nao_encontrado", headers);
         return Response.json({ data: { endereco } }, { headers });
-      } catch {
-        return recusar("indisponivel", headers);
+      } catch (erro) {
+        return recusaDaPessoa(erro, headers) ?? recusar("indisponivel", headers);
       }
     },
     async retornoSeletorDrive(pedido: Request) {
@@ -168,7 +178,7 @@ export function criarRotasDeConexao({
         return new Response(null, { status: 303, headers });
       };
       try {
-        const sessao = await sessaoDe(pedido, headers);
+        const sessao = await sessaoDe(pedido);
         if (!sessao) return irParaEntradaOuAceite("/entrar", headers);
         await conferirAceite(sessao.titular);
         await exigirConexoes(sessao.titular);
@@ -193,7 +203,12 @@ export function criarRotasDeConexao({
           },
         });
         aviso = !resultado ? "selecao-indisponivel" : resultado.recusados ? "selecao-parcial" : "";
-      } catch {
+      } catch (erro) {
+        // A volta é navegação: quem falta entrar ou aceitar o texto vai para a tela disso.
+        if (erro instanceof Recusa) {
+          if (erro.codigo === "aceite_pendente") return irParaEntradaOuAceite("/aceite", headers);
+          if (erro.codigo === "sem_sessao") return irParaEntradaOuAceite("/entrar", headers);
+        }
         aviso = "selecao-indisponivel";
         /* O endereço do retorno não deve permanecer na tela em nenhuma falha. */
       }
@@ -204,7 +219,7 @@ export function criarRotasDeConexao({
       const headers = cabecalhos();
       if (pedido.headers.get("origin") !== origem) return recusar("sem_permissao", headers);
       try {
-        const sessao = await sessaoDe(pedido, headers);
+        const sessao = await sessaoDe(pedido);
         if (!sessao || pedido.headers.get("x-app-account") !== sessao.titular)
           return recusar("sem_sessao", headers);
         await conferirAceite(sessao.titular);
@@ -221,19 +236,8 @@ export function criarRotasDeConexao({
         if (aberto.situacao !== "abrir") return recusar(aberto.situacao, headers);
         return Response.json({ data: { endereco: aberto.endereco } }, { headers });
       } catch (erro) {
-        if (
-          erro instanceof Recusa &&
-          (erro.codigo === "sem_sessao" || erro.codigo === "aceite_pendente")
-        )
-          return recusar(erro.codigo, headers);
-        if (
-          erro instanceof Recusa &&
-          (erro.codigo === "modulo_desligado" || erro.codigo === "modulo_desativado")
-        )
-          return Response.json(
-            { error: { code: erro.codigo, message: erro.message } },
-            { status: erro.status, headers },
-          );
+        const recusa = recusaDaPessoa(erro, headers);
+        if (recusa) return recusa;
         registrarFalha("autorizarConexao", inicio, erro);
         return recusar("indisponivel", headers);
       }
@@ -242,7 +246,7 @@ export function criarRotasDeConexao({
       const inicio = performance.now();
       const headers = cabecalhos();
       try {
-        const sessao = await sessaoDe(pedido, headers);
+        const sessao = await sessaoDe(pedido);
         if (!sessao) return irParaEntradaOuAceite("/entrar", headers);
         await conferirAceite(sessao.titular);
         if (await interruptores?.desligado("connector", servico))

@@ -19,7 +19,7 @@ import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { CadastroRecusado, CriarConta, type DadosDoCadastro } from "./criar-conta.tsx";
-import { Entrada } from "./entrada.tsx";
+import { type DadosDaEntrada, Entrada, EntradaRecusada } from "./entrada.tsx";
 import { EstruturaDaCasca } from "./estrutura.tsx";
 import { criarFotosDoPerfil } from "./foto-perfil.ts";
 import { criarGerenciadorDeRascunhos } from "./gerenciador-de-rascunhos.ts";
@@ -250,7 +250,7 @@ export function PainelIndisponivel() {
   );
 }
 
-async function entrar(dados: { email: string; senha: string }) {
+async function entrar(dados: DadosDaEntrada) {
   const resposta = await fetch("/api/entrar", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -259,8 +259,16 @@ async function entrar(dados: { email: string; senha: string }) {
     throw new Error("Sem resposta. Confira a conexão e tente de novo.");
   });
   if (!resposta.ok) {
-    const corpo = await resposta.json().catch(() => null);
-    throw new Error(corpo?.error?.message ?? "Não foi possível entrar. Tente de novo.");
+    const corpo = (await resposta.json().catch(() => null)) as {
+      error?: { message?: string; desafio?: { token?: unknown; pergunta?: unknown } };
+    } | null;
+    const desafio = corpo?.error?.desafio;
+    throw new EntradaRecusada(
+      corpo?.error?.message ?? "Não foi possível entrar. Tente de novo.",
+      typeof desafio?.token === "string" && typeof desafio.pergunta === "string"
+        ? { token: desafio.token, pergunta: desafio.pergunta }
+        : undefined,
+    );
   }
   const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;
   if (typeof corpo?.data?.conta === "string") await limparNaEntrada(corpo.data.conta, true);
@@ -289,12 +297,20 @@ async function criarConta(dados: DadosDoCadastro) {
   });
   if (!resposta.ok) {
     const { error } = (await resposta.json().catch(() => ({}))) as {
-      error?: { code?: string; message?: string; field?: string };
+      error?: {
+        code?: string;
+        message?: string;
+        field?: string;
+        desafio?: { token?: unknown; pergunta?: unknown };
+      };
     };
     throw new CadastroRecusado(
       error?.message ?? "Não foi possível criar a conta. Tente de novo.",
       error?.field,
       error?.code === "email_em_uso",
+      typeof error?.desafio?.token === "string" && typeof error.desafio.pergunta === "string"
+        ? { token: error.desafio.token, pergunta: error.desafio.pergunta }
+        : undefined,
     );
   }
   const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;

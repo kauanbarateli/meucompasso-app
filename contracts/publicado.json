@@ -16,6 +16,7 @@
   "ponte-mac/v1/pedido.cancelar-entrada.exemplo.json": "4678c3e3b7808d1fc17c635893a20a5906afd70b060bb7d7d3a50806e641c09b",
   "ponte-mac/v1/pedido.cancelar.exemplo.json": "0c1837225a79ebd0be37c2b76adf8742a72c83e70aa5f1a7d75b6abf384d3e1d",
   "ponte-mac/v1/pedido.concluir.exemplo.json": "8a297ee492e27192b40b1208865f4acfc3168ef89a7d6b85d5ad088c969c3ede",
+  "ponte-mac/v1/pedido.consultar-lote.exemplo.json": "3c61b9b0d4a98e12d90b6a3c8849efb72b5bb4968014e1e106793db7cccdacc7",
   "ponte-mac/v1/pedido.consultar.exemplo.json": "e5a42b785bd2368ee8a62ec0cafbd65dd386c3043eb2a39ec479dfdc4d1de31e",
   "ponte-mac/v1/pedido.conta.exemplo.json": "8ce97709639f3cb8d69ebea77273643ed1972dd5fdf0f056132fa3b1b69d66e6",
   "ponte-mac/v1/pedido.copia.exemplo.json": "9a925d915e5383679d9d95f2b2f304cc584adaf3834ec02821921000ce30c3f6",
@@ -75,6 +76,7 @@
   "ponte-mac/v1/resposta.desatualizado.exemplo.json": "62120f1121b4d82891080aa7c236d69f6961a1ab652909c2049dc153391acfe9",
   "ponte-mac/v1/resposta.grande.exemplo.json": "e6613a96de8db9458eeb5b0645957e7a1363cae53d4590f311266f52e2c25ab5",
   "ponte-mac/v1/resposta.hora.exemplo.json": "6bdb96e18982ccbe5ebfebce59043a6155a7fb6a860534eb30a4f67ab6180c75",
+  "ponte-mac/v1/resposta.lote.exemplo.json": "7cb7563097ca8c6caeecb70ac4c0b9c70bd30604c702a74fe727133a3cb814de",
   "ponte-mac/v1/resposta.recibo.exemplo.json": "284acb271d49f9b7a67cc61c48da9b866f8991e32aafbd647edac9fee2f73a74",
   "ponte-mac/v1/resposta.sem-internet.exemplo.json": "b418c97f03f0a84fbbc15c194eac6bc5361d2facb6e00bbdb8f7d6bc8d3d0cee",
   "sync/v1/comando.criar-completo.exemplo.json": "cb578e8f40ca787cb24ae81096ef66fc2ca4725c25d1b4471e8e4484dbe49688",
@@ -119,6 +121,8 @@
   "ponte-mac/v1/pedido.ler-imagem.exemplo.json": "ba539d2c44d123d609ce7f5e220b725d0f5592b6b4948e52b224e2720ec8ad11",
   "ponte-mac/v1/resposta-drive.ler-imagem.exemplo.json": "76f86b2cd5da3fa2d74c4aad8df9d8e1f782373c4926733c9f5aaf92aebc9fed",
   "ponte-mac/v1/pedido.ajustes-captura.exemplo.json": "f9908c227ff6284c9142b5ba593aee0b939b567c405c21060b4493372b0c313d",
+  "ponte-mac/v1/pedido.pesquisar-gmail.exemplo.json": "3d56b6b26b31e25b93bec3f8ed5e0d3aa079f8e1fa7a8c19505c2ed2189c08d7",
+  "ponte-mac/v1/pedido.mensagem-gmail.exemplo.json": "5175afd4eb6a06d772b11ccf1176fb3eba2b176fdf68072f4727e0447f4da487",
   "timbro/v1/transcricao.correcao.exemplo.json": "9c92671780bdcd9a6218f0cbd513d9ab815b82e500bcd27c32e0521ef0852447",
   "ponte-mac/v1/pedido.apagar-resumo.exemplo.json": "a9c25e6497e3aa6fd5b40f166401216621113080a01757a2bc0a8e2810d3481c",
   "ponte-mac/v1/pedido.gerar-resumo.exemplo.json": "eb93c749f58628631175e588856da1b3cb0eea294761e32a4499afa4f83ba242",
@@ -139,5 +143,9 @@
   "ponte-mac/v1/pedido.navegar-google.exemplo.json": "e5540f6d0c3d60d9d6e7ab27efbe8e7b8722bcad1a101ea617e4554e06bf2349",
   "ponte-mac/v1/pedido.comandos.exemplo.json": "0ba89c7e0ece1e10cb1c4cea8087e184f87018948725964da6989df6e99f0096",
   "ponte-mac/v1/pedido.foto-participante.exemplo.json": "9a311f40003e7fa85d9a05fd86b818993036cb5097127f510190ba49a38ccd4e",
-  "ponte-mac/v1/pedido.desligar-fotos.exemplo.json": "2d7ca81746f686520f2daf8d82b6b127af9fb1e69758d5e90de0e9d6591ca8a4"
+  "ponte-mac/v1/pedido.desligar-fotos.exemplo.json": "2d7ca81746f686520f2daf8d82b6b127af9fb1e69758d5e90de0e9d6591ca8a4",
+  "widget/v1/resumo.contagens.exemplo.json": "f67d3ecce189255ac3a19c805f6561d2cdb18d2520e329d813f71718377825ca",
+  "ponte-mac/v1/pedido.widget.exemplo.json": "649ca99d866b33043d6025c540086e7053c678cf3f6e6e4d0f0a9b9de3b1f6b7",
+  "timbro/v1/autorizacao.reenvio.exemplo.json": "aa464f784a82a600e172ddd57545e03a34b0e5ff6a8560ba257e95b083854824",
+  "ponte-mac/v1/pedido.enviar-privado-sem-passe.exemplo.json": "1141677a3b3bdcd7c40a0d7b7608f63a3544a02014c1182c2b9600f15ed2a87d"
 }

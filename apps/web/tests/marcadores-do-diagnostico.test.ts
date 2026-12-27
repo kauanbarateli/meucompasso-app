@@ -34,6 +34,7 @@ it("cada página e seção registrada tem uma tela coberta pelo diagnóstico", (
       caminho !== undefined && !Object.hasOwn(CAMINHOS_DO_DIAGNOSTICO, caminho),
   );
   expect(faltantes, `Sem diagnóstico: ${faltantes.join(", ")}`).toEqual([]);
+  expect(telaDoDiagnostico("/estudos")).toBe("estudos");
   expect(telaDoDiagnostico("/aceite/baixar-dados")).toBe("baixar_dados");
   expect(telaDoDiagnostico("/ajustes/aparencia")).toBe("aparencia");
   expect(telaDoDiagnostico("/termos/1")).toBe("termos");

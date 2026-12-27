@@ -4,19 +4,23 @@ enum TipoDoDrive: String, Codable, Sendable {
     case pdf = "application/pdf"
     case jpeg = "image/jpeg"
     case png = "image/png"
+    case zip = "application/zip"
+    case binario = "application/octet-stream"
 
     var extensao: String {
         switch self {
         case .pdf: "pdf"
         case .jpeg: "jpg"
         case .png: "png"
+        case .zip: "zip"
+        case .binario: "bin"
         }
     }
 
     static let limiteDoArquivoGuardado = 50_000_000
 
     var limiteDeBytes: Int {
-        self == .pdf ? 50_000_000 : 10_000_000
+        (self == .jpeg || self == .png) ? 10_000_000 : 50_000_000
     }
 
     func reconhece(_ inicio: Data) -> Bool {
@@ -24,20 +28,23 @@ enum TipoDoDrive: String, Codable, Sendable {
         case .pdf: inicio.starts(with: "%PDF-".utf8)
         case .jpeg: inicio.starts(with: [0xff, 0xd8, 0xff])
         case .png: inicio.starts(with: [137, 80, 78, 71, 13, 10, 26, 10])
+        case .zip: inicio.starts(with: [0x50, 0x4b, 0x03, 0x04])
+        case .binario: !inicio.isEmpty
         }
     }
 }
 
 enum NomeDoDrive {
-    private static let extensoesConhecidas: Set<String> = ["pdf", "png", "jpeg", "jpg", "command"]
+    private static let extensoesConhecidas: Set<String> = ["pdf", "png", "jpeg", "jpg", "zip", "bin", "docx", "xlsx", "pptx", "command"]
     private static let margens = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))
     private static let proibidos = CharacterSet(charactersIn: "/\\:")
 
     static func sugerir(_ nome: String, tipo: TipoDoDrive) -> String {
         let limpo = limpar(nome)
         let partes = separarExtensao(limpo)
-        let base = extensoesConhecidas.contains(partes.extensao) ? partes.base : limpo
-        let sufixo = "." + tipo.extensao
+        let office = tipo == .zip && ["docx", "xlsx", "pptx"].contains(partes.extensao)
+        let base = (office || extensoesConhecidas.contains(partes.extensao)) ? partes.base : limpo
+        let sufixo = "." + (office ? partes.extensao : tipo.extensao)
         var restantes = 200 - sufixo.utf8.count
         let prefixo = base.trimmingCharacters(in: margens).prefix { caractere in
             restantes -= caractere.utf8.count
@@ -49,7 +56,8 @@ enum NomeDoDrive {
     static func aceita(_ nome: String, tipo: TipoDoDrive) -> Bool {
         let normal = nome.precomposedStringWithCanonicalMapping
         let partes = separarExtensao(normal)
-        guard partes.extensao == tipo.extensao || (tipo == .jpeg && partes.extensao == "jpeg"),
+        let office = tipo == .zip && ["docx", "xlsx", "pptx"].contains(partes.extensao)
+        guard partes.extensao == tipo.extensao || (tipo == .jpeg && partes.extensao == "jpeg") || office,
             normal.utf8.count <= 200, partes.base.unicodeScalars.contains(where: temTinta)
         else { return false }
         return normal.utf8.elementsEqual(limpar(normal).utf8)

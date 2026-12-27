@@ -1,6 +1,6 @@
 /** Gastos por semana e por mês (MC19-01): o total escrito, as barras, a tabela e as categorias. */
 import { formatarReais } from "@app/base/dinheiro";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -74,9 +74,9 @@ function useGastos(periodo: Periodo, extrato: ExtratoLido) {
 export function Gastos({ extrato }: { extrato: ExtratoLido }) {
   const [periodo, setPeriodo] = useState<Periodo>("mes");
   const [emTabela, setEmTabela] = useState(false);
-  const [aberto, setAberto] = useState<{ dia: string; acionador: HTMLElement } | null>(null);
+  const doDia = useJanelaAberta<{ dia: string; acionador: HTMLElement }>();
   const { oculto, hoje, gastos, falhou, tentar } = useGastos(periodo, extrato);
-  const abrir: Abrir = (dia, acionador) => setAberto({ dia, acionador });
+  const abrir: Abrir = (dia, acionador) => doDia.abrir({ dia, acionador });
   const comparacao = gastos && fraseDaComparacao(periodo, gastos);
 
   return (
@@ -137,13 +137,9 @@ export function Gastos({ extrato }: { extrato: ExtratoLido }) {
       ) : (
         <Esqueleto rotulo="Carregando os gastos…" />
       )}
-      {aberto && (
-        <JanelaDoDia
-          dia={aberto.dia}
-          acionador={aberto.acionador}
-          aoFechar={() => setAberto(null)}
-        />
-      )}
+      {doDia.montar(({ dia, acionador }, fechar) => (
+        <JanelaDoDia dia={dia} acionador={acionador} aoFechar={fechar} />
+      ))}
     </Bloco>
   );
 }

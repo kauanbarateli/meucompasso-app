@@ -4,6 +4,7 @@ import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Lista } from "@app/ui";
 import { useEffect, useState } from "react";
 import { type ArquivosGoogleLidos, respostaContas, respostaDeArquivosGoogle } from "../contrato.ts";
+import { CopiasDoGoogle } from "./copia-google.tsx";
 import { NavegacaoGoogle } from "./navegacao-google.tsx";
 
 export function DriveGoogle({
@@ -21,6 +22,24 @@ export function DriveGoogle({
     mudaComDia: false,
   });
   const [conexao, escolher] = useState("");
+  const [escolha, escolherCopia] = useState<{
+    conexao: string;
+    item: string;
+    nome: string;
+    destino: string | null;
+    acionador: HTMLElement;
+    vincular?: (() => void) | undefined;
+  } | null>(null);
+  function abrirCopia(item: string, nome: string, acionador: HTMLElement) {
+    escolherCopia({
+      conexao,
+      item,
+      nome,
+      destino: null,
+      acionador,
+      ...(vincular && { vincular: () => vincular(item, nome, acionador) }),
+    });
+  }
   const [pesquisa, pesquisar] = useState("");
   const [lidos, atualizar] = useState<{ conexao: string; dados: ArquivosGoogleLidos } | null>(null);
   const arquivos = lidos?.conexao === conexao ? lidos.dados : null;
@@ -131,6 +150,12 @@ export function DriveGoogle({
     ) ?? [];
   return (
     <Bloco titulo="Google Drive" icone="drive">
+      <CopiasDoGoogle
+        key={cliente.dados.conta}
+        escolha={escolha}
+        aoFechar={() => escolherCopia(null)}
+        vincular={vincular}
+      />
       {!contas.dados ? (
         <p role="status">
           {contas.erro ? "Não foi possível carregar as contas conectadas." : "Carregando contas…"}
@@ -218,6 +243,14 @@ export function DriveGoogle({
                           <a href={item.destino} target="_blank" rel="noopener noreferrer">
                             {item.nome}
                           </a>
+                          <Botao
+                            variante="texto"
+                            onClick={(evento) =>
+                              abrirCopia(item.id, item.nome as string, evento.currentTarget)
+                            }
+                          >
+                            Copiar ou vincular
+                          </Botao>
                           {vincular && (
                             <Botao
                               variante="texto"
@@ -256,7 +289,12 @@ export function DriveGoogle({
                 </Botao>
               )}
               {ampla?.concedida && !ampla.desligada && (
-                <NavegacaoGoogle key={conexao} conexao={conexao} vincular={vincular} />
+                <NavegacaoGoogle
+                  key={conexao}
+                  conexao={conexao}
+                  vincular={vincular}
+                  copiar={abrirCopia}
+                />
               )}
             </>
           )}

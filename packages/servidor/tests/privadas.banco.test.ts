@@ -2,11 +2,13 @@
 
 import type { Id } from "@app/base/identificadores";
 import { fuso } from "@app/base/tempo";
+import { simularRegistroDeExclusoes } from "@app/conectores/simulador-exclusoes";
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import { type Ambiente, ORIGEM, type Pessoa } from "../../testes/ambiente.ts";
 import { criarApi, Recusa } from "../api.ts";
+import { criarEliminacao } from "../eliminacao.ts";
 import { type Campos, type Contexto, definirServidor, type Transacao } from "../modulo.ts";
 import { abrirAnotacoes, anotacoes, contaDeTeste } from "./apoio.ts";
 
@@ -484,20 +486,21 @@ it("edição de versão exata recusa observação antiga mesmo com o campo visto
   });
 });
 
-it("a junta não alcança operação privada nem comando protegido por passe", async () => {
+it("a junta não alcança operação privada nem comando protegido por passe ou tentativa", async () => {
   const criada = pessoa.envelope("criarAnotacao", {
     changes: { label: { next: "antes da junta" }, secret: { next: "" } },
   });
   expect((await pessoa.enviar(criada)).corpo.receipt.result).toBe("applied");
   const alvo = ambiente.novoId();
   const recurso = ambiente.novoId();
-  for (const nome of ["lerSintetico", "criarProtegido"]) {
+  for (const nome of ["lerSintetico", "criarProtegido", "criarComTentativa"]) {
     const comJunta = definirServidor({
       ...modulo,
       comandos: {
         ...modulo.comandos,
         // Mesmo uma declaração equivocada não abre um caminho sem passe.
         criarProtegido: { ...modulo.comandos.criarProtegido, podeSerJunto: true },
+        criarComTentativa: { ...modulo.comandos.criarComTentativa, podeSerJunto: true },
         editarComJunta: {
           ...anotacoes.comandos.editarAnotacao,
           junto: async () => ({
@@ -508,6 +511,7 @@ it("a junta não alcança operação privada nem comando protegido por passe", a
               secret: { next: "" },
               resource_id: { next: recurso },
               generation: { next: 1 },
+              proof: { next: "certa" },
             },
           }),
         },
@@ -529,7 +533,7 @@ it("a junta não alcança operação privada nem comando protegido por passe", a
     expect(resposta.ok).toBe(false);
     const corpo = await resposta.json();
     expect(corpo).not.toHaveProperty("receipt");
-    if (nome === "criarProtegido") {
+    if (nome === "criarProtegido" || nome === "criarComTentativa") {
       expect(resposta.status).toBe(403);
       expect(corpo).toMatchObject({ error: { code: "sem_permissao" } });
     }
@@ -908,9 +912,20 @@ it("excluir a conta apaga só os seus contadores, épocas e passes", async () =>
       await ambiente.comoAdmin(`SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [b.titular]),
     ).not.toHaveLength(0);
   }
-  await ambiente.banco.comoPessoa(a.titular, (banco) =>
-    sql`SELECT delete_current_account()`.execute(banco),
+  // A conta só sai pelo serviço de exclusão: o papel da pessoa não a apaga (ADR 0070).
+  await ambiente.comoAdmin(
+    `UPDATE accounts SET deletion_requested_at = $2::timestamptz - interval '8 days',
+       deletion_due_at = $2::timestamptz - interval '1 day' WHERE owner_id = $1`,
+    [a.titular, ambiente.relogio.agora()],
   );
+  const registros: string[] = [];
+  await criarEliminacao({
+    ...ambiente.fontes,
+    modulos: [modulo],
+    registrar: ({ nome, codigo }) => registros.push(`${nome}:${codigo}`),
+    registroDeExclusoes: simularRegistroDeExclusoes(),
+  }).executar();
+  expect(registros).toContain("exclusao_conta:ok");
   for (const tabela of tabelas) {
     expect(
       await ambiente.comoAdmin(`SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [a.titular]),

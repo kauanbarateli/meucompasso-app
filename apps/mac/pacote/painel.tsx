@@ -6,7 +6,7 @@ import {
   telaDaAgenda,
   useItensDaAgendaDoSeuDia,
 } from "@app/agenda/interface";
-import { AjustesDeIa } from "@app/assistente/interface";
+import { AcoesPropostas, AjustesDeIa, type JanelaDaOrigem } from "@app/assistente/interface";
 import { AjustesDeAvisos, AvisoNoEvento, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
 import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/interface";
 import { comandosDaCasca } from "@app/busca/dominio";
@@ -19,10 +19,15 @@ import {
   origemDaTarefa,
   TelaCapturas,
 } from "@app/captura/interface";
-import { AlterarNoClickUp, buscaDoClickUp } from "@app/clickup/interface";
+import {
+  AlterarNoClickUp,
+  buscaDoClickUp,
+  ConfirmarPropostaNoClickUp,
+} from "@app/clickup/interface";
 import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { useCliente } from "@app/cliente/interface";
 import {
+  AjustesDeAgentes,
   AjustesDeAparencia,
   AtalhosDoPerfil,
   AvisoDeEmailPendente,
@@ -33,6 +38,8 @@ import {
   useMinhaConta,
   usePessoaDoPerfil,
 } from "@app/conta/interface";
+import { COMANDOS_DOS_ESTUDOS } from "@app/estudos/dominio";
+import { PropostaDeEstudos, TelaEstudos } from "@app/estudos/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
 import { COMANDOS_DOS_HABITOS } from "@app/habitos/dominio";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
@@ -59,7 +66,11 @@ import {
   ProjetosDoRegistro,
   TelaProjetos,
 } from "@app/projetos/interface";
-import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
+import {
+  AjustesDeTranscricao,
+  DispositivosDeTranscricao,
+  reuniaoDaTarefa,
+} from "@app/reunioes/interface";
 import { COMANDOS_DAS_TAREFAS } from "@app/tarefas/dominio";
 import {
   type AcaoRegistradaDaBarra,
@@ -83,6 +94,23 @@ import { AlertasDesteMac } from "./alertas.tsx";
 import { BaixarDadosNoMac } from "./baixar-dados.tsx";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
+import { AjustesDoWidget } from "./widget.tsx";
+
+/** A proposta externa é confirmada na janela da própria origem (ADR 0127). */
+const janelaDaOrigem: JanelaDaOrigem = ({ proposta, preparar, aoMudar, aoFechar }) => {
+  const tarefa = proposta.records[0];
+  return proposta.action === "clickup.concluir" && tarefa
+    ? createElement(ConfirmarPropostaNoClickUp, { tarefa, preparar, aoMudar, aoFechar })
+    : null;
+};
+
+const SecaoDoAssistente = () =>
+  createElement(
+    Fragment,
+    null,
+    createElement(AjustesDeIa),
+    createElement(AcoesPropostas, { janelaDaOrigem }),
+  );
 
 const ReferenciaDoPainel = createContext<ReferenciaDaLeitura | null>(null);
 export const ProvedorDaReferenciaDoPainel = ReferenciaDoPainel.Provider;
@@ -139,6 +167,7 @@ export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
   campoDoProjetoSeAtivo,
   acaoDeReservarTempo,
   origemDaTarefa,
+  reuniaoDaTarefa,
   avisoDaTarefa,
 ];
 export const COLUNA_DAS_TAREFAS = colunaDoProjeto;
@@ -149,6 +178,7 @@ const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?
   tarefa: { tela: "/tarefas", parametro: "tarefa" },
   contaapagar: { tela: "/financas", parametro: "conta", rotulo: "Abrir conta" },
   compromisso: { tela: "/agenda", parametro: "semana", rotulo: "Abrir na Agenda" },
+  regraPessoal: { tela: "/ajustes", parametro: "regra", rotulo: "Abrir nos Ajustes" },
 };
 const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 
@@ -162,6 +192,14 @@ const SeuDiaDaCasca = () => {
   });
 };
 const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: NoEventoDaAgenda });
+
+const ProjetosComEstudos = () =>
+  createElement<ComponentProps<typeof TelaProjetos>>(TelaProjetos, { Proposta: PropostaDeEstudos });
+
+const EstudosDaCasca = () => {
+  const { pessoa } = usePessoaDoPerfil();
+  return createElement(TelaEstudos, { fuso: pessoa?.fuso ?? null });
+};
 
 const TelaPainel = () => {
   const { pessoa, erro } = usePessoaDoPerfil();
@@ -237,6 +275,7 @@ const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
   ...COMANDOS_DAS_NOTAS,
   ...COMANDOS_DOS_PROJETOS,
   ...COMANDOS_DOS_HABITOS,
+  ...COMANDOS_DOS_ESTUDOS,
 ];
 
 /** Os que valem nesta casca, com as áreas que a conta deixa ligadas. */
@@ -335,6 +374,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: AlertasDesteMac,
   },
   {
+    id: "widget-mac",
+    modulo: "conta",
+    titulo: "Widget neste Mac",
+    icone: "aparencia",
+    endereco: "/ajustes/widget-mac",
+    lugar: { coluna: "estreita", ordem: 8 },
+    precisaDeInternet: false,
+    Secao: AjustesDoWidget,
+  },
+  {
     id: "captura-mac",
     modulo: "captura",
     titulo: "Captura neste Mac",
@@ -352,7 +401,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/inteligencia-artificial",
     lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
-    Secao: AjustesDeIa,
+    Secao: SecaoDoAssistente,
   },
   {
     id: "atalhos",
@@ -363,6 +412,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 7 },
     precisaDeInternet: true,
     Secao: SecaoDeAtalhos,
+  },
+  {
+    id: "agentes",
+    modulo: "conta",
+    titulo: "Agentes conectados",
+    icone: "permissao",
+    endereco: "/ajustes/agentes",
+    lugar: { coluna: "estreita", ordem: 8 },
+    precisaDeInternet: true,
+    Secao: AjustesDeAgentes,
   },
   {
     id: "areas",
@@ -418,7 +477,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     titulo: "Projetos",
     endereco: "/projetos",
     icone: "pastas",
-    Tela: TelaProjetos,
+    Tela: ProjetosComEstudos,
   },
   {
     id: "habitos",
@@ -427,6 +486,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     icone: "alvo",
     Tela: TelaHabitos,
   },
+  { id: "estudos", titulo: "Estudos", endereco: "/estudos", icone: "capelo", Tela: EstudosDaCasca },
   {
     id: "financas",
     titulo: "Finanças",

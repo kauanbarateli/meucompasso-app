@@ -42,6 +42,17 @@ final class NomeDoDriveTests: XCTestCase {
         XCTAssertTrue(NomeDoDrive.aceita(nome, tipo: .png))
     }
 
+    func testArquivoComumConservaExtensoesEditaveisSemLiberarExecutaveis() {
+        XCTAssertEqual(NomeDoDrive.sugerir("relatorio.docx", tipo: .zip), "relatorio.docx")
+        XCTAssertTrue(NomeDoDrive.aceita("relatorio.xlsx", tipo: .zip))
+        XCTAssertTrue(NomeDoDrive.aceita("apresentacao.pptx", tipo: .zip))
+        XCTAssertFalse(NomeDoDrive.aceita("malicioso.command", tipo: .zip))
+        XCTAssertEqual(NomeDoDrive.sugerir("malicioso.command", tipo: .binario), "malicioso.bin")
+        XCTAssertTrue(TipoDoDrive.zip.reconhece(Data([0x50, 0x4b, 0x03, 0x04])))
+        XCTAssertFalse(TipoDoDrive.zip.reconhece(Data("texto".utf8)))
+        XCTAssertTrue(TipoDoDrive.binario.reconhece(Data("texto".utf8)))
+    }
+
     func testTipoConferidoDistingueAsTresAssinaturas() {
         XCTAssertTrue(TipoDoDrive.pdf.reconhece(Data("%PDF-1.7".utf8)))
         XCTAssertTrue(TipoDoDrive.jpeg.reconhece(Data([0xff, 0xd8, 0xff, 0xe0])))

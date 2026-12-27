@@ -2,11 +2,11 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 import { semear } from "./habitos-dados.ts";
 import type { HabitoEmMemoria } from "./memoria/habitos.ts";
 
-const CAPTURAS = "../../test-results/capturas-mc14-01/estreia";
 /** Um domingo, véspera da estreia: é o que sobra quando a conta volta um dia pelo fuso. */
 const DOMINGO = new Date("2026-03-22T15:00:00Z");
 const LARGURAS = [1440, 768, 320] as const;
@@ -96,15 +96,32 @@ async function fotografar(page: Page, nome: string, seletor = "main") {
     await dentroDoCartao(page, `${nome} em ${largura}`);
     await nomesInteiros(page, `${nome} em ${largura}`);
     const inteira = !janela;
-    await page.screenshot({ path: `${CAPTURAS}/${nome}-${largura}.png`, fullPage: inteira });
+    const tema = nome.endsWith("-grafite") ? "grafite" : "claro";
+    await capturarParaAprovacao(
+      page,
+      {
+        ticket: "MC14-01",
+        titulo: "Estreia de hábitos",
+        tela: "estreia",
+        estado: nome.replace(/-(claro|grafite)$/, ""),
+        tema,
+        largura,
+      },
+      { fullPage: inteira },
+    );
     if (largura === 768 && nome.startsWith("comeca-em-painel")) {
       // Como no Linux e no Windows: o nome que não cabe passa para a segunda linha.
       const larga = await page.addStyleTag({
         content: ".habitos-lista-habito { letter-spacing: 0.06em; }",
       });
-      await page
-        .locator(".habitos-do-painel")
-        .screenshot({ path: `${CAPTURAS}/${nome}-${largura}-letra-larga.png` });
+      await capturarParaAprovacao(page.locator(".habitos-do-painel"), {
+        ticket: "MC14-01",
+        titulo: "Estreia de hábitos",
+        tela: "estreia",
+        estado: `${nome}-letra-larga`,
+        tema,
+        largura,
+      });
       await larga.evaluate((estilo) => estilo.parentNode?.removeChild(estilo));
     }
     expect.soft(await auditarPagina(page, seletor), `${nome} em ${largura}`).toEqual([]);
@@ -117,6 +134,7 @@ for (const [tema, sufixo] of [
   ["dark", "grafite"],
 ] as const) {
   test(`antes da estreia, no tema ${sufixo}`, async ({ page, app }) => {
+    test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.clock.setFixedTime(DOMINGO);

@@ -14,7 +14,7 @@ import {
   travarContadorDeMudancas,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
-import { palavrasDe } from "../dominio.ts";
+import { palavrasDe, textoPesquisavel } from "../dominio.ts";
 import { tabelas } from "./tabelas.ts";
 
 /**
@@ -44,7 +44,7 @@ async function gravar(contexto: Contexto, tipo: string, itens: readonly ItemDaBu
         entity_id: item.id,
         version: 1,
         title_words: palavrasGuardadas(item.titulo),
-        words: palavrasGuardadas(item.titulo, item.texto),
+        words: palavrasGuardadas(item.titulo, textoPesquisavel(item)),
         changed_at: item.mudadoEm,
       })),
     )
@@ -141,11 +141,11 @@ export function trabalhoDoIndice(
         }
         return;
       }
-      const fonte = fontes.get(tipo);
-      if (!fonte) return;
+      const fonte = fontes.get(tipo) ?? [...fontes.values()].find((f) => f.acompanhaTipo === tipo);
+      if (!fonte || fonte.candidatos) return;
       const [item] = await fonte.ler(contexto, [id]);
-      if (item) await gravar(contexto, tipo, [item]);
-      else await esquecer(contexto, tipo, id);
+      if (item) await gravar(contexto, fonte.tipo, [item]);
+      else await esquecer(contexto, fonte.tipo, id);
     },
   };
 }

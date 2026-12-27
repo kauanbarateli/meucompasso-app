@@ -5,6 +5,7 @@
 import { type Instante, instante } from "@app/base/tempo";
 import {
   CONSULTAS_DE_FORA,
+  CONSULTAS_NO_CORPO,
   FalhaDeDados,
   type OpcoesDaConsulta,
   type PortaDeDados,
@@ -72,18 +73,35 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
     pagina: /^[\s\S]{1,2000}$/,
     listarUnidades: /^(?:true|false)$/,
   },
-  resumoDaReuniao: { id: ID },
+  resumoDaReuniao: { id: ID, estimate: /^1$/ },
+  sugestoesDaReuniao: { id: ID, estimate: /^1$/ },
+  origemDaReuniao: { id: ID },
   // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
   buscar: { termo: /^[\s\S]{1,100}$/, grupo: /^[a-z0-9_]{1,40}$/ },
   fotoDoParticipante: { conexao: ID, evento: ID, indice: /^(?:0|[1-9][0-9]{0,2})$/ },
   procurarNoClickUp: { termo: /^[\s\S]{2,200}$/u, continuar: /^[A-Za-z0-9_-]{1,2000}$/ },
   tarefaNoClickUp: { identificador: /^[A-Za-z0-9_-]{1,64}$/, conexao: ID },
+  pesquisarGmail: {
+    texto: /^[\s\S]{1,200}$/,
+    remetente: /^[\s\S]{1,254}$/,
+    depois: /^\d{4}-\d{2}-\d{2}$/,
+    antes: /^\d{4}-\d{2}-\d{2}$/,
+    comAnexo: /^(?:true|false)$/,
+    listar: /^true$/,
+    contas: /^[0-9a-f-]{36}(?:,[0-9a-f-]{36}){0,2}$/,
+  },
+  mensagemGmail: { conta: ID, mensagem: /^[A-Za-z0-9_-]{1,200}$/ },
   eventosDoGoogle: { conexao: ID, atualizar: /^(?:true|false)$/ },
   candidatosDeVinculoDeTranscricao: { id: ID },
   detalheDaTranscricao: { id: ID },
   trechosDaTranscricao: { id: ID, offset: /^(?:0|[1-9][0-9]{0,5})$/ },
   avisoDoItem: { tipo: /^[a-z]{1,40}$/, id: ID },
   contasDoMes: { mes: MES },
+  curso: { id: ID },
+  previaDoPlano: { pedido: /^[\s\S]{1,100000}$/ },
+  previaDaRegra: { model: /^[a-z]+\.[a-z_]+$/, scope: /^[\s\S]{1,2000}$/ },
+  planoDeEstudos: { id: ID },
+  planoNaExclusaoDoCurso: { id: ID },
   detalheDaConta: { id: ID },
   faturasDoCartao: { id: ID },
   capturaDeOrigem: { id: ID },
@@ -93,7 +111,7 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
   detalheDoEvento: { id: ID },
   detalheDoHabito: { id: ID },
   detalheDoProjeto: { id: ID },
-  itensDoProjeto: { id: ID, tipo: TIPO_DE_REGISTRO },
+  itensDoProjeto: { id: ID, tipo: TIPO_DE_REGISTRO, fora: /^sim$/ },
   projetoDaTarefa: { id: ID },
   projetosDoRegistro: { tipo: TIPO_DE_REGISTRO, alvo: ID },
   registrosVinculaveis: { id: ID, tipo: TIPO_DE_REGISTRO },
@@ -119,6 +137,7 @@ const OBRIGATORIOS: Record<string, readonly string[]> = {
   buscar: ["termo"],
   procurarNoClickUp: ["termo"],
   tarefaNoClickUp: ["identificador"],
+  mensagemGmail: ["conta", "mensagem"],
   eventosDoGoogle: ["conexao"],
   fotoDoParticipante: ["conexao", "evento", "indice"],
   avisoDoItem: ["tipo", "id"],
@@ -128,9 +147,16 @@ const OBRIGATORIOS: Record<string, readonly string[]> = {
   historicoDeLeitura: ["id"],
   candidatosDeVinculoDeTranscricao: ["id"],
   resumoDaReuniao: ["id"],
+  sugestoesDaReuniao: ["id"],
+  origemDaReuniao: ["id"],
   detalheDaTranscricao: ["id"],
   trechosDaTranscricao: ["id"],
   faturasDoCartao: ["id"],
+  curso: ["id"],
+  previaDoPlano: ["pedido"],
+  previaDaRegra: ["model", "scope"],
+  planoDeEstudos: ["id"],
+  planoNaExclusaoDoCurso: ["id"],
 };
 /** O identificador opaco da conta: um e-mail ou um nome não passa. */
 const CONTA = /^[A-Za-z0-9_-]{1,64}$/;
@@ -200,6 +226,7 @@ const TELAS_DE_DIAGNOSTICO = [
   "agenda",
   "financas",
   "biblioteca",
+  "estudos",
   "drive",
   "ajustes",
   "perfil",
@@ -257,6 +284,28 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
         : mensagem.name !== "resumoDaReuniao");
     return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
+  if (mensagem.type === "consultarLote") {
+    const lista = mensagem.queries;
+    const valida =
+      campos(mensagem, ["contract", "type", "queries"]) &&
+      Array.isArray(lista) &&
+      lista.length >= 1 &&
+      lista.length <= CONSULTAS_POR_LOTE &&
+      lista.every((uma: unknown) => {
+        if (!objeto(uma)) return false;
+        const comParametros = Object.hasOwn(uma, "params");
+        const nome = uma.name;
+        return (
+          campos(uma, ["name", ...(comParametros ? ["params"] : [])]) &&
+          texto(nome, /^[A-Za-z]{1,64}$/) &&
+          !CONSULTAS_NO_CORPO.has(nome as string) &&
+          (comParametros
+            ? parametrosValidos(uma.params, nome as string)
+            : nome !== "resumoDaReuniao")
+        );
+      });
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
+  }
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
   }
@@ -286,7 +335,32 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
     const inteiro = (valor: unknown) =>
       Number.isSafeInteger(valor) && Number(valor) >= 0 && Number(valor) <= 1_000_000;
     const valido =
-      campos(mensagem, ["contract", "type", "account", "open", "completed", "next"]) &&
+      campos(mensagem, [
+        "contract",
+        "type",
+        "account",
+        "open",
+        "completed",
+        "next",
+        ...(Object.hasOwn(mensagem, "tasks") ? ["tasks"] : []),
+        ...(Object.hasOwn(mensagem, "own_title") ? ["own_title"] : []),
+        ...(Object.hasOwn(mensagem, "copy_next") ? ["copy_next"] : []),
+      ]) &&
+      (mensagem.copy_next === undefined || typeof mensagem.copy_next === "boolean") &&
+      (mensagem.own_title === undefined ||
+        mensagem.own_title === null ||
+        (typeof mensagem.own_title === "string" && [...mensagem.own_title].length <= 200)) &&
+      (mensagem.tasks === undefined ||
+        (Array.isArray(mensagem.tasks) &&
+          mensagem.tasks.length <= 8 &&
+          mensagem.tasks.every(
+            (tarefa: unknown) =>
+              objeto(tarefa) &&
+              campos(tarefa, ["id", "title"]) &&
+              texto(tarefa.id, ID) &&
+              typeof tarefa.title === "string" &&
+              [...tarefa.title].length <= 200,
+          ))) &&
       texto(mensagem.account, CONTA) &&
       inteiro(mensagem.open) &&
       inteiro(mensagem.completed) &&
@@ -299,6 +373,12 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
           (proximo.title === null ||
             (typeof proximo.title === "string" && [...proximo.title].length <= 200))));
     return valido ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "widget") {
+    return campos(mensagem, ["contract", "type", "action"]) &&
+      ["situacao", "ajustes"].includes(mensagem.action as string)
+      ? { mensagem }
+      : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "alertas") {
     const acoes = ["situacao", "pedir", "ligar", "desligar", "mostrarTitulo", "esconderTitulo"];
@@ -488,6 +568,92 @@ export function canalDoApp(): CanalDaPonte {
           },
         );
         if (sinal.aborted) cancelar();
+      });
+    },
+  };
+}
+
+const CONSULTAS_POR_LOTE = 20;
+/** O tempo que uma consulta espera companhia antes de sair. */
+const JANELA_DO_LOTE = 20;
+
+interface NaEspera {
+  mensagem: Objeto;
+  resolver(resposta: unknown): void;
+  recusar(erro: unknown): void;
+}
+
+/** A resposta de um item, com a forma que teria se a consulta tivesse ido sozinha. */
+function doItem(resposta: Objeto, item: unknown) {
+  if (!objeto(item)) return { contract: CONTRATO, ok: false };
+  const { server_time } = resposta;
+  return {
+    contract: resposta.contract,
+    ok: !Object.hasOwn(item, "error"),
+    ...(server_time !== undefined && { server_time }),
+    ...item,
+  };
+}
+
+/**
+ * Junta num pedido só as consultas feitas ao mesmo tempo (ADR 0134). Quem chama recebe a
+ * resposta como se tivesse ido sozinha; nada fica guardado depois.
+ *
+ * Texto digitado e leitura de fora nunca entram. `soSozinhas` são as outras que a casca reserva:
+ * quem recusa de verdade é o serviço.
+ */
+export function canalEmLote(canal: CanalDaPonte, soSozinhas: readonly string[]): CanalDaPonte {
+  const fora = new Set([...CONSULTAS_NO_CORPO, ...soSozinhas]);
+  let espera: NaEspera[] = [];
+
+  async function mandar(itens: NaEspera[]) {
+    try {
+      const [primeiro] = itens;
+      if (itens.length === 1 && primeiro) {
+        primeiro.resolver(await canal.postMessage(primeiro.mensagem));
+        return;
+      }
+      const queries = itens.map(({ mensagem: { name, params } }) => ({
+        name,
+        ...(params !== undefined && { params }),
+      }));
+      const resposta = await canal.postMessage({
+        contract: CONTRATO,
+        type: "consultarLote",
+        queries,
+      });
+      const lidas = objeto(resposta) && resposta.ok === true ? resposta.data : undefined;
+      // A falha do pedido inteiro, como a falta de internet, vale para cada uma.
+      for (const [indice, item] of itens.entries())
+        item.resolver(
+          Array.isArray(lidas) && objeto(resposta) && lidas.length === itens.length
+            ? doItem(resposta, lidas[indice])
+            : resposta,
+        );
+    } catch (erro) {
+      for (const item of itens) item.recusar(erro);
+    }
+  }
+
+  function soltar() {
+    const itens = espera;
+    espera = [];
+    for (let de = 0; de < itens.length; de += CONSULTAS_POR_LOTE)
+      void mandar(itens.slice(de, de + CONSULTAS_POR_LOTE));
+  }
+
+  return {
+    postMessage(mensagem, opcoes) {
+      // Quem cancela a leitura continua indo sozinho: o lote não se cancela pela metade.
+      if (
+        !objeto(mensagem) ||
+        mensagem.type !== "consultar" ||
+        opcoes?.sinal ||
+        fora.has(mensagem.name as string)
+      )
+        return canal.postMessage(mensagem, opcoes);
+      return new Promise((resolver, recusar) => {
+        if (espera.push({ mensagem, resolver, recusar }) === 1) setTimeout(soltar, JANELA_DO_LOTE);
       });
     },
   };

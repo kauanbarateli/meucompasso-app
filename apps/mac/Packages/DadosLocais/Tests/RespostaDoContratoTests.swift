@@ -105,6 +105,23 @@ final class RespostaDoContratoTests: XCTestCase {
         XCTAssertTrue(tarefa["completed_at"] is NSNull)
     }
 
+    func testListaEmAndamentoPreservaAPosicaoPelaPonte() async throws {
+        let sessao = URLSessionConfiguration.ephemeral
+        sessao.protocolClasses = [Servidor.self]
+        let cliente = try XCTUnwrap(ClienteDaAPI(
+            origem: URL(string: "http://127.0.0.1:3201")!, portador: PortadorDeMentira(),
+            versoes: VersoesDoApp(app: "0.1.0", contrato: 1), sessao: sessao))
+        Servidor.responder(200, #"{"data":{"tarefas":[{"id":"01990000-0000-7000-8000-000000000021","version":2,"title":"Tarefa sintética","description":"","status":"in_progress","due_on":null,"position":"40000000000000000000000000000000"}]}}"#)
+        let resposta = await cliente.consultar("listaDeTarefas", tela: 1)
+        guard case .dados(let dados) = resposta.resultado else {
+            return XCTFail("A lista deve passar pela ponte")
+        }
+        let lista = try XCTUnwrap(try valor(dados) as? [String: Any])
+        let tarefa = try XCTUnwrap((lista["tarefas"] as? [[String: Any]])?.first)
+        XCTAssertEqual(tarefa["status"] as? String, "in_progress")
+        XCTAssertEqual(tarefa["position"] as? String, "40000000000000000000000000000000")
+    }
+
     func testConsultaDeForaVaiPorPostComOTermoSoNoCorpo() async throws {
         let sessao = URLSessionConfiguration.ephemeral
         sessao.protocolClasses = [Servidor.self]
@@ -123,6 +140,20 @@ final class RespostaDoContratoTests: XCTestCase {
         let fora = await cliente.consultar("consultaDesconhecida", parametros: ["termo": "x"], tela: 1).resultado
         guard case .falha("sem_resposta", _) = fora else { return XCTFail("\(fora)") }
         XCTAssertEqual(Servidor.pedidos.count, enviados)
+    }
+
+    func testPesquisaDoGmailEnviaTermoSomenteNoCorpo() async throws {
+        let sessao = URLSessionConfiguration.ephemeral
+        sessao.protocolClasses = [Servidor.self]
+        let cliente = try XCTUnwrap(ClienteDaAPI(
+            origem: URL(string: "http://127.0.0.1:3201")!, portador: PortadorDeMentira(),
+            versoes: VersoesDoApp(app: "0.1.0", contrato: 1), sessao: sessao))
+        Servidor.responder(200, #"{"data":{"disponivel":true,"resultados":[]}}"#)
+        _ = await cliente.consultar("pesquisarGmail", parametros: ["texto": "termo reservado"], tela: 1)
+        let pedido = try XCTUnwrap(Servidor.pedidos.last)
+        XCTAssertEqual(pedido.metodo, "POST")
+        XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/consultas/pesquisarGmail")
+        XCTAssertEqual(pedido.objeto, ["texto": "termo reservado"] as NSDictionary)
     }
 
     func testConsultaDeForaSemRedeDizQueFaltaInternet() async throws {

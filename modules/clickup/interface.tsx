@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { respostaCatalogo } from "./contrato.ts";
 import "./lib/busca.css";
 
-export { AlterarNoClickUp } from "./lib/alterar.tsx";
+export { AlterarNoClickUp, ConfirmarPropostaNoClickUp } from "./lib/alterar.tsx";
 export { buscaDoClickUp } from "./lib/busca-tela.tsx";
 
 type Catalogo = ReturnType<typeof respostaCatalogo.parse>;

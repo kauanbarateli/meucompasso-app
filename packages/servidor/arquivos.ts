@@ -91,8 +91,6 @@ export function criarApiDeArquivos(
         const sessao = await fontes.sessoes.sessaoDe(pedido, fontes.relogio.agora());
         if (!sessao) throw new Recusa("sem_sessao");
         if (!escrita && !leitura) throw new Recusa("nao_encontrado");
-        for (const cookie of sessao.cabecalhos?.getSetCookie() ?? [])
-          cabecalhos.append("set-cookie", cookie);
         if (pedido.headers.has("cookie")) {
           const conta = pedido.headers.get("x-app-account");
           if (!conta) throw new Recusa("invalido");
@@ -233,6 +231,49 @@ export function criarApiDeArquivos(
       fontes.registrar(nota);
       return Response.json(resposta, { status, headers: cabecalhos });
     },
+  };
+}
+
+export type ResultadoDaFinalizacao =
+  | { resultado: "publicada" }
+  /** Outro dono da conferência ainda está com ela: não é falha. */
+  | { resultado: "esperar" }
+  | { resultado: "recusada"; codigo: string };
+
+/**
+ * A mesma finalização da rota, pedida por um trabalho em nome de quem já escolheu o arquivo. Quem
+ * chama traz o número da operação, e repetir reencontra o recibo. A conta suspensa e o
+ * armazenamento fora do ar sobem como erro, para a fila tentar depois.
+ */
+export function criarFinalizadorDoServico(
+  fontes: FontesDaApi & { armazenamento: ArmazenamentoDeArquivos },
+) {
+  const finalidades = finalidadesDosModulos(fontes.modulos);
+  return async (
+    titular: Id,
+    pedido: { id: Id; version_id: Id; operation_id: Id },
+  ): Promise<ResultadoDaFinalizacao> => {
+    try {
+      await finalizarArquivo(
+        fontes,
+        {
+          titular,
+          canal: "trabalho",
+          cliente: "trabalho",
+          capacidades: "todas",
+          doAplicativo: true,
+        },
+        pedido,
+        fontes.armazenamento,
+        finalidades,
+      );
+      return { resultado: "publicada" };
+    } catch (erro) {
+      if (!(erro instanceof Recusa)) throw erro;
+      if (erro.codigo === "em_andamento") return { resultado: "esperar" };
+      if (erro.codigo === "conta_suspensa" || erro.codigo === "indisponivel") throw erro;
+      return { resultado: "recusada", codigo: erro.codigo };
+    }
   };
 }
 

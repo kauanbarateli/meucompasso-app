@@ -5,7 +5,6 @@ import {
   type Contexto,
   definirServidor,
   type Excluidos,
-  type ModuloNoServidor,
   reabrirCancelados,
   SEM_PENDENCIAS,
   type Trabalho,
@@ -29,10 +28,21 @@ import { inventario } from "./lib/inventario.ts";
 import { perguntarAoRegistro, registrarPerguntas } from "./lib/perguntas.ts";
 import { comandosDaIa } from "./lib/permissoes.ts";
 import type { PoliticaDaIa } from "./lib/politica.ts";
+import { criarPropostas, limparPropostas, type OpcoesDasPropostas } from "./lib/propostas.ts";
+import { operacoesDasPropostas } from "./lib/propostas-comandos.ts";
+import { criarRegras, type OpcoesDasRegras } from "./lib/regras.ts";
+import { operacoesDasRegras } from "./lib/regras-comandos.ts";
 import { comprometido, dadosDoAssistente, limparReservasAntigas, mesDaIa } from "./lib/uso.ts";
 
 export type { PedidoDaIa, ResultadoDaIa } from "./lib/executar.ts";
 export type { ConfiguracaoDaIa, ContaRegistrada, FonteRegistrada } from "./lib/politica.ts";
+export {
+  criarPropostas,
+  type OpcoesDasPropostas,
+  type Propostas,
+  propostasParaAvisos,
+} from "./lib/propostas.ts";
+export { criarRegras, type OpcoesDasRegras, type Regras, regrasParaAvisos } from "./lib/regras.ts";
 
 function proximaViradaUtc(mes: string) {
   const proximo = new Date(`${mes}-01T00:00:00.000Z`);
@@ -87,20 +97,26 @@ function ajustesDaIa(politica: PoliticaDaIa): Consulta<object, AjustesDaIa> {
 
 const reservasExcluidas: Excluidos = {
   prazoEmDias: 0,
-  apagarAnteriores: limparReservasAntigas,
+  async apagarAnteriores(contexto) {
+    await limparReservasAntigas(contexto);
+    await limparPropostas(contexto);
+  },
 };
 
 export function moduloDoAssistente(
   politica: PoliticaDaIa,
-  opcoes: {
-    modulos?: readonly ModuloNoServidor[];
-    desligado?: (modulo: string) => Promise<unknown>;
-    trabalho?: Trabalho;
-  } = {},
+  opcoes: OpcoesDasPropostas &
+    OpcoesDasRegras & {
+      trabalho?: Trabalho;
+      retomarTrabalho?: (contexto: Contexto) => Promise<void>;
+    } = {},
 ) {
   const { trabalho } = opcoes;
   validarFontesDoAssistente(politica.fontes);
   const perguntas = registrarPerguntas(opcoes.modulos ?? []);
+  const propostas = operacoesDasPropostas(criarPropostas(opcoes), opcoes);
+  const regras = criarRegras(politica, opcoes);
+  const pessoais = operacoesDasRegras(regras);
   return definirServidor({
     id: "assistente",
     desativacao: {
@@ -112,13 +128,22 @@ export function moduloDoAssistente(
       },
       pausar: SEM_PENDENCIAS,
       retomar: trabalho
-        ? (contexto: Contexto) => reabrirCancelados(contexto, "assistente")
+        ? async (contexto: Contexto) => {
+            await opcoes.retomarTrabalho?.(contexto);
+            await reabrirCancelados(contexto, "assistente");
+          }
         : SEM_PENDENCIAS,
     },
     inventario,
     ...(trabalho && { trabalho }),
-    comandos: comandosDaIa(politica),
+    comandos: {
+      ...comandosDaIa(politica, regras.suspenderPorFonte),
+      ...propostas.comandos,
+      ...pessoais.comandos,
+    },
     consultas: {
+      ...propostas.consultas,
+      ...pessoais.consultas,
       ajustesDeIa: ajustesDaIa(politica),
       respostaProntaDeHoje: {
         soNoAplicativo: true,
