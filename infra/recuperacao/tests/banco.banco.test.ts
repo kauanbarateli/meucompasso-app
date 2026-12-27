@@ -523,6 +523,13 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          (owner_id, id, kind, provider, connection_id, content, changed_channel, changed_at, proposed_at)
        SELECT owner_id, gen_random_uuid(), 'enviar', 'simulado', gen_random_uuid(), '{}', 'web', now(), now()
          FROM accounts LIMIT 1`,
+    `INSERT INTO account_exports (owner_id, id, requested_at, source_plan)
+       SELECT owner_id, gen_random_uuid(), now(), ARRAY['identidade:perfil'] FROM accounts LIMIT 1`,
+    `INSERT INTO account_export_files (owner_id, export_id, attempt_id, kind, source, position, size)
+       SELECT owner_id, id, gen_random_uuid(), 'fragment', 0, 1, 1 FROM account_exports LIMIT 1`,
+    `INSERT INTO account_export_file_plan (owner_id, export_id, position, metadata)
+       SELECT owner_id, id, 1, '{"name":"arquivo sintético"}' FROM account_exports LIMIT 1`,
+
     `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
          changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), 'tarefas', 'prova', TRUE, 1, now(), 'web'
@@ -549,7 +556,20 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   }
 
   // A cópia trata as credenciais como bytes opacos. Os bytes do ensaio são sintéticos.
+  const envelope = Buffer.alloc(61);
+  envelope[0] = 1;
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO vaults (
+       owner_id, id, vault_id, version, format, state, kdf, password_salt,
+       password_envelope, password_verifier_hash, recovery_envelope, recovery_verifier_hash,
+       key_proof_hash, pass_proof_hash, changed_at, changed_channel
+     ) VALUES ($1, gen_random_uuid(), gen_random_uuid(), 1, 1, 'unconfirmed', '{}',
+               $2, $3, $4, $3, $4, $4, $4, now(), 'web')`,
+    [a, Buffer.alloc(16), envelope, Buffer.alloc(32)],
+  );
   for (const sql of [
+    `INSERT INTO vault_retired_ids (owner_id, vault_id) VALUES ($1, gen_random_uuid())`,
     `INSERT INTO connections
        (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
        VALUES ($1, gen_random_uuid(), 'google', 'conta-da-copia',

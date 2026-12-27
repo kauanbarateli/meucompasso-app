@@ -27,6 +27,8 @@ export const MOTIVOS = {
   "tokens-visuais":
     "Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.",
   "import-nao-resolvido": "Import que não aponta para nada escapa das outras regras.",
+  "cofre-isolado":
+    "Só as cascas montam o Cofre, que não publica dados para busca, Painel, vínculos ou assistente.",
   "porta-unica-da-ia":
     "O Assistente é o único consumidor do transporte de inteligência artificial.",
 } as const;
@@ -48,6 +50,12 @@ function regra(
 
 /** As regras que se decidem só pelo grafo de imports. */
 export const REGRAS_DE_IMPORT: IForbiddenRuleType[] = [
+  regra(
+    "cofre-isolado",
+    { pathNot: "^(apps/|modules/cofre/)" },
+    { path: "^(modules/|@app/)cofre(/|$)" },
+  ),
+  regra("cofre-isolado", { path: "^modules/cofre/(?!tests/)" }, { path: "^modules/cofre/tests/" }),
   regra(
     "lib-privada",
     { pathNot: "^(modules|packages)/" },
