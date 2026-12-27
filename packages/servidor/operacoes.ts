@@ -20,6 +20,7 @@ import { ausenciaProva, horaParaDizer, LIMITES_DE_OPERACAO } from "./lib/operaco
 import {
   type Conteudo,
   devolverConfirmada,
+  ESTADOS,
   type Estado,
   efeitoAte,
   gravarAbandono,
@@ -398,6 +399,10 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
   const modulo = definirServidor({
     id: MODULO,
     inventario: inventarioDasOperacoes,
+    rotulosDeCapacidade: {
+      "operacoes.ler": "Ler ações em outros serviços",
+      "operacoes.confirmar": "Confirmar ações em outros serviços",
+    },
     trabalho: criarExecucao({
       banco: fontes.banco,
       conectores: fontes.conectores,
@@ -443,6 +448,36 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
       },
     },
     dadosDaConta: {
+      leitura: {
+        operacoes: {
+          titulo: "Ações em outros serviços",
+          arquivo: "acoes-em-servicos",
+          campos: {
+            id: { rotulo: "Identificador" },
+            kind: { rotulo: "Tipo de ação" },
+            provider: { rotulo: "Serviço" },
+            channel: { rotulo: "Canal" },
+            status: {
+              rotulo: "Situação",
+              codigos: ESTADOS,
+              valores: {
+                proposed: "Proposta",
+                confirmed: "Confirmada",
+                canceled: "Cancelada",
+                done: "Concluída",
+                executing: "Em andamento",
+                refused: "Recusada",
+                uncertain: "Em conferência",
+                manual_review: "A conferir à mão",
+              },
+            },
+            proposed_at: { rotulo: "Proposta em", formato: "instante" },
+            confirmed_at: { rotulo: "Confirmada em", formato: "instante" },
+            finished_at: { rotulo: "Encerrada em", formato: "instante" },
+            content: { rotulo: "Conteúdo" },
+          },
+        },
+      },
       async exportar(contexto) {
         const linhas = await todas(contexto);
         return { operacoes: linhas.map((l) => ({ ...resumida(l), content: l.content })) };

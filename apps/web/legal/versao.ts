@@ -10,6 +10,8 @@ export interface VersaoDeTexto {
   pedeNovoAceite: boolean;
   /** Falso só depois da revisão jurídica. Daí em diante o texto não muda. */
   rascunho: boolean;
+  /** Campos editoriais que precisam ser preenchidos antes de publicar. Não aparecem na página. */
+  pendenciasDePublicacao?: readonly string[];
   titulo: string;
   secoes: readonly {
     titulo: string;

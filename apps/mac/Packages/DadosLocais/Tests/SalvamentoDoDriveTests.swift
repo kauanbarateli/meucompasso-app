@@ -22,7 +22,8 @@ final class SalvamentoDoDriveTests: XCTestCase {
     }
 
     func testSalvaComQuarentenaEmFatEExfat() throws {
-        guard ProcessInfo.processInfo.environment["MC_DRIVE_TESTE_VOLUMES"] == "1" else {
+        let ambiente = ProcessInfo.processInfo.environment
+        guard ambiente["MC_DRIVE_TESTE_VOLUMES"] == "1" || ambiente["GITHUB_ACTIONS"] == "true" else {
             throw XCTSkip("Imagens de volume são exercitadas apenas no GitHub.")
         }
         for formato in ["MS-DOS FAT32", "ExFAT"] {

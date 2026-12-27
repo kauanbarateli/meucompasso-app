@@ -147,3 +147,57 @@ button.conexoes-linha:hover {
     text-align: left;
   }
 }
+
+.conexoes-dialogo-google[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - var(--mc-space-32));
+}
+
+.conexoes-dialogo-google .dialogo-corpo {
+  min-height: 0;
+  overflow-y: auto;
+  padding-block-end: var(--mc-space-16);
+  overflow-wrap: anywhere;
+}
+
+.conexoes-dialogo-google .dialogo-rodape {
+  flex-wrap: wrap;
+}
+
+.conexoes-calendarios {
+  display: grid;
+  gap: var(--mc-space-16);
+}
+
+.conexoes-calendarios h3 {
+  margin: 0;
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+
+.conexoes-calendarios .selecao {
+  width: 100%;
+  min-height: 54px;
+  font: var(--mc-type-linha-forte);
+}
+
+.conexoes-calendarios .selecao > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.conexoes-calendarios .conexoes-falha-de-escolha {
+  margin-inline-start: calc(var(--mc-size-20) + var(--mc-space-14));
+  color: var(--mc-estado-erro);
+}
+
+.conexoes-calendarios li:has(> .conexoes-falha-de-escolha) {
+  scroll-margin-block: var(--mc-space-8);
+}
+
+.conexoes-calendarios .conexoes-falha-de-escolha:focus {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+  border-radius: var(--mc-radius-4);
+}

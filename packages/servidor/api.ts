@@ -10,6 +10,7 @@ import { contaComAceite } from "./lib/aceite.ts";
 import { executarComando } from "./lib/comando.ts";
 import { type Diagnostico, descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
 import { lerEnvelope } from "./lib/envelope.ts";
+import { consultaDoRecebimento, lerRecebimento, paginaDeRecebimento } from "./lib/recebimento.ts";
 import { Recusa } from "./lib/recusa.ts";
 import { codigoPorVersao, type VersoesMinimas } from "./lib/versao.ts";
 import type {
@@ -23,7 +24,7 @@ import type {
 export type { Recibo } from "./lib/comando.ts";
 export type { Diagnostico } from "./lib/diagnostico.ts";
 export type { VersoesMinimas } from "./lib/versao.ts";
-export { contaComAceite, Recusa };
+export { contaComAceite, descreverFalha, Recusa };
 
 export interface FontesDaApi {
   banco: Banco;
@@ -71,6 +72,7 @@ function conferirConta(pedido: Request, sessao: Sessao) {
 
 /** Folga sobre o maior texto aceito hoje, mesmo escrito todo em escapes. */
 const CORPO_MAXIMO = 256 * 1024;
+const RECEBIMENTO = "/api/v1/sync/recebimento";
 const COMANDOS = /^\/api\/v1\/comandos$/;
 const CONSULTAS = /^\/api\/v1\/consultas\/([A-Za-z]+)$/;
 
@@ -231,6 +233,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       const url = new URL(pedido.url);
       const consulta = CONSULTAS.exec(url.pathname)?.[1];
       const escrita = COMANDOS.test(url.pathname);
+      const recebimento = url.pathname === RECEBIMENTO;
       const nota: Diagnostico = {
         evento: escrita ? "comando" : "consulta",
         nome: null,
@@ -242,27 +245,48 @@ export function criarApi(fontes: FontesDaApi): Api {
       const cabecalhos = new Headers({ "cache-control": "no-store" });
       let status = 200;
       let corpo: object;
+      let idDoRecebimento: string | undefined;
 
       try {
+        const pedidoDeRecebimento =
+          recebimento && pedido.method === "POST" ? lerRecebimento(await lerCorpo(pedido)) : null;
+        idDoRecebimento = pedidoDeRecebimento?.request_id;
         // Antes da sessão: a recusa não chega ao banco.
         const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
         if (antigo) throw new Recusa(antigo);
-        const rota = escrita ? "POST" : consulta ? "GET" : null;
+        const rota = escrita || recebimento ? "POST" : consulta ? "GET" : null;
         if (pedido.method !== rota) throw new Recusa("nao_encontrado");
         const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
         if (!sessao) throw new Recusa("sem_sessao");
         // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
         conferirConta(pedido, sessao);
         nota.canal = sessao.canal;
-        corpo = consulta
-          ? await consultar(url, consulta, sessao, nota, opcoes?.consultasAdicionais ?? [])
-          : await comandar(pedido, sessao, nota);
+        if (recebimento) {
+          const fonte = procurar((modulo) => modulo.consultas, consultaDoRecebimento, sessao);
+          if (!fonte) throw new Recusa("nao_encontrado");
+          nota.nome = "recebimento";
+          autorizar(sessao, fonte);
+          const pagina = await comConta(sessao, (contexto) => {
+            if (!pedidoDeRecebimento) throw new Recusa("invalido");
+            return paginaDeRecebimento(contexto, pedidoDeRecebimento, fontes.chave);
+          });
+          nota.codigo = pagina.status;
+          nota.contagem = pagina.status === "ok" ? pagina.changes.length : 0;
+          corpo = pagina;
+        } else {
+          corpo = consulta
+            ? await consultar(url, consulta, sessao, nota, opcoes?.consultasAdicionais ?? [])
+            : await comandar(pedido, sessao, nota);
+        }
       } catch (erro) {
         const recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
         if (recusa !== erro) nota.falha = descreverFalha(erro);
         nota.codigo = recusa.codigo;
         status = recusa.status;
-        corpo = { error: { code: recusa.codigo, message: recusa.message } };
+        corpo = {
+          ...(recebimento && { contract: "sync/v1" }),
+          error: { code: recusa.codigo, message: recusa.message },
+        };
       }
 
       nota.duracao_ms = Math.round(performance.now() - inicio);
@@ -270,7 +294,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       // O canal só existe com sessão: sem ela, ninguém faz o banco trabalhar.
       if (nota.canal) disparar(nota.request_id);
       return Response.json(
-        { request_id: nota.request_id, ...corpo },
+        { request_id: idDoRecebimento ?? nota.request_id, ...corpo },
         { status, headers: cabecalhos },
       );
     },

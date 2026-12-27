@@ -48,6 +48,8 @@ export function CabecalhoDoPainel({
   );
 }
 
+export type ReferenciaDaLeitura = { origem: "servico" | "copia"; hora: Instante };
+
 export interface BlocoDoPainel {
   id: string;
   titulo: string;
@@ -60,6 +62,8 @@ export interface BlocoDoPainel {
       fuso: Fuso | null;
       demorado: boolean;
       atualizadoEm: number | null;
+      /** Quando a casca informa a origem, o horário do cache deixa de valer como referência. */
+      referencia?: ReferenciaDaLeitura | null;
       tentarDeNovo: () => void;
     };
   };
@@ -74,16 +78,19 @@ export interface TelaRegistrada {
   Contador?: ComponentType;
 }
 
-export interface SecaoDeAjustes {
-  id: string;
+interface PosicaoDaSecao {
   modulo: string;
-  titulo: string;
   icone: NomeIcone;
   endereco: `/ajustes/${string}`;
   lugar: { coluna: "estreita" | "larga"; ordem: number };
   precisaDeInternet: boolean;
-  Secao: ComponentType;
 }
+
+export type SecaoDeAjustes = { id: string; titulo: string; Secao: ComponentType } & (
+  | PosicaoDaSecao
+  // A casca instalada anterior ainda registra apenas o perfil, na coluna estreita.
+  | { [Campo in keyof PosicaoDaSecao]?: never }
+);
 
 class FronteiraDoBloco extends Component<
   { titulo: string; reler: () => Promise<void>; children: ReactNode },
@@ -125,45 +132,43 @@ function Ajustes({
   secoes: readonly SecaoDeAjustes[];
   semInternet: boolean;
 }) {
-  const colunas = (["estreita", "larga"] as const).map((coluna) =>
-    secoes
-      .filter(({ lugar }) => lugar.coluna === coluna)
-      .sort((a, b) => a.lugar.ordem - b.lugar.ordem),
-  );
+  const colunas = (["estreita", "larga"] as const).map((coluna) => ({
+    coluna,
+    secoes: secoes
+      .filter(({ lugar }) => (lugar?.coluna ?? "estreita") === coluna)
+      .sort((a, b) => (a.lugar?.ordem ?? 1) - (b.lugar?.ordem ?? 1)),
+  }));
 
   return (
     <div className="ajustes">
       <h1 tabIndex={-1}>Ajustes</h1>
       <p>Conta e preferências</p>
       <div className="ajustes-grade">
-        {colunas.map((secoesDaColuna) => {
-          const coluna = secoesDaColuna[0]?.lugar.coluna;
-          return (
-            coluna && (
-              <div key={coluna} className="ajustes-coluna">
-                {secoesDaColuna.map(({ id, titulo, precisaDeInternet, Secao }) => (
-                  <div key={id} id={`ajustes-${id}`}>
-                    {semInternet && precisaDeInternet ? (
-                      <TelaEstado
-                        titulo={titulo}
-                        descricao="Esta seção precisa de internet."
-                        icone="offline"
-                      />
-                    ) : (
-                      <ProvedorDeConsultasDoBloco>
-                        {(reler) => (
-                          <FronteiraDoBloco titulo={titulo} reler={reler}>
-                            <Secao />
-                          </FronteiraDoBloco>
-                        )}
-                      </ProvedorDeConsultasDoBloco>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )
-          );
-        })}
+        {colunas.map(({ coluna, secoes: secoesDaColuna }) =>
+          secoesDaColuna.length > 0 ? (
+            <div key={coluna} className="ajustes-coluna">
+              {secoesDaColuna.map(({ id, titulo, precisaDeInternet, Secao }) => (
+                <div key={id} id={`ajustes-${id}`}>
+                  {semInternet && precisaDeInternet ? (
+                    <TelaEstado
+                      titulo={titulo}
+                      descricao="Esta seção precisa de internet."
+                      icone="offline"
+                    />
+                  ) : (
+                    <ProvedorDeConsultasDoBloco>
+                      {(reler) => (
+                        <FronteiraDoBloco titulo={titulo} reler={reler}>
+                          <Secao />
+                        </FronteiraDoBloco>
+                      )}
+                    </ProvedorDeConsultasDoBloco>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : null,
+        )}
       </div>
     </div>
   );
@@ -257,14 +262,21 @@ function ComAcompanhamento({
   useRegistrarConsultaDoBloco(acompanhamento.consulta);
   const leitura = acompanhamento.useLeitura();
   const { relogio } = useCliente();
+  const { referencia, atualizadoEm } = leitura;
+  let horaDosDados: number | null = null;
+  if (referencia) horaDosDados = Date.parse(referencia.hora);
+  else if (referencia === undefined && atualizadoEm) {
+    horaDosDados = Date.parse(relogio.agora()) - (Date.now() - atualizadoEm);
+  }
   const atualizacao =
-    leitura.disponivel && leitura.atualizadoEm && leitura.fuso
+    leitura.disponivel && leitura.fuso && horaDosDados !== null
       ? new Intl.DateTimeFormat("pt-BR", {
           timeZone: leitura.fuso,
           hour: "2-digit",
           minute: "2-digit",
-        }).format(new Date(Date.parse(relogio.agora()) - (Date.now() - leitura.atualizadoEm)))
+        }).format(horaDosDados)
       : null;
+  const rotulo = referencia?.origem === "copia" ? "Dados de" : "Atualizado às";
   const Bloco = bloco;
   return (
     <div className="bloco-registrado">
@@ -277,7 +289,11 @@ function ComAcompanhamento({
           </Botao>
         </div>
       )}
-      {atualizacao && <p className="bloco-atualizacao">Atualizado às {atualizacao}</p>}
+      {atualizacao && (
+        <p className="bloco-atualizacao">
+          {rotulo} {atualizacao}
+        </p>
+      )}
     </div>
   );
 }

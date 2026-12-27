@@ -1,4 +1,5 @@
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { conferirPixelsDaCaptura } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
 for (const modo of ["lista", "painel"]) {
@@ -47,6 +48,7 @@ test("preserva as medidas da folha com ações ausentes, vazias e uma ação", a
     await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=${modo}`);
     await page.getByRole("button", { name: tituloDaTarefa, exact: true }).click();
     await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(tituloDaTarefa);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const geometria = await detalhe.evaluate((folha) =>
       Object.fromEntries(
         (
@@ -78,12 +80,18 @@ test("preserva as medidas da folha com ações ausentes, vazias e uma ação", a
         [...folha.querySelectorAll("*")].filter((elemento) => elemento.getClientRects().length > 0)
           .length,
     );
-    return { geometria, botoes, elementosComCaixa };
+    const captura =
+      modo === "uma" ? null : await detalhe.screenshot({ animations: "disabled", caret: "hide" });
+    return { medidas: { geometria, botoes, elementosComCaixa }, captura };
   }
 
-  const ausentes = await medir("ausentes");
-  expect(await medir("vazia")).toEqual(ausentes);
-  const comAcao = await medir("uma");
+  const { medidas: ausentes, captura: capturaAusente } = await medir("ausentes");
+  const { medidas: vazia, captura: capturaVazia } = await medir("vazia");
+  expect(vazia).toEqual(ausentes);
+  if (!capturaVazia || !capturaAusente)
+    throw new Error("Faltam as capturas de ações vazias e ausentes.");
+  await conferirPixelsDaCaptura(page, capturaVazia, capturaAusente, "Detalhes sem ações extras");
+  const { medidas: comAcao } = await medir("uma");
   const nomeDaAcao = `Primeira ação: ${tituloDaTarefa}`;
   expect(comAcao.geometria).toEqual(ausentes.geometria);
   expect(comAcao.botoes.filter((nome) => nome === nomeDaAcao)).toHaveLength(1);

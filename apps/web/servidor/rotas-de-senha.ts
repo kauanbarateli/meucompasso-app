@@ -8,6 +8,7 @@ import {
 import { mudarSenha, solicitarRecuperacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
 import { temCookieDeSessao } from "@app/servidor/identidade";
+import { permitirRecuperacao } from "@app/servidor/limites-de-abuso";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
@@ -79,10 +80,14 @@ async function conferirConta(pedido: Request, { identidade, banco, fontes, relog
 
 export const recuperar = rota(
   "pedir_recuperacao",
-  async (_pedido, corpo, { identidade, enviarEmail, origem, relogio }) => {
+  async (_pedido, corpo, { identidade, banco, enviarEmail, origem, relogio }) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
-    if (enviarEmail) {
+    const chave = process.env.RECIBO_CHAVE;
+    if (!chave) throw new Error("Falta a chave do limite de recuperação.");
+    const limite = Number(process.env.LIMITE_RECUPERACAO_HORA ?? "3");
+    const permitido = await permitirRecuperacao(banco.conexoes, chave, entrada.data.email, limite);
+    if (permitido && enviarEmail) {
       await solicitarRecuperacao(
         {
           identidade,
