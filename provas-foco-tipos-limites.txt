@@ -1,8 +1,9 @@
-provas/foco-tipos-limites (524d4ccb0b208fdae79414d1bbf31a4c39829a1b): VERMELHO
+provas/foco-tipos-limites (5301f6ef0bf24946184a05999d4c9d3acda89a72): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 18 s
+tipos: failure, 19 s
   $ tsc -b
+  apps/web/tests/abuso-recuperacao.banco.test.ts(25,12): error TS2339: Property 'email' does not exist on type '{ email: string; } | undefined'.
   packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
   packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
   [ELIFECYCLE] Command failed with exit code 2.
@@ -47,4 +48,3 @@ tipos: failure, 18 s
          36 │ + ····················origin:·"upload",
          37 │ + ····················media_type:·null,
          38 │ + ····················status:·"pending",
-         39 │ + ····················modified_at:·"2026-12-26T15:00:00.000Z",
