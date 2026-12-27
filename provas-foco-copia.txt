@@ -1,9 +1,9 @@
-provas/foco-copia (9cbdcc8cc2493a82f4c65c027b0db6424c2ffd00): VERMELHO
-minutos: 1
+provas/foco-copia (c62a6a93c79783e94652905332be251a043feb08): VERMELHO
+minutos: 6
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 28 s, 47 passaram, 4 falharam, 0 pulados
-  1x COR5 recusa a rodada quando a leitura dos índices é negada e preserva o histórico ⇒ acervo-cor5.test.ts:8:1 Expected values to be strictly deep-equal: + actual - expected [
-  1x retoma a cópia independente e repõe o arquivo apagado a partir dela ⇒ copia-simulada.test.ts:15:1 Expected values to be strictly deep-equal: + actual - expected [
-  1x confere em rodízio, abre partes grandes e marca somente o arquivo sem bytes íntegros ⇒ copia-simulada.test.ts:151:1 The input did not match the regular expression /Ponto incompleto/. Input: 'Arquivos sem bytes íntegros no ponto (1).'
-  1x COR5 preserva exclusões dos dois preparos quando as listas divergem ⇒ lista-cor5.test.ts:9:1 'A lista de exclusões diverge da que já está no acervo.' code: 'ERR_TEST_FAILURE' stack: |- publicarLista (file:///home/runner/work/meucompasso-app/meucompasso-app/docs/provas/OP-06/copia-simulada.ts:139:11)
-  medida: {"primeira":{"bytes":2508225,"dados":2501637},"diaria":{"bytes":4548,"dados":0},"semanal":{"bytes":2511044,"dados":2501637}}
+foco: failure, 302 s, 178 passaram, 1 falharam, 1 pulados
+  1x quando a trilha não basta recusa copiar uma tabela nova sem anotação, em vez de sair sem ela ⇒ AssertionError: expected [ 'cabecas/exclusoes' ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:1962:32 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-ap
+  diferença: - []
+  diferença: + [
+  diferença: +   "cabecas/exclusoes",
+  diferença: + ]
