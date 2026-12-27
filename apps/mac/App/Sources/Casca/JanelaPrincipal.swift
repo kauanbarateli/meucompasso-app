@@ -5,6 +5,12 @@ import WebKit
 final class JanelaPrincipal: NSWindow {
     static let tamanhoMinimo = NSSize(width: 900, height: 600)
     private var moldura: MolduraDaJanela?
+    #if ENSAIO
+        // O roteiro pode conferir o foco sem tomar o teclado de quem usa o Mac.
+        var comoAtivaNoEnsaio = false
+        override var isKeyWindow: Bool { comoAtivaNoEnsaio || super.isKeyWindow }
+        override var isMainWindow: Bool { comoAtivaNoEnsaio || super.isMainWindow }
+    #endif
 
     func instalarAparencia(para pagina: WKWebView) -> NSMenuItem? {
         moldura = MolduraDaJanela(janela: self, pagina: pagina)

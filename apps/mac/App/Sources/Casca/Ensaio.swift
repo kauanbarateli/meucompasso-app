@@ -3,19 +3,13 @@
     import OSLog
     import WebKit
 
-    /// A janela do ensaio não toma o teclado de quem usa o Mac, e por isso o WebKit não desenharia o
-    /// foco. Só no ensaio, ela se diz ativa: o que se vê é o que a pessoa vê com o app à frente.
-    private final class JanelaComoAtiva: NSWindow {
-        override var isKeyWindow: Bool { true }
-        override var isMainWindow: Bool { true }
-    }
-
     /// Só existe na compilação de ensaio (`-DENSAIO`): um roteiro de fora conduz o app pela
     /// entrada e pela saída padrão, uma ordem em JSON por linha.
     @MainActor
     final class Ensaio {
         private var abertosFora: [String] = []
         private var morrer = false
+        private let provaDaJanela = EnsaioDaJanela()
 
         /// Entre receber a renovação e gravar: como o sistema encerrando o app naquele ponto.
         func antesDeGravar() {
@@ -27,6 +21,7 @@
         }
 
         func comecar(casca: Casca, janela: NSWindow, pastaDeDados: URL) {
+            janela.delegate = provaDaJanela
             let ordens = AsyncStream<String> { fila in
                 Thread.detachNewThread {
                     while let linha = readLine() { fila.yield(linha) }
@@ -50,6 +45,8 @@
         {
             let marca = pasta.appendingPathComponent("marca-de-ensaio.txt")
             switch ordem["acao"] {
+            case "janelaDeEnsaio":
+                return provaDaJanela.cumprir(ordem["comando"], valor: ordem["valor"], janela: janela)
             case "estado":
                 let menus = NSApp.mainMenu?.items.map { item in
                     [item.submenu?.title ?? ""] + (item.submenu?.items.map(\.title).filter { !$0.isEmpty } ?? [])
@@ -125,7 +122,8 @@
                 janela.setContentSize(NSSize(width: largura, height: altura))
                 return ["feito": true]
             case "comoAtiva":
-                object_setClass(janela, JanelaComoAtiva.self)
+                guard let principal = janela as? JanelaPrincipal else { return ["feito": false] }
+                principal.comoAtivaNoEnsaio = true
                 janela.makeFirstResponder(casca.webView)
                 NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: janela)
                 return ["feito": true]

@@ -57,17 +57,21 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
         self.janela = janela
         self.preferencias = preferencias
         self.fonte = fonte
-        if #available(macOS 26, *), vidroDisponivel {
-            let material = NSGlassEffectView(frame: faixa.bounds)
-            material.style = .regular
-            material.cornerRadius = 0
-            material.contentView = NSView()
-            material.autoresizingMask = [.width, .height]
-            faixa.addSubview(material)
-            vidro = material
-        } else {
+        #if compiler(>=6.2)
+            if #available(macOS 26, *), vidroDisponivel {
+                let material = NSGlassEffectView(frame: faixa.bounds)
+                material.style = .regular
+                material.cornerRadius = 0
+                material.contentView = NSView()
+                material.autoresizingMask = [.width, .height]
+                faixa.addSubview(material)
+                vidro = material
+            } else {
+                vidro = nil
+            }
+        #else
             vidro = nil
-        }
+        #endif
         super.init()
         item.target = self
         atualizar()
@@ -117,8 +121,10 @@ final class AparenciaDaJanela: NSObject, NSMenuItemValidation {
         janela?.isOpaque = !aplicarVidro
         janela?.backgroundColor = aplicarVidro ? .clear : solido
         vidro?.isHidden = !aplicarVidro
-        if #available(macOS 26, *), let vidro = vidro as? NSGlassEffectView {
-            vidro.tintColor = solido.withAlphaComponent(0.85)
-        }
+        #if compiler(>=6.2)
+            if #available(macOS 26, *), let vidro = vidro as? NSGlassEffectView {
+                vidro.tintColor = solido.withAlphaComponent(0.85)
+            }
+        #endif
     }
 }
