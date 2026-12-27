@@ -1,0 +1,212 @@
+import {
+  avancarGeracaoDeRascunhos,
+  capturarGeracaoDeRascunhos,
+  confirmarNavegadorAutorizado,
+  criarDepositoDeRascunhos,
+  limparRascunhosDoNavegador,
+  navegadorAutorizado,
+  reservarGeracaoDeRascunhos,
+  type TravaDeRascunhos,
+} from "@app/cliente/rascunho";
+import type { PortaDeRascunhos } from "@app/cliente/rascunhos-interface";
+
+class RecusaDaEscolha extends Error {}
+
+/** O titular vive só nesta instância; o navegador persiste apenas geração aleatória e cifra. */
+export function criarGerenciadorDeRascunhos(
+  conta: string,
+): PortaDeRascunhos & { iniciar(): void; fechar(): void } {
+  const trava: TravaDeRascunhos = {
+    request: (nome, trabalho) =>
+      navigator.locks.request(nome, { signal: AbortSignal.timeout(1000) }, trabalho),
+  };
+  let estado: ReturnType<PortaDeRascunhos["estado"]> = "indisponivel";
+  let motivo: string | null = null;
+  let revisao = 0;
+  let deposito: ReturnType<typeof criarDepositoDeRascunhos> | null = null;
+  let geracao: string | null = null;
+  let canal: BroadcastChannel | null = null;
+  let ultimaAcao = 0;
+  let inicio: Promise<boolean> | null = null;
+  const ouvintes = new Set<() => void>();
+  const fontes = () => ({ armazenamento: localStorage, trava, cifra: crypto });
+  const mudou = () => {
+    revisao++;
+    for (const ouvinte of ouvintes) ouvinte();
+  };
+  const disponivel = () => Boolean(globalThis.crypto?.subtle && navigator.locks);
+
+  async function pedir(autorizar = false, desativar = false) {
+    const resposta = await fetch("/api/v1/rascunhos/chave", {
+      method: "POST",
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+      headers: { "x-app-account": conta, "content-type": "application/json" },
+      body: JSON.stringify({ autorizar, desativar }),
+    });
+    if (!resposta.ok) {
+      const mensagem =
+        resposta.status === 401
+          ? "Sua sessão terminou. Entre de novo para mudar a escolha."
+          : resposta.status === 403
+            ? "O serviço não autorizou a mudança. Confira o aceite e tente de novo."
+            : "O serviço de rascunhos está indisponível. Tente de novo.";
+      throw new RecusaDaEscolha(mensagem);
+    }
+    const corpo: unknown = await resposta.json();
+    if (
+      !corpo ||
+      typeof corpo !== "object" ||
+      !("data" in corpo) ||
+      !corpo.data ||
+      typeof corpo.data !== "object" ||
+      !("autorizado" in corpo.data)
+    )
+      throw new Error("Resposta inválida.");
+    if (corpo.data.autorizado === false) return null;
+    if (
+      corpo.data.autorizado !== true ||
+      !("chave" in corpo.data) ||
+      typeof corpo.data.chave !== "string"
+    )
+      throw new Error("Resposta inválida.");
+    const bytes = Uint8Array.from(atob(corpo.data.chave), (letra) => letra.charCodeAt(0));
+    if (bytes.length !== 32) throw new Error("Chave inválida.");
+    try {
+      return await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+    } finally {
+      bytes.fill(0);
+    }
+  }
+
+  async function atualizar(autorizar: boolean, avisar: boolean): Promise<boolean> {
+    const vez = ++ultimaAcao;
+    const estadoAnterior = estado;
+    motivo = null;
+    if (!disponivel()) {
+      motivo = "Este navegador não oferece a proteção necessária para rascunhos.";
+      estado = "indisponivel";
+      mudou();
+      return false;
+    }
+    try {
+      const f = fontes();
+      const anterior = deposito;
+      const geracaoAnterior = geracao;
+      const reservada = await reservarGeracaoDeRascunhos({ ...f, autorizado: true });
+      if (!reservada) return false;
+      const chave = await pedir(autorizar);
+      if (vez !== ultimaAcao || (await capturarGeracaoDeRascunhos(f)) !== reservada) return false;
+      if (!chave) {
+        estado = "desligado";
+        deposito = null;
+        mudou();
+        return false;
+      }
+      if (anterior && geracaoAnterior === reservada) {
+        const trocou = await anterior.trocarChave(chave);
+        if (!trocou) return false;
+      } else if (autorizar) {
+        const avancada = await avancarGeracaoDeRascunhos({ ...f, geracaoEsperada: reservada });
+        if (!avancada) return false;
+      }
+      const atual = await capturarGeracaoDeRascunhos(f);
+      if (!atual || vez !== ultimaAcao) return false;
+      if (!(await confirmarNavegadorAutorizado({ ...f, geracaoEsperada: atual }))) return false;
+      deposito = criarDepositoDeRascunhos({
+        ...f,
+        chave,
+        autorizado: true,
+        geracaoEsperada: atual,
+        agora: Date.now,
+      });
+      geracao = atual;
+      estado = "ligado";
+      mudou();
+      if (avisar) canal?.postMessage("chave-atualizada");
+      return true;
+    } catch (erro) {
+      motivo =
+        erro instanceof RecusaDaEscolha
+          ? erro.message
+          : "Não foi possível confirmar a escolha. Confira a conexão e tente de novo.";
+      estado = erro instanceof RecusaDaEscolha ? estadoAnterior : "indisponivel";
+      mudou();
+      return false;
+    }
+  }
+  const porta: PortaDeRascunhos & { iniciar(): void; fechar(): void } = {
+    estado: () => estado,
+    motivo: () => motivo,
+    versao: () => revisao,
+    observar(ouvinte) {
+      ouvintes.add(ouvinte);
+      return () => {
+        ouvintes.delete(ouvinte);
+      };
+    },
+    iniciar() {
+      if (!disponivel()) {
+        estado = "indisponivel";
+        mudou();
+        return;
+      }
+      canal = new BroadcastChannel("rascunhos-chave");
+      canal.onmessage = () => {
+        void atualizar(false, false);
+      };
+      if (navegadorAutorizado(localStorage)) inicio = atualizar(false, false);
+      else {
+        estado = "desligado";
+        mudou();
+      }
+    },
+    fechar() {
+      ultimaAcao++;
+      canal?.close();
+      canal = null;
+    },
+    ligar: () => atualizar(true, true),
+    async desligar() {
+      ++ultimaAcao;
+      const estadoAnterior = estado;
+      motivo = null;
+      try {
+        const f = fontes();
+        const esperada = await capturarGeracaoDeRascunhos(f);
+        await pedir(false, true);
+        if (!(await limparRascunhosDoNavegador({ ...f, geracaoEsperada: esperada }))) return false;
+        deposito = null;
+        geracao = null;
+        estado = "desligado";
+        mudou();
+        canal?.postMessage("chave-atualizada");
+        return true;
+      } catch (erro) {
+        motivo =
+          erro instanceof RecusaDaEscolha
+            ? erro.message
+            : "Não foi possível confirmar a escolha. Confira a conexão e tente de novo.";
+        estado = erro instanceof RecusaDaEscolha ? estadoAnterior : "indisponivel";
+        mudou();
+        return false;
+      }
+    },
+    ler: (tela, registro) => deposito?.ler(tela, registro) ?? Promise.resolve(null),
+    gravar: (rascunho) => deposito?.gravar(rascunho) ?? Promise.resolve(false),
+    remover: (tela, registro) => deposito?.remover(tela, registro) ?? Promise.resolve(false),
+    async prepararTrocaDeSenha() {
+      if (!disponivel()) return true;
+      try {
+        if (!navegadorAutorizado(localStorage)) return true;
+        if (inicio) await inicio;
+        return estado === "ligado" && deposito !== null;
+      } catch {
+        return false;
+      }
+    },
+    atualizarDepoisDaSenha: () =>
+      deposito ? atualizar(false, true) : Promise.resolve(estado === "desligado"),
+  };
+  return porta;
+}
