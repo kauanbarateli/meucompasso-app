@@ -1,13 +1,4 @@
-provas/foco-cor6 (93d47553f1d460d8e6af240760e13483bc36c55e): VERMELHO
+provas/foco-cor6 (0a6b9d76e87ae4595dfa1d18e5862bce8b41b968): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 39 s, 519 passaram, 3 falharam, 0 pulados
-  1x edição após a criação em dúvida mantém a ordem e o último texto ⇒ ReferenceError: visto is not defined at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/cor6-adotar.test.ts:69:5 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
-  1x mantém a preferência até a exclusão definitiva e exporta a ordem como número ⇒ AssertionError: expected { posicoes: [] } to match object { Object (tarefas) } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2
-  1x exporta a excluída, apaga na exclusão da conta e permite restauração repetida ⇒ AssertionError: expected undefined to deeply equal ArrayContaining{…} at /home/runner/work/meucompasso-app/meucompasso-app/modules/tarefas/tests/servidor-extra-mc06-01.banco.test.ts:58:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work
-  diferença: -   "tarefas": [
-  diferença: -     {
-  diferença: -       "id": "019cf6f2-4b00-773c-bdd2-337199d35156",
-  diferença: -     },
-  diferença: -   ],
-  diferença: +   "posicoes": [],
+foco: success, 58 s, 522 passaram, 0 falharam, 0 pulados
