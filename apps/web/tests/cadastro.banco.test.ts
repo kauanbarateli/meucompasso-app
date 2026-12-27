@@ -88,13 +88,13 @@ describe("criar conta", () => {
     expect(lida.status).toBe(200);
   });
 
-  it("decide os atributos do cookie: fora do alcance da página, desta origem, 30 dias", async () => {
+  it("decide os atributos do cookie: fora do alcance da página e desta origem", async () => {
     const [cookie, ...outros] = (await pedir(nova())).cookies;
 
     expect(outros).toEqual([]);
     expect(cookie).toMatch(/^better-auth\.session_token=/);
     expect(cookie?.split("; ").slice(1).sort()).toEqual(
-      ["HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=Lax"].sort(),
+      ["HttpOnly", "Max-Age=34560000", "Path=/", "SameSite=Lax"].sort(),
     );
   });
 

@@ -3,6 +3,7 @@ import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { instante } from "@app/base/tempo";
 import { describe, expect, it, vi } from "vitest";
 import { criarApi, type FontesDaApi, recusarPorVersao } from "../api.ts";
+import { criarApiDeArquivos } from "../arquivos.ts";
 
 const MINIMAS = { app: "0.9.0", contrato: 2 };
 const ORIGEM = "http://localhost:3000";
@@ -15,22 +16,39 @@ const intocavel = new Proxy({} as FontesDaApi["banco"], {
 
 function api(sessaoDe = vi.fn(async () => null)) {
   const relogio = { agora: () => instante("2026-03-16T12:00:00Z") };
+  const fontes: FontesDaApi = {
+    banco: intocavel,
+    sessoes: { sessaoDe },
+    conta: { ler: async () => null },
+    modulos: [],
+    relogio,
+    ids: criarGeradorDeIds({ relogio, preencherComAleatorios: () => {} }),
+    origem: ORIGEM,
+    chave: "c".repeat(32),
+    registrar: () => {},
+    versoesMinimas: MINIMAS,
+  };
   return {
     sessaoDe,
-    tratar: criarApi({
-      banco: intocavel,
-      sessoes: { sessaoDe },
-      conta: { ler: async () => null },
-      modulos: [],
-      relogio,
-      ids: criarGeradorDeIds({ relogio, preencherComAleatorios: () => {} }),
-      origem: ORIGEM,
-      chave: "c".repeat(32),
-      registrar: () => {},
-      versoesMinimas: MINIMAS,
-    }).tratar,
+    tratar: criarApi(fontes).tratar,
+    tratarArquivo: criarApiDeArquivos(fontes).tratar,
   };
 }
+
+it("a versão do app é conferida também na API nativa de arquivos", async () => {
+  const { tratarArquivo, sessaoDe } = api();
+  for (const caminho of ["pedir", "finalizar"]) {
+    const resposta = await tratarArquivo(
+      new Request(`${ORIGEM}/api/v1/arquivos/${caminho}`, {
+        method: "POST",
+        headers: versoes("0.8.0", "2"),
+      }),
+    );
+    expect(resposta.status).toBe(426);
+    expect(await resposta.json()).toMatchObject({ error: { code: "app_desatualizado" } });
+  }
+  expect(sessaoDe).not.toHaveBeenCalled();
+});
 
 const pedido = (cabecalhos: Record<string, string>, caminho = "/api/v1/consultas/qualquer") =>
   new Request(`${ORIGEM}${caminho}`, { headers: cabecalhos });

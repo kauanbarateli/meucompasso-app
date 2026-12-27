@@ -231,9 +231,21 @@ importers:
 
   apps/mac:
     dependencies:
+      '@app/agenda':
+        specifier: workspace:*
+        version: link:../../modules/agenda
+      '@app/arquivos':
+        specifier: workspace:*
+        version: link:../../modules/arquivos
+      '@app/assistente':
+        specifier: workspace:*
+        version: link:../../modules/assistente
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
+      '@app/biblioteca':
+        specifier: workspace:*
+        version: link:../../modules/biblioteca
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
@@ -277,9 +289,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@app/agenda':
+        specifier: workspace:*
+        version: link:../../modules/agenda
       '@app/arquivos':
         specifier: workspace:*
         version: link:../../modules/arquivos
+      '@app/assistente':
+        specifier: workspace:*
+        version: link:../../modules/assistente
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
@@ -342,6 +360,33 @@ importers:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)
 
+  modules/agenda:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/tarefas':
+        specifier: workspace:*
+        version: link:../tarefas
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   modules/arquivos:
     dependencies:
       '@app/base':
@@ -353,6 +398,40 @@ importers:
       '@app/conectores':
         specifier: workspace:*
         version: link:../../packages/conectores
+      '@app/servidor':
+        specifier: workspace:*
+        version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+
+  modules/assistente:
+    dependencies:
+      '@app/base':
+        specifier: workspace:*
+        version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
+      '@app/conectores':
+        specifier: workspace:*
+        version: link:../../packages/conectores
+      '@app/conexoes':
+        specifier: workspace:*
+        version: link:../conexoes
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor
@@ -560,6 +639,9 @@ importers:
       '@app/conectores':
         specifier: workspace:*
         version: link:../conectores
+      '@better-auth/kysely-adapter':
+        specifier: 1.7.32
+        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(kysely@0.29.10)
       '@better-auth/oauth-provider':
         specifier: 1.7.32
         version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@types/react@19.3.4)(next@16.5.3(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))))(better-call@1.4.6(zod@4.6.7))
@@ -569,6 +651,9 @@ importers:
       better-auth:
         specifier: 1.7.32
         version: 1.7.32(@types/react@19.3.4)(next@16.5.3(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))
+      better-call:
+        specifier: 1.4.6
+        version: 1.4.6(zod@4.6.7)
       kysely:
         specifier: 0.29.10
         version: 0.29.10

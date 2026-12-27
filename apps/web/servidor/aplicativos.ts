@@ -2,7 +2,15 @@
 import type { CapacidadeDoAplicativo } from "@app/servidor/identidade";
 
 export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
+  { nome: "assistente.ler", texto: "Ver as fontes autorizadas para inteligência artificial" },
+  { nome: "assistente.escrever", texto: "Dar ou retirar permissões da inteligência artificial" },
   { nome: "conta.ler", texto: "Ver os dados da sua conta" },
   { nome: "tarefas.ler", texto: "Ver as suas tarefas" },
   { nome: "tarefas.escrever", texto: "Criar e alterar as suas tarefas" },
+  { nome: "agenda.ler", texto: "Ver os seus compromissos na Agenda" },
+  { nome: "agenda.escrever", texto: "Criar e alterar os seus compromissos na Agenda" },
+  { nome: "biblioteca.ler", texto: "Ver os seus livros e registros de leitura" },
+  { nome: "biblioteca.escrever", texto: "Cadastrar livros e alterar seus registros de leitura" },
+  { nome: "arquivos:ler", texto: "Ver e baixar os seus arquivos do Drive" },
+  { nome: "arquivos:escrever", texto: "Enviar e organizar os seus arquivos do Drive" },
 ];

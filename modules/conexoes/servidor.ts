@@ -25,7 +25,7 @@ import {
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
-import { travarContas } from "./lib/linhas.ts";
+import { permissoesDe, travarContas } from "./lib/linhas.ts";
 
 export type { Fim, Pedido, Retorno } from "./lib/autorizacao.ts";
 export type { OcorrenciaDoConector } from "./lib/ciclo.ts";
@@ -54,6 +54,40 @@ export interface Conexoes {
     ocorrencia: OcorrenciaDoConector,
   ): Promise<boolean>;
   publicarConteudo: typeof publicarConteudo;
+}
+
+/** Metadados para registrar uma autorização independente de IA, sem acesso à credencial. */
+export async function conexoesParaIa(
+  contexto: Contexto,
+  travar = false,
+): Promise<
+  readonly {
+    id: Id;
+    servico: string;
+    rotulo: string;
+    geracao: number;
+    permissoes: readonly string[];
+  }[]
+> {
+  const { banco, titular } = contexto;
+  let consulta = banco
+    .selectFrom("connections")
+    .select(["id", "service", "label", "generation"])
+    .where("owner_id", "=", titular)
+    .where("status", "=", "active")
+    .orderBy("id");
+  // Enquanto a decisão vale, desconectar e trocar os escopos esperam a mesma linha.
+  if (travar) consulta = consulta.forShare();
+  const linhas = await consulta.execute();
+  return Promise.all(
+    linhas.map(async (linha) => ({
+      id: linha.id as Id,
+      servico: linha.service as string,
+      rotulo: linha.label as string,
+      geracao: linha.generation as number,
+      permissoes: await permissoesDe(contexto, linha.id as Id),
+    })),
+  );
 }
 
 function fontesDoModulo(dados: CadastroDoModulo): FontesDoModulo {

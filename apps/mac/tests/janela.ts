@@ -46,7 +46,11 @@ export async function abrir(pasta: string, { semRede = false } = {}): Promise<Ap
     : spawn(binario(pasta));
   abertos.add(processo);
   const fim = new Promise<NodeJS.Signals | null>((pronto) =>
-    processo.on("exit", (_codigo, sinal) => pronto(sinal)),
+    processo.on("exit", (_codigo, sinal) => {
+      // Quem já saiu não volta a sair: a limpeza esperaria por um fim que já passou.
+      abertos.delete(processo);
+      pronto(sinal);
+    }),
   );
   let escrito = "";
   for (const saida of [processo.stdout, processo.stderr]) {
@@ -110,7 +114,6 @@ export async function abrir(pasta: string, { semRede = false } = {}): Promise<Ap
     async fechar() {
       processo.stdin.end();
       await fim;
-      abertos.delete(processo);
     },
   };
   return app;
@@ -119,6 +122,21 @@ export async function abrir(pasta: string, { semRede = false } = {}): Promise<Ap
 /** Só a janela do app, pelo número dela. */
 export function capturar(app: App, destino: string) {
   execFileSync("/usr/sbin/screencapture", ["-x", "-o", `-l${app.janela}`, destino]);
+}
+
+/** O pedido de encerrar que o desligamento do Mac e o Dock mandam, sem ser o sinal do processo. */
+export function pedirAoSistemaParaEncerrar(app: App) {
+  const roteiro = `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${app.processo}).terminate`;
+  execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", roteiro]);
+}
+
+/** Falha se o app não sair no limite. */
+export async function saiuEm(app: App, limiteMs: number) {
+  let relogio: NodeJS.Timeout | undefined;
+  const estourou = new Promise<never>((_, falhou) => {
+    relogio = setTimeout(() => falhou(new Error(`O app não saiu em ${limiteMs} ms.`)), limiteMs);
+  });
+  await Promise.race([app.fim, estourou]).finally(() => clearTimeout(relogio));
 }
 
 export const comTexto = (texto: string) =>

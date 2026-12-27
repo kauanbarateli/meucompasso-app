@@ -49,9 +49,13 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  * Consulta fora daqui não leva nenhum. A mesma lista está no app, que é quem recusa.
  */
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
+  detalheDaReserva: { id: ID },
   detalheDaTarefa: { id: ID },
+  detalheDoEvento: { id: ID },
   historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
+  reservasDaTarefa: { id: ID },
+  semanaDaAgenda: { date: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
 };
 /** O identificador opaco da conta: um e-mail ou um nome não passa. */
 const CONTA = /^[A-Za-z0-9_-]{1,64}$/;
@@ -125,6 +129,9 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (new TextEncoder().encode(escrito).length > LIMITE) return { recusa: "grande_demais" };
   const mensagem = JSON.parse(escrito) as Objeto;
   if (mensagem.contract !== CONTRATO) return { recusa: "contrato_desconhecido" };
+  if (typeof mensagem.type === "string" && TIPOS_DRIVE.has(mensagem.type)) {
+    return pedidoDoDrive(mensagem) ? { mensagem } : { recusa: "campo_invalido" };
+  }
   if (mensagem.type === "consultar") {
     const comParametros = Object.hasOwn(mensagem, "params");
     const valida =
@@ -306,5 +313,151 @@ export function acessoDoMac(canal: CanalDaPonte) {
     entrar: () => pedir("entrar"),
     cancelar: () => pedir("cancelarEntrada"),
     abrirAceite: () => pedir("abrirAceite"),
+  };
+}
+
+const TIPOS_DRIVE = new Set([
+  "escolherArquivos",
+  "iniciarEnvio",
+  "estadoDaTransferencia",
+  "cancelarTransferencia",
+  "abrirArquivo",
+]);
+
+function pedidoDoDrive(pedido: Objeto): boolean {
+  const campo = (...extras: string[]) => so(pedido, ["contract", "type", ...extras]);
+  switch (pedido.type) {
+    case "escolherArquivos":
+      return campo("multiple") && typeof pedido.multiple === "boolean";
+    case "iniciarEnvio": {
+      const nome = pedido.name;
+      if (
+        nome !== undefined &&
+        (typeof nome !== "string" ||
+          !nome.length ||
+          new TextEncoder().encode(nome).length > 255 ||
+          /[/\\:\p{Cc}\p{Cf}]/u.test(nome))
+      )
+        return false;
+      if (campo("transfer_id", "name")) return texto(pedido.transfer_id, ID);
+      return (
+        campo("selection_id", "parent_id", "object_id", "name") &&
+        texto(pedido.selection_id, ID) &&
+        (pedido.parent_id === null || texto(pedido.parent_id, ID)) &&
+        (pedido.object_id === undefined || texto(pedido.object_id, ID))
+      );
+    }
+    case "estadoDaTransferencia":
+    case "cancelarTransferencia":
+      return campo("transfer_id") && texto(pedido.transfer_id, ID);
+    case "abrirArquivo":
+      return campo("object_id") && texto(pedido.object_id, ID);
+    default:
+      return false;
+  }
+}
+
+const TIPOS_ARQUIVO = ["application/pdf", "image/jpeg", "image/png"] as const;
+const ETAPAS_DRIVE = [
+  "aguardando",
+  "copiando",
+  "enviando",
+  "finalizando",
+  "concluida",
+  "falhou",
+  "cancelada",
+] as const;
+
+export type ArquivoEscolhidoNoMac = {
+  id: string;
+  name: string;
+  type: (typeof TIPOS_ARQUIVO)[number];
+  size: number;
+};
+export type EstadoDoEnvioNoMac = {
+  stage: (typeof ETAPAS_DRIVE)[number];
+  bytes: number;
+  total: number;
+  object_id?: string;
+  error?: { code: string; message: string };
+};
+
+function erroDoDrive(valor: unknown): valor is { code: string; message: string } {
+  return (
+    objeto(valor) &&
+    campos(valor, ["code", "message"]) &&
+    texto(valor.code, /^[a-z_]{1,40}$/) &&
+    typeof valor.message === "string" &&
+    valor.message.length <= 240
+  );
+}
+
+export function driveDoMac(canal: CanalDaPonte) {
+  function falha(): never {
+    throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+  }
+
+  async function pedir(pedido: Objeto): Promise<unknown> {
+    const pronto = preparar({ contract: CONTRATO, ...pedido });
+    if ("recusa" in pronto) throw new FalhaDeDados("invalido", NAO_LEVA);
+    const resposta = await canal.postMessage(pronto.mensagem).catch(falha);
+    if (!objeto(resposta) || resposta.contract !== CONTRATO) return falha();
+    if (resposta.ok === false && erroDoDrive(resposta.error))
+      throw new FalhaDeDados(resposta.error.code, resposta.error.message);
+    if (resposta.ok !== true || !campos(resposta, ["contract", "ok", "data"])) return falha();
+    return resposta.data;
+  }
+
+  return {
+    async escolher(varios: boolean): Promise<ArquivoEscolhidoNoMac[]> {
+      const arquivos = await pedir({ type: "escolherArquivos", multiple: varios });
+      if (!Array.isArray(arquivos) || arquivos.length > (varios ? 20 : 1)) return falha();
+      return arquivos.map((arquivo) => {
+        if (
+          !objeto(arquivo) ||
+          !campos(arquivo, ["id", "name", "type", "size"]) ||
+          !texto(arquivo.id, ID) ||
+          typeof arquivo.name !== "string" ||
+          arquivo.name.length > 255 ||
+          !um(TIPOS_ARQUIVO, arquivo.type) ||
+          !Number.isSafeInteger(arquivo.size) ||
+          Number(arquivo.size) <= 0 ||
+          Number(arquivo.size) > 50_000_000
+        )
+          return falha();
+        return arquivo as ArquivoEscolhidoNoMac;
+      });
+    },
+    async iniciar(
+      campos:
+        | { selection_id: string; parent_id: string | null; object_id?: string; name?: string }
+        | { transfer_id: string; name?: string },
+    ): Promise<string> {
+      const dado = await pedir({ type: "iniciarEnvio", ...campos });
+      if (typeof dado !== "string" || !texto(dado, ID)) return falha();
+      return dado;
+    },
+    async estado(id: string): Promise<EstadoDoEnvioNoMac> {
+      const dado = await pedir({ type: "estadoDaTransferencia", transfer_id: id });
+      if (
+        !objeto(dado) ||
+        !so(dado, ["stage", "bytes", "total", "object_id", "error"]) ||
+        !um(ETAPAS_DRIVE, dado.stage) ||
+        !Number.isSafeInteger(dado.bytes) ||
+        !Number.isSafeInteger(dado.total) ||
+        Number(dado.bytes) < 0 ||
+        Number(dado.bytes) > Number(dado.total) ||
+        (dado.object_id !== undefined && !texto(dado.object_id, ID)) ||
+        (dado.error !== undefined && !erroDoDrive(dado.error))
+      )
+        return falha();
+      return dado as EstadoDoEnvioNoMac;
+    },
+    async cancelar(id: string): Promise<void> {
+      if ((await pedir({ type: "cancelarTransferencia", transfer_id: id })) !== null) falha();
+    },
+    async abrir(id: string): Promise<void> {
+      if ((await pedir({ type: "abrirArquivo", object_id: id })) !== null) falha();
+    },
   };
 }
