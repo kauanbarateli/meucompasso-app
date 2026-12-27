@@ -1,0 +1,398 @@
+/** Preparação de dados reais sintéticos usando só serviços locais e simuladores. */
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
+import { expect } from "./casca.ts";
+
+const SENHA = "Percurso sintético protegido ☆ 2027";
+const retorno = "http://127.0.0.1:43111/retorno";
+const botao = (page: Page, nome: string) => page.getByRole("button", { name: nome, exact: true });
+const janela = (page: Page, nome: string) => page.getByRole("dialog", { name: nome, exact: true });
+
+/** A conta e suas conexões são gravadas no serviço; os provedores são os simuladores locais. */
+export async function conectarSimuladores(page: Page) {
+  await page.goto("/ajustes/conexoes");
+  for (const numero of ["1", "2"]) {
+    await botao(page, "Conectar serviço").click();
+    await janela(page, "Conectar serviço")
+      .getByRole("button", { name: "Google", exact: true })
+      .click();
+    await page.getByLabel("Conta de teste").selectOption(numero);
+    await botao(page, "Conceder tudo").click();
+    await expect(page).toHaveURL((url) => url.pathname === "/ajustes/conexoes");
+    await expect(
+      page.getByRole("button", { name: new RegExp(`Google · Conta ${numero}`) }),
+    ).toBeVisible();
+  }
+  await botao(page, "Conectar serviço").click();
+  await janela(page, "Conectar serviço")
+    .getByRole("button", { name: "ClickUp", exact: true })
+    .click();
+  await botao(page, "Conceder tudo").click();
+  await expect(page).toHaveURL((url) => url.pathname === "/ajustes/conexoes");
+  await page.getByRole("button", { name: /ClickUp · Conta 1/ }).click();
+  const clickup = janela(page, "ClickUp");
+  await clickup.getByRole("button", { name: "Atualizar espaços" }).click();
+  const espaco = clickup.getByRole("checkbox", { name: "Espaço de exemplo" });
+  await expect(espaco).toBeVisible();
+  await espaco.check();
+  await clickup.getByRole("button", { name: "Trazer minhas tarefas" }).click();
+  await expect(clickup.getByRole("button", { name: "Atualizar agora" })).toBeVisible();
+  await clickup.getByRole("button", { name: "Voltar", exact: true }).click();
+  await page.goto("/tarefas");
+  await expect(page.getByText("Tarefa de exemplo", { exact: true }).first()).toBeVisible();
+}
+
+/** O mesmo pareamento e publicação usados pelo cliente de transcrição, com conteúdo sintético. */
+export async function parearEPublicar(page: Page) {
+  const origem = new URL(page.url()).origin;
+  const verificador = randomBytes(48).toString("base64url");
+  const consulta = new URLSearchParams({
+    response_type: "code",
+    client_id: "timbro",
+    redirect_uri: retorno,
+    scope: "openid offline_access",
+    state: "estado-sintetico",
+    code_challenge: createHash("sha256").update(verificador).digest("base64url"),
+    code_challenge_method: "S256",
+  });
+  const inicio = await page.request.get(`/oauth/oauth2/authorize?${consulta}`, {
+    maxRedirects: 0,
+    timeout: 10_000,
+  });
+  expect(inicio.status()).toBe(302);
+  const local = inicio.headers().location;
+  if (!local) throw new Error("O pareamento não ofereceu o aceite.");
+  const aceiteUrl = new URL(local, origem).href;
+  const formulario = await page.request.get(aceiteUrl, { timeout: 10_000 });
+  const html = await formulario.text();
+  const assinatura = html.match(/name="permissoes_assinatura" value="([a-f0-9]+)"/)?.[1];
+  if (!assinatura) throw new Error("O aceite do pareamento não foi apresentado.");
+  const aceite = await page.request.post(aceiteUrl, {
+    timeout: 10_000,
+    headers: { origin: origem },
+    form: { aceitar: "sim", permissoes_assinatura: assinatura },
+    maxRedirects: 0,
+  });
+  expect(aceite.status()).toBe(303);
+  const volta = new URL(aceite.headers().location ?? "");
+  expect(`${volta.origin}${volta.pathname}`).toBe(retorno);
+  expect(volta.searchParams.get("state")).toBe("estado-sintetico");
+  const codigo = volta.searchParams.get("code");
+  if (!codigo) throw new Error("O pareamento não devolveu o código.");
+  const troca = await page.request.post("/oauth/oauth2/token", {
+    timeout: 10_000,
+    form: {
+      client_id: "timbro",
+      grant_type: "authorization_code",
+      code: codigo,
+      redirect_uri: retorno,
+      code_verifier: verificador,
+      installation_id: randomBytes(32).toString("base64url"),
+      device_name: "Aparelho sintético do percurso",
+      app_version: "0.1.0",
+    },
+  });
+  expect(troca.status()).toBe(200);
+  const token = ((await troca.json()) as { access_token?: string }).access_token;
+  if (!token) throw new Error("O pareamento não concedeu acesso ao simulador.");
+  const sessionId = randomUUID();
+  const publicationId = randomUUID();
+  const cabecalhos = { authorization: `Bearer ${token}` };
+  const autorizada = await page.request.put(`/api/v1/timbro/publications/${publicationId}`, {
+    timeout: 10_000,
+    headers: cabecalhos,
+    data: { mode: "manual", sessionId, noticeVersion: "1" },
+  });
+  expect(autorizada.status()).toBe(200);
+  const publicada = await page.request.put(`/api/v1/timbro/transcripts/${sessionId}`, {
+    timeout: 10_000,
+    headers: { ...cabecalhos, "idempotency-key": randomUUID() },
+    data: {
+      schemaVersion: 1,
+      sessionId,
+      publicationId,
+      revision: 1,
+      title: "Reunião sintética do percurso",
+      startedAt: "2026-03-18T12:00:00Z",
+      durationMs: 15000,
+      speakers: [{ id: "s1", label: "Pessoa sintética", labelStatus: "confirmed" }],
+      utterances: [
+        {
+          id: randomUUID(),
+          speakerId: "s1",
+          startMs: 300,
+          endMs: 4200,
+          text: "Vou revisar a proposta sintética amanhã.",
+          flags: [],
+        },
+        {
+          id: randomUUID(),
+          speakerId: "s1",
+          startMs: 5100,
+          endMs: 9000,
+          text: "Vou organizar os registros sintéticos.",
+          flags: [],
+        },
+      ],
+      gaps: [],
+    },
+  });
+  expect(publicada.status()).toBe(200);
+  const { documentId } = (await publicada.json()) as { documentId?: string };
+  if (!documentId) throw new Error("A transcrição sintética não apareceu no Drive.");
+  await page.goto("/ajustes/dispositivos");
+  await expect(page.getByText("Aparelho sintético do percurso")).toBeVisible();
+  return documentId;
+}
+
+/** Configura o Cofre de teste pela interface e guarda um item sintético. */
+export async function prepararCofre(page: Page) {
+  await page.goto("/cofre");
+  await expect(page.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+  await botao(page, "Configurar Cofre").first().click();
+  await page.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA);
+  await page.getByRole("checkbox", { name: /ninguém recupera/ }).check();
+  await botao(page, "Gerar chave").click();
+  const chave = page.getByLabel("Chave de recuperação", { exact: true });
+  await expect(chave).toBeVisible({ timeout: 10_000 });
+  const grupos = ((await chave.textContent()) ?? "").split("-");
+  await page.getByRole("checkbox", { name: /Anotei a chave/ }).check();
+  await botao(page, "Continuar").click();
+  for (const campo of await page.getByRole("textbox", { name: /^Grupo \d+$/ }).all()) {
+    const id = await campo.getAttribute("id");
+    const rotulo = await page.locator(`label[for="${id}"]`).textContent();
+    const grupo = grupos[Number(rotulo?.split(" ").at(-1)) - 1];
+    if (!grupo) throw new Error("Grupo da chave sintética ausente.");
+    await campo.fill(grupo);
+  }
+  await botao(page, "Confirmar chave").click();
+  await expect(page.getByRole("status")).toContainText("Chave confirmada");
+  await abrirCofre(page);
+  await botao(page, "Novo item").click();
+  await page.getByLabel("Título").fill("Item sintético do percurso");
+  await page.getByLabel("Usuário").fill("pessoa-sintetica");
+  await page.getByLabel("Senha", { exact: true }).fill("segredo-sintetico-do-item");
+  await botao(page, "Guardar").click();
+  await expect(botao(page, "Item sintético do percurso")).toBeVisible();
+  await botao(page, "Bloquear").click();
+  await expect(page.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+}
+
+export async function abrirCofre(page: Page) {
+  await botao(page, "Desbloquear").first().click();
+  await page.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA);
+  await botao(page, "Desbloquear").click();
+  await expect(page.getByRole("heading", { name: "Itens privados" })).toBeVisible({
+    timeout: 10_000,
+  });
+}
+
+/** Executa a fila local, sem agendador externo nem dados de outra conta. */
+export async function executarFila(page: Page) {
+  const resposta = await page.request.post("/api/trabalhos", {
+    timeout: 10_000,
+    headers: { authorization: "Bearer segredo-sintetico-do-agendador" },
+  });
+  expect(resposta.status()).toBe(204);
+}
+
+export async function prepararBuscaEReuniao(page: Page) {
+  await page.goto("/drive");
+  await page.locator('input[aria-label="Adicionar arquivo"]').setInputFiles({
+    name: "arquivo-sintetico-do-percurso.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% arquivo sintético\n%%EOF\n"),
+  });
+  await expect(
+    page.locator('summary[aria-label="Ações de arquivo-sintetico-do-percurso.pdf"]'),
+  ).toBeVisible();
+  await executarFila(page);
+  await page.goto("/ajustes/inteligencia-artificial");
+  const fonte = page.getByRole("switch", { name: "Drive", exact: true });
+  await expect(fonte).toBeVisible();
+  if ((await fonte.getAttribute("aria-checked")) !== "true") await fonte.click();
+  await expect(fonte).toHaveAttribute("aria-checked", "true");
+  await abrirReuniao(page);
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().endsWith("/api/v1/comandos") && r.request().method() === "POST",
+    ),
+    botao(page, "Procurar tarefas").click(),
+  ]);
+  await executarFila(page);
+  await expect(
+    page.getByRole("checkbox", { name: /Vou revisar a proposta sintética/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: /Vou organizar os registros sintéticos/ }),
+  ).toBeVisible();
+}
+
+export async function abrirReuniao(page: Page) {
+  await page.goto("/drive");
+  await botao(page, "Reunião sintética do percurso").click();
+  await expect(page.getByRole("heading", { name: "Reunião sintética do percurso" })).toBeVisible();
+}
+
+/** O Drive de fora é uma porta de ensaio: as duas conexões foram gravadas no serviço local. */
+async function simularArquivoGoogle(page: Page) {
+  const contas = "**/api/v1/consultas/contasConectadas";
+  const arquivos = "**/api/v1/consultas/arquivosGoogle?*";
+  const metadados = "**/api/v1/consultas/metadadosDaCopiaDoGoogle?*";
+  await page.route(contas, async (rota) => {
+    const resposta = await rota.fetch({ timeout: 10_000 });
+    const corpo = (await resposta.json()) as {
+      data: {
+        conexoes: {
+          servico: string;
+          permissoes: { id: string; nome: string; concedida: boolean }[];
+        }[];
+      };
+    };
+    for (const conta of corpo.data.conexoes) {
+      if (conta.servico !== "google") continue;
+      const permissao = conta.permissoes.find((item) => item.id === "consultar_drive");
+      if (permissao) permissao.concedida = true;
+      else
+        conta.permissoes.push({
+          id: "consultar_drive",
+          nome: "Arquivos escolhidos",
+          concedida: true,
+        });
+    }
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+  await page.route(arquivos, (rota) =>
+    rota.fulfill({
+      json: {
+        data: {
+          conta: "Conta sintética",
+          mais: false,
+          itens: [
+            {
+              id: "00000000-0000-4000-8000-000000000102",
+              nome: "Documento sintético",
+              destino: "https://drive.google.com/open?id=sintetico",
+              disponivel: true,
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route(metadados, (rota) =>
+    rota.fulfill({
+      json: {
+        data: {
+          disponivel: true,
+          nome: "Documento sintético",
+          tipo: "application/vnd.google-apps.document",
+          nativo: true,
+          tamanho: null,
+          versao: "1",
+          pode_baixar: true,
+          organizacao: "desconhecida",
+        },
+      },
+    }),
+  );
+  return async () => {
+    await page.unroute(contas);
+    await page.unroute(arquivos);
+    await page.unroute(metadados);
+  };
+}
+
+/** Abre o estado do quadro. A limpeza de uma porta simulada acontece depois da fotografia. */
+export async function chegarIntegracao(page: Page, no: string): Promise<() => Promise<void>> {
+  const nenhuma = async () => {};
+  switch (no) {
+    case "21-6565":
+    case "21-6579": {
+      await page.goto("/ajustes/conexoes");
+      const numero = no === "21-6565" ? 1 : 2;
+      await page.getByRole("button", { name: new RegExp(`Google · Conta ${numero}`) }).click();
+      await expect(janela(page, "Google")).toBeVisible();
+      return nenhuma;
+    }
+    case "21-6593":
+    case "6-165":
+    case "22-2528":
+      await page.goto("/ajustes/conexoes");
+      await page.getByRole("button", { name: /ClickUp · Conta 1/ }).click();
+      await expect(
+        janela(page, "ClickUp").getByRole("button", { name: "Atualizar agora" }),
+      ).toBeVisible();
+      return nenhuma;
+    case "6-53":
+    case "6-229":
+    case "12-32":
+      await page.goto("/tarefas");
+      await page.getByText("Tarefa de exemplo", { exact: true }).first().click();
+      await expect(janela(page, "Tarefa de ClickUp")).toBeVisible();
+      return nenhuma;
+    case "21-6501":
+      await page.goto("/drive");
+      await expect(page.getByLabel("Conta Google")).toBeVisible();
+      await expect(page.getByLabel("Conta Google").getByRole("option")).toHaveCount(3);
+      return nenhuma;
+    case "21-6681":
+    case "21-6965": {
+      const limpar = await simularArquivoGoogle(page);
+      await page.goto("/drive");
+      const conta = page.getByLabel("Conta Google");
+      const valor = await conta
+        .getByRole("option", { name: "Conta 1", exact: true })
+        .getAttribute("value");
+      if (!valor) throw new Error("Conta Google sintética ausente.");
+      await conta.selectOption(valor);
+      await botao(page, "Copiar ou vincular").click();
+      await expect(janela(page, "Guardar arquivo do Google Drive")).toContainText(
+        "Documento sintético",
+      );
+      return limpar;
+    }
+    case "21-6607":
+      await page.goto("/ajustes/timbro");
+      await expect(page.getByRole("heading", { name: "Timbro", exact: true })).toBeVisible();
+      return nenhuma;
+    case "21-4896":
+      await abrirReuniao(page);
+      await expect(page.getByText("Vou revisar a proposta sintética amanhã.")).toBeVisible();
+      return nenhuma;
+    case "21-6893":
+      await abrirReuniao(page);
+      await page.getByRole("checkbox", { name: /Vou revisar a proposta sintética/ }).check();
+      await expect(page.getByRole("button", { name: "Cadastrar selecionadas (1)" })).toBeEnabled();
+      return nenhuma;
+    case "21-6918":
+      await abrirReuniao(page);
+      await page.getByRole("checkbox", { name: /Vou revisar a proposta sintética/ }).check();
+      await botao(page, "Cadastrar selecionadas (1)").click();
+      await expect(page.getByRole("heading", { name: "Cadastradas desta reunião" })).toBeVisible();
+      return nenhuma;
+    case "21-5575":
+      await page.goto("/cofre");
+      await expect(page.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+      return nenhuma;
+    case "21-6939":
+      await page.goto("/cofre");
+      await botao(page, "Ver proteção").click();
+      await expect(janela(page, "Proteção do Cofre")).toBeVisible();
+      return nenhuma;
+    case "21-5250":
+    case "21-6621":
+      await page.goto("/cofre");
+      await abrirCofre(page);
+      await botao(page, "Item sintético do percurso").click();
+      await expect(page.getByRole("heading", { name: "Item sintético do percurso" })).toBeVisible();
+      if (no === "21-6621") {
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+        await botao(page, "Copiar senha").click();
+        await expect(page.getByText("Senha copiado. Some em 30 segundos.")).toBeVisible();
+      }
+      return nenhuma;
+    default:
+      throw new Error(`Integração sem percurso: ${no}`);
+  }
+}
