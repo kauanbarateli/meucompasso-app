@@ -30,7 +30,7 @@ export function cadastroAberto(
   return CADASTRO_ABERTO === "sim" && !rascunho && responsavelPelosDados(ambiente) !== null;
 }
 
-function emCasa(origem: string | undefined): boolean {
+export function emCasa(origem: string | undefined): boolean {
   const endereco = origem && URL.canParse(origem) ? new URL(origem) : null;
   // A origem inteira, e não um pedaço dela: `localhost.exemplo.com` não é a casa.
   return (

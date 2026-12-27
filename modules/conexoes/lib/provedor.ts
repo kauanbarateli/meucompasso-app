@@ -3,6 +3,7 @@
 import type { Id } from "@app/base/identificadores";
 import { type Instante, instante } from "@app/base/tempo";
 import type { Autorizador } from "@app/conectores/autorizacao";
+import type { CalendarioDoGoogle } from "@app/conectores/google/calendarios";
 import type { Segredos } from "@app/servidor/segredos";
 import { z } from "zod";
 import type { iconeDeServico } from "../contrato.ts";
@@ -16,7 +17,10 @@ export interface Provedor {
   descricao: string;
   icone?: z.infer<typeof iconeDeServico>;
   permissoes: readonly Permissao[];
+  /** A identidade autorizada pode continuar ligada mesmo sem acesso ao conteúdo. */
+  aceitaSomenteIdentidade?: boolean;
   autorizador: Autorizador;
+  listarCalendarios?(acesso: string, sinal: AbortSignal): Promise<readonly CalendarioDoGoogle[]>;
   /**
    * Apaga a cópia local do conteúdo que veio desta conexão, na transação de quem pede. Com
    * `permissoes`, só o que dependia delas. Sem ele, o provedor não guarda cópia.
@@ -57,13 +61,19 @@ export async function lerCredencial(segredos: Segredos, contexto: NaConta, id: I
 export const respostaDaTroca = z.discriminatedUnion("situacao", [
   z.object({
     situacao: z.literal("concedido"),
-    identidade: z.object({ id: texto, rotulo: texto }),
+    identidade: z.object({ id: z.string().min(1).max(255), rotulo: z.string().min(1).max(254) }),
     escopos: z.array(texto).max(100),
     acesso: credencial,
     renovacao: credencial.nullable(),
     validadeSegundos: validade,
   }),
   z.object({ situacao: z.literal("recusado") }),
+  z.object({
+    situacao: z.literal("identidade_indisponivel"),
+    acesso: credencial,
+    renovacao: credencial.nullable(),
+    validadeSegundos: validade,
+  }),
 ]);
 
 export const respostaDaRenovacao = z.discriminatedUnion("situacao", [

@@ -74,6 +74,29 @@ public struct Chaveiro: Cofre {
         guard status == errSecSuccess else { throw FalhaDoChaveiro(status: status) }
     }
 
+    /// Só nomes deste serviço, sem ler os valores nem abrir diálogo.
+    public func nomes() throws -> [String] {
+        try Self.vez.withLock {
+            let pedido: [CFString: Any] = [
+                kSecClass: kSecClassGenericPassword, kSecAttrService: servico,
+                kSecReturnAttributes: true, kSecMatchLimit: kSecMatchLimitAll,
+            ]
+            var achado: CFTypeRef?
+            let status = SecItemCopyMatching(pedido as CFDictionary, &achado)
+            if status == errSecItemNotFound { return [] }
+            guard status == errSecSuccess else { throw FalhaDoChaveiro(status: status) }
+            guard let itens = achado as? [[String: Any]] else {
+                throw FalhaDoChaveiro(status: errSecDecode)
+            }
+            return try itens.map { item in
+                guard let nome = item[kSecAttrAccount as String] as? String else {
+                    throw FalhaDoChaveiro(status: errSecDecode)
+                }
+                return nome
+            }
+        }
+    }
+
     public func apagar(_ nome: String) throws {
         Self.vez.lock()
         defer { Self.vez.unlock() }

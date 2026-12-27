@@ -1,9 +1,115 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
+import type { Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { capturasDoMotor, criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "Entrada e saída usam a casca web.");
+
+async function reterScriptsDaPagina(page: Page) {
+  const liberar = Promise.withResolvers<void>();
+  let retidos = 0;
+  await page.route("**/_next/static/chunks/**", async (rota) => {
+    if (rota.request().resourceType() === "script") {
+      retidos++;
+      await liberar.promise;
+    }
+    await rota.continue();
+  });
+  return {
+    aguardar: () => expect.poll(() => retidos).toBeGreaterThan(0),
+    liberar: () => liberar.resolve(),
+  };
+}
+
+test("entrada conserva e envia o texto anterior à hidratação", async ({ page }) => {
+  const scripts = await reterScriptsDaPagina(page);
+  const email = "entrada@exemplo.invalid";
+  const senha = "senha sintética de entrada";
+  let envios = 0;
+  await page.route("**/api/entrar", async (rota) => {
+    envios++;
+    await rota.fulfill({ status: 401, json: { error: { message: "Recusa sintética" } } });
+  });
+  try {
+    await page.goto("/entrar", { waitUntil: "commit" });
+    await scripts.aguardar();
+    await page.getByLabel("E-mail", { exact: true }).fill(email);
+    await page.getByLabel("Senha", { exact: true }).fill(senha);
+    await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeDisabled();
+    await page.getByLabel("Senha", { exact: true }).press("Enter");
+    expect(envios).toBe(0);
+  } finally {
+    scripts.liberar();
+  }
+  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeEnabled();
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue(email);
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveValue(senha);
+  const pedido = page.waitForRequest(
+    (r) => r.url().endsWith("/api/entrar") && r.method() === "POST",
+  );
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  expect((await pedido).postDataJSON()).toMatchObject({ email, senha });
+});
+
+test("recuperação conserva e envia o e-mail anterior à hidratação", async ({ page }) => {
+  const scripts = await reterScriptsDaPagina(page);
+  const email = "recuperacao@exemplo.invalid";
+  let envios = 0;
+  await page.route("**/api/recuperar-senha", async (rota) => {
+    envios++;
+    await rota.fulfill({ status: 200, json: {} });
+  });
+  try {
+    await page.goto("/recuperar-senha", { waitUntil: "commit" });
+    await scripts.aguardar();
+    await page.getByLabel("E-mail", { exact: true }).fill(email);
+    await expect(page.getByRole("button", { name: "Enviar link" })).toBeDisabled();
+    await page.getByLabel("E-mail", { exact: true }).press("Enter");
+    expect(envios).toBe(0);
+  } finally {
+    scripts.liberar();
+  }
+  await expect(page.getByRole("button", { name: "Enviar link" })).toBeEnabled();
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue(email);
+  const pedido = page.waitForRequest(
+    (r) => r.url().endsWith("/api/recuperar-senha") && r.method() === "POST",
+  );
+  await page.getByRole("button", { name: "Enviar link" }).click();
+  expect((await pedido).postDataJSON()).toMatchObject({ email });
+});
+
+test("nova senha só aparece depois de pronta e envia o texto digitado", async ({ page }) => {
+  const scripts = await reterScriptsDaPagina(page);
+  const token = "token-sintetico";
+  const senha = "nova senha sintética para o teste";
+  let envios = 0;
+  await page.route("**/api/conferir-recuperacao", (rota) =>
+    rota.fulfill({ status: 200, json: {} }),
+  );
+  await page.route("**/api/nova-senha", async (rota) => {
+    envios++;
+    await rota.fulfill({ status: 200, json: {} });
+  });
+  try {
+    await page.goto(`/nova-senha#${token}`, { waitUntil: "commit" });
+    await scripts.aguardar();
+    await expect(page.getByLabel("Nova senha", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Salvar nova senha" })).toHaveCount(0);
+    expect(envios).toBe(0);
+  } finally {
+    scripts.liberar();
+  }
+  const campo = page.getByLabel("Nova senha", { exact: true });
+  await expect(campo).toBeVisible();
+  await campo.fill(senha);
+  await expect(campo).toHaveValue(senha);
+  const pedido = page.waitForRequest(
+    (r) => r.url().endsWith("/api/nova-senha") && r.method() === "POST",
+  );
+  await page.getByRole("button", { name: "Salvar nova senha" }).click();
+  expect((await pedido).postDataJSON()).toMatchObject({ token, senha });
+});
 
 test("troca no perfil, sai e voltar não mostra dado da conta", async ({ page }) => {
   const pessoa = await criarConta();
@@ -59,9 +165,13 @@ test("avisa quando a resposta da troca de senha se perde", async ({ page }) => {
     await rota.abort();
   });
   await page.getByRole("button", { name: "Trocar a senha" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+  const formulario = page.locator("form").filter({
+    has: page.getByLabel("Senha atual", { exact: true }),
+  });
+  await expect(formulario.getByRole("alert")).toHaveText(
     "A senha pode já ter sido trocada. Se precisar entrar, use a nova.",
   );
+  await expect(page.getByRole("alert", { name: "Erros de avisos" })).toBeEmpty();
 });
 
 for (const tema of ["light", "dark"] as const) {

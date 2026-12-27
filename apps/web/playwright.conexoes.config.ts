@@ -38,7 +38,12 @@ export default defineConfig({
   webServer: {
     command: `pnpm dev -p ${roteiroNext}`,
     url: `${origem}/entrar`,
-    env: { FN07_ROTEIRO: "1", CONEXOES_CHAVES: `1:${randomBytes(32).toString("base64")}` },
+    env: {
+      FN07_ROTEIRO: "1",
+      CONEXOES_CHAVES: `1:${randomBytes(32).toString("base64")}`,
+      GOOGLE_CLIENT_ID: "",
+      GOOGLE_CLIENT_SECRET: "",
+    },
     reuseExistingServer: false,
   },
 });

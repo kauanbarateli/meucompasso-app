@@ -118,7 +118,7 @@ test("na abertura normal nada fica coberto em quadro nenhum", async ({ page }) =
     anotado.quadros = 0;
     anotado.cobertos = 0;
     const olhar = () => {
-      const achado = document.querySelector("h3");
+      const achado = document.querySelector("[data-com-conta] h3");
       if (achado) {
         anotado.quadros += 1;
         if (getComputedStyle(achado).visibility !== "visible") anotado.cobertos += 1;
@@ -141,3 +141,91 @@ test("na abertura normal nada fica coberto em quadro nenhum", async ({ page }) =
   expect(visto.quadros).toBeGreaterThan(0);
   expect(visto.cobertos).toBe(0);
 });
+
+for (const tema of ["light", "dark"] as const) {
+  for (const largura of [320, 1440] as const) {
+    test(`aviso de início com scripts bloqueados ou lentos · ${tema} · ${largura}`, async ({
+      page,
+    }, teste) => {
+      await page.emulateMedia({ colorScheme: tema });
+      await page.setViewportSize({ width: largura, height: 900 });
+      await noPainel(page);
+      const marcacaoAntiga = largura === 320;
+      if (marcacaoAntiga) {
+        await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+        await expect(page.getByRole("dialog", { name: "Nova tarefa" })).toBeVisible();
+        expect(await page.evaluate(() => history.state?.__appJanela)).toBeTruthy();
+      }
+
+      await page.clock.install();
+      await page.clock.pauseAt(Date.now() + 60_000);
+      let liberar = () => {};
+      const espera = new Promise<void>((pronto) => {
+        liberar = pronto;
+      });
+      await page.route("**/_next/static/**/*.js", async (rota) => {
+        if (marcacaoAntiga) await espera;
+        await (marcacaoAntiga ? rota.continue() : rota.abort()).catch(() => {});
+      });
+      const aviso = page.locator("[data-aviso-de-inicio]");
+      try {
+        await page.reload({ waitUntil: "commit" });
+        await expect(escrito(page)).toBeAttached();
+        await expect(aviso).toBeAttached();
+        if (marcacaoAntiga) await expect(escrito(page)).toBeHidden();
+        await page.clock.fastForward(9_999);
+        await expect(aviso).toBeHidden();
+
+        await page.clock.fastForward(1);
+        await page.clock.resume();
+        await expect(
+          aviso.getByRole("heading", { name: "A página demorou para abrir" }),
+        ).toBeVisible();
+        await expect(escrito(page)).toBeHidden();
+        await expect(page.getByRole("link", { name: /Minha conta/ })).toHaveCount(0);
+        await expect(titulo(page)).toHaveCount(0);
+        const recarregar = aviso.getByRole("button", { name: "Recarregar a página" });
+        await expect(recarregar).toBeFocused();
+        // Nenhum elemento da conta pode entrar na árvore acessível ou receber foco.
+        await expect(page.locator("[data-com-conta]")).toHaveAttribute("inert", "");
+        for (let tentativa = 0; tentativa < 5; tentativa += 1) {
+          await page.keyboard.press("Tab");
+          expect(
+            await page.evaluate(() => Boolean(document.activeElement?.closest("[data-com-conta]"))),
+          ).toBe(false);
+        }
+
+        const caixa = await recarregar.boundingBox();
+        if (!caixa) throw new Error("O botão de recarregar não tem medida.");
+        expect(caixa.x).toBeGreaterThanOrEqual(0);
+        expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
+        if (teste.project.name === "next") {
+          await page.screenshot({ path: teste.outputPath(`aviso-${tema}-${largura}.png`) });
+        }
+
+        if (!marcacaoAntiga) {
+          const endereco = page.url();
+          await recarregar.focus();
+          await Promise.all([page.waitForEvent("framenavigated"), page.keyboard.press("Enter")]);
+          expect(page.url()).toBe(endereco);
+          await expect(aviso).toBeHidden();
+        }
+      } finally {
+        liberar();
+        await page.unrouteAll({ behavior: "wait" });
+      }
+      if (marcacaoAntiga) {
+        await expect(titulo(page)).toBeVisible();
+        await expect(aviso).toBeHidden();
+        await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+        const campo = page
+          .getByRole("dialog", { name: "Nova tarefa" })
+          .getByLabel("O que você precisa fazer?");
+        await campo.fill("Anotação de ensaio");
+        await page.clock.fastForward(10_000);
+        await expect(campo).toHaveValue("Anotação de ensaio");
+        await expect(aviso).toBeHidden();
+      }
+    });
+  }
+}

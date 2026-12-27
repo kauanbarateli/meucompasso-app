@@ -124,21 +124,6 @@ export function capturar(app: App, destino: string) {
   execFileSync("/usr/sbin/screencapture", ["-x", "-o", `-l${app.janela}`, destino]);
 }
 
-/** O pedido de encerrar que o desligamento do Mac e o Dock mandam, sem ser o sinal do processo. */
-export function pedirAoSistemaParaEncerrar(app: App) {
-  const roteiro = `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${app.processo}).terminate`;
-  execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", roteiro]);
-}
-
-/** Falha se o app não sair no limite. */
-export async function saiuEm(app: App, limiteMs: number) {
-  let relogio: NodeJS.Timeout | undefined;
-  const estourou = new Promise<never>((_, falhou) => {
-    relogio = setTimeout(() => falhou(new Error(`O app não saiu em ${limiteMs} ms.`)), limiteMs);
-  });
-  await Promise.race([app.fim, estourou]).finally(() => clearTimeout(relogio));
-}
-
 export const comTexto = (texto: string) =>
   `document.body.innerText.includes(${JSON.stringify(texto)})`;
 export const clicar = (texto: string) =>
