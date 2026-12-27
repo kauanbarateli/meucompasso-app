@@ -20,6 +20,7 @@ O alvo é um **nome** (`recuperacao-ensaio`, com sufixo opcional). O Docker prec
 |---|---|
 | `copia.ts` | `copiar`: completa ou trecho, conforme o que o destino tem. `consolidar`: o ponto do dia, montado no destino sem ler a origem |
 | `idade.ts` | lê a idade e a contagem de mudanças ainda não copiadas, sem suas chaves |
+| `politica.ts` | calcula alerta, incidente, pausa e prazo da reserva com relógio recebido por parâmetro |
 | `restauracao.ts` | `restaurar`: uma base nova e os arquivos a partir de um ponto, com as exclusões reaplicadas e os acessos derrubados. Recusa cópia velha ou incompleta |
 | `exclusoes.ts` | `registrarExclusao`: anota fora do banco o que foi apagado ou revogado, só identificadores |
 | `arquivos.ts` | que versões entram no ponto, levá-las ao destino, repor no armazenamento e contar o que não casa |
