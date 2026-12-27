@@ -1,0 +1,7 @@
+provas/foco-volta-8b (7619a5fa0b191af04effe3cd977092e3136d4984): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 38 s, 80 passaram, 1 falharam, 0 pulados
+  1x pesquisarGmail: B pesquisa sua conta e não pesquisa a conta de A ⇒ AssertionError: expected { …(2) } to deeply equal { …(2) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado-consultas.banco.test.ts:264:38 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-ap
+  diferença: -   "request_id": "019cf6f2-4b00-7197-b834-b7f87404cbb5",
+  diferença: +   "request_id": "019cf6f2-4b00-7aac-b20a-0a02361d955c",
