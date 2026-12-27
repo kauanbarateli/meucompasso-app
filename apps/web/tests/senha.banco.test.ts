@@ -111,6 +111,57 @@ it("recuperação responde igual e só a conta confirmada recebe o link", async 
   expect(await caixa(pendente.email)).toEqual([]);
 });
 
+it("quem tem a senha não segura o aviso nem a recuperação do dono", async () => {
+  const { email, cabecalhos } = await conta();
+  for (let n = 0; n < 5; n++) await obterLink(email);
+
+  const troca = await enviar(
+    trocar,
+    "trocar-senha",
+    { senhaAtual: SENHA, senha: NOVA },
+    cabecalhos,
+  );
+
+  expect(troca.status).toBe(200);
+  expect((await caixa(email)).map((m) => m.tipo)).toEqual(["senha_trocada"]);
+  await obterLink(email);
+});
+
+it("a recuperação responde antes de qualquer trabalho, com conta ou sem ela", async () => {
+  const { email } = await conta();
+  const { senhas } = montagem().identidade;
+  const emitir = senhas.emitirRecuperacao.bind(senhas);
+  const liberar = Promise.withResolvers<void>();
+  const emissao = vi
+    .spyOn(senhas, "emitirRecuperacao")
+    .mockImplementation(async (...pedido) => liberar.promise.then(() => emitir(...pedido)));
+  try {
+    const respostas = [await pedir(email), await pedir(emailNovo())];
+
+    expect(respostas.map((r) => r.status)).toEqual([200, 200]);
+  } finally {
+    liberar.resolve();
+    expect((await caixa(email)).map((m) => m.tipo)).toEqual(["recuperacao"]);
+    emissao.mockRestore();
+  }
+});
+
+it("a entrega não usa o conjunto de conexões que atende as pessoas", async () => {
+  await montagem().assentarEntregas();
+  const conexoes = montagem().banco.conexoes;
+  const tomada = vi.spyOn(conexoes, "connect");
+  const consulta = vi.spyOn(conexoes, "query");
+  try {
+    await montagem().despacharEmails();
+
+    expect(tomada).not.toHaveBeenCalled();
+    expect(consulta).not.toHaveBeenCalled();
+  } finally {
+    tomada.mockRestore();
+    consulta.mockRestore();
+  }
+});
+
 it("o mesmo link só troca a senha uma vez, mesmo com dois pedidos juntos", async () => {
   const { email } = await conta();
   const token = await obterLink(email);
@@ -304,7 +355,7 @@ it("uma falha do envio depois da troca tem diagnóstico sem credenciais", async 
   }
 });
 
-it("solicitação aguarda a gravação do link, e o e-mail falho tem diagnóstico sem o link", async () => {
+it("o e-mail falho da recuperação tem diagnóstico sem o link", async () => {
   const { email } = await conta();
   const caixa = montagem().caixaDeEmail;
   if (!caixa) throw new Error("Caixa sintética indisponível.");

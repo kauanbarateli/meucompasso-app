@@ -4,7 +4,7 @@
  */
 import { lerProduto } from "@app/base/produto";
 
-export type TipoDeEmail = "confirmacao" | "recuperacao" | "senha_trocada";
+export type TipoDeEmail = "confirmacao" | "recuperacao" | "senha_trocada" | "email_trocado";
 
 const MODELOS: Record<TipoDeEmail, (nome: string) => { assunto: string; texto: string }> = {
   confirmacao: (nome) => ({
@@ -16,6 +16,11 @@ const MODELOS: Record<TipoDeEmail, (nome: string) => { assunto: string; texto: s
     assunto: `Recupere a senha da sua conta no ${nome}`,
     texto:
       "Use o link em até uma hora. Se você não pediu a recuperação, pode ignorar esta mensagem.",
+  }),
+  email_trocado: (nome) => ({
+    assunto: `O e-mail da sua conta no ${nome} mudou`,
+    texto:
+      "O endereço da sua conta foi alterado. Se você não reconhece esta alteração, procure atendimento.",
   }),
   senha_trocada: (nome) => ({
     assunto: `A senha da sua conta no ${nome} foi trocada`,

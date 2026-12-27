@@ -22,7 +22,8 @@ Quando o banco existir, a impressão sai de `node infra/publicacao/alvo.ts --imp
 `node infra/publicacao/sortear.ts --alvo ensaio --saida <arquivo fora do repositório>` sorteia
 `SESSAO_SEGREDO`, `RECIBO_CHAVE`, `CRON_SECRET` e `SAUDE_SEGREDO`, com 32 bytes cada. Os valores
 vão para o arquivo, que só quem rodou lê; a tela mostra as impressões, que vão para o `.json` do
-ambiente. Depois de guardar os valores onde a publicação os lê, apague o arquivo.
+ambiente. Sai junto o `EMAIL_SEGREDO`, escrito como `1:<segredo>`, exigido só onde o `.json` diz
+`"enviaEmail": true` ([como trocar](../../docs/operacao/email.md#trocar-o-segredo-do-e-mail)). Depois de guardar os valores onde a publicação os lê, apague o arquivo.
 
 Antes de qualquer conexão, o comando de publicar confere cada um: recusa vazio, com espaço nas
 pontas, curto, diferente do anotado e o que é de outro ambiente. A impressão é `sha256:` e o

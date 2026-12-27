@@ -3,7 +3,7 @@ import { lerProduto } from "@app/base/produto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { modeloDeEmail, nomeDoRemetente, type TipoDeEmail } from "../lib/modelos-de-email.ts";
 
-const TIPOS: TipoDeEmail[] = ["confirmacao", "recuperacao", "senha_trocada"];
+const TIPOS: TipoDeEmail[] = ["confirmacao", "recuperacao", "senha_trocada", "email_trocado"];
 
 afterEach(() => {
   vi.resetModules();

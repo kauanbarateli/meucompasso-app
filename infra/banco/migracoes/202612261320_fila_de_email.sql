@@ -4,22 +4,29 @@ CREATE TABLE identity.email_outbox (
   id uuid PRIMARY KEY,
   owner_id uuid NOT NULL REFERENCES public.accounts (owner_id) ON DELETE CASCADE
     REFERENCES identity."user" (id) ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind IN ('confirmacao', 'recuperacao', 'senha_trocada')),
+  kind text NOT NULL CHECK (kind IN ('confirmacao', 'recuperacao', 'senha_trocada', 'email_trocado')),
   address_hash text NOT NULL CHECK (length(address_hash) = 43),
   sealed bytea NOT NULL,
   attempts integer NOT NULL DEFAULT 0,
   next_attempt_at timestamptz NOT NULL,
   lease_until timestamptz,
-  expires_at timestamptz NOT NULL
+  -- Cresce a cada tomada: quem perdeu a posse não grava mais por cima.
+  lease_number integer NOT NULL DEFAULT 0,
+  expires_at timestamptz NOT NULL,
+  -- A ordem de chegada: o pedido mais novo tira o mais antigo que ainda não saiu.
+  queued_order bigint GENERATED ALWAYS AS IDENTITY
 );
 CREATE INDEX email_outbox_due ON identity.email_outbox (next_attempt_at);
 CREATE INDEX email_outbox_owner ON identity.email_outbox (owner_id, kind);
 CREATE INDEX email_outbox_expiration ON identity.email_outbox (expires_at);
 
--- O que saiu na última hora, para o limite por endereço.
+-- O que saiu no último dia, para os limites por endereço. Da recuperação fica o resumo do token,
+-- o mesmo de password_recovery: só o link que ainda vale conta na hora.
 CREATE TABLE identity.email_sent (
   id uuid PRIMARY KEY,
   address_hash text NOT NULL CHECK (length(address_hash) = 43),
+  kind text NOT NULL CHECK (kind IN ('confirmacao', 'recuperacao', 'senha_trocada', 'email_trocado')),
+  link_hash text CHECK (length(link_hash) = 43),
   sent_at timestamptz NOT NULL
 );
 CREATE INDEX email_sent_address ON identity.email_sent (address_hash, sent_at);
@@ -35,7 +42,7 @@ CREATE INDEX email_suppression_expiration ON identity.email_suppression (expires
 -- A contagem do dia, sem endereço nem titular.
 CREATE TABLE identity.email_count (
   day date NOT NULL,
-  outcome text NOT NULL CHECK (outcome IN ('enviado', 'devolvido', 'reclamacao', 'desistencia')),
+  outcome text NOT NULL CHECK (outcome IN ('enviado', 'devolvido', 'reclamacao', 'desistencia', 'suprimido')),
   total bigint NOT NULL,
   PRIMARY KEY (day, outcome)
 );

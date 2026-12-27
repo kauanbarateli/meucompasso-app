@@ -7,17 +7,23 @@ Confirmado em 27/12/2026 para o envio com simulador. Domínio e provedor não es
 As mensagens do login saem por uma fila própria, `identity.email_outbox`, atrás de `packages/servidor/email.ts`. O provedor entra pela porta `packages/conectores/email.ts`. Os pontos que pedem um envio continuam chamando `enviar(para, link, …)`.
 
 - **Tabela própria, e não `jobs`.** `jobs` não guarda conteúdo, e o trabalho roda no papel da pessoa, que não alcança o esquema da identidade.
-- **O link fica cifrado na fila.** AES-256-GCM, com chave derivada do segredo das sessões, presa à linha e ao titular. A linha é apagada ao sair, ao ser recusada ou desistida; a que vence some na limpeza diária.
+- **O link fica cifrado na fila.** AES-256-GCM com `EMAIL_SEGREDO`, versionado, presa à linha e ao titular; do mesmo segredo sai o resumo dos endereços. A linha é apagada ao sair, ao ser recusada ou desistida; a que vence some na limpeza diária.
 - **A mesma mensagem em toda tentativa.** Substitui o que o [ADR 0050](0050-recuperacao-de-senha.md) previa, emitir um link novo a cada repetição: com o link guardado, o provedor reconhece a repetição pela chave e não entrega duas vezes, e não sobram links vivos a mais.
-- **Conferido na hora de enviar.** Prazo, dono do endereço, supressão e, na recuperação, se o link ainda vale: troca de senha e exclusão da conta seguram o que estava na fila.
-- **Um pedido novo tira o anterior** do mesmo tipo que ainda não saiu. O que já saiu continua valendo, como no ADR 0050.
-- **Limite por endereço:** 5 por hora, guardado como resumo com chave. Passado o limite, a mensagem espera a vaga. Não muda a resposta de quem pede, e o que sai vai sempre para o dono do endereço.
+- **Conferido na hora de enviar.** Prazo, supressão e, nas mensagens com link, o dono do endereço e se o link ainda vale.
+- **A resposta sai antes de qualquer trabalho.** A procura da conta acontece depois dela, uma de cada vez por instância, e a entrega usa conexões próprias, poucas. Um passe de envio por vez; a trava da fila não espera.
+- **Um pedido novo tira o anterior** do mesmo tipo que ainda não saiu. O que já saiu continua valendo, como no ADR 0050. Aviso de segurança nenhum tira outro.
+- **Aviso de segurança** (senha trocada): fora de todo limite, sem teto de tentativas, só o prazo de um dia encerra. Vai ao endereço que era da conta quando aconteceu; só a exclusão da conta o cancela.
+- **Limites por endereço,** guardado como resumo com chave: na recuperação, 5 por hora contando só os links que ainda valem, e, fora o aviso, 10 por dia. Passado o limite, a mensagem espera a vaga; se vence antes, é desistida. Não muda a resposta de quem pede.
+- **Posse numerada.** O envio é largado aos 30 segundos e a posse dura 60. Quem perdeu a posse não grava espera nem tentativa; só o que de fato saiu é registrado, uma vez.
+- **Nada some calado.** Cada descarte vai ao diagnóstico com tipo, código e contagem, e a contagem do dia separa enviado, devolvido, reclamação, desistência e suprimido.
+- **Configuração errada desliga só o e-mail:** remetente ou segredo inválidos vão ao diagnóstico, e o resto do serviço abre.
 
 ## O que se perde
 
-- Queda entre a resposta ao pedido e a gravação na fila: a mensagem não existe, e a pessoa pede outra. A gravação fica depois da resposta para o tempo ser igual com e sem conta.
+- Queda entre a resposta ao pedido e a gravação na fila: a mensagem não existe, e a pessoa pede outra.
 - Queda entre o provedor aceitar e a linha ser apagada: a mensagem é tentada de novo com a mesma chave. Com um provedor que não reconhece a chave, chegam duas, com o mesmo link.
-- Trocar `SESSAO_SEGREDO` descarta o que estava na fila.
+- Quem usar os 10 do dia de um endereço deixa o dono sem recuperação até a vaga abrir. Os links que ele recebeu são dele, mas cada um vale uma hora.
+- Tirar a versão anterior de `EMAIL_SEGREDO` esquece as supressões gravadas com ela ([como trocar](../operacao/email.md#trocar-o-segredo-do-e-mail)).
 
 ## Ainda não existe
 

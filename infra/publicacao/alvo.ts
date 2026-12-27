@@ -14,6 +14,8 @@ export interface Ambiente {
   origem: string;
   /** O endereço de quem envia os e-mails da conta. É público, e não entra na busca de segredos. */
   remetente?: string;
+  /** Há provedor de verdade neste ambiente: a publicação exige `EMAIL_SEGREDO`. */
+  enviaEmail?: boolean;
   regiao: string;
   /** `null` enquanto o banco não existe: nada é publicado nele. */
   impressaoDoBanco: string | null;
@@ -40,6 +42,8 @@ export const SEGREDOS_SORTEADOS = [
   "CRON_SECRET",
   "SAUDE_SEGREDO",
 ];
+/** Exigido só onde há envio de verdade. Vai como `número:segredo`, e a impressão é do atual. */
+export const SEGREDO_DO_EMAIL = "EMAIL_SEGREDO";
 /** 32 bytes sorteados, na escrita mais curta: base64url. */
 export const BYTES_DO_SEGREDO = 32;
 const TAMANHO_MINIMO = 43;
@@ -155,7 +159,7 @@ export function travar({
   const migrador = exigir("BANCO_MIGRADOR_URL");
   const endereco = exigir("BANCO_SERVICO_URL");
   const segredos = Object.fromEntries(SEGREDOS_SORTEADOS.map((nome) => [nome, exigir(nome)]));
-  const servico = { BANCO_SERVICO_URL: endereco, ...segredos };
+  const servico: Record<string, string> = { BANCO_SERVICO_URL: endereco, ...segredos };
 
   const enderecos = {
     BANCO_MIGRADOR_URL: migrador,
@@ -171,6 +175,13 @@ export function travar({
   }
   for (const [nome, valor] of Object.entries(segredos)) {
     conferirSegredo({ nome, valor, ambiente, ambientes });
+  }
+  if (ambiente.enviaEmail) {
+    const valor = exigir(SEGREDO_DO_EMAIL);
+    const [, doAtual] = /^[1-9]\d?:([^,\s]+)(,[1-9]\d?:[^,\s]+)*$/.exec(valor) ?? [];
+    if (!doAtual) throw new Error(`Recusado: ${SEGREDO_DO_EMAIL} não está como número:segredo.`);
+    conferirSegredo({ nome: SEGREDO_DO_EMAIL, valor: doAtual, ambiente, ambientes });
+    servico[SEGREDO_DO_EMAIL] = valor;
   }
   const publicos = {
     APP_ORIGEM: ambiente.origem,
