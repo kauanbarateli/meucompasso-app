@@ -1,4 +1,11 @@
-provas/foco-pareamento (b6a9cc7469d5dd3c774f162b32705ef287b82d4d): VERDE
-minutos: 1
+provas/foco-pareamento (c34558a8475b9568593b12d2431bda88304fa630): VERMELHO
+minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 41 s, 112 passaram, 0 falharam, 0 pulados
+foco: failure, 102 s, 290 passaram, 2 falharam, 0 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ Array(13) ] to deeply equal [ Array(12) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:204:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  diferença: - []
+  diferença: + [
+  diferença: +   "reunioes.encerrarConexaoDeTranscricao: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: + ]
+  diferença: +   "encerramentoDeTranscricao",
