@@ -1,7 +1,6 @@
 /** A conta que a sessão usa e o cadastro pela pessoa. */
 import type { Id } from "@app/base/identificadores";
 import { fuso, type Instante } from "@app/base/tempo";
-import type { EnviarEmail } from "@app/conectores/email";
 import type { Banco } from "@app/servidor/banco";
 import type { Identidade } from "@app/servidor/identidade";
 import { definirServidor, type LeitorDeConta, type Transacao } from "@app/servidor/modulo";
@@ -185,7 +184,7 @@ export async function solicitarRecuperacao(
     identidade: Pick<Identidade, "senhas">;
     origem: string;
     agora: Instante;
-    enviar: EnviarEmail;
+    enviar: (para: string, link: string) => void;
   },
   email: string,
 ) {
@@ -194,14 +193,7 @@ export async function solicitarRecuperacao(
   if (!token) return;
   const link = new URL("/nova-senha", origem);
   link.hash = token;
-  enviar({
-    tipo: "recuperacao",
-    para,
-    assunto: "Recupere a senha da sua conta",
-    texto:
-      "Use o link em até uma hora. Se você não pediu a recuperação, pode ignorar esta mensagem.",
-    link: link.href,
-  });
+  enviar(para, link.href);
 }
 
 export async function mudarSenha(
@@ -212,7 +204,7 @@ export async function mudarSenha(
   }: {
     identidade: Pick<Identidade, "senhas">;
     agora: Instante;
-    enviar?: EnviarEmail | undefined;
+    enviar?: ((para: string) => void) | undefined;
   },
   dados: { token: string; senha: string } | { pedido: Request; senhaAtual: string; senha: string },
 ) {
@@ -224,14 +216,6 @@ export async function mudarSenha(
         { senha: dados.senha, senhaAtual: dados.senhaAtual, agora },
         validar,
       ));
-  if (resultado.situacao === "trocada" && resultado.email) {
-    enviar?.({
-      tipo: "senha_trocada",
-      para: resultado.email,
-      assunto: "A senha da sua conta foi trocada",
-      texto:
-        "Outras sessões foram encerradas. Se você não reconhece esta troca, peça uma recuperação.",
-    });
-  }
+  if (resultado.situacao === "trocada" && resultado.email) enviar?.(resultado.email);
   return resultado;
 }

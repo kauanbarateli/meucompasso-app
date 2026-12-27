@@ -104,3 +104,33 @@
   color: var(--mc-acao-horizonte);
   font: var(--mc-type-acao);
 }
+
+.entrada-recuperar {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mc-size-44);
+  margin-block: calc(-1 * var(--mc-space-8));
+}
+
+.campo-controle--acao input {
+  padding-inline-end: calc(var(--mc-size-44) + var(--mc-space-8));
+}
+
+.campo-senha-revelar.botao {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--mc-size-44);
+  min-height: var(--mc-size-44);
+  padding: 0;
+  color: var(--mc-texto-apoio);
+}
+
+.campo-senha-revelar:focus-visible {
+  outline-offset: -3px;
+}
+
+.conta-perfil-web .entrada-formulario + .entrada-formulario {
+  margin-top: var(--mc-space-16);
+}

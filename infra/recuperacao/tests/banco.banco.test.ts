@@ -460,6 +460,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT "clientId", (SELECT owner_id FROM accounts ORDER BY owner_id LIMIT 1), '[]', now(), now()
          FROM identity."oauthClient"`,
     `INSERT INTO identity."oauthClientAssertion" ("expiresAt") VALUES (now() + interval '1 hour')`,
+    `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
+       SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.
@@ -990,6 +993,48 @@ describe("a lista externa de exclusões", () => {
     await restauro(armazem, 40, { ponto: 2, destino: cenario.servidor(anterior) });
     expect(await titulos(anterior)).not.toContain("Enviar proposta");
   });
+});
+
+it("descarta links de senha ainda válidos antes de liberar a base restaurada", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
+       SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+  );
+  await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+
+  const base = await restaurarEmBaseNova(armazem, 1);
+
+  expect(await cenario.sql(base, "SELECT token_hash FROM identity.password_recovery")).toEqual([]);
+});
+
+it("restaura um ponto anterior à tabela de links de senha", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(origem.base, "DROP TABLE identity.password_recovery");
+  await cenario.sql(origem.base, "DELETE FROM migrations.applied WHERE name = $1", [
+    "202612261170_recuperacao_de_senha.sql",
+  ]);
+  await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+
+  const base = await restaurarEmBaseNova(armazem, 1);
+
+  expect(
+    await cenario.sql(base, "SELECT to_regclass('identity.password_recovery') AS tabela"),
+  ).toEqual([{ tabela: null }]);
 });
 
 describe("exclusões e revogações posteriores à cópia", () => {

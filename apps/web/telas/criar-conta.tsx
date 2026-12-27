@@ -6,7 +6,8 @@ import { SENHA } from "@app/conta/dominio";
 import { Bloco, Botao, Campo, CampoEscolha, Selecao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import "./entrada.css";
-import { RodapeLegal } from "./rodape-legal.tsx";
+import { CampoSenha } from "./campo-senha.tsx";
+import { CascaDaEntrada } from "./entrada.tsx";
 
 export interface DadosDoCadastro {
   nome: string;
@@ -103,97 +104,89 @@ export function CriarConta({
   const erroDe = (campo: string) => (falha?.campo === campo ? falha.message : undefined);
 
   return (
-    <>
-      <main className="entrada">
-        <header className="entrada-marca">
-          <h1>{nome}</h1>
-          {frase && <p>{frase}</p>}
-        </header>
-        <Bloco titulo="Criar conta">
-          {/* `post` para a senha nunca ir para o endereço se o código da página não carregar. */}
-          <form
-            ref={formulario}
-            method="post"
-            noValidate
-            className="entrada-formulario"
-            onSubmit={enviar}
+    <CascaDaEntrada nome={nome} frase={frase} rodapeEmOutraAba>
+      <Bloco titulo="Criar conta">
+        {/* `post` para a senha nunca ir para o endereço se o código da página não carregar. */}
+        <form
+          ref={formulario}
+          method="post"
+          noValidate
+          className="entrada-formulario"
+          onSubmit={enviar}
+        >
+          <Campo id="nome" name="nome" rotulo="Nome" autoComplete="name" erro={erroDe("nome")} />
+          <Campo
+            id="email"
+            name="email"
+            rotulo="E-mail"
+            type="email"
+            autoComplete="username"
+            erro={erroDe("email")}
+          />
+          <CampoSenha
+            id="senha"
+            name="senha"
+            rotulo="Senha"
+            autoComplete="new-password"
+            erro={erroDe("senha")}
+            aria-describedby={erroDe("senha") ? undefined : "senha-regra"}
+          />
+          {/* Recusada a senha, o erro do campo já diz o que fazer. */}
+          {!erroDe("senha") && (
+            <p id="senha-regra" className="entrada-dica">
+              Use {SENHA.minimo} caracteres ou mais.
+            </p>
+          )}
+          <CampoEscolha
+            id="fuso"
+            name="fuso"
+            rotulo="Fuso horário"
+            value={fuso}
+            onChange={(evento) => setFuso(evento.currentTarget.value)}
+            erro={erroDe("fuso")}
           >
-            <Campo id="nome" name="nome" rotulo="Nome" autoComplete="name" erro={erroDe("nome")} />
-            <Campo
-              id="email"
-              name="email"
-              rotulo="E-mail"
-              type="email"
-              autoComplete="username"
-              erro={erroDe("email")}
+            {opcoes.map((opcao) => (
+              <option key={opcao.fuso} value={opcao.fuso}>
+                {opcao.nome}
+              </option>
+            ))}
+          </CampoEscolha>
+          <div className="entrada-aceite">
+            <Selecao
+              name="aceite"
+              rotulo="Li e aceito os termos de uso e a política de privacidade."
+              aria-invalid={erroDe("aceite") ? true : undefined}
+              aria-describedby={erroDe("aceite") ? "aceite-erro" : undefined}
             />
-            <Campo
-              id="senha"
-              name="senha"
-              rotulo="Senha"
-              type="password"
-              autoComplete="new-password"
-              erro={erroDe("senha")}
-              aria-describedby={erroDe("senha") ? undefined : "senha-regra"}
-            />
-            {/* Recusada a senha, o erro do campo já diz o que fazer. */}
-            {!erroDe("senha") && (
-              <p id="senha-regra" className="entrada-dica">
-                Use {SENHA.minimo} caracteres ou mais.
+            {erroDe("aceite") && (
+              <p id="aceite-erro" role="alert" className="erro">
+                {erroDe("aceite")}
               </p>
             )}
-            <CampoEscolha
-              id="fuso"
-              name="fuso"
-              rotulo="Fuso horário"
-              value={fuso}
-              onChange={(evento) => setFuso(evento.currentTarget.value)}
-              erro={erroDe("fuso")}
-            >
-              {opcoes.map((opcao) => (
-                <option key={opcao.fuso} value={opcao.fuso}>
-                  {opcao.nome}
-                </option>
-              ))}
-            </CampoEscolha>
-            <div className="entrada-aceite">
-              <Selecao
-                name="aceite"
-                rotulo="Li e aceito os termos de uso e a política de privacidade."
-                aria-invalid={erroDe("aceite") ? true : undefined}
-                aria-describedby={erroDe("aceite") ? "aceite-erro" : undefined}
-              />
-              {erroDe("aceite") && (
-                <p id="aceite-erro" role="alert" className="erro">
-                  {erroDe("aceite")}
-                </p>
-              )}
-              {/* Em outra aba: o que já foi digitado continua aqui. */}
-              <p className="entrada-textos">
-                <a href="/termos" target="_blank" rel="noopener">
-                  Ler os termos (abre em outra aba)
-                </a>
-                <a href="/privacidade" target="_blank" rel="noopener">
-                  Ler a política (abre em outra aba)
-                </a>
-              </p>
-            </div>
-            {falha && !falha.campo && (
-              <p role="alert" className="erro entrada-falha">
-                {falha.message}
-                {falha.emailEmUso && <a href="/entrar">Entrar</a>}
-              </p>
-            )}
-            <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!fuso}>
-              Criar conta
-            </Botao>
-          </form>
-        </Bloco>
-        <p className="entrada-outra">
-          Já tem conta? <a href="/entrar">Entrar</a>
-        </p>
-      </main>
-      <RodapeLegal emOutraAba />
-    </>
+            {/* Em outra aba: o que já foi digitado continua aqui. */}
+            <p className="entrada-textos">
+              <a href="/termos" target="_blank" rel="noopener">
+                Ler os termos (abre em outra aba)
+              </a>
+              <a href="/privacidade" target="_blank" rel="noopener">
+                Ler a política (abre em outra aba)
+              </a>
+            </p>
+          </div>
+          {falha && !falha.campo && (
+            <p role="alert" className="erro entrada-falha">
+              {falha.message}
+              {falha.emailEmUso && <a href="/entrar">Entrar</a>}
+            </p>
+          )}
+          <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!fuso}>
+            Criar conta
+          </Botao>
+        </form>
+      </Bloco>
+      <p className="entrada-outra">
+        Já tem conta? <a href="/entrar">Entrar</a>
+      </p>
+    </CascaDaEntrada>
   );
 }

@@ -13,7 +13,9 @@ O aplicativo do navegador, em Next.js. Ele monta telas e serviços; regra de pro
 | `servidor/inventario.ts`, `servidor/fornecedores.ts` | o inventário de dados e quem os recebe |
 | `app/aceite`, `app/api/aceite`, `app/api/sair` | o novo aceite e o cadastro que parou no meio: ver o que falta, aceitar e sair. Os formulários funcionam sem JavaScript; com ele, sair limpa a aba e avisa as outras (`telas/saida.tsx`) |
 | `app/api/conta` | `POST`: cria a conta e abre a sessão. Só com o cadastro aberto e a origem de `APP_ORIGEM` |
-| `proxy.ts` | renova o cookie da sessão antes de cada página |
+| `app/recuperar-senha`, `app/nova-senha` | pedido público de recuperação e definição da nova senha |
+| `app/api/recuperar-senha`, `app/api/conferir-recuperacao`, `app/api/nova-senha`, `app/api/trocar-senha` | solicitação, conferência e ações de senha por `POST`, com origem conferida |
+| `proxy.ts` | renova a validade da sessão no banco ao abrir a página |
 | `app/api/entrar` | `POST`: abre a sessão e diz a conta (`data.conta`), que os pedidos com cookie levam em `x-app-account`. Só aceita a origem de `APP_ORIGEM` |
 | `app/api/v1/comandos` | `POST`: toda escrita |
 | `app/api/v1/consultas/[nome]` | `GET`: leituras |
@@ -23,7 +25,7 @@ O aplicativo do navegador, em Next.js. Ele monta telas e serviços; regra de pro
 | `telas/` | o adaptador do navegador, as telas de cadastro, entrada e primeiro acesso, e a lista de blocos do Painel |
 | `vercel.json` | o agendamento de reserva |
 
-Só há saída na tela do aceite. Não há recuperação de senha nem limite de tentativas. Por isso o cadastro só abre com `APP_ORIGEM` em endereço local (`localhost`, `127.0.0.1` ou `[::1]`). Fora dele, só com `CADASTRO_ABERTO=sim` **e** quem responde pelos dados e o contato configurados (LG-03). `CADASTRO_ABERTO` com outro valor fecha. Uma função só decide: `cadastroAberto`.
+A saída está em Ajustes, em Meu perfil, e na tela do aceite. O limite de tentativas chega com o MC03-04. Por isso o cadastro só abre com `APP_ORIGEM` em endereço local (`localhost`, `127.0.0.1` ou `[::1]`). Fora dele, só com `CADASTRO_ABERTO=sim` **e** quem responde pelos dados e o contato configurados (LG-03). `CADASTRO_ABERTO` com outro valor fecha. Uma função só decide: `cadastroAberto`.
 
 ## Texto novo
 
@@ -33,7 +35,7 @@ Fora do endereço local, o cadastro só abre com `CADASTRO_ABERTO=sim`, textos s
 
 ## Sessão
 
-- A sessão vale 30 dias desde a última renovação. Quem só abre a página também renova: o `proxy.ts` faz isso, porque a pintura no servidor não consegue gravar cookie.
+- A sessão vale 30 dias desde a última renovação. Abrir uma página também renova, pelo `proxy.ts`. A renovação faz efeito só no banco.
 - `HttpOnly`, `Secure`, `SameSite` e a validade são decididos só na identidade (`@app/servidor`).
 - Sem o cookie da sessão, a pessoa é visitante: nem o serviço é montado, nem o banco é acordado. Com o cookie e o banco fora, a página diz que está indisponível.
 - Idas ao banco por página de quem entrou: 2 no `proxy.ts` e 9 na pintura, que lê a sessão uma vez. O teste `pagina-sessao.banco.test.ts` conta.

@@ -2,9 +2,17 @@
 
 O serviço emite um link de uso único para o e-mail confirmado. O pedido público recebe a mesma resposta com ou sem conta. A troca em Meu perfil pede a senha atual e a sessão da conta que abriu a tela.
 
+## Resposta uniforme
+
+No Postgres local, o teste de API intercalou 100 pedidos com conta e 100 sem conta, após cinco pares de aquecimento. As médias da recuperação foram 1,013 ms e 0,742 ms, com diferença de 0,271 ms. Na entrada com senha incorreta e com e-mail inexistente foram 92,755 ms e 87,429 ms, com diferença de 5,326 ms. A medição usa o tratador no processo, a caixa local e contas sintéticas. Ela não inclui a latência de uma hospedagem ou de um provedor real.
+
 ## Segredo e reuso
 
 O serviço sorteia o token e registra só o resumo, o titular e o vencimento de uma hora. Com a credencial travada, consome o link, grava o derivado da nova senha e cancela os demais links da conta na mesma transação. Se a transação falhar, o link ainda vale. O endereço do link vem da configuração do serviço e o token fica no fragmento, que a tela retira assim que o lê. A aplicação o envia no corpo do pedido à própria origem.
+
+As páginas de recuperação e as rotas de pedir, conferir e definir a nova senha são públicas para quem está sem acesso. Pedir tem a mesma resposta para qualquer endereço. Conferir e definir exigem o token, entregue só ao e-mail confirmado. A troca em Meu perfil confere a sessão e o aceite vigente antes de ler o corpo.
+
+A cópia de segurança leva o resumo, o titular e a validade conforme o catálogo. A liberação da restauração esvazia essa tabela junto com os outros acessos temporários. A pessoa precisa pedir outro link, mesmo que o prazo do anterior ainda esteja aberto.
 
 ## Sessões
 

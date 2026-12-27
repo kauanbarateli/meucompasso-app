@@ -62,6 +62,7 @@ export default defineConfig<OpcoesDoRoteiro>({
       testMatch: [
         "aceite.spec.ts",
         "cadastro.spec.ts",
+        "senha.spec.ts",
         "sessao-rascunho.spec.ts",
         "cobertura.spec.ts",
         "historico-de-janela.spec.ts",

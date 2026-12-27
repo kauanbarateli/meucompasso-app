@@ -22,6 +22,7 @@ env:
 #   provas/mac-<rótulo>-<commit>          Linux e Mac
 #   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
 #   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
+#   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
 jobs:
   # Lê uma vez os tempos das rodadas anteriores: todas as partes dividem pela mesma tabela.
   plano:
@@ -103,6 +104,16 @@ jobs:
         with:
           name: plano
           path: plano
+      # O registro de imagens às vezes recusa por excesso de pedidos: três tentativas, com espera.
+      - name: imagem do banco
+        run: |
+          imagem=$(sed -n 's/^ *image: *//p' infra/banco/compose.yaml)
+          for espera in 5 20 0; do
+            docker pull --quiet "$imagem" && exit 0
+            sleep "$espera"
+          done
+          echo "::error::A imagem do banco não baixou em três tentativas."
+          exit 1
       - run: echo "PROVA=$(date +%s)" >> "$GITHUB_ENV"
       # A saída da suíte não vai para a tela: a mensagem de um erro pode trazer conteúdo.
       - name: suíte
@@ -112,7 +123,7 @@ jobs:
         run: |
           node --input-type=module <<'FIM'
           import { execFileSync, spawnSync } from "node:child_process";
-          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
           import { join, relative } from "node:path";
           const { PARTE, TOTAL, RUNNER_TEMP } = process.env;
 
@@ -138,7 +149,8 @@ jobs:
           }
 
           const lista = join(RUNNER_TEMP, "lista.json");
-          const fora = ["--exclude", "apps/mac/**"];
+          // workflows.test.ts lê os fluxos do projeto, que esta cópia pública não leva: roda antes, fora daqui.
+          const fora = ["--exclude", "apps/mac/**", "--exclude", "infra/publicacao/tests/workflows.test.ts"];
           execFileSync("pnpm", ["vitest", "list", "--filesOnly", `--json=${lista}`, ...fora], { stdio: "ignore" });
           const todos = [
             ...new Set(JSON.parse(readFileSync(lista, "utf8")).map(({ file }) => relative(process.cwd(), file))),
@@ -147,7 +159,7 @@ jobs:
           const fim = spawnSync(
             "pnpm",
             ["vitest", "run", ...minhaParte(todos, "testes"), ...fora, "--reporter=json", saida],
-            { stdio: "ignore" },
+            { stdio: ["ignore", "ignore", openSync(join(RUNNER_TEMP, "vitest.erro"), "w")] },
           );
           process.exit(fim.status ?? 1);
           FIM
@@ -193,6 +205,13 @@ jobs:
                 parte.nomes.push(`${onde} › (o arquivo não rodou)`);
               }
               parte.falharam += caidos;
+            }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              const erro = linhas.find((linha) => /Error|error:/.test(linha));
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(erro)}`);
             }
             console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
             for (const nome of parte.nomes) console.log(`  ${nome}`);
@@ -431,7 +450,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -494,7 +513,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -576,7 +595,9 @@ jobs:
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
       !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-testes-')) }}
-    runs-on: macos-26
+    # Os dois navegadores abrem o pacote do app como página comum e rodam em Linux, onde não há espera.
+    # A casca precisa do Mac. Com provas/so-mac-roteiro-, os três vão para o Mac: é a prova final.
+    runs-on: ${{ (matrix.projeto == 'mac-casca' || startsWith(github.ref_name, 'provas/so-mac-roteiro-')) && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -595,9 +616,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/Library/Caches/ms-playwright
+          path: |
+            ~/Library/Caches/ms-playwright
+            ~/.cache/ms-playwright
           key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @app/mac exec playwright install chromium webkit
+      - run: |
+          if [ "$RUNNER_OS" = Linux ]; then set -- --with-deps; fi
+          pnpm --filter @app/mac exec playwright install "$@" chromium webkit
       - name: roteiro do app
         env:
           PROJETO: ${{ matrix.projeto }}

@@ -19,6 +19,8 @@ import {
   Clock3,
   CloudOff,
   Ellipsis,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   Files,
   FileText,
@@ -89,6 +91,8 @@ const icones = {
   concluido: CheckCircle2,
   detalhe: ChevronDown,
   erro: AlertCircle,
+  eye: Eye,
+  "eye-off": EyeOff,
   fechar: X,
   informacao: CircleHelp,
   lista: ClipboardList,
@@ -174,6 +178,7 @@ export function Campo({
   id,
   disabled,
   icone,
+  acao,
   rotuloOculto = false,
   "aria-describedby": descritoPor,
   ...props
@@ -182,6 +187,7 @@ export function Campo({
   erro?: string | undefined;
   id: string;
   icone?: NomeIcone;
+  acao?: ReactNode;
   rotuloOculto?: boolean;
 }) {
   const descricoes =
@@ -191,7 +197,9 @@ export function Campo({
       <label htmlFor={id} className={rotuloOculto ? "leitor" : undefined}>
         {rotulo}
       </label>
-      <div className={`campo-controle${icone ? " campo-controle--icone" : ""}`}>
+      <div
+        className={`campo-controle${icone ? " campo-controle--icone" : ""}${acao ? " campo-controle--acao" : ""}`}
+      >
         {icone && <Icone nome={icone} className="campo-icone" />}
         <input
           id={id}
@@ -200,7 +208,8 @@ export function Campo({
           aria-describedby={descricoes}
           {...props}
         />
-        {disabled && <Icone nome="permissao" className="campo-cadeado" />}
+        {acao}
+        {disabled && !acao && <Icone nome="permissao" className="campo-cadeado" />}
       </div>
       {erro && (
         <span id={`${id}-erro`} role="alert" className="erro">

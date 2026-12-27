@@ -39,4 +39,6 @@ Na troca autenticada, a sessão usada na ação continua. Recuperação encerra 
 
 - **Resposta atrasada de outra conta.** Renovar muda o prazo no banco e não envia cookie. O identificador HttpOnly emitido na entrada pode ficar até 400 dias no navegador. O banco recusa após 30 dias sem uso. Em uso contínuo por 400 dias, o navegador exige uma nova entrada. Cookies emitidos por versões anteriores conservam seu vencimento original.
 
+A web usa a mesma rota de saída nos Ajustes e no aceite. O serviço já expõe a porta interna `Identidade.aparelhos.encerrar` para encerrar um aparelho ativo. A decisão sobre desligar o acesso local, conservar pendências e retirar a sessão do Chaveiro cabe ao MC02-06.
+
 Preferências e exclusão com prazo chegam em tickets próprios. Testar: `pnpm vitest run modules/conta apps/web`.

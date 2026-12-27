@@ -69,9 +69,16 @@ async function liberar(
       }
       const exclusoes = await reaplicar(conexao, atual.exclusoes);
       const repostos = await arquivos(conexao, atual.exclusoes);
-      for (const tabela of ACESSOS_DESCARTADOS_NA_RESTAURACAO) {
-        const nome = tabela.split(".").map(identificador).join(".");
-        await conexao.query(`DELETE FROM ${nome}`);
+      const tabelasDeAcesso = ACESSOS_DESCARTADOS_NA_RESTAURACAO.map((tabela) =>
+        tabela.split(".").map(identificador).join("."),
+      );
+      const { rows: acessosPresentes } = await conexao.query<{ tabela: string }>(
+        "SELECT tabela FROM unnest($1::text[]) AS tabela WHERE to_regclass(tabela) IS NOT NULL",
+        [tabelasDeAcesso],
+      );
+      // Uma cópia anterior à criação de uma tabela não tem acessos dela para descartar.
+      for (const { tabela } of acessosPresentes) {
+        await conexao.query(`DELETE FROM ${tabela}`);
       }
       // Um trabalho confirmado pode ter saído depois do ponto. A pessoa precisa conferir.
       await conexao.query(

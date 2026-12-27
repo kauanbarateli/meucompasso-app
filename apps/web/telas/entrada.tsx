@@ -2,9 +2,35 @@
 
 /** A entrada mínima. Não há quadro no Figma: só componentes do pacote. */
 import { Bloco, Botao, Campo } from "@app/ui";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import "./entrada.css";
+import { CampoSenha } from "./campo-senha.tsx";
 import { RodapeLegal } from "./rodape-legal.tsx";
+
+export function CascaDaEntrada({
+  nome,
+  frase = null,
+  rodapeEmOutraAba = false,
+  children,
+}: {
+  nome: string;
+  frase?: string | null;
+  rodapeEmOutraAba?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <main className="entrada">
+        <header className="entrada-marca">
+          <h1>{nome}</h1>
+          {frase && <p>{frase}</p>}
+        </header>
+        {children}
+      </main>
+      <RodapeLegal emOutraAba={rodapeEmOutraAba} />
+    </>
+  );
+}
 
 export function Entrada({
   nome,
@@ -20,6 +46,7 @@ export function Entrada({
   /** Resolve quando a sessão existe. A mensagem do erro vai para a pessoa. */
   entrar(dados: { email: string; senha: string }): Promise<void>;
 }) {
+  const campoSenha = useRef<HTMLInputElement>(null);
   const emAndamento = useRef(false);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
@@ -38,52 +65,52 @@ export function Entrada({
       setFalha(erro instanceof Error ? erro.message : "Não foi possível entrar.");
       emAndamento.current = false;
       setEnviando(false);
+      if (campoSenha.current) {
+        campoSenha.current.value = "";
+        campoSenha.current.focus();
+      }
     }
   }
 
   return (
-    <>
-      <main className="entrada">
-        <header className="entrada-marca">
-          <h1>{nome}</h1>
-          {frase && <p>{frase}</p>}
-        </header>
-        <Bloco titulo="Entrar">
-          {/* `post` para a senha nunca ir para o endereço se o código da página não carregar. */}
-          <form method="post" className="entrada-formulario" onSubmit={enviar}>
-            <Campo
-              id="email"
-              name="email"
-              rotulo="E-mail"
-              type="email"
-              autoComplete="username"
-              required
-            />
-            <Campo
-              id="senha"
-              name="senha"
-              rotulo="Senha"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-            {falha && (
-              <span role="alert" className="erro">
-                {falha}
-              </span>
-            )}
-            <Botao type="submit" variante="horizonte" carregando={enviando}>
-              Entrar
-            </Botao>
-          </form>
-        </Bloco>
-        {criarConta && (
-          <p className="entrada-outra">
-            Não tem conta? <a href="/criar-conta">Criar conta</a>
-          </p>
-        )}
-      </main>
-      <RodapeLegal />
-    </>
+    <CascaDaEntrada nome={nome} frase={frase}>
+      <Bloco titulo="Entrar">
+        {/* `post` para a senha nunca ir para o endereço se o código da página não carregar. */}
+        <form method="post" className="entrada-formulario" onSubmit={enviar}>
+          <Campo
+            id="email"
+            name="email"
+            rotulo="E-mail"
+            type="email"
+            autoComplete="username"
+            required
+          />
+          <CampoSenha
+            ref={campoSenha}
+            id="senha"
+            name="senha"
+            rotulo="Senha"
+            autoComplete="current-password"
+            required
+          />
+          <a className="entrada-recuperar" href="/recuperar-senha">
+            Esqueci minha senha
+          </a>
+          {falha && (
+            <span role="alert" className="erro">
+              {falha}
+            </span>
+          )}
+          <Botao type="submit" variante="horizonte" carregando={enviando}>
+            Entrar
+          </Botao>
+        </form>
+      </Bloco>
+      {criarConta && (
+        <p className="entrada-outra">
+          Não tem conta? <a href="/criar-conta">Criar conta</a>
+        </p>
+      )}
+    </CascaDaEntrada>
   );
 }

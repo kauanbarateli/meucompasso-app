@@ -1,3 +1,4 @@
+import type { EnviarEmail } from "@app/conectores/email";
 import {
   conferirRecuperacao,
   novaSenha,
@@ -5,7 +6,8 @@ import {
   trocaDeSenha,
 } from "@app/conta/contrato";
 import { mudarSenha, solicitarRecuperacao } from "@app/conta/servidor";
-import { recusarPorVersao } from "@app/servidor/api";
+import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
+import { temCookieDeSessao } from "@app/servidor/identidade";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 
@@ -19,7 +21,11 @@ const invalido = () => recusar(400, "invalido", "Confira os campos e tente de no
 const recebido = () => responder(200, { data: { message: mensagem } });
 const expirou = () => recusar(410, "link_invalido", linkInvalido);
 
-function rota(tratar: Tratar, emFalha?: () => Response) {
+function rota(
+  tipo: string,
+  tratar: Tratar,
+  { emFalha, privada }: { emFalha?: () => Response; privada?: boolean } = {},
+) {
   return async (pedido: Request) => {
     const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
     if (antigo) return antigo;
@@ -28,15 +34,30 @@ function rota(tratar: Tratar, emFalha?: () => Response) {
       const servico = montagem();
       if (pedido.headers.get("origin") !== servico.origem)
         return recusar(403, "sem_permissao", "Este pedido precisa ser feito no aplicativo.");
+      if (privada) await conferirConta(pedido, servico);
       if (!/^application\/json\b/i.test(pedido.headers.get("content-type") ?? ""))
         return invalido();
       const corpo: unknown = await pedido.json().catch(() => null);
-      return await tratar(pedido, corpo, servico);
-    } catch {
+      const resposta = await tratar(pedido, corpo, servico);
+      if (resposta.ok) {
+        console.log(
+          JSON.stringify({
+            evento: "senha",
+            tipo,
+            duracao_ms: Math.round(performance.now() - inicio),
+            codigo: "ok",
+            contagem: 1,
+          }),
+        );
+      }
+      return resposta;
+    } catch (erro) {
+      if (erro instanceof Recusa) return recusar(erro.status, erro.codigo, erro.message);
       console.error(
         JSON.stringify({
-          tipo: "senha",
-          duracao: Math.round(performance.now() - inicio),
+          evento: "senha",
+          tipo,
+          duracao_ms: Math.round(performance.now() - inicio),
           codigo: "indisponivel",
           contagem: 1,
         }),
@@ -46,7 +67,18 @@ function rota(tratar: Tratar, emFalha?: () => Response) {
   };
 }
 
+async function conferirConta(pedido: Request, { identidade, banco, fontes, relogio }: Montagem) {
+  if (!temCookieDeSessao(pedido.headers.get("cookie"))) throw new Recusa("sem_sessao");
+  const sessao = await identidade.sessaoDe(pedido, relogio.agora(), { renovar: false });
+  if (sessao?.canal !== "web" || sessao.titular !== pedido.headers.get("x-app-account"))
+    throw new Recusa("sem_sessao");
+  await banco.lerComoPessoa(sessao.titular, (transacao) =>
+    contaComAceite(fontes, transacao, sessao.titular),
+  );
+}
+
 export const recuperar = rota(
+  "pedir_recuperacao",
   async (_pedido, corpo, { identidade, enviarEmail, origem, relogio }) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
@@ -56,22 +88,45 @@ export const recuperar = rota(
           identidade,
           origem,
           agora: relogio.agora(),
-          enviar: enviarEmail,
+          enviar: (para, link) =>
+            enviarEmail({
+              tipo: "recuperacao",
+              para,
+              assunto: "Recupere a senha da sua conta",
+              texto:
+                "Use o link em até uma hora. Se você não pediu a recuperação, pode ignorar esta mensagem.",
+              link,
+            }),
         },
         entrada.data.email,
       );
     }
     return recebido();
   },
-  recebido,
+  { emFalha: recebido },
 );
 
-export const conferir = rota(async (_pedido, corpo, { identidade, relogio }) => {
-  const entrada = conferirRecuperacao.safeParse(corpo);
-  if (!entrada.success) return expirou();
-  const valido = await identidade.senhas.conferirRecuperacao(entrada.data.token, relogio.agora());
-  return valido ? responder(200, { data: { ok: true } }) : expirou();
-});
+export const conferir = rota(
+  "conferir_recuperacao",
+  async (_pedido, corpo, { identidade, relogio }) => {
+    const entrada = conferirRecuperacao.safeParse(corpo);
+    if (!entrada.success) return expirou();
+    const valido = await identidade.senhas.conferirRecuperacao(entrada.data.token, relogio.agora());
+    return valido ? responder(200, { data: { ok: true } }) : expirou();
+  },
+);
+
+function avisoDaTroca(enviarEmail?: EnviarEmail) {
+  if (!enviarEmail) return;
+  return (para: string) =>
+    enviarEmail({
+      tipo: "senha_trocada",
+      para,
+      assunto: "A senha da sua conta foi trocada",
+      texto:
+        "Outras sessões foram encerradas. Se você não reconhece esta troca, peça uma recuperação.",
+    });
+}
 
 function respostaDaTroca(resultado: Awaited<ReturnType<typeof mudarSenha>>) {
   switch (resultado.situacao) {
@@ -88,32 +143,39 @@ function respostaDaTroca(resultado: Awaited<ReturnType<typeof mudarSenha>>) {
   }
 }
 
-export const redefinir = rota(async (_pedido, corpo, { identidade, relogio, enviarEmail }) => {
-  const entrada = novaSenha.safeParse(corpo);
-  if (!entrada.success) return invalido();
-  return respostaDaTroca(
-    await mudarSenha(
-      {
-        identidade,
-        agora: relogio.agora(),
-        enviar: enviarEmail,
-      },
-      entrada.data,
-    ),
-  );
-});
+export const redefinir = rota(
+  "redefinir_senha",
+  async (_pedido, corpo, { identidade, relogio, enviarEmail }) => {
+    const entrada = novaSenha.safeParse(corpo);
+    if (!entrada.success) return invalido();
+    return respostaDaTroca(
+      await mudarSenha(
+        {
+          identidade,
+          agora: relogio.agora(),
+          enviar: avisoDaTroca(enviarEmail),
+        },
+        entrada.data,
+      ),
+    );
+  },
+);
 
-export const trocar = rota(async (pedido, corpo, { identidade, relogio, enviarEmail }) => {
-  const entrada = trocaDeSenha.safeParse(corpo);
-  if (!entrada.success) return invalido();
-  return respostaDaTroca(
-    await mudarSenha(
-      {
-        identidade,
-        agora: relogio.agora(),
-        enviar: enviarEmail,
-      },
-      { ...entrada.data, pedido },
-    ),
-  );
-});
+export const trocar = rota(
+  "trocar_senha",
+  async (pedido, corpo, { identidade, relogio, enviarEmail }) => {
+    const entrada = trocaDeSenha.safeParse(corpo);
+    if (!entrada.success) return invalido();
+    return respostaDaTroca(
+      await mudarSenha(
+        {
+          identidade,
+          agora: relogio.agora(),
+          enviar: avisoDaTroca(enviarEmail),
+        },
+        { ...entrada.data, pedido },
+      ),
+    );
+  },
+  { privada: true },
+);
