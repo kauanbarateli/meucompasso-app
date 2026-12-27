@@ -1,0 +1,4 @@
+provas/so-mac-swift-janela (48569afa057a6769f57c4dd1fe6efe393f1b5bdd): VERDE
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 85 s, 142 passaram, 0 falharam, 1 pulados
