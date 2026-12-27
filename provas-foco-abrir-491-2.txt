@@ -1,0 +1,4 @@
+provas/foco-abrir-491-2 (202d497eccd0d6cb13083ee498172037e508a4cf): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 248 s, 48 passaram, 0 falharam, 0 pulados
