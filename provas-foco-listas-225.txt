@@ -1,0 +1,34 @@
+provas/foco-listas-225 (2f7c7e429843f251f6810f796fe90070e85391b7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 47 s, 132 passaram, 8 falharam, 0 pulados
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta ⇒ AssertionError: expected [ 'abrirCofrePorRecuperacao', …(194) ] to deeply equal [ 'abrirCofrePorRecuperacao', …(192) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:22:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x a consulta do ClickUp é delegável somente com a capacidade de agente autorizada ⇒ AssertionError: expected [ 'assistente.ler', …(26) ] to not include 'clickup.ler' at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/i
+  1x a política de agora não sobra entrada: a lista completa é o inventário, sem repetir ⇒ AssertionError: expected [ Array(150) ] to have a length of 149 but got 150 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D
+  1x exporta e exclui permissões e metadados de uso do titular sem expor o conteúdo ⇒ AssertionError: expected { permissoes: [], propostas: [], …(4) } to deeply equal { permissoes: [], uso: [] } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/assistente.banco.test.ts:350:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async fil
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ AssertionError: expected [ 'public.assistant_proposals', …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/eliminacao-com-dados.banco.test.ts:352:23 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(105) ] to deeply equal [ …(108) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:401:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.tes
+  1x toda tabela com dado de pessoa só o executor da fila atravessa contas, e só nestas tabelas e colunas ⇒ AssertionError: expected [ { presa: false } ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1489:54 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meuco
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: personal_rule_items sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:2243:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  diferença: +   "anotacaoClickUp",
+  diferença: +   "salvarAnotacaoClickUp",
+  diferença: - 149
+  diferença: + 150
+  diferença: +   "execucoes": [],
+  diferença: +   "itens": [],
+  diferença: +   "propostas": [],
+  diferença: +   "regras": [],
+  diferença: - []
+  diferença: + [
+  diferença: +   "public.assistant_proposals",
+  diferença: +   "public.clickup_private_notes",
+  diferença: +   "public.study_courses",
+  diferença: +   "public.study_plans",
+  diferença: +   "public.study_preferences",
+  diferença: + ]
+  diferença: -   "public.study_courses",
+  diferença: -   "public.study_plans",
+  diferença: -   "public.study_preferences",
+  diferença: +   {
+  diferença: +     "presa": false,
+  diferença: +   },
