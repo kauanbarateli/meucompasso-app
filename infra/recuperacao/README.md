@@ -80,6 +80,10 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
   ```sql
   GRANT USAGE ON SCHEMA sync_meta TO :"papel_da_copia";
   GRANT SELECT ON sync_meta.journal_epoch TO :"papel_da_copia";
+  -- Depois da migração 202612271030, o registro dos interruptores (ADR 0076).
+  GRANT USAGE ON SCHEMA operation_switches TO :"papel_da_copia";
+  GRANT SELECT ON ALL TABLES IN SCHEMA operation_switches TO :"papel_da_copia";
+  GRANT SELECT ON ALL SEQUENCES IN SCHEMA operation_switches TO :"papel_da_copia";
   ```
 
   Ao fazer a primeira cópia, confira a publicação de um novo ponto. Uma recusa por falta de permissão conserva o ponto anterior e a trilha, e a cópia volta a avançar quando o acesso é concedido.

@@ -126,9 +126,9 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
     await admin.query(`CREATE ROLE ${papel} LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS`);
     criouPapel = true;
     await admin.query(`
-      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
-      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
-      GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, operation_switches, storage_private, recovery TO ${papel};
+      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, operation_switches, storage_private, recovery TO ${papel};
+      GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, operation_switches, storage_private, recovery TO ${papel};
       GRANT USAGE ON SCHEMA sync_meta TO ${papel};
       GRANT SELECT ON sync_meta.journal_epoch TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
