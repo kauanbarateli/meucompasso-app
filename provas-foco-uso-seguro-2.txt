@@ -1,0 +1,4 @@
+provas/foco-uso-seguro-2 (070e814896afcc19cc509a536e84d31089ed22b6): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 21 passaram, 0 falharam, 1 pulados
