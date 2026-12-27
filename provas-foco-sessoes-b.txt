@@ -1,0 +1,4 @@
+provas/foco-sessoes-b (ce040d88a4c4e04568af5ef98b0c0afe8b86e28d): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 34 s, 40 passaram, 0 falharam, 0 pulados
