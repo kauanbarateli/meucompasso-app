@@ -1,0 +1,4 @@
+provas/foco-reservado-425 (d2ae142fc83472021d36524f883762fd09ffe26f): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 99 s, 6 passaram, 0 falharam, 12 pulados
