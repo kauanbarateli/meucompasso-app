@@ -13,7 +13,10 @@ final class JanelaPrincipal: NSWindow {
     #endif
 
     func instalarAparencia(para pagina: WKWebView) -> NSMenuItem? {
+        let quadro = frame
         moldura = MolduraDaJanela(janela: self, pagina: pagina)
+        // O AppKit recalcula o quadro ao passar a desenhar sob a barra do título.
+        setFrame(quadro, display: false)
         return moldura?.itemDeTransparencia
     }
 
@@ -26,7 +29,10 @@ final class JanelaPrincipal: NSWindow {
         }
     }
 
-    static func montar(nome: String, conteudo: NSView, autosave: NSWindow.FrameAutosaveName?) -> JanelaPrincipal {
+    static func montar(
+        nome: String, conteudo: NSView, autosave: NSWindow.FrameAutosaveName?,
+        telas: [NSRect] = NSScreen.screens.map(\.visibleFrame)
+    ) -> JanelaPrincipal {
         let janela = JanelaPrincipal(
             contentRect: conteudo.frame,
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -34,20 +40,42 @@ final class JanelaPrincipal: NSWindow {
         janela.contentMinSize = tamanhoMinimo
         janela.collectionBehavior.insert(.fullScreenPrimary)
         janela.isReleasedWhenClosed = false
+        janela.isRestorable = false
         janela.contentView = conteudo
         janela.center()
 
         if let autosave {
+            // O leitor nativo pressupõe um quadro bem-formado e pode lançar uma exceção.
+            if let salvo = UserDefaults.standard.object(forKey: "NSWindow Frame \(autosave)"),
+                !quadroGravadoValido(salvo)
+            {
+                NSWindow.removeFrame(usingName: autosave)
+            }
             janela.setFrameAutosaveName(autosave)
             janela.setFrameUsingName(autosave)
             let minimo = janela.frameRect(forContentRect: NSRect(origin: .zero, size: janela.contentMinSize)).size
             var frame = janela.frame
             frame.size.width = max(minimo.width, frame.width)
             frame.size.height = max(minimo.height, frame.height)
-            janela.setFrame(enquadrar(frame, em: NSScreen.screens.map(\.visibleFrame), minimo: minimo), display: false)
+            janela.setFrame(enquadrar(frame, em: telas, minimo: minimo), display: false)
         }
 
         return janela
+    }
+
+    private static func quadroGravadoValido(_ valor: Any) -> Bool {
+        guard let descritor = valor as? String else { return false }
+        let partes = descritor.split(whereSeparator: \.isWhitespace)
+        let numeros = partes.compactMap { Int32($0) }
+        guard partes.count == 8, numeros.count == 8 else { return false }
+
+        return [0, 4].allSatisfy { indice in
+            let largura = Int64(numeros[indice + 2])
+            let altura = Int64(numeros[indice + 3])
+            return largura > 0 && altura > 0 &&
+                Int64(numeros[indice]) + largura <= Int64(Int32.max) &&
+                Int64(numeros[indice + 1]) + altura <= Int64(Int32.max)
+        }
     }
 
     static func enquadrar(_ salvo: NSRect, em telas: [NSRect], minimo: NSSize = .zero) -> NSRect {
