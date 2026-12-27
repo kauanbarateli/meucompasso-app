@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-55 (6d9fe79df48f6a2e3b50e11dd165fd210e87bf46): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 31 s
+  $ tsc -b
+  apps/web/servidor/montagem.ts(122,14): error TS7022: 'MODULOS' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+  apps/web/servidor/montagem.ts(154,28): error TS7023: 'modulos' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its return expressions.
+  modules/conexoes/lib/ciclo.ts(513,61): error TS2741: Property 'agora' is missing in type 'Pick<Contexto, "banco" | "titular">' but required in type 'NaConta'.
+  modules/financas/servidor.ts(121,13): error TS2304: Cannot find name 'Contexto'.
+  modules/financas/servidor.ts(122,17): error TS2304: Cannot find name 'Id'.
+  modules/financas/servidor.ts(123,24): error TS2304: Cannot find name 'Id'.
+  modules/financas/servidor.ts(131,53): error TS2304: Cannot find name 'Id'.
+  modules/notas/local.ts(202,23): error TS2304: Cannot find name 'Pendente'.
+  modules/notas/local.ts(239,45): error TS2304: Cannot find name 'Pendente'.
+  apps/web/app/criar-conta/page.tsx(16,47): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/app/entrar/page.tsx(12,47): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/app/layout.tsx(15,45): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/servidor/montagem.ts(122,14): error TS7022: 'MODULOS' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+  apps/web/servidor/montagem.ts(154,28): error TS7023: 'modulos' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its return expressions.
+  apps/web/telas/conheca/pagina-publica.tsx(11,30): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/aplicativo-de-fora.test.ts(10,36): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/aplicativo-de-fora.test.ts(15,17): error TS7031: Binding element 'operacao' implicitly has an 'any' type.
+  apps/web/tests/aplicativo-de-fora.test.ts(16,12): error TS7031: Binding element 'nome' implicitly has an 'any' type.
+  apps/web/tests/aplicativo-de-fora.test.ts(157,39): error TS7031: Binding element 'registrada' implicitly has an 'any' type.
+  apps/web/tests/aplicativos.test.ts(8,22): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/aplicativos.test.ts(10,9): error TS2345: Argument of type '(porta: AcessoDaOperacao) => string | undefined' is not assignable to parameter of type '(value: unknown, index: number, array: unknown[]) => string | undefined'.
+    Types of parameters 'porta' and 'value' are incompatible.
+      Type 'unknown' is not assignable to type 'AcessoDaOperacao'.
+  apps/web/tests/aviso-de-compromisso.banco.test.ts(30,32): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/aviso-de-compromisso.banco.test.ts(346,36): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/aviso-de-compromisso.banco.test.ts(372,32): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/aviso-de-compromisso.banco.test.ts(383,27): error TS7006: Parameter 'nome' implicitly has an 'any' type.
+  apps/web/tests/aviso-email.banco.test.ts(63,34): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/aviso-email.banco.test.ts(121,34): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/avisos.banco.test.ts(29,32): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/captura-conta-a-pagar.banco.test.ts(79,29): error TS2322: Type 'Promise<{ titular: string; canal: "agente"; cliente: string; doAplicativo: boolean; capacidades: "todas" | Set<string>; }>' is not assignable to type 'Promise<Sessao | null>'.
+    Type '{ titular: string; canal: "agente"; cliente: string; doAplicativo: boolean; capacidades: "todas" | Set<string>; }' is not assignable to type 'Sessao'.
+      Types of property 'titular' are incompatible.
+        Type 'string' is not assignable to type 'Id'.
+          Type 'string' is not assignable to type '{ readonly __tipo: "Id"; }'.
+  apps/web/tests/captura-conta-a-pagar.banco.test.ts(181,29): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/captura.banco.test.ts(219,29): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/escolhas-de-modulo.banco.test.ts(50,22): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/escolhas-de-modulo.banco.test.ts(274,43): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/escolhas-de-modulo.banco.test.ts(274,82): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/escolhas-de-modulo.banco.test.ts(275,35): error TS7006: Parameter 'modulo' implicitly has an 'any' type.
+  apps/web/tests/escolhas-de-modulo.banco.test.ts(275,87): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/exportadores.test.ts(10,8): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/exportadores.test.ts(10,12): error TS7031: Binding element 'inventario' implicitly has an 'any' type.
+  apps/web/tests/exportadores.test.ts(11,54): error TS7006: Parameter 'tabela' implicitly has an 'any' type.
