@@ -1,5 +1,8 @@
-provas/foco-sonda-da-recarga (fc08d979bf41e0d0460a077c8b3e587d24e46013): VERMELHO
-minutos: 1
+provas/foco-sonda-da-recarga (ed8dc86b5e86cc522d0180b901ac1f65da446deb): VERMELHO
+minutos: 13
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 60 s, 0 passaram, 0 falharam, 0 pulados
-  (nenhum caso rodou: confira o pedido em foco.json)
+foco: failure, 736 s, 0 passaram, 80 falharam, 0 pulados
+  40x [next-safari] tarefas-edicao.spec.ts › sonda de recarga da folha com RSC: entregue ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Texto escrito logo depois de recarregar" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' 
+  40x [next-safari] tarefas-edicao.spec.ts › sonda de recarga da folha com RSC: falha ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Texto escrito logo depois de recarregar" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' 
+  medida 40x caiu {"resposta":"entregue","contagem":{"pedido de documento":1,"início de documento":1,"pedido RSC":2,"pedido detalheDaTarefa":1,"montagem da folha":1},"eventos":["pedido de documento","início de documento","popstate","pedido detalheDaTarefa","montagem da folha","pedido RSC","descrição escrita","pedido RSC"]}
+  medida 40x caiu {"resposta":"falha","contagem":{"pedido de documento":2,"início de documento":2,"pedido RSC":3,"pedido detalheDaTarefa":2,"montagem da folha":2},"eventos":["pedido de documento","início de documento","popstate","pedido detalheDaTarefa","montagem da folha","pedido RSC","descrição escrita","beforeunload","pedido de documento","início de documento","popstate","pedido detalheDaTarefa","montagem da folha","pedido RSC","pedido RSC"]}
