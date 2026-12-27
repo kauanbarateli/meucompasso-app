@@ -1,0 +1,19 @@
+# Ações propostas e confirmadas
+
+Confirmado em 27/12/2026. O assistente e os agentes podem propor mudanças; só o clique da pessoa na tela do aplicativo as faz, uma por vez.
+
+**Quem declara o quê.** Cada módulo declara em `acoes` o que pode ser proposto: o nome, o nível de risco, a permissão de agente, os campos, como conferir e como virar o comando que a tela já usa. O assistente recebe os módulos na montagem e não importa nenhum deles. O Cofre é recusado no registro, e módulo desligado não oferece ações. Título, destino, consequência e campos são escritos pelo módulo, a partir do que está gravado; texto digitado, lido ou gerado só preenche os campos de entrada, depois de validados.
+
+**Confirmação.** Os comandos que decidem uma proposta são reservados ao aplicativo: os canais assistente, agente e Timbro recebem 403. A ação roda junto com a decisão, com o mesmo recibo. A confirmação leva o selo do resumo visto; se conta, valor, data ou destino mudarem, o selo não confere e nada é feito.
+
+| Risco | Como se confirma |
+|---|---|
+| Pessoal e reversível | Um clique, com desfazer enquanto o registro estiver como nasceu. |
+| Financeira | Janela própria com nome, valor e data; o botão que confirma não recebe o foco. Não move dinheiro e nenhum agente a propõe. |
+| Externa | A janela da operação confirmada de sempre ([0020](0020-operacoes-externas-confirmadas.md), [0109](0109-alterar-no-clickup.md)): a proposta só a prepara. |
+
+Com os valores ocultos, o número não sai do serviço até a pessoa pedir para ver aquela proposta, e sem isso não há selo.
+
+**Guarda.** `assistant_proposals` fica no módulo do assistente por até 93 dias, entra na cópia da conta e sai com a exclusão. A mesma criação pedida duas vezes avisa que já existe. Uma resposta registra no máximo cinco propostas, e só sobre registros que foram lidos para ela. Revogar o acesso de um agente cancela o que ele deixou esperando. Apagar a conversa apaga o que esperava e tira o pedido do que já foi decidido. O que espera aparece na central de avisos.
+
+**Ameaça.** Um conteúdo lido (nota, evento, tarefa externa) manda o modelo agir. **Motivo da defesa.** O modelo só alcança a porta que propõe; o resumo não repete o que ele escreveu sobre destino ou efeito; a decisão exige sessão do aplicativo. **Limite.** A pessoa pode confirmar sem ler. Regras que dispensam o clique ficam fora daqui, e nunca para ação externa ou financeira.

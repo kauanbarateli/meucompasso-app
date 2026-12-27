@@ -1,0 +1,43 @@
+/** O acesso restrito ao Gmail só pode ser habilitado após aprovação própria. */
+export const ESCOPO_DE_LEITURA_GMAIL = "https://www.googleapis.com/auth/gmail.readonly";
+
+export interface FiltroDoGmail {
+  texto: string;
+  remetente: string;
+  depois: string | null;
+  antes: string | null;
+  comAnexo: boolean;
+}
+export interface AnexoDoGmail {
+  id: string;
+  nome: string;
+  tipo: string;
+  tamanho: number;
+  linkDoDrive: string | null;
+}
+export interface MensagemDoGmail {
+  id: string;
+  assunto: string;
+  remetente: string;
+  data: string;
+  texto: string;
+  html: string | null;
+  anexos: readonly AnexoDoGmail[];
+}
+export interface TransporteDoGmail {
+  procurar(
+    acesso: string,
+    filtro: FiltroDoGmail,
+    sinal: AbortSignal,
+  ): Promise<readonly Omit<MensagemDoGmail, "texto" | "html">[]>;
+  abrir(acesso: string, id: string, sinal: AbortSignal): Promise<MensagemDoGmail | null>;
+}
+
+/** Sem rede própria: a composição só instala um transporte sintético neste ticket. */
+export function conectorDoGmail(transportar: TransporteDoGmail) {
+  return {
+    procurar: (acesso: string, filtro: FiltroDoGmail, sinal: AbortSignal) =>
+      transportar.procurar(acesso, filtro, sinal),
+    abrir: (acesso: string, id: string, sinal: AbortSignal) => transportar.abrir(acesso, id, sinal),
+  };
+}
