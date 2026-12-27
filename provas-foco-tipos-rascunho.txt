@@ -1,7 +1,7 @@
-provas/foco-tipos-rascunho (d362163901159046fd34c7825cc6381f0ec12eda): VERMELHO
+provas/foco-tipos-rascunho (daa814b144df13ee14a2970aa721bf21b057c2a9): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 17 s
+tipos: failure, 26 s
   $ tsc -b
   packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
   packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
