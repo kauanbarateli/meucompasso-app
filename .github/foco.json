@@ -1,0 +1,1 @@
+{"roteiros": ["capturas-percurso.spec.ts", "nevoa-camadas.spec.ts", "politica.spec.ts", "aceite.spec.ts"], "projetos": ["next", "next-safari"], "casos": "", "vezes": 2, "testes": ["packages/ui/tests/licencas.test.ts", "apps/web/tests/cabecalhos.test.ts", "apps/web/tests/fornecedores.test.ts"]}
