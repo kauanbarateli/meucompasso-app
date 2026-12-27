@@ -186,6 +186,10 @@ function resumirOcorrencias(ocorrencias: Ocorrencia[], mostrarTitulos: boolean) 
   );
 }
 
+/** Para quem precisa saber se uma tarefa já ganhou lugar na semana. */
+export const tarefaTemTempoReservado = async (contexto: Contexto, tarefa: Id) =>
+  (await reservasAtivasDaTarefa(contexto, tarefa)).length > 0;
+
 export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana) => void) {
   function registrarProjecao(
     nome: DiagnosticoDaSemana["nome"],

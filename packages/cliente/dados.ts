@@ -48,6 +48,8 @@ export interface PortaDeDados {
   ): Promise<unknown>;
   /** Lança `FalhaDeDados` quando não há recibo. */
   enviar(operacao: Operacao): Promise<Recibo>;
+  /** Acrescenta a correção a um envio guardado sem resposta, quando a casca oferece fila. */
+  corrigirEnvioGuardado?(operacao: Operacao, campos: Record<string, unknown>): Promise<void>;
 }
 
 /** Sem recibo e sem dado. Nada se sabe do efeito: a mesma operação pode ser reenviada. */

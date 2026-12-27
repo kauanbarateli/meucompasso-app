@@ -38,8 +38,10 @@ import { Botao, TelaEstado } from "@app/ui";
 import {
   Component,
   type ComponentProps,
+  createContext,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -50,6 +52,8 @@ import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
 import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
+import type { EnvioNaTela } from "./envio.ts";
+import { IndicadorDoEnvio } from "./indicador-do-envio.tsx";
 import {
   ACOES_DAS_TAREFAS,
   CAPTURAS,
@@ -69,13 +73,15 @@ const ids = criarGeradorDeIds({
   },
 });
 
+const VOLTA_COM_A_CONEXAO = "O que depende do serviço volta quando a conexão voltar.";
+
 /** As falhas que valem para o app inteiro. As demais ficam com a tela que pediu. */
 function situacao(falha: FalhaDaPonte | null) {
   switch (falha?.codigo) {
     case "sem_internet":
       return {
         titulo: "Sem internet",
-        descricao: "O que depende do serviço volta quando a conexão voltar.",
+        descricao: VOLTA_COM_A_CONEXAO,
       };
     case "app_desatualizado":
       return { titulo: "Atualize o app", descricao: falha.mensagem };
@@ -254,6 +260,19 @@ const COFRE: TelaRegistrada = {
   Tela: () => (location.pathname === "/cofre" ? <TelaDoCofre /> : null),
 };
 
+/** A fila é coisa só deste app: chega ao rodapé do menu sem passar pelo Painel. */
+const ContextoDoEnvio = createContext<EnvioNaTela | undefined>(undefined);
+
+function RodapeDoMac(props: ComponentProps<typeof RodapeDaConta>) {
+  const envio = useContext(ContextoDoEnvio);
+  return (
+    <div className="casca-rodape">
+      {envio && <IndicadorDoEnvio envio={envio} />}
+      <RodapeDaConta {...props} />
+    </div>
+  );
+}
+
 /** A mesma estrutura do navegador, com as telas registradas aqui. */
 function Telas({
   telas = TELAS,
@@ -283,7 +302,7 @@ function Telas({
         ...(navegacao.endereco === CAPTURAS.endereco ? [CAPTURAS] : []),
       ]}
       secoes={secoes}
-      Rodape={RodapeDaConta}
+      Rodape={RodapeDoMac}
       nome={produto.nome}
       marca={
         assinatura ? (
@@ -797,7 +816,15 @@ function Aplicacao({
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );
-    setTarefasLocais({ ...ligacao, dados });
+    setTarefasLocais({
+      ...ligacao,
+      dados,
+      // Ao voltar a conexão, o que ficou guardado das capturas também é tentado de novo.
+      retomar: () => {
+        void dados.retomar().catch(() => {});
+        return ligacao.retomar();
+      },
+    });
     return () => ligacao.encerrar();
   }, [cliente, comFilaDeTarefas, titular]);
   // A cópia só limita a tela quando o serviço ficou fora de alcance.
@@ -860,7 +887,11 @@ function Aplicacao({
       >
         <div className="casca-situacao" role="status">
           {somenteLeitura && estadoDaCopia.situacao !== "ao_vivo" ? (
-            <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+            <>
+              <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+              {/* O aviso da cópia fala das tarefas: o resto continua esperando o serviço. */}
+              <p>{VOLTA_COM_A_CONEXAO}</p>
+            </>
           ) : (
             aviso && <TelaEstado {...aviso} icone="aviso" />
           )}
@@ -874,7 +905,9 @@ function Aplicacao({
           >
             <EnviosDoMac>
               <ProvedorDaReferenciaDoPainel value={referencia}>
-                <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
+                <ContextoDoEnvio value={tarefasLocais?.envio}>
+                  <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
+                </ContextoDoEnvio>
               </ProvedorDaReferenciaDoPainel>
             </EnviosDoMac>
             {lendo && (

@@ -55,6 +55,13 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(
             try Ponte.ler(detalhe).get(),
             .consultar(nome: "detalheDaTarefa", parametros: ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"]))
+        // Uma captura só, para mostrar o outro lado de um texto em conflito.
+        XCTAssertEqual(
+            try Ponte.ler([
+                "contract": "ponte-mac/v1", "type": "consultar", "name": "capturas",
+                "params": ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"],
+            ]).get(),
+            .consultar(nome: "capturas", parametros: ["id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"]))
         let conta = try json(pasta().appendingPathComponent("pedido.conta.exemplo.json"))
         XCTAssertEqual(try Ponte.ler(conta).get(), .conta)
 

@@ -73,6 +73,7 @@ export function JanelaDeCaptura({
   const [valores, setValores] = useState<ValoresDoDestino>({});
   const [escolhendo, setEscolhendo] = useState(modo.tipo === "converter");
   const [perguntando, setPerguntando] = useState(false);
+  const [copiado, setCopiado] = useState<string | null>(null);
   const [erro, setErro] = useState<{ campo: string; mensagem: string } | null>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   const linhaDoDestino = useRef<HTMLButtonElement>(null);
@@ -91,13 +92,16 @@ export function JanelaDeCaptura({
         )
       : texto !== original && (modo.tipo === "editar" || texto.trim() !== "");
   const sujoAgora = useRef(sujo);
-  sujoAgora.current = sujo && !feito.current;
+  sujoAgora.current = sujo;
   useProtegerRascunho(sujo);
 
   const dialogoRef = useRef<HTMLDialogElement>(null);
+  const convertendo = modo.tipo === "converter";
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
-  }, []);
+    // O foco é dito aqui: ao abrir, o navegador escolhe o primeiro botão da janela.
+    (convertendo ? primeiroDestino : campo).current?.focus();
+  }, [convertendo]);
 
   function perguntar() {
     if (noAr.current || perguntando) return;
@@ -105,7 +109,8 @@ export function JanelaDeCaptura({
   }
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef,
-    segurar: () => noAr.current || sujoAgora.current,
+    // Lido na hora do pedido: salvo, o fechamento vem antes de a janela se redesenhar.
+    segurar: () => noAr.current || (sujoAgora.current && !feito.current),
     aoImpedirVolta: perguntar,
     aoFechar() {
       if (feito.current) aoFeito(feito.current);
@@ -198,6 +203,16 @@ export function JanelaDeCaptura({
       recusa: recusaDoServico,
     };
     fechar();
+  }
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado("Texto copiado.");
+    } catch {
+      campo.current?.select();
+      setCopiado("Não foi possível copiar. O texto está selecionado.");
+    }
   }
 
   const titulo = `${base}-titulo`;
@@ -362,6 +377,15 @@ export function JanelaDeCaptura({
             <p className="captura-erro" role="alert">
               {erroDoEnvio}
             </p>
+          )}
+          {/* Sem onde guardar e sem rede, copiar é o que leva o texto embora. */}
+          {erroDoEnvio && modo.tipo !== "converter" && (
+            <div>
+              <Botao variante="texto" onClick={() => void copiar()}>
+                Copiar texto
+              </Botao>
+              <p role="status">{copiado}</p>
+            </div>
           )}
         </DialogoCorpo>
         <DialogoRodape hidden={perguntando || escolhendo}>

@@ -1,10 +1,11 @@
 # `@app/cliente`
 
-As duas portas por onde uma tela fala com quem a monta: dados e navegação. A mesma tela roda no navegador e no pacote do Mac ([ADR 0013](../../docs/adr/0013-duas-cascas-uma-interface.md)).
+As portas por onde uma tela fala com quem a monta: dados e navegação, e o que o envio deixou para a pessoa decidir. A mesma tela roda no navegador e no pacote do Mac ([ADR 0013](../../docs/adr/0013-duas-cascas-uma-interface.md)).
 
 | Porta | Promete |
 |---|---|
 | `dados.ts` | `PortaDeDados` (a conta da tela, comandos e consultas), o envelope do comando (`criarOperacao`), o recibo e `FalhaDeDados` |
+| `envio.ts` | o conflito por campo e o rascunho que esperam a pessoa, como a casca os entrega à tela |
 | `http.ts` | o adaptador do navegador: `/api/v1` na mesma origem |
 | `interface.tsx` | `ProvedorDoCliente`, `useCliente`, `useConsulta`, `useMemoriaDaConta` e `PortaDeNavegacao` |
 | `mac.ts` | o adaptador do app de Mac, pela ponte de [`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md) |

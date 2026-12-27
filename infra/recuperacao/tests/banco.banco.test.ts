@@ -547,6 +547,15 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
        SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_outbox
+         (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)
+       SELECT gen_random_uuid(), owner_id, 'recuperacao', repeat('e', 43), decode('00', 'hex'),
+         now(), now() + interval '1 hour' FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_sent (id, address_hash, kind, sent_at)
+       VALUES (gen_random_uuid(), repeat('e', 43), 'recuperacao', now())`,
+    `INSERT INTO identity.email_suppression (address_hash, reason, expires_at)
+       VALUES (repeat('s', 43), 'devolvido', now() + interval '1 day')`,
+    `INSERT INTO identity.email_count (day, outcome, total) VALUES ('2026-03-16', 'enviado', 1)`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.
