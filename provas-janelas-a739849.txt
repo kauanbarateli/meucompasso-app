@@ -1,17 +1,17 @@
-provas/janelas-a739849 (af6ea044cd21107f0dab0bd8908a9fffd8535df3): VERMELHO
-minutos: 38
+provas/janelas-a739849 (923f3e636256b205231c258d7253e513f436ccb9): VERMELHO
+minutos: 36
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
 compilacao: success, 21 s
-roteiro-1de4: success, 485 s (preparo 60 s), 246 passaram, 0 falharam, 104 pulados
-roteiro-2de4: failure, 361 s (preparo 54 s), 164 passaram, 2 falharam, 168 pulados
-  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=7873 [pid=7873][err] Cannot parse arguments: Unknown option --lang=
-  [next] conta-e-painel.spec.ts › captura o caminho completo em light ⇒ Test timeout of 30000ms exceeded.
-roteiro-3de4: success, 358 s (preparo 71 s), 161 passaram, 0 falharam, 83 pulados
-roteiro-4de4: failure, 400 s (preparo 61 s), 261 passaram, 3 falharam, 96 pulados
-  [next] cadastro.spec.ts › ida interrompida ao Painel volta a proteger o texto novo ⇒ Test timeout of 30000ms exceeded.
+roteiro-1de4: success, 349 s (preparo 60 s), 196 passaram, 0 falharam, 60 pulados
+roteiro-2de4: failure, 357 s (preparo 49 s), 278 passaram, 1 falharam, 153 pulados
+  [next] tarefas.spec.ts › o filtro de situação fica no endereço ⇒ Error: expect(page).toHaveURL(expected) failed Expected pattern: /situacao=cancelled/ Received string: "http://localhost:23320/tarefas" Timeout: 5000ms Call log: - Expect "toHaveURL" with timeout 5000ms 14 × locator resolved to <html lang="pt-BR" data-vigia="">…</html> - unexpected value "http://loc
+roteiro-3de4: failure, 389 s (preparo 75 s), 140 passaram, 3 falharam, 131 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=5735 [pid=5735][err] Cannot parse arguments: Unknown option --lang=
   [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark ⇒ Error: Bom dia, Pessoa. deve ser igual a 04f2ddc em 1280 expect(received).toBe(expected) // Object.is equality Expected: true Received: false
-  [next] sessao.spec.ts › abrir o Painel dois dias depois renova o cookie ⇒ Error: expect(received).toBeGreaterThan(expected) Expected: > 1800836401.727 Received: 1800750001.659
-testes-1de2: success, 188 s (preparo 18 s), 976 passaram, 0 falharam, 98 pulados
-testes-2de2: failure, 158 s (preparo 27 s), 1484 passaram, 1 falharam, 79 pulados
+  [next] conta-e-painel.spec.ts › captura o caminho completo em light ⇒ Test timeout of 30000ms exceeded.
+roteiro-4de4: failure, 578 s (preparo 54 s), 218 passaram, 1 falharam, 107 pulados
+  [next-safari] historico-de-janela.spec.ts › tema dark › recarregar uma janela aberta não acrescenta uma volta vazia ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Ajustes', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Ajustes', exact: true }) with timeout 5000ms - waiting for getByRol
+testes-1de2: success, 158 s (preparo 19 s), 1230 passaram, 0 falharam, 99 pulados
+testes-2de2: failure, 106 s (preparo 17 s), 1230 passaram, 1 falharam, 78 pulados
   packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro ⇒ AssertionError: expected function to throw an error, but it didn't at /home/runner/work/meucompasso-app/meucompasso-app/packages/base/tests/tempo.test.ts:142:51 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
-tipos: success, 18 s
+tipos: success, 21 s
