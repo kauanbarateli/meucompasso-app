@@ -573,7 +573,7 @@ jobs:
       - name: suíte do app
         run: |
           pnpm vitest run apps/mac/tests --reporter=json \
-            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2>&1
+            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
       - name: relatar
         if: ${{ !cancelled() }}
         env:
@@ -616,6 +616,12 @@ jobs:
                 parte.nomes.push(`${onde} › (o arquivo não rodou)`);
               }
               parte.falharam += caidos;
+            }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(linhas.find((linha) => /Error|error:/.test(linha)))}`);
             }
             console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
             for (const nome of parte.nomes) console.log(`  ${nome}`);
