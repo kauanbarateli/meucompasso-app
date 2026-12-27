@@ -20,6 +20,22 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     recebe: ["hospedagem", "banco"],
   },
   {
+    tabela: "public.account_profiles",
+    colunas: {
+      owner_id: "identificacao",
+      version: "tecnico",
+      display_name: "identificacao",
+      photo_id: "identificacao",
+      links: "texto",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda: "O nome de exibição, a referência à foto e os atalhos pessoais.",
+    para: "Mostrar seu perfil e os atalhos que você escolheu.",
+    prazo: "Enquanto a conta existir.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
     tabela: "public.policy_acceptances",
     colunas: {
       owner_id: "identificacao",

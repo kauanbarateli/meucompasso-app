@@ -1,16 +1,11 @@
-// REV3-MC11-01 sobre 79adea09. Copie para apps/web/roteiro/. NÃO foi rodado: navegador só no GitHub.
-// Esperado hoje: os dois vermelhos. O 1 fica verde em 8b83b794, antes de fa355935.
 import { expect, test } from "./casca.ts";
 
-test("rev3 1. tarefa aberta pelo Painel: ao fechar, o foco vai para a linha dela", async ({
-  page,
-  app,
-}) => {
+test("ao fechar tarefa aberta pelo Painel, o foco volta para a linha", async ({ page, app }) => {
   const titulo = "Tarefa aberta pelo Painel";
   await app.abrir();
   await app.tarefaDeOntem(titulo);
-  // A mudança de tela põe o foco no título; a folha abre depois. Ao fechar, o navegador devolve ao
-  // título sozinho, e o Dialogo toma isso por escolha da pessoa.
+  // A tarefa foi criada fora da tela: a retomada pede ao Painel a leitura atualizada.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.getByRole("button", { name: titulo, exact: true }).press("Enter");
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(titulo);
@@ -19,10 +14,7 @@ test("rev3 1. tarefa aberta pelo Painel: ao fechar, o foco vai para a linha dela
   await expect(page.getByRole("button", { name: titulo, exact: true })).toBeFocused();
 });
 
-test("rev3 2. depois de mover, o foco que a pessoa já levou a um evento fica nele", async ({
-  page,
-  app,
-}) => {
+test("ao mover novamente um evento, o foco continua nele", async ({ page, app }) => {
   await app.abrir();
   await page.getByRole("link", { name: "Agenda", exact: true }).click();
   await page.getByRole("button", { name: "Novo evento" }).click();
