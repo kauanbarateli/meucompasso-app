@@ -1,0 +1,98 @@
+.estudos {
+  display: grid;
+  gap: var(--mc-space-18);
+}
+.estudos-cabecalho,
+.estudos-materias > header,
+.estudos-janela > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-16);
+}
+.estudos-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--mc-space-18);
+}
+.estudos-materias,
+.estudos-resumo {
+  padding: var(--mc-space-24);
+}
+.estudos-materias article {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  padding: var(--mc-space-16) 0;
+}
+.estudos-materias ul {
+  list-style: none;
+  padding: 0;
+}
+.estudos-janela {
+  width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
+  padding: var(--mc-space-24);
+}
+.estudos-janela form {
+  display: grid;
+  gap: var(--mc-space-16);
+}
+.estudos-janela label {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+.estudos-acoes {
+  display: flex;
+  gap: var(--mc-space-8);
+}
+@media (max-width: 720px) {
+  .estudos-colunas {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+}
+.estudos h1 {
+  font: var(--mc-type-pagina);
+}
+.estudos h2 {
+  font: var(--mc-type-secao);
+}
+.estudos h3 {
+  font: var(--mc-type-chamada);
+}
+.estudos-janela input:focus-visible,
+.estudos-janela select:focus-visible,
+.estudos select:focus-visible,
+.estudos input:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.estudos-janela {
+  max-height: calc(100vh - 2 * var(--mc-space-16));
+  overflow: auto;
+}
+.estudos-habito form {
+  display: grid;
+  gap: var(--mc-space-8);
+  justify-items: start;
+}
+
+.estudos-janela-sessao {
+  width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
+  max-height: calc(100vh - 2 * var(--mc-space-16));
+  overflow: auto;
+}
+.estudos-janela-sessao .estudos-sessao-chamada {
+  font: var(--mc-type-chamada);
+  letter-spacing: var(--mc-type-chamada-tracking);
+}
+.estudos-janela-sessao textarea:focus-visible,
+.estudos-janela-sessao input:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.estudos-janela-sessao .estudos-sessao-aviso {
+  color: var(--mc-acao-horizonte);
+}
+.estudos-janela-sessao .dialogo-rodape {
+  margin: var(--mc-space-28) calc(-1 * var(--mc-space-28)) 0;
+}
