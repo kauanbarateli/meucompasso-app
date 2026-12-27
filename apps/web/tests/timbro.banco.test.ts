@@ -621,8 +621,10 @@ it.each([
 
 it("recusa pelo HTTP uma lista acima do limite e preserva a autorização", async () => {
   const dados = await prepararTranscricao();
-  const fala = { ...exemplo.utterances[0], flags: ["inaudible", "overlap", "uncertainVoice", "inaudible"] };
-  const resposta = await publicar({ ...dados, utterances: [fala] });
+  const fala = exemplo.utterances[0];
+  if (!fala) throw new Error("O exemplo precisa ter uma fala");
+  const falaComMarcas = { ...fala, flags: ["inaudible", "overlap", "uncertainVoice", "inaudible"] };
+  const resposta = await publicar({ ...dados, utterances: [falaComMarcas] });
   expect(resposta.status).toBe(422);
   expect(await resposta.json()).toMatchObject({ code: "lista_grande" });
   expect(await (await enviar("GET", caminho(dados.publicationId), tokenA)).json())
