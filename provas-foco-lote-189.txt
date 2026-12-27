@@ -1,0 +1,5 @@
+provas/foco-lote-189 (10154dae319478e2f53d39b0dd2957d19282b5b9): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 27 s, 302 passaram, 0 falharam, 7 pulados
+  1x (não abriu) lote.banco.test.ts ⇒ ambiente.comando is not a function
