@@ -1,0 +1,1428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pedido da página ao app",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/enviarPrivado"
+    },
+    {
+      "$ref": "#/$defs/privada"
+    },
+    {
+      "$ref": "#/$defs/consultar"
+    },
+    {
+      "$ref": "#/$defs/enviar"
+    },
+    {
+      "$ref": "#/$defs/conta"
+    },
+    { "$ref": "#/$defs/acesso" },
+    { "$ref": "#/$defs/copia" },
+    { "$ref": "#/$defs/motor" },
+    { "$ref": "#/$defs/drive" },
+    { "$ref": "#/$defs/capaNativa" },
+    { "$ref": "#/$defs/saida" },
+    { "$ref": "#/$defs/atualizacao" },
+    { "$ref": "#/$defs/alertas" },
+    { "$ref": "#/$defs/diagnostico" },
+    { "$ref": "#/$defs/resumoDaBarra" },
+    { "$ref": "#/$defs/preverExtrato" },
+    { "$ref": "#/$defs/ajustesDaCaptura" },
+    { "$ref": "#/$defs/comandos" }
+  ],
+  "$defs": {
+    "comandos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "commands"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "comandos" },
+        "commands": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "shortcut"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z]{1,30}\\.[a-z0-9_-]{1,40}$" },
+              "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "shortcut": {
+                "anyOf": [
+                  { "type": "null" },
+                  {
+                    "type": "string",
+                    "pattern": "^(?:Ctrl\\+)?(?:Alt\\+)?(?:Shift\\+)?(?:Meta\\+)?[A-Za-z0-9]{1,12}$"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "ajustesDaCaptura": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "ajustesDaCaptura" }
+      }
+    },
+    "resumoDaBarra": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "account", "open", "completed", "next"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "resumoDaBarra"
+        },
+        "account": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "open": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "next": {
+          "oneOf": [
+            { "type": "null" },
+            { "const": "sem_internet" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["start", "title"],
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                },
+                "title": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "copied": {
+                  "type": "string",
+                  "pattern": "^((0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2]) )?([01][0-9]|2[0-3]):[0-5][0-9]$"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "diagnostico": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "code", "screen"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "diagnostico"
+        },
+        "code": {
+          "enum": ["falha_interface"]
+        },
+        "screen": {
+          "enum": [
+            "painel",
+            "tarefas",
+            "habitos",
+            "agenda",
+            "financas",
+            "biblioteca",
+            "drive",
+            "ajustes",
+            "perfil",
+            "conexoes",
+            "entrada",
+            "nao_encontrado"
+          ]
+        }
+      }
+    },
+    "capaNativa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "type",
+        "action",
+        "image_id",
+        "transfer_id",
+        "version",
+        "focus_x",
+        "focus_y"
+      ],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "copia"
+        },
+        "action": {
+          "const": "capaGuardar"
+        },
+        "image_id": {
+          "$ref": "#/$defs/id"
+        },
+        "transfer_id": {
+          "$ref": "#/$defs/id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "focus_x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "focus_y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "drive": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "object_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "lerImagem"
+            },
+            "object_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "escolherImagem"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "selection_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "descartarImagem"
+            },
+            "selection_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "selection_id", "x", "y", "width", "height", "purpose"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "recortarImagem"
+            },
+            "selection_id": {
+              "$ref": "#/$defs/id"
+            },
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "height": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "purpose": {
+              "enum": ["foto_perfil", "capa_painel"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "multiple"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "escolherArquivos"
+            },
+            "multiple": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "selection_id", "parent_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "iniciarEnvio"
+            },
+            "selection_id": {
+              "$ref": "#/$defs/id"
+            },
+            "parent_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "object_id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^/\\\\:\\u0000-\\u001f\\u007f]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "iniciarEnvio"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^/\\\\:\\u0000-\\u001f\\u007f]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "estadoDaTransferencia"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "cancelarTransferencia"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "object_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "abrirArquivo"
+            },
+            "object_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      ]
+    },
+    "consultar": {
+      "type": "object",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "name": { "const": "resumoDaReuniao" } } },
+          "then": { "required": ["params"], "properties": { "params": { "required": ["id"] } } }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "trechosDaTranscricao"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "additionalProperties": false,
+                "required": ["id"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "offset": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,5})$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "required": ["contract", "type", "name"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "consultar"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{1,64}$"
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "if": {
+        "properties": {
+          "name": {
+            "enum": [
+              "capturaDeOrigem",
+              "detalheDaConta",
+              "detalheDaReserva",
+              "detalheDaTarefa",
+              "detalheDoEvento",
+              "detalheDoHabito",
+              "detalheDoProjeto",
+              "detalheDaTranscricao",
+              "candidatosDeVinculoDeTranscricao",
+              "resumoDaReuniao",
+              "faturasDoCartao",
+              "projetoDaTarefa",
+              "reservasDaTarefa"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "params": {
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "name": {
+              "const": "listaDeTarefas"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "params": {
+              "additionalProperties": false,
+              "required": ["status"],
+              "properties": {
+                "status": {
+                  "enum": ["open", "in_progress", "paused", "done", "cancelled", "deleted"]
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "if": {
+            "properties": {
+              "name": {
+                "enum": ["historicoDeLeitura", "trechosDaTranscricao"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "additionalProperties": false,
+                "required": ["id"],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "registro": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "offset": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,15})$"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "name": {
+                  "const": "semanaDaAgenda"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "required": ["date"],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "if": {
+                "properties": {
+                  "name": {
+                    "const": "capturas"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "params": {
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/id"
+                      },
+                      "antes": {
+                        "$ref": "#/$defs/id"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "if": {
+                  "properties": {
+                    "name": {
+                      "enum": ["contasDoMes", "extratoDoMes", "previsaoDoMes", "orcamentoDoMes"]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "params": {
+                      "additionalProperties": false,
+                      "required": ["mes"],
+                      "properties": {
+                        "mes": {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])$"
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "if": {
+                    "properties": {
+                      "name": {
+                        "enum": ["avisoDoItem"]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "params": {
+                        "additionalProperties": false,
+                        "required": ["tipo", "id"],
+                        "properties": {
+                          "tipo": {
+                            "type": "string",
+                            "pattern": "^[a-z]{1,40}$"
+                          },
+                          "id": {
+                            "$ref": "#/$defs/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "if": {
+                      "properties": {
+                        "name": {
+                          "enum": ["previaDosAvisos"]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "params": {
+                          "additionalProperties": false,
+                          "required": ["fuso"],
+                          "properties": {
+                            "fuso": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_+/-]{1,64}$"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "if": {
+                        "properties": {
+                          "name": {
+                            "enum": ["gastosDoPeriodo"]
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "params": {
+                            "additionalProperties": false,
+                            "required": ["periodo"],
+                            "properties": {
+                              "periodo": {
+                                "enum": ["semana", "mes"]
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "if": {
+                          "properties": {
+                            "name": {
+                              "enum": ["gastosDoDia"]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "params": {
+                              "additionalProperties": false,
+                              "required": ["dia"],
+                              "properties": {
+                                "dia": {
+                                  "type": "string",
+                                  "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "if": {
+                            "properties": {
+                              "name": {
+                                "const": "eventosDoGoogle"
+                              }
+                            }
+                          },
+                          "then": {
+                            "properties": {
+                              "params": {
+                                "additionalProperties": false,
+                                "required": ["conexao"],
+                                "properties": {
+                                  "conexao": {
+                                    "$ref": "#/$defs/id"
+                                  },
+                                  "atualizar": {
+                                    "enum": ["true", "false"]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "else": {
+                            "if": {
+                              "properties": {
+                                "name": {
+                                  "const": "procurarNoClickUp"
+                                }
+                              }
+                            },
+                            "then": {
+                              "required": ["params"],
+                              "properties": {
+                                "params": {
+                                  "additionalProperties": false,
+                                  "required": ["termo"],
+                                  "properties": {
+                                    "termo": {
+                                      "type": "string",
+                                      "minLength": 2,
+                                      "maxLength": 200
+                                    },
+                                    "continuar": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9_-]{1,2000}$"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "else": {
+                              "if": {
+                                "properties": {
+                                  "name": {
+                                    "const": "tarefaNoClickUp"
+                                  }
+                                }
+                              },
+                              "then": {
+                                "required": ["params"],
+                                "properties": {
+                                  "params": {
+                                    "additionalProperties": false,
+                                    "required": ["identificador"],
+                                    "properties": {
+                                      "identificador": {
+                                        "type": "string",
+                                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                      },
+                                      "conexao": {
+                                        "$ref": "#/$defs/id"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "else": {
+                                "if": {
+                                  "properties": {
+                                    "name": { "enum": ["itensDoProjeto", "registrosVinculaveis"] }
+                                  }
+                                },
+                                "then": {
+                                  "properties": {
+                                    "params": {
+                                      "additionalProperties": false,
+                                      "required": ["id"],
+                                      "properties": {
+                                        "id": { "$ref": "#/$defs/id" },
+                                        "tipo": {
+                                          "type": "string",
+                                          "pattern": "^[a-z][a-z_]{0,39}$"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "if": {
+                                    "properties": { "name": { "enum": ["projetosDoRegistro"] } }
+                                  },
+                                  "then": {
+                                    "properties": {
+                                      "params": {
+                                        "additionalProperties": false,
+                                        "required": ["tipo", "alvo"],
+                                        "properties": {
+                                          "tipo": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z_]{0,39}$"
+                                          },
+                                          "alvo": { "$ref": "#/$defs/id" }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "if": {
+                                      "properties": { "name": { "const": "arquivosGoogle" } }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "params": {
+                                          "additionalProperties": false,
+                                          "required": ["conexao"],
+                                          "properties": { "conexao": { "$ref": "#/$defs/id" } }
+                                        }
+                                      }
+                                    },
+                                    "else": {
+                                      "if": {
+                                        "properties": { "name": { "const": "navegarDriveGoogle" } }
+                                      },
+                                      "then": {
+                                        "properties": {
+                                          "params": {
+                                            "additionalProperties": false,
+                                            "required": ["conexao"],
+                                            "properties": {
+                                              "conexao": { "$ref": "#/$defs/id" },
+                                              "pasta": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]{1,200}$"
+                                              },
+                                              "unidade": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]{1,200}$"
+                                              },
+                                              "nome": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 200
+                                              },
+                                              "pagina": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 2000
+                                              },
+                                              "listarUnidades": { "enum": ["true", "false"] }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "else": { "properties": { "params": false } }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "copia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "copia"
+        },
+        "action": {
+          "enum": ["situacao", "ler", "recuperar"]
+        },
+        "leitura": {
+          "$ref": "#/$defs/id"
+        },
+        "pagina": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "if": {
+        "properties": {
+          "action": {
+            "const": "ler"
+          }
+        }
+      },
+      "then": {
+        "dependentRequired": {
+          "leitura": ["pagina"],
+          "pagina": ["leitura"]
+        }
+      },
+      "else": {
+        "properties": {
+          "leitura": false,
+          "pagina": false
+        }
+      }
+    },
+    "saida": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "saida"
+        },
+        "action": {
+          "enum": ["situacao", "sair"]
+        },
+        "pendencias": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "if": {
+        "properties": {
+          "action": {
+            "const": "sair"
+          }
+        }
+      },
+      "then": {
+        "required": ["pendencias"]
+      },
+      "else": {
+        "properties": {
+          "pendencias": false
+        }
+      }
+    },
+    "atualizacao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "atualizacao"
+        },
+        "action": {
+          "enum": ["situacao", "atualizar", "adiar"]
+        }
+      }
+    },
+    "alertas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "alertas"
+        },
+        "action": {
+          "enum": ["situacao", "pedir", "ligar", "desligar", "mostrarTitulo", "esconderTitulo"]
+        }
+      }
+    },
+    "linhaDoMotor": {
+      "type": "string",
+      "pattern": "^(?:marcos|(?:copia|carga)[.](?:[A-Za-z0-9_%!~*'()-]{1,240}~)?[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|fila[.][0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$"
+    },
+    "motor": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "action", "depois", "revisao"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "copia"
+            },
+            "action": {
+              "const": "motorLer"
+            },
+            "depois": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/linhaDoMotor"
+                }
+              ]
+            },
+            "revisao": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/id"
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "revisao": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "depois": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "action", "revisao", "mudancas"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "copia"
+            },
+            "action": {
+              "const": "motorGravar"
+            },
+            "revisao": {
+              "$ref": "#/$defs/id"
+            },
+            "mudancas": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["tipo", "id", "valor"],
+                    "properties": {
+                      "tipo": {
+                        "const": "gravar"
+                      },
+                      "id": {
+                        "$ref": "#/$defs/linhaDoMotor"
+                      },
+                      "valor": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["tipo", "id"],
+                    "properties": {
+                      "tipo": {
+                        "const": "apagar"
+                      },
+                      "id": {
+                        "$ref": "#/$defs/linhaDoMotor",
+                        "not": {
+                          "const": "marcos"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["tipo"],
+                    "properties": {
+                      "tipo": {
+                        "enum": ["publicar_carga", "descartar_carga"]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "action", "recebimento"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "copia"
+            },
+            "action": {
+              "const": "motorReceber"
+            },
+            "recebimento": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["contract", "request_id", "cursor"],
+              "properties": {
+                "contract": {
+                  "const": "sync/v1"
+                },
+                "request_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "cursor": {
+                  "type": ["null", "string"],
+                  "pattern": "^[A-Za-z0-9_.-]{0,1024}$"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "acesso": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "enum": ["acesso", "entrar", "cancelarEntrada", "abrirAceite", "abrirDriveGoogle"]
+        }
+      }
+    },
+    "conta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "conta"
+        }
+      }
+    },
+    "enviar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "operation"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "enviar"
+        },
+        "operation": {
+          "$ref": "#/$defs/operacao"
+        }
+      }
+    },
+    "operacao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "command",
+        "operation_id",
+        "entity_id",
+        "observed_version",
+        "after",
+        "changes",
+        "created_at"
+      ],
+      "properties": {
+        "contract": {
+          "const": "sync/v1"
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z]{0,63}$"
+        },
+        "operation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "entity_id": {
+          "$ref": "#/$defs/id"
+        },
+        "observed_version": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changes": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["next"],
+            "properties": {
+              "seen": true,
+              "next": true
+            }
+          }
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+        }
+      }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "preverExtrato": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "body"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "preverExtrato"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["account_id", "format", "content"],
+          "properties": {
+            "account_id": {
+              "$ref": "#/$defs/id"
+            },
+            "format": {
+              "enum": ["csv", "ofx"]
+            },
+            "content": {
+              "type": "string",
+              "maxLength": 2666668,
+              "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+            },
+            "mapping": {
+              "type": "object"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "format": {
+                    "const": "csv"
+                  }
+                }
+              },
+              "then": {
+                "required": ["mapping"]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "privada": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "name", "input"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "privada"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]{0,63}$"
+        },
+        "input": {
+          "type": "object"
+        }
+      }
+    },
+    "enviarPrivado": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "operation"],
+      "properties": {
+        "contract": {
+          "const": "ponte-mac/v1"
+        },
+        "type": {
+          "const": "enviarPrivado"
+        },
+        "operation": {
+          "$ref": "#/$defs/operacaoPrivada"
+        }
+      }
+    },
+    "operacaoPrivada": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "command",
+        "operation_id",
+        "entity_id",
+        "observed_version",
+        "after",
+        "changes",
+        "created_at",
+        "authorization"
+      ],
+      "properties": {
+        "contract": {
+          "const": "sync/v1"
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z]{0,63}$"
+        },
+        "operation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "entity_id": {
+          "$ref": "#/$defs/id"
+        },
+        "observed_version": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changes": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["next"],
+            "properties": {
+              "seen": true,
+              "next": true
+            }
+          }
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+        },
+        "authorization": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        }
+      }
+    }
+  }
+}
