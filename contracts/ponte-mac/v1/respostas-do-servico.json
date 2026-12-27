@@ -2653,5 +2653,261 @@
         "last_change": null
       }
     }
+  },
+  {
+    "caso": "a rotina de hábitos sai só com os campos dela",
+    "consulta": "rotinaDeHabitos",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "hoje": "2026-12-26",
+        "fuso": "America/Sao_Paulo",
+        "segredo": "texto-do-servico",
+        "habitos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+            "version": 3,
+            "nome": "Hábito sintético",
+            "icone": "target",
+            "inicio": "2026-12-21",
+            "metas": [
+              {
+                "desde": "2026-12-21",
+                "vezes": 3
+              }
+            ],
+            "paradas": [
+              {
+                "motivo": "pausa",
+                "de": "2026-12-22",
+                "ate": null
+              }
+            ],
+            "marcas": ["2026-12-21"],
+            "owner_id": "texto-do-servico"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "hoje": "2026-12-26",
+        "fuso": "America/Sao_Paulo",
+        "habitos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+            "version": 3,
+            "nome": "Hábito sintético",
+            "icone": "target",
+            "inicio": "2026-12-21",
+            "metas": [
+              {
+                "desde": "2026-12-21",
+                "vezes": 3
+              }
+            ],
+            "paradas": [
+              {
+                "motivo": "pausa",
+                "de": "2026-12-22",
+                "ate": null
+              }
+            ],
+            "marcas": ["2026-12-21"]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "a lista de hábitos sai só com os campos dela",
+    "consulta": "listaDeHabitos",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "habitos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+            "version": 3,
+            "name": "Hábito sintético",
+            "icon": "target",
+            "owner_id": "texto-do-servico"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "habitos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+            "version": 3,
+            "name": "Hábito sintético",
+            "icon": "target"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "o detalhe do hábito sai só com os campos dele",
+    "consulta": "detalheDoHabito",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "version": 3,
+        "name": "Hábito sintético",
+        "icon": "target",
+        "weekly_target": 3,
+        "paused": false,
+        "archived": false,
+        "day_2026_12_21": true
+      }
+    },
+    "pagina": {
+      "dados": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "version": 3,
+        "name": "Hábito sintético",
+        "icon": "target",
+        "weekly_target": 3,
+        "paused": false,
+        "archived": false
+      }
+    }
+  },
+  {
+    "caso": "o hábito que não existe é nulo",
+    "consulta": "detalheDoHabito",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": null
+    },
+    "pagina": {
+      "dados": null
+    }
+  },
+  {
+    "caso": "ícone fora da lista recusa a rotina inteira",
+    "consulta": "rotinaDeHabitos",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "hoje": "2026-12-26",
+        "fuso": "America/Sao_Paulo",
+        "habitos": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+            "version": 3,
+            "nome": "Hábito sintético",
+            "icone": "texto-do-servico",
+            "inicio": "2026-12-21",
+            "metas": [
+              {
+                "desde": "2026-12-21",
+                "vezes": 3
+              }
+            ],
+            "paradas": [
+              {
+                "motivo": "pausa",
+                "de": "2026-12-22",
+                "ate": null
+              }
+            ],
+            "marcas": ["2026-12-21"]
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "codigo": "sem_resposta",
+      "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "recibo aplicado vale para todos os comandos de hábitos",
+    "comandos": [
+      "criarHabito",
+      "editarHabito",
+      "pausarHabito",
+      "retomarHabito",
+      "arquivarHabito",
+      "desarquivarHabito",
+      "marcarDia",
+      "desmarcarDia"
+    ],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a32",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 4,
+        "change_number": 9,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null,
+        "segredo": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a32",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 4,
+        "change_number": 9,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo dia_sem_marca leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a32",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "result": "rejected",
+        "code": "dia_sem_marca",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a32",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "result": "rejected",
+        "code": "dia_sem_marca",
+        "message": "Este dia não recebe marca.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
   }
 ]

@@ -27,6 +27,7 @@ enum RespostaDoContrato {
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
         "sem_permissao": "Este acesso não permite essa ação.",
+        "dia_sem_marca": "Este dia não recebe marca.",
         "nome_repetido": "Já existe um item com este nome na pasta.",
         "pasta_cheia": "A pasta está cheia.",
         "destino_invalido": "O destino escolhido não está disponível.",
@@ -187,6 +188,14 @@ enum RespostaDoContrato {
         "page": .nulavel(.inteiro), "minutes": .nulavel(.positivo),
     ])
 
+    private static let iconeDoHabito = Formato.um(["target", "steps", "book", "graduation", "sprout", "flame"])
+    private static let habito = Formato.objeto([
+        "id": identificador, "version": .positivo, "nome": .texto, "icone": iconeDoHabito, "inicio": dia,
+        "metas": .lista(.objeto(["desde": dia, "vezes": .positivo])),
+        "paradas": .lista(.objeto(["motivo": .um(["pausa", "arquivo"]), "de": dia, "ate": .nulavel(dia)])),
+        "marcas": .lista(dia),
+    ])
+
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
         "drive": .objeto([
@@ -199,6 +208,16 @@ enum RespostaDoContrato {
             ])),
             "total_bytes": .inteiro, "trash_bytes": .inteiro,
         ], opcionais: ["uploads_available": .logico]),
+        "rotinaDeHabitos": .objeto(["hoje": dia, "fuso": fuso, "habitos": .lista(habito)]),
+        "listaDeHabitos": .objeto([
+            "habitos": .lista(.objeto([
+                "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            ]))
+        ]),
+        "detalheDoHabito": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            "weekly_target": .inteiro, "paused": .logico, "archived": .logico,
+        ])),
         "tarefasDeHoje": .objeto([
             "hoje": dia, "fuso": fuso, "tarefas": .lista(tarefaDeHoje), "abertas": .inteiro,
             "concluidas": .inteiro,

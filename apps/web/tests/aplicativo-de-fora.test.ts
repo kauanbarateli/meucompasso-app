@@ -27,6 +27,8 @@ it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
     "tarefas.escrever",
     "agenda.ler",
     "agenda.escrever",
+    "habitos.ler",
+    "habitos.escrever",
     "biblioteca.ler",
     "biblioteca.escrever",
     "arquivos:ler",
