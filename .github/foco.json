@@ -1,0 +1,1 @@
+{"testes": ["packages/sync/tests", "packages/cliente/tests", "apps/mac/tests", "modules/habitos/tests", "apps/web/tests/isolamento.banco.test.ts", "apps/web/tests/aplicativo-de-fora.test.ts", "apps/web/tests/reservadas-de-fora.banco.test.ts", "apps/web/tests/inventario.banco.test.ts"]}
