@@ -138,6 +138,15 @@ function aviso(
   return `${nome ?? "Esta área"} está fora do ar por um tempo. ${volta} O que estava salvo continua salvo.`;
 }
 
+/** Os módulos desligados agora, para quem já tem uma transação aberta: a fila. */
+export async function modulosDesligados(banco: Transacao): Promise<string[]> {
+  const { rows } = await sql<{ target: string }>`
+    SELECT target FROM (${sql.raw(MAIS_NOVA_DE_CADA_ALVO)}) AS atual
+     WHERE kind = 'module' AND NOT enabled
+  `.execute(banco);
+  return rows.map((linha) => linha.target);
+}
+
 /**
  * As previsões vencidas que ainda não foram avisadas, marcando-as como avisadas. Roda no papel da
  * fila. O alvo continua desligado: só uma pessoa liga de volta.

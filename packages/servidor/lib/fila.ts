@@ -179,11 +179,20 @@ export async function falhar(
   return numAffectedRows === 1n ? (definitiva ? "falha_definitiva" : "repetir") : "posse_perdida";
 }
 
-/** O alvo está desligado: o trabalho volta a esperar, sem gastar tentativa. */
-export async function devolver(banco: Transacao, posse: Posse, agora: Instante, esperaMs: number) {
+/**
+ * O alvo está desligado: o trabalho volta a esperar, sem gastar tentativa. Sem espera, fica com o
+ * horário que tinha.
+ */
+export async function devolver(
+  banco: Transacao,
+  posse: Posse,
+  agora: Instante,
+  esperaMs: number | null,
+) {
   const { numAffectedRows } = await sql`
     UPDATE jobs SET status = 'pending', attempts = attempts - 1,
-      run_at = ${somar(agora, esperaMs)}, lease_until = NULL, version = version + 1,
+      run_at = ${esperaMs === null ? sql`run_at` : sql`${somar(agora, esperaMs)}`},
+      lease_until = NULL, version = version + 1,
       error_type = 'Desligado', error_code = 'modulo_desligado'
     WHERE ${daPosse(posse)} AND lease_until > ${agora}
   `.execute(banco);

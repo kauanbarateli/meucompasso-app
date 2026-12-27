@@ -10,7 +10,12 @@ import type { Instante } from "@app/base/tempo";
 import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import { sql } from "kysely";
 import type { Banco } from "./banco.ts";
-import { anotarPrevisoesVencidas, Desligado, type Interruptores } from "./interruptores.ts";
+import {
+  anotarPrevisoesVencidas,
+  Desligado,
+  type Interruptores,
+  modulosDesligados,
+} from "./interruptores.ts";
 import { horaDaLimpeza, recusaDoAgendador } from "./lib/agendador.ts";
 import { executarComando } from "./lib/comando.ts";
 import type { TrabalhoComCompensacao, TrabalhoComDesistencia } from "./lib/desistencia.ts";
@@ -285,23 +290,53 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     }
   }
 
-  async function ligados() {
-    const ids: string[] = [];
-    for (const [id, { nuncaDesliga }] of modulos) {
-      if (nuncaDesliga || !(await fontes.interruptores?.desligado("module", id))) ids.push(id);
-    }
-    return ids;
-  }
+  type Vencidas = Awaited<ReturnType<typeof anotarPrevisoesVencidas>>;
 
-  async function reivindicar(): Promise<Posse[]> {
-    const alvos = await ligados();
-    const { recuperadas, posses } = await banco.comoExecutor((transacao) =>
-      tomar(transacao, alvos, relogio.agora()),
-    );
+  /**
+   * Os interruptores só são lidos quando a tomada traz trabalho, na mesma transação: com a fila
+   * vazia, a visita do agendador não consulta nada a mais, e o banco não fica acordado. `parados`
+   * guarda, no passo, o que já se viu desligado, para não ser tomado de novo.
+   */
+  async function reivindicar(parados: Set<string>): Promise<Posse[]> {
+    const inicio = performance.now();
+    const { recuperadas, posses, vencidas } = await banco.comoExecutor(async (transacao) => {
+      const alvos = [...modulos.keys()].filter((id) => !parados.has(id));
+      const tomada = await tomar(transacao, alvos, relogio.agora());
+      const nada: Vencidas = [];
+      if (!fontes.interruptores || !tomada.posses.length) return { ...tomada, vencidas: nada };
+      for (const id of await modulosDesligados(transacao)) {
+        if (!modulos.get(id)?.nuncaDesliga) parados.add(id);
+      }
+      const ligadas: Posse[] = [];
+      for (const posse of tomada.posses) {
+        if (parados.has(posse.modulo)) await devolver(transacao, posse, relogio.agora(), null);
+        else ligadas.push(posse);
+      }
+      return {
+        recuperadas: tomada.recuperadas,
+        posses: ligadas,
+        vencidas: await anotarPrevisoesVencidas(transacao, relogio.agora()),
+      };
+    });
     for (const { modulo, status, tentativas } of recuperadas) {
       if (status === "failed") anotar(modulo, "falha_definitiva", tentativas, performance.now());
     }
+    registrarVencidas(vencidas, inicio);
     return posses;
+  }
+
+  /** Passada a previsão, quem opera é avisado uma vez, e o alvo continua desligado. */
+  function registrarVencidas(vencidas: Vencidas, inicio: number) {
+    for (const { alvo } of vencidas) {
+      registrar({
+        evento: "interruptor",
+        nome: alvo,
+        canal: "trabalho",
+        codigo: "previsao_vencida",
+        duracao_ms: Math.round(performance.now() - inicio),
+        request_id: fontes.ids.novo(),
+      });
+    }
   }
 
   /** Cada titular na própria transação: a falha de um não prende os outros. */
@@ -444,6 +479,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
   async function executar() {
     const inicio = Date.parse(relogio.agora());
     const emCurso = new Set<Promise<void>>();
+    const parados = new Set<string>();
     // Uma vaga que este passo abriu e nenhuma tomada ainda olhou.
     let vagaAberta = false;
     try {
@@ -451,7 +487,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         // Toma de novo a cada trabalho que termina: um módulo lento não segura os outros.
         vagaAberta = false;
         const noTeto = Date.parse(relogio.agora()) - inicio < LIMITES.reposicaoMs;
-        const novas = noTeto ? await reivindicar() : [];
+        const novas = noTeto ? await reivindicar(parados) : [];
         for (const posse of novas) {
           const execucao: Promise<void> = rodar(posse).then(() => {
             emCurso.delete(execucao);
@@ -469,23 +505,14 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     }
   }
 
-  /** Passada a previsão, quem opera é avisado uma vez, e o alvo continua desligado. */
+  /** Com a fila vazia, a conferência pega carona na visita da limpeza diária. */
   async function avisarPrevisoesVencidas() {
     if (!fontes.interruptores) return;
     const inicio = performance.now();
     const vencidas = await banco.comoExecutor((transacao) =>
       anotarPrevisoesVencidas(transacao, relogio.agora()),
     );
-    for (const { alvo } of vencidas) {
-      registrar({
-        evento: "interruptor",
-        nome: alvo,
-        canal: "trabalho",
-        codigo: "previsao_vencida",
-        duracao_ms: Math.round(performance.now() - inicio),
-        request_id: fontes.ids.novo(),
-      });
-    }
+    registrarVencidas(vencidas, inicio);
   }
 
   const anotarFila = (erro: unknown, inicio: number) =>
@@ -518,9 +545,10 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       if (status === 204) {
         try {
           await executar();
-          await avisarPrevisoesVencidas();
-          if (horaDaLimpeza(relogio.agora())) await limpar();
-          else await apagarChavesSemTitular();
+          if (horaDaLimpeza(relogio.agora())) {
+            await avisarPrevisoesVencidas();
+            await limpar();
+          } else await apagarChavesSemTitular();
         } catch (erro) {
           anotarFila(erro, inicio);
           status = 503;

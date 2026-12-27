@@ -22,7 +22,7 @@ pnpm interruptor desligar connector google --motivo fornecedor --previsao 2026-0
 - Módulos: os de `modules/` com lado servidor, menos `conta`. Um nome errado é recusado.
 - Motivos: `defeito`, `manutencao`, `fornecedor`, `seguranca`, `cota`.
 - A previsão aparece para quem usa. O motivo e a nota, não. Não escreva dado de pessoa na nota.
-- Passou a previsão: a página de situação para de prometer hora, o registro do serviço anota `previsao_vencida` uma vez, e a parte **continua desligada**. Para dar outra previsão, rode `desligar` de novo.
+- Passou a previsão: a página de situação para de prometer hora, o registro do serviço anota `previsao_vencida` uma vez, em até um dia, e a parte **continua desligada**. Para dar outra previsão, rode `desligar` de novo.
 - O Assistente lê Tarefas, Biblioteca e Drive quando a pessoa pede. Em suspeita de vazamento numa dessas, desligue também `assistente`.
 - A cópia dos dados no Mac continua sendo atualizada e lida: o interruptor não a alcança.
 
