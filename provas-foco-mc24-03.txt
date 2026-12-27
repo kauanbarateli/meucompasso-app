@@ -1,0 +1,38 @@
+provas/foco-mc24-03 (60a1e858f2353b180136493e5a1c3f21e18fe54c): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 41 s, 143 passaram, 10 falharam, 0 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(24) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected undefined to be defined at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:931:25 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app
+  1x explica o que sai e o que fica no inventário do serviço ⇒ AssertionError: expected [ …(60) ] to deeply equal [ …(61) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:1285:29 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(57) ] to deeply equal [ 'aparencia', 'aporte', …(56) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:341:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x B não lê, não altera e não escolhe o curso de A ⇒ AssertionError: expected undefined to be null at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:598:65 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modu
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: assistant_proposals sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:2192:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  1x aceita a prévia uma vez e, ao excluir o curso, deixa na agenda só a sessão fixada ⇒ TypeError: (intermediate value).map is not a function at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/plano-estudos.banco.test.ts:81:8 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/package
+  1x a desativação de Reuniões pausa o resumo e a reativação o devolve à fila ⇒ ReferenceError: TRABALHO_DAS_SUGESTOES is not defined at retomarResumosDaReuniao (/home/runner/work/meucompasso-app/meucompasso-app/modules/reunioes/servidor.ts:92:45) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.retomar (/home/runner/work/meucompass
+  1x reativar assistente não depende de trabalho cancelado que já venceu ⇒ ReferenceError: TRABALHO_DAS_SUGESTOES is not defined at Object.retomarResumosDaReuniao [as retomarTrabalho] (/home/runner/work/meucompasso-app/meucompasso-app/modules/reunioes/servidor.ts:92:45) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async desativacao.reto
+  1x reativar reunioes não depende de trabalho cancelado que já venceu ⇒ ReferenceError: TRABALHO_DAS_SUGESTOES is not defined at retomarResumosDaReuniao (/home/runner/work/meucompasso-app/meucompasso-app/modules/reunioes/servidor.ts:92:45) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.retomar (/home/runner/work/meucompass
+  diferença: - []
+  diferença: + [
+  diferença: +   "assistente: código de recibo não enumerável em modules/assistente/lib/propostas.ts:100",
+  diferença: +   "assistente.propostasDoAssistente: falta formato em RespostaDoContrato.swift",
+  diferença: +   "assistente.propostasDoAssistente: falta exemplo de dados em respostas-do-servico.json",
+  diferença: +   "assistente.confirmarProposta: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "assistente.prepararProposta: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "assistente.recusarProposta: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "assistente.desfazerProposta: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo acao_indisponivel em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo acao_indisponivel em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo ja_decidida em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo ja_decidida em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo proposta_mudou em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo proposta_mudou em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo janela_da_origem em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo janela_da_origem em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo sem_desfazer em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo sem_desfazer em respostas-do-servico.json",
+  diferença: +   "assistente: falta código de recibo ja_mudou em frasesDoRecibo",
+  diferença: +   "assistente: falta exemplo do código de recibo ja_mudou em respostas-do-servico.json",
+  diferença: +   "conexoes.desligarGmailDoGoogle: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "reunioes: falta exemplo do código de recibo teto_atingido em respostas-do-servico.json",
+  diferença: +   "clickup.tarefasClickUpDoAgente: falta capacidade delegável em aplicativos.ts",
