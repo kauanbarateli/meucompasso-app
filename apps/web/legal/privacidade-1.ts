@@ -143,6 +143,7 @@ export default {
         "Vercel: hospedagem do site e do serviço. País do processamento: Ainda será definido na publicação. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento. Previsto para a publicação.",
         "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
         "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
+        "Google: autorizar e consultar a lista de calendários. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar a lista de calendários, renovar ou encerrar o acesso. Previsto para a publicação.",
       ],
     },
     {
@@ -359,6 +360,12 @@ export default {
           nome: "Quando começou a etapa de desconectar serviços na exclusão da conta.",
           paraQue: "Impedir novas conexões e controlar o prazo de encerramento dos acessos.",
           prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "O nome e o identificador dos calendários da conta Google e quais são visíveis.",
+          paraQue: "Mostrar os calendários disponíveis e lembrar suas escolhas ao reconectar.",
+          prazo:
+            "Até o calendário sair do Google ou você desconectar a conta. Após trinta dias sem autorização, apagamos os nomes e guardamos os identificadores dos calendários escolhidos para quando você reconectar.",
         },
         {
           nome: "As fontes que você autorizou para inteligência artificial e quando mudou a escolha.",

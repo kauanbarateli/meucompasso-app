@@ -22,7 +22,7 @@ import { after } from "next/server.js";
 import { exigidos } from "../legal/textos.ts";
 import { CAPACIDADES_DOS_APLICATIVOS } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
-import { provedoresDeDesenvolvimento } from "./registro-provedores.ts";
+import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
 import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
 
 const relogio = { agora: () => instante(new Date().toISOString()) };
@@ -118,11 +118,21 @@ function montar(): Montagem {
   const chaves = process.env.CONEXOES_CHAVES ? lerChaves(process.env.CONEXOES_CHAVES) : null;
   const simulados =
     process.env.NODE_ENV !== "production" && chaves ? provedoresDeDesenvolvimento(origem) : [];
+  const reais = chaves
+    ? provedoresConfigurados(
+        process.env,
+        (pedido) => fetch(pedido),
+        () => Date.parse(relogio.agora()),
+      )
+    : [];
   const conexoes = criarConexoes({
     banco,
     conta: CONTA,
     aceitesExigidos: exigidos(),
-    provedores: simulados,
+    provedores: [
+      ...simulados.filter((p) => !reais.some((real) => real.servico === p.servico)),
+      ...reais,
+    ],
     segredos: criarSegredos(chaves),
     relogio,
     ids,
