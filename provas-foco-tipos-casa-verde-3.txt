@@ -1,4 +1,4 @@
-provas/foco-tipos-casa-verde-3 (ed26f8a62859fe2cb184936bf937676d2235538a): VERDE
+provas/foco-tipos-casa-verde-3 (b603c228f9915a68307759ddb43b36c3265f7a93): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 19 s
+tipos: success, 20 s
