@@ -22,6 +22,8 @@ env:
 #   provas/mac-<rótulo>-<commit>          Linux e Mac
 #   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
 #   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
+#   provas/so-mac-casca-<rótulo>          só a casca, numa máquina da Apple
+#   provas/so-mac-swift-m15-<rótulo>      só os testes do Swift, no macOS 15
 #   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
 #   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
 jobs:
@@ -57,21 +59,41 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm tipos
-      - run: pnpm estilo
+      - name: tipos
+        shell: bash
+        run: pnpm tipos 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
+      - name: estilo
         if: ${{ !cancelled() }}
-      - run: pnpm fronteiras
+        shell: bash
+        run: pnpm estilo 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
+      - name: fronteiras
         if: ${{ !cancelled() }}
+        shell: bash
+        run: pnpm fronteiras 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
       - name: relatar
         if: ${{ !cancelled() }}
         env:
           SITUACAO: ${{ job.status }}
         run: |
           node --input-type=module <<'FIM'
-          import { writeFileSync } from "node:fs";
-          const { SITUACAO, INICIO } = process.env;
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
           const segundos = Math.round(Date.now() / 1000 - Number(INICIO));
-          writeFileSync("parte.json", JSON.stringify({ nome: "tipos", situacao: SITUACAO, segundos }));
+          const parte = { nome: "tipos", situacao: SITUACAO, segundos };
+          // O motivo vai para o ramo de resultados: ler o registro do trabalho exige entrar no GitHub.
+          const arquivo = join(RUNNER_TEMP, "saida.log");
+          if (SITUACAO !== "success" && existsSync(arquivo)) {
+            const linhas = readFileSync(arquivo, "utf8")
+              .replace(/\u001b\[[0-9;]*m/g, "")
+              .split("\n")
+              .map((linha) => linha.trimEnd().slice(0, 300))
+              .filter(Boolean);
+            const erro = /error|failed|falh|not found|can't resolve|✖/i;
+            const primeira = linhas.findIndex((linha) => erro.test(linha) && !/\b0 (errors|problems)/.test(linha));
+            parte.nomes = primeira < 0 ? linhas.slice(-40) : linhas.slice(Math.max(0, primeira - 2), primeira + 45);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
           FIM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -259,17 +281,37 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @app/web build
+      # `shell: bash` liga o pipefail: a compilação que falha continua reprovando o trabalho.
+      - name: compilar
+        shell: bash
+        env:
+          # Aqui só se prova que compila: a trava dos textos pendentes continua valendo para publicar.
+          COMPILACAO_DE_PROVA: "1"
+        run: pnpm --filter @app/web build 2>&1 | tee "$RUNNER_TEMP/saida.log"
       - name: relatar
         if: ${{ !cancelled() }}
         env:
           SITUACAO: ${{ job.status }}
         run: |
           node --input-type=module <<'FIM'
-          import { writeFileSync } from "node:fs";
-          const { SITUACAO, INICIO } = process.env;
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
           const segundos = Math.round(Date.now() / 1000 - Number(INICIO));
-          writeFileSync("parte.json", JSON.stringify({ nome: "compilacao", situacao: SITUACAO, segundos }));
+          const parte = { nome: "compilacao", situacao: SITUACAO, segundos };
+          // O motivo vai para o ramo de resultados: ler o registro do trabalho exige entrar no GitHub.
+          const arquivo = join(RUNNER_TEMP, "saida.log");
+          if (SITUACAO !== "success" && existsSync(arquivo)) {
+            const linhas = readFileSync(arquivo, "utf8")
+              .replace(/\u001b\[[0-9;]*m/g, "")
+              .split("\n")
+              .map((linha) => linha.trimEnd().slice(0, 300))
+              .filter(Boolean);
+            const erro = /error|failed|falh|not found|can't resolve|✖/i;
+            const primeira = linhas.findIndex((linha) => erro.test(linha) && !/\b0 (errors|problems)/.test(linha));
+            parte.nomes = primeira < 0 ? linhas.slice(-40) : linhas.slice(Math.max(0, primeira - 2), primeira + 45);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
           FIM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -451,14 +493,18 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
-    runs-on: xcode-27
+      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-') && !startsWith(github.ref_name, 'provas/so-mac-casca-')) }}
+    runs-on: ${{ startsWith(github.ref_name, 'provas/so-mac-swift-m15-') && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      # O macOS 15 vem com um Xcode antigo na frente: usa o mais novo que a máquina tiver.
+      - name: xcode do macOS 15
+        if: ${{ startsWith(github.ref_name, 'provas/so-mac-swift-m15-') }}
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - run: swift --version
       - name: testes do Swift
         run: swift test --package-path apps/mac --scratch-path dist/mac/swift > "$RUNNER_TEMP/swift.log" 2>&1
@@ -514,7 +560,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-') && !startsWith(github.ref_name, 'provas/so-mac-casca-')) }}
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -531,7 +577,7 @@ jobs:
       - name: suíte do app
         run: |
           pnpm vitest run apps/mac/tests --reporter=json \
-            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2>&1
+            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
       - name: relatar
         if: ${{ !cancelled() }}
         env:
@@ -575,6 +621,12 @@ jobs:
               }
               parte.falharam += caidos;
             }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(linhas.find((linha) => /Error|error:/.test(linha)))}`);
+            }
             console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
             for (const nome of parte.nomes) console.log(`  ${nome}`);
             anotar(parte.nomes);
@@ -603,7 +655,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        projeto: [mac-chromium, mac-webkit, mac-casca]
+        projeto: ${{ fromJSON(startsWith(github.ref_name, 'provas/so-mac-casca-') && '["mac-casca"]' || '["mac-chromium","mac-webkit","mac-casca"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -892,8 +944,8 @@ jobs:
           for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
           const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
           const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
-          const escolha = /^provas\/so-mac-(swift|testes|roteiro)-/.exec(GITHUB_REF_NAME)?.[1];
-          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || nome.startsWith(escolha));
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro|casca)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || (escolha === "casca" ? nome === "roteiro-mac-casca" : nome.startsWith(escolha)));
           const comMac = pedeMac && COM_O_MAC === "sim";
           const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
           const verde =
@@ -914,7 +966,7 @@ jobs:
             linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
             linhas.push(...(uma.nomes ?? []).slice(0, 100).map((nome) => `  ${nome}`));
           }
-          linhas.push(...faltam.map((nome) => `sem relatório: ${nome}`));
+          linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
           for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
           linhas.push(...[...deve].map((nome) => `não rodou: ${nome}`));
           const quatro = GITHUB_REF_NAME.startsWith("provas/w4-");
@@ -1002,8 +1054,8 @@ jobs:
           for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
           const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
           const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
-          const escolha = /^provas\/so-mac-(swift|testes|roteiro)-/.exec(GITHUB_REF_NAME)?.[1];
-          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || nome.startsWith(escolha));
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro|casca)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || (escolha === "casca" ? nome === "roteiro-mac-casca" : nome.startsWith(escolha)));
           const comMac = pedeMac && COM_O_MAC === "sim";
           const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
           const verde =
@@ -1024,7 +1076,7 @@ jobs:
             linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
             linhas.push(...(uma.nomes ?? []).slice(0, 100).map((nome) => `  ${nome}`));
           }
-          linhas.push(...faltam.map((nome) => `sem relatório: ${nome}`));
+          linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
           for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
           linhas.push(...[...deve].map((nome) => `não rodou: ${nome}`));
           const quatro = GITHUB_REF_NAME.startsWith("provas/w4-");
