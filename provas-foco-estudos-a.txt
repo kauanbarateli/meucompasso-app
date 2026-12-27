@@ -1,0 +1,9 @@
+provas/foco-estudos-a (36401928eb3972e6233c8c9805eb5d4649580cc7): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 185 s, 33 passaram, 5 falharam, 11 pulados
+  1x [next] drive.spec.ts › navega pelo identificador, volta à raiz e recusa arquivo acima de 50 MB ⇒ linha 50: Error: expect(received).toBeCloseTo(expected, precision) Expected: 113 Received: 171 Expected precision: 0 Expected difference: < 0.5 Received difference: 58
+  1x [next] estudos.spec.ts › cria curso, matérias e aulas e mostra a base por aulas ⇒ linha 21: Error: locator.check: Clicking the checkbox did not change its state Call log: - waiting for getByRole('checkbox', { name: 'Concluir Aula 1' }) - locator resolved to <input type="checkbox" aria-label="Concluir Aula 1"/> - attempting click action - waiting for element to be visible, enabled
+  1x [next] transcricao.spec.ts › uma falha ao ler o resumo permite tentar novamente ⇒ linha 354: Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Tentar novamente' }) resolved to 2 elements: 1) <button type="button" class="botao botao--contorno ">Tentar novamente</button> aka locator('section').filter({ hasText: 'ResumoNão foi possível' }).getByRole('b
+  1x [next] ux-02.spec.ts › desfazer informa a última situação quando a etapa seguinte é recusada ⇒ linha 201: Error: expect(locator).toBeVisible() failed Locator: getByText('Em andamento', { exact: true }).first() Expected: visible Received: hidden Timeout: 5000ms Call log: - Expect "toBeVisible" getByText('Em andamento', { exact: true }).first() with timeout 5000ms - waiting for getByText('Em an
+  1x [next] ux-02.spec.ts › mover notas e desfazer devolve cada uma ao caderno anterior ⇒ linha ?: Test timeout of 30000ms exceeded.
