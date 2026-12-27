@@ -1,0 +1,818 @@
+import type { Fuso } from "@app/base/tempo";
+import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import {
+  Botao,
+  Campo,
+  CampoEscolha,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Esqueleto,
+  Icone,
+} from "@app/ui";
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { z } from "zod";
+import { novaReserva, respostaDetalheDaReserva, respostaDetalheDoEvento } from "../contrato.ts";
+import { DURACAO_MAXIMA_MINUTOS } from "../dominio.ts";
+import {
+  type Acao,
+  comparar,
+  criarComandoDeEvento,
+  destinoNoFuso,
+  duracoes,
+  type Escopo,
+  type EventoLido,
+  editarComandoDeEvento,
+  excluirComando,
+  horarioDoRascunho,
+  type JanelaAberta,
+  lerEvento,
+  type Rascunho,
+  type ReservaLida,
+  rascunhoDaJanela,
+} from "./edicao.ts";
+import { HorariosJaReservados, useReservasDaTarefa } from "./reservas-da-tarefa.tsx";
+import { avisoDaReservaIncerta, prepararReserva, reservaPendente } from "./reservas-pendentes.ts";
+import { faltaRespostaDaAgenda, nomesDasCategorias } from "./semana.ts";
+
+type Detalhe = { evento?: EventoLido; reserva?: ReservaLida };
+type Salvar = (texto: string, desfazer?: Comando) => void;
+
+const tarefasLidas = z.object({
+  tarefas: z.array(z.object({ id: z.string(), title: z.string() })),
+});
+const diasDaSemana = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+function textoDaFalha(erro: unknown, padrao: string) {
+  return erro instanceof FalhaDeDados ? erro.message : padrao;
+}
+
+function TarefaDaReserva({
+  id,
+  valor,
+  aoMudar,
+}: {
+  id: string;
+  valor: string;
+  aoMudar: (id: string) => void;
+}) {
+  const { dados } = useCliente();
+  const [lista, setLista] = useState<z.infer<typeof tarefasLidas>["tarefas"] | null>(null);
+  const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tentativa pede nova leitura depois de uma falha.
+  useEffect(() => {
+    let vigente = true;
+    setErro(false);
+    void dados
+      .consultar("listaDeTarefas")
+      .then((dados) => {
+        const resposta = tarefasLidas.parse(dados);
+        if (vigente) setLista(resposta.tarefas);
+      })
+      .catch(() => {
+        if (vigente) setErro(true);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [dados, tentativa]);
+  if (erro)
+    return (
+      <div role="status">
+        Não foi possível ler as tarefas.{" "}
+        <Botao variante="texto" onClick={() => setTentativa((valor) => valor + 1)}>
+          Tentar novamente
+        </Botao>
+      </div>
+    );
+  if (!lista) return <Esqueleto rotulo="Carregando tarefas…" />;
+  if (lista.length === 0) return <p role="status">Crie uma tarefa para reservar tempo para ela.</p>;
+  return (
+    <CampoEscolha
+      id={id}
+      rotulo="Tarefa"
+      required
+      value={valor}
+      onChange={(evento) => aoMudar(evento.currentTarget.value)}
+    >
+      <option value="">Selecione uma tarefa</option>
+      {lista.map(({ id, title }) => (
+        <option key={id} value={id}>
+          {title}
+        </option>
+      ))}
+    </CampoEscolha>
+  );
+}
+
+function CamposDoCompromisso({
+  id,
+  dados,
+  mudar,
+  modo,
+  checagem,
+}: {
+  id: string;
+  dados: Rascunho;
+  mudar: (campos: Partial<Rascunho>) => void;
+  modo: JanelaAberta["modo"];
+  checagem?: ReactNode;
+}) {
+  const reserva = dados.tipo === "reserva";
+  const mover = modo === "mover";
+  return (
+    <>
+      {modo === "nova" && (
+        <CampoEscolha
+          id={`${id}-tipo`}
+          rotulo="Tipo"
+          value={dados.tipo}
+          onChange={(evento) => {
+            const tipo = evento.currentTarget.value as Rascunho["tipo"];
+            mudar(tipo === "reserva" ? { tipo, diaInteiro: false } : { tipo });
+          }}
+        >
+          <option value="evento">Evento</option>
+          <option value="reserva">Reserva de tempo</option>
+        </CampoEscolha>
+      )}
+      {reserva && modo === "nova" && (
+        <TarefaDaReserva
+          id={`${id}-tarefa`}
+          valor={dados.tarefa}
+          aoMudar={(tarefa) => mudar({ tarefa })}
+        />
+      )}
+      {checagem ?? (
+        <>
+          {(reserva || mover) && dados.title && <p className="agenda-titulo-fixo">{dados.title}</p>}
+          {!reserva && !mover && (
+            <Campo
+              id={`${id}-titulo`}
+              rotulo="Título"
+              required
+              maxLength={200}
+              value={dados.title}
+              onChange={(evento) => mudar({ title: evento.currentTarget.value })}
+            />
+          )}
+          <div className="agenda-campos-lado">
+            <Campo
+              id={`${id}-data`}
+              rotulo="Data"
+              type="date"
+              required
+              value={dados.date}
+              onChange={(evento) => mudar({ date: evento.currentTarget.value })}
+            />
+            {!dados.diaInteiro && (
+              <Campo
+                id={`${id}-horario`}
+                rotulo="Horário"
+                type="time"
+                required
+                value={dados.time}
+                onChange={(evento) => mudar({ time: evento.currentTarget.value })}
+              />
+            )}
+          </div>
+          {!reserva && (
+            <label className="agenda-escolha">
+              <input
+                type="checkbox"
+                checked={dados.diaInteiro}
+                onChange={(evento) => mudar({ diaInteiro: evento.currentTarget.checked })}
+              />{" "}
+              Dia inteiro
+            </label>
+          )}
+          {!dados.diaInteiro && (
+            <div className="agenda-campos-lado">
+              <CampoEscolha
+                id={`${id}-duracao`}
+                rotulo="Duração"
+                value={dados.duracao}
+                onChange={(evento) => mudar({ duracao: evento.currentTarget.value })}
+              >
+                {duracoes.map((minutos) => (
+                  <option key={minutos} value={minutos}>
+                    {minutos} minutos
+                  </option>
+                ))}
+                <option value="custom">Outra duração</option>
+              </CampoEscolha>
+              {dados.duracao === "custom" && (
+                <Campo
+                  id={`${id}-minutos`}
+                  rotulo="Duração em minutos"
+                  type="number"
+                  min={1}
+                  max={DURACAO_MAXIMA_MINUTOS}
+                  required
+                  value={dados.minutos}
+                  onChange={(evento) => mudar({ minutos: evento.currentTarget.value })}
+                />
+              )}
+            </div>
+          )}
+          {reserva && <p>A reserva fica na sua agenda pessoal, sem convites.</p>}
+          {!reserva && !mover && (
+            <>
+              <div className="agenda-campos-lado">
+                <CampoEscolha
+                  id={`${id}-categoria`}
+                  rotulo="Categoria"
+                  value={dados.category}
+                  onChange={(evento) =>
+                    mudar({ category: evento.currentTarget.value as Rascunho["category"] })
+                  }
+                >
+                  {Object.entries(nomesDasCategorias).map(([chave, nome]) => (
+                    <option key={chave} value={chave}>
+                      {nome}
+                    </option>
+                  ))}
+                </CampoEscolha>
+                <CampoEscolha
+                  id={`${id}-repeticao`}
+                  rotulo="Repetição"
+                  value={dados.repeticao}
+                  onChange={(evento) =>
+                    mudar({ repeticao: evento.currentTarget.value as Rascunho["repeticao"] })
+                  }
+                >
+                  <option value="">Não repetir</option>
+                  <option value="daily">Todo dia</option>
+                  <option value="weekly">Toda semana</option>
+                  <option value="monthly">Todo mês</option>
+                </CampoEscolha>
+              </div>
+              {dados.repeticao === "weekly" && (
+                <fieldset className="agenda-dias-de-repeticao">
+                  <legend>Dias da semana</legend>
+                  {[1, 2, 3, 4, 5, 6, 0].map((dia) => (
+                    <label key={dia} className="agenda-escolha">
+                      <input
+                        type="checkbox"
+                        checked={dados.dias.includes(dia)}
+                        onChange={(evento) =>
+                          mudar({
+                            dias: evento.currentTarget.checked
+                              ? [...dados.dias, dia]
+                              : dados.dias.filter((atual) => atual !== dia),
+                          })
+                        }
+                      />{" "}
+                      {diasDaSemana[dia]}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              {dados.repeticao && (
+                <Campo
+                  id={`${id}-fim`}
+                  rotulo="Repetir até (opcional)"
+                  type="date"
+                  value={dados.ate}
+                  onChange={(evento) => mudar({ ate: evento.currentTarget.value })}
+                />
+              )}
+              <Campo
+                id={`${id}-local`}
+                rotulo="Local (opcional)"
+                maxLength={200}
+                value={dados.location}
+                onChange={(evento) => mudar({ location: evento.currentTarget.value })}
+              />
+              <label className="agenda-descricao" htmlFor={`${id}-descricao`}>
+                Descrição (opcional)
+                <textarea
+                  id={`${id}-descricao`}
+                  rows={3}
+                  maxLength={10_000}
+                  value={dados.description}
+                  onChange={(evento) => mudar({ description: evento.currentTarget.value })}
+                />
+              </label>
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function FormularioDoCompromisso({
+  id,
+  janela,
+  fuso,
+  detalhe,
+  fechar,
+  pedirFechar,
+  bloqueio,
+  aoSalvar,
+  avisoDaSemana,
+}: {
+  id: string;
+  janela: JanelaAberta;
+  fuso: Fuso;
+  detalhe: Detalhe;
+  fechar: () => void;
+  pedirFechar: () => void;
+  bloqueio: { atual: () => boolean; pedirDescarte: () => void };
+  aoSalvar: Salvar;
+  avisoDaSemana: string | null;
+}) {
+  const cliente = useCliente();
+  const { evento, reserva } = detalhe;
+  const zona = reserva?.schedule.time_zone ?? evento?.definition.schedule.time_zone ?? fuso;
+  const [dados, setDados] = useState(() => {
+    const inicial = rascunhoDaJanela(janela, evento, reserva);
+    return janela.modo === "mover"
+      ? { ...inicial, ...destinoNoFuso(janela.posicao, fuso, zona) }
+      : inicial;
+  });
+  const original = useRef(dados);
+  const rascunho = useRef(dados);
+  const [ocupada, setOcupada] = useState(false);
+  const emEnvio = useRef(false);
+  const reservaConcluida = useRef(false);
+  const pendente = useRef<Operacao | null>(null);
+  const [reservaExibida, setReservaExibida] = useState<ReturnType<typeof reservaPendente>>();
+  const idNovo = useRef<string | null>(null);
+  const [falha, setFalha] = useState<string | null>(null);
+  const [semRecibo, setSemRecibo] = useState(false);
+  const [acaoPendente, setAcaoPendente] = useState<Acao | null>(null);
+  const [escopo, setEscopo] = useState<Escopo>("one");
+  const [descartar, mostrarDescarte] = useState(false);
+  const [tarefaConfirmada, confirmarTarefa] = useState<string>();
+  const reservaNova = janela.modo === "nova" && dados.tipo === "reserva";
+  const pedidoPendenteDaReserva = reservaNova
+    ? (reservaExibida ?? reservaPendente(cliente.dados, dados.tarefa))
+    : undefined;
+  const tarefaParaConferir =
+    reservaNova && !pedidoPendenteDaReserva && dados.tarefa ? dados.tarefa : undefined;
+  const leituraDaReserva = useReservasDaTarefa(tarefaParaConferir);
+  const conferirAntes = Boolean(
+    tarefaParaConferir &&
+      !(
+        leituraDaReserva.dados &&
+        (!leituraDaReserva.dados.occurrences.length || tarefaConfirmada === tarefaParaConferir)
+      ),
+  );
+  const rascunhoAlterado = () =>
+    janela.modo !== "nova" && !comparar(original.current, rascunho.current);
+  bloqueio.atual = () => emEnvio.current || rascunhoAlterado();
+  useProtegerRascunho(janela.modo !== "nova" && !comparar(original.current, dados));
+
+  bloqueio.pedirDescarte = () => {
+    if (rascunhoAlterado() && !emEnvio.current) mostrarDescarte(true);
+  };
+
+  function mudar(campos: Partial<Rascunho>) {
+    const existente = campos.tarefa ? reservaPendente(cliente.dados, campos.tarefa) : undefined;
+    if (campos.tarefa !== undefined) setReservaExibida(existente);
+    const minutos = existente?.horario.duration_minutes;
+    const horario =
+      existente && minutos !== undefined
+        ? {
+            date: existente.horario.date,
+            time: existente.horario.time,
+            duracao: duracoes.includes(minutos) ? String(minutos) : "custom",
+            minutos: String(minutos),
+          }
+        : {};
+    const novo = { ...rascunho.current, ...campos, ...horario };
+    rascunho.current = novo;
+    setDados(novo);
+  }
+
+  async function gravar(acao: Acao, escopo: Escopo) {
+    if (emEnvio.current || reservaConcluida.current) return;
+    const compromisso = janela.modo === "nova" ? null : janela.ocorrencia;
+    let comando: Comando | undefined;
+    let pedidoDaReserva = pedidoPendenteDaReserva;
+    let desfazer: ((versao: number) => Comando) | undefined;
+    const versao = evento?.version ?? reserva?.version;
+    if (acao === "excluir" && compromisso && versao !== undefined) {
+      const exclusao = excluirComando(compromisso, versao, evento, escopo);
+      comando = exclusao.comando;
+      desfazer = exclusao.desfazer;
+    } else if (dados.tipo === "reserva") {
+      const horario = horarioDoRascunho(dados, zona);
+      const leu = novaReserva.safeParse({ task_id: dados.tarefa, quando: horario });
+      if (!pedidoDaReserva && leu.success) {
+        if (compromisso && reserva) {
+          comando = {
+            command: "moverReserva",
+            entity_id: compromisso.event_id,
+            observed_version: reserva.version,
+            changes: { quando: { seen: reserva.schedule, next: leu.data.quando } },
+          };
+        } else {
+          pedidoDaReserva = prepararReserva(cliente, leu.data.task_id, leu.data.quando);
+        }
+      }
+    } else {
+      const leu = lerEvento(dados, zona);
+      if (leu.success) {
+        idNovo.current ??= cliente.ids.novo();
+        comando =
+          compromisso && evento
+            ? editarComandoDeEvento(
+                evento,
+                compromisso,
+                leu.data,
+                escopo,
+                janela.modo === "mover" ? "mover" : "editar",
+              )
+            : criarComandoDeEvento(idNovo.current, leu.data);
+      }
+    }
+    if (!comando && !pedidoDaReserva) {
+      setFalha(
+        dados.tipo === "reserva" && !dados.tarefa
+          ? "Selecione uma tarefa para reservar horário."
+          : "Confira o título, a data, o horário, a duração e a repetição.",
+      );
+      setAcaoPendente(null);
+      return;
+    }
+    if (comando && Object.keys(comando.changes).length === 0) {
+      original.current = rascunho.current;
+      fechar();
+      return;
+    }
+    if (comando) pendente.current ??= criarOperacao(comando, cliente);
+    if (pedidoDaReserva) setReservaExibida(pedidoDaReserva);
+    emEnvio.current = true;
+    setOcupada(true);
+    setFalha(null);
+    try {
+      const enviar = pedidoDaReserva
+        ? pedidoDaReserva.enviar()
+        : pendente.current
+          ? cliente.dados.enviar(pendente.current)
+          : null;
+      if (!enviar) return;
+      const recibo = await enviar;
+      setReservaExibida(undefined);
+      pendente.current = null;
+      setSemRecibo(false);
+      if (recibo.result !== "applied") {
+        setFalha(
+          recibo.result === "conflict"
+            ? "Este compromisso mudou em outro aparelho. Copie as alterações que quer guardar e reabra o compromisso."
+            : (recibo.message ?? "Não foi possível salvar o compromisso."),
+        );
+        return;
+      }
+      if (pedidoDaReserva) reservaConcluida.current = true;
+      original.current = rascunho.current;
+      emEnvio.current = false;
+      aoSalvar(
+        acao === "excluir"
+          ? "Compromisso excluído."
+          : dados.tipo === "reserva"
+            ? "Horário reservado."
+            : "Compromisso salvo.",
+        recibo.version && desfazer ? desfazer(recibo.version) : undefined,
+      );
+      fechar();
+    } catch (erro) {
+      const semResposta = erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
+      const aguardando = pedidoDaReserva && reservaPendente(cliente.dados, dados.tarefa);
+      setReservaExibida(aguardando);
+      if (!semResposta) pendente.current = null;
+      setSemRecibo(!pedidoDaReserva && semResposta);
+      setFalha(
+        semResposta
+          ? aguardando
+            ? null
+            : "Ainda não chegou a confirmação. A Agenda precisa de internet para enviar novamente."
+          : textoDaFalha(erro, "Não foi possível salvar o compromisso."),
+      );
+    } finally {
+      setOcupada(false);
+      emEnvio.current = false;
+    }
+  }
+
+  function salvar(envio: FormEvent<HTMLFormElement>) {
+    envio.preventDefault();
+    if (descartar || conferirAntes) return;
+    const acao = acaoPendente ?? "salvar";
+    if (!acaoPendente && janela.modo === "editar" && !rascunhoAlterado()) {
+      fechar();
+      return;
+    }
+    if (!acaoPendente && evento?.definition.recurrence) {
+      setAcaoPendente(acao);
+      setEscopo(
+        dados.repeticao !== original.current.repeticao ||
+          dados.ate !== original.current.ate ||
+          !comparar(dados.dias, original.current.dias)
+          ? "all"
+          : "one",
+      );
+      return;
+    }
+    void gravar(acao, escopo);
+  }
+
+  const repetida = Boolean(evento?.definition.recurrence);
+  const mudouRepeticao =
+    dados.repeticao !== original.current.repeticao ||
+    dados.ate !== original.current.ate ||
+    !comparar(dados.dias, original.current.dias);
+  const perda = evento?.definition.exceptions.length ?? 0;
+  const principal =
+    janela.modo === "mover"
+      ? "Mover compromisso"
+      : dados.tipo === "reserva" && janela.modo === "nova"
+        ? "Reservar horário"
+        : "Salvar compromisso";
+  return (
+    <form onSubmit={salvar}>
+      <DialogoCorpo>
+        {avisoDaSemana && <p role="status">{avisoDaSemana}</p>}
+        {pedidoPendenteDaReserva && !ocupada && <p role="status">{avisoDaReservaIncerta}</p>}
+        <fieldset
+          className="agenda-campos"
+          disabled={
+            ocupada ||
+            semRecibo ||
+            Boolean(pedidoPendenteDaReserva) ||
+            Boolean(acaoPendente) ||
+            descartar
+          }
+        >
+          <CamposDoCompromisso
+            id={id}
+            dados={dados}
+            mudar={mudar}
+            modo={janela.modo}
+            checagem={
+              conferirAntes ? (
+                <HorariosJaReservados
+                  leitura={leituraDaReserva}
+                  aoContinuar={() => confirmarTarefa(dados.tarefa)}
+                />
+              ) : undefined
+            }
+          />
+        </fieldset>
+        {acaoPendente && !descartar && (
+          <fieldset className="agenda-escopo" disabled={ocupada || semRecibo}>
+            <legend>
+              {acaoPendente === "excluir"
+                ? "Excluir compromisso?"
+                : "Quais compromissos quer alterar?"}
+            </legend>
+            {repetida && (
+              <>
+                <label className="agenda-escolha">
+                  <input
+                    type="radio"
+                    name="escopo"
+                    checked={escopo === "one"}
+                    disabled={acaoPendente === "salvar" && mudouRepeticao}
+                    onChange={() => setEscopo("one")}
+                  />{" "}
+                  Só este
+                </label>
+                <label className="agenda-escolha">
+                  <input
+                    type="radio"
+                    name="escopo"
+                    checked={escopo === "all"}
+                    onChange={() => setEscopo("all")}
+                  />{" "}
+                  Todos
+                </label>
+                {escopo === "all" && (
+                  <p>
+                    {acaoPendente === "excluir"
+                      ? `A série inteira será retirada, com ${perda} exceção(ões). Você pode desfazer a exclusão.`
+                      : `O ajuste vale para a série inteira. ${perda} exceção(ões) serão descartadas.`}
+                  </p>
+                )}
+              </>
+            )}
+          </fieldset>
+        )}
+        {descartar && (
+          <section className="agenda-confirmacao" aria-labelledby={`${id}-descarte`}>
+            <h3 id={`${id}-descarte`}>Descartar alterações?</h3>
+            <div>
+              <Botao variante="horizonte" onClick={() => mostrarDescarte(false)}>
+                Continuar editando
+              </Botao>
+              <Botao
+                variante="principal"
+                onClick={() => {
+                  rascunho.current = original.current;
+                  setDados(original.current);
+                  mostrarDescarte(false);
+                  fechar();
+                }}
+              >
+                Descartar
+              </Botao>
+            </div>
+          </section>
+        )}
+        {falha && (
+          <p className="erro" role="alert">
+            {falha}
+          </p>
+        )}
+      </DialogoCorpo>
+      {!descartar && (
+        <DialogoRodape>
+          {janela.modo === "editar" && !acaoPendente && (
+            <Botao
+              variante="texto"
+              className="agenda-excluir"
+              disabled={ocupada || semRecibo}
+              onClick={() => {
+                setAcaoPendente("excluir");
+                setEscopo("one");
+              }}
+            >
+              Excluir
+            </Botao>
+          )}
+          <Botao
+            variante="horizonte"
+            disabled={ocupada || semRecibo}
+            onClick={acaoPendente ? () => setAcaoPendente(null) : pedirFechar}
+          >
+            Cancelar
+          </Botao>
+          {!conferirAntes && (
+            <Botao type="submit" variante="principal" carregando={ocupada}>
+              {pedidoPendenteDaReserva
+                ? "Confirmar novamente"
+                : semRecibo
+                  ? "Enviar novamente"
+                  : acaoPendente === "excluir"
+                    ? "Excluir compromisso"
+                    : acaoPendente
+                      ? "Confirmar alteração"
+                      : principal}
+            </Botao>
+          )}
+        </DialogoRodape>
+      )}
+    </form>
+  );
+}
+
+export function JanelaDaAgenda({
+  janela,
+  fuso,
+  avisoDaSemana,
+  focoAlternativo,
+  aoFechar,
+  aoSalvar,
+}: {
+  janela: JanelaAberta;
+  fuso: Fuso;
+  avisoDaSemana: string | null;
+  focoAlternativo: RefObject<HTMLButtonElement | null>;
+  aoFechar: () => void;
+  aoSalvar: Salvar;
+}) {
+  const { dados, segurarJanelas } = useCliente();
+  const id = useId();
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const bloqueio = useRef({ atual: () => false, pedirDescarte: () => {} });
+  const [detalhe, setDetalhe] = useState<Detalhe | null>(janela.modo === "nova" ? {} : null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const pedirDescarte = () => bloqueio.current.pedirDescarte();
+  const { fechar, finalizar } = useHistoricoDoDialogo({
+    dialogoRef: dialogo,
+    segurar: () => bloqueio.current.atual(),
+    aoImpedirVolta: pedirDescarte,
+    aoFechar,
+  });
+
+  function pedirFechar() {
+    const suspensa = typeof segurarJanelas === "function" ? segurarJanelas() : segurarJanelas;
+    if (suspensa) return;
+    if (bloqueio.current.atual()) pedirDescarte();
+    else fechar();
+  }
+
+  useEffect(() => {
+    if (!dialogo.current?.open) dialogo.current?.showModal();
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tentativa pede nova leitura depois de uma falha.
+  useEffect(() => {
+    if (janela.modo === "nova") return;
+    let vigente = true;
+    const reserva = Boolean(janela.ocorrencia.task_id);
+    const nome = reserva ? "detalheDaReserva" : "detalheDoEvento";
+    setErro(null);
+    void dados
+      .consultar(nome, { id: janela.ocorrencia.event_id })
+      .then((resposta) => {
+        if (!vigente) return;
+        setDetalhe(
+          reserva
+            ? { reserva: respostaDetalheDaReserva.parse(resposta) }
+            : { evento: respostaDetalheDoEvento.parse(resposta) },
+        );
+      })
+      .catch((erro: unknown) => {
+        if (vigente) {
+          setErro(
+            faltaRespostaDaAgenda(erro)
+              ? "A Agenda precisa de internet para abrir o compromisso."
+              : textoDaFalha(erro, "Não foi possível abrir o compromisso."),
+          );
+        }
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [dados, janela, tentativa]);
+
+  const reserva = janela.modo !== "nova" && janela.ocorrencia.task_id;
+  const titulo =
+    janela.modo === "nova"
+      ? "Novo evento"
+      : janela.modo === "mover"
+        ? reserva
+          ? "Mover reserva"
+          : "Mover evento"
+        : reserva
+          ? "Editar reserva"
+          : "Editar evento";
+  return (
+    <Dialogo
+      id={`${id}-janela`}
+      ref={dialogo}
+      aria-labelledby={`${id}-titulo-da-janela`}
+      acionador={janela.acionador}
+      focoAlternativoRef={focoAlternativo}
+      className="agenda-janela"
+      onClose={finalizar}
+      onCancel={(evento) => {
+        evento.preventDefault();
+        pedirFechar();
+      }}
+    >
+      <DialogoCabecalho>
+        <h2 id={`${id}-titulo-da-janela`}>{titulo}</h2>
+        <Botao
+          variante="texto"
+          className="botao-icone dialogo-fechar"
+          aria-label="Fechar"
+          onClick={pedirFechar}
+        >
+          <Icone nome="fechar" />
+        </Botao>
+      </DialogoCabecalho>
+      {detalhe ? (
+        <FormularioDoCompromisso
+          id={id}
+          janela={janela}
+          fuso={fuso}
+          detalhe={detalhe}
+          fechar={fechar}
+          pedirFechar={pedirFechar}
+          bloqueio={bloqueio.current}
+          aoSalvar={aoSalvar}
+          avisoDaSemana={avisoDaSemana}
+        />
+      ) : (
+        <DialogoCorpo>
+          {erro ? (
+            <>
+              <p role="alert">{erro}</p>
+              <Botao variante="texto" onClick={() => setTentativa((n) => n + 1)}>
+                Tentar novamente
+              </Botao>
+            </>
+          ) : (
+            <Esqueleto rotulo="Carregando compromisso…" />
+          )}
+        </DialogoCorpo>
+      )}
+    </Dialogo>
+  );
+}

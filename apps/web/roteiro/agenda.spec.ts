@@ -1,0 +1,296 @@
+import { expect, test } from "./casca.ts";
+
+test.use({ locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
+
+test("cria um evento pelo teclado, move o horário e reconhece sua categoria sem cor", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const slot = page.getByRole("button", { name: /Criar evento às 08:00/ }).first();
+  await slot.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: /Criar evento às 08:30/ }).first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  const janela = page.getByRole("dialog", { name: "Novo evento" });
+  await janela.getByLabel("Título", { exact: true }).fill("Evento de estudo sintético");
+  await janela.getByLabel("Categoria", { exact: true }).selectOption("study");
+  await janela.getByRole("button", { name: "Salvar compromisso" }).click();
+  await expect(janela).toBeHidden();
+
+  const evento = page.getByRole("button", { name: /Evento de estudo sintético.*Estudos/ });
+  await evento.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  const mover = page.getByRole("dialog", { name: "Mover evento" });
+  await expect(mover.getByLabel("Horário", { exact: true })).toHaveValue("08:45");
+  await mover.getByRole("button", { name: "Mover compromisso" }).click();
+  await expect(mover).toBeHidden();
+  await expect(evento).toHaveAccessibleName(/08:45.*Estudos/);
+});
+
+test("a janela de edição pede confirmação para descartar e a releitura falha conserva o rascunho", async ({
+  page,
+  app,
+  casca,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Evento que fica visível");
+  await nova.getByLabel("Horário", { exact: true }).fill("11:00");
+  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  await page.getByRole("button", { name: /Evento que fica visível/ }).click();
+  const edicao = page.getByRole("dialog", { name: "Editar evento" });
+  const titulo = edicao.getByLabel("Título", { exact: true });
+  await titulo.fill("Rascunho que fica");
+  if (casca === "next") {
+    await page.route("**/api/v1/consultas/semanaDaAgenda*", (rota) => rota.abort());
+  } else {
+    await page.evaluate(() => {
+      window.memoria.derrubarConsultas = true;
+    });
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByText("Não foi possível atualizar a semana.")).toBeVisible();
+  await expect(edicao).toBeVisible();
+  await expect(titulo).toHaveValue("Rascunho que fica");
+  await page.keyboard.press("Escape");
+  await expect(edicao.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await edicao.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(titulo).toHaveValue("Rascunho que fica");
+});
+
+test("mostra o horário ocupado sem abertura de detalhe nem título de tarefa", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "a projeção sem Tarefas é entregue pelo serviço");
+  await app.abrir();
+  await page.route("**/api/v1/consultas/semanaDaAgenda*", async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    const primeiroDia = corpo.data.starts_on;
+    corpo.data.occurrences.push({
+      busy: true,
+      starts_at: `${primeiroDia}T12:00:00.000Z`,
+      ends_at: `${primeiroDia}T12:30:00.000Z`,
+    });
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Grade semanal" }).getByText("Ocupado"),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Ocupado/ })).toHaveCount(0);
+});
+
+test("navega nas semanas, mostra colisão e descrição, e registra os dois temas", async ({
+  page,
+  app,
+  casca,
+}, info) => {
+  const grade = page.getByRole("region", { name: "Grade semanal" });
+  await app.abrir("America/Sao_Paulo");
+  expect(await page.evaluate(() => navigator.language)).toBe("pt-BR");
+  expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(
+    "America/Sao_Paulo",
+  );
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await expect(grade).toBeVisible();
+  const semana = new URL(page.url()).searchParams.get("semana");
+  expect(semana).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await page.getByRole("button", { name: "Próxima semana" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("semana")).not.toBe(semana);
+  await expect(grade).toBeVisible();
+  await page.goBack();
+  await expect.poll(() => new URL(page.url()).searchParams.get("semana")).toBe(semana);
+  await expect(grade).toBeVisible();
+
+  const pasta = `../../test-results/capturas-agenda-${info.project.name}`;
+  async function capturar(nome: string) {
+    if (casca !== "next") return;
+    for (const [tema, colorScheme] of [
+      ["claro", "light"],
+      ["grafite", "dark"],
+    ] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.screenshot({ path: `${pasta}/${nome}-${tema}.png` });
+    }
+  }
+
+  await expect(page.getByText("Nenhum compromisso nesta semana.")).toBeVisible();
+  const caixaDaGrade = await grade.boundingBox();
+  expect(Math.abs((caixaDaGrade?.x ?? 0) - 250)).toBeLessThanOrEqual(1);
+  expect(Math.abs((caixaDaGrade?.width ?? 0) - 1156)).toBeLessThanOrEqual(1);
+  const novoEvento = await page
+    .getByRole("button", { name: "Novo evento", exact: true })
+    .boundingBox();
+  expect(novoEvento?.width).toBe(177);
+  await capturar("semana-vazia");
+  const compromissos = [
+    { titulo: "Planejamento", hora: "09:00", categoria: "meetings" },
+    { titulo: "Revisar orçamento", hora: "09:00", categoria: "work" },
+    { titulo: "Oficina tipográfica", hora: "11:00", categoria: "study" },
+    { titulo: "Caminhada", hora: "13:00", categoria: "personal" },
+  ] as const;
+  for (const { titulo, hora, categoria } of compromissos) {
+    await page
+      .getByRole("button", { name: /Criar evento às 08:00/ })
+      .first()
+      .click();
+    const janela = page.getByRole("dialog", { name: "Novo evento" });
+    await janela.getByLabel("Título", { exact: true }).fill(titulo);
+    await janela.getByLabel("Horário", { exact: true }).fill(hora);
+    await janela.getByLabel("Duração", { exact: true }).selectOption("90");
+    await janela.getByLabel("Categoria", { exact: true }).selectOption(categoria);
+    if (categoria === "study") {
+      await janela.getByLabel("Descrição (opcional)").fill("Conteúdo sintético para o detalhe");
+      await janela.getByLabel("Repetição", { exact: true }).selectOption("weekly");
+      await janela.getByLabel("Quarta", { exact: true }).check();
+    }
+    await janela.getByRole("button", { name: "Salvar compromisso" }).click();
+    await expect(janela).toBeHidden();
+  }
+  await expect(page.getByText("Compromisso salvo.", { exact: true })).toBeVisible();
+  await capturar("aviso-de-sucesso");
+  await page.reload();
+  await expect(grade).toBeVisible();
+
+  const reuniao = grade.getByRole("button", { name: /Planejamento.*Reuniões/ });
+  const trabalho = grade.getByRole("button", { name: /Revisar orçamento.*Trabalho/ });
+  await expect(reuniao).toBeVisible();
+  await expect(trabalho).toBeVisible();
+  const [a, b] = await Promise.all([reuniao.boundingBox(), trabalho.boundingBox()]);
+  expect(a?.y).toBe(b?.y);
+  expect(a?.width).toBeCloseTo(b?.width ?? 0);
+  expect(a?.x).not.toBe(b?.x);
+  for (const compromisso of [reuniao, trabalho]) {
+    const hora = compromisso.getByText("09:00–10:30", { exact: true });
+    await expect(hora).toBeVisible();
+    expect(await hora.evaluate((linha) => linha.scrollWidth <= linha.clientWidth)).toBe(true);
+  }
+  const estudo = grade.getByRole("button", { name: /Oficina tipográfica.*com descrição/ }).first();
+  await expect(estudo).toBeVisible();
+  await expect(page.getByText("Conteúdo sintético para o detalhe")).toHaveCount(0);
+  await capturar("semana-com-compromissos");
+  await estudo.click();
+  const edicao = page.getByRole("dialog", { name: "Editar evento" });
+  await expect(edicao.getByLabel("Descrição (opcional)")).toHaveValue(
+    "Conteúdo sintético para o detalhe",
+  );
+  await expect(edicao.getByRole("button", { name: "Salvar compromisso" })).toBeInViewport({
+    ratio: 1,
+  });
+  const campoTitulo = await edicao.getByLabel("Título", { exact: true }).boundingBox();
+  expect(Math.abs((campoTitulo?.width ?? 0) - 428)).toBeLessThanOrEqual(1);
+  await capturar("evento-repetido");
+  await edicao.getByRole("button", { name: "Cancelar" }).click();
+  await expect(edicao).toBeHidden();
+
+  for (const largura of [768, 320]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await expect(grade).toBeHidden();
+    const dias = page.getByRole("region", { name: "Compromissos por dia" });
+    await expect(dias).toBeVisible();
+    await dias.getByRole("button", { name: /^Segunda-feira/ }).click();
+    await expect(dias.getByRole("button", { name: /Planejamento/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      largura,
+    );
+    await capturar(`dia-estreito-${largura}`);
+  }
+});
+
+test("move só uma ocorrência, avisa a perda ao aplicar a série e permite desfazer a exclusão", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await page
+    .getByRole("button", { name: /Criar evento às 08:00/ })
+    .first()
+    .click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Título", { exact: true }).fill("Série sintética");
+  await nova.getByLabel("Repetição", { exact: true }).selectOption("daily");
+  await nova.getByRole("button", { name: "Salvar compromisso" }).click();
+  const serie = page.getByRole("button", { name: /^Série sintética/ });
+  await expect(serie).toHaveCount(7);
+
+  await serie.first().click();
+  const edicao = page.getByRole("dialog", { name: "Editar evento" });
+  await edicao.getByLabel("Horário", { exact: true }).fill("09:00");
+  await edicao.getByRole("button", { name: "Salvar compromisso" }).click();
+  await edicao.getByLabel("Só este", { exact: true }).check();
+  await edicao.getByRole("button", { name: "Confirmar alteração" }).click();
+  await expect(edicao).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Série sintética, 09:00/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Série sintética, 08:00/ })).toHaveCount(6);
+
+  await serie.first().click();
+  await edicao.getByRole("button", { name: "Excluir", exact: true }).click();
+  await edicao.getByLabel("Todos", { exact: true }).check();
+  await expect(edicao.getByText(/1 exceção/)).toBeVisible();
+  await edicao.getByRole("button", { name: "Excluir compromisso" }).click();
+  await expect(edicao).toBeHidden();
+  await expect(serie).toHaveCount(0);
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(serie).toHaveCount(7);
+  await expect(page.getByRole("button", { name: /^Série sintética, 09:00/ })).toHaveCount(1);
+});
+
+test("reserva pela Agenda e move a reserva pelo detalhe", async ({ page, app }) => {
+  await app.abrir();
+  await app.tarefaDeOntem("Tarefa para reservar");
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const nova = page.getByRole("dialog", { name: "Novo evento" });
+  await nova.getByLabel("Tipo", { exact: true }).selectOption("reserva");
+  await nova.getByLabel("Tarefa", { exact: true }).selectOption({ label: "Tarefa para reservar" });
+  await nova.getByLabel("Horário", { exact: true }).fill("10:15");
+  await nova.getByRole("button", { name: "Reservar horário" }).click();
+  await expect(nova).toBeHidden();
+
+  const evento = page.getByRole("button", { name: /^Tarefa para reservar.*Reserva de tempo/ });
+  await expect(evento).toHaveAccessibleName(/10:15/);
+  await evento.click();
+  const edicao = page.getByRole("dialog", { name: "Editar reserva" });
+  await edicao.getByLabel("Horário", { exact: true }).fill("11:15");
+  await edicao.getByRole("button", { name: "Salvar compromisso" }).click();
+  await expect(edicao).toBeHidden();
+  await expect(evento).toHaveAccessibleName(/11:15/);
+});
+
+test("a abertura seguinte mantém o próprio horário e devolve o foco ao segundo horário", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  const primeiro = page.getByRole("button", { name: /Criar evento às 08:00/ }).first();
+  const segundo = page.getByRole("button", { name: /Criar evento às 09:00/ }).first();
+  const segundaOrigem = await segundo.getAttribute("aria-label");
+  await primeiro.click();
+  const janela = page.getByRole("dialog", { name: "Novo evento" });
+  await janela.getByLabel("Título", { exact: true }).fill("Rascunho da primeira abertura");
+
+  // A volta chama close(). A microtarefa abre B antes de o evento close de A chegar.
+  await page.evaluate((rotulo) => {
+    const abrir = [...document.querySelectorAll("button")].find(
+      (botao) => botao.getAttribute("aria-label") === rotulo,
+    );
+    window.addEventListener("popstate", () => queueMicrotask(() => abrir?.click()), { once: true });
+  }, segundaOrigem);
+  await janela.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(janela.getByLabel("Horário", { exact: true })).toHaveValue("09:00");
+  await expect(janela.getByLabel("Título", { exact: true })).toHaveValue("");
+  await janela.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(janela).toBeHidden();
+  await expect(segundo).toBeFocused();
+});

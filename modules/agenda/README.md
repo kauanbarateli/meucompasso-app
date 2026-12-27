@@ -1,0 +1,30 @@
+# Agenda
+
+Calcula a semana de eventos próprios a partir do dia civil e do fuso da conta. A série mantém uma regra e usa o dia originalmente previsto para identificar cada exceção, inclusive quando ela vai para outra semana.
+
+- `dominio.ts` calcula a semana, recorta os compromissos em cada dia e distribui os horários simultâneos. A resposta traz as primeiras 500 ocorrências em ordem de horário e avisa quando houver mais.
+- Compromissos com hora mantêm a hora de parede no fuso da série e têm duração em minutos corridos. Uma hora pulada avança pela duração do salto. Uma hora repetida usa a primeira ocorrência. Dia inteiro acompanha o dia civil da grade. Início é inclusivo e fim é exclusivo.
+- A semana começa na segunda. A repetição semanal considera os dias escolhidos a partir da data inicial. A mensal só aparece nos meses que têm aquele dia. O término da repetição é inclusivo e precisa permitir pelo menos uma ocorrência.
+- Uma exceção substitui ou cancela uma ocorrência. Editar ou mover Todos limpa as exceções. Mover a série desloca os dias semanais e a data de término junto com o início. Excluir Todos tira a série e suas ocorrências da semana.
+
+O cálculo da semana, a interseção de intervalos e a distribuição em colunas foram adaptados de `calendar-projections.ts` do Segundo Cérebro, revisão `61a4f73d`. A escala e a ocupação das colunas seguem o ticket atual. Os testes usam o fuso por parâmetro e exemplos definidos para esta Agenda.
+
+Teste de regra com `pnpm vitest run modules/agenda/tests/semana.test.ts`.
+
+A consulta `semanaDaAgenda` usa o dia da conta quando `date` fica vazio. `detalheDoEvento` devolve a definição e sua versão. Os comandos entram por `contrato.ts` e `servidor.ts`, com capacidades `agenda.ler` e `agenda.escrever`.
+
+Uma linha por evento em `agenda_events` guarda a definição inteira. Os comandos comparam título, local, descrição e categoria separadamente. `quando` reúne dia, hora, duração, fuso e repetição. O cliente usa `quandoDoEvento` para montar o valor visto e o novo com os dias semanais na mesma ordem.
+
+`editarOcorrencia` manda o `quando` visto e um campo `exception_AAAA_MM_DD` para o dia original. Um objeto com `replacement: null` cancela aquele dia e um valor nulo retira a exceção. Datas distintas podem mudar em paralelo. Cada série admite até 100 exceções.
+
+Para aplicar Todos, o comando envia `exceptions_version` com a versão retornada pelo detalhe em `seen` e nulo em `next`. Assim, uma exceção criada ou alterada depois da leitura exige nova confirmação. A janela deve informar quantas exceções serão retiradas de forma definitiva.
+
+`excluirEvento` envia a versão vista em `delete_version` e nulo em `next`. A exclusão grava data e canal e tira o evento das consultas. É possível restaurar por 30 dias. A restauração confere a versão da exclusão e repõe a mesma série e suas exceções. A limpeza remove as linhas vencidas. Excluir a conta remove seus registros ativos e excluídos.
+
+A reserva tem duração e horário próprios. Sua definição guarda o identificador da tarefa e o horário. A porta de Tarefas fornece o título atual. Concluir mantém a reserva. Excluir a tarefa a esconde, e restaurar devolve a reserva no mesmo horário. Mover a reserva preserva o prazo e a versão da tarefa. A casca registra a ação **Reservar tempo** e o bloco da Agenda no Painel, que mostra a semana e até três compromissos próximos.
+
+Teste de banco com `pnpm vitest run apps/web/tests/agenda.banco.test.ts apps/web/tests/reserva.banco.test.ts apps/web/tests/isolamento.banco.test.ts`.
+
+O Mac monta os mesmos registros de `@app/agenda/interface` no menu, no Painel e nas ações da tarefa. A Agenda usa a ponte e precisa de rede para ler e gravar. Se a conexão cai, a janela aberta conserva o rascunho em memória.
+
+Enquanto o cliente da conta está montado, a Agenda reaproveita o envelope de uma reserva sem recibo, mesmo se a janela fechar. Ao abrir de novo depois de recarregar, a janela consulta os horários já gravados e pede confirmação antes de reservar outro.
