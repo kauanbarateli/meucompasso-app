@@ -1,0 +1,6 @@
+provas/foco-busca-abre (29ad29a7acc93aa116270641e41a847afdc2f303): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 296 s, 15 passaram, 5 falharam, 0 pulados
+  5x [next] busca.spec.ts › abre o documento na fala encontrada ⇒ linha 328: Test timeout of 30000ms exceeded. · Error: locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('combobox', { name: 'Buscar no aplicativo' }) 326 | ); 327 | await botao(page).click(); > 328 | await campo(page).fill("custos lado"); | ^ 329 | await expect(opcao(
+  medida 5x caiu fim da mensagem: Test timeout of 30000ms exceeded. · Error: locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('combobox', { name: 'Buscar no aplicativo' }) 326 | ); 327 | await botao(page).click(); > 328 | await campo(page).fill("custos lado"); | ^ 329 | await expect(opcao(page, /Reunião sintética/)).toContainText("Pessoa sintética · 12:04"); 330 | await page.keyboard.press("Enter"); 331 | await expect(page.getByRole("heading", { name: "Reunião sintética" })).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/busca.spec.ts:328:21
