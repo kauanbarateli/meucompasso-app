@@ -1,5 +1,5 @@
 import type { Id } from "@app/base/identificadores";
-import { fuso } from "@app/base/tempo";
+import { fuso, instante } from "@app/base/tempo";
 import type { Ambiente, Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { type ColunaDoQuadro, ordenarColunaDoQuadro, type Tarefa } from "../dominio.ts";
@@ -96,8 +96,25 @@ it("mantém a preferência até a exclusão definitiva e exporta a ordem como n�
       "SELECT task_id FROM public.task_positions WHERE owner_id = $1",
       [pessoa.titular],
     );
-  await pessoa.comando("excluirTarefa", { entity_id: movida, observed_version: 2 });
+  const apagada = await pessoa.comando("excluirTarefa", { entity_id: movida, observed_version: 2 });
+  expect(apagada.corpo.receipt.result).toBe("applied");
   expect(await posicoes()).toEqual([{ task_id: movida }]);
+
+  const limpeza = tarefasNoServidor.excluidos;
+  if (!limpeza) throw new Error("Falta a limpeza de tarefas excluídas.");
+  await executar((contexto) => limpeza.apagarAnteriores(contexto, contexto.agora));
+  expect(await posicoes()).toEqual([{ task_id: movida }]);
+
+  await executar((contexto) => {
+    const depoisDaExclusao = instante(new Date(Date.parse(contexto.agora) + 1).toISOString());
+    return limpeza.apagarAnteriores(contexto, depoisDaExclusao);
+  });
+  expect(await posicoes()).toEqual([]);
+  const depoisDaLimpeza = await executar(tarefasNoServidor.dadosDaConta.exportar);
+  expect(depoisDaLimpeza).toMatchObject({ tarefas: [{ id: antiga }] });
+
+  expect((await mover(pessoa, antiga, "open")).corpo.receipt.result).toBe("applied");
+  expect(await posicoes()).toEqual([{ task_id: antiga }]);
   await executar(tarefasNoServidor.dadosDaConta.excluir);
   expect(await posicoes()).toEqual([]);
 });

@@ -466,6 +466,8 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
        SELECT owner_id, 'app-mac', repeat('b', 43), 'Mac sintético', '1.0.0', now()
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO task_positions (owner_id, task_id, position)
+       SELECT owner_id, id, repeat('4', 32) FROM tasks ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
        SELECT owner_id, gen_random_uuid(), 'ensaio', 'tarefa', id, now() FROM tasks LIMIT 1`,
     `INSERT INTO external_operations
@@ -1747,7 +1749,7 @@ describe("quando a trilha não basta", () => {
   it.each([
     ["a origem voltou no tempo", "UPDATE recovery.state SET last_point = 'de-antes'"],
     ["o esquema mudou", "INSERT INTO migrations.applied (name, checksum) VALUES ('nova', 'x')"],
-    ["uma tabela foi esvaziada", "TRUNCATE tasks"],
+    ["uma tabela foi esvaziada", "TRUNCATE task_positions, tasks"],
   ])("faz outra completa quando %s", async (_caso, mudanca) => {
     const { origem, armazem } = await doisPontos();
     await cenario.sql(origem.base, mudanca);

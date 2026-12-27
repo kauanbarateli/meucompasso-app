@@ -194,7 +194,18 @@ export const tarefasNoServidor = definirServidor({
   excluidos: {
     prazoEmDias: 30,
     async apagarAnteriores(contexto, limite) {
-      await tabelas(contexto)
+      const banco = tabelas(contexto);
+      const antigas = banco
+        .selectFrom("tasks")
+        .select("id")
+        .where("owner_id", "=", contexto.titular)
+        .where("deleted_at", "<", limite);
+      await banco
+        .deleteFrom("task_positions")
+        .where("owner_id", "=", contexto.titular)
+        .where("task_id", "in", antigas)
+        .execute();
+      await banco
         .deleteFrom("tasks")
         .where("owner_id", "=", contexto.titular)
         .where("deleted_at", "<", limite)
@@ -204,10 +215,9 @@ export const tarefasNoServidor = definirServidor({
   dadosDaConta: {
     exportar: exportarTarefas,
     async excluir(contexto) {
-      await tabelas(contexto)
-        .deleteFrom("tasks")
-        .where("owner_id", "=", contexto.titular)
-        .execute();
+      const banco = tabelas(contexto);
+      await banco.deleteFrom("task_positions").where("owner_id", "=", contexto.titular).execute();
+      await banco.deleteFrom("tasks").where("owner_id", "=", contexto.titular).execute();
     },
   },
 });

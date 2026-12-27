@@ -5,7 +5,7 @@ CREATE TABLE task_positions (
   position text COLLATE "C" NOT NULL
     CHECK (length(position) = 32 AND position ~ '^[0-9a-f]{32}$'),
   PRIMARY KEY (owner_id, task_id),
-  FOREIGN KEY (owner_id, task_id) REFERENCES tasks (owner_id, id) ON DELETE CASCADE
+  FOREIGN KEY (owner_id, task_id) REFERENCES tasks (owner_id, id)
 );
 
 ALTER TABLE task_positions ENABLE ROW LEVEL SECURITY;

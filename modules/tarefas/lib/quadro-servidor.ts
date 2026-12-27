@@ -16,7 +16,8 @@ const recusada = { code: "situacao_invalida", message: "Essa tarefa não pode se
 
 export const moverTarefa: ComandoComImpedimento = {
   operacao: "editar",
-  capacidade: "tarefas.escrever",
+  // O pedido também escolhe a posição na apresentação pessoal do aplicativo.
+  soNoAplicativo: true,
   campos: movimentoDaTarefa,
   async impedimento(contexto, id) {
     const atual = await tarefa.ler(contexto, id);

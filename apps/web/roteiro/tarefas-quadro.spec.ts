@@ -355,7 +355,12 @@ test("capturas das situações de Tarefas e medidas do menu", async ({ page, app
       await detalhe.getByRole("button", { name: "Confirmar exclusão", exact: true }).click();
       await expect(detalhe).toBeHidden();
       await filtro.selectOption("deleted");
-      await page.getByRole("button", { name: "Restaurar", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Excluídas · 1", exact: true })).toBeVisible();
+      await page
+        .getByRole("listitem")
+        .filter({ has: page.getByText(restaurar, { exact: true }) })
+        .getByRole("button", { name: "Restaurar", exact: true })
+        .click();
       await expect(page.getByText("Nenhuma tarefa nesta lista.")).toBeVisible();
       await filtro.selectOption("");
       await expect(tarefa(restaurar)).toBeVisible();

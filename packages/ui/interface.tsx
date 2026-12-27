@@ -428,16 +428,13 @@ export function Dialogo({
       onClose={(evento) => {
         if (evento.target !== evento.currentTarget) return;
         acabouDeAbrir.current = true;
-        // O close pode chegar depois que outra janela já recebeu foco.
-        if (!document.querySelector("dialog[open]")) {
-          let voltou = false;
-          const alvo = acionador === undefined ? origem.current : acionador;
-          if (podeFocar(alvo)) {
-            alvo.focus();
-            voltou = document.activeElement === alvo;
-          }
-          if (!voltou && podeFocar(focoAlternativoRef?.current)) focoAlternativoRef.current.focus();
+        let voltou = false;
+        const alvo = acionador === undefined ? origem.current : acionador;
+        if (podeFocar(alvo)) {
+          alvo.focus();
+          voltou = document.activeElement === alvo;
         }
+        if (!voltou && podeFocar(focoAlternativoRef?.current)) focoAlternativoRef.current.focus();
         onClose?.(evento);
       }}
       {...props}

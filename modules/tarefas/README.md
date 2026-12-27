@@ -23,6 +23,7 @@ Capacidades: `tarefas.ler` e `tarefas.escrever`.
 - A lista ordena por prazo, hora e identificador. Hora ausente vem por último no dia. A tela mostra até 100 linhas por grupo e pode mostrar mais sob demanda.
 - Lista e Quadro usam a mesma consulta e preservam o filtro no endereço. O Quadro agrupa pausadas em Em andamento e mostra as 20 conclusões mais recentes antes de “Ver mais”.
 - O comando de mover confirma situação e posição juntos. Vale a última gravação confirmada pelo servidor, inclusive entre abas. Prazo e prioridade continuam os mesmos.
+- O aplicativo é o único que move no Quadro, pois o pedido altera a ordem pessoal. Clientes de fora continuam usando os comandos de situação da tarefa.
 - A posição pertence ao titular. Tarefas antigas usam o identificador como posição virtual. Quando as posições vizinhas não deixam espaço, só a coluna de destino é espaçada de novo. A exportação usa números de ordem.
 - A criação manda todos os campos: o serviço não completa o que a tela não mostrou.
 - A tarefa nasce em aberto. Iniciar, pausar, cancelar, concluir, reabrir, excluir e restaurar são comandos próprios, com recibo.

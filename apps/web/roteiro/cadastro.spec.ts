@@ -128,6 +128,48 @@ for (const acao of ["Salvar no painel", "Fazer depois"]) {
   });
 }
 
+test("ida interrompida ao Painel volta a proteger o texto novo", async ({ page }) => {
+  await cadastrar(page);
+  const campo = titulo(page);
+  const avisos = ouvirAvisosDeSaida(page);
+  await campo.click();
+  await campo.fill("Texto antes de sair");
+  const documento = await page.evaluate(() => performance.timeOrigin);
+  let interromper = () => {};
+  const aguardarInterrupcao = new Promise<void>((pronto) => {
+    interromper = pronto;
+  });
+  const painel = (url: URL) => url.pathname === ENDERECOS.painel;
+  await page.route(painel, async (rota) => {
+    await aguardarInterrupcao;
+    await rota.abort("aborted").catch(() => {});
+  });
+  const ida = page.waitForRequest(
+    (pedido) => pedido.isNavigationRequest() && painel(new URL(pedido.url())),
+  );
+  try {
+    await page.getByRole("button", { name: "Fazer depois" }).evaluate((elemento) => {
+      if (elemento instanceof HTMLButtonElement) elemento.click();
+    });
+    await ida;
+    await page.evaluate(() => window.stop());
+  } finally {
+    interromper();
+    await page.unroute(painel);
+  }
+
+  await expect(page).toHaveURL("/primeiro-acesso");
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documento);
+  expect(avisos).toEqual([]);
+  await expect(campo).toHaveValue("Texto antes de sair");
+  await campo.fill("Outro texto por salvar");
+  await page.evaluate(() => {
+    setTimeout(() => window.location.reload());
+  });
+  await expect.poll(() => avisos).toEqual(["beforeunload"]);
+  await expect(campo).toHaveValue("Outro texto por salvar");
+});
+
 test("o primeiro acesso oferece só o que existe", async ({ page }) => {
   await cadastrar(page);
 
