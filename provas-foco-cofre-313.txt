@@ -1,0 +1,6 @@
+provas/foco-cofre-313 (198906fc82106fd443de91cc16baea3cecf1c25b): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 315 s, 0 passaram, 4 falharam, 0 pulados
+  2x cofre-regressao chromium ⇒ ERRADO um item adulterado não esconde os outros: Error: expect(locator).toBeVisible() failed CERTO limpeza recusada depois de bloquear avisa que a senha ficou copiada CERTO renovação recusada conserva o rascunho e pede a senha CERTO conflito permite guardar a edição como cópia
+  2x cofre-regressao webkit ⇒ ERRADO um item adulterado não esconde os outros: Error: expect(locator).toBeVisible() failed CERTO limpeza recusada depois de bloquear avisa que a senha ficou copiada CERTO renovação recusada conserva o rascunho e pede a senha CERTO conflito permite guardar a edição como cópia
