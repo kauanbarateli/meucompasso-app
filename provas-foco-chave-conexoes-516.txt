@@ -1,0 +1,4 @@
+provas/foco-chave-conexoes-516 (7d87ac53161d376f7909fb2197f6a4e1f654e2cc): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 123 s, 422 passaram, 0 falharam, 1 pulados
