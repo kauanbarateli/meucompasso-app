@@ -1,0 +1,7 @@
+provas/foco-gmail-envio-b (1006ff11abb48013aa067f153778d6073a2d919f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 39 s, 73 passaram, 1 falharam, 0 pulados
+  1x não envia anexos sem confirmar versões, tamanhos e teto ⇒ AssertionError: expected { situacao: 'nao_enviado', …(1) } to deeply equal { situacao: 'nao_enviado', …(1) } at /home/runner/work/meucompasso-app/meucompasso-app/packages/conectores/tests/gmail-envio.test.ts:155:53 at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+  diferença: -   "motivo": "anexo_indisponivel",
+  diferença: +   "motivo": "mensagem_invalida",
