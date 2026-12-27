@@ -1,0 +1,7 @@
+provas/foco-chave-conexoes-511 (9e004ad9eb75aac71ed7a4d742982301053fe76e): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 129 s, 406 passaram, 1 falharam, 1 pulados
+  1x a conta simulada pede reconexão, com a tela de pé e nada enviado ao Google ⇒ AssertionError: expected [ 'conectado' ] to deeply equal [ 'ativa' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/google-de-verdade.banco.test.ts:139:60 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  diferença: -   "ativa",
+  diferença: +   "conectado",
