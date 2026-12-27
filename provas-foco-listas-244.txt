@@ -1,0 +1,8 @@
+provas/foco-listas-244 (8f80efc51e77824716b85fd973223fcd492234d7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 35 s, 94 passaram, 2 falharam, 0 pulados
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: public.drive_copies: expected [ 'changed_at', …(9) ] to deeply equal [ 'changed_at', …(10) ] at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:488:52) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/test
+  1x toda tabela com dado de pessoa o serviço usa o esquema só para chamar funções, sem tocar em tabela ⇒ AssertionError: expected [ 'conta_ativa_para_limpeza', …(5) ] to deeply equal [ 'conta_ativa_para_limpeza', …(4) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1601:45 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at as
+  diferença: -   "refused_at",
+  diferença: +   "omitir_nomes_da_operacao",
