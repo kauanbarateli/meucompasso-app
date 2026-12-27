@@ -1,0 +1,4 @@
+provas/foco-safari-80-a (469843ef34b368e7f272a47eb6313bf4e52d4bd5): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 438 s, 40 passaram, 0 falharam, 0 pulados
