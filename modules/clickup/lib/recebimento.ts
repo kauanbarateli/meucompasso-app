@@ -12,7 +12,7 @@ export interface FontesDoRecebimento {
   localizar(canal: string): Promise<CanalParaRecebimento | null>;
   /** Confirma deduplicação e trabalho juntos antes de voltar; desativado retorna ignorado. */
   registrar(canal: CanalParaRecebimento, aviso: AvisoClickUp): Promise<"gravado" | "ignorado">;
-  disparar(): void;
+  disparar(canal: CanalParaRecebimento): void;
 }
 
 async function lerBytes(pedido: Request): Promise<Uint8Array | null> {
@@ -49,7 +49,7 @@ export function criarRecebedorDeAvisos(fontes: FontesDoRecebimento) {
       const resultado = await fontes.registrar(canal, aviso);
       if (resultado === "gravado") {
         try {
-          fontes.disparar();
+          fontes.disparar(canal);
         } catch {
           /* O registro confirmado fica para o agendador. */
         }

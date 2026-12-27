@@ -1218,7 +1218,8 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
       ],
     },
     {
-      motivo: "Controle técnico da cópia de segurança: chaves do que mudou, sem conteúdo, e avisos.",
+      motivo:
+        "Controle técnico da cópia de segurança: chaves do que mudou, sem conteúdo, e avisos.",
       tabelas: [
         "recovery.changes",
         "recovery.state",

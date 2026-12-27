@@ -5,6 +5,7 @@ import { fuso } from "@app/base/tempo";
 import {
   apagarCopiaDaConexao,
   criarClickupNoServidor,
+  faltaParaOAviso,
   registrarAvisoClickUp,
   retomarAvisosDaConexao,
 } from "@app/clickup/servidor";
@@ -20,7 +21,7 @@ import { criarSegredos } from "@app/servidor/segredos";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { criarRotaDeAvisosClickUp } from "../servidor/avisos-clickup.ts";
+import { criarRotaDeAvisosClickUp, rodarAteOAviso } from "../servidor/avisos-clickup.ts";
 
 const SEGUNDO = 1_000;
 const MIN = 60 * SEGUNDO;
@@ -519,6 +520,49 @@ it("um aviso logo depois de uma carga espera o intervalo mínimo", async () => {
   await passar(MIN);
   await assentar();
   expect(await copia(p)).toBe(2);
+});
+
+it("o segundo aviso em menos de um minuto é atendido sem esperar outro uso", async () => {
+  const { p, token, canal } = await comTarefas(dados(1));
+  await passar(QUINZE);
+  await executar();
+  simulado.registrar(token, dados(2));
+  expect(await avisar(p, canal, "logo-em-seguida", 1)).toBe("gravado");
+  const esperas: number[] = [];
+  await rodarAteOAviso(
+    {
+      canal,
+      falta: () =>
+        ambiente.banco.comoPessoa(p.titular, (banco) => faltaParaOAviso(contexto(banco, p), canal)),
+    },
+    executar,
+    async (ms) => {
+      esperas.push(ms);
+      ambiente.relogio.avancar(ms);
+    },
+  );
+  await executar();
+  expect(esperas.length).toBeGreaterThan(0);
+  expect(Math.max(...esperas)).toBeLessThanOrEqual(MIN);
+  expect(await copia(p)).toBe(2);
+});
+
+it("uma queda não é apresentada como pedido de espera", async () => {
+  const { p, conexao } = await comTarefas(dados(1));
+  foraDoAr = true;
+  await passar(QUINZE);
+  await executar();
+  const catalogo = await p.consulta("catalogoClickUp", { conexao });
+  expect(catalogo.corpo.data).toMatchObject({ esperando: false, semResposta: true });
+});
+
+it("o limite do ClickUp é apresentado como pedido de espera", async () => {
+  const { p, conexao, token } = await comTarefas(dados(1));
+  simulado.limitarProxima(token, 60 * 60);
+  await passar(QUINZE);
+  await executar();
+  const catalogo = await p.consulta("catalogoClickUp", { conexao });
+  expect(catalogo.corpo.data).toMatchObject({ esperando: true, semResposta: false });
 });
 
 it("aviso e marca saem depois de trinta dias", async () => {

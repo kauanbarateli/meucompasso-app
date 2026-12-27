@@ -1,3 +1,5 @@
+"use client";
+
 /** A busca na casca: o botão do menu, o atalho do teclado e a janela. */
 import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { Icone } from "@app/ui";

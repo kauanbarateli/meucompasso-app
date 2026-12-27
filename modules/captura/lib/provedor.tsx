@@ -3,7 +3,7 @@
 import { useComando } from "@app/cliente/comandos";
 import type { Comando } from "@app/cliente/dados";
 import { useCliente, useRevalidar } from "@app/cliente/interface";
-import { Botao, Icone } from "@app/ui";
+import { Botao, Icone, useCliqueAntesDaCarga } from "@app/ui";
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 import { respostaCapturas } from "../contrato.ts";
 import { CONSULTAS, desfazerConversao, editar, excluir } from "./comandos.ts";
@@ -104,6 +104,8 @@ export function ProvedorDeCaptura({
   } | null>(null);
   const [aviso, setAviso] = useState<(Aviso & { numero: number }) | null>(null);
   const numeros = useRef(0);
+  const botaoFlutuante = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botaoFlutuante, "capturar");
   const revalidar = useRevalidar();
   const { dados: porta, navegacao } = useCliente();
   const { emOrdem, enviando } = useEnvio();
@@ -165,6 +167,8 @@ export function ProvedorDeCaptura({
       {children}
       {flutuante && (
         <Botao
+          ref={botaoFlutuante}
+          {...antesDaCarga}
           className="captura-flutuante"
           onClick={(evento) => abrir({ tipo: "nova" }, evento.currentTarget)}
         >

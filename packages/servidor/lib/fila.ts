@@ -30,14 +30,23 @@ export const somar = (momento: Instante, ms: number) => new Date(Date.parse(mome
  * Devolve à fila o que teve a posse vencida. Quem ainda está com a linha travada não é
  * tocado: a própria transação dele se recusa a concluir.
  */
-export async function recuperarVencidas(banco: Transacao, agora: Instante) {
+export async function recuperarVencidas(
+  banco: Transacao,
+  agora: Instante,
+  /** Módulos que deixam algo certo quando a fila desiste. */
+  comDesistencia: readonly string[] = [],
+) {
   const suspensa = sql`NOT public.conta_ativa_para_limpeza(jobs.owner_id)`;
   const esgotado = sql`attempts >= ${LIMITES.tentativas} AND NOT (${suspensa})`;
-  const { rows } = await sql<{ modulo: string; status: string; tentativas: number }>`
+  // O processo caiu na última tentativa e o módulo tem o que acertar: aqui não se escreve no
+  // papel do titular. A posse é renovada, e o executor grava a falha junto com a desistência.
+  const aEncerrar = sql`(${esgotado}) AND kind = ANY (${[...comDesistencia]}::text[])`;
+  const { rows } = await sql<Posse & { status: string }>`
     UPDATE jobs SET
-      status = CASE WHEN ${esgotado} THEN 'failed' ELSE 'pending' END,
-      finished_at = CASE WHEN ${esgotado} THEN ${agora}::timestamptz END,
-      lease_until = NULL,
+      status = CASE WHEN ${aEncerrar} THEN 'running'
+                    WHEN ${esgotado} THEN 'failed' ELSE 'pending' END,
+      finished_at = CASE WHEN ${esgotado} AND NOT (${aEncerrar}) THEN ${agora}::timestamptz END,
+      lease_until = CASE WHEN ${aEncerrar} THEN ${somar(agora, LIMITES.posseMs)}::timestamptz END,
       attempts = CASE WHEN ${suspensa} THEN greatest(attempts - 1, 0) ELSE attempts END,
       version = version + 1,
       error_type = 'PosseVencida',
@@ -48,7 +57,9 @@ export async function recuperarVencidas(banco: Transacao, agora: Instante) {
         AND public.conta_ativa_para_limpeza(owner_id) IS NOT NULL
       FOR UPDATE SKIP LOCKED
     ))
-    RETURNING kind AS modulo, status, attempts AS tentativas
+    RETURNING owner_id AS titular, id, version AS versao, kind AS modulo, status,
+      entity_type AS tipo, entity_id AS entidade, attempts AS tentativas,
+      created_at AS "criadoEm", lease_until AS "venceEm", false AS "naExclusao"
   `.execute(banco);
   return rows;
 }
@@ -136,6 +147,7 @@ export async function tomar(
     verificarCorreio = false,
     verificarExclusoes = false,
     revogacoes = [] as readonly string[],
+    comDesistencia = [] as readonly string[],
     conferirFila = undefined as
       | ((banco: Transacao, agora: Instante) => Promise<AlertaDeOperacao | null>)
       | undefined,
@@ -181,16 +193,18 @@ export async function tomar(
   if (estado?.bloqueada !== false)
     return {
       recuperadas: [],
+      aEncerrar: [] as Posse[],
       posses: [],
       correio: false,
       exclusoes: false,
       alertas: estado?.alertas ?? [],
       alertaFila,
     };
-  const recuperadas = await recuperarVencidas(banco, agora);
+  const recuperadas = await recuperarVencidas(banco, agora, comDesistencia);
   const { rows } = await consultaDeTomada(modulos, agora, revogacoes).execute(banco);
   return {
     recuperadas,
+    aEncerrar: recuperadas.filter((linha) => linha.status === "running") as Posse[],
     posses: rows as Posse[],
     correio: estado?.correio ?? false,
     exclusoes: estado?.exclusoes ?? false,
