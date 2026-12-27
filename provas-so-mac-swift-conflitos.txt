@@ -1,0 +1,4 @@
+provas/so-mac-swift-conflitos (d3224a913bdbd3ffb4a5d9400a2b11e8085cd1e3): VERMELHO
+minutos: 0
+Só o Mac (swift): o Linux não rodou nesta rodada
+sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
