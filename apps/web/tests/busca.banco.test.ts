@@ -1,0 +1,486 @@
+/** A busca pela API e pela fila, com os módulos de verdade (MC23-01). */
+import type { Id } from "@app/base/identificadores";
+import { respostaDaBusca, respostaDosRecentes } from "@app/busca/contrato";
+import { criarBuscaNoServidor, pedirReconstrucaoDaBusca } from "@app/busca/servidor";
+import { documentoDoTexto } from "@app/notas/dominio";
+import type { ModuloNoServidor } from "@app/servidor/modulo";
+import { criarExecutor } from "@app/servidor/trabalhos";
+import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { CONTA, MODULOS } from "../servidor/montagem.ts";
+
+let ambiente: Ambiente;
+let a: Pessoa;
+let b: Pessoa;
+beforeAll(async () => {
+  ambiente = await abrirAmbiente({ modulos: MODULOS, conta: CONTA });
+});
+beforeEach(async () => {
+  a = await ambiente.pessoa();
+  b = await ambiente.pessoa();
+});
+afterAll(() => ambiente?.fechar());
+
+const fila = () =>
+  criarExecutor({
+    ...ambiente.fontes,
+    modulos: MODULOS.filter(({ id }) => id === "busca"),
+  }).executar();
+
+const novos = (campos: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(campos).map(([campo, next]) => [campo, { next }]));
+
+async function aplicar(comando: string, dados: Record<string, unknown>, quem = a) {
+  expect((await quem.comando(comando, dados)).corpo.receipt, comando).toMatchObject({
+    result: "applied",
+  });
+}
+async function criar(comando: string, campos: Record<string, unknown>, quem = a) {
+  const id = ambiente.novoId();
+  await aplicar(comando, { entity_id: id, changes: novos(campos) }, quem);
+  return id;
+}
+const tarefa = (title: string, quem = a, description = "") =>
+  criar("criarTarefa", { title, description, due_on: null }, quem);
+const nota = (title: string, texto: string, quem = a) =>
+  criar("criarNota", { title, content: documentoDoTexto(texto), notebook_id: null }, quem);
+const projeto = (name: string, quem = a) => criar("criarProjeto", { name }, quem);
+
+function pedir(termo: string, quem = a, extra: Record<string, string> = {}) {
+  return ambiente.api.tratar(
+    new Request(`${ORIGEM}/api/v1/consultas/buscar`, {
+      method: "POST",
+      headers: { ...quem.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+      body: JSON.stringify({ termo, ...extra }),
+    }),
+  );
+}
+async function buscar(termo: string, quem = a, extra: Record<string, string> = {}) {
+  const resposta = await pedir(termo, quem, extra);
+  expect(resposta.status).toBe(200);
+  return respostaDaBusca.parse((await resposta.json()).data);
+}
+const achados = async (termo: string, quem = a) =>
+  (await buscar(termo, quem)).grupos.flatMap(({ itens }) => itens.map(({ id }) => id));
+const recentes = async (quem = a) =>
+  respostaDosRecentes.parse((await quem.consulta("buscasRecentes")).corpo.data).itens;
+const abrir = (tipo: string, id: string, quem = a) =>
+  quem.comando("registrarAbertura", {
+    entity_id: ambiente.novoId(),
+    changes: novos({ record_type: tipo, record_id: id }),
+  });
+const excluir = (comando: string, id: string) =>
+  aplicar(comando, { entity_id: id, observed_version: 1 });
+const desativar = (modulo: string) =>
+  criar("criarEscolhaDeModulo", { module: modulo, hidden: false, disabled: true });
+
+describe("achar", () => {
+  it("acentos e maiúsculas não impedem, e o começo da palavra basta", async () => {
+    const id = await nota("Ensaio", "Estudo de Tipografia e hierarquia.");
+    await fila();
+
+    for (const termo of ["tipo", "TIPOGRAFIA", "tipógraf", "hierarq tip"]) {
+      expect(await achados(termo), termo).toEqual([id]);
+    }
+    const [grupo] = (await buscar("tipo")).grupos;
+    expect(grupo).toMatchObject({
+      tipo: "nota",
+      nome: "Notas",
+      destino: { tela: "/notas", parametro: "nota" },
+      itens: [{ origem: "Notas rápidas" }],
+    });
+    expect(grupo?.itens[0]?.trecho).toContainEqual({ texto: "Tipo", destaque: true });
+    expect(await achados("grafia")).toEqual([]);
+  });
+
+  it("separa por tipo, diz o projeto da tarefa e corta em cinco com Ver mais", async () => {
+    const alvo = await projeto("Aurora campanha");
+    const tarefas = [];
+    for (let i = 0; i < 7; i++) tarefas.push(await tarefa(`Campanha ${i}`));
+    await aplicar("vincularTarefa", {
+      entity_id: tarefas[6] as string,
+      observed_version: 1,
+      changes: { project: { seen: null, next: alvo } },
+    });
+    await nota("Campanha", "Briefing.");
+    await fila();
+
+    const { grupos } = await buscar("campanha");
+    expect(grupos.map(({ nome, itens, mais }) => [nome, itens.length, mais])).toEqual([
+      ["Tarefas", 5, true],
+      ["Notas", 1, false],
+      ["Projetos", 1, false],
+    ]);
+    expect(grupos[0]?.itens[0]).toMatchObject({ id: tarefas[6], origem: "Aurora campanha" });
+    const ampliado = await buscar("campanha", a, { grupo: "tarefa" });
+    expect(ampliado.grupos).toHaveLength(1);
+    expect(ampliado.grupos[0]?.itens).toHaveLength(7);
+  });
+
+  it("monta o índice do que já existia, em páginas, a partir do trabalho da migração", async () => {
+    const id = await tarefa("Relatório anual");
+    await ambiente.comoAdmin("DELETE FROM jobs WHERE owner_id = $1 AND kind = 'busca'", [
+      a.titular,
+    ]);
+    expect(await achados("relatorio")).toEqual([]);
+    await ambiente.comoAdmin(
+      `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+       VALUES ($1, $2, 'busca', 'indice', $1, $3)`,
+      [a.titular, ambiente.novoId(), ambiente.relogio.agora()],
+    );
+    // Trabalho só pendente prepara; incompleta é só com página que falhou de vez.
+    expect(await buscar("relatorio")).toMatchObject({ preparando: true, incompleta: false });
+    await fila();
+    await fila();
+    expect(await achados("relatorio")).toEqual([id]);
+    expect((await buscar("nadaassim")).preparando).toBe(false);
+  });
+});
+
+describe("biblioteca, vínculos e versões", () => {
+  it("acha livro pelo autor e filme pelo título, e a obra excluída some", async () => {
+    const livro = await criar("criarLivro", {
+      title: "O avesso da chuva",
+      author: "Marina Sampaio",
+      edition: null,
+      page_count: 200,
+      initial_page: 1,
+    });
+    const filme = await criar("criarFilme", {
+      title: "Chuva de julho",
+      release_year: null,
+      duration_minutes: 100,
+      initial_minute: null,
+    });
+    await fila();
+
+    expect(await achados("sampaio")).toEqual([livro]);
+    const [grupo] = (await buscar("chuva")).grupos;
+    expect(grupo).toMatchObject({
+      tipo: "obra",
+      nome: "Biblioteca",
+      destino: { tela: "/biblioteca", parametro: "obra" },
+    });
+    expect(grupo?.itens.map(({ id, origem }) => [id, origem]).sort()).toEqual(
+      [
+        [livro, "Livro"],
+        [filme, "Filme"],
+      ].sort(),
+    );
+    for (const obra of [livro, filme]) {
+      await aplicar("excluirObra", {
+        entity_id: obra,
+        observed_version: 1,
+        changes: { deleted: { seen: false, next: true } },
+      });
+    }
+    expect(await achados("chuva")).toEqual([]);
+  });
+
+  it("diz o projeto do registro ligado, depois de onde ele já é", async () => {
+    const alvo = await projeto("Aurora");
+    const id = await nota("Briefing", "Texto.");
+    const vinculo = await criar("vincularRegistro", { project: alvo, kind: "nota", target: id });
+    await fila();
+    const origem = async () => (await buscar("briefing")).grupos[0]?.itens[0]?.origem;
+
+    expect(await origem()).toBe("Notas rápidas · Aurora");
+    await aplicar("desvincularRegistro", { entity_id: vinculo, observed_version: 1, changes: {} });
+    expect(await origem()).toBe("Notas rápidas");
+  });
+
+  it("acha a nota uma vez só, pela versão atual", async () => {
+    const id = await nota("Roteiro", "capítulo publicado");
+    const versao = await criar("guardarVersaoDaNota", {
+      note_id: id,
+      title: "Roteiro",
+      content: documentoDoTexto("capítulo recusado"),
+    });
+    await fila();
+
+    expect(await achados("roteiro")).toEqual([id]);
+    expect(await achados("publicado")).toEqual([id]);
+    expect(await achados("recusado")).toEqual([]);
+
+    // Escolhida a outra, é ela que a busca passa a achar.
+    // A escolha é uma edição: cada campo diz o que se via e o que passa a valer.
+    await aplicar("escolherVersaoDaNota", {
+      entity_id: versao,
+      observed_version: 1,
+      changes: {
+        escolha: { seen: null, next: "recusada" },
+        nota_vista: { seen: null, next: 1 },
+        nova_nota_id: { seen: null, next: null },
+      },
+    });
+    await fila();
+    expect(await achados("recusado")).toEqual([id]);
+    expect(await achados("publicado")).toEqual([]);
+  });
+});
+
+describe("o que sai da fonte não aparece", () => {
+  it("a nota excluída some na hora, antes de a fila andar, e depois sai do índice", async () => {
+    const id = await nota("Segredo de estoque", "Texto.");
+    await fila();
+    expect(await achados("estoque")).toEqual([id]);
+
+    await excluir("excluirNota", id);
+    expect(await achados("estoque")).toEqual([]);
+    await fila();
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM search_entries WHERE entity_id = $1", [id]),
+    ).toEqual([]);
+  });
+
+  it("excluir o caderno com as notas também tira as notas do índice", async () => {
+    const caderno = await criar("criarCaderno", { name: "Arquivo" });
+    const id = await criar("criarNota", {
+      title: "Guardada",
+      content: documentoDoTexto("conteudo"),
+      notebook_id: caderno,
+    });
+    await fila();
+    await aplicar("excluirCaderno", {
+      entity_id: caderno,
+      observed_version: 1,
+      changes: { deleted: { seen: false, next: true }, notes_to: { seen: null, next: "trash" } },
+    });
+    await fila();
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM search_entries WHERE entity_id = $1", [id]),
+    ).toEqual([]);
+  });
+
+  it("o texto que mudou vale o de agora, mesmo com o índice velho", async () => {
+    const id = await tarefa("Comprar tinta");
+    await fila();
+    await aplicar("editarTarefa", {
+      entity_id: id,
+      observed_version: 1,
+      changes: { title: { seen: "Comprar tinta", next: "Comprar papel" } },
+    });
+    expect(await achados("tinta")).toEqual([]);
+    await fila();
+    expect(await achados("papel")).toEqual([id]);
+  });
+});
+
+describe("a conta B nunca recebe resultado de A", () => {
+  it("nem pelo índice, nem com o índice adulterado", async () => {
+    const tarefaDeA = await tarefa("Contrato confidencial");
+    const notaDeA = await nota("Contrato", "cláusulas confidenciais");
+    const projetoDeA = await projeto("Contrato Aurora");
+    await fila();
+    expect(await achados("contrato", b)).toEqual([]);
+
+    // Alguém copia as linhas do índice de A para B, apontando para os registros de A.
+    await ambiente.comoAdmin(
+      `INSERT INTO search_entries (owner_id, entity_type, entity_id, title_words, words, changed_at)
+       SELECT $2, entity_type, entity_id, title_words, words, changed_at
+         FROM search_entries WHERE owner_id = $1`,
+      [a.titular, b.titular],
+    );
+    expect(await buscar("contrato", b)).toMatchObject({ grupos: [] });
+    for (const [tipo, id] of [
+      ["tarefa", tarefaDeA],
+      ["nota", notaDeA],
+      ["projeto", projetoDeA],
+    ] as const) {
+      expect((await abrir(tipo, id, b)).corpo.receipt).toMatchObject({
+        result: "rejected",
+        code: "registro_indisponivel",
+      });
+    }
+    await ambiente.comoAdmin(
+      `INSERT INTO search_recents (owner_id, id, entity_type, entity_id, opened_at)
+       VALUES ($1, $2, 'tarefa', $3, $4)`,
+      [b.titular, ambiente.novoId(), tarefaDeA, ambiente.relogio.agora()],
+    );
+    expect(await recentes(b)).toEqual([]);
+    expect(await achados("contrato")).toHaveLength(3);
+  });
+
+  it("palavras postas no índice não fazem o registro aparecer", async () => {
+    const id = await tarefa("Planilha");
+    await fila();
+    await ambiente.comoAdmin(
+      "UPDATE search_entries SET words = ' inventada', title_words = ' inventada' WHERE entity_id = $1",
+      [id],
+    );
+    expect(await achados("inventada")).toEqual([]);
+  });
+});
+
+describe("módulo desativado", () => {
+  it("diz que Notas está desativado, sem o conteúdo nem a contagem", async () => {
+    await nota("Ensaio", "tipografia");
+    const id = await tarefa("Revisar tipografia");
+    await fila();
+    await desativar("notas");
+
+    const resposta = await buscar("tipo");
+    expect(resposta.desativados).toEqual([{ nome: "Notas", por: "voce" }]);
+    expect(resposta.grupos.map(({ tipo, itens }) => [tipo, itens.map((i) => i.id)])).toEqual([
+      ["tarefa", [id]],
+    ]);
+    expect(JSON.stringify(resposta)).not.toContain("Ensaio");
+  });
+});
+
+describe("o texto da busca", () => {
+  it("só vai no corpo, e não fica no endereço nem no diagnóstico", async () => {
+    expect((await a.consulta("buscar", { termo: "sigiloso" })).status).toBe(404);
+    const comEndereco = await ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/buscar?termo=sigiloso`, {
+        method: "POST",
+        headers: { ...a.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify({ termo: "sigiloso" }),
+      }),
+    );
+    expect(comEndereco.status).toBe(400);
+    const deFora = await ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/buscar`, {
+        method: "POST",
+        headers: { ...a.cabecalhos, origin: "https://outra.invalid", "content-type": "text/plain" },
+        body: JSON.stringify({ termo: "sigiloso" }),
+      }),
+    );
+    expect(deFora.status).toBe(403);
+    await buscar("sigiloso");
+    expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("sigiloso");
+  });
+});
+
+describe("acessados recentemente", () => {
+  it("guarda os dez últimos, o mais novo primeiro, e some com o registro", async () => {
+    const ids = [];
+    for (let i = 0; i < 11; i++) ids.push(await tarefa(`Item ${i}`));
+    for (const id of ids) {
+      ambiente.relogio.avancar(1000);
+      expect((await abrir("tarefa", id)).corpo.receipt).toMatchObject({ result: "applied" });
+    }
+    ambiente.relogio.avancar(1000);
+    await abrir("tarefa", ids[5] as string);
+
+    const lista = await recentes();
+    expect(lista).toHaveLength(10);
+    expect(lista[0]).toMatchObject({
+      id: ids[5],
+      titulo: "Item 5",
+      grupo: "Tarefas",
+      destino: { tela: "/tarefas", parametro: "tarefa" },
+    });
+    expect(lista.map((item) => item.id)).not.toContain(ids[0]);
+
+    await excluir("excluirTarefa", ids[5] as string);
+    expect((await recentes()).map((item) => item.id)).not.toContain(ids[5]);
+    await fila();
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM search_recents WHERE entity_id = $1", [ids[5]]),
+    ).toEqual([]);
+  });
+});
+
+/** O mesmo trabalho que a publicação e a restauração gravam. */
+const reconstruir = () =>
+  ambiente.comoAdmin(
+    `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+     VALUES ($1, $2, 'busca', 'indice', $1, $3)`,
+    [a.titular, ambiente.novoId(), ambiente.relogio.agora()],
+  );
+const guardadas = (id: string) =>
+  ambiente.comoAdmin("SELECT words FROM search_entries WHERE owner_id = $1 AND entity_id = $2", [
+    a.titular,
+    id,
+  ]);
+
+describe("o índice se refaz e diz o que falta", () => {
+  it("retirado sem comando, como na restauração, as palavras saem quando ele se refaz", async () => {
+    const id = await tarefa("Assunto apagado");
+    const fica = await tarefa("Assunto que fica");
+    await fila();
+    expect((await abrir("tarefa", id)).corpo.receipt).toMatchObject({ result: "applied" });
+    await ambiente.comoAdmin("DELETE FROM tasks WHERE owner_id = $1 AND id = $2", [a.titular, id]);
+    expect(await guardadas(id)).toHaveLength(1);
+
+    // O comando vale para o banco inteiro: esta conta é uma das que entram na fila.
+    const naFila = await pedirReconstrucaoDaBusca(ambiente.fontes.banco, ambiente.relogio.agora());
+    expect(naFila).toBeGreaterThanOrEqual(1);
+    await fila();
+    await fila();
+
+    expect(await guardadas(id)).toEqual([]);
+    expect(await achados("assunto")).toEqual([fica]);
+    expect(
+      await ambiente.comoAdmin("SELECT 1 FROM search_recents WHERE owner_id = $1", [a.titular]),
+    ).toEqual([]);
+  });
+
+  it("uma página que falha de vez não para as seguintes, e a resposta diz que falta", async () => {
+    // A montagem anda em ordem de identificador: a que falha é a da primeira página.
+    const criadas = [await tarefa("Plano um"), await tarefa("Plano dois")].sort();
+    const [ruim, bom] = criadas as [Id, Id];
+    await fila();
+    const tarefas = MODULOS.find(({ id }) => id === "tarefas") as ModuloNoServidor;
+    const original = tarefas.busca?.fontes?.[0];
+    if (!original) throw new Error("Tarefas deixou de se declarar na busca.");
+    const quebrada = criarExecutor({
+      ...ambiente.fontes,
+      modulos: [
+        criarBuscaNoServidor({
+          ids: ambiente.fontes.ids,
+          modulos: [
+            {
+              ...tarefas,
+              busca: {
+                fontes: [
+                  {
+                    ...original,
+                    porPagina: 1,
+                    async ler(contexto, ids) {
+                      if (ids.includes(ruim)) throw new Error("Falha de prova.");
+                      return original.ler(contexto, ids);
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ],
+    });
+    await reconstruir();
+    const HORA = 3_600_000;
+    for (let volta = 0; volta < 30; volta++) {
+      await quebrada.executar();
+      ambiente.relogio.avancar(HORA);
+    }
+    ambiente.relogio.avancar(-30 * HORA);
+
+    const resposta = await buscar("plano");
+    expect(resposta.grupos.flatMap(({ itens }) => itens.map(({ id }) => id))).toEqual([bom]);
+    expect(resposta).toMatchObject({ preparando: false, incompleta: true });
+
+    // Refeito sem a falha, o aviso sai e o que faltava volta.
+    await reconstruir();
+    await fila();
+    await fila();
+    await fila();
+    expect((await buscar("plano")).incompleta).toBe(false);
+    expect((await achados("plano")).sort()).toEqual([ruim, bom].sort());
+  });
+
+  it("a nota arquivada se diz arquivada", async () => {
+    const id = await nota("Rascunho antigo", "Texto.");
+    await aplicar("editarNota", {
+      entity_id: id,
+      observed_version: 1,
+      changes: { archived: { seen: false, next: true } },
+    });
+    await fila();
+
+    const [grupo] = (await buscar("rascunho")).grupos;
+    expect(grupo?.itens).toMatchObject([{ id, origem: "Notas rápidas · Arquivada" }]);
+  });
+});
