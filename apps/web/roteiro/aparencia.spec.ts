@@ -26,7 +26,11 @@ test("volta à escolha anterior e avisa quando o envio não chega", async ({ pag
   await tema.selectOption("grafite");
   await expect(page.locator("html")).toHaveAttribute("data-mc-theme", "grafite");
   await liberar("sem_chegar");
-  await expect(page.getByRole("alert")).toContainText("Sem resposta");
+  const aviso = page.locator("section.conta-aparencia").getByRole("alert");
+  await expect(aviso).toHaveText("Sem resposta. Confira a conexão e tente de novo.");
+  await expect(
+    page.getByText("Sem resposta. Confira a conexão e tente de novo.", { exact: true }),
+  ).toHaveCount(1);
   await expect(tema).toHaveValue("sistema");
   await expect(page.locator("html")).not.toHaveAttribute("data-mc-theme", /.+/);
 });
@@ -38,9 +42,11 @@ test("redução do sistema prevalece sobre a escolha", async ({ page, app }) => 
   await expect(page.getByText("O sistema também reduz o movimento.")).toBeVisible();
   expect(
     await page.evaluate(() =>
-      getComputedStyle(document.documentElement).getPropertyValue("--mc-duracao-dialogo").trim(),
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--mc-duracao-dialogo"),
+      ),
     ),
-  ).toBe("0ms");
+  ).toBe(0);
 });
 
 test("o HTML da web traz o tema escolhido antes do cliente", async ({ page, app, casca }) => {
