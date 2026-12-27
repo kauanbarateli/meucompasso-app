@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/lugares-do-painel.test.ts", "modules/painel/tests/capa.test.ts", "modules/painel/tests/dominio.test.ts", "modules/painel/tests/local.test.ts", "modules/painel/tests/perfis.banco.test.ts", "modules/painel/tests/perfis.test.ts", "modules/painel/tests/seu-dia.test.ts"]}
