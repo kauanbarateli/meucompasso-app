@@ -1,4 +1,6 @@
-provas/foco-baixar-escala (d04a4657f3c717944ef08f69358e9d0b5063f48b): VERDE
+provas/foco-baixar-escala (d5d9aa7c29f877443b542050ed5c896a5a207f5b): VERDE
 minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 111 s, 1 passaram, 0 falharam, 0 pulados
+foco: success, 96 s, 1 passaram, 0 falharam, 0 pulados
+  medida 1x {"arquivos":4000,"tempo_ms":17326.051036,"memoria_rss_pico_bytes":409116672}
+  medida 1x {"arquivos":8000,"tempo_ms":36566.997721,"memoria_rss_pico_bytes":579215360}
