@@ -1,4 +1,11 @@
-import { type Fuso, instanteDaParede, paredeDe, somarDias } from "@app/base/tempo";
+import {
+  type DiaCivil,
+  diaCivil,
+  type Fuso,
+  instanteDaParede,
+  paredeDe,
+  somarDias,
+} from "@app/base/tempo";
 import type { Comando } from "@app/cliente/dados";
 import type { z } from "zod";
 import {
@@ -6,7 +13,14 @@ import {
   type respostaDetalheDaReserva,
   type respostaDetalheDoEvento,
 } from "../contrato.ts";
-import { type Categoria, type Compromisso, deslocarRepeticao, quandoDoEvento } from "../dominio.ts";
+import {
+  type Categoria,
+  type Compromisso,
+  deslocarRepeticao,
+  type Horario,
+  quandoDoEvento,
+  type Repeticao,
+} from "../dominio.ts";
 import { escreverHora, type HorarioDaSemana, type PosicaoNaSemana } from "./semana.ts";
 
 export type EventoLido = z.infer<typeof respostaDetalheDoEvento>;
@@ -34,8 +48,9 @@ export interface Rascunho {
   minutos: string;
   diaInteiro: boolean;
   repeticao: "" | "daily" | "weekly" | "monthly";
-  dias: number[];
-  ate: string;
+  dias: number[] | null;
+  ate: string | null;
+  repeticaoInicial: { data: DiaCivil; regra: Repeticao } | null;
 }
 
 export const comparar = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -45,10 +60,17 @@ export function dadosDaOcorrencia(ocorrencia: HorarioDaSemana, evento: EventoLid
   const excecao = definition.exceptions.find(
     (item) => item.original_date === ocorrencia.original_date,
   );
+  const substituto = excecao?.replacement;
+  const dados = substituto ?? definition;
   return {
-    ...ocorrencia,
-    location: excecao?.replacement?.location ?? definition.location ?? "",
-    description: excecao?.replacement?.description ?? definition.description ?? "",
+    title: dados.title,
+    category: dados.category,
+    location: dados.location ?? definition.location ?? "",
+    description: dados.description ?? definition.description ?? "",
+    schedule: {
+      ...dados.schedule,
+      date: substituto || !definition.recurrence ? dados.schedule.date : ocorrencia.original_date,
+    },
   };
 }
 
@@ -66,7 +88,7 @@ export function rascunhoDaJanela(
   return {
     tipo: reserva ? "reserva" : "evento",
     tarefa: reserva?.task_id ?? "",
-    title: reserva?.title ?? atual?.title ?? compromisso?.title ?? "",
+    title: reserva?.title ?? atual?.title ?? "",
     location: atual?.location ?? "",
     description: atual?.description ?? "",
     category: atual?.category ?? "work",
@@ -76,11 +98,9 @@ export function rascunhoDaJanela(
     minutos: String(minutos),
     diaInteiro: horario?.time === null,
     repeticao: regra?.frequency ?? "",
-    dias:
-      regra?.frequency === "weekly"
-        ? [...regra.weekdays]
-        : [new Date(`${date}T00:00:00Z`).getUTCDay()],
-    ate: regra?.until ?? "",
+    dias: null,
+    ate: null,
+    repeticaoInicial: regra && horario ? { data: horario.date, regra } : null,
   };
 }
 
@@ -94,8 +114,30 @@ export function horarioDoRascunho(rascunho: Rascunho, time_zone: Fuso) {
   };
 }
 
+function repeticaoDeslocada({ repeticaoInicial, date }: Rascunho) {
+  if (!repeticaoInicial) return null;
+  const { data, regra } = repeticaoInicial;
+  try {
+    return deslocarRepeticao({ schedule: { date: data }, recurrence: regra }, diaCivil(date));
+  } catch {
+    return regra;
+  }
+}
+
+export function diasDoRascunho(rascunho: Rascunho): readonly number[] {
+  if (rascunho.dias) return rascunho.dias;
+  const regra = repeticaoDeslocada(rascunho);
+  if (regra?.frequency === "weekly") return regra.weekdays;
+  const dia = new Date(`${rascunho.date}T00:00:00Z`).getUTCDay();
+  return Number.isNaN(dia) ? [] : [dia];
+}
+
+export function terminoDoRascunho(rascunho: Rascunho) {
+  return rascunho.ate ?? repeticaoDeslocada(rascunho)?.until ?? "";
+}
+
 export function lerEvento(rascunho: Rascunho, zona: Fuso) {
-  const { title, location, description, category, repeticao, dias, ate } = rascunho;
+  const { title, location, description, category, repeticao } = rascunho;
   return novoEvento.safeParse({
     title: title.trim(),
     location,
@@ -106,8 +148,8 @@ export function lerEvento(rascunho: Rascunho, zona: Fuso) {
       recurrence: repeticao
         ? {
             frequency: repeticao,
-            until: ate || null,
-            ...(repeticao === "weekly" && { weekdays: dias }),
+            until: terminoDoRascunho(rascunho) || null,
+            ...(repeticao === "weekly" && { weekdays: diasDoRascunho(rascunho) }),
           }
         : null,
     },
@@ -176,7 +218,7 @@ export function editarComandoDeEvento(
 
   const vistos = quandoDoEvento(base);
   let proximos = quandoDoEvento(quando);
-  if (base.recurrence) {
+  if (base.recurrence && quando.recurrence) {
     const dias =
       (Date.parse(quando.schedule.date) - Date.parse(original.schedule.date)) / 86_400_000;
     const schedule = comparar(quando.schedule, original.schedule)
@@ -243,8 +285,12 @@ export function excluirComando(
   };
 }
 
-export function destinoNoFuso(posicao: PosicaoNaSemana, fusoDaConta: Fuso, fusoDoEvento: Fuso) {
-  if (fusoDaConta === fusoDoEvento)
+export function destinoNoFuso(
+  posicao: PosicaoNaSemana,
+  fusoDaConta: Fuso,
+  { time_zone: fusoDoEvento, time }: Pick<Horario, "time_zone" | "time">,
+) {
+  if (time === null || fusoDaConta === fusoDoEvento)
     return { date: posicao.dia, time: escreverHora(posicao.minuto) };
   const instante = instanteDaParede(`${posicao.dia}T${escreverHora(posicao.minuto)}`, fusoDaConta);
   const destino = instante && paredeDe(instante, fusoDoEvento);

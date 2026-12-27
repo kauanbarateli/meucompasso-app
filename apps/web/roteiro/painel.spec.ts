@@ -613,6 +613,7 @@ test("o alvo da caixa não cobre o título nem a linha vizinha", async ({ page, 
   await criar(page, "Primeira");
   await criar(page, "Segunda");
   const linha = linhas(page).first();
+  await linha.scrollIntoViewIfNeeded();
   const alvo = await linha.locator("label").boundingBox();
   const titulo = await linha.locator(".item-lista-titulo").boundingBox();
   if (!alvo || !titulo) throw new Error("linha sem alvo ou sem título");

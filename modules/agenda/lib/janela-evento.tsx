@@ -18,6 +18,7 @@ import {
   type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -29,6 +30,7 @@ import {
   comparar,
   criarComandoDeEvento,
   destinoNoFuso,
+  diasDoRascunho,
   duracoes,
   type Escopo,
   type EventoLido,
@@ -40,13 +42,15 @@ import {
   type Rascunho,
   type ReservaLida,
   rascunhoDaJanela,
+  terminoDoRascunho,
 } from "./edicao.ts";
+import { avisoDoEventoIncerto, eventoPendente, prepararEvento } from "./eventos-pendentes.ts";
 import { HorariosJaReservados, useReservasDaTarefa } from "./reservas-da-tarefa.tsx";
 import { avisoDaReservaIncerta, prepararReserva, reservaPendente } from "./reservas-pendentes.ts";
 import { nomesDasCategorias } from "./semana.ts";
 
 type Detalhe = { evento?: EventoLido; reserva?: ReservaLida };
-type Salvar = (texto: string, desfazer?: Comando) => void;
+type Salvar = (texto: string, desfazer: Comando | undefined, focarNovoEvento: boolean) => void;
 
 const tarefasLidas = z.object({
   tarefas: z.array(z.object({ id: z.string(), title: z.string() })),
@@ -131,6 +135,7 @@ function CamposDoCompromisso({
 }) {
   const reserva = dados.tipo === "reserva";
   const mover = modo === "mover";
+  const diasMarcados = diasDoRascunho(dados);
   return (
     <>
       {modo === "nova" && (
@@ -265,12 +270,12 @@ function CamposDoCompromisso({
                     <label key={dia} className="agenda-escolha">
                       <input
                         type="checkbox"
-                        checked={dados.dias.includes(dia)}
+                        checked={diasMarcados.includes(dia)}
                         onChange={(evento) =>
                           mudar({
                             dias: evento.currentTarget.checked
-                              ? [...dados.dias, dia]
-                              : dados.dias.filter((atual) => atual !== dia),
+                              ? [...diasMarcados, dia]
+                              : diasMarcados.filter((atual) => atual !== dia),
                           })
                         }
                       />{" "}
@@ -284,7 +289,7 @@ function CamposDoCompromisso({
                   id={`${id}-fim`}
                   rotulo="Repetir até (opcional)"
                   type="date"
-                  value={dados.ate}
+                  value={terminoDoRascunho(dados)}
                   onChange={(evento) => mudar({ ate: evento.currentTarget.value })}
                 />
               )}
@@ -322,6 +327,7 @@ function FormularioDoCompromisso({
   pedirFechar,
   bloqueio,
   aoSalvar,
+  aoReler,
   erroDaSemana,
 }: {
   id: string;
@@ -332,15 +338,26 @@ function FormularioDoCompromisso({
   pedirFechar: () => void;
   bloqueio: { atual: () => boolean; pedirDescarte: () => void };
   aoSalvar: Salvar;
+  aoReler: () => void;
   erroDaSemana: boolean;
 }) {
   const cliente = useCliente();
   const { evento, reserva } = detalhe;
   const zona = reserva?.schedule.time_zone ?? evento?.definition.schedule.time_zone ?? fuso;
+  const [eventoExibido, setEventoExibido] = useState(() =>
+    janela.modo === "nova" ? eventoPendente(cliente.dados) : undefined,
+  );
   const [dados, setDados] = useState(() => {
+    if (eventoExibido) return eventoExibido.rascunho;
     const inicial = rascunhoDaJanela(janela, evento, reserva);
     return janela.modo === "mover"
-      ? { ...inicial, ...destinoNoFuso(janela.posicao, fuso, zona) }
+      ? {
+          ...inicial,
+          ...destinoNoFuso(janela.posicao, fuso, {
+            time_zone: zona,
+            time: inicial.diaInteiro ? null : inicial.time,
+          }),
+        }
       : inicial;
   });
   const original = useRef(dados);
@@ -350,10 +367,14 @@ function FormularioDoCompromisso({
   const reservaConcluida = useRef(false);
   const pendente = useRef<Operacao | null>(null);
   const [reservaExibida, setReservaExibida] = useState<ReturnType<typeof reservaPendente>>();
-  const idNovo = useRef<string | null>(null);
-  const [falha, setFalha] = useState<string | null>(null);
-  const [semRecibo, setSemRecibo] = useState(false);
+  const edicaoIncerta = useRef(false);
+  const [falha, setFalha] = useState<string | null>(eventoExibido ? avisoDoEventoIncerto : null);
+  const [semRecibo, setSemRecibo] = useState(Boolean(eventoExibido));
   const [acaoPendente, setAcaoPendente] = useState<Acao | null>(null);
+  const confirmarExclusao = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (acaoPendente === "excluir") confirmarExclusao.current?.focus();
+  }, [acaoPendente]);
   const [escopo, setEscopo] = useState<Escopo>("one");
   const [descartar, mostrarDescarte] = useState(false);
   const [tarefaConfirmada, confirmarTarefa] = useState<string>();
@@ -402,6 +423,7 @@ function FormularioDoCompromisso({
     if (emEnvio.current || reservaConcluida.current) return;
     const compromisso = janela.modo === "nova" ? null : janela.ocorrencia;
     let comando: Comando | undefined;
+    let pedidoDoEvento = eventoExibido;
     let pedidoDaReserva = pedidoPendenteDaReserva;
     let desfazer: ((versao: number) => Comando) | undefined;
     const versao = evento?.version ?? reserva?.version;
@@ -424,23 +446,27 @@ function FormularioDoCompromisso({
           pedidoDaReserva = prepararReserva(cliente, leu.data.task_id, leu.data.quando);
         }
       }
-    } else {
+    } else if (!pedidoDoEvento) {
       const leu = lerEvento(dados, zona);
       if (leu.success) {
-        idNovo.current ??= cliente.ids.novo();
-        comando =
-          compromisso && evento
-            ? editarComandoDeEvento(
-                evento,
-                compromisso,
-                leu.data,
-                escopo,
-                janela.modo === "mover" ? "mover" : "editar",
-              )
-            : criarComandoDeEvento(idNovo.current, leu.data);
+        if (compromisso && evento) {
+          comando = editarComandoDeEvento(
+            evento,
+            compromisso,
+            leu.data,
+            escopo,
+            janela.modo === "mover" ? "mover" : "editar",
+          );
+        } else {
+          pedidoDoEvento = prepararEvento(
+            cliente,
+            criarComandoDeEvento(cliente.ids.novo(), leu.data),
+            dados,
+          );
+        }
       }
     }
-    if (!comando && !pedidoDaReserva) {
+    if (!comando && !pedidoDaReserva && !pedidoDoEvento) {
       setFalha(
         dados.tipo === "reserva" && !dados.tarefa
           ? "Selecione uma tarefa para reservar horário."
@@ -455,22 +481,25 @@ function FormularioDoCompromisso({
       return;
     }
     if (comando) pendente.current ??= criarOperacao(comando, cliente);
+    if (pedidoDoEvento) setEventoExibido(pedidoDoEvento);
     if (pedidoDaReserva) setReservaExibida(pedidoDaReserva);
     emEnvio.current = true;
     setOcupada(true);
     setFalha(null);
     try {
-      const enviar = pedidoDaReserva
-        ? pedidoDaReserva.enviar()
-        : pendente.current
-          ? cliente.dados.enviar(pendente.current)
-          : null;
+      const enviar =
+        pedidoDoEvento?.enviar() ??
+        pedidoDaReserva?.enviar() ??
+        (pendente.current && cliente.dados.enviar(pendente.current));
       if (!enviar) return;
       const recibo = await enviar;
+      setEventoExibido(undefined);
       setReservaExibida(undefined);
       pendente.current = null;
+      edicaoIncerta.current = false;
       setSemRecibo(false);
       if (recibo.result !== "applied") {
+        if (recibo.result === "conflict") aoReler();
         setFalha(
           recibo.result === "conflict"
             ? "Este compromisso mudou em outro aparelho. Copie as alterações que quer guardar e reabra o compromisso."
@@ -479,6 +508,14 @@ function FormularioDoCompromisso({
         return;
       }
       if (pedidoDaReserva) reservaConcluida.current = true;
+      const focarNovoEvento =
+        acao === "excluir" ||
+        janela.modo === "mover" ||
+        Boolean(
+          compromisso &&
+            (dados.date !== original.current.date ||
+              dados.diaInteiro !== original.current.diaInteiro),
+        );
       original.current = rascunho.current;
       emEnvio.current = false;
       aoSalvar(
@@ -488,20 +525,25 @@ function FormularioDoCompromisso({
             ? "Horário reservado."
             : "Compromisso salvo.",
         recibo.version && desfazer ? desfazer(recibo.version) : undefined,
+        focarNovoEvento,
       );
       fechar();
     } catch (erro) {
       const semResposta = erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
-      const aguardando = pedidoDaReserva && reservaPendente(cliente.dados, dados.tarefa);
-      setReservaExibida(aguardando);
-      if (!semResposta) pendente.current = null;
-      setSemRecibo(!pedidoDaReserva && semResposta);
+      const aguardandoReserva = pedidoDaReserva && reservaPendente(cliente.dados, dados.tarefa);
+      const aguardandoEvento = pedidoDoEvento && eventoPendente(cliente.dados);
+      edicaoIncerta.current ||= Boolean(pendente.current && semResposta);
+      if (!edicaoIncerta.current) pendente.current = null;
+      setEventoExibido(aguardandoEvento);
+      setReservaExibida(aguardandoReserva);
+      const semConfirmacao = Boolean(aguardandoEvento || edicaoIncerta.current);
+      setSemRecibo(semConfirmacao);
       setFalha(
-        semResposta
-          ? aguardando
+        semConfirmacao
+          ? avisoDoEventoIncerto
+          : aguardandoReserva && semResposta
             ? null
-            : "Ainda não chegou a confirmação. Tente enviar novamente."
-          : textoDaFalha(erro, "Não foi possível salvar o compromisso."),
+            : textoDaFalha(erro, "Não foi possível salvar o compromisso."),
       );
     } finally {
       setOcupada(false);
@@ -662,7 +704,7 @@ function FormularioDoCompromisso({
             Cancelar
           </Botao>
           {!conferirAntes && (
-            <Botao type="submit" variante="principal" carregando={ocupada}>
+            <Botao ref={confirmarExclusao} type="submit" variante="principal" carregando={ocupada}>
               {pedidoPendenteDaReserva
                 ? "Confirmar novamente"
                 : semRecibo
@@ -687,6 +729,7 @@ export function JanelaDaAgenda({
   focoAlternativo,
   aoFechar,
   aoSalvar,
+  aoReler,
 }: {
   janela: JanelaAberta;
   fuso: Fuso;
@@ -694,6 +737,7 @@ export function JanelaDaAgenda({
   focoAlternativo: RefObject<HTMLButtonElement | null>;
   aoFechar: () => void;
   aoSalvar: Salvar;
+  aoReler: () => void;
 }) {
   const { dados, segurarJanelas } = useCliente();
   const id = useId();
@@ -703,11 +747,16 @@ export function JanelaDaAgenda({
   const [erro, setErro] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const pedirDescarte = () => bloqueio.current.pedirDescarte();
+  const voltarAoNovoEvento = useRef(false);
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef: dialogo,
     segurar: () => bloqueio.current.atual(),
     aoImpedirVolta: pedirDescarte,
-    aoFechar,
+    aoFechar() {
+      if (voltarAoNovoEvento.current && !document.querySelector("dialog[open]"))
+        focoAlternativo.current?.focus();
+      aoFechar();
+    },
   });
 
   function pedirFechar() {
@@ -790,7 +839,11 @@ export function JanelaDaAgenda({
           fechar={fechar}
           pedirFechar={pedirFechar}
           bloqueio={bloqueio.current}
-          aoSalvar={aoSalvar}
+          aoSalvar={(texto, desfazer, focarNovoEvento) => {
+            voltarAoNovoEvento.current = focarNovoEvento;
+            aoSalvar(texto, desfazer, focarNovoEvento);
+          }}
+          aoReler={aoReler}
           erroDaSemana={erroDaSemana}
         />
       ) : (

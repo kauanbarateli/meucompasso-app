@@ -221,8 +221,9 @@ it("exporta só os eventos do titular e remove suas séries ativas e excluídas 
       banco,
     }),
   );
-  expect(exportado.eventos).toHaveLength(2);
-  expect(exportado.eventos).toEqual(
+  expect(exportado).toHaveProperty("eventos.length", 2);
+  expect(exportado).toHaveProperty(
+    "eventos",
     expect.arrayContaining([
       expect.objectContaining({ id, definition: comExcecao, deleted_at: expect.any(Date) }),
       expect.objectContaining({ id: ativo, deleted_at: null }),
@@ -302,6 +303,7 @@ it("permite ler com agenda.ler e exige agenda.escrever para mudar um evento", as
       sessaoDe: async () => ({
         titular: a.titular,
         canal: "agente",
+        doAplicativo: false,
         cliente: "cliente-sintetico",
         capacidades: new Set(["agenda.ler"]),
       }),
@@ -504,6 +506,7 @@ it("grava a data e o canal da exclusão e mantém a mesma versão que o recibo",
         sessaoDe: async () => ({
           titular: a.titular,
           canal: "agente",
+          doAplicativo: false,
           cliente: "outro-aparelho",
           capacidades: new Set(["agenda.escrever"]),
         }),

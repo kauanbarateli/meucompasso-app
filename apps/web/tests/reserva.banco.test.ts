@@ -241,6 +241,7 @@ it("cliente com apenas agenda.ler vê o horário ocupado, sem título nem identi
       sessaoDe: async () => ({
         titular: a.titular,
         canal: "agente",
+        doAplicativo: false,
         cliente: "agenda-sintetica",
         capacidades: new Set(["agenda.ler"]),
       }),
@@ -274,6 +275,7 @@ it("agenda.escrever só cria uma reserva com leitura de Tarefas e pode mover ou 
       sessaoDe: async () => ({
         titular: a.titular,
         canal: "agente",
+        doAplicativo: false,
         cliente: "agenda-sintetica",
         capacidades: new Set(["agenda.escrever"]),
       }),
@@ -365,6 +367,7 @@ it("localiza pela tarefa a reserva gravada, para uma janela que perdeu seu pedid
       sessaoDe: async () => ({
         titular: a.titular,
         canal: "agente",
+        doAplicativo: false,
         cliente: "agenda-sintetica",
         capacidades: new Set(["agenda.ler"]),
       }),

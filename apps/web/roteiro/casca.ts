@@ -43,7 +43,7 @@ function ambiente(nome: string): string {
 export async function criarConta(
   regiao = "America/Sao_Paulo",
   /** `semAceite` deixa a conta parada na tela do aceite. */
-  { semAceite = false } = {},
+  { semAceite = false, nome = "Clara Sintética" } = {},
 ): Promise<Acesso> {
   const endereco = ambiente("BANCO_SERVICO_URL");
   exigirBancoLocal(endereco);
@@ -58,7 +58,7 @@ export async function criarConta(
       email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
       senha: randomBytes(12).toString("hex"),
     };
-    const titular = await identidade.criarAcesso({ ...acesso, nome: "Clara Sintética" });
+    const titular = await identidade.criarAcesso({ ...acesso, nome });
     await banco.comoPessoa(titular, (transacao) =>
       contaNoServidor.criar(
         transacao,

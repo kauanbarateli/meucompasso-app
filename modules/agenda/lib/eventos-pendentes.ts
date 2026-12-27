@@ -1,0 +1,64 @@
+import {
+  type Comando,
+  criarOperacao,
+  FalhaDeDados,
+  type FontesDaOperacao,
+  type PortaDeDados,
+  type Recibo,
+} from "@app/cliente/dados";
+import type { Rascunho } from "./edicao.ts";
+
+interface PedidoDeEvento {
+  readonly rascunho: Rascunho;
+  enviar(): Promise<Recibo>;
+}
+
+// Uma criação sem recibo pertence ao cliente montado, mesmo quando a janela é fechada.
+const porConta = new WeakMap<PortaDeDados, PedidoDeEvento>();
+
+export const avisoDoEventoIncerto = "Ainda não chegou a confirmação. Tente enviar novamente.";
+
+export function eventoPendente(dados: PortaDeDados) {
+  return porConta.get(dados);
+}
+
+export function prepararEvento(
+  cliente: FontesDaOperacao & { dados: PortaDeDados },
+  comando: Comando,
+  rascunho: Rascunho,
+): PedidoDeEvento {
+  const { dados } = cliente;
+  const anterior = porConta.get(dados);
+  if (anterior) return anterior;
+
+  const operacao = criarOperacao(comando, cliente);
+  let envio: Promise<Recibo> | undefined;
+  let incerto = false;
+
+  function retirar() {
+    if (porConta.get(dados) === pedido) porConta.delete(dados);
+  }
+
+  const pedido = {
+    rascunho,
+    enviar() {
+      envio ??= Promise.resolve()
+        .then(() => dados.enviar(operacao))
+        .then(
+          (recibo) => {
+            retirar();
+            return recibo;
+          },
+          (erro: unknown) => {
+            incerto ||= !(erro instanceof FalhaDeDados) || erro.codigo === "sem_resposta";
+            if (!incerto) retirar();
+            envio = undefined;
+            throw erro;
+          },
+        );
+      return envio;
+    },
+  };
+  porConta.set(dados, pedido);
+  return pedido;
+}

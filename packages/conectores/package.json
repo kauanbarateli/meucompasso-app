@@ -6,6 +6,8 @@
     "./operacao": "./operacao.ts",
     "./simulador": "./simulador.ts",
     "./armazenamento": "./armazenamento.ts",
+    "./autorizacao": "./autorizacao.ts",
+    "./simulador-autorizacao": "./simulador-autorizacao.ts",
     "./simulador-armazenamento": "./simulador-armazenamento.ts"
   },
   "dependencies": {

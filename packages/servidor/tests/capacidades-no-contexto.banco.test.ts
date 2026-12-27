@@ -60,6 +60,7 @@ it("a consulta e a adicional usam as capacidades atuais da mesma sessão, inclus
       sessaoDe: async () => ({
         titular: a.titular,
         canal: "agente",
+        doAplicativo: false,
         cliente: "cliente-sintetico",
         capacidades,
       }),

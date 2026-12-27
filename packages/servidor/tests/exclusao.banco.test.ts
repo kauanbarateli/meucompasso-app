@@ -25,6 +25,7 @@ async function peloMac(pessoa: Pessoa, envelope: Envelope) {
         titular: pessoa.titular,
         canal: "mac",
         cliente: "mac",
+        doAplicativo: false,
         capacidades: "todas",
       }),
     },

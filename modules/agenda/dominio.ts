@@ -127,7 +127,10 @@ export type MudancaEmEvento =
   | { scope: "all"; action: "move"; schedule: Horario }
   | { scope: "all"; action: "delete" };
 
-export function deslocarRepeticao(evento: Quando, data: DiaCivil): Repeticao | null {
+export function deslocarRepeticao(
+  evento: { schedule: Pick<Horario, "date">; recurrence: Repeticao | null },
+  data: DiaCivil,
+): Repeticao | null {
   const regra = evento.recurrence;
   if (!regra) return null;
   const dias = (Date.parse(data) - Date.parse(evento.schedule.date)) / MILISSEGUNDOS_POR_DIA;
