@@ -1,0 +1,4 @@
+provas/foco-aviso-251 (ba3caec8cc7b59ffd3e9bf29aa609f8a90f32a44): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 39 s, 95 passaram, 0 falharam, 0 pulados
