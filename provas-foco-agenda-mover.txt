@@ -1,0 +1,5 @@
+provas/foco-agenda-mover (711bb6ef251bf2bdb02c5003ab7259d50d0f00b8): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 244 s, 58 passaram, 2 falharam, 0 pulados
+  2x [next] agenda.spec.ts › cria um evento pelo teclado, move o horário e reconhece sua categoria sem cor ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Mover evento' }).getByLabel('Horário', { exact: true }) Expected: "08:45" Timeout: 5000ms Error: element(s) not found Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Mover evento' }).getByLabel('H
