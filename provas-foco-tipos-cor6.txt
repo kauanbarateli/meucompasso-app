@@ -1,0 +1,20 @@
+provas/foco-tipos-cor6 (b635fe01e8ee7628600fb1c04cb0a6e42725f001): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 26 s
+  $ tsc -b
+  packages/sync/tests/cor6-adotar.test.ts(69,5): error TS2552: Cannot find name 'visto'. Did you mean 'vista'?
+  packages/sync/tests/cor6-adotar.test.ts(69,5): error TS2552: Cannot find name 'visto'. Did you mean 'vista'?
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1096 files in 872ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
