@@ -1,10 +1,8 @@
-provas/foco-agenda-google (5b30fcc8ccd94153587935899be60844848e4fd4): VERMELHO
-minutos: 3
+provas/foco-agenda-google (ef5076bc88a18abcae27fbf3be3a8dcdfdcb6f92): VERMELHO
+minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 162 s, 328 passaram, 4 falharam, 0 pulados
-  1x só o destino grava credencial no cofre, além da abertura que guarda o verificador ⇒ AssertionError: expected [ 'autorizacao.ts:iniciar', …(3) ] to deeply equal [ 'autorizacao.ts:iniciar', …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/conexoes/tests/destino.test.ts:66:59 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2
+foco: failure, 263 s, 329 passaram, 3 falharam, 0 pulados
   1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(28) ] to deeply equal [ …(27) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:169:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.
   1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: google_events sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:625:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompas
   1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.google_events: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:658:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-a
-  diferença: +   "ciclo.ts:gravar",
   diferença: +   "public.google_events",
