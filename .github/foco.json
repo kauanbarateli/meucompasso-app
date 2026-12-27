@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/acesso-cruzado-copia-google.banco.test.ts", "apps/web/tests/conexoes/drive-autorizacao.banco.test.ts", "apps/web/tests/gmail.banco.test.ts", "apps/web/tests/propostas-sonda.banco.test.ts", "apps/web/tests/repeticoes.banco.test.ts"]}
