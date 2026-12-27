@@ -8,13 +8,14 @@ import type { Relogio } from "@app/base/relogio";
 import { instante } from "@app/base/tempo";
 import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
-import { type EnviarEmail, simularEnvioDeEmail } from "@app/conectores/email";
+import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
 import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
 import { reunioesNoServidor } from "@app/reunioes/servidor";
 import { type Api, criarApi, type FontesDaApi, recusarPorVersao } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
+import { type Correio, conferirEnvio, criarCorreio } from "@app/servidor/email";
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
@@ -93,6 +94,8 @@ function exigirAmbiente(nome: string): string {
   return valor;
 }
 
+type PrepararEmail = () => MensagemDeEmail | undefined | Promise<MensagemDeEmail | undefined>;
+
 interface Montagem {
   api: Api;
   apiDeExportacao: ReturnType<typeof criarApiDeExportacao>;
@@ -108,7 +111,22 @@ interface Montagem {
   simulados: ReturnType<typeof provedoresDeDesenvolvimento>;
   identidade: Identidade;
   caixaDeEmail: ReturnType<typeof simularEnvioDeEmail> | null;
+  /** Pede a mensagem sem esperar por ela: sai depois da resposta. */
   enviarEmail?: EnviarEmail;
+  /**
+   * O pedido anônimo de recuperação, já depois da resposta: um de cada vez, prepara, guarda na
+   * fila e tenta enviar. Sem o que enviar, o passe de envio roda do mesmo jeito. O que o serviço
+   * manda depois de um ato de quem entrou usa `enviarEmail`, que não espera esta vez.
+   */
+  entregarRecuperacao?: (preparar: PrepararEmail) => Promise<void>;
+  /** O trabalho roda com a resposta já pronta, e o que falhar nele fica no registro. */
+  depoisDaResposta: (trabalho: () => Promise<void>) => void;
+  /** Sem provedor, não há fila: hoje, na produção. */
+  correio: Correio | null;
+  /** Envia o que ficou na fila. Nunca rejeita. */
+  despacharEmails: () => Promise<void>;
+  /** Para os testes: espera o que foi pedido depois das respostas. */
+  assentarEntregas: () => Promise<void>;
   banco: Banco;
   relogio: Relogio;
   origem: string;
@@ -168,6 +186,71 @@ function montar(): Montagem {
       }),
     }),
   ]);
+  const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
+  const remetente = process.env.EMAIL_REMETENTE ?? `nao-responda@${new URL(origem).hostname}`;
+  // Não há provedor de verdade: quando houver, a falta do segredo desliga o envio.
+  const envio =
+    caixaDeEmail && conferirEnvio(remetente, process.env.EMAIL_SEGREDO, { deVerdade: false });
+  if (envio && "desligado" in envio) {
+    registrar({ evento: "email", codigo: envio.desligado, contagem: 1 });
+  }
+  let correio: Correio | null = null;
+  if (caixaDeEmail && envio && "segredo" in envio) {
+    correio = criarCorreio({
+      // Conexões próprias, e poucas: a entrega não disputa as que atendem as pessoas.
+      conexoes: criarBanco({ connectionString, max: 2 }).conexoes,
+      segredo: envio.segredo,
+      provedor: caixaDeEmail,
+      remetente,
+      agora: relogio.agora,
+      registrar,
+    });
+  }
+  const emAndamento = new Set<Promise<void>>();
+  /** A entrega nunca condiciona a resposta nem a derruba. O erro do banco não sai no registro. */
+  const acompanhar = (trabalho: () => Promise<void>) => {
+    const feito = trabalho().catch(() =>
+      registrar({ evento: "email", codigo: "fila_indisponivel", contagem: 1 }),
+    );
+    emAndamento.add(feito);
+    void feito.finally(() => emAndamento.delete(feito));
+    return feito;
+  };
+  const despacharEmails = () => {
+    const fila = correio;
+    return fila ? acompanhar(() => fila.despachar()) : Promise.resolve();
+  };
+  const depoisDaResposta: Montagem["depoisDaResposta"] = (trabalho) => {
+    const executar = () => acompanhar(trabalho);
+    // Os testes chamam o tratador diretamente, sem o ciclo de resposta do Next.
+    if (process.env.NODE_ENV === "test") void executar();
+    else after(executar);
+  };
+  // Uma procura e uma gravação de cada vez: numa rajada, o que corre depois das respostas pesa o
+  // mesmo com conta ou sem ela, e quem mede o pedido seguinte não descobre qual foi.
+  let naFrente: Promise<unknown> = Promise.resolve();
+  const umaPorVez = (trabalho: () => Promise<void>) => {
+    const vez = naFrente.then(trabalho);
+    naFrente = vez.catch(() => {});
+    return vez;
+  };
+  const fila = correio;
+  const entregarRecuperacao: Montagem["entregarRecuperacao"] = fila
+    ? async (preparar) => {
+        await umaPorVez(async () => {
+          const mensagem = await preparar();
+          if (mensagem) await fila.enfileirar(mensagem);
+        });
+        await despacharEmails();
+      }
+    : undefined;
+  const enviarEmail: EnviarEmail | undefined = fila
+    ? (mensagem) =>
+        depoisDaResposta(async () => {
+          await fila.enfileirar(mensagem);
+          await despacharEmails();
+        })
+    : undefined;
   const fontes: Montagem["fontes"] = {
     aceitesExigidos,
     banco,
@@ -179,7 +262,7 @@ function montar(): Montagem {
     origem,
     chave,
     registrar,
-    gatilho: () => after(() => executor.disparar()),
+    gatilho: () => after(() => Promise.all([executor.disparar(), despacharEmails()])),
     ...(armazenamento && { armazenamento: armazenamento.porta }),
     versoesMinimas: VERSOES_MINIMAS,
   };
@@ -204,30 +287,6 @@ function montar(): Montagem {
   const apiDaPintura = (sessao: Sessao) =>
     criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
   const rotasDeConexao = criarRotasDeConexao({ ...fontes, aceitesExigidos, conexoes });
-  const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
-  const enviarEmail: EnviarEmail | undefined = caixaDeEmail
-    ? (mensagem) => {
-        const entregar = async () => {
-          const inicio = performance.now();
-          let codigo = "enviado";
-          try {
-            await caixaDeEmail.enviar(mensagem);
-          } catch {
-            codigo = "envio_indisponivel";
-          }
-          registrar({
-            evento: "email",
-            tipo: mensagem.tipo,
-            duracao_ms: Math.round(performance.now() - inicio),
-            codigo,
-            contagem: 1,
-          });
-        };
-        // Os testes chamam o tratador diretamente, sem o ciclo de resposta do Next.
-        if (process.env.NODE_ENV === "test") setImmediate(() => void entregar());
-        else after(entregar);
-      }
-    : undefined;
   return {
     api,
     apiDeExportacao,
@@ -237,6 +296,17 @@ function montar(): Montagem {
     identidade,
     caixaDeEmail,
     ...(enviarEmail && { enviarEmail }),
+    ...(entregarRecuperacao && { entregarRecuperacao }),
+    depoisDaResposta,
+    correio,
+    despacharEmails,
+    async assentarEntregas() {
+      do {
+        // Quem agenda com `setImmediate` ainda não registrou o pedido.
+        await new Promise<void>((pronto) => setImmediate(pronto));
+        await Promise.all([...emAndamento]);
+      } while (emAndamento.size);
+    },
     banco,
     relogio,
     origem,
@@ -256,6 +326,12 @@ export function montagem(): Montagem {
 
 export const api = (): Api => montagem().api;
 
-export const atenderAgendador = async (pedido: Request) =>
-  recusarPorVersao(pedido, VERSOES_MINIMAS) ??
-  montagem().executor.atender(pedido, process.env.CRON_SECRET);
+export async function atenderAgendador(pedido: Request) {
+  const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
+  if (antigo) return antigo;
+  const { executor, despacharEmails } = montagem();
+  const resposta = await executor.atender(pedido, process.env.CRON_SECRET);
+  // Só com o segredo aceito: é o que repete o envio quando ninguém está usando.
+  if (resposta.ok) await despacharEmails();
+  return resposta;
+}

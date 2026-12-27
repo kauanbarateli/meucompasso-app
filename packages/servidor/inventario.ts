@@ -85,6 +85,39 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "identity.email_outbox",
+    colunas: colunas({
+      identificacao: "owner_id address_hash sealed",
+      tecnico: "id kind attempts next_attempt_at lease_until lease_number expires_at queued_order",
+    }),
+    guarda:
+      "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
+    para: "Enviar a confirmação, a recuperação e o aviso de segurança, e tentar de novo se o envio cair.",
+    prazo: `Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_sent",
+    colunas: colunas({ identificacao: "address_hash link_hash", tecnico: "id kind sent_at" }),
+    guarda: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+    para: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
+    prazo: `Apagado na limpeza diária, em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_suppression",
+    colunas: colunas({ identificacao: "address_hash", tecnico: "reason expires_at" }),
+    guarda: "Um resumo do endereço que devolveu uma mensagem ou reclamou dela.",
+    para: "Parar de enviar para esse endereço.",
+    prazo: "Seis meses, e a limpeza diária apaga depois de vencer.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_count",
+    colunas: colunas({ tecnico: "day outcome total" }),
+    semDadoPessoal: "Quantas mensagens saíram, voltaram ou foram desistidas em cada dia.",
+  },
+  {
     tabela: "identity.verification",
     colunas: colunas({
       identificacao: "identifier value",
