@@ -1,0 +1,20 @@
+provas/foco-tipos-leva-38 (957de3fbc04ac2d41b1047624820c2b8adbd1c85): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  apps/web/tests/isolamento.banco.test.ts(605,45): error TS2352: Conversion of type 'Id[]' to type '[string, string, string, string]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+    Target requires 4 element(s) but source may have fewer.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1483 files in 1643ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
