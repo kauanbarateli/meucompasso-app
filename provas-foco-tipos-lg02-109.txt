@@ -1,0 +1,50 @@
+provas/foco-tipos-lg02-109 (b4b50a0d9ec502116d15f98afba7ef355c316a34): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 29 s
+  $ tsc -b
+  packages/servidor/eliminacao.ts(98,11): error TS2322: Type 'string | Fuso' is not assignable to type 'Fuso'.
+    Type 'string' is not assignable to type 'Fuso'.
+      Type 'string' is not assignable to type '{ readonly __tipo: "Fuso"; }'.
+  apps/web/tests/agenda.banco.test.ts(878,42): error TS2339: Property 'excluir' does not exist on type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; exportar(contexto: Contexto): Promise<.
+  apps/web/tests/drive-prazos.banco.test.ts(453,7): error TS2353: Object literal may only specify known properties, and 'agora' does not exist in type 'Pick<Contexto, "banco" | "titular">'.
+  apps/web/tests/suspensao-da-conta.banco.test.ts(355,37): error TS2741: Property 'exclusaoDisponivel' is missing in type '{ banco: Banco; identidade: { sessaoDe(pedido: Request, agora: Instante, opcoes?: { renovar?: boolean; }): Promise<Sessao | null>; tratarAutorizacao(pedido: Request, agora: Instan
+  apps/web/tests/versoes-de-nota.banco.test.ts(335,55): error TS2339: Property 'excluir' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<{ description: string; due_on: DiaCivil | null; due_time: string | null; id: string; status: "cancelled" | "done" | "in_progress"
+    Property 'excluir' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<{ description: string; due_on: DiaCivil | null; due_time: string | null; id: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; title: string; version: number; } & ...>]; r
+  apps/web/tests/versoes-de-nota.banco.test.ts(362,39): error TS2339: Property 'excluirDoTitular' does not exist on type '{ exportar: ((contexto: Contexto) => Promise<unknown>) | ((contexto: Contexto) => Promise<{ posicoes: { task_id: Id; order: number; }[]; }>) | ((contexto: Contexto) => Promise<...>
+  packages/servidor/eliminacao.ts(98,11): error TS2322: Type 'string | Fuso' is not assignable to type 'Fuso'.
+    Type 'string' is not assignable to type 'Fuso'.
+      Type 'string' is not assignable to type '{ readonly __tipo: "Fuso"; }'.
+  packages/servidor/eliminacao.ts(98,11): error TS2322: Type 'string | Fuso' is not assignable to type 'Fuso'.
+    Type 'string' is not assignable to type 'Fuso'.
+      Type 'string' is not assignable to type '{ readonly __tipo: "Fuso"; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  modules/clickup/interface.tsx:11:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Sort these exports.
+       9 │ import "./lib/busca.css";
+      10 │
+    > 11 │ export { buscaDoClickUp } from "./lib/busca-tela.tsx";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    > 12 │
+    > 13 │ export { AlterarNoClickUp } from "./lib/alterar.tsx";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      14 │
+      15 │ type Catalogo = ReturnType<typeof respostaCatalogo.parse>;
+    i Safe fix: Organize imports and exports (Biome)
+        9   9 │   import "./lib/busca.css";
+       10  10 │
+       11     │ - export·{·buscaDoClickUp·}·from·"./lib/busca-tela.tsx";
+       12     │ -
+       13     │ - export·{·AlterarNoClickUp·}·from·"./lib/alterar.tsx";
+           11 │ +
+           12 │ + export·{·AlterarNoClickUp·}·from·"./lib/alterar.tsx";
+           13 │ + export·{·buscaDoClickUp·}·from·"./lib/busca-tela.tsx";
+       14  14 │
+       15  15 │   type Catalogo = ReturnType<typeof respostaCatalogo.parse>;
+  Checked 1799 files in 1953ms. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
