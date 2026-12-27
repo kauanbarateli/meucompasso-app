@@ -261,10 +261,9 @@ export async function gravarEventos(
     const valores = valoresDoEvento(evento);
     const corte = inicioDaJanela(agora);
     const final = evento.fim ?? evento.inicioOriginal ?? evento.inicio;
-    const antesDoCorte = (ponto: EventoDoGoogle["inicio"], inclusivo: boolean) => {
+    const antesDoCorte = (ponto: EventoDoGoogle["inicio"]) => {
       if (!ponto) return false;
-      if (ponto.dia)
-        return inclusivo ? ponto.dia <= corte.slice(0, 10) : ponto.dia < corte.slice(0, 10);
+      if (ponto.dia) return ponto.dia < corte.slice(0, 10);
       if (ponto.instante) {
         const normalizado = /(?:Z|[+-]\d{2}:\d{2})$/.test(ponto.instante)
           ? instante(ponto.instante)
@@ -272,17 +271,15 @@ export async function gravarEventos(
             ? instanteDaParede(ponto.instante, fuso(ponto.fuso))
             : null;
         if (!normalizado) return false;
-        return inclusivo
-          ? Date.parse(normalizado) <= Date.parse(corte)
-          : Date.parse(normalizado) < Date.parse(corte);
+        return Date.parse(normalizado) < Date.parse(corte);
       }
       return false;
     };
     // A exceção pode ter saído da janela mas ainda suprimir uma ocorrência original nela.
     const saiuDaJanela =
       evento.recorrencia.length === 0 &&
-      antesDoCorte(final, true) &&
-      (!evento.serie || !evento.inicioOriginal || antesDoCorte(evento.inicioOriginal, false));
+      antesDoCorte(final) &&
+      (!evento.serie || !evento.inicioOriginal || antesDoCorte(evento.inicioOriginal));
     if (saiuDaJanela) {
       await banco
         .deleteFrom("google_events")
@@ -332,8 +329,8 @@ export async function limparEventosVencidos(contexto: Contexto) {
     .where("owner_id", "=", contexto.titular)
     .where(sql<boolean>`cardinality(recurrence) = 0`)
     .where(sql<boolean>`(
-      coalesce(end_at, start_at, (original_start->>'instante')::timestamptz) <= ${corte}::timestamptz
-      OR coalesce(end_day, start_day, (original_start->>'dia')::date) <= ${corte.slice(0, 10)}::date
+      coalesce(end_at, start_at, (original_start->>'instante')::timestamptz) < ${corte}::timestamptz
+      OR coalesce(end_day, start_day, (original_start->>'dia')::date) < ${corte.slice(0, 10)}::date
     )`)
     .where(sql<boolean>`(
       series_id IS NULL OR original_start IS NULL OR

@@ -49,7 +49,7 @@ function terminouPorUntil(
       const limite = hora
         ? instante(`${data}T${hora}:${minuto}:${segundo}Z`)
         : instante(`${data}T00:00:00Z`);
-      return Date.parse(limite) + duracao <= Date.parse(corte);
+      return Date.parse(limite) + duracao < Date.parse(corte);
     } catch {
       return false;
     }

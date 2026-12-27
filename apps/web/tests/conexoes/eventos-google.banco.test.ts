@@ -202,13 +202,30 @@ it("a limpeza diária apaga eventos que saíram da janela da própria conta", as
     "INSERT INTO google_events(owner_id,id,calendar_id,external_id,start_day,end_day,changed_at) VALUES ($1,$2,$3,'antigo','2020-01-01','2020-01-02',now())",
     [pessoa.titular, bancada.ambiente.novoId(), calendario],
   );
+  await bancada.ambiente.comoAdmin(
+    "INSERT INTO google_events(owner_id,id,calendar_id,external_id,start_at,end_at,changed_at) VALUES ($1,$2,$3,'limite','2025-03-16T13:00:00Z','2025-03-16T14:00:00Z',now())",
+    [pessoa.titular, bancada.ambiente.novoId(), calendario],
+  );
   await bancada.executor.limpar();
   expect(
     await bancada.ambiente.comoAdmin(
       "SELECT external_id FROM google_events WHERE owner_id=$1 ORDER BY external_id",
       [pessoa.titular],
     ),
-  ).toEqual([{ external_id: "e1" }, { external_id: "e2" }, { external_id: "e3" }]);
+  ).toEqual([
+    { external_id: "e1" },
+    { external_id: "e2" },
+    { external_id: "e3" },
+    { external_id: "limite" },
+  ]);
+  bancada.ambiente.relogio.avancar(60_000);
+  await bancada.executor.limpar();
+  expect(
+    await bancada.ambiente.comoAdmin(
+      "SELECT external_id FROM google_events WHERE owner_id=$1 AND external_id='limite'",
+      [pessoa.titular],
+    ),
+  ).toEqual([]);
   expect(
     await bancada.ambiente.comoAdmin("SELECT id FROM google_events WHERE owner_id=$1", [
       outra.titular,
