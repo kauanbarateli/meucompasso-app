@@ -1,21 +1,19 @@
-provas/habitos-4bba7f3 (14b249557fd298bf782697da6757a3d75f09064f): VERMELHO
-minutos: 43
+provas/habitos-4bba7f3 (f6ca9baaae1f48b816f55ac2c71bbc0428568953): VERMELHO
+minutos: 52
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: success, 26 s
-roteiro-1de4: success, 453 s (preparo 70 s), 196 passaram, 0 falharam, 60 pulados
-roteiro-2de4: failure, 390 s (preparo 58 s), 217 passaram, 2 falharam, 73 pulados
+compilacao: success, 28 s
+roteiro-1de4: failure, 517 s (preparo 85 s), 263 passaram, 2 falharam, 159 pulados
   [next] conta-e-painel.spec.ts › captura o Painel e os Ajustes em light ⇒ Error: expect(locator).toBeVisible() failed Locator: getByText('Organizar os próximos passos') Expected: visible Error: strict mode violation: getByText('Organizar os próximos passos') resolved to 2 elements: 1) <span class="item-lista-titulo">Organizar os próximos passos</span> aka getByText('Organ
   [next] conta-e-painel.spec.ts › captura o Painel e os Ajustes em dark ⇒ Error: expect(locator).toBeVisible() failed Locator: getByText('Organizar os próximos passos') Expected: visible Error: strict mode violation: getByText('Organizar os próximos passos') resolved to 2 elements: 1) <span class="item-lista-titulo">Organizar os próximos passos</span> aka getByText('Organ
-roteiro-3de4: failure, 467 s (preparo 65 s), 203 passaram, 4 falharam, 78 pulados
+roteiro-2de4: success, 997 s (preparo 616 s), 191 passaram, 0 falharam, 145 pulados
+roteiro-3de4: failure, 443 s (preparo 62 s), 287 passaram, 4 falharam, 76 pulados
+  [next] biblioteca.spec.ts › leitura entre navegadores › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=6348 [pid=6348][err] Cannot parse arguments: Unknown option --lang=
+  [memoria] biblioteca.spec.ts › leitura entre navegadores › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=9573 [pid=9573][err] Cannot parse arguments: Unknown option --lang=
+  [safari] habitos.spec.ts › telas de hábitos passam na auditoria, com capturas (dark) ⇒ Test timeout of 30000ms exceeded.
+  [next-safari] historico-de-janela.spec.ts › tema light › recarregar uma janela aberta não acrescenta uma volta vazia ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Ajustes', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Ajustes', exact: true }) with timeout 5000ms - waiting for getByRol
+roteiro-4de4: failure, 541 s (preparo 64 s), 181 passaram, 2 falharam, 106 pulados
+  [next-safari] cadastro.spec.ts › Salvar no painel sai com rascunho sem aviso do navegador ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByLabel('Título da tarefa') Expected: "Enviar a proposta para a Ana" Received: " e mais texto" Timeout: 5000ms Call log: - Expect "toHaveValue" getByLabel('Título da tarefa') with timeout 5000ms - waiting for getByLabel('Título da taref
   [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark ⇒ Error: Bom dia, Pessoa. em 1280: {"dimensoes":{"atual":[1064,150],"referencia":[1064,150]},"diferentes":1,"maiorDelta":6,"alfaDiferente":0} expect(received).toBeLessThanOrEqual(expected) Expected: <= 1 Received: 6
-  [memoria] habitos-estreia.spec.ts › antes da estreia, no tema claro ⇒ Error: comeca-em-painel-claro em 768: nomes cortados expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 3 - Array [] + Array [ + "Escrever antes de dormirPausado", + ]
-  [memoria] habitos-estreia.spec.ts › antes da estreia, no tema grafite ⇒ Error: comeca-em-painel-grafite em 768: nomes cortados expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 3 - Array [] + Array [ + "Escrever antes de dormirPausado", + ]
-  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas ⇒ Test timeout of 30000ms exceeded.
-roteiro-4de4: failure, 542 s (preparo 62 s), 237 passaram, 3 falharam, 229 pulados
-  [next] biblioteca.spec.ts › leitura entre navegadores › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=7958 [pid=7958][err] Cannot parse arguments: Unknown option --lang=
-  [memoria] biblioteca.spec.ts › leitura entre navegadores › o mesmo livro retoma na página certa em outro navegador ⇒ Error: browserType.launch: Target page, context or browser has been closed Browser logs: <launching> /home/runner/.cache/ms-playwright/webkit-2413/pw_run.sh --inspector-pipe --headless --no-startup-window --lang=pt-BR <launched> pid=11465 [pid=11465][err] Cannot parse arguments: Unknown option --lan
-  [next-safari] cadastro.spec.ts › da entrada ao Painel com a primeira tarefa, sem abrir o e-mail ⇒ Error: expect(locator).toContainText(expected) failed Locator: getByRole('region', { name: 'Seu painel' }) Expected substring: "Enviar a proposta para a Ana" Received string: "Seu painelSeg21Ter22Qua23Qui24Sex25Sáb26Dom27Tarefas de hojeSua tarefa vai aparecer aqui." Timeout: 5000ms Call log: - Expec
-testes-1de2: failure, 241 s (preparo 12 s), 1075 passaram, 1 falharam, 79 pulados
-  apps/web/tests/aplicativo-de-fora.test.ts › o que um cliente de fora alcança é o conteúdo de Tarefas, Biblioteca, Drive e Conta ⇒ AssertionError: expected [ 'arquivarHabito', …(36) ] to deeply equal [ 'cancelarTarefa', …(25) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:32:24 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+nod
-testes-2de2: success, 174 s (preparo 18 s), 1457 passaram, 0 falharam, 98 pulados
-tipos: success, 17 s
+testes-1de2: success, 189 s (preparo 19 s), 962 passaram, 0 falharam, 98 pulados
+testes-2de2: success, 119 s (preparo 18 s), 1572 passaram, 0 falharam, 79 pulados
+tipos: success, 19 s
