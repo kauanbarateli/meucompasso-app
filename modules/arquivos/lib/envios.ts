@@ -1,6 +1,6 @@
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useEffect, useRef, useState } from "react";
-import { LIMITE_ENVIO, LIMITE_IMAGEM } from "../contrato.ts";
+import { LIMITE_ENVIO, LIMITE_IMAGEM, nomeDoDrive } from "../contrato.ts";
 
 export interface PortaDeArquivos {
   pedir(
@@ -40,6 +40,7 @@ export interface Envio {
   progresso: number;
   falha?: string;
   nomeRepetido?: boolean;
+  podeTentarDeNovo?: boolean;
   item?: string;
 }
 
@@ -55,18 +56,31 @@ interface Tentativa {
   enviado?: { id: string; version_id: string };
 }
 
-export class NomeDeEnvioRepetido extends Error {}
+class ArquivoRecusado extends Error {}
+
+const PEDEM_NOVA_RESERVA = new Set(["envio_vencido", "versao_preterida"]);
+const PERMITEM_REPETIR = new Set([
+  "sem_resposta",
+  "indisponivel",
+  "em_andamento",
+  "limite_envios",
+  ...PEDEM_NOVA_RESERVA,
+]);
 
 function finalidade(arquivo: File) {
-  if (arquivo.size > LIMITE_ENVIO) throw new Error("O tamanho máximo por arquivo é 50 MB.");
-  if (arquivo.size === 0) throw new Error("Este arquivo está vazio.");
+  if (arquivo.size > LIMITE_ENVIO)
+    throw new ArquivoRecusado("O tamanho máximo por arquivo é 50 MB.");
+  if (arquivo.size === 0) throw new ArquivoRecusado("Este arquivo está vazio.");
+  if (!nomeDoDrive.safeParse(arquivo.name).success)
+    throw new ArquivoRecusado("Escolha um arquivo com nome válido de até 255 caracteres.");
   const nome = arquivo.name.toLowerCase();
   if (arquivo.type === "application/pdf" || nome.endsWith(".pdf")) return "drive_pdf";
   if (/^image\/(png|jpeg)$/.test(arquivo.type) || /\.(png|jpe?g)$/.test(nome)) {
-    if (arquivo.size > LIMITE_IMAGEM) throw new Error("O tamanho máximo por imagem é 10 MB.");
+    if (arquivo.size > LIMITE_IMAGEM)
+      throw new ArquivoRecusado("O tamanho máximo por imagem é 10 MB.");
     return "drive_imagem";
   }
-  throw new Error("Escolha um PDF, JPEG ou PNG.");
+  throw new ArquivoRecusado("Escolha um PDF, JPEG ou PNG.");
 }
 
 export function useEnvios(
@@ -172,18 +186,22 @@ export function useEnvios(
           reler();
         }
       } else {
-        if (
-          erro instanceof FalhaDeDados &&
-          ["envio_vencido", "versao_preterida"].includes(erro.codigo)
-        ) {
+        const codigo = erro instanceof FalhaDeDados ? erro.codigo : null;
+        if (codigo !== null && PEDEM_NOVA_RESERVA.has(codigo)) {
           tentativa.pedido = novoId();
           tentativa.finalizacao = novoId();
           delete tentativa.enviado;
           if (tentativa.item) tentativa.objetoExistente = tentativa.item;
         }
+        const motivo = erro instanceof Error ? erro.message : "O envio falhou.";
         atualizar(chave, {
-          falha: erro instanceof Error ? erro.message : "O envio falhou.",
-          nomeRepetido: erro instanceof NomeDeEnvioRepetido,
+          falha:
+            codigo === "invalido"
+              ? "Confira se o arquivo tem um nome válido e é um PDF, JPEG ou PNG dentro do limite."
+              : motivo,
+          nomeRepetido: codigo === "nome_repetido",
+          podeTentarDeNovo:
+            codigo === null ? !(erro instanceof ArquivoRecusado) : PERMITEM_REPETIR.has(codigo),
         });
         if (tentativa.item) reler();
       }
