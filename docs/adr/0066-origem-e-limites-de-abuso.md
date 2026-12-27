@@ -8,10 +8,10 @@ Um único ponto da web lê o cabeçalho configurado por `CABECALHO_DE_REDE`. Sem
 
 A hospedagem prevista sobrescreve `x-forwarded-for` vindo de fora, desde que seja a primeira fronteira de rede. Essa propriedade precisa ser conferida na publicação, enviando um valor forjado; a verificação pertence ao OP-01. Outra hospedagem precisa garantir a mesma fronteira antes de configurar um cabeçalho. O nome configurado, sozinho, não prova que a infraestrutura o protege.
 
-IPv6 é contado pelo prefixo /64. O identificador guardado é um HMAC com rótulo específico e dia, nunca o endereço. As janelas que cruzam a mudança de dia precisam considerar ambas as chaves enquanto ainda válidas. O resumo e os contadores são apagados quando a janela deixa de ser necessária. Quando a origem é desconhecida, aplicam-se o limite por conta e um limite geral que pede desafio, sem bloqueio permanente.
+IPv6 é contado pelo prefixo /64. O identificador guardado é um HMAC com rótulo específico e chave diária, nunca o endereço. A chave do dia anterior não permanece guardada nem deve ser recuperável a partir de uma chave mestre permanente. A cada gravação, remove-se um lote limitado de linhas vencidas do mesmo grupo; a limpeza diária remove o resto, até 24 horas após o fim da janela. Linhas vencidas não são lidas nem entram na contagem. A rotação efetiva da chave diária ainda não está implementada. Quando a origem é desconhecida, aplicam-se o limite por conta e um limite geral que pede desafio, sem bloqueio permanente.
 
 - **Ameaça:** um cliente escolhe o próprio cabeçalho para escapar dos limites, ou um endereço persistido identifica a rede de uma pessoa.
-- **Motivo:** uma fronteira configurada, prefixos IPv6 e HMACs de vida curta permitem contar tentativas sem guardar o endereço bruto.
+- **Motivo:** uma fronteira configurada, prefixos IPv6 e HMACs de vida curta permitem contar tentativas sem guardar o endereço bruto. Uma chave mestre permanente com a data como rótulo não apaga a possibilidade de recriar as chaves anteriores.
 - **Limite:** a proteção contra falsificação depende do proxy real. Redes compartilhadas dividem o limite, e o HMAC ainda correlaciona pedidos durante a janela. O comportamento publicado da hospedagem não foi medido.
 
 ## Limites decididos
