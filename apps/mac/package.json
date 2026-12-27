@@ -20,6 +20,7 @@
     "@app/biblioteca": "workspace:*",
     "@app/cliente": "workspace:*",
     "@app/conta": "workspace:*",
+    "@app/habitos": "workspace:*",
     "@app/painel": "workspace:*",
     "@app/sync": "workspace:*",
     "@app/tarefas": "workspace:*",

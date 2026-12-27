@@ -2,7 +2,7 @@
 
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, CampoEscolha, Esqueleto, Icone, Selecao } from "@app/ui";
+import { Botao, CampoEscolha, Esqueleto, Icone, Selecao, useAdotarCampo } from "@app/ui";
 import {
   type MouseEvent,
   type ReactNode,
@@ -103,8 +103,14 @@ export function ListaDeTarefas({
 }) {
   const { dados: porta, ids, relogio, navegacao } = useCliente();
   const observarRetomada = navegacao.observarRetomada;
+  const campoFiltro = useRef<HTMLSelectElement>(null);
   const [filtro, setFiltro] = useState("");
-  const [filtroPronto, setFiltroPronto] = useState(false);
+  useAdotarCampo(campoFiltro, (valor) => {
+    if (valor) {
+      alterarEndereco("situacao", valor);
+      setFiltro(valor);
+    }
+  });
   const [visao, setVisao] = useState<"lista" | "quadro">("lista");
   const [id, setId] = useState<string | null>(null);
   const [tarefas, setTarefas] = useState<Tarefa[] | null>(null);
@@ -159,7 +165,6 @@ export function ListaDeTarefas({
       setId((aberta) => aberta ?? pedida);
     };
     voltar();
-    setFiltroPronto(true);
     window.addEventListener("popstate", voltar);
     return () => window.removeEventListener("popstate", voltar);
   }, []);
@@ -543,10 +548,10 @@ export function ListaDeTarefas({
           </div>
         )}
         <CampoEscolha
+          ref={campoFiltro}
           id="filtro-situacao"
           rotulo="Situação"
           variante="linha"
-          disabled={!filtroPronto}
           value={filtro}
           onChange={(evento) => {
             const valor = evento.currentTarget.value;

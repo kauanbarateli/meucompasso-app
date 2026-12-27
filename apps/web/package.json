@@ -29,6 +29,7 @@
     "@app/conectores": "workspace:*",
     "@app/conexoes": "workspace:*",
     "@app/conta": "workspace:*",
+    "@app/habitos": "workspace:*",
     "@app/painel": "workspace:*",
     "@app/servidor": "workspace:*",
     "@app/tarefas": "workspace:*",

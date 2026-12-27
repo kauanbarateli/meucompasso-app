@@ -52,6 +52,7 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
   detalheDaReserva: { id: ID },
   detalheDaTarefa: { id: ID },
   detalheDoEvento: { id: ID },
+  detalheDoHabito: { id: ID },
   historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
   reservasDaTarefa: { id: ID },
