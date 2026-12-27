@@ -508,8 +508,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      # O ensaio repassa às cópias só PATH, HOME e TMPDIR, e elas instalam sem rede. Os pacotes
+      # têm de estar no lugar padrão, e não no que o action-setup aponta por PNPM_HOME.
+      - run: env -u PNPM_HOME -u XDG_DATA_HOME pnpm install --frozen-lockfile
       - name: ensaiar
         run: |
           set -o pipefail

@@ -379,3 +379,41 @@ describe("entrada do Mac pela ponte", () => {
     expect((await falha(canal(resposta).acesso.entrar()))[0]).toBe("sem_resposta");
   });
 });
+
+describe("Hábitos pela ponte do Mac", () => {
+  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito"])(
+    "leva a consulta de %s",
+    async (nome) => {
+      const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+      const pedido = ler(`pedido.${nome}.exemplo.json`);
+
+      await dados.consultar(pedido.name, pedido.params);
+
+      expect(enviadas).toEqual([pedido]);
+    },
+  );
+
+  it.each([
+    "criar-habito",
+    "editar-habito",
+    "pausar-habito",
+    "retomar-habito",
+    "arquivar-habito",
+    "desarquivar-habito",
+    "marcar-dia",
+    "desmarcar-dia",
+  ])("leva o comando de %s e recebe o recibo", async (nome) => {
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+    const exemplo = ler("resposta.recibo.exemplo.json");
+    const recibo = {
+      ...exemplo.receipt,
+      operation_id: pedido.operation.operation_id,
+      entity_id: pedido.operation.entity_id,
+    };
+    const { dados, enviadas } = await porta({ ...exemplo, receipt: recibo });
+
+    await expect(dados.enviar(pedido.operation)).resolves.toEqual(recibo);
+
+    expect(enviadas).toEqual([pedido]);
+  });
+});
