@@ -7,6 +7,7 @@ export function SecaoDeAparencia({
   escolha,
   sistemaEscuro,
   sistemaReduzMovimento,
+  sistemaReduzTransparencia,
   ocupada,
   erro,
   aoMudar,
@@ -14,6 +15,7 @@ export function SecaoDeAparencia({
   escolha: Aparencia;
   sistemaEscuro: boolean;
   sistemaReduzMovimento: boolean;
+  sistemaReduzTransparencia: boolean;
   ocupada: boolean;
   erro?: string | undefined;
   aoMudar: (escolha: Aparencia) => void;
@@ -71,6 +73,7 @@ export function SecaoDeAparencia({
           <option value="desligado">Desligado</option>
         </CampoEscolha>
       </div>
+      {sistemaReduzTransparencia && <p>O sistema está usando superfícies sólidas.</p>}
       {sistemaReduzMovimento && <p>O sistema também reduz o movimento.</p>}
       {erro && <p role="alert">{erro}</p>}
     </Bloco>

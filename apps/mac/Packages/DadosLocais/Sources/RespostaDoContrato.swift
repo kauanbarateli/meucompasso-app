@@ -269,6 +269,10 @@ enum RespostaDoContrato {
             "aparencia": .objeto(["theme": .um(["sistema", "claro", "grafite"]),
                                   "transparency": .logico, "reduce_motion": .logico, "version": .positivo]),
         ])),
+        "fusoDaConta": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "fuso": fuso, "reconhecido": .logico,
+            "recusados": .lista(fuso),
+        ])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
         "agendaDoPainel": .objeto(resumoDaAgenda),
         "detalheDoEvento": .objeto([

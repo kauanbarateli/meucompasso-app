@@ -1,7 +1,7 @@
 /** A conta: quem é, em que região o relógio vale e o que se aceita como senha. */
 import type { Id } from "@app/base/identificadores";
 import { ehPadrao } from "@app/base/padroes-de-senha";
-import type { Fuso } from "@app/base/tempo";
+import { type Fuso, fuso } from "@app/base/tempo";
 
 export interface Conta {
   titular: Id;
@@ -19,6 +19,55 @@ export interface MinhaConta {
     reduce_motion: boolean;
     version: number;
   };
+}
+
+/** A resposta de `fusoDaConta`, para quem vai trocar ou recusar uma sugestão. */
+export interface FusoDaConta {
+  /** O registro que os comandos do fuso alteram. */
+  id: Id;
+  version: number;
+  fuso: string;
+  /** Falso quando o sistema deixou de conhecer o fuso guardado: a tela oferece trocar. */
+  reconhecido: boolean;
+  recusados: readonly string[];
+}
+
+/**
+ * O que vale para o dia quando o fuso guardado deixou de ser reconhecido: a conta continua de pé
+ * até a pessoa trocar.
+ */
+export const FUSO_DE_RESERVA = "America/Sao_Paulo" as Fuso;
+
+/**
+ * O nome da região como o sistema o escreve, ou nulo se ele não a conhece. Deslocamento solto,
+ * como "+03:00", fica de fora: o banco lê o sinal ao contrário.
+ */
+export function regiaoConhecida(nome: string): Fuso | null {
+  if (!/^[A-Za-z]/.test(nome)) return null;
+  try {
+    const escrito = new Intl.DateTimeFormat("en-US", { timeZone: fuso(nome) }).resolvedOptions();
+    return fuso(escrito.timeZone);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * O fuso a oferecer: o do aparelho, quando é outro que o da conta e a pessoa ainda não o recusou.
+ * A conta nunca muda sozinha.
+ */
+export function fusoSugerido({
+  daConta,
+  doAparelho,
+  recusados,
+}: {
+  daConta: string;
+  doAparelho: string | undefined;
+  recusados: readonly string[];
+}): Fuso | null {
+  const aqui = regiaoConhecida(doAparelho ?? "");
+  if (!aqui || aqui === regiaoConhecida(daConta)) return null;
+  return recusados.some((recusado) => regiaoConhecida(recusado) === aqui) ? null : aqui;
 }
 
 /** O máximo é o da biblioteca de login, e ela o conta como o JavaScript. */
