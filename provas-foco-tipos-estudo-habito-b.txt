@@ -1,0 +1,50 @@
+provas/foco-tipos-estudo-habito-b (70563c4cc9e9ee5f8628d9c5d74f8f373ab3bbfc): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 32 s
+  $ tsc -b
+  modules/habitos/lib/pecas.tsx(69,20): error TS2375: Type '{ situacao: Situacao; origem: OrigemDoDia | undefined; ehHoje: boolean; }' is not assignable to type 'Omit<Dia, "dia">' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+    Types of property 'origem' are incompatible.
+      Type 'OrigemDoDia | undefined' is not assignable to type 'OrigemDoDia'.
+        Type 'undefined' is not assignable to type 'OrigemDoDia'.
+  apps/web/tests/clickup-anotacao.banco.test.ts(64,26): error TS2339: Property 'excluir' does not exist on type 'DadosDaConta'.
+    Property 'excluir' does not exist on type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; exportar(contexto: Contexto): Promise<...>; leitura?: Readonly<...>; }'.
+  modules/habitos/lib/pecas.tsx(69,20): error TS2375: Type '{ situacao: Situacao; origem: OrigemDoDia | undefined; ehHoje: boolean; }' is not assignable to type 'Omit<Dia, "dia">' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+    Types of property 'origem' are incompatible.
+      Type 'OrigemDoDia | undefined' is not assignable to type 'OrigemDoDia'.
+        Type 'undefined' is not assignable to type 'OrigemDoDia'.
+  packages/conectores/tests/clickup-publicacao.test.ts(248,10): error TS2571: Object is of type 'unknown'.
+  packages/conectores/tests/clickup-publicacao.test.ts(363,34): error TS2339: Property 'custom_fields' does not exist on type '{}'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  modules/estudos/lib/habito-no-curso.tsx:108:9 lint/complexity/noUselessFragments  FIXABLE  ━━━━━━━━━━
+    i This fragment is unnecessary.
+      106 │       )}
+      107 │       {ligacoes.dados && !escolhido && !opcoes && !semPermissao && (
+    > 108 │         <>
+          │         ^^
+    > 109 │           {habitos.erro ? (
+           ...
+    > 120 │           )}
+    > 121 │         </>
+          │         ^^^
+      122 │       )}
+      123 │       {ligacoes.dados && !escolhido && opcoes?.length === 0 && (
+    i A fragment is redundant if it contains only one child, or if it is the child of a html element, and is not a keyed fragment.
+    i Unsafe fix: Remove the Fragment
+      106 106 │         )}
+      107 107 │         {ligacoes.dados && !escolhido && !opcoes && !semPermissao && (
+      108     │ - ········<>
+      109     │ - ··········{habitos.erro·?·(
+          108 │ + ········habitos.erro·?·(
+      110 109 │               <p role="alert">
+      111 110 │                 {habitos.erro instanceof FalhaDeDados && habitos.erro.codigo === "sem_internet"
+      ······· │
+      118 117 │             ) : (
+      119 118 │               <p role="status">Carregando os hábitos…</p>
+      120     │ - ··········)}
+      121     │ - ········</>
+          119 │ + ··········)
+      122 120 │         )}
+      123 121 │         {ligacoes.dados && !escolhido && opcoes?.length === 0 && (
+  Checked 2099 files in 1829ms. No fixes applied.
