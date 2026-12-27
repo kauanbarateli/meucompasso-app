@@ -1,0 +1,4 @@
+provas/foco-tipos-copia-volta-1 (78b00fecf8cd05e024d7007b525a93bf7c5492ec): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 31 s
