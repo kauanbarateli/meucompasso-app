@@ -68,7 +68,7 @@ export default {
           nome: "Que você entrou",
           paraQue: "Manter você conectado. Não guardamos o endereço de rede nem o navegador.",
           prazo:
-            "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+            "A sessão vale por 30 dias sem uso. O registro vencido sai na limpeza diária, depois de um dia de folga.",
         },
       ],
     },
@@ -200,7 +200,12 @@ export default {
           nome: "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
           paraQue: "Manter você conectado sem pedir a senha a cada vez.",
           prazo:
-            "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+            "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
+        },
+        {
+          nome: "O resumo do link de recuperação, a conta e o prazo.",
+          paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
         },
         {
           nome: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",

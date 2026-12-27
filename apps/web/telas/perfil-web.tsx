@@ -1,9 +1,8 @@
 "use client";
 
 import { MeuPerfil } from "@app/conta/interface";
-import { Bloco, Botao } from "@app/ui";
+import { Botao, CampoSenha } from "@app/ui";
 import { createContext, type FormEvent, useContext, useState } from "react";
-import { CampoSenha } from "./campo-senha.tsx";
 import { pedirSobreSenha } from "./pedido-de-senha.ts";
 import { FormularioDeSair } from "./saida.tsx";
 import "./entrada.css";
@@ -43,35 +42,39 @@ export function MeuPerfilWeb() {
   if (!conta) return <MeuPerfil />;
 
   return (
-    <Bloco titulo="Meu perfil" icone="perfil" className="conta-perfil conta-perfil-web">
-      <form method="post" className="entrada-formulario" onSubmit={trocar}>
-        <CampoSenha
-          id="senha-atual"
-          name="senhaAtual"
-          rotulo="Senha atual"
-          autoComplete="current-password"
-          required
-        />
-        <CampoSenha
-          id="senha-nova"
-          name="senha"
-          rotulo="Nova senha"
-          autoComplete="new-password"
-          required
-        />
-        {falha && (
-          <span role="alert" className="erro">
-            {falha}
-          </span>
-        )}
-        {trocada && (
-          <span role="status">Senha trocada. Os outros aparelhos vão pedir a entrada de novo.</span>
-        )}
-        <Botao type="submit" variante="horizonte" carregando={enviando}>
-          Trocar a senha
-        </Botao>
-      </form>
-      <FormularioDeSair conta={conta} />
-    </Bloco>
+    <MeuPerfil>
+      <div className="conta-acoes-do-perfil">
+        <form method="post" className="entrada-formulario" onSubmit={trocar}>
+          <CampoSenha
+            id="senha-atual"
+            name="senhaAtual"
+            rotulo="Senha atual"
+            autoComplete="current-password"
+            required
+          />
+          <CampoSenha
+            id="senha-nova"
+            name="senha"
+            rotulo="Nova senha"
+            autoComplete="new-password"
+            required
+          />
+          {falha && (
+            <span role="alert" className="erro">
+              {falha}
+            </span>
+          )}
+          {trocada && (
+            <span role="status">
+              Senha trocada. Os outros aparelhos vão pedir a entrada de novo.
+            </span>
+          )}
+          <Botao type="submit" variante="horizonte" carregando={enviando}>
+            Trocar a senha
+          </Botao>
+        </form>
+        <FormularioDeSair conta={conta} />
+      </div>
+    </MeuPerfil>
   );
 }

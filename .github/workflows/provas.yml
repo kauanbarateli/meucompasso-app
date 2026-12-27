@@ -22,11 +22,13 @@ env:
 #   provas/mac-<rótulo>-<commit>          Linux e Mac
 #   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
 #   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
+#   provas/so-mac-swift-m15-<rótulo>      só os testes do Swift, no macOS 15
+#   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
 #   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
 jobs:
   # Lê uma vez os tempos das rodadas anteriores: todas as partes dividem pela mesma tabela.
   plano:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -42,7 +44,7 @@ jobs:
           retention-days: 1
 
   tipos:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -56,21 +58,41 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm tipos
-      - run: pnpm estilo
+      - name: tipos
+        shell: bash
+        run: pnpm tipos 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
+      - name: estilo
         if: ${{ !cancelled() }}
-      - run: pnpm fronteiras
+        shell: bash
+        run: pnpm estilo 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
+      - name: fronteiras
         if: ${{ !cancelled() }}
+        shell: bash
+        run: pnpm fronteiras 2>&1 | tee -a "$RUNNER_TEMP/saida.log"
       - name: relatar
         if: ${{ !cancelled() }}
         env:
           SITUACAO: ${{ job.status }}
         run: |
           node --input-type=module <<'FIM'
-          import { writeFileSync } from "node:fs";
-          const { SITUACAO, INICIO } = process.env;
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
           const segundos = Math.round(Date.now() / 1000 - Number(INICIO));
-          writeFileSync("parte.json", JSON.stringify({ nome: "tipos", situacao: SITUACAO, segundos }));
+          const parte = { nome: "tipos", situacao: SITUACAO, segundos };
+          // O motivo vai para o ramo de resultados: ler o registro do trabalho exige entrar no GitHub.
+          const arquivo = join(RUNNER_TEMP, "saida.log");
+          if (SITUACAO !== "success" && existsSync(arquivo)) {
+            const linhas = readFileSync(arquivo, "utf8")
+              .replace(/\u001b\[[0-9;]*m/g, "")
+              .split("\n")
+              .map((linha) => linha.trimEnd().slice(0, 300))
+              .filter(Boolean);
+            const erro = /error|failed|falh|not found|can't resolve|✖/i;
+            const primeira = linhas.findIndex((linha) => erro.test(linha) && !/\b0 (errors|problems)/.test(linha));
+            parte.nomes = primeira < 0 ? linhas.slice(-40) : linhas.slice(Math.max(0, primeira - 2), primeira + 45);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
           FIM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -81,7 +103,7 @@ jobs:
 
   # Os testes de apps/mac rodam no trabalho `testes-mac`.
   testes:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -244,7 +266,7 @@ jobs:
 
   # `build` é `next build` seguido de `verificar-producao`.
   compilacao:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -258,17 +280,37 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @app/web build
+      # `shell: bash` liga o pipefail: a compilação que falha continua reprovando o trabalho.
+      - name: compilar
+        shell: bash
+        env:
+          # Aqui só se prova que compila: a trava dos textos pendentes continua valendo para publicar.
+          COMPILACAO_DE_PROVA: "1"
+        run: pnpm --filter @app/web build 2>&1 | tee "$RUNNER_TEMP/saida.log"
       - name: relatar
         if: ${{ !cancelled() }}
         env:
           SITUACAO: ${{ job.status }}
         run: |
           node --input-type=module <<'FIM'
-          import { writeFileSync } from "node:fs";
-          const { SITUACAO, INICIO } = process.env;
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const { SITUACAO, INICIO, RUNNER_TEMP } = process.env;
           const segundos = Math.round(Date.now() / 1000 - Number(INICIO));
-          writeFileSync("parte.json", JSON.stringify({ nome: "compilacao", situacao: SITUACAO, segundos }));
+          const parte = { nome: "compilacao", situacao: SITUACAO, segundos };
+          // O motivo vai para o ramo de resultados: ler o registro do trabalho exige entrar no GitHub.
+          const arquivo = join(RUNNER_TEMP, "saida.log");
+          if (SITUACAO !== "success" && existsSync(arquivo)) {
+            const linhas = readFileSync(arquivo, "utf8")
+              .replace(/\u001b\[[0-9;]*m/g, "")
+              .split("\n")
+              .map((linha) => linha.trimEnd().slice(0, 300))
+              .filter(Boolean);
+            const erro = /error|failed|falh|not found|can't resolve|✖/i;
+            const primeira = linhas.findIndex((linha) => erro.test(linha) && !/\b0 (errors|problems)/.test(linha));
+            parte.nomes = primeira < 0 ? linhas.slice(-40) : linhas.slice(Math.max(0, primeira - 2), primeira + 45);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
           FIM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -279,7 +321,7 @@ jobs:
 
   # Cada parte compila o seu: passar a compilação de um trabalho para os outros alongaria a espera.
   roteiro:
-    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     needs: plano
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -451,13 +493,17 @@ jobs:
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
       !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
-    runs-on: xcode-27
+    runs-on: ${{ startsWith(github.ref_name, 'provas/so-mac-swift-m15-') && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      # O macOS 15 vem com um Xcode antigo na frente: usa o mais novo que a máquina tiver.
+      - name: xcode do macOS 15
+        if: ${{ startsWith(github.ref_name, 'provas/so-mac-swift-m15-') }}
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - run: swift --version
       - name: testes do Swift
         run: swift test --package-path apps/mac --scratch-path dist/mac/swift > "$RUNNER_TEMP/swift.log" 2>&1
@@ -530,7 +576,7 @@ jobs:
       - name: suíte do app
         run: |
           pnpm vitest run apps/mac/tests --reporter=json \
-            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2>&1
+            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
       - name: relatar
         if: ${{ !cancelled() }}
         env:
@@ -573,6 +619,12 @@ jobs:
                 parte.nomes.push(`${onde} › (o arquivo não rodou)`);
               }
               parte.falharam += caidos;
+            }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(linhas.find((linha) => /Error|error:/.test(linha)))}`);
             }
             console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
             for (const nome of parte.nomes) console.log(`  ${nome}`);
@@ -696,9 +748,165 @@ jobs:
           path: parte.json
           retention-days: 1
 
+  # Capturas de tela nas máquinas da Apple, dos roteiros que começam com `// capturas: <ID>`
+  # (opcional, depois do ID: `--project=...`; sem ele, `next` e `memoria`).
+  capturas:
+    if: ${{ startsWith(github.ref_name, 'provas/capturas-') }}
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @app/web exec playwright install chromium webkit
+      # O Mac do GitHub não tem Docker: o Postgres 18 sobe direto, e um `docker` de mentira
+      # responde ao que o repositório pergunta sobre o contêiner. O produto não muda.
+      - name: banco
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet postgresql@18 > /dev/null
+          BIN="$(brew --prefix postgresql@18)/bin"
+          "$BIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust --encoding=UTF8 --locale=en_US.UTF-8 > /dev/null
+          "$BIN/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w -o "-p 5432 -h 127.0.0.1 -k ''" start > /dev/null
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/docker" <<'DOCKER'
+          #!/bin/sh
+          case " $* " in
+            *" port banco 5432 "*) echo 127.0.0.1:5432 ;;
+            *" compose "*" ps "*) echo banco ;;
+          esac
+          DOCKER
+          chmod +x "$RUNNER_TEMP/bin/docker"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: capturar
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/roteiro.json
+        run: |
+          node --input-type=module <<'FIM'
+          import { spawnSync } from "node:child_process";
+          import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const id = process.env.GITHUB_REF_NAME.replace(/^provas\/capturas-/, "").replace(/-[0-9a-f]{7}$/, "");
+          const pasta = "apps/web/roteiro";
+          const escolhidos = [];
+          const projetos = new Set();
+          const variaveis = { CAPTURAS: "1" };
+          for (const nome of readdirSync(pasta).filter((um) => um.endsWith(".spec.ts"))) {
+            const texto = readFileSync(join(pasta, nome), "utf8");
+            const marca = /^\/\/ capturas: (\S+)(.*)$/m.exec(texto.split("\n").slice(0, 10).join("\n"));
+            if (!marca || marca[1].toLowerCase() !== id) continue;
+            escolhidos.push(nome);
+            const pedidos = marca[2].match(/--project=[\w-]+/g) ?? ["--project=next", "--project=memoria"];
+            for (const um of pedidos) projetos.add(um);
+            for (const [, variavel] of texto.matchAll(/process\.env\.([A-Z0-9]+_CAPTURAS)\b/g)) {
+              variaveis[variavel] = "1";
+            }
+          }
+          if (escolhidos.length === 0) {
+            console.log(`::error::Nenhum roteiro começa com // capturas: ${id}`);
+            process.exit(1);
+          }
+          writeFileSync(join(process.env.RUNNER_TEMP, "id"), id);
+          console.log(`Roteiros: ${escolhidos.join(", ")} · ${[...projetos].join(" ")}`);
+          const pnpm = (argumentos, saida) =>
+            spawnSync("pnpm", argumentos, { stdio: saida, env: { ...process.env, ...variaveis } }).status ?? 1;
+          if (pnpm(["--filter", "@app/web", "roteiro:compilar"], "ignore") !== 0) {
+            console.log("::error::A compilação do roteiro falhou.");
+            process.exit(1);
+          }
+          const filtros = escolhidos.map((nome) => `roteiro/${nome.replaceAll(".", "\\.")}$`);
+          process.exit(pnpm(["--filter", "@app/web", "roteiro", ...filtros, ...projetos, "--reporter=json"], "ignore"));
+          FIM
+      # Mesmo com teste vermelho: junta o que saiu.
+      - name: juntar
+        if: ${{ !cancelled() }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+          import { dirname, join } from "node:path";
+          const { RUNNER_TEMP } = process.env;
+          const origem = "test-results/fidelidade";
+          const pngs = existsSync(origem)
+            ? readdirSync(origem, { recursive: true }).filter((um) => um.endsWith(".png")).sort()
+            : [];
+          mkdirSync("saida", { recursive: true });
+          let bytes = 0;
+          for (const png of pngs) {
+            bytes += statSync(join(origem, png)).size;
+            mkdirSync(dirname(join("saida", png)), { recursive: true });
+            copyFileSync(join(origem, png), join("saida", png));
+          }
+          const linhas = [`capturas: ${pngs.length} · ${(bytes / 1e6).toFixed(1)} MB`];
+          const relatorio = join(RUNNER_TEMP, "roteiro.json");
+          if (existsSync(relatorio)) {
+            const { stats, suites } = JSON.parse(readFileSync(relatorio, "utf8"));
+            linhas.push(`roteiro: ${stats.expected} passaram, ${stats.unexpected} falharam, ${stats.skipped} pulados`);
+            const andar = (grupo, caminho) => {
+              const aqui = [...caminho, grupo.title];
+              for (const spec of grupo.specs) {
+                for (const teste of spec.tests) {
+                  if (teste.status !== "unexpected") continue;
+                  const nome = `[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`.replace(/\s+/g, " ");
+                  linhas.push(`vermelho: ${nome}`);
+                  console.log(`::error::${nome.replaceAll("%", "%25")}`);
+                }
+              }
+              for (const filho of grupo.suites ?? []) andar(filho, aqui);
+            };
+            for (const grupo of suites) andar(grupo, []);
+          } else linhas.push("roteiro: sem relatório");
+          console.log(linhas.join("\n"));
+          writeFileSync("saida/lista.txt", `${[...linhas, ...pngs].join("\n")}\n`);
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: capturas
+          path: saida
+          retention-days: 1
+
+  # Só este trabalho escreve, e não roda nada do repositório.
+  capturas-gravar:
+    needs: capturas
+    if: ${{ !cancelled() && startsWith(github.ref_name, 'provas/capturas-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: capturas
+          path: saida
+      - name: gravar
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          id="${GITHUB_REF_NAME#provas/capturas-}"
+          id="$(printf '%s' "$id" | sed -E 's/-[0-9a-f]{7}$//')"
+          [ "$(du -sk saida | cut -f1)" -le 40960 ] || { echo "::error::Capturas passam de 40 MB."; exit 1; }
+          cd saida
+          git init --quiet
+          git checkout --quiet --orphan capturas
+          git add --all
+          git -c user.name=provas -c user.email=provas@exemplo.invalid commit --quiet -m "Capturas de $id"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git push --quiet --force "https://github.com/$GITHUB_REPOSITORY.git" "capturas:refs/heads/capturas/$id"
+
   resultado:
     needs: [plano, tipos, testes, compilacao, roteiro]
-    if: ${{ !cancelled() && !startsWith(github.ref_name, 'provas/so-mac-') }}
+    if: ${{ !cancelled() && !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Só este trabalho escreve, e só o texto no ramo `resultados`.

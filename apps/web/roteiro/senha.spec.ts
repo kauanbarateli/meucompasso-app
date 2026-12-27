@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { capturasDoMotor, criarConta, entrar, expect, test } from "./casca.ts";
@@ -12,12 +12,15 @@ test("troca no perfil, sai e voltar não mostra dado da conta", async ({ page })
   await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeVisible();
   const privado = page.getByRole("link", { name: "Clara Sintética — Minha conta" });
   await expect(privado).toBeVisible();
+  const perfil = page.getByRole("main").locator(".conta-perfil");
+  const emailDoPerfil = perfil.getByText(pessoa.email, { exact: true });
+  await expect(emailDoPerfil).toBeVisible();
   const atual = page.getByLabel("Senha atual", { exact: true });
   const nova = page.getByLabel("Nova senha", { exact: true });
   await atual.fill(pessoa.senha);
   await nova.fill("trilha sintética com uma senha nova");
   await page.getByRole("button", { name: "Trocar a senha" }).click();
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(perfil.getByRole("status")).toHaveText(
     "Senha trocada. Os outros aparelhos vão pedir a entrada de novo.",
   );
   await expect(atual).toHaveValue("");
@@ -29,6 +32,7 @@ test("troca no perfil, sai e voltar não mostra dado da conta", async ({ page })
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Meu perfil" })).toBeHidden();
   await expect(privado).toBeHidden();
+  await expect(emailDoPerfil).toBeHidden();
   expect(
     await page.evaluate(() =>
       JSON.stringify({
@@ -42,14 +46,17 @@ test("troca no perfil, sai e voltar não mostra dado da conta", async ({ page })
 });
 
 for (const tema of ["light", "dark"] as const) {
-  test(`os estados da recuperação e o foco da entrada em ${tema}`, async ({ page }) => {
+  test(`os estados da recuperação e o foco da entrada em ${tema}`, async ({
+    page,
+    browserName,
+  }) => {
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     const pasta = capturasDoMotor("../../test-results/capturas-mc03-02");
     const capturar = async (estado: string) => {
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `${pasta}/${estado}-${tema}.png`, fullPage: true });
     };
-    const email = `${randomUUID()}@exemplo.invalid`;
+    const email = "sem-conta@exemplo.invalid";
     await page.goto("/entrar");
     const campoEmail = page.getByLabel("E-mail", { exact: true });
     const campoSenha = page.getByLabel("Senha", { exact: true });
@@ -60,11 +67,32 @@ for (const tema of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Ocultar caracteres" }).click();
     await expect(campoSenha).toHaveAttribute("type", "password");
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
-    await expect(page.getByRole("alert")).toHaveText("E-mail ou senha incorretos.");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+      "E-mail ou senha incorretos.",
+    );
     await expect(campoEmail).toHaveValue(email);
     await expect(campoSenha).toBeFocused();
+    await page.mouse.move(0, 0);
     await capturar("entrar-erro");
-    expect(await auditarPagina(page)).toEqual([]);
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    await page.keyboard.press(tab);
+    expect(await auditarPagina(page, "main")).toEqual([]);
+
+    const tamanho = page.viewportSize();
+    if (tamanho) {
+      await page.setViewportSize({ ...tamanho, width: 320 });
+      await campoSenha.focus();
+      await page.keyboard.press(tab);
+      const revelar = page.getByRole("button", { name: "Mostrar caracteres" });
+      await expect(revelar).toBeFocused();
+      const reserva = await campoSenha.evaluate((campo) =>
+        Number.parseFloat(getComputedStyle(campo).paddingInlineEnd),
+      );
+      const larguraDoBotao = await revelar.evaluate((botao) => botao.getBoundingClientRect().width);
+      expect(reserva).toBeGreaterThan(larguraDoBotao);
+      expect(await auditarPagina(page, "main")).toEqual([]);
+      await page.setViewportSize(tamanho);
+    }
 
     await page.getByRole("link", { name: "Esqueci minha senha" }).click();
     await expect(page.getByRole("heading", { name: "Recuperar senha" })).toBeVisible();
@@ -72,7 +100,7 @@ for (const tema of ["light", "dark"] as const) {
     await capturar("recuperar-senha");
     await campoEmail.fill(email);
     await page.getByRole("button", { name: "Enviar link" }).click();
-    await expect(page.getByRole("status")).toHaveText(
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(
       "Se houver uma conta com este e-mail, o link chega em alguns minutos.",
     );
     await capturar("recuperacao-recebida");

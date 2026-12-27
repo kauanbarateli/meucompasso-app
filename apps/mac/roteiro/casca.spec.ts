@@ -162,6 +162,8 @@ for (const { nome, primeiro } of ORDENS) {
     await expect(campo).toHaveValue("Escrito antes das duas");
 
     await page.getByRole("button", { name: "Abrir o aceite no navegador" }).click();
+    // A pessoa aceita no navegador: abrir a página do aceite, sozinho, não aceita.
+    await page.evaluate(() => window.ponteSimulada.aceitar());
     await page.getByRole("button", { name: "Já aceitei" }).click();
     await expect(campo).toBeVisible();
     await expect(campo).toHaveValue("Escrito antes das duas");
@@ -190,17 +192,19 @@ test("Voltar entre a resposta de Entrar de novo e a retirada da cobertura não f
     ponte.postMessage = async (mensagem) => {
       if ((mensagem as { type?: string }).type !== "consultar") return pedir(mensagem);
       ponte.postMessage = pedir;
-      const resposta = await pedir(mensagem);
-      // Microtarefas passam depois de a casca ler a resposta e antes de a tela ser redesenhada.
-      let passos = 0;
-      const voltarAgora = () => {
-        if (++passos < 30) return queueMicrotask(voltarAgora);
-        const ainda = document.querySelector(".casca-conteudo[data-coberta]") !== null;
-        document.documentElement.dataset.aindaCoberta = String(ainda);
-        history.replaceState(null, "");
-        window.dispatchEvent(new PopStateEvent("popstate"));
-      };
-      queueMicrotask(voltarAgora);
+      const resposta = (await pedir(mensagem)) as { data: unknown };
+      const dados = resposta.data;
+      // A casca lê este campo logo depois de saber que a resposta passou, e antes de qualquer
+      // redesenho: é o instante do meio, sem depender de quantas microtarefas cabem nele.
+      Object.defineProperty(resposta, "data", {
+        get() {
+          const ainda = document.querySelector(".casca-conteudo[data-coberta]") !== null;
+          document.documentElement.dataset.aindaCoberta = String(ainda);
+          history.replaceState(null, "");
+          window.dispatchEvent(new PopStateEvent("popstate"));
+          return dados;
+        },
+      });
       return resposta;
     };
   });
@@ -219,7 +223,7 @@ test("coberta e sem janela aberta, Voltar não troca a tela por baixo do aviso",
   await page.goto("/");
   await lido(page);
   await observarVoltas(page);
-  await page.getByRole("link", { name: "Ajustes" }).first().click();
+  await page.getByRole("link", { name: /Minha conta/ }).click();
   await expect(page).toHaveURL(/\/ajustes/);
   await perderASessao(page);
 
@@ -439,6 +443,20 @@ test("entrar de novo e cancelar com a entrada já concluída: vale a entrada, se
   const campo = await pedirDeNovo(page, ONDE_ESTA_O_TEXTO[0]);
   // O aviso não pode aparecer nem por um instante.
   await page.evaluate(() => {
+    // A confirmação leva tempo, como no app: respondida na hora, a cobertura sairia antes de o
+    // aviso chegar a ser desenhado.
+    const { ponte } = (
+      window as unknown as {
+        webkit: {
+          messageHandlers: { ponte: { postMessage(m: { type: string }): Promise<unknown> } };
+        };
+      }
+    ).webkit.messageHandlers;
+    const responder = ponte.postMessage.bind(ponte);
+    ponte.postMessage = async (mensagem) => {
+      if (mensagem.type === "consultar") await new Promise((ok) => setTimeout(ok, 500));
+      return responder(mensagem);
+    };
     new MutationObserver(() => {
       if (document.body.textContent?.includes("Você cancelou a entrada.")) {
         document.documentElement.dataset.avisou = "sim";
@@ -447,11 +465,16 @@ test("entrar de novo e cancelar com a entrada já concluída: vale a entrada, se
     // Terminada no navegador, com a janela ainda sem perguntar: o clique vem na mesma volta.
     window.ponteSimulada.semSessao = false;
     window.ponteSimulada.acessar({ status: "conectado" });
-    [...document.querySelectorAll("button")].find((b) => b.textContent === "Cancelar")?.click();
+    // O botão da cobertura: a janela da tarefa, por baixo dela, tem outro com o mesmo nome.
+    const cancelar = [...document.querySelectorAll(".casca-sem-sessao button")].find(
+      (b) => b.textContent === "Cancelar",
+    );
+    (cancelar as HTMLButtonElement).click();
   });
 
   await expect(campo).toBeVisible();
   await expect(campo).toHaveValue("Escrito antes de a sessão acabar");
+  expect(await page.evaluate(() => window.ponteSimulada.pedidos)).toContain("cancelarEntrada");
   expect(await page.evaluate(() => document.documentElement.dataset.avisou ?? "não")).toBe("não");
 });
 

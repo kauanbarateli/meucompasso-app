@@ -155,7 +155,7 @@ it("entrada recusa e-mail ausente e senha errada com a mesma mensagem", async ()
 
 const consultarConta = (cabecalhos: Record<string, string>) =>
   montagem().api.tratar(
-    new Request(ORIGEM + "/api/v1/consultas/minhaConta", {
+    new Request(`${ORIGEM}/api/v1/consultas/minhaConta`, {
       headers: cabecalhos,
     }),
   );
@@ -274,7 +274,7 @@ it("uma falha do envio depois da troca tem diagnóstico sem credenciais", async 
     expect(resposta.status).toBe(200);
     await vi.waitFor(() => expect(enviarEmail).toHaveBeenCalledOnce());
 
-    envio.reject(new Error("falha do provedor sintético " + email));
+    envio.reject(new Error(`falha do provedor sintético ${email}`));
     await vi.waitFor(() => {
       const registros = diagnostico.mock.calls.flat();
       expect(registros).toContainEqual(expect.stringMatching(/"codigo":"envio_indisponivel"/));

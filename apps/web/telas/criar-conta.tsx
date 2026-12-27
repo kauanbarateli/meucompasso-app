@@ -3,10 +3,9 @@
 /** Criar conta. Não há quadro no Figma: só componentes do pacote, como a entrada. */
 import { type Fuso, instante, opcoesDeFuso, fuso as regiaoValida } from "@app/base/tempo";
 import { SENHA } from "@app/conta/dominio";
-import { Bloco, Botao, Campo, CampoEscolha, Selecao } from "@app/ui";
+import { Bloco, Botao, Campo, CampoEscolha, CampoSenha, Selecao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import "./entrada.css";
-import { CampoSenha } from "./campo-senha.tsx";
 import { CascaDaEntrada } from "./entrada.tsx";
 
 export interface DadosDoCadastro {

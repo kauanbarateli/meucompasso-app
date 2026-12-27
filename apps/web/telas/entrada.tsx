@@ -1,10 +1,9 @@
 "use client";
 
 /** A entrada mínima. Não há quadro no Figma: só componentes do pacote. */
-import { Bloco, Botao, Campo } from "@app/ui";
+import { Bloco, Botao, Campo, CampoSenha } from "@app/ui";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import "./entrada.css";
-import { CampoSenha } from "./campo-senha.tsx";
 import { RodapeLegal } from "./rodape-legal.tsx";
 
 export function CascaDaEntrada({

@@ -113,24 +113,10 @@
   margin-block: calc(-1 * var(--mc-space-8));
 }
 
-.campo-controle--acao input {
-  padding-inline-end: calc(var(--mc-size-44) + var(--mc-space-8));
+.conta-acoes-do-perfil {
+  margin-top: var(--mc-space-24);
 }
 
-.campo-senha-revelar.botao {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  width: var(--mc-size-44);
-  min-height: var(--mc-size-44);
-  padding: 0;
-  color: var(--mc-texto-apoio);
-}
-
-.campo-senha-revelar:focus-visible {
-  outline-offset: -3px;
-}
-
-.conta-perfil-web .entrada-formulario + .entrada-formulario {
+.conta-acoes-do-perfil .entrada-formulario + .entrada-formulario {
   margin-top: var(--mc-space-16);
 }

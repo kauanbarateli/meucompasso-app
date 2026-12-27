@@ -1,9 +1,8 @@
 "use client";
 
 import { SENHA } from "@app/conta/dominio";
-import { Bloco, Botao, Campo } from "@app/ui";
+import { Bloco, Botao, Campo, CampoSenha } from "@app/ui";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { CampoSenha } from "./campo-senha.tsx";
 import { CascaDaEntrada } from "./entrada.tsx";
 import { pedirSobreSenha } from "./pedido-de-senha.ts";
 
