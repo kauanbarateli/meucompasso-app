@@ -1,0 +1,4 @@
+provas/foco-tipos-seu-dia (2ff8829b9a58a7797cf2b9fa4db7221d57a5394d): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 22 s
