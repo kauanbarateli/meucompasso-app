@@ -1,0 +1,23 @@
+# Busca
+
+Acha tarefas, notas, projetos e obras da Biblioteca e abre o original. Não conhece nenhum deles: cada módulo declara em `busca` o que se pode achar (`FonteDeBusca`, em `@app/servidor/modulo`), e um módulo pode dizer de onde é o registro de outro (`OrigemDaBusca`, como o projeto de uma tarefa ou de um registro ligado). O que vem de outro serviço, como a tarefa do ClickUp, a fonte entrega em `deFora`, sem passar pelo índice.
+
+## Portas
+
+- `dominio`: comparar sem acento, o trecho, o destaque e a ordem. Vale no serviço e no Mac sem internet.
+- `contrato`: formatos das consultas e do comando.
+- `interface`: a janela de busca, o botão do menu e o atalho.
+- `servidor`: `criarBuscaNoServidor`, montado com os módulos já declarados.
+
+## Regras
+
+- **O índice só aponta.** `search_entries` guarda palavras. O que aparece é relido na fonte, com a permissão do pedido; o que saiu ou mudou não aparece, mesmo com índice atrasado ou adulterado.
+- **Índice derivado:** fica fora do arquivo dos dados e se refaz por um trabalho `indice` por conta.
+- **O texto digitado** vai no corpo de um POST e não entra em endereço, registro, diagnóstico nem armazenamento do navegador.
+- **O Cofre é recusado no registro,** na montagem: nem ele se declara, nem outro declara um registro dele.
+- **Módulo desativado** aparece só pelo nome, sem conteúdo nem contagem.
+- **Acessados recentemente:** os dez últimos abertos, só tipo, identificador e hora. Somem com o registro.
+
+A decisão está no ADR 0098.
+
+Teste: `pnpm vitest run modules/busca apps/web/tests/busca.banco.test.ts apps/web/tests/busca-de-fora.banco.test.ts apps/web/tests/busca-registro.test.ts`.
