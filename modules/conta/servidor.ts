@@ -72,6 +72,13 @@ export const contaNoServidor = {
             .orderBy("accepted_at")
             .orderBy("document")
             .execute(),
+          // A chave é segredo operacional; a exportação informa a existência, sem levá-la no pacote.
+          rascunhos_configurados:
+            (
+              await sql<{ existe: boolean }>`
+            SELECT EXISTS(SELECT 1 FROM draft_keys WHERE owner_id = ${titular}) AS existe
+          `.execute(banco)
+            ).rows[0]?.existe ?? false,
           // Os aparelhos ficam no esquema de identidade: a função só mostra os desta pessoa.
           aparelhos: (await sql`SELECT * FROM current_devices()`.execute(banco)).rows,
         };

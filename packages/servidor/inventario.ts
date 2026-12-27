@@ -38,6 +38,15 @@ const colunas = (grupos: Partial<Record<NaturezaDaColuna, string>>) =>
 
 export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   {
+    tabela: "public.draft_keys",
+    colunas: { owner_id: "identificacao", version: "tecnico", key_bytes: "tecnico" },
+    guarda:
+      "Uma chave da sua conta para abrir rascunhos que você autorizou neste navegador; o texto fica no navegador.",
+    para: "Permitir que você retome o rascunho no navegador autorizado.",
+    prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
     tabela: "identity.user",
     colunas: colunas({
       identificacao: "id name email image",
