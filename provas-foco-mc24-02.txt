@@ -1,0 +1,21 @@
+provas/foco-mc24-02 (9e9c77a503f6c168ed41e86326d987bf5ec7453e): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 37 s, 138 passaram, 6 falharam, 0 pulados
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(50) ] to deeply equal [ 'aparencia', 'aporte', …(46) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:341:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_erasures', …(99) ] to deeply equal [ 'account_erasures', …(100) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1235:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///h
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: expected 'conflict' to be 'applied' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1949:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-
+  1x a desativação de Reuniões pausa o resumo e a reativação o devolve à fila ⇒ AssertionError: expected [] to have a length of 1 but got +0 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1864
+  1x revisão recebida com o pedido na fila não envia nem cobra pelo pedido antigo ⇒ AssertionError: expected [ Array(1) ] to have a length of +0 but got 1 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOa
+  1x Calendário no serviço ⇒ AssertionError: expected 403 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro.banco.test.ts:172:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-ap
+  diferença: +   "arquivoGoogle",
+  diferença: +   "atalhos_do_teclado",
+  diferença: +   "regraDeTranscricaoPorCalendario",
+  diferença: +   "vinculoDeTranscricao",
+  diferença: -   "meeting_occurrence_refs",
+  diferença: - 1
+  diferença: + 0
+  diferença: - 0
+  diferença: + 1
+  diferença: - 200
+  diferença: + 403
