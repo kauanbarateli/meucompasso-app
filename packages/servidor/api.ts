@@ -1,0 +1,302 @@
+/**
+ * O tratador de `/api/v1`. Recebe um `Request` e devolve um `Response`, sem saber quem o
+ * publica: hoje as rotas do Next.js, depois um serviço próprio.
+ */
+import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Id } from "@app/base/identificadores";
+import type { Relogio } from "@app/base/relogio";
+import type { Banco } from "./banco.ts";
+import type { Sessao, VerificadorDeSessao } from "./identidade.ts";
+import { contaComAceite } from "./lib/aceite.ts";
+import { executarComando } from "./lib/comando.ts";
+import {
+  catalogoDeDiagnostico,
+  type Diagnostico,
+  descreverFalha,
+  type MetadadosDoDiagnostico,
+  protegerRegistro,
+  type RegistrarDiagnostico,
+} from "./lib/diagnostico.ts";
+import { lerEnvelope } from "./lib/envelope.ts";
+import { Recusa } from "./lib/recusa.ts";
+import { codigoPorVersao, type VersoesMinimas } from "./lib/versao.ts";
+import type {
+  AcessoDaOperacao,
+  Contexto,
+  LeitorDeConta,
+  ModuloNoServidor,
+  Transacao,
+} from "./modulo.ts";
+
+export type { Recibo } from "./lib/comando.ts";
+export { type Diagnostico, filtrarDiagnostico } from "./lib/diagnostico.ts";
+export type { VersoesMinimas } from "./lib/versao.ts";
+export { contaComAceite, Recusa };
+
+export interface FontesDaApi {
+  banco: Banco;
+  sessoes: VerificadorDeSessao;
+  conta: LeitorDeConta;
+  modulos: readonly ModuloNoServidor[];
+  relogio: Relogio;
+  ids: GeradorDeIds;
+  /**
+   * A versão de cada texto que quem usa precisa ter aceitado. Sem ela, nenhum comando nem
+   * consulta passa, por qualquer canal. Quem monta diz quais são.
+   */
+  aceitesExigidos?: Readonly<Record<string, number>>;
+  /** A única origem de onde um pedido com cookie pode escrever. */
+  origem: string;
+  /** Chave do resumo de conteúdo guardado no recibo. */
+  chave: string;
+  registrar: RegistrarDiagnostico;
+  diagnostico?: MetadadosDoDiagnostico;
+  /**
+   * Chamado depois de montar a resposta a quem tem sessão, para a fila rodar sem atrasar a
+   * pessoa. Quem monta decide como adiar.
+   */
+  gatilho?: () => void;
+  /** Abaixo delas, o app instalado recebe `app_desatualizado`. */
+  versoesMinimas?: VersoesMinimas;
+}
+
+export interface Api {
+  tratar(pedido: Request, opcoes?: { consultasAdicionais: readonly string[] }): Promise<Response>;
+}
+
+/** A conta para a qual a tela foi montada. Com sessão por cookie, todo pedido a leva. */
+const CONTA_DA_TELA = "x-app-account";
+
+/**
+ * O cookie é um só para todas as abas: entrar como outra pessoa troca a sessão por baixo da
+ * tela aberta. Sessão sem cookie não muda sozinha e não precisa dizer.
+ */
+function conferirConta(pedido: Request, sessao: Sessao) {
+  if (!pedido.headers.has("cookie")) return;
+  const conta = pedido.headers.get(CONTA_DA_TELA);
+  if (!conta) throw new Recusa("invalido");
+  if (conta !== sessao.titular) throw new Recusa("sem_sessao");
+}
+
+/** Folga sobre o maior texto aceito hoje, mesmo escrito todo em escapes. */
+const CORPO_MAXIMO = 256 * 1024;
+const COMANDOS = /^\/api\/v1\/comandos$/;
+const CONSULTAS = /^\/api\/v1\/consultas\/([A-Za-z]+)$/;
+
+/** `1e999` vira infinito na leitura e nulo no resumo do recibo: passaria por repetição. */
+function recusarForaDaFaixa(_chave: string, valor: unknown) {
+  if (typeof valor === "number" && !Number.isFinite(valor)) throw new RangeError("Número.");
+  return valor;
+}
+
+async function lerCorpo(pedido: Request): Promise<unknown> {
+  if (!/^application\/json\b/i.test(pedido.headers.get("content-type") ?? "")) return null;
+  const pedacos: Uint8Array[] = [];
+  let tamanho = 0;
+  for await (const pedaco of pedido.body ?? []) {
+    tamanho += pedaco.byteLength;
+    if (tamanho > CORPO_MAXIMO) return null;
+    pedacos.push(pedaco);
+  }
+  try {
+    return JSON.parse(Buffer.concat(pedacos).toString("utf8"), recusarForaDaFaixa);
+  } catch {
+    return null;
+  }
+}
+
+/** A conferência de versão para as rotas fora de `/api/v1`. Nulo quando o pedido segue. */
+export function recusarPorVersao(pedido: Request, minimas: VersoesMinimas): Response | null {
+  const codigo = codigoPorVersao(pedido, minimas);
+  if (!codigo) return null;
+  const { status, message } = new Recusa(codigo);
+  return Response.json(
+    { error: { code: codigo, message } },
+    { status, headers: { "cache-control": "no-store" } },
+  );
+}
+
+export function criarApi(fontes: FontesDaApi): Api {
+  const { banco, sessoes, modulos, relogio } = fontes;
+  const registrar = protegerRegistro(
+    fontes.registrar,
+    catalogoDeDiagnostico(modulos),
+    fontes.diagnostico,
+  );
+  /**
+   * O nome vem do cliente. Um módulo fechado é invisível, inclusive nos diagnósticos, e a
+   * operação só do aplicativo também é, para quem não é dele: a mesma resposta do que não existe.
+   */
+  function procurar<T extends AcessoDaOperacao>(
+    registro: (modulo: ModuloNoServidor) => Record<string, T>,
+    nome: string,
+    sessao: Sessao,
+  ): { operacao: T; modulo: string } | undefined {
+    const modulo = modulos.find((candidato) => Object.hasOwn(registro(candidato), nome));
+    if (!modulo || modulo.liberado?.(sessao.titular) === false) return undefined;
+    const operacao = registro(modulo)[nome];
+    if (!operacao || (operacao.soNoAplicativo && !sessao.doAplicativo)) return undefined;
+    return { operacao, modulo: modulo.id };
+  }
+
+  /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
+  function autorizar(sessao: Sessao, acesso: AcessoDaOperacao) {
+    if (acesso.soNoAplicativo) {
+      if (!sessao.doAplicativo) throw new Recusa("sem_permissao");
+    } else if (sessao.capacidades !== "todas" && !sessao.capacidades.has(acesso.capacidade)) {
+      throw new Recusa("sem_permissao");
+    }
+  }
+
+  /** Conta e trabalho na mesma transação, já no papel da pessoa. */
+  function comConta<T>(sessao: Sessao, trabalho: (contexto: Contexto) => Promise<T>) {
+    return banco.comoPessoa(sessao.titular, async (transacao: Transacao) => {
+      const dados = await contaComAceite(fontes, transacao, sessao.titular);
+      return trabalho({
+        banco: transacao,
+        titular: sessao.titular,
+        fuso: dados.fuso,
+        agora: relogio.agora(),
+      });
+    });
+  }
+
+  async function comandar(pedido: Request, sessao: Sessao, nota: Diagnostico) {
+    // Cookie vai junto em pedido de outra origem; o navegador sempre diz de onde escreve.
+    if (sessao.canal === "web" && pedido.headers.get("origin") !== fontes.origem)
+      throw new Recusa("sem_permissao");
+    const envelope = lerEnvelope(await lerCorpo(pedido));
+    if (!envelope) throw new Recusa("invalido");
+    const achado = procurar((modulo) => modulo.comandos, envelope.command, sessao);
+    if (!achado) throw new Recusa("invalido");
+    const { operacao: comando, modulo } = achado;
+    nota.nome = envelope.command;
+    nota.modulo = modulo;
+    autorizar(sessao, comando);
+
+    const recibo = await comConta(sessao, (contexto) =>
+      executarComando(
+        { envelope, comando, contexto, canal: sessao.canal, cliente: sessao.cliente },
+        fontes,
+      ),
+    );
+    nota.codigo = recibo.code ?? recibo.result;
+    return { receipt: recibo };
+  }
+
+  async function consultar(
+    url: URL,
+    nome: string,
+    sessao: Sessao,
+    nota: Diagnostico,
+    adicionais: readonly string[],
+  ) {
+    const encontrar = (nomeDaConsulta: string) => {
+      const consulta = procurar((modulo) => modulo.consultas, nomeDaConsulta, sessao);
+      if (!consulta) throw new Recusa("nao_encontrado");
+      return consulta;
+    };
+    const consultaPrincipal = encontrar(nome);
+    nota.nome = nome;
+    nota.modulo = consultaPrincipal.modulo;
+    const preparar = (consulta: typeof consultaPrincipal.operacao, parametros: object) => {
+      autorizar(sessao, consulta);
+      const entrada = consulta.entrada.safeParse(parametros);
+      if (!entrada.success) throw new Recusa("invalido");
+      return { consulta, entrada: entrada.data };
+    };
+    const principal = preparar(consultaPrincipal.operacao, Object.fromEntries(url.searchParams));
+    const outras = adicionais.map((nomeAdicional) => ({
+      nome: nomeAdicional,
+      ...preparar(encontrar(nomeAdicional).operacao, {}),
+    }));
+    const resultado = await comConta(sessao, async (contexto) => {
+      const ler = async ({ consulta, entrada }: typeof principal) =>
+        consulta.montar(await consulta.carregar(contexto, entrada), entrada);
+      const data = await ler(principal);
+      const extras: Record<string, unknown> = {};
+      for (const outra of outras) extras[outra.nome] = await ler(outra);
+      return { data, extras };
+    });
+    if (resultado.data === null) throw new Recusa("nao_encontrado");
+    return adicionais.length
+      ? { data: resultado.data, adicionais: resultado.extras }
+      : { data: resultado.data };
+  }
+
+  /** A falha do gatilho não muda a resposta: o agendador ainda passa. */
+  function disparar(request_id: string) {
+    try {
+      fontes.gatilho?.();
+    } catch (erro) {
+      registrar({
+        evento: "fila",
+        arquivo: "api.ts",
+        nome: null,
+        canal: "trabalho",
+        codigo: "indisponivel",
+        duracao_ms: 0,
+        request_id,
+        falha: descreverFalha(erro),
+      });
+    }
+  }
+
+  return {
+    async tratar(pedido, opcoes) {
+      const inicio = performance.now();
+      const url = new URL(pedido.url);
+      const consulta = CONSULTAS.exec(url.pathname)?.[1];
+      const escrita = COMANDOS.test(url.pathname);
+      const nota: Diagnostico = {
+        evento: escrita ? "comando" : "consulta",
+        arquivo: "api.ts",
+        nome: null,
+        canal: null,
+        codigo: "ok",
+        duracao_ms: 0,
+        request_id: fontes.ids.novo(),
+      };
+      const cabecalhos = new Headers({ "cache-control": "no-store" });
+      let status = 200;
+      let corpo: object;
+      let titular: Id | undefined;
+
+      try {
+        // Antes da sessão: a recusa não chega ao banco.
+        const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
+        if (antigo) throw new Recusa(antigo);
+        const rota = escrita ? "POST" : consulta ? "GET" : null;
+        if (pedido.method !== rota) throw new Recusa("nao_encontrado");
+        const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
+        if (!sessao) throw new Recusa("sem_sessao");
+        // Da biblioteca de login só interessa o cookie, renovado quando a sessão é renovada.
+        for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
+          cabecalhos.append("set-cookie", cookie);
+        }
+        // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
+        conferirConta(pedido, sessao);
+        nota.canal = sessao.canal;
+        titular = sessao.titular;
+        corpo = consulta
+          ? await consultar(url, consulta, sessao, nota, opcoes?.consultasAdicionais ?? [])
+          : await comandar(pedido, sessao, nota);
+      } catch (erro) {
+        const recusa = erro instanceof Recusa ? erro : new Recusa("indisponivel");
+        if (recusa !== erro) nota.falha = descreverFalha(erro);
+        nota.codigo = recusa.codigo;
+        status = recusa.status;
+        corpo = { error: { code: recusa.codigo, message: recusa.message } };
+      }
+
+      nota.duracao_ms = Math.round(performance.now() - inicio);
+      registrar(nota, titular);
+      // O canal só existe com sessão: sem ela, ninguém faz o banco trabalhar.
+      if (nota.canal) disparar(nota.request_id);
+      return Response.json(
+        { request_id: nota.request_id, ...corpo },
+        { status, headers: cabecalhos },
+      );
+    },
+  };
+}
