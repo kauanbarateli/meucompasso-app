@@ -1,0 +1,797 @@
+/** O que é só da casca do Mac, e por isso não está no roteiro das duas. */
+import { expect, test } from "@playwright/test";
+
+const ANTERIOR = "Tarefa da conta anterior";
+
+test("o dia e os prazos saem do relógio do serviço, e não do Mac", async ({ page }) => {
+  // O Mac atrasado uma semana.
+  await page.clock.setFixedTime(new Date("2027-03-10T15:00:00Z"));
+  await page.goto("/?hora=2027-03-17T15:00:00Z");
+
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+
+  await expect(page.locator("option[value=amanha]")).toHaveText("Amanhã, 18 de março");
+});
+
+/**
+ * Espera a primeira leitura chegar: o título aparece antes dela, e a sessão derrubada com o pedido
+ * ainda em voo não provoca leitura nova.
+ */
+const lido = (page: import("@playwright/test").Page) =>
+  expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
+
+async function perderASessao(page: import("@playwright/test").Page) {
+  // A próxima leitura, a de quando a janela volta à frente, já não tem sessão.
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = true;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(page.getByText("A sessão acabou. Entre de novo para continuar.")).toBeVisible();
+}
+
+test("sem sessão a tela fica coberta, e o que estava escrito volta com a mesma conta", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate((titulo) => window.memoria.tarefaDeOntem(titulo), ANTERIOR);
+  await page.reload();
+  await expect(page.getByText(ANTERIOR)).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const campo = page.getByRole("dialog").getByRole("textbox").first();
+  await campo.fill("Ainda por salvar");
+
+  await perderASessao(page);
+  // O aviso fica no meio da janela, e não num canto.
+  const aviso = await page.locator(".casca-sem-sessao").boundingBox();
+  const janela = page.viewportSize();
+  expect(Math.abs((aviso?.x ?? 0) * 2 + (aviso?.width ?? 0) - (janela?.width ?? 0))).toBeLessThan(
+    2,
+  );
+  await expect(page.getByText(ANTERIOR)).toBeHidden();
+  await expect(campo).toBeHidden();
+  await page.keyboard.press("Escape");
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+  });
+  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await expect(campo).toBeVisible();
+  await expect(campo).toHaveValue("Ainda por salvar");
+});
+
+test("coberta, Voltar e Esc não fecham a janela, e o texto está lá quando a conta volta", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    window.addEventListener(
+      "popstate",
+      () => {
+        document.documentElement.dataset.voltou = "sim";
+      },
+      true,
+    );
+  });
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const janela = page.getByRole("dialog", { name: "Nova tarefa" });
+  const campo = janela.getByLabel("O que você precisa fazer?");
+  await campo.fill("Ainda por salvar");
+
+  await perderASessao(page);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.voltou)).toBe("sim");
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+  });
+  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await expect(janela).toBeVisible();
+  await expect(campo).toHaveValue("Ainda por salvar");
+
+  // Descoberta, a janela volta a fechar com Voltar, como antes.
+  await page.goBack();
+  await expect(janela).toHaveCount(0);
+});
+
+/**
+ * Marca os Voltar que a página recebe. Entra antes de a janela abrir: o ouvinte dela, quando a
+ * segura, não deixa o aviso chegar aos registrados depois.
+ */
+async function observarVoltas(page: import("@playwright/test").Page) {
+  await page.evaluate(() => {
+    window.addEventListener(
+      "popstate",
+      () => {
+        document.documentElement.dataset.voltou = "sim";
+      },
+      true,
+    );
+  });
+}
+
+/** Um Voltar do navegador, com prova de que ele chegou. */
+async function voltar(page: import("@playwright/test").Page) {
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.voltou;
+  });
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.voltou)).toBe("sim");
+}
+
+const ORDENS = [
+  { nome: "aceite pendente e depois sessão recusada", primeiro: "aceite" },
+  { nome: "sessão recusada e depois aceite pendente", primeiro: "sessao" },
+] as const;
+
+for (const { nome, primeiro } of ORDENS) {
+  test(`${nome}: a trava só solta sem as duas coberturas`, async ({ page }) => {
+    await page.goto("/?acesso=conectado");
+    await lido(page);
+    await observarVoltas(page);
+    await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+    const campo = page.getByLabel("O que você precisa fazer?");
+    await campo.fill("Escrito antes das duas");
+    const textoNovo = page.getByRole("heading", { name: "Há um texto novo para aceitar" });
+
+    if (primeiro === "aceite") {
+      await page.evaluate(() => {
+        window.ponteSimulada.pedirAceite();
+        window.dispatchEvent(new Event("focus"));
+      });
+      await expect(textoNovo).toBeVisible();
+      await voltar(page);
+      await perderASessao(page);
+    } else {
+      await perderASessao(page);
+      await page.evaluate(() => window.ponteSimulada.pedirAceite());
+    }
+    await voltar(page);
+    await expect(campo).toBeHidden();
+
+    // A sessão volta e o aceite segue pendente: passa de uma cobertura à outra.
+    await page.evaluate(() => {
+      window.ponteSimulada.semSessao = false;
+    });
+    await page.getByRole("button", { name: "Entrar de novo" }).click();
+    await page.evaluate(() => window.ponteSimulada.acessar({ status: "conectado" }));
+    await expect(textoNovo).toBeVisible();
+    await voltar(page);
+    await expect(campo).toBeHidden();
+    await expect(campo).toHaveValue("Escrito antes das duas");
+
+    await page.getByRole("button", { name: "Abrir o aceite no navegador" }).click();
+    // A pessoa aceita no navegador: abrir a página do aceite, sozinho, não aceita.
+    await page.evaluate(() => window.ponteSimulada.aceitar());
+    await page.getByRole("button", { name: "Já aceitei" }).click();
+    await expect(campo).toBeVisible();
+    await expect(campo).toHaveValue("Escrito antes das duas");
+    // Descoberta, a janela volta a fechar com Voltar.
+    await page.goBack();
+    await expect(campo).toHaveCount(0);
+  });
+}
+
+test("Voltar entre a resposta de Entrar de novo e a retirada da cobertura não fecha a janela", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const campo = page.getByLabel("O que você precisa fazer?");
+  await campo.fill("Ainda por salvar");
+  await perderASessao(page);
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+    type Ponte = { postMessage(mensagem: unknown): Promise<unknown> };
+    const { ponte } = (window as unknown as { webkit: { messageHandlers: { ponte: Ponte } } })
+      .webkit.messageHandlers;
+    const pedir = ponte.postMessage;
+    ponte.postMessage = async (mensagem) => {
+      if ((mensagem as { type?: string }).type !== "consultar") return pedir(mensagem);
+      ponte.postMessage = pedir;
+      const resposta = (await pedir(mensagem)) as { data: unknown };
+      const dados = resposta.data;
+      // A casca lê este campo logo depois de saber que a resposta passou, e antes de qualquer
+      // redesenho: é o instante do meio, sem depender de quantas microtarefas cabem nele.
+      Object.defineProperty(resposta, "data", {
+        get() {
+          const ainda = document.querySelector(".casca-conteudo[data-coberta]") !== null;
+          document.documentElement.dataset.aindaCoberta = String(ainda);
+          history.replaceState(null, "");
+          window.dispatchEvent(new PopStateEvent("popstate"));
+          return dados;
+        },
+      });
+      return resposta;
+    };
+  });
+  await page.getByRole("button", { name: "Entrar de novo" }).click();
+
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.dataset.aindaCoberta))
+    .toBe("true");
+  await expect(campo).toBeVisible();
+  await expect(campo).toHaveValue("Ainda por salvar");
+});
+
+test("coberta e sem janela aberta, Voltar não troca a tela por baixo do aviso", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  await observarVoltas(page);
+  await page.getByRole("link", { name: /Minha conta/ }).click();
+  await expect(page).toHaveURL(/\/ajustes/);
+  await perderASessao(page);
+
+  await voltar(page);
+  await expect(page).toHaveURL(/\/ajustes/);
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+  });
+  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await expect(page.getByRole("heading", { name: "Ajustes" }).first()).toBeVisible();
+  // Descoberta, Voltar anda como antes.
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+});
+
+/** A leitura que o nome pede responde depois das outras. */
+async function atrasarLeitura(page: import("@playwright/test").Page, nome: string) {
+  await page.evaluate((atrasada) => {
+    type Ponte = { postMessage(mensagem: { name?: string }): Promise<unknown> };
+    const { ponte } = (window as unknown as { webkit: { messageHandlers: { ponte: Ponte } } })
+      .webkit.messageHandlers;
+    const pedir = ponte.postMessage;
+    ponte.postMessage = async (mensagem) => {
+      const resposta = await pedir(mensagem);
+      if (mensagem.name === atrasada) await new Promise((depois) => setTimeout(depois, 300));
+      return resposta;
+    };
+  }, nome);
+}
+
+/**
+ * O perfil vale por um minuto: passado ele, a volta à frente relê também a conta, junto com o
+ * resto, e a sessão já não vale.
+ */
+async function perderASessaoComOPerfilVencido(page: import("@playwright/test").Page) {
+  await page.evaluate(() => window.ponteSimulada.acessar({ status: "pausado" }));
+  await page.clock.fastForward("01:05");
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = true;
+    window.ponteSimulada.pedidos.length = 0;
+    window.dispatchEvent(new Event("focus"));
+  });
+  // Deixa todas as respostas chegarem, e o que viesse depois delas.
+  await page.waitForTimeout(800);
+}
+
+for (const atrasada of ["minhaConta", "tarefasDeHoje"]) {
+  test(`perfil vencido e sessão recusada com tarefa em edição, ${atrasada} por último: cobre, e o texto fica`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto("/?acesso=conectado");
+    await lido(page);
+    await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+    const campo = page.getByLabel("O que você precisa fazer?");
+    await campo.fill("Rascunho sintético");
+    await atrasarLeitura(page, atrasada);
+
+    await perderASessaoComOPerfilVencido(page);
+
+    await expect(campo).toHaveValue("Rascunho sintético");
+    await expect(campo).toBeHidden();
+    await expect(page.getByText("A sessão acabou. Entre de novo para continuar.")).toBeVisible();
+  });
+}
+
+test("texto protegido numa tela, sem janela aberta, também segura a ida à entrada", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/?acesso=conectado&telaDeTexto");
+  await lido(page);
+  await page.getByRole("link", { name: "Texto de prova" }).first().click();
+  const campo = page.getByLabel("Texto sintético");
+  await campo.fill("Escrito na tela");
+
+  await perderASessaoComOPerfilVencido(page);
+
+  await expect(campo).toHaveValue("Escrito na tela");
+  await expect(campo).toBeHidden();
+  await expect(page.getByText("A sessão acabou. Entre de novo para continuar.")).toBeVisible();
+});
+
+test("sem texto por salvar, a sessão recusada abre a entrada, com janela aberta ou não", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/?acesso=conectado");
+  await lido(page);
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+
+  await perderASessaoComOPerfilVencido(page);
+
+  await expect(page.getByRole("heading", { name: "Pausado até entrar de novo" })).toBeVisible();
+});
+
+const ONDE_ESTA_O_TEXTO = [
+  {
+    onde: "numa janela aberta",
+    endereco: "/?acesso=conectado",
+    rotulo: "O que você precisa fazer?",
+  },
+  {
+    onde: "numa tela sem janela",
+    endereco: "/?acesso=conectado&telaDeTexto",
+    rotulo: "Texto sintético",
+  },
+] as const;
+
+/** Escreve, perde a sessão e pede para entrar de novo: o navegador abre, a página fica. */
+async function pedirDeNovo(
+  page: import("@playwright/test").Page,
+  { endereco, rotulo }: (typeof ONDE_ESTA_O_TEXTO)[number],
+) {
+  await page.goto(endereco);
+  await lido(page);
+  if (rotulo === "Texto sintético") {
+    await page.getByRole("link", { name: "Texto de prova" }).first().click();
+  } else await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const campo = page.getByLabel(rotulo);
+  await campo.fill("Escrito antes de a sessão acabar");
+  // Quem recarregasse a página perderia esta marca.
+  await page.evaluate(() => {
+    document.documentElement.dataset.mesmaPagina = "sim";
+    window.ponteSimulada.acessar({ status: "pausado" });
+  });
+  await perderASessao(page);
+  await page.getByRole("button", { name: "Entrar de novo" }).click();
+  await expect(page.getByText("Continue no navegador. Esta tela espera a entrada.")).toBeVisible();
+  await expect(campo).toBeHidden();
+  return campo;
+}
+
+const mesmaPagina = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => document.documentElement.dataset.mesmaPagina === "sim");
+
+for (const alvo of ONDE_ESTA_O_TEXTO) {
+  test(`entrar de novo com a mesma conta, texto ${alvo.onde}: volta tudo como estava`, async ({
+    page,
+  }) => {
+    const campo = await pedirDeNovo(page, alvo);
+
+    await page.evaluate(() => {
+      window.ponteSimulada.semSessao = false;
+      window.ponteSimulada.acessar({ status: "conectado" });
+    });
+
+    await expect(campo).toBeVisible();
+    await expect(campo).toHaveValue("Escrito antes de a sessão acabar");
+    await expect(campo).toBeFocused();
+    expect(await mesmaPagina(page)).toBe(true);
+    if (alvo.rotulo === "Texto sintético") return;
+    await page.getByRole("button", { name: "Salvar tarefa" }).click();
+    await expect(page.getByText("Tarefa salva")).toBeVisible();
+    const envios = await page.evaluate(
+      () => window.ponteSimulada.pedidos.filter((tipo) => tipo === "enviar").length,
+    );
+    expect(envios).toBe(1);
+  });
+
+  test(`entrar de novo com outra conta, texto ${alvo.onde}: a página anterior é largada`, async ({
+    page,
+  }) => {
+    await pedirDeNovo(page, alvo);
+
+    // O que o app faz com a janela web está provado em Swift; aqui a ponte simulada a imita.
+    await page.evaluate(() => {
+      window.ponteSimulada.entrouOutraConta = true;
+    });
+
+    await expect.poll(() => mesmaPagina(page)).toBe(false);
+    await lido(page);
+    await expect(page.getByLabel(alvo.rotulo)).toHaveCount(0);
+  });
+
+  test(`entrar de novo e cancelar, texto ${alvo.onde}: a cobertura fica com o motivo`, async ({
+    page,
+  }) => {
+    const campo = await pedirDeNovo(page, alvo);
+
+    await page.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect(page.getByText("Você cancelou a entrada.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+    await expect(campo).toBeHidden();
+    await expect(campo).toHaveValue("Escrito antes de a sessão acabar");
+    expect(await mesmaPagina(page)).toBe(true);
+  });
+
+  for (const [caso, aviso, frase] of [
+    ["falhar", "falhou", "Não foi possível entrar. Tente de novo."],
+    ["ficar sem internet", "sem_internet", "Sem internet. Confira a conexão e tente de novo."],
+  ] as const) {
+    test(`entrar de novo e ${caso}, texto ${alvo.onde}: a cobertura fica com o motivo`, async ({
+      page,
+    }) => {
+      const campo = await pedirDeNovo(page, alvo);
+
+      await page.evaluate(
+        (notice) => window.ponteSimulada.acessar({ status: "pausado", notice }),
+        aviso,
+      );
+
+      await expect(page.getByText(frase)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+      await expect(campo).toBeHidden();
+      await expect(campo).toHaveValue("Escrito antes de a sessão acabar");
+      expect(await mesmaPagina(page)).toBe(true);
+    });
+  }
+}
+
+test("entrar de novo e cancelar com a entrada já concluída: vale a entrada, sem aviso", async ({
+  page,
+}) => {
+  const campo = await pedirDeNovo(page, ONDE_ESTA_O_TEXTO[0]);
+  // O aviso não pode aparecer nem por um instante.
+  await page.evaluate(() => {
+    // A confirmação leva tempo, como no app: respondida na hora, a cobertura sairia antes de o
+    // aviso chegar a ser desenhado.
+    const { ponte } = (
+      window as unknown as {
+        webkit: {
+          messageHandlers: { ponte: { postMessage(m: { type: string }): Promise<unknown> } };
+        };
+      }
+    ).webkit.messageHandlers;
+    const responder = ponte.postMessage.bind(ponte);
+    ponte.postMessage = async (mensagem) => {
+      if (mensagem.type === "consultar") await new Promise((ok) => setTimeout(ok, 500));
+      return responder(mensagem);
+    };
+    new MutationObserver(() => {
+      if (document.body.textContent?.includes("Você cancelou a entrada.")) {
+        document.documentElement.dataset.avisou = "sim";
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    // Terminada no navegador, com a janela ainda sem perguntar: o clique vem na mesma volta.
+    window.ponteSimulada.semSessao = false;
+    window.ponteSimulada.acessar({ status: "conectado" });
+    // O botão da cobertura: a janela da tarefa, por baixo dela, tem outro com o mesmo nome.
+    const cancelar = [...document.querySelectorAll(".casca-sem-sessao button")].find(
+      (b) => b.textContent === "Cancelar",
+    );
+    (cancelar as HTMLButtonElement).click();
+  });
+
+  await expect(campo).toBeVisible();
+  await expect(campo).toHaveValue("Escrito antes de a sessão acabar");
+  expect(await page.evaluate(() => window.ponteSimulada.pedidos)).toContain("cancelarEntrada");
+  expect(await page.evaluate(() => document.documentElement.dataset.avisou ?? "não")).toBe("não");
+});
+
+test("aceite confirmado tira o aviso da Nova tarefa e põe o foco em Salvar tarefa", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  const campo = await escreverNovaTarefa(page, "Escrito antes do texto novo");
+  const salvar = page.getByRole("button", { name: "Salvar tarefa" });
+  const link = page.getByRole("link", { name: "Ler e aceitar os textos" });
+  const enviados = () =>
+    page.evaluate(() => window.ponteSimulada.pedidos.filter((p) => p === "enviar").length);
+  await page.evaluate(() => window.ponteSimulada.pedirAceite());
+  await salvar.click();
+  await expect(page.locator(".casca-aceite")).toBeVisible();
+  await expect(link).toHaveCount(1);
+  expect(await enviados()).toBe(1);
+
+  await page.evaluate(() => window.ponteSimulada.aceitar());
+  await page.getByRole("button", { name: "Já aceitei" }).click();
+  await expect(salvar).toBeFocused();
+  await expect(link).toHaveCount(0);
+  await expect(page.getByText("Há um texto novo para aceitar.")).toHaveCount(0);
+  await expect(campo).toHaveValue("Escrito antes do texto novo");
+  // Nada é salvo sozinho.
+  expect(await enviados()).toBe(1);
+
+  await salvar.click();
+  await expect(campo).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Escrito antes do texto novo" })).toHaveCount(1);
+  expect(await enviados()).toBe(2);
+});
+
+test("o link dos textos abre o aceite por cima da janela, e o rascunho fica", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await lido(page);
+  const campo = await escreverNovaTarefa(page, "Escrito antes do texto novo");
+  // O link que outra janela deixa, como a de Registrar leitura: aqui, posto pelo roteiro.
+  await page.evaluate(() => {
+    const link = document.createElement("a");
+    link.href = "/aceite";
+    link.target = "_blank";
+    link.textContent = "Ler e aceitar os textos";
+    document.querySelector("dialog")?.append(link);
+  });
+  const link = page.getByRole("link", { name: "Ler e aceitar os textos" });
+  const aceite = page.locator(".casca-aceite");
+  const endereco = page.url();
+  const intacto = async () => {
+    await expect(aceite).toHaveCount(0);
+    await expect(campo).toHaveValue("Escrito antes do texto novo");
+    // Fechada a tela, o foco volta a quem a abriu.
+    await expect(link).toBeFocused();
+  };
+  const abrir = async () => {
+    await link.click();
+    await expect(aceite).toBeVisible();
+    // No app não há segunda janela nem troca de documento.
+    expect(context.pages()).toHaveLength(1);
+    expect(page.url()).toBe(endereco);
+  };
+
+  await abrir();
+  const guardado = await page.evaluate(() =>
+    JSON.stringify([location.href, history.state, { ...localStorage }, { ...sessionStorage }]),
+  );
+  expect(guardado).not.toContain("Escrito antes do texto novo");
+  await page.keyboard.press("Escape");
+  await intacto();
+
+  await abrir();
+  await page.goBack();
+  await intacto();
+
+  await abrir();
+  await aceite.getByRole("button", { name: "Cancelar" }).click();
+  await intacto();
+
+  await abrir();
+  await aceite.getByRole("button", { name: "Abrir o aceite no navegador" }).click();
+  await aceite.getByRole("button", { name: "Já aceitei" }).click();
+  await intacto();
+});
+
+/** O que o app faz no ⌘R: pergunta à página, e `false` é a página dizendo que ela mesma resolve. */
+const pedirRecarga = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("casca:recarregar", { cancelable: true })));
+
+async function escreverNovaTarefa(page: import("@playwright/test").Page, texto: string) {
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const campo = page.getByLabel("O que você precisa fazer?");
+  await campo.fill(texto);
+  return campo;
+}
+
+test("recarregar sem texto por salvar segue direto", async ({ page }) => {
+  await page.goto("/");
+  await lido(page);
+  expect(await pedirRecarga(page)).toBe(true);
+  await expect(page.locator(".casca-descarte")).toHaveCount(0);
+});
+
+test("recarregar com texto por salvar pergunta, e só descartar recarrega", async ({ page }) => {
+  await page.goto("/");
+  await lido(page);
+  const campo = await escreverNovaTarefa(page, "Ainda por salvar");
+  const pergunta = page.locator(".casca-descarte");
+  const intacto = async () => {
+    await expect(pergunta).toHaveCount(0);
+    await expect(campo).toHaveValue("Ainda por salvar");
+    await expect(campo).toBeFocused();
+  };
+  const perguntar = async () => {
+    expect(await pedirRecarga(page)).toBe(false);
+    await expect(pergunta.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  };
+
+  await perguntar();
+  await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+  await intacto();
+
+  await perguntar();
+  await page.keyboard.press("Escape");
+  await intacto();
+
+  // Com a pergunta aberta, Voltar não fecha a janela de baixo.
+  await observarVoltas(page);
+  await perguntar();
+  await page.evaluate(() => history.back());
+  await expect(campo).toHaveValue("Ainda por salvar");
+  await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+  await intacto();
+
+  await perguntar();
+  await pergunta.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(campo).toHaveCount(0);
+  await lido(page);
+});
+
+test("sair da página com texto por salvar pergunta antes", async ({ page }) => {
+  await page.goto("/");
+  await lido(page);
+  const campo = await escreverNovaTarefa(page, "Ainda por salvar");
+  await perderASessao(page);
+  const sair = page.getByRole("button", { name: "Sair desta página" });
+  const pergunta = page.locator(".casca-descarte");
+
+  await sair.click();
+  await pergunta.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(pergunta).toHaveCount(0);
+  await expect(page.locator(".casca-sem-sessao")).toBeVisible();
+  await expect(campo).toHaveValue("Ainda por salvar");
+
+  await sair.click();
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+  });
+  await pergunta.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(campo).toHaveCount(0);
+  await lido(page);
+});
+
+test("sair da página coberta não deixa nada da conta anterior", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate((titulo) => window.memoria.tarefaDeOntem(titulo), ANTERIOR);
+  await page.reload();
+  await expect(page.getByText(ANTERIOR)).toBeVisible();
+
+  await perderASessao(page);
+  // A memória sintética guarda no navegador: a conta seguinte começa sem a tarefa.
+  await page.evaluate(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+  await page.getByRole("button", { name: "Sair desta página" }).click();
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+  await expect(page.getByText(ANTERIOR)).toHaveCount(0);
+});
+
+test("pela entrada, sem sessão e com tarefa em edição a tela não sai, e o texto fica", async ({
+  page,
+}) => {
+  await page.goto("/?acesso=conectado");
+  await lido(page);
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  // Coberta, a janela some das buscas por papel: os campos são achados pelo rótulo.
+  const campo = page.getByLabel("O que você precisa fazer?");
+  const prazo = page.getByLabel("Prazo");
+  await campo.fill("Rascunho sintético");
+  await prazo.selectOption("sem_data");
+
+  await page.evaluate(() => window.ponteSimulada.acessar({ status: "pausado" }));
+  await perderASessao(page);
+
+  await expect(campo).toHaveValue("Rascunho sintético");
+  await expect(prazo).toHaveValue("sem_data");
+  await expect(page.getByRole("heading", { name: "Pausado até entrar de novo" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Sair desta página" }).click();
+  await page.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pausado até entrar de novo" })).toBeVisible();
+});
+
+const titulo = (nome: string) => ({ name: nome, exact: true });
+
+test("entra pelo navegador, e no meio do caminho oferece tentar de novo", async ({ page }) => {
+  await page.goto("/?acesso=entrada");
+  await expect(page.getByRole("heading", titulo("Entre na sua conta"))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+
+  await expect(page.getByRole("heading", titulo("Continue no navegador"))).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("heading", titulo("Entre na sua conta"))).toBeVisible();
+
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.getByRole("heading", titulo("Continue no navegador"))).toBeVisible();
+  // O navegador voltou: a janela descobre sozinha.
+  await page.evaluate(() => window.ponteSimulada.acessar({ status: "conectado" }));
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+});
+
+for (const [aviso, frase] of [
+  ["recusada", "Você não autorizou o acesso."],
+  ["vencida", "O pedido de entrada venceu."],
+  ["sem_internet", "Sem internet."],
+  ["falhou", "Não foi possível entrar."],
+] as const) {
+  test(`a entrada diz por que não deu: ${aviso}`, async ({ page }) => {
+    await page.goto(`/?acesso=entrada&aviso=${aviso}`);
+
+    await expect(page.getByText(frase)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
+  });
+}
+
+test("acesso que não abriu diz por que a entrada seguinte não deu", async ({ page }) => {
+  await page.goto("/?acesso=trancado&aviso=recusada");
+
+  await expect(page.getByRole("heading", titulo("O acesso guardado não abriu"))).toBeVisible();
+  await expect(page.getByText("Você não autorizou o acesso.")).toBeVisible();
+  // Nada acontece antes de a pessoa agir: o diálogo do macOS vem deste botão.
+  expect(await page.evaluate(() => window.ponteSimulada.pedidos)).toEqual(["acesso"]);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", titulo("Continue no navegador"))).toBeVisible();
+});
+
+test("acesso encerrado no meio do uso pausa, sem confundir com falta de rede", async ({ page }) => {
+  await page.goto("/?acesso=conectado");
+  await lido(page);
+
+  await page.evaluate(() => {
+    window.ponteSimulada.acessar({ status: "pausado" });
+    window.ponteSimulada.semSessao = true;
+    window.dispatchEvent(new Event("focus"));
+  });
+
+  await expect(page.getByRole("heading", titulo("Pausado até entrar de novo"))).toBeVisible();
+  await expect(page.getByText("Nada foi apagado.")).toBeVisible();
+  await expect(page.getByText("Sem internet")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
+});
+
+test("texto novo para aceitar para o app e leva ao aceite no navegador", async ({ page }) => {
+  await page.goto("/?acesso=conectado&aceite=pendente");
+
+  await expect(page.getByRole("heading", titulo("Há um texto novo para aceitar"))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toHaveCount(0);
+  // O navegador só abre quando a pessoa pede.
+  expect(await page.evaluate(() => window.ponteSimulada.pedidos)).not.toContain("abrirAceite");
+  await page.getByRole("button", { name: "Abrir o aceite no navegador" }).click();
+  expect(await page.evaluate(() => window.ponteSimulada.pedidos)).toContain("abrirAceite");
+
+  await page.evaluate(() => window.ponteSimulada.aceitar());
+  await page.getByRole("button", { name: "Já aceitei" }).click();
+  await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+});
+
+test("texto novo no meio de uma tarefa cobre a tela, e o que estava escrito volta depois do aceite", async ({
+  page,
+}) => {
+  await page.goto("/?acesso=conectado");
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  const campo = page.getByLabel("O que você precisa fazer?");
+  await campo.fill("Escrito antes do texto novo");
+
+  await page.evaluate(() => window.ponteSimulada.pedirAceite());
+  await page.getByRole("button", { name: "Salvar tarefa" }).click();
+
+  const texto = page.getByRole("heading", titulo("Há um texto novo para aceitar"));
+  await expect(texto).toBeFocused();
+  await expect(campo).toBeHidden();
+  // Escape não fecha a cobertura nem a janela de baixo.
+  await page.keyboard.press("Escape");
+  await expect(texto).toBeVisible();
+
+  // Sem ter aceitado, "Já aceitei" não libera.
+  await page.getByRole("button", { name: "Já aceitei" }).click();
+  await expect(campo).toBeHidden();
+
+  await page.evaluate(() => window.ponteSimulada.aceitar());
+  await page.getByRole("button", { name: "Já aceitei" }).click();
+  await expect(campo).toBeVisible();
+  await expect(campo).toHaveValue("Escrito antes do texto novo");
+  await page.getByRole("button", { name: "Salvar tarefa" }).click();
+  await expect(page.getByText("Tarefa salva")).toBeVisible();
+});
+
+test("sem serviço publicado, diz isso e não mostra botão", async ({ page }) => {
+  await page.goto("/?acesso=indisponivel");
+
+  await expect(page.getByRole("heading", titulo("Entrada ainda não disponível"))).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(0);
+});
