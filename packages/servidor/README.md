@@ -70,7 +70,7 @@ O que demora vai em `preparar`. O registro pode mudar entre as duas partes: `gra
 - `pnpm diagnostico:resumo` mostra falhas, tempo de resposta, alertas e fila no banco local desta cópia. Passe o código do pedido como argumento para localizar o registro. O endereço da operação fica fechado até existir uma credencial própria.
 - `pnpm diagnostico:sonda https://exemplo.invalid /caminho/do/estado` consulta a rota de vida de fora, a cada minuto. O arquivo guarda só o número de falhas seguidas para não repetir o alerta ao reiniciar.
 - O recebimento de erros limita o corpo a 512 bytes, aplica cotas em memória por origem e aceita só código e tela de listas conhecidas. Sem origem de rede verificada, a cota é compartilhada por canal.
-- Com as cascas do roteiro compiladas, `DIAGNOSTICO_ATIVO=1 pnpm --filter @app/web roteiro --project next --project next-safari diagnostico.spec.ts` visita as telas e procura os marcadores na guarda local.
+- O servidor Next do roteiro inicia com o diagnóstico ativo. Com as cascas compiladas, `pnpm --filter @app/web roteiro --project next --project next-safari diagnostico.spec.ts` visita as telas e procura os marcadores na guarda local.
 
 ### Registro do PostgreSQL em produção
 

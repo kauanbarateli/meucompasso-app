@@ -10,6 +10,7 @@ const TELA = { width: 1440, height: 900 };
 const CHROMIUM_EM_PORTUGUES = { launchOptions: { args: ["--lang=pt-BR"] } };
 const capturasDoDrive = process.env.MC21_CAPTURAS === "1";
 const janelasDoDrive = "**/drive-janelas.spec.ts";
+const provaDaGuardaLocal = "**/diagnostico.spec.ts";
 
 // Antes de o Playwright subir os servidores; os trabalhadores releem este arquivo com eles no ar.
 if (process.env.TEST_WORKER_INDEX === undefined) {
@@ -55,13 +56,17 @@ export default defineConfig<OpcoesDoRoteiro>({
       testMatch: ["**/drive.spec.ts", janelasDoDrive],
       use: { ...devices["Desktop Safari"], viewport: TELA, baseURL: NEXT, casca: "next" },
     },
-    { name: "memoria", use: { ...CHROMIUM_EM_PORTUGUES, baseURL: MEMORIA, casca: "memoria" } },
+    {
+      name: "memoria",
+      testIgnore: provaDaGuardaLocal,
+      use: { ...CHROMIUM_EM_PORTUGUES, baseURL: MEMORIA, casca: "memoria" },
+    },
     // O WebKit também confere a sessão, o Painel e as janelas na casca web.
     {
       name: "next-safari",
       testMatch: [
         "aceite.spec.ts",
-        "diagnostico.spec.ts",
+        provaDaGuardaLocal,
         "cadastro.spec.ts",
         "sessao-rascunho.spec.ts",
         "cobertura.spec.ts",
@@ -75,12 +80,14 @@ export default defineConfig<OpcoesDoRoteiro>({
     // O motor do Safari, que é o da casca do Mac, trata foco e diálogo do seu jeito.
     {
       name: "safari",
+      testIgnore: provaDaGuardaLocal,
       use: { ...devices["Desktop Safari"], viewport: TELA, baseURL: MEMORIA, casca: "memoria" },
     },
   ],
   webServer: [
     {
       command: `pnpm exec next start -H localhost -p ${roteiroNext}`,
+      env: { DIAGNOSTICO_ATIVO: "1" },
       url: `${NEXT}/entrar`,
       reuseExistingServer: false,
     },
