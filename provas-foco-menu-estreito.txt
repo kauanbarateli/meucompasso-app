@@ -1,0 +1,4 @@
+provas/foco-menu-estreito (107f26c91e31e5ad765fbc8a7be1f3f7f240a9e2): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 294 s, 100 passaram, 0 falharam, 0 pulados
