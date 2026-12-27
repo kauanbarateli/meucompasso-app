@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/propostas-desfecho.banco.test.ts", "apps/web/tests/propostas.banco.test.ts", "modules/assistente/tests/dominio.test.ts", "packages/servidor/tests/operacoes.banco.test.ts", "packages/servidor/tests/operacoes-desistencia.banco.test.ts", "packages/servidor/tests/operacoes-prazo.banco.test.ts", "packages/servidor/tests/operacoes-queda.banco.test.ts"]}
