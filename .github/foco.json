@@ -1,0 +1,1 @@
+{"testes": ["modules/cofre", "packages/servidor", "packages/sync", "apps/web/tests/cofre.banco.test.ts", "apps/web/tests/privadas.banco.test.ts", "apps/web/tests/isolamento.banco.test.ts", "apps/web/tests/exportacao-aceite.banco.test.ts", "apps/web/tests/aplicativo-de-fora.test.ts", "apps/web/tests/reservadas-de-fora.banco.test.ts", "infra/recuperacao/tests/banco.banco.test.ts"]}
