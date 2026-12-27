@@ -1,0 +1,8 @@
+provas/foco-mc27-03-passo2 (3d491b08e0ca405e78f44b417428fbaddcf5f95e): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 43 s, 70 passaram, 2 falharam, 0 pulados
+  1x API privada do Cofre dois Macs ativos da mesma conta têm passes próprios e fecham juntos ⇒ AssertionError: Cliente não autorizado: expected 403 to be 200 // Object.is equality at confirmarAceite (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/autorizacao-apoio.ts:13:32) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async codig
+  1x excluir a conta apaga só os seus contadores, épocas e passes ⇒ error: permission denied for function delete_current_account at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async PostgresConnection.executeQuery 
+  diferença: - 200
+  diferença: + 403
