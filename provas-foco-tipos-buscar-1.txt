@@ -1,0 +1,4 @@
+provas/foco-tipos-buscar-1 (d6a4774afa10e378d00740740819fd2e888e88e1): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
