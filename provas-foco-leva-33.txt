@@ -1,0 +1,16 @@
+provas/foco-leva-33 (161ac4920946c71e55168fc11b65d8b0a6e51cf8): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 318 s, 87 passaram, 10 falharam, 8 pulados
+  1x [memoria] tarefas.spec.ts › Lista e Painel viram o dia juntos sem rede ⇒ linha 183: Error: locator.click: Error: strict mode violation: getByRole('checkbox', { name: /Feita hoje/ }) resolved to 2 elements: 1) <input type="checkbox" aria-label="Concluir Feita hoje"/> aka getByRole('checkbox', { name: 'Concluir Feita hoje' }) 2) <input type="checkbox" aria-label="Feita hoj
+  1x [safari] tarefas.spec.ts › Lista e Painel viram o dia juntos sem rede ⇒ linha 183: Error: locator.click: Error: strict mode violation: getByRole('checkbox', { name: /Feita hoje/ }) resolved to 2 elements: 1) <input type="checkbox" aria-label="Concluir Feita hoje"/> aka getByRole('checkbox', { name: 'Concluir Feita hoje' }) 2) <input type="checkbox" aria-label="Feita hoj
+  1x [next] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (light) ⇒ linha 151: Error: expect(received).toBe(expected) // Object.is equality Expected: 320 Received: 365
+  1x [memoria] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (light) ⇒ linha 151: Error: expect(received).toBe(expected) // Object.is equality Expected: 320 Received: 365
+  1x [next-safari] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (light) ⇒ linha 151: Error: expect(received).toBe(expected) // Object.is equality Expected: 320 Received: 365
+  1x [safari] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (light) ⇒ linha 151: Error: expect(received).toBe(expected) // Object.is equality Expected: 320 Received: 365
+  1x [next] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (dark) ⇒ linha 151: Error: expect(received).toBe(expected) // Object.is equality Expected: 320 Received: 365
+  1x [memoria] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (dark) ⇒ linha 151: Error: expect(received).toBe(expected) // Object.is equality Expected: 320 Received: 365
+  1x [next-safari] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (dark) ⇒ linha 151: Error: expect(received).toBe(expected) // Object.is equality Expected: 320 Received: 365
+  1x [safari] tela-estreita.spec.ts › em 320 o menu rola por dentro, com o contador, pelo teclado (dark) ⇒ linha 151: Error: expect(received).toBe(expected) // Object.is equality Expected: 320 Received: 365
+  medida 1x {"arquivos":4000,"tempo_ms":23694.940388,"memoria_rss_pico_bytes":411676672}
+  medida 1x {"arquivos":8000,"tempo_ms":49230.97231899999,"memoria_rss_pico_bytes":461836288}
