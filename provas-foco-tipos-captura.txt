@@ -1,31 +1,4 @@
-provas/foco-tipos-captura (63173f0b6aae55c1f33d3376cf9361aa973b999d): VERMELHO
+provas/foco-tipos-captura (903da331ec06e9ae72f330ece56d0706b91f8b76): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 21 s
-  $ tsc -b
-  modules/captura/local.ts(148,13): error TS2769: No overload matches this call.
-    The last overload gave the following error.
-      Argument of type 'CapturaNoAparelho[]' is not assignable to parameter of type 'ConcatArray<{ id: string; version: number; text: string; created_at: string; archived: boolean; destino: { type: string; id: string; title: string; } | null; }> | { id: string; version: number; text: string; created_a
-        Type 'CapturaNoAparelho[]' is not assignable to type 'ConcatArray<{ id: string; version: number; text: string; created_at: string; archived: boolean; destino: { type: string; id: string; title: string; } | null; }>'.
-          The types returned by 'slice(...)' are incompatible between these types.
-            Type 'CapturaNoAparelho[]' is not assignable to type '{ id: string; version: number; text: string; created_at: string; archived: boolean; destino: { type: string; id: string; title: string; } | null; }[]'.
-              Type 'CapturaNoAparelho' is not assignable to type '{ id: string; version: number; text: string; created_at: string; archived: boolean; destino: { type: string; id: string; title: string; } | null; }'.
-                Types of property 'destino' are incompatible.
-                  Type '{ type: string; id: string; title: string | null; } | null' is not assignable to type '{ type: string; id: string; title: string; } | null'.
-                    Type '{ type: string; id: string; title: string | null; }' is not assignable to type '{ type: string; id: string; title: string; }'.
-                      Types of property 'title' are incompatible.
-                        Type 'string | null' is not assignable to type 'string'.
-                          Type 'null' is not assignable to type 'string'.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 1164 files in 808ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  Fronteiras: nenhuma violação.
+tipos: success, 27 s
