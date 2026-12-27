@@ -1,0 +1,1 @@
+{"roteiros": ["cadastro.spec.ts"], "projetos": ["next-safari"], "casos": "Salvar no painel sai com rascunho|recarregar depois de o envio chegar|recarregar sem o envio ter chegado", "vezes": 40}
