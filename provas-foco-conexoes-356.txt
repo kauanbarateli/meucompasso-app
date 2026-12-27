@@ -1,0 +1,4 @@
+provas/foco-conexoes-356 (73b2c4e1605fd32ba48da3a599a53e90e768a7ac): VERDE
+minutos: 13
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 772 s, 78 passaram, 0 falharam, 0 pulados
