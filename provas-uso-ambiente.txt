@@ -1,8 +1,9 @@
-provas/uso-ambiente (7b2c0e83bd3aca83bdda464488a55bbdfdc13061): VERMELHO
-minutos: 8
+provas/uso-ambiente (283117ee80755cd43d5b262b024acb69b5784aed): VERMELHO
+minutos: 6
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 25 s
-uso: failure, 377 s, 53 passaram, 3 falharam, 0 pulados
-  roteiro › primeiro-dia.spec.ts › cria o primeiro registro de cada área, recarrega e busca ⇒ linha ?: Test timeout of 240000ms exceeded.
-  roteiro › primeiro-dia.spec.ts › cuida da conta: tema, cópia, área, senha, sair e entrar ⇒ linha 128: Error: expect(locator).toContainText(expected) failed Locator: locator('section').filter({ has: getByRole('heading', { name: 'Arquivos', exact: true }) }) Expected substring: "recibo-sintetico.pdf" Error: strict mode violation: locator('section').filter({ has: getByRole('heading', { name:
-  subir de novo guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida ⇒ AssertionError: A versão nova não subiu; a anterior está no ar. O banco não ficou pronto: table public.marca has no primary key : expected 1 to be +0 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/infra/uso/tests/subir.test.ts:53:50 at process.processTicksAndRejections (n
+tipos: success, 36 s
+uso: failure, 246 s, 60 passaram, 4 falharam, 0 pulados
+  roteiro › primeiro-dia.spec.ts › cria a conta bancária, o lançamento e a conta a pagar e recarrega ⇒ linha 483: TimeoutError: locator.fill: Timeout 30000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'Novo lançamento' }).getByLabel('Descrição')
+  roteiro › primeiro-dia.spec.ts › guarda capturas, com ponteiro e com teclado, e recarrega ⇒ linha 549: TimeoutError: locator.fill: Timeout 30000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'Capturar' }).getByLabel('O que você quer guardar?')
+  roteiro › primeiro-dia.spec.ts › busca acha a tarefa, o projeto e a nota criados ⇒ linha 584: Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog', { name: /^Buscar no / }).getByRole('option', { name: /Receita de pão/ }) Expected: visible Timeout: 20000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog', { name: /^Buscar no / }).ge
+  subir de novo guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida ⇒ AssertionError: A versão nova não subiu; a anterior está no ar. O banco não ficou pronto: permission denied for table marca : expected 1 to be +0 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/infra/uso/tests/subir.test.ts:55:50 at process.processTicksAndRejections (node:
