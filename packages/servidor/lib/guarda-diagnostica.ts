@@ -16,7 +16,7 @@ import {
   JANELA_DE_ERROS_MS,
 } from "./regras-diagnostico.ts";
 
-/** Os que abrem episódio aqui. A sonda e o interruptor mandam os seus por fora. */
+/** Os que abrem episódio aqui. Os demais alertas são encaminhados por fora. */
 type Codigo = Extract<AlertaDeOperacao["codigo"], "erros_do_servidor" | "fila_atrasada">;
 const antesDe = (agora: Instante, ms: number) =>
   instante(new Date(Date.parse(agora) - ms).toISOString());
@@ -104,7 +104,7 @@ export function criarGuardaDiagnostica({
     async gravar(entradas: readonly EntradaDaEntrega[], agora: Instante) {
       const corte = antesDe(agora, GUARDA_MS);
       const referencias = new Map<Id, string | null>();
-      const registros: { registro: Diagnostico; observadoEm: Instante }[] = [];
+      const registros: { registro: Diagnostico; observadoEm: Instante; referencia?: string }[] = [];
       for (const { registro: original, observadoEm, titular } of entradas) {
         const registro = filtrarDiagnostico(original, catalogo);
         if (!registro || registro.account_ref !== undefined) {
@@ -115,7 +115,11 @@ export function criarGuardaDiagnostica({
 
         const usoNormal =
           (registro.codigo === "ok" || registro.codigo === "applied") && !registro.falha;
-        if (!usoNormal && titular && !referencias.has(titular)) {
+        if (
+          titular &&
+          (!usoNormal || registro.evento === "consulta" || registro.evento === "comando") &&
+          !referencias.has(titular)
+        ) {
           const referencia = await banco
             .lerComoPessoa(titular, async (transacao) => {
               const dados = await sql<{ referencia: string | null }>`
@@ -126,9 +130,13 @@ export function criarGuardaDiagnostica({
             .catch(() => null);
           referencias.set(titular, referencia);
         }
-        const referencia = !usoNormal && titular && referencias.get(titular);
-        if (referencia) registro.account_ref = referencia;
-        registros.push({ registro, observadoEm });
+        const referencia = titular && referencias.get(titular);
+        if (!usoNormal && referencia) registro.account_ref = referencia;
+        registros.push({
+          registro,
+          observadoEm,
+          ...(usoNormal && referencia ? { referencia } : {}),
+        });
       }
       if (!registros.length) return;
       const houveErro = registros.some(({ registro }) => erroDoServidor(registro));
@@ -140,7 +148,7 @@ export function criarGuardaDiagnostica({
           ({ registro }) =>
             (registro.codigo === "ok" || registro.codigo === "applied") && !registro.falha,
         );
-        for (const { registro, observadoEm } of uso) {
+        for (const { registro, observadoEm, referencia } of uso) {
           await sql`INSERT INTO operation_diagnostics.usage_totals
             (day, event, name, module, channel, code, count, duration_ms)
             VALUES (${observadoEm.slice(0, 10)}::date, ${registro.evento}, ${registro.nome ?? ""},
@@ -149,6 +157,13 @@ export function criarGuardaDiagnostica({
               count = operation_diagnostics.usage_totals.count + 1,
               duration_ms = operation_diagnostics.usage_totals.duration_ms + EXCLUDED.duration_ms
           `.execute(transacao);
+          if (referencia && (registro.evento === "consulta" || registro.evento === "comando")) {
+            await sql`INSERT INTO operation_diagnostics.account_usage (day, account_ref, event, count)
+              VALUES (${observadoEm.slice(0, 10)}::date, ${referencia}::uuid, ${registro.evento}, 1)
+              ON CONFLICT (day, account_ref, event) DO UPDATE SET
+                count = operation_diagnostics.account_usage.count + 1
+            `.execute(transacao);
+          }
         }
         const falhas = registros.filter(
           ({ registro }) =>
@@ -193,6 +208,10 @@ export function criarGuardaDiagnostica({
         )`.execute(transacao);
         await sql`DELETE FROM operation_diagnostics.usage_totals WHERE ctid IN (
           SELECT ctid FROM operation_diagnostics.usage_totals WHERE day < ${corte}::date
+          ORDER BY day LIMIT 5000
+        )`.execute(transacao);
+        await sql`DELETE FROM operation_diagnostics.account_usage WHERE ctid IN (
+          SELECT ctid FROM operation_diagnostics.account_usage WHERE day < ${corte}::date
           ORDER BY day LIMIT 5000
         )`.execute(transacao);
         await sql`DELETE FROM operation_diagnostics.alerts WHERE ctid IN (

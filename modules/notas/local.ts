@@ -58,6 +58,28 @@ export interface LinhasDeNotas {
 
 type Pendente = Visao["pendencias"][number];
 
+/** A cópia foi refeita depois: a versão de partida não diz mais nada, e só a pessoa decide. */
+export const deCopiaRefeita = ({ estado, atual, partida }: Pendente) =>
+  estado === "conferir" && !!atual && !!partida?.version && partida.epoca !== atual.epoca;
+
+/**
+ * A nota diz à tela o que dela ainda está na fila, inclusive o que foi recusado: sem isso, ela
+ * reabriria dizendo "Salvo".
+ */
+export function comFila(resposta: unknown, { pendencias }: Visao): unknown {
+  if (!resposta) return resposta;
+  const lida = resposta as NotaLida;
+  const dela = pendencias.filter(
+    (p) => ehDeNota(p.command) && p.entityId === lida.id && p.estado !== "recebido",
+  );
+  const ultima = dela.at(-1);
+  if (!ultima) return lida;
+  const parada = dela.some(
+    (p) => RECUSADAS.has(p.estado) || p.estado === "rascunho" || deCopiaRefeita(p),
+  );
+  return { ...lida, fila: { ultima: ultima.operationId, parada } };
+}
+
 /** O que ainda vai sair de cada registro. O que vem depois de uma recusa está parado. */
 function porSair({ pendencias }: Visao) {
   const doModulo = pendencias.filter(({ command }) => ehDeNota(command));
@@ -350,11 +372,14 @@ function corrido(conteudo: unknown) {
   );
 }
 
+const COPIA_REFEITA =
+  "A cópia deste Mac foi refeita antes do envio. Copie o texto e confira a nota.";
+
 export function presasDeNotas({ pendencias }: Visao): NotaPresa[] {
   const doModulo = pendencias.filter(({ command }) => ehDeNota(command));
   return [...Map.groupBy(doModulo, ({ entityId }) => entityId)].flatMap(([id, todas]) => {
     const porSair = todas.filter(({ estado }) => estado !== "recebido");
-    const presa = porSair.find(({ estado }) => RECUSADAS.has(estado));
+    const presa = porSair.find((p) => RECUSADAS.has(p.estado) || deCopiaRefeita(p));
     const primeira = presa ?? porSair.find(({ estado }) => estado === "rascunho");
     if (!primeira) return [];
     const ultimo = (campo: string) =>
@@ -367,7 +392,10 @@ export function presasDeNotas({ pendencias }: Visao): NotaPresa[] {
       {
         id,
         operacao: presa?.operationId ?? null,
-        motivo: presa?.recibo?.message ?? presa?.recusa?.message ?? null,
+        motivo:
+          presa?.recibo?.message ??
+          presa?.recusa?.message ??
+          (presa && deCopiaRefeita(presa) ? COPIA_REFEITA : null),
         texto: escrito || null,
         momento: (porSair.at(-1) ?? primeira).criadaEm,
       },

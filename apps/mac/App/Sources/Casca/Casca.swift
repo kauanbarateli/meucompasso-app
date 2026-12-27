@@ -31,6 +31,20 @@ public final class Casca: NSObject {
     /// Saiu, e o serviço não confirmou o encerramento deste aparelho.
     var avisarAparelhoNaLista: @MainActor (NSWindow?) async -> Void = ConfirmacaoDaCopia.aparelhoNaLista
     var encerrarOApp: @MainActor () -> Void = { NSApp.terminate(nil) }
+    /// Nulo sem endereço ou chave na compilação: o app não procura versão.
+    var atualizacao: AtualizacaoNoMac? {
+        didSet {
+            atualizacao?.impedimento = { [weak self] in
+                // Sem a janela não há como conferir: nada é trocado.
+                guard let self else { return "O app está fechando." }
+                return await self.impedimentoParaTrocar()
+            }
+        }
+    }
+    /// Envios da fila que o serviço ainda não respondeu.
+    var enviando = 0
+    var avisarSemNovidade: @MainActor (AtualizacaoNoMac.Busca, NSWindow?) async -> Void = AvisoDeVersao.semNovidade
+    var avisarDadosNaoLidos: @MainActor (URL, NSWindow?) async -> Void = AvisoDeVersao.dadosNaoLidos
     /// Quem confirma a saída quando a página não mostra a tela dela.
     var confirmarSaida: @MainActor (Int?, NSWindow?) async -> Bool = ConfirmacaoDaCopia.sair
     /// A tela de aceite do serviço. Nulo sem serviço.
@@ -241,7 +255,12 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(.diagnostico(let aviso)):
             await servico.diagnosticar(aviso, tela: tela)
             return (Ponte.resposta(.dados(Data("null".utf8))), nil)
+        case .success(.atualizacao(let pedido)):
+            guard quemPediu === webView else { return recusar(.origemRecusada) }
+            return (responder(await atenderAAtualizacao(pedido)), nil)
         case .success(.enviar(let operacao)):
+            enviando += 1
+            defer { enviando -= 1 }
             return (responder(await servico.enviar(operacao, tela: tela)), nil)
         case .success(.acesso):
             return await responder(await entrada.situacao(), a: quemPediu)

@@ -1,4 +1,5 @@
 {
+  "atualizacao/v1/lista.exemplo.json": "2799289d5f31c2b40f04ef748cf2cab21e3f2b8ed04879dd367eacd76e28cea2",
   "autorizacao/v1/erro.concessao.exemplo.json": "bdb9c63c4e567a35c2bcb26432c237a875655d94b814d062861cc6f073b14e66",
   "autorizacao/v1/pedido.exemplo.json": "587d2b24984f5a59dc8e226b49cdc41b533bc2fb53fb77c235ea288939577bcf",
   "autorizacao/v1/pedido.mac.exemplo.json": "438bcb096d80802c4d95f39558c090cd9bf71380ee49c751f5d7e91c518fa2e9",
@@ -11,6 +12,7 @@
   "ponte-mac/v1/pedido.acesso.exemplo.json": "7f2193d741e9a13922a66d4017f37fdaf4ff699162bf2c881303e052395564ed",
   "ponte-mac/v1/pedido.agenda-painel.exemplo.json": "cc048ccdbdb7e7be351bea8f1a2efbf3a1913d6e044408b7ab540981e6012435",
   "ponte-mac/v1/pedido.arquivar-habito.exemplo.json": "599a802703f96c9bb1cd1100e9648203d8b5976c41b968fab41bf084a34f9e96",
+  "ponte-mac/v1/pedido.atualizacao.exemplo.json": "38529a6aff53e8c35e14fef8e08ebeb85d9f76c5f39f3b6b1f374fce23ebe630",
   "ponte-mac/v1/pedido.cancelar-entrada.exemplo.json": "4678c3e3b7808d1fc17c635893a20a5906afd70b060bb7d7d3a50806e641c09b",
   "ponte-mac/v1/pedido.cancelar.exemplo.json": "0c1837225a79ebd0be37c2b76adf8742a72c83e70aa5f1a7d75b6abf384d3e1d",
   "ponte-mac/v1/pedido.concluir.exemplo.json": "8a297ee492e27192b40b1208865f4acfc3168ef89a7d6b85d5ad088c969c3ede",

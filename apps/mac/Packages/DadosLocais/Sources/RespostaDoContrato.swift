@@ -73,6 +73,9 @@ enum RespostaDoContrato {
         "ocorrencia_fora_da_regra": "Esta ocorrência não está na repetição.",
         "lancamento_da_baixa": "Este lançamento veio de uma conta a pagar. Desfaça o pagamento por lá.",
         "lancamento_invalido": "Confira as contas escolhidas neste lançamento.",
+        "orcamento_do_mes_ja_existe": "Este mês já ganhou limites. Feche, confira e salve de novo.",
+        "meta_indisponivel": "Esta meta não está disponível.",
+        "aporte_no_futuro": "A data do aporte não pode ser no futuro.",
         "tipo_sem_aviso": "Este tipo de item não tem aviso.",
         "item_indisponivel": "Este item não está mais disponível.",
         "sem_prazo": "Defina um prazo para marcar o aviso.",
@@ -327,6 +330,29 @@ enum RespostaDoContrato {
         "daContaExcluida": .logico,
         "previsto": .logico,
     ])
+    /// Categoria sem limite não vem.
+    private static let limitesPorCategoria = Formato.objeto(
+        [:],
+        opcionais: [
+            "alimentacao": .positivo, "moradia": .positivo, "transporte": .positivo, "saude": .positivo,
+            "educacao": .positivo, "lazer": .positivo, "trabalho": .positivo, "outros": .positivo,
+        ])
+    private static let orcamento = Formato.objeto([
+        "registro": .nulavel(.objeto(["id": identificador, "version": .positivo])),
+        "limites": limitesPorCategoria, "anterior": limitesPorCategoria,
+        "limite": centavos, "gasto": centavos, "porcentagem": .nulavel(.inteiro),
+        "linhas": .lista(.objeto([
+            "categoria": .nulavel(categoriaDoDinheiro), "gasto": centavos,
+            "limite": .nulavel(.positivo), "porcentagem": .nulavel(.inteiro),
+        ])),
+    ])
+    private static let metaDeEconomia = Formato.objeto([
+        "id": identificador, "version": .positivo, "nome": .texto, "alvo": .positivo, "prazo": dia,
+        "separado": centavos, "porcentagem": .inteiro,
+        "aportes": .lista(.objeto([
+            "id": identificador, "version": .positivo, "valor": .positivo, "dia": dia,
+        ])),
+    ])
     private static let tipoDeAviso = Formato.como("[a-z]{1,40}")
     private static let linhaDoAviso = Formato.objeto([
         "id": identificador, "version": .positivo, "tipo": tipoDeAviso, "item": identificador,
@@ -399,6 +425,12 @@ enum RespostaDoContrato {
                 "contasBancarias": .lista(contaBancaria), "saldo": quantia, "resultado": quantia,
                 "lancamentos": .lista(lancamento),
             ]) { $1 }),
+        "orcamentoDoMes": .objeto(
+            valoresDaConta.merging([
+                "hoje": dia, "fuso": fuso, "mes": mes, "orcamento": .nulavel(orcamento),
+            ]) { $1 }),
+        "metasDaConta": .objeto(
+            valoresDaConta.merging(["hoje": dia, "metas": .lista(metaDeEconomia)]) { $1 }),
         "centralDeAvisos": .objeto([
             "agora": instante, "fuso": fuso, "proximos": .lista(linhaDoAviso),
             "historico": .lista(linhaDoAviso), "naoVistos": .inteiro,

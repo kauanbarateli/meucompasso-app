@@ -1,14 +1,13 @@
 "use client";
 
 /** O bloco "Tarefas de hoje" do Painel e o formulário da primeira tarefa. */
-import { diaCivil, type Fuso, instante, fuso as lerFuso } from "@app/base/tempo";
+import { diaCivil, instante, fuso as lerFuso } from "@app/base/tempo";
 import {
   criarOperacao,
   FalhaDeDados,
   FalhaGuardadaNaFila,
   type Operacao,
 } from "@app/cliente/dados";
-import type { ValorNaFila } from "@app/cliente/envio";
 import { useCliente, useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, ItemLista, Lista, TelaEstado } from "@app/ui";
 import {
@@ -31,14 +30,15 @@ import {
   type TarefaDoDia,
 } from "./dominio.ts";
 import type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
+import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
 import { ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
-import type { PedidoDaTarefa } from "./lib/salvamento.ts";
 import "./lib/tarefas.css";
 
 export type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
 export { RascunhoRecuperado, ResolverConflito } from "./lib/conflito-de-sincronizacao.tsx";
+export type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
 export { PrimeiraTarefa } from "./lib/primeira-tarefa.tsx";
 /** Para quem sai da conta: os identificadores de envio guardados neste navegador. */
 export { terminarEnvio as esquecerEnvios } from "./lib/retomada.ts";
@@ -55,31 +55,6 @@ function validarTarefasDeHoje(valor: unknown): Hoje {
 function emAberto(abertas: number) {
   if (abertas === 0) return "Nenhuma tarefa em aberto";
   return abertas === 1 ? "1 tarefa em aberto" : `${abertas} tarefas em aberto`;
-}
-
-export interface EstadoDaTarefaNoMac {
-  situacao: string;
-  acao: { tipo: "corrigir" | "conferir"; operacao: string } | null;
-  motivo: string | null;
-}
-
-export interface EscritaDeTarefasNoPainel {
-  salvar(
-    pedido: PedidoDaTarefa,
-    fuso: Fuso,
-    corrigida?: Tarefa,
-    manterPrazo?: boolean,
-  ): Promise<Tarefa>;
-  concluir(tarefa: TarefaDoDia, concluida: boolean): Promise<void>;
-  alterarLocal?(
-    tarefa: Tarefa,
-    command: string,
-    changes: Record<string, ValorNaFila>,
-  ): Promise<{ tarefa: Tarefa | null; operationId: string | null }>;
-  desfazerLocal?(operationId: string): Promise<void>;
-  confirmarReenvio(id: string, operacao: string): Promise<void>;
-  estado(id: string): EstadoDaTarefaNoMac | undefined;
-  observar(ouvir: () => void): () => void;
 }
 
 function textoDoEnvio(estado: EstadoDaTarefaNoMac | undefined): string | undefined {

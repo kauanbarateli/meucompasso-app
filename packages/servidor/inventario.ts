@@ -87,6 +87,15 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "operation_diagnostics.account_usage",
+    colunas: colunas({ tecnico: "day account_ref event count" }),
+    guarda:
+      "Contagens diárias de consultas e comandos por uma referência trocada da conta, sem conteúdo ou código de pedido.",
+    para: "Estimar o consumo de recursos e planejar as cotas do serviço.",
+    prazo: `Até ${PRAZOS_CUMPRIDOS.diagnostico} dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.`,
+    recebe: RECEBE,
+  },
+  {
     tabela: "operation_diagnostics.usage_totals",
     colunas: colunas({ tecnico: "day event name module channel code count duration_ms" }),
     semDadoPessoal: `Totais de uso por operação e dia, sem referência à conta, para acompanhar quantidade e duração. Guarda de ${GUARDA_DIAS} dias; a limpeza diária em lotes remove os dados após a folga e pode atrasar se houver acúmulo.`,

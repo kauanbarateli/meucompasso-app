@@ -23,10 +23,10 @@
   box-shadow: var(--mc-shadow-painel);
   color: var(--mc-texto-principal);
 }
-/* O gráfico e, à direita, as categorias, no lugar que será do orçamento. */
+/* O gráfico e, embaixo, as categorias: o lado é do orçamento. */
 .gastos-corpo {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--mc-space-18);
 }
 .gastos-resumo p {
@@ -196,9 +196,4 @@
 .gastos-parte {
   color: var(--mc-texto-apoio);
   font: var(--mc-type-legenda);
-}
-@media (max-width: 899px) {
-  .gastos-corpo {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

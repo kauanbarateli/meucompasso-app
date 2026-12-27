@@ -5,7 +5,7 @@
 import { type CapturaPresa, ehDeCaptura, presasDoMotor } from "@app/captura/local";
 import type { RascunhoNaFila } from "@app/cliente/envio";
 import { catalogoLocalDeHabitos, marcasNaFila } from "@app/habitos/local";
-import { ehDeNota, presasDeNotas } from "@app/notas/local";
+import { deCopiaRefeita, ehDeNota, presasDeNotas } from "@app/notas/local";
 import type { CicloDeSincronizacao } from "@app/sync/ciclo";
 import type { Motor, Resultado, Visao } from "@app/sync/motor";
 import { catalogoLocalDeTarefas } from "@app/tarefas/local";
@@ -152,8 +152,10 @@ export function criarEnvioNaTela(
     const marcasParadas = marcas.filter(({ presa }) => presa).length;
     const deMarca = new Set(marcas.map(({ operacao }) => operacao));
     // Uma captura guardada e ainda não solta só espera o envio: a fila a solta sozinha.
-    const soEsperaEnvio = ({ estado, command }: Visao["pendencias"][number]) =>
-      estado === "conferir" && (ehDeCaptura(command) || ehDeNota(command));
+    const soEsperaEnvio = (pendencia: Visao["pendencias"][number]) =>
+      pendencia.estado === "conferir" &&
+      (ehDeCaptura(pendencia.command) || ehDeNota(pendencia.command)) &&
+      !deCopiaRefeita(pendencia);
     const presas = new Set(
       visao.pendencias
         .filter((p) => PARADAS.has(p.estado) && !soEsperaEnvio(p) && !deMarca.has(p.operationId))

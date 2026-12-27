@@ -1,1 +1,1 @@
-{"testes": ["packages/sync/tests", "apps/mac/tests", "packages/cliente/tests", "modules/tarefas/tests", "apps/web/tests/isolamento.banco.test.ts", "packages/servidor/tests"]}
+{"testes": ["packages/sync/tests", "apps/mac/tests", "packages/cliente/tests", "modules/tarefas/tests", "modules/notas/tests", "modules/habitos/tests"]}

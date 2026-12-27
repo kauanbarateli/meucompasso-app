@@ -414,6 +414,16 @@ final class AcessoTests: XCTestCase {
         XCTAssertEqual(Emissor.renovacoesPedidas, 1)
     }
 
+    func testLeiturasHorariasEmOitoHorasContamAsRenovacoesNativas() async throws {
+        let acesso = acesso()
+        try await entrar(acesso)
+        for _ in 0..<8 {
+            relogio.avancar(60 * 60)
+            _ = try await acesso.credencialParaLeitura()
+        }
+        XCTAssertEqual(Emissor.renovacoesPedidas, 8)
+    }
+
     func testVariosPedidosJuntosRenovamUmaVezSo() async throws {
         let acesso = try await conectadoComAcessoVencido()
         Emissor.mudar { $0.atraso = 0.1 }

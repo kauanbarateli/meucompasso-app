@@ -3,14 +3,19 @@ import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import { type Comando, type ComandoComImpedimento, definirServidor } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
+  aporteNovo,
   contaBancariaEditada,
   contaBancariaNova,
   contaEditada,
   contaNova,
   lancamentoEditado,
   lancamentoNovo,
+  metaEditada,
+  metaNova,
   ocorrenciaAcertada,
   ocorrenciaGerada,
+  orcamentoEditado,
+  orcamentoNovo,
   pagamento,
   pagamentoDesfeito,
   repeticaoDividida,
@@ -29,7 +34,17 @@ import {
 } from "./dominio.ts";
 import { consultas } from "./lib/consultas.ts";
 import { consultasDeGastos } from "./lib/consultas-de-gastos.ts";
+import { consultasDeOrcamento } from "./lib/consultas-de-orcamento.ts";
 import { entidades, impedimentoDaEdicao, impedimentoDoPagamento } from "./lib/entidades.ts";
+import {
+  aporte,
+  aporteParaRestaurar,
+  impedimentoDoAporte,
+  impedimentoDoOrcamentoNovo,
+  meta,
+  metaParaRestaurar,
+  orcamento,
+} from "./lib/entidades-de-orcamento.ts";
 import { inventario } from "./lib/inventario.ts";
 import { preferencia } from "./lib/privacidade.ts";
 import {
@@ -80,7 +95,14 @@ const LER = "financas.ler";
 // Dinheiro e avisos ficam só no aplicativo até o ticket dos agentes (MC26-01).
 const ESCRITA = { soNoAplicativo: true, capacidadeDoAplicativo: ESCREVER } as const;
 // Nome e valor não vão para recibo, diário, conflito nem diagnóstico.
-const sigilosos = ["name", "amount_cents", "initial_cents", "description"] as const;
+const sigilosos = [
+  "name",
+  "amount_cents",
+  "initial_cents",
+  "description",
+  "limits",
+  "target_cents",
+] as const;
 
 export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
   const { conta, paraRestaurar } = entidades(ids);
@@ -152,6 +174,28 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
     campos: ocorrenciaGerada,
     impedimento: impedimentoDaGeracao,
   };
+  const criarOrcamento: ComandoComImpedimento = {
+    operacao: "criar",
+    entidade: orcamento,
+    ...ESCRITA,
+    campos: orcamentoNovo,
+    sigilosos,
+    impedimento: impedimentoDoOrcamentoNovo,
+  };
+  const registrarAporte: ComandoComImpedimento = {
+    operacao: "criar",
+    entidade: aporte,
+    ...ESCRITA,
+    campos: aporteNovo,
+    sigilosos,
+    impedimento: impedimentoDoAporte,
+  };
+  const restaurar = (entidade: typeof meta): Comando => ({
+    operacao: "editar",
+    entidade,
+    ...ESCRITA,
+    campos: restauracao,
+  });
 
   return definirServidor({
     id: "financas",
@@ -205,8 +249,29 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
         ...ESCRITA,
         campos: restauracao,
       },
+      criarOrcamento,
+      editarOrcamento: {
+        operacao: "editar",
+        entidade: orcamento,
+        ...ESCRITA,
+        campos: orcamentoEditado,
+        sigilosos,
+      },
+      criarMeta: { operacao: "criar", entidade: meta, ...ESCRITA, campos: metaNova, sigilosos },
+      editarMeta: {
+        operacao: "editar",
+        entidade: meta,
+        ...ESCRITA,
+        campos: metaEditada,
+        sigilosos,
+      },
+      excluirMeta: { operacao: "excluir", entidade: meta, ...ESCRITA },
+      restaurarMeta: restaurar(metaParaRestaurar),
+      registrarAporte,
+      excluirAporte: { operacao: "excluir", entidade: aporte, ...ESCRITA },
+      restaurarAporte: restaurar(aporteParaRestaurar),
     },
-    consultas: { ...consultas, ...consultasDeGastos },
+    consultas: { ...consultas, ...consultasDeGastos, ...consultasDeOrcamento },
     // A regra que muda vira um trabalho, na mesma transação.
     acompanha: [TIPO_DA_SERIE],
     trabalho: trabalhoDaRepeticao(ids),
@@ -237,6 +302,30 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
           .execute();
         await banco
           .deleteFrom("ledger_entries")
+          .where("owner_id", "=", contexto.titular)
+          .where("deleted_at", "<", limite)
+          .execute();
+        // Os aportes saem antes das metas: os excluídos e os de meta que vai embora.
+        await banco
+          .deleteFrom("goal_contributions")
+          .where("owner_id", "=", contexto.titular)
+          .where((qual) =>
+            qual.or([
+              qual("deleted_at", "<", limite),
+              qual(
+                "goal_id",
+                "in",
+                qual
+                  .selectFrom("savings_goals")
+                  .select("id")
+                  .where("owner_id", "=", contexto.titular)
+                  .where("deleted_at", "<", limite),
+              ),
+            ]),
+          )
+          .execute();
+        await banco
+          .deleteFrom("savings_goals")
           .where("owner_id", "=", contexto.titular)
           .where("deleted_at", "<", limite)
           .execute();
@@ -341,6 +430,37 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             deleted_at: { rotulo: "Exclusão", formato: "instante" },
           },
         },
+        orcamentos: {
+          titulo: "Orçamentos por mês",
+          arquivo: "orcamentos",
+          campos: {
+            month: { rotulo: "Mês" },
+            limits: { rotulo: "Limites por categoria, em centavos" },
+            created_at: { rotulo: "Criado em", formato: "instante" },
+          },
+        },
+        metas: {
+          titulo: "Metas de economia",
+          arquivo: "metas-de-economia",
+          campos: {
+            name: { rotulo: "Nome" },
+            target_cents: { rotulo: "Valor em centavos" },
+            due_on: { rotulo: "Prazo", formato: "dia" },
+            created_at: { rotulo: "Criada em", formato: "instante" },
+            deleted_at: { rotulo: "Exclusão", formato: "instante" },
+          },
+        },
+        aportes: {
+          titulo: "Aportes nas metas",
+          arquivo: "aportes",
+          campos: {
+            goal_id: { rotulo: "Identificador da meta" },
+            amount_cents: { rotulo: "Valor em centavos" },
+            contributed_on: { rotulo: "Dia", formato: "dia" },
+            created_at: { rotulo: "Registrado em", formato: "instante" },
+            deleted_at: { rotulo: "Exclusão", formato: "instante" },
+          },
+        },
         preferencia: {
           titulo: "Preferência de valores",
           arquivo: "preferencia-de-valores",
@@ -427,6 +547,40 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             .where("owner_id", "=", contexto.titular)
             .orderBy("id")
             .execute(),
+          orcamentos: await banco
+            .selectFrom("budgets")
+            .select(["id", "version", "month", "limits", "created_at"])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("id")
+            .execute(),
+          metas: await banco
+            .selectFrom("savings_goals")
+            .select([
+              "id",
+              "version",
+              "name",
+              "target_cents",
+              sql<string>`due_on::text`.as("due_on"),
+              "created_at",
+              "deleted_at",
+            ])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("id")
+            .execute(),
+          aportes: await banco
+            .selectFrom("goal_contributions")
+            .select([
+              "id",
+              "version",
+              "goal_id",
+              "amount_cents",
+              sql<string>`contributed_on::text`.as("contributed_on"),
+              "created_at",
+              "deleted_at",
+            ])
+            .where("owner_id", "=", contexto.titular)
+            .orderBy("id")
+            .execute(),
           preferencia: await banco
             .selectFrom("money_preferences")
             .select(["hidden", "changed_at"])
@@ -436,6 +590,9 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       },
       async excluir(contexto) {
         for (const tabela of [
+          "goal_contributions",
+          "savings_goals",
+          "budgets",
           "ledger_entries",
           "bank_accounts",
           "money_preferences",
