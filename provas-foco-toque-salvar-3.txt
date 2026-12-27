@@ -1,0 +1,4 @@
+provas/foco-toque-salvar-3 (881a97c256498acdce9cfd868a3c8af368cf6524): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 368 s, 20 passaram, 0 falharam, 0 pulados
