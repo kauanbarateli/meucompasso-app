@@ -106,7 +106,7 @@ for (const tema of ["light", "dark"] as const) {
               ),
             ).rejects.toThrow(/Cor do título alterada.*"maiorDelta":[1-9]\d/);
           } finally {
-            await mutacao.evaluate((el) => el.remove());
+            await mutacao.evaluate((el) => el.parentNode?.removeChild(el));
           }
         }
       }
