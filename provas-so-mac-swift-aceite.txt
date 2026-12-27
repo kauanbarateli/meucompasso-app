@@ -1,0 +1,4 @@
+provas/so-mac-swift-aceite (b69f5a0a2913ad9ca1eaff790395e39b92e1425a): VERDE
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 108 s, 130 passaram, 0 falharam, 0 pulados
