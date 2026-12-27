@@ -1,0 +1,58 @@
+provas/foco-teste-474 (04247c4af5121dbf4a40bcd5c84707eb8d090878): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 239 s, 143 passaram, 1 falharam, 0 pulados
+  1x a lista de entradas sem controle positivo corresponde às exclusões observadas ⇒ AssertionError: expected [ { tipo: 'comando', …(3) }, …(124) ] to deeply equal [ { tipo: 'comando', …(3) }, …(140) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado.banco.test.ts:2357:49 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm
+  diferença: -     "motivo": "controle próprio não foi aplicado: HTTP 200, código invalido",
+  diferença: -     "nome": "alterarPreferenciaGoogle",
+  diferença: -     "tipo": "comando",
+  diferença: -   },
+  diferença: -   {
+  diferença: -     "modulo": "agenda",
+  diferença: -     "modulo": "arquivos",
+  diferença: -     "motivo": "controle próprio não foi aplicado: HTTP 200, código ciclo",
+  diferença: -     "nome": "criarPasta",
+  diferença: -     "motivo": "entrada alheia ou ausente inválida",
+  diferença: -     "nome": "alterarFonteDaIa",
+  diferença: -     "modulo": "assistente",
+  diferença: -     "modulo": "avisos",
+  diferença: -     "motivo": "controle próprio não foi aplicado: HTTP 200, código tipo_sem_aviso",
+  diferença: -     "nome": "criarPreferenciaDeAviso",
+  diferença: -     "nome": "editarPreferenciaDeAviso",
+  diferença: -     "modulo": "busca",
+  diferença: -     "nome": "salvarAtalhos",
+  diferença: -     "motivo": "controle próprio não foi aplicado: HTTP 200, código capa_indisponivel",
+  diferença: -     "nome": "alterarCapaDoPainel",
+  diferença: -     "modulo": "conta",
+  diferença: -     "nome": "mudarAparencia",
+  diferença: -     "nome": "recusarFuso",
+  diferença: -     "nome": "trocarFuso",
+  medida 1x {"medida":"mc30-02","modulo":"conta","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"tarefas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"clickup","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"projetos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"habitos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"estudos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"financas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"agenda","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"avisos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"biblioteca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"captura","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"notas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"arquivos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"reunioes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"exportacao","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"operacoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"conexoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"cofre","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"assistente","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"painel","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"busca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"modulos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 1x {"medida":"mc30-02","modulo":"servico","tabelas_sem_massa":["public.account_erasures"],"consultas_sem_massa":[],"rotas_sem_prova":["/.well-known/oauth-authorization-server/oauth","/.well-known/oauth-protected-resource","/.well-known/oauth-protected-resource/api/mcp","/api","/api/[...caminho]","/api/aceite","/api/cancelar-avisos","/api/comecar-outra-conta","/api/conexoes/[servico]/autorizar","/api/conexoes/[servico]/retorno","/api/conexoes/google/seletor/autorizar","/api/conexoes/google/seletor/retorno","/api/conferir-recuperacao","/api/confirmar-email","/api/conta","/api/entrar","/api/exclusao","/api/mcp","/api/nova-senha","/api/operacao","/api/operacao/diagnostico","/api/operacao/vivo","/api/recuperar-senha","/api/reenviar-confirmacao","/api/sair","/api/saude","/api/saude/banco","/api/trabalhos","/api/trocar-email","/api/trocar-senha","/api/v1/arquivos/[...caminho]","/api/v1/comandos","/api/v1/consultas/[nome]","/api/v1/exportacao/[[...parte]]","/api/v1/extratos/previa","/api/v1/lote-de-consultas","/api/v1/privadas/[nome]","/api/v1/rascunhos/chave","/api/v1/sync/recebimento"]}
+  medida 1x {"medida":"mc30-02","modulo":"servico","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":["/api/v1/timbro/[...caminho]","/api/webhooks/clickup/[canal]","/oauth/[...caminho]"]}
+  medida 1x {"medida":"mc30-02-matriz","matriz":"consultas","total":97,"com_controle_positivo":87,"com_tentativa_alheia":97,"sem_controle_e_sem_tentativa":0}
+  medida 1x {"medida":"mc30-02-matriz","matriz":"consultas de fora e pelo corpo","total":16,"com_controle_positivo":5,"com_tentativa_alheia":16,"sem_controle_e_sem_tentativa":0}
+  medida 1x {"medida":"mc30-02-controle","tipo":"consultas-corpo","aprovados":5}
+  medida 1x {"medida":"mc30-02-matriz","matriz":"comandos","total":203,"com_controle_positivo":99,"com_tentativa_alheia":203,"sem_controle_e_sem_tentativa":0}
+  medida 1x {"limpezaEm":[[1262,948],[824,799],[855,831],[803,776],[781,759],[751,728],[771,749],[733,711],[783,760],[776,753],[775,745],[751,729],[762,739],[778,751],[758,736],[772,750],[816,793],[759,735],[789,766],[810,786],[757,734],[847,822],[779,754],[795,772],[846,823],[820,797],[832,810],[834,811],[779,756],[806,783],[841,816]]}
