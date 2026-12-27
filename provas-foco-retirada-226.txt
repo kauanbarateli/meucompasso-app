@@ -1,0 +1,16 @@
+provas/foco-retirada-226 (d5ef697e3fa7370761380fbfd6be2b46a1e096ad): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 389 s, 182 passaram, 2 falharam, 0 pulados
+  1x as rotas que não tratam imagens não incluem sharp no grafo de dependências ⇒ AssertionError: expected true to be false // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/rota-sem-sharp.test.ts:25:86 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ AssertionError: expected [ 'public.assistant_proposals', …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/eliminacao-com-dados.banco.test.ts:352:23 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner
+  diferença: - false
+  diferença: + true
+  diferença: - []
+  diferença: + [
+  diferença: +   "public.assistant_proposals",
+  diferença: +   "public.clickup_private_notes",
+  diferença: +   "public.study_courses",
+  diferença: +   "public.study_plans",
+  diferença: +   "public.study_preferences",
+  diferença: + ]
