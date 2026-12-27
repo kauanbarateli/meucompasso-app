@@ -1,0 +1,6 @@
+provas/foco-leva-5-telas (418afdc9f8f36b66ecf8c7889a6401a40b422e81): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 285 s, 214 passaram, 2 falharam, 97 pulados
+  1x [memoria] navegacao.spec.ts › fuso desconhecido da conta preserva nome e tarefas e isola o perfil ⇒ linha 291: Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Olá.', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Olá.', exact: true }) with timeout 5000ms - waiting for get
+  1x [memoria] painel.spec.ts › o Painel aberto vira o dia sozinho › na virada relê Tarefas e Agenda uma vez; antes dela não consulta ⇒ linha 926: Error: expect(received).toEqual(expected) // deep equality - Expected - 1 + Received + 1 @@ -1,9 +1,9 @@ Object { "agendaDoPainel": 2, "centralDeAvisos": 1, - "contasDoPainel": 1, + "contasDoPainel": 2, "drive": 1, "leituraAtual": 1, "minhaConta": 1, "rotinaDeHabitos": 2, "tarefasDeHoje":
