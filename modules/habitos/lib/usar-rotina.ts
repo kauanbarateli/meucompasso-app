@@ -32,7 +32,19 @@ const comMarca = (marcas: readonly DiaCivil[], dia: DiaCivil, marcado: boolean) 
   ...(marcado ? [dia] : []),
 ];
 
-export function useRotina() {
+/** Uma marca sem confirmação cujo dia a tela não mostra como botão. */
+export interface Pendencia {
+  chave: string;
+  nome: string;
+  dia: DiaCivil;
+  marcado: boolean;
+  arquivado: boolean;
+  /** Falso quando o serviço recusaria de novo: o dia está parado. */
+  podeTentar: boolean;
+}
+
+/** `soHoje`: a tela em que só o dia de hoje tem botão, como o Painel. */
+export function useRotina({ soHoje = false } = {}) {
   const { dados: porta, ids, relogio } = useCliente();
   const { dados, erro, demorado, atualizadoEm, tentarDeNovo, ler, alterar, revalidar } =
     useConsulta<LinhasDaRotina>(CONSULTA, { validar });
@@ -49,7 +61,16 @@ export function useRotina() {
   const semRecibo = useRef(new Map<string, Operacao>());
   const [recusa, setRecusa] = useState<string | null>(null);
   const publicar = () => setPendentes(new Map(queridos.current));
-  const aviso = [...pendentes.values()].filter((outro) => outro.aviso).at(-1)?.aviso ?? null;
+  const arquivado = (id: string) =>
+    Boolean(
+      dados?.habitos
+        .find((outro) => outro.id === id)
+        ?.paradas.some(({ motivo, ate }) => motivo === "arquivo" && ate === null),
+    );
+  // O de um hábito arquivado não pede para tentar de novo: a lista de pendências diz o que dá.
+  const aviso =
+    [...pendentes.values()].filter((outro) => outro.aviso && !arquivado(outro.id)).at(-1)?.aviso ??
+    null;
   // Havendo pendência, sair ou recarregar avisa.
   useProtegerRascunho(pendentes.size > 0);
 
@@ -216,7 +237,43 @@ export function useRotina() {
       })),
     });
 
+  // Toda pendência tem na tela um jeito de resolver: a sem botão no dia entra nesta lista.
+  const semBotao = [...pendentes].flatMap(([chave, { id, dia, marcado, aviso }]): Pendencia[] => {
+    const habito = dados?.habitos.find((outro) => outro.id === id);
+    if (!aviso || !habito) return [];
+    const visto = rotina?.habitos
+      .find((outro) => outro.id === id)
+      ?.dias.find((outro) => outro.dia === dia);
+    const temBotao = visto?.situacao === "livre" || visto?.situacao === "marcado";
+    if (temBotao && (!soHoje || dia === rotina?.hoje)) return [];
+    const parado = habito.paradas.some(({ de, ate }) => dia >= de && (ate === null || dia < ate));
+    return [
+      {
+        chave,
+        nome: habito.nome,
+        dia,
+        marcado,
+        arquivado: arquivado(id),
+        podeTentar: !marcado || !parado,
+      },
+    ];
+  });
+
+  function tentar(chave: string) {
+    const querido = queridos.current.get(chave);
+    if (querido) marcar(querido.id, querido.dia, querido.marcado);
+  }
+
+  /** A pessoa desiste: a pendência some e a tela fica com o que o serviço tem. */
+  function descartar(chave: string) {
+    queridos.current.delete(chave);
+    semRecibo.current.delete(chave);
+    publicar();
+    void revalidar();
+  }
+
   return {
+    pendencias: { itens: semBotao, tentar, descartar },
     rotina,
     erro,
     semPermissao: erro instanceof FalhaDeDados && erro.codigo === "sem_permissao",
