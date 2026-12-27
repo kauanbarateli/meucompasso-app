@@ -1,0 +1,4 @@
+provas/foco-tipos-armazenamento (c858178bb7bb585028c387aeb3170bd74a7af49e): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 21 s
