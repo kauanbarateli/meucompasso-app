@@ -1,0 +1,4 @@
+provas/foco-tipos-leituras-1 (d30912f031306257d685477ec17b93ec9f4787db): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 38 s
