@@ -1,0 +1,26 @@
+provas/foco-tipos-leva-96 (29aaea45e1926d7f518e5af53179f0ed2d0b56a6): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 34 s
+  $ tsc -b
+  modules/conta/lib/recorte-nativo.tsx(162,21): error TS7006: Parameter 'recorte' implicitly has an 'any' type.
+  modules/projetos/lib/janela-da-capa.tsx(194,23): error TS7006: Parameter 'area' implicitly has an 'any' type.
+  apps/web/tests/capa-projeto.banco.test.ts(191,18): error TS2339: Property 'excluidos' does not exist on type '{ readonly busca: { readonly fontes: readonly [{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; } & { tipo: string; grupo: string; ordem: number; destino: { tela
+    Property 'excluidos' does not exist on type '{ id: "conta"; desativacao: { readonly desativavel: false; readonly motivo: "A Conta guarda o seu acesso e não pode ser desativada."; }; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; ... 6 more ...; criar: ...; }'.
+  apps/web/tests/capa-projeto.banco.test.ts(193,14): error TS2339: Property 'excluidos' does not exist on type '{ readonly busca: { readonly fontes: readonly [{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; } & { tipo: string; grupo: string; ordem: number; destino: { tela
+    Property 'excluidos' does not exist on type '{ id: "conta"; desativacao: { readonly desativavel: false; readonly motivo: "A Conta guarda o seu acesso e não pode ser desativada."; }; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; ... 6 more ...; criar: ...; }'.
+  modules/conta/lib/recorte-nativo.tsx(162,21): error TS7006: Parameter 'recorte' implicitly has an 'any' type.
+  modules/projetos/lib/janela-da-capa.tsx(194,23): error TS7006: Parameter 'area' implicitly has an 'any' type.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1739 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
