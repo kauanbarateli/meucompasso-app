@@ -1,0 +1,4 @@
+provas/foco-prazos-217 (a7b267cf4f0a4cff095dc7498de2b32076fac9e6): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 53 s, 69 passaram, 0 falharam, 0 pulados
