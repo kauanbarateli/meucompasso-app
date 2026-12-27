@@ -1,0 +1,17 @@
+provas/foco-leva-11 (ecc43ad46d755751d5dffab2b5b46c4c4d00a4ec): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 268 s, 1520 passaram, 4 falharam, 191 pulados
+  1x cada página e seção registrada tem uma tela coberta pelo diagnóstico ⇒ AssertionError: Sem diagnóstico: /confirmar-email, /recuperar-conta, /situacao, /ajustes/dispositivos, /ajustes/suporte: expected [ '/confirmar-email', …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/marcadores-do-diagnostico.test.ts:36:65 at file:///hom
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_export_file_plan', …(49) ] to deeply equal [ 'account_export_file_plan', …(50) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:669:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at a
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: expected '42703' to match /^(42501|23505)$/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:999:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/ap
+  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.draft_keys: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:757:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  diferença: - []
+  diferença: + [
+  diferença: +   "/confirmar-email",
+  diferença: +   "/recuperar-conta",
+  diferença: +   "/situacao",
+  diferença: +   "/ajustes/dispositivos",
+  diferença: +   "/ajustes/suporte",
+  diferença: + ]
+  diferença: -   "google_event_loads",
