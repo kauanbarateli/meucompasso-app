@@ -327,9 +327,11 @@ it("o Drive e a publicação respeitam exportação, exclusão e a conta de orig
   const arquivos = MODULOS.find(({ id }) => id === "arquivos");
   const reunioes = MODULOS.find(({ id }) => id === "reunioes");
   if (!arquivos || !reunioes) throw new Error("Falta módulo na montagem.");
-  const exportarArquivos = arquivos.dadosDaConta.exportar;
-  const exportarReunioes = reunioes.dadosDaConta.exportar;
-  if (!exportarArquivos || !exportarReunioes)
+  const exportarArquivos =
+    "exportar" in arquivos.dadosDaConta ? arquivos.dadosDaConta.exportar : undefined;
+  const exportarReunioes =
+    "exportar" in reunioes.dadosDaConta ? reunioes.dadosDaConta.exportar : undefined;
+  if (typeof exportarArquivos === "undefined" || typeof exportarReunioes === "undefined")
     throw new Error("Falta exportação dos módulos na montagem.");
 
   const comoPessoa = <T>(pessoa: Pessoa, acao: (contexto: Contexto) => Promise<T>) =>
