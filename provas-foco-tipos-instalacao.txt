@@ -1,0 +1,4 @@
+provas/foco-tipos-instalacao (c8875872e044a2d8a195a6a69bc0f633b3e70e03): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 25 s
