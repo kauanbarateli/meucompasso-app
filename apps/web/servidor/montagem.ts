@@ -8,14 +8,14 @@ import type { Relogio } from "@app/base/relogio";
 import { instante } from "@app/base/tempo";
 import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
 import { criarCofreNoServidor } from "@app/cofre/servidor";
-import { type EnviarEmail, simularEnvioDeEmail } from "@app/conectores/email";
+import { type EnviarEmail, type MensagemDeEmail, simularEnvioDeEmail } from "@app/conectores/email";
 import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
 import { reunioesNoServidor } from "@app/reunioes/servidor";
 import { type Api, criarApi, type FontesDaApi, recusarPorVersao } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
-import { type Correio, criarCorreio } from "@app/servidor/email";
+import { type Correio, conferirEnvio, criarCorreio } from "@app/servidor/email";
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
@@ -94,6 +94,8 @@ function exigirAmbiente(nome: string): string {
   return valor;
 }
 
+type PrepararEmail = () => MensagemDeEmail | undefined | Promise<MensagemDeEmail | undefined>;
+
 interface Montagem {
   api: Api;
   apiDeExportacao: ReturnType<typeof criarApiDeExportacao>;
@@ -109,7 +111,15 @@ interface Montagem {
   simulados: ReturnType<typeof provedoresDeDesenvolvimento>;
   identidade: Identidade;
   caixaDeEmail: ReturnType<typeof simularEnvioDeEmail> | null;
+  /** Pede a mensagem sem esperar por ela: sai depois da resposta. */
   enviarEmail?: EnviarEmail;
+  /**
+   * Para quem já está depois da resposta: prepara, guarda na fila e tenta enviar. Sem o que
+   * enviar, o passe de envio roda do mesmo jeito.
+   */
+  entregarEmail?: (preparar: PrepararEmail) => Promise<void>;
+  /** O trabalho roda com a resposta já pronta, e o que falhar nele fica no registro. */
+  depoisDaResposta: (trabalho: () => Promise<void>) => void;
   /** Sem provedor, não há fila: hoje, na produção. */
   correio: Correio | null;
   /** Envia o que ficou na fila. Nunca rejeita. */
@@ -175,16 +185,25 @@ function montar(): Montagem {
     }),
   ]);
   const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
-  const correio =
-    caixaDeEmail &&
-    criarCorreio({
-      conexoes: banco.conexoes,
-      segredo: exigirAmbiente("SESSAO_SEGREDO"),
+  const remetente = process.env.EMAIL_REMETENTE ?? `nao-responda@${new URL(origem).hostname}`;
+  // Não há provedor de verdade: quando houver, a falta do segredo desliga o envio.
+  const envio =
+    caixaDeEmail && conferirEnvio(remetente, process.env.EMAIL_SEGREDO, { deVerdade: false });
+  if (envio && "desligado" in envio) {
+    registrar({ evento: "email", codigo: envio.desligado, contagem: 1 });
+  }
+  let correio: Correio | null = null;
+  if (caixaDeEmail && envio && "segredo" in envio) {
+    correio = criarCorreio({
+      // Conexões próprias, e poucas: a entrega não disputa as que atendem as pessoas.
+      conexoes: criarBanco({ connectionString, max: 2 }).conexoes,
+      segredo: envio.segredo,
       provedor: caixaDeEmail,
-      remetente: process.env.EMAIL_REMETENTE ?? `nao-responda@${new URL(origem).hostname}`,
+      remetente,
       agora: relogio.agora,
       registrar,
     });
+  }
   const emAndamento = new Set<Promise<void>>();
   /** A entrega nunca condiciona a resposta nem a derruba. O erro do banco não sai no registro. */
   const acompanhar = (trabalho: () => Promise<void>) => {
@@ -195,19 +214,36 @@ function montar(): Montagem {
     void feito.finally(() => emAndamento.delete(feito));
     return feito;
   };
-  const despacharEmails = () =>
-    correio ? acompanhar(() => correio.despachar()) : Promise.resolve();
-  const enviarEmail: EnviarEmail | undefined = correio
-    ? (mensagem) => {
-        const entregar = () =>
-          acompanhar(async () => {
-            await correio.enfileirar(mensagem);
-            await correio.despachar();
-          });
-        // Os testes chamam o tratador diretamente, sem o ciclo de resposta do Next.
-        if (process.env.NODE_ENV === "test") void entregar();
-        else after(entregar);
+  const despacharEmails = () => {
+    const fila = correio;
+    return fila ? acompanhar(() => fila.despachar()) : Promise.resolve();
+  };
+  const depoisDaResposta: Montagem["depoisDaResposta"] = (trabalho) => {
+    const executar = () => acompanhar(trabalho);
+    // Os testes chamam o tratador diretamente, sem o ciclo de resposta do Next.
+    if (process.env.NODE_ENV === "test") void executar();
+    else after(executar);
+  };
+  // Uma procura e uma gravação de cada vez: numa rajada, o que corre depois das respostas pesa o
+  // mesmo com conta ou sem ela, e quem mede o pedido seguinte não descobre qual foi.
+  let naFrente: Promise<unknown> = Promise.resolve();
+  const umaPorVez = (trabalho: () => Promise<void>) => {
+    const vez = naFrente.then(trabalho);
+    naFrente = vez.catch(() => {});
+    return vez;
+  };
+  const fila = correio;
+  const entregarEmail: Montagem["entregarEmail"] = fila
+    ? async (preparar) => {
+        await umaPorVez(async () => {
+          const mensagem = await preparar();
+          if (mensagem) await fila.enfileirar(mensagem);
+        });
+        await despacharEmails();
       }
+    : undefined;
+  const enviarEmail: EnviarEmail | undefined = entregarEmail
+    ? (mensagem) => depoisDaResposta(() => entregarEmail(() => mensagem))
     : undefined;
   const fontes: Montagem["fontes"] = {
     aceitesExigidos,
@@ -254,12 +290,16 @@ function montar(): Montagem {
     identidade,
     caixaDeEmail,
     ...(enviarEmail && { enviarEmail }),
+    ...(entregarEmail && { entregarEmail }),
+    depoisDaResposta,
     correio,
     despacharEmails,
     async assentarEntregas() {
-      // Quem agenda com `setImmediate` ainda não registrou o pedido.
-      await new Promise<void>((pronto) => setImmediate(pronto));
-      await Promise.all([...emAndamento]);
+      do {
+        // Quem agenda com `setImmediate` ainda não registrou o pedido.
+        await new Promise<void>((pronto) => setImmediate(pronto));
+        await Promise.all([...emAndamento]);
+      } while (emAndamento.size);
     },
     banco,
     relogio,

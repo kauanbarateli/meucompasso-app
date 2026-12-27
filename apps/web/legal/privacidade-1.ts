@@ -303,8 +303,8 @@ export default {
             "Apagada ao sair, ao ser recusada ou desistida. A que vence é apagada em até 3 dias.",
         },
         {
-          nome: "Um resumo do endereço e a hora de cada mensagem enviada.",
-          paraQue: "Limitar quantas mensagens um endereço recebe por hora.",
+          nome: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+          paraQue: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
           prazo: "Apagado na limpeza diária, em até 3 dias.",
         },
         {

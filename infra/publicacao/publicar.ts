@@ -58,7 +58,9 @@ function exigirSemSegredo(achados: Achado[]) {
 /** Os valores que não podem aparecer em arquivo, histórico nem no que vai ao navegador. */
 function valoresDe({ migrador, servico }: Alvo): string[] {
   const { APP_ORIGEM: _origem, EMAIL_REMETENTE: _remetente, ...secretos } = servico;
-  return [migrador, ...Object.values(secretos)].flatMap((valor) =>
+  // O segredo do e-mail leva o número da versão na frente, e cada parte não pode aparecer só.
+  const versoes = secretos.EMAIL_SEGREDO?.split(",").map((v) => v.replace(/^\d+:/, "")) ?? [];
+  return [migrador, ...Object.values(secretos), ...versoes].flatMap((valor) =>
     URL.canParse(valor) ? [valor, decodeURIComponent(new URL(valor).password)] : [valor],
   );
 }

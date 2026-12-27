@@ -9,6 +9,7 @@ Hoje nada sai desta máquina: o envio é provado com um provedor de faz de conta
 | 3 | No DNS do domínio, cria os registros que o provedor mostrar: SPF, DKIM e DMARC | sem eles a mensagem cai no spam ou é recusada |
 | 4 | Liga o segundo fator no provedor e no registro do domínio | quem entra neles manda e-mail em nome do produto |
 | 5 | Grava a chave do provedor nos segredos da hospedagem, um valor por ambiente | o ensaio não envia com a credencial da produção |
+| 6 | Grava o `EMAIL_SEGREDO` sorteado para o ambiente, e marca `"enviaEmail": true` no `.json` dele | cifra o link na fila e o resumo dos endereços, separado do segredo das sessões |
 
 Ao escolher o provedor, confirme na documentação dele se:
 
@@ -24,3 +25,12 @@ Regra do Gmail para quem envia, lida em 27/12/2026 na [página oficial](https://
 2. Trocar o `remetente` em [`infra/ambientes`](../../infra/ambientes/README.md) pelo endereço de verdade.
 3. Acrescentar o provedor à lista de fornecedores e à política de privacidade: ele recebe o endereço e o link.
 4. Mandar as três mensagens para três provedores comuns e conferir que chegam fora do spam, em até 2 minutos. **Não medido.**
+
+## Trocar o segredo do e-mail
+
+`EMAIL_SEGREDO` é `número:segredo`. O primeiro da lista grava; os demais só leem.
+
+1. Sorteie o novo, ponha na frente com o número seguinte (`2:<novo>,1:<anterior>`), troque a impressão no `.json` do ambiente pela do novo e publique.
+2. Depois de um dia, que é o prazo mais longo de uma mensagem, tire o anterior e publique de novo.
+
+Ao tirar o anterior, **esquecem-se as supressões gravadas com ele**: os endereços que devolveram ou reclamaram voltam a receber até devolver de novo. Quem quiser mantê-las espera os seis meses da supressão antes do passo 2. Mensagem que não abre é desistida e aparece no registro com o código `ilegivel`.

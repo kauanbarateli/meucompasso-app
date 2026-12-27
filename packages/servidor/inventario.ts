@@ -88,7 +88,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     tabela: "identity.email_outbox",
     colunas: colunas({
       identificacao: "owner_id address_hash sealed",
-      tecnico: "id kind attempts next_attempt_at lease_until expires_at",
+      tecnico: "id kind attempts next_attempt_at lease_until lease_number expires_at queued_order",
     }),
     guarda:
       "A mensagem que ainda vai sair: o seu endereço e o link, cifrados, a conta e um resumo do endereço.",
@@ -98,9 +98,9 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   },
   {
     tabela: "identity.email_sent",
-    colunas: colunas({ identificacao: "address_hash", tecnico: "id sent_at" }),
-    guarda: "Um resumo do endereço e a hora de cada mensagem enviada.",
-    para: "Limitar quantas mensagens um endereço recebe por hora.",
+    colunas: colunas({ identificacao: "address_hash link_hash", tecnico: "id kind sent_at" }),
+    guarda: "Um resumo do endereço, o tipo e a hora de cada mensagem enviada.",
+    para: "Limitar quantas mensagens um endereço recebe por hora e por dia.",
     prazo: `Apagado na limpeza diária, em até ${PRAZOS_CUMPRIDOS.vencidos} dias.`,
     recebe: RECEBE,
   },

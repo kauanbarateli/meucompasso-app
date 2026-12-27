@@ -3,7 +3,19 @@
  * local é o provedor do desenvolvimento: em memória, sem rede e sem gravar mensagens no disco.
  */
 export type MensagemDeEmail =
+  | {
+      tipo: "confirmacao";
+      para: string;
+      assunto: string;
+      texto: string;
+      link: string;
+      codigo: string;
+      /** A conta dona, quando o endereço ainda não é o dela: a troca pendente de confirmação. */
+      conta?: string;
+    }
   | { tipo: "recuperacao"; para: string; assunto: string; texto: string; link: string }
+  /** Ao endereço que deixou de ser o da conta: quem chama diz de que conta ele era. */
+  | { tipo: "email_trocado"; para: string; assunto: string; texto: string; conta: string }
   | { tipo: "senha_trocada"; para: string; assunto: string; texto: string };
 
 export interface Envio {
@@ -13,6 +25,8 @@ export interface Envio {
    * o que não reconhece repete a mensagem quando a resposta do primeiro pedido se perde.
    */
   chave: string;
+  /** Aborta quando o prazo do envio acaba: o que chegar depois não é esperado. */
+  sinal?: AbortSignal;
 }
 
 /**

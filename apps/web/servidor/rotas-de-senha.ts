@@ -1,4 +1,4 @@
-import type { EnviarEmail } from "@app/conectores/email";
+import type { EnviarEmail, MensagemDeEmail } from "@app/conectores/email";
 import {
   conferirRecuperacao,
   novaSenha,
@@ -80,20 +80,21 @@ async function conferirConta(pedido: Request, { identidade, banco, fontes, relog
 
 export const recuperar = rota(
   "pedir_recuperacao",
-  async (_pedido, corpo, { identidade, enviarEmail, origem, relogio }) => {
+  async (_pedido, corpo, { identidade, entregarEmail, depoisDaResposta, origem, relogio }) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
-    if (enviarEmail) {
-      await solicitarRecuperacao(
-        {
-          identidade,
-          origem,
-          agora: relogio.agora(),
-          enviar: (para, link) =>
-            enviarEmail({ tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") }),
-        },
-        entrada.data.email,
-      );
+    if (entregarEmail) {
+      const agora = relogio.agora();
+      // A resposta sai antes de saber se a conta existe: a procura acontece no trabalho.
+      const preparar = async () => {
+        let mensagem: MensagemDeEmail | undefined;
+        const enviar = (para: string, link: string) => {
+          mensagem = { tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") };
+        };
+        await solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email);
+        return mensagem;
+      };
+      depoisDaResposta(() => entregarEmail(preparar));
     }
     return recebido();
   },
