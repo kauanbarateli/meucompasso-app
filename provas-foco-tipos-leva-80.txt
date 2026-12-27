@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-80 (9fd59c120bb41c55568f67ae8bff9c4d47c7d193): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 27 s
+  $ tsc -b
+  apps/mac/pacote/busca-local.ts(44,50): error TS2339: Property 'temLeituraConferida' does not exist on type 'Motor'.
+  apps/mac/pacote/casca.tsx(909,9): error TS2741: Property 'sincronizar' is missing in type '{ registrar: Motor["registrar"]; retomar(): Promise<void>; segundoPlano(ativo: boolean): void; encerrar(): void; emCurso(): boolean; proximaTentativa(): number | null; ... 6 more ...; fuso: () => Fuso; }' but 
+  apps/mac/tests/busca-local.test.ts(21,5): error TS2322: Type '{ type: string; entity_id: string; version: number; fields: Record<string, unknown>; situacao: "em_dia"; epoca: null; apos: null; }' is not assignable to type 'RegistroLocal & Visto & { situacao: Situacao; }'.
+    Type '{ type: string; entity_id: string; version: number; fields: Record<string, unknown>; situacao: "em_dia"; epoca: null; apos: null; }' is not assignable to type 'RegistroLocal'.
+      Types of property 'fields' are incompatible.
+        Type 'Record<string, unknown>' is not assignable to type 'Campos'.
+          'string' index signatures are incompatible.
+            Type 'unknown' is not assignable to type 'Valor'.
+  apps/mac/tests/busca-local.test.ts(28,5): error TS2322: Type '{ type: string; entity_id: string; version: number; fields: Record<string, unknown>; situacao: "em_dia"; epoca: null; apos: null; }' is not assignable to type 'RegistroLocal & Visto & { situacao: Situacao; }'.
+    Type '{ type: string; entity_id: string; version: number; fields: Record<string, unknown>; situacao: "em_dia"; epoca: null; apos: null; }' is not assignable to type 'RegistroLocal'.
+      Types of property 'fields' are incompatible.
+        Type 'Record<string, unknown>' is not assignable to type 'Campos'.
+          'string' index signatures are incompatible.
+            Type 'unknown' is not assignable to type 'Valor'.
+  modules/agenda/interface.tsx(113,56): error TS2379: Argument of type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" 
+    Type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more ... | null; response: "aceito" | ... 2 more ... |
+      Types of property 'external' are incompatible.
+        Type '{ original: string | null; category_key: string; category_override: "meetings" | "personal" | "study" | "work" | null; response: "aceito" | "recusado" | "sem_resposta" | "talvez"; sources: ...; } | undefined' is not assignable to type '{ original: string | null; category_key: string; cat
+          Type 'undefined' is not assignable to type '{ original: string | null; category_key: string; category_override: "meetings" | "personal" | "study" | "work" | null; response: "aceito" | "recusado" | "sem_resposta" | "talvez"; sources: ...; }'.
+  modules/agenda/lib/semana.ts(36,5): error TS2322: Type '({ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more 
+    Type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more ... | null; response: "aceito" | ... 2 more ... |
+      Type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more ... | null; response: "aceito" | ... 2 more ...
+        Type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more ... | null; response: "aceito" | ... 2 more .
+          Types of property 'external' are incompatible.
+            Type '{ original: string | null; category_key: string; category_override: "meetings" | "personal" | "study" | "work" | null; response: "aceito" | "recusado" | "sem_resposta" | "talvez"; sources: ...; } | undefined' is not assignable to type '{ original: string | null; category_key: string;
+              Type 'undefined' is not assignable to type '{ original: string | null; category_key: string; category_override: "meetings" | "personal" | "study" | "work" | null; response: "aceito" | "recusado" | "sem_resposta" | "talvez"; sources: ...; }'.
+  apps/web/tests/agenda.banco.test.ts(832,50): error TS2339: Property 'soNoAplicativo' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<{ description: string; due_on: DiaCivil | null; due_time: string | null; id: string; status: "cancelled" | "done" | "in_progress" |
+    Property 'soNoAplicativo' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<{ description: string; due_on: DiaCivil | null; due_time: string | null; id: string; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; title: string; version: number; } & .
+  apps/web/tests/agenda.banco.test.ts(841,68): error TS2339: Property 'exportar' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<{ description: string; due_on: DiaCivil | null; due_time: string | null; id: string; status: "cancelled" | "done" | "in_progress" | "open
+    Property 'exportar' does not exist on type '{ readonly soNoAplicativo: true; readonly motivoDaExclusao: "Os dados protegidos por desbloqueio próprio ficam disponíveis apenas no aplicativo."; readonly excluir: ({ banco, titular }: Contexto) => Promise<...>; }'.
+  apps/web/tests/busca-registro.test.ts(37,17): error TS2339: Property 'acompanha' does not exist on type '{ readonly busca: { readonly fontes: readonly [{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; } & { tipo: string; grupo: string; ordem: number; destino: { tela: str
+    Property 'acompanha' does not exist on type '{ readonly busca: { readonly fontes: readonly [{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; } & { tipo: string; grupo: string; ordem: number; destino: { tela: string; parametro: string; }; ler(contexto: Contexto, ids: ..
+  modules/agenda/interface.tsx(113,56): error TS2379: Argument of type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" 
+    Type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more ... | null; response: "aceito" | ... 2 more ... |
+      Types of property 'external' are incompatible.
+        Type '{ original: string | null; category_key: string; category_override: "meetings" | "personal" | "study" | "work" | null; response: "aceito" | "recusado" | "sem_resposta" | "talvez"; sources: ...; } | undefined' is not assignable to type '{ original: string | null; category_key: string; cat
+          Type 'undefined' is not assignable to type '{ original: string | null; category_key: string; category_override: "meetings" | "personal" | "study" | "work" | null; response: "aceito" | "recusado" | "sem_resposta" | "talvez"; sources: ...; }'.
+  modules/agenda/lib/semana.ts(36,5): error TS2322: Type '({ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more 
+    Type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more ... | null; response: "aceito" | ... 2 more ... |
+      Type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more ... | null; response: "aceito" | ... 2 more ...
+        Type '{ event_id: string; original_date: DiaCivil; has_description: boolean; title: string; category: "meetings" | "personal" | "study" | "work"; external?: { original: string | null; category_key: string; category_override: "meetings" | ... 3 more ... | null; response: "aceito" | ... 2 more .
+          Types of property 'external' are incompatible.
+            Type '{ original: string | null; category_key: string; category_override: "meetings" | "personal" | "study" | "work" | null; response: "aceito" | "recusado" | "sem_resposta" | "talvez"; sources: ...; } | undefined' is not assignable to type '{ original: string | null; category_key: string;
+              Type 'undefined' is not assignable to type '{ original: string | null; category_key: string; category_override: "meetings" | "personal" | "study" | "work" | null; response: "aceito" | "recusado" | "sem_resposta" | "talvez"; sources: ...; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
