@@ -1,17 +1,19 @@
-provas/foco-tipos-rascunho (8da5d5efab6255aa91fa0dcca1a3363294b89900): VERMELHO
+provas/foco-tipos-rascunho (611131f576f6f79364e5ae17d7154c987905a8f8): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 27 s
+tipos: failure, 26 s
   $ tsc -b
-  packages/cliente/tests/rascunho.test.ts(430,20): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
-  packages/cliente/tests/rascunho.test.ts(440,20): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
-  packages/cliente/tests/rascunho.test.ts(470,25): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
-  packages/cliente/tests/rascunho.test.ts(430,20): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
-  packages/cliente/tests/rascunho.test.ts(440,20): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
-  packages/cliente/tests/rascunho.test.ts(470,25): error TS2339: Property 'limparIlegivel' does not exist on type '{ gravar(rascunho: RascunhoProtegido): Promise<boolean>; ler(tela: TelaDeRascunho, registro: string | null): Promise<RascunhoProtegido | null>; remover(tela: TelaDeRascunho, registro: str
+  packages/cliente/tests/rascunho.test.ts(459,73): error TS2345: Argument of type 'Uint8Array<ArrayBufferLike>' is not assignable to parameter of type 'BigInt64Array<ArrayBuffer> | BigUint64Array<ArrayBuffer> | Int16Array<ArrayBuffer> | ... 5 more ... | Uint8ClampedArray<...>'.
+    Type 'Uint8Array<ArrayBufferLike>' is not assignable to type 'Uint8Array<ArrayBuffer>'.
+      Type 'ArrayBufferLike' is not assignable to type 'ArrayBuffer'.
+        Type 'SharedArrayBuffer' is missing the following properties from type 'ArrayBuffer': resizable, resize, detached, transfer, transferToFixedLength
+  packages/cliente/tests/rascunho.test.ts(459,73): error TS2345: Argument of type 'Uint8Array<ArrayBufferLike>' is not assignable to parameter of type 'BigInt64Array<ArrayBuffer> | BigUint64Array<ArrayBuffer> | Int16Array<ArrayBuffer> | ... 5 more ... | Uint8ClampedArray<...>'.
+    Type 'Uint8Array<ArrayBufferLike>' is not assignable to type 'Uint8Array<ArrayBuffer>'.
+      Type 'ArrayBufferLike' is not assignable to type 'ArrayBuffer'.
+        Type 'SharedArrayBuffer' is missing the following properties from type 'ArrayBuffer': resizable, resize, detached, transfer, transferToFixedLength
   [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
-  Checked 1125 files in 1257ms. No fixes applied.
+  Checked 1182 files in 1197ms. No fixes applied.
   $ node config/fronteiras/verificar.ts
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
