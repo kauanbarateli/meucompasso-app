@@ -1,0 +1,41 @@
+/* Espaços, listas e situações na janela da conexão (21-6593, 22-2528 e 6-165). */
+.clickup-conexao,
+.clickup-espaco {
+  display: grid;
+  gap: var(--mc-space-10);
+}
+
+.clickup-conexao {
+  gap: var(--mc-space-16);
+}
+
+.clickup-conexao h4,
+.clickup-conexao h5 {
+  margin: 0;
+  color: var(--mc-texto-principal);
+}
+
+.clickup-conexao h4 {
+  font: var(--mc-type-linha-forte);
+  letter-spacing: var(--mc-type-linha-forte-tracking);
+}
+
+.clickup-conexao h5 {
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+
+.clickup-conexao .lista {
+  gap: var(--mc-space-4);
+}
+
+/* A lista fica sob o nome do espaço dela, depois da caixa. */
+.clickup-espaco > .lista {
+  padding-inline-start: calc(var(--mc-size-20) + var(--mc-space-14));
+}
+
+.clickup-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-10);
+}
