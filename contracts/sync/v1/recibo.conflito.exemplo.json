@@ -1,0 +1,13 @@
+{
+  "contract": "sync/v1",
+  "operation_id": "01980000-0000-7000-8000-000000000002",
+  "entity_id": "01970000-0000-7000-8000-000000000001",
+  "result": "conflict",
+  "code": null,
+  "message": null,
+  "version": 9,
+  "change_number": null,
+  "recorded_at": "2026-03-16T14:02:12.000Z",
+  "conflicts": [{ "field": "title", "current": "Enviar proposta revisada" }],
+  "last_change": { "channel": "mac", "at": "2026-03-16T13:58:00.000Z" }
+}
