@@ -1,0 +1,1 @@
+{"testes": ["infra/recuperacao/tests/banco.banco.test.ts", "infra/banco/tests/tabela-nova-na-exclusao.banco.test.ts", "apps/web/tests/privadas.banco.test.ts", "apps/web/tests/cofre.banco.test.ts", "packages/servidor/tests/diagnostico-revisao.banco.test.ts"]}
