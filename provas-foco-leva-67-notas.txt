@@ -1,0 +1,49 @@
+provas/foco-leva-67-notas (17fb8a8e9997ef2ae107d9e0635577c59c0537bc): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 63 s, 651 passaram, 21 falharam, 200 pulados
+  1x o aceite dos textos apagar uma linha não leva outras junto onde a pessoa pode apagar ⇒ AssertionError: expected [ { pai: 'projects', …(1) }, …(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cadastro.banco.test.ts:523:7 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompass
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ 'changed_at', …(9) ] to deeply equal [ 'changed_at', …(6) ] at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:278:65) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.ba
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(38) ] to deeply equal [ 'aparencia', 'aporte', …(37) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:334:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: module_settings sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1514:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucom
+  1x excluir e arquivar a limpeza apaga o projeto excluído há mais de 30 dias e a tarefa fica sem projeto ⇒ AssertionError: expected 1 to be +0 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/projetos.banco.test.ts:194:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app
+  1x os dados da conta a exportação leva o conteúdo da versão que espera escolha ⇒ AssertionError: expected { cadernos: [], …(2) } to have property "versoes_de_notas" with value [ [ObjectContaining] ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/versoes-de-nota.banco.test.ts:316:23 at process.processTicksAndRejections (node:internal/process/task_queues:104:5
+  1x vínculos do projeto a nota aparece no projeto, e a nota mostra o projeto ⇒ AssertionError: criarNota: expected { code: 'documento_invalido', …(10) } to match object { result: 'applied' } (10 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@
+  1x vínculos do projeto o mesmo vínculo criado duas vezes aparece uma vez ⇒ AssertionError: criarNota: expected { code: 'documento_invalido', …(10) } to match object { result: 'applied' } (10 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@
+  1x vínculos do projeto desvincular preserva o original, e desfazer traz o vínculo de volta ⇒ AssertionError: criarNota: expected { code: 'documento_invalido', …(10) } to match object { result: 'applied' } (10 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@
+  1x vínculos do projeto a nota excluída aparece indisponível sem o título, e volta ao restaurar ⇒ AssertionError: criarNota: expected { code: 'documento_invalido', …(10) } to match object { result: 'applied' } (10 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@
+  1x vínculos do projeto o vínculo não muda o progresso, e o projeto arquivado não recebe outro ⇒ AssertionError: criarNota: expected { code: 'documento_invalido', …(10) } to match object { result: 'applied' } (10 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@
+  1x as migrações do repositório passam como estão ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(6) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/migracoes.test.ts:135:38 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite
+  1x com o serviço soma o que está por sair sem repetir a nota que já chegou ⇒ ZodError: [ { "expected": "number", "code": "invalid_type", "received": "NaN", "path": [ "items", 1, "versoes" ], "message": "Invalid input: expected number, received NaN" } ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/local.test.ts:120:34 at file:///home/runner/work/me
+  1x recusada com internet, o texto vira outra versão na fila antes de a edição sair dela ⇒ Error: expected { contract: 'sync/v1', …(10) } to match object { result: 'conflict', …(1) } (9 matching properties omitted from actual) at Assertion.__VITEST_RESOLVES__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+nod
+  1x a edição recusada pela fila vira uma versão ⇒ ReferenceError: abertas is not defined at Object.aoGuardarVersao (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/notas-do-motor.ts:189:7) at Object.abrir (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/edicoes.ts:77:13) at Object.reabrir (/home/runner/work/meu
+  1x depois da escolha, a nota reaberta mostra o texto que ficou nela ⇒ ReferenceError: abertas is not defined at Object.aoGuardarVersao (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/notas-do-motor.ts:189:7) at Object.abrir (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/edicoes.ts:77:13) at Object.reabrir (/home/runner/work/meu
+  1x escrever depois da escolha, num aparelho só, não abre outra comparação ⇒ ReferenceError: abertas is not defined at Object.aoGuardarVersao (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/notas-do-motor.ts:189:7) at Object.abrir (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/edicoes.ts:77:13) at Object.reabrir (/home/runner/work/meu
+  1x a rede cai de novo com a nota aberta, e o texto novo também vira versão ⇒ ReferenceError: abertas is not defined at Object.aoGuardarVersao (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/notas-do-motor.ts:189:7) at Object.abrir (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/edicoes.ts:77:13) at Object.reabrir (/home/runner/work/meu
+  1x editar e mover a nota sem internet também leva à comparação ⇒ ReferenceError: abertas is not defined at Object.aoGuardarVersao (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/notas-do-motor.ts:189:7) at Object.abrir (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/edicoes.ts:77:13) at reabrir (/home/runner/work/meucompass
+  1x o que se moveu junto do texto recusado sai depois, e a nota muda de caderno ⇒ ReferenceError: abertas is not defined at Object.aoGuardarVersao (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/notas-do-motor.ts:189:7) at Object.abrir (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/edicoes.ts:77:13) at reabrir (/home/runner/work/meucompass
+  1x a outra versão já escolhida não recebe o texto: ele ganha uma nova ⇒ ReferenceError: abertas is not defined at Object.aoGuardarVersao (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/notas-do-motor.ts:189:7) at Object.abrir (/home/runner/work/meucompasso-app/meucompasso-app/modules/notas/lib/edicoes.ts:77:13) at Object.reabrir (/home/runner/work/meu
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "filha": "project_links",
+  diferença: +     "pai": "projects",
+  diferença: +   },
+  diferença: +     "filha": "project_tasks",
+  diferença: +     "pai": "tasks",
+  diferença: + ]
+  diferença: +   "panel_cover_id",
+  diferença: +   "panel_focus_x",
+  diferença: +   "panel_focus_y",
+  diferença: +   "capaDoPainel",
+  diferença: - 0
+  diferença: + 1
+  diferença: -     "content": "{\"version\":1,\"blocks\":[{\"type\":\"paragraph\",\"content\":[{\"text\":\"Reunião na terça\"}]}]}",
+  diferença: -   "result": "applied",
+  diferença: +   "result": "rejected",
+  diferença: +     "arquivo": "202612271140_capa_do_painel.sql",
+  diferença: +     "linha": 6,
+  diferença: +     "motivo": "cria regra em tabela que já existe sem as duas etapas (NOT VALID, depois VALIDATE)",
+  diferença: +     "arquivo": "202612271320_series_e_filmes.sql",
+  diferença: +     "linha": 3,
+  diferença: +     "motivo": "apaga",
