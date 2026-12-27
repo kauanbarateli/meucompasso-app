@@ -1,0 +1,6 @@
+provas/foco-texto-antes (4dfee473992a573c939748846427582af7fda390): VERMELHO
+minutos: 10
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 567 s, 116 passaram, 4 falharam, 0 pulados
+  2x [next-safari] cadastro.spec.ts › Salvar no painel sai com rascunho sem aviso do navegador ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByLabel('Título da tarefa') Expected: "Enviar a proposta para a Ana" Received: " e mais texto" Timeout: 5000ms Call log: - Expect "toHaveValue" getByLabel('Título da tarefa') with timeout 5000ms - waiting for getByLabel('Título da taref
+  2x [next-safari] cadastro.spec.ts › recarregar depois de o envio chegar leva ao Painel com uma tarefa ⇒ Error: expect(locator).toContainText(expected) failed Locator: locator('main').getByRole('alert') Expected substring: "Sem resposta." Received string: "O título não pode ficar em branco." Timeout: 5000ms Call log: - Expect "toContainText" locator('main').getByRole('alert') with timeout 5000ms - wait
