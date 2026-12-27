@@ -1,0 +1,726 @@
+/** Do cadastro à primeira tarefa. Só na casca web: o app do Mac entra pelo navegador. */
+import { randomBytes } from "node:crypto";
+import type { Locator, Page } from "@playwright/test";
+import { auditarPagina } from "../e2e/auditoria.ts";
+import { ENDERECOS } from "../telas/enderecos.ts";
+import { type Casca, capturasDoMotor, expect, ouvirAvisosDeSaida, test } from "./casca.ts";
+import { COMANDOS, envios, guardado } from "./envios.ts";
+
+const TITULO = "Enviar a proposta para a Ana";
+/** Fora de `outputDir`, que o roteiro apaga a cada execução. */
+const CAPTURAS = "../../test-results/capturas-mc03-01";
+
+test.skip(({ casca }) => casca !== "next", "O cadastro é da casca web.");
+test.use({ timezoneId: "America/Manaus", video: "on" });
+
+const novaPessoa = () => ({
+  nome: "Clara Sintética",
+  email: `${randomBytes(6).toString("hex")}@exemplo.invalid`,
+  senha: `cavalo-${randomBytes(6).toString("hex")}`,
+});
+
+async function preencher(page: Page, pessoa: ReturnType<typeof novaPessoa>) {
+  await page.getByLabel("Nome").fill(pessoa.nome);
+  await page.getByLabel("E-mail").fill(pessoa.email);
+  await page.getByLabel("Senha").fill(pessoa.senha);
+  await aceite(page).check();
+}
+const aceite = (page: Page) => page.getByRole("checkbox", { name: /li e aceito/i });
+const criar = (page: Page) => page.getByRole("button", { name: "Criar conta" }).click();
+
+async function cadastrar(page: Page) {
+  const pessoa = novaPessoa();
+  await page.goto("/criar-conta");
+  await preencher(page, pessoa);
+  await criar(page);
+  await expect(page).toHaveURL(/\/primeiro-acesso$/);
+  return pessoa;
+}
+
+const titulo = (page: Page) => page.getByLabel("Título da tarefa");
+const salvar = (page: Page) => page.getByRole("button", { name: "Salvar no painel" }).click();
+const previa = (page: Page) => page.getByRole("region", { name: "Seu painel" });
+const linhas = (page: Page) =>
+  page
+    .locator("section", { has: page.getByRole("heading", { name: "Tarefas de hoje" }) })
+    .getByRole("listitem");
+
+async function reterScriptsDaPagina(page: Page) {
+  const liberar = Promise.withResolvers<void>();
+  let retidos = 0;
+  await page.route("**/_next/static/chunks/**", async (rota) => {
+    if (rota.request().resourceType() === "script") {
+      retidos++;
+      await liberar.promise;
+    }
+    await rota.continue();
+  });
+  return {
+    aguardar: () => expect.poll(() => retidos).toBeGreaterThan(0),
+    liberar: () => liberar.resolve(),
+  };
+}
+
+test("cadastro conserva o texto antes de hidratar", async ({ page }) => {
+  const pessoa = novaPessoa();
+  const scripts = await reterScriptsDaPagina(page);
+  try {
+    await page.goto("/criar-conta", { waitUntil: "commit" });
+    await scripts.aguardar();
+    const nome = page.getByLabel("Nome", { exact: true });
+    await expect(nome).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Criar conta" })).toBeDisabled();
+    await nome.fill(pessoa.nome);
+    await page.getByLabel("E-mail", { exact: true }).fill(pessoa.email);
+    await page.getByLabel("Senha", { exact: true }).fill(pessoa.senha);
+    await page.getByLabel("Fuso horário").selectOption("America/Sao_Paulo");
+    await aceite(page).check();
+    await nome.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/criar-conta$/);
+  } finally {
+    scripts.liberar();
+  }
+  await expect(page.getByRole("button", { name: "Criar conta" })).toBeEnabled();
+  await expect(page.getByLabel("Nome", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Nome", { exact: true })).toHaveValue(pessoa.nome);
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue(pessoa.email);
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveValue(pessoa.senha);
+  await expect(aceite(page)).toBeChecked();
+  await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Sao_Paulo");
+  const pedido = page.waitForRequest((r) => r.url().endsWith("/api/conta") && r.method() === "POST");
+  await criar(page);
+  expect((await pedido).postDataJSON()).toMatchObject({
+    nome: pessoa.nome,
+    email: pessoa.email,
+    senha: pessoa.senha,
+    fuso: "America/Sao_Paulo",
+  });
+  await expect(page).toHaveURL(/\/primeiro-acesso$/);
+});
+
+test("o cadastro não aceita uma marca restaurada pelo navegador", async ({ page }) => {
+  const scripts = await reterScriptsDaPagina(page);
+  try {
+    await page.goto("/criar-conta", { waitUntil: "commit" });
+    await scripts.aguardar();
+    await aceite(page).evaluate((elemento) => {
+      if (elemento instanceof HTMLInputElement) elemento.checked = true;
+    });
+  } finally {
+    scripts.liberar();
+  }
+  await expect(page.getByRole("button", { name: "Criar conta" })).toBeEnabled();
+  await expect(aceite(page)).not.toBeChecked();
+});
+
+test("primeira tarefa conserva o texto antes de hidratar", async ({ page }) => {
+  await page.goto("/criar-conta");
+  await preencher(page, novaPessoa());
+  const scripts = await reterScriptsDaPagina(page);
+  const campo = titulo(page);
+  const botao = page.getByRole("button", { name: "Salvar no painel" });
+  const enviados = envios(page);
+  try {
+    await page.getByRole("button", { name: "Criar conta" }).click({ noWaitAfter: true });
+    await expect(page).toHaveURL(/\/primeiro-acesso$/);
+    await scripts.aguardar();
+    await expect(campo).toBeEnabled();
+    await expect(botao).toBeDisabled();
+    await campo.fill(TITULO);
+    await campo.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/primeiro-acesso$/);
+    expect(enviados).toHaveLength(0);
+    const digitando = page.keyboard.type(" durante", { delay: 30 });
+    scripts.liberar();
+    await digitando;
+  } finally {
+    scripts.liberar();
+  }
+  await expect(botao).toBeEnabled();
+  await expect(campo).toBeFocused();
+  await expect(campo).toHaveValue(`${TITULO} durante`);
+  await page.keyboard.type(" final");
+  await expect(campo).toHaveValue(`${TITULO} durante final`);
+  await expect(previa(page)).toContainText(`${TITULO} durante final`);
+  await salvar(page);
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  await expect(linhas(page)).toHaveText([new RegExp(`${TITULO} durante final`)]);
+  expect(enviados).toHaveLength(1);
+  expect(await guardado(page)).toBeNull();
+});
+
+test("da entrada ao Painel com a primeira tarefa, sem abrir o e-mail", async ({ page }, info) => {
+  await page.goto("/entrar");
+  await page.getByRole("link", { name: "Criar conta" }).click();
+  const fuso = page.getByLabel("Fuso horário");
+  await expect(fuso).toHaveValue("America/Manaus");
+  await expect(fuso.locator("option:checked")).toHaveText("Manaus (GMT−4)");
+  // As do Brasil vêm primeiro.
+  await expect(fuso.locator("option").first()).toHaveText("Araguaína (GMT−3)");
+  await preencher(page, novaPessoa());
+  await criar(page);
+
+  await expect(page).toHaveURL(/\/primeiro-acesso$/);
+  await expect(previa(page)).toContainText("Sua tarefa vai aparecer aqui.");
+  await titulo(page).fill(TITULO);
+  await expect(previa(page)).toContainText(TITULO);
+  await expect(previa(page)).toContainText("Prévia da tarefa");
+  const [pedido] = await Promise.all([page.waitForRequest(COMANDOS), salvar(page)]);
+
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  const inicio = Date.now();
+  const linha = linhas(page);
+  try {
+    await expect(linha).toHaveCount(1);
+    await expect(linha).toContainText(TITULO);
+  } catch (erro) {
+    const { entity_id } = pedido.postDataJSON();
+    const [apareceuEmMs, leitura] = await Promise.all([
+      linha
+        .filter({ hasText: TITULO })
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .then(
+          () => Date.now() - inicio,
+          () => null,
+        ),
+      page.request
+        .get("/api/v1/consultas/tarefasDeHoje", {
+          headers: { "x-app-account": pedido.headers()["x-app-account"] ?? "" },
+          timeout: 3_000,
+        })
+        .then(async (resposta) => ({
+          status: resposta.status(),
+          contemTarefa: resposta.ok()
+            ? (await resposta.json()).data.tarefas.some(
+                ({ id }: { id: string }) => id === entity_id,
+              )
+            : null,
+        }))
+        .catch(() => null),
+    ]);
+    throw new Error(`Primeira tarefa após o prazo: ${JSON.stringify({ apareceuEmMs, leitura })}`, {
+      cause: erro,
+    });
+  }
+  await expect(linha).toContainText("Hoje");
+  await page.screenshot({ path: `${capturasDoMotor(CAPTURAS)}/gravacao-fim.png` });
+  await page.close();
+  await page.video()?.saveAs(`${capturasDoMotor(CAPTURAS)}/cadastro-ate-a-primeira-tarefa.webm`);
+  info.annotations.push({ type: "gravação", description: capturasDoMotor(CAPTURAS) });
+});
+
+test("a página pública leva ao cadastro, e no celular segue sem botão", async ({ page }) => {
+  await page.goto(ENDERECOS.painel);
+  const cabecalho = page.getByRole("banner");
+  await expect(cabecalho.getByRole("link")).toHaveText(["Entrar"]);
+  const principal = page.getByRole("main").getByRole("link", { name: "Criar conta" });
+  await expect(principal).toHaveCount(2);
+  await expect(page.getByRole("main").getByRole("link", { name: "Entrar" })).toHaveCount(2);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
+  await expect(cabecalho.getByRole("link")).toHaveText(["Entrar"]);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await principal.first().click();
+  await expect(page).toHaveURL(/\/criar-conta$/);
+});
+
+test("fazer depois leva ao Painel vazio e útil", async ({ page }) => {
+  await cadastrar(page);
+  await titulo(page).fill("Rascunho que se abandona");
+  await page.getByRole("button", { name: "Fazer depois" }).click();
+
+  await expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
+  expect(await guardado(page)).toBeNull();
+  await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Nova tarefa" })).toBeVisible();
+});
+
+for (const acao of ["Salvar no painel", "Fazer depois"]) {
+  test(`${acao} sai com rascunho sem aviso do navegador`, async ({ page, app }) => {
+    await cadastrar(page);
+    const avisos = ouvirAvisosDeSaida(page);
+    const campo = titulo(page);
+    await campo.fill(TITULO);
+    await campo.click();
+    const liberar = acao === "Salvar no painel" ? await app.segurarEnvio() : null;
+    await page.getByRole("button", { name: acao, exact: true }).click();
+    if (liberar) {
+      try {
+        await campo.focus();
+        await campo.press("End");
+        await page.keyboard.type(" e mais texto");
+        await expect(campo).toHaveValue(TITULO);
+        await expect(campo).toHaveJSProperty("readOnly", true);
+      } finally {
+        await liberar();
+      }
+    }
+    await expect(page).toHaveURL(ENDERECOS.painel);
+    expect(avisos).toEqual([]);
+    if (liberar) await expect(linhas(page)).toContainText(TITULO);
+    else await expect(linhas(page)).toHaveCount(0);
+  });
+}
+
+test("ida interrompida ao Painel volta a proteger o texto novo", async ({ page }) => {
+  await cadastrar(page);
+  const campo = titulo(page);
+  const avisos = ouvirAvisosDeSaida(page);
+  await campo.click();
+  await campo.fill("Texto antes de sair");
+  const documento = await page.evaluate(() => performance.timeOrigin);
+  let idas = 0;
+  const painel = (url: URL) => url.pathname === ENDERECOS.painel;
+  await page.route(
+    painel,
+    async (rota) => {
+      // O navegador recebe a ida, mas a resposta sem conteúdo mantém o documento atual.
+      await rota.fulfill({ status: 204 });
+      idas++;
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Fazer depois" }).evaluate((elemento) => {
+    if (elemento instanceof HTMLButtonElement) setTimeout(() => elemento.click());
+  });
+  await expect.poll(() => idas).toBe(1);
+
+  await expect(page).toHaveURL("/primeiro-acesso");
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documento);
+  expect(avisos).toEqual([]);
+  await expect(campo).toHaveValue("Texto antes de sair");
+  await campo.fill("Outro texto por salvar");
+  await page.evaluate(() => {
+    setTimeout(() => window.location.reload());
+  });
+  await expect.poll(() => avisos).toEqual(["beforeunload"]);
+  await expect(campo).toHaveValue("Outro texto por salvar");
+});
+
+test("o primeiro acesso oferece só o que existe", async ({ page }) => {
+  await cadastrar(page);
+
+  await expect(page.getByRole("button")).toHaveText(["Salvar no painel", "Fazer depois"]);
+  await expect(page.locator(".primeiro-acesso").getByRole("link")).toHaveCount(0);
+});
+
+test("recarregar depois de o envio chegar leva ao Painel com uma tarefa", async ({ page }) => {
+  await cadastrar(page);
+  await titulo(page).fill(TITULO);
+  await page.route(
+    COMANDOS,
+    async (rota) => {
+      await rota.fetch();
+      await rota.abort("connectionfailed");
+    },
+    { times: 1 },
+  );
+  await salvar(page);
+  await expect(page.locator("main").getByRole("alert")).toContainText("Sem resposta.");
+  await page.reload();
+
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  await expect(linhas(page)).toHaveCount(1);
+  expect(await guardado(page)).toBeNull();
+});
+
+test("recarregar sem o envio ter chegado, e salvar de novo, deixa uma tarefa", async ({ page }) => {
+  await cadastrar(page);
+  const enviados = envios(page);
+  await titulo(page).fill(TITULO);
+  await page.route(COMANDOS, (rota) => rota.abort("connectionfailed"), { times: 1 });
+  await salvar(page);
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await page.reload();
+
+  await expect(page).toHaveURL(/\/primeiro-acesso$/);
+  await expect(titulo(page)).toHaveValue("");
+  expect(await guardado(page)).not.toContain("proposta");
+  await titulo(page).fill(TITULO);
+  await salvar(page);
+
+  await expect(linhas(page)).toHaveCount(1);
+  expect(enviados[1]?.entity_id).toBe(enviados[0]?.entity_id);
+});
+
+/** A primeira tarefa chega, a resposta se perde e a pessoa recarrega. */
+async function primeiraSemResposta(page: Page, app: Casca) {
+  await cadastrar(page);
+  await titulo(page).fill(TITULO);
+  await app.perderProximaResposta();
+  await salvar(page);
+  await expect(page.locator(".primeira-tarefa").getByRole("alert")).toBeVisible();
+}
+
+test.describe("primeiro acesso: escrever antes de a tela saber do envio antigo", () => {
+  const AVISO = `Sua tarefa ‘${TITULO}’ já foi salva.`;
+  const aviso = (page: Page) => page.locator(".primeira-tarefa").getByRole("alert");
+
+  async function recarregarSemSaber(page: Page, app: Casca) {
+    await primeiraSemResposta(page, app);
+    const responder = await app.segurarPergunta();
+    await page.reload();
+    return responder;
+  }
+
+  test("uma letra antes da resposta não vira segunda tarefa", async ({ page, app }) => {
+    const responder = await recarregarSemSaber(page, app);
+    await titulo(page).pressSequentially("E");
+    await responder();
+    await expect(aviso(page)).toHaveText(AVISO);
+
+    await titulo(page).fill(TITULO);
+    await salvar(page);
+    await expect(page).toHaveURL(ENDERECOS.painel);
+    await expect(linhas(page)).toHaveCount(1);
+  });
+
+  test("com outro título, avisa junto do campo e grava outra", async ({ page, app }) => {
+    const responder = await recarregarSemSaber(page, app);
+    await titulo(page).fill("Ligar para o Davi");
+    await salvar(page);
+    const botao = page.getByRole("button", { name: "Salvar no painel" });
+    await expect(botao).toHaveAttribute("aria-busy", "true");
+    await responder();
+
+    await expect(aviso(page)).toHaveText(AVISO);
+    await expect(titulo(page)).toHaveAccessibleDescription(AVISO);
+    await salvar(page);
+    await expect(page).toHaveURL(ENDERECOS.painel);
+    await expect(linhas(page)).toHaveCount(2);
+    await expect(linhas(page)).toContainText([TITULO, "Ligar para o Davi"]);
+  });
+
+  test("sem resposta à pergunta, salvar espera um limite e reaproveita o envio", async ({
+    page,
+    app,
+  }) => {
+    const enviados = envios(page);
+    await primeiraSemResposta(page, app);
+    // Só a primeira pergunta fica sem resposta, e para sempre.
+    await page.route("**/api/v1/consultas/detalheDaTarefa**", () => {}, { times: 1 });
+    await page.reload();
+    await titulo(page).fill(TITULO);
+    await salvar(page);
+
+    await expect(page).toHaveURL(ENDERECOS.painel, { timeout: 12_000 });
+    await expect(linhas(page)).toHaveCount(1);
+    expect(new Set(enviados.map((envio) => envio.entity_id)).size).toBe(1);
+  });
+});
+
+test("a resposta do cadastro que se perde: tentar de novo entra na conta", async ({ page }) => {
+  const pessoa = novaPessoa();
+  await page.goto("/criar-conta");
+  await preencher(page, pessoa);
+  await page.route(
+    "**/api/conta",
+    async (rota) => {
+      await rota.fetch();
+      await rota.abort("connectionfailed");
+    },
+    { times: 1 },
+  );
+  await criar(page);
+  await expect(page.locator("main").getByRole("alert")).toContainText("Sem resposta.");
+  await expect(page.getByLabel("E-mail")).toHaveValue(pessoa.email);
+  await criar(page);
+
+  await expect(page).toHaveURL(/\/primeiro-acesso$/);
+});
+
+test("e-mail já usado oferece entrar, sem dizer de quem é", async ({ page }) => {
+  const pessoa = await cadastrar(page);
+  await page.context().clearCookies();
+  await page.goto("/criar-conta");
+  await preencher(page, { ...pessoa, nome: "Outra Pessoa", senha: "outra-senha-7" });
+  await criar(page);
+
+  const aviso = page.locator("main").getByRole("alert");
+  await expect(aviso).toHaveText("Este e-mail já tem cadastro. Entre com a sua senha.Entrar");
+  await aviso.getByRole("link", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+});
+
+test("senha recusada tem orientação e o foco vai para ela", async ({ page }) => {
+  await page.goto("/criar-conta");
+  await preencher(page, { ...novaPessoa(), senha: "password" });
+  await criar(page);
+
+  await expect(page.getByLabel("Senha")).toBeFocused();
+  await expect(page.getByLabel("Senha")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Senha")).toHaveAccessibleDescription(
+    /Essa senha é fácil de adivinhar ou já vazou. Escolha outra./,
+  );
+});
+
+/**
+ * Onde cada coisa começa e quanto mede, contado da borda de fora do bloco. O texto entra
+ * pela posição da primeira letra e pela altura da linha.
+ */
+async function medir(page: Page, bloco: string, pecas: Record<string, string>) {
+  return page.evaluate(
+    ({ bloco, pecas }) => {
+      const origem = document.querySelector(bloco)?.getBoundingClientRect();
+      if (!origem) throw new Error(bloco);
+      return Object.fromEntries(
+        Object.entries(pecas).map(([nome, seletor]) => {
+          const [onde, modo] = seletor.split("|");
+          const elemento = document.querySelector(`${bloco} ${onde}`);
+          if (!elemento) throw new Error(seletor);
+          const caixa = elemento.getBoundingClientRect();
+          let { left, top } = caixa;
+          if (modo === "texto") {
+            const estilo = getComputedStyle(elemento);
+            const trecho = document.createRange();
+            const no = [...elemento.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+            trecho.selectNodeContents(no ?? elemento);
+            left = trecho.getBoundingClientRect().left;
+            top += Number.parseFloat(estilo.borderTopWidth);
+            top += Number.parseFloat(estilo.paddingTop);
+          }
+          const valores = [left - origem.left, top - origem.top, caixa.width, caixa.height];
+          return [nome, valores.map(Math.round)];
+        }),
+      );
+    },
+    { bloco, pecas },
+  );
+}
+
+test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page }) => {
+  await cadastrar(page);
+  await titulo(page).fill(TITULO);
+  await page.evaluate(() => document.fonts.ready);
+  const posicao = (medidas: Record<string, number[]>) =>
+    Object.fromEntries(Object.entries(medidas).map(([nome, [x, y]]) => [nome, [x, y]]));
+
+  const esquerda = await medir(page, ".primeiro-registro", {
+    titulo: "h2",
+    apoio: "> p",
+    rotulo: "label",
+    campo: "input",
+    salvar: "button[type=submit]",
+    depois: ".primeira-tarefa-pular",
+  });
+  expect(posicao(esquerda)).toMatchObject({
+    titulo: [32, 28],
+    apoio: [33, 70],
+    rotulo: [32, 126],
+  });
+  expect(esquerda.campo).toEqual([32, 154, 588, 44]);
+  expect(esquerda.salvar).toEqual([32, 223, 167, 43]);
+  // 22 depois do principal, e no meio dele.
+  expect(esquerda.depois).toEqual([221, 225, 136, 40]);
+
+  const direita = await medir(page, ".primeira-previa", {
+    icone: "h2 svg",
+    seuPainel: "h2|texto",
+    primeiroDivisor: "h2",
+    semana: ".primeira-semana",
+    segundoDivisor: "h3",
+    iconeDeHoje: "h3 svg",
+    tarefasDeHoje: "h3|texto",
+    caixa: ".primeira-previa-caixa",
+    titulo: ".primeira-previa-tarefa p",
+    nota: ".primeira-previa-nota",
+  });
+  expect(direita.icone).toEqual([23, 22, 20, 20]);
+  expect(posicao(direita)).toMatchObject({
+    seuPainel: [53, 18],
+    iconeDeHoje: [27, 214],
+    tarefasDeHoje: [58, 209],
+    caixa: [26, 309],
+    titulo: [60, 307],
+    nota: [60, 337],
+  });
+  // Os divisores têm 440; o de cima é a base do cabeçalho, e o de baixo, o topo do título.
+  expect(direita.primeiroDivisor).toEqual([23, 18, 440, 45]);
+  expect(direita.segundoDivisor?.slice(0, 3)).toEqual([23, 179, 440]);
+  expect(direita.semana).toEqual([20, 83, 446, 65]);
+  // Quadros 5-206 a 5-230: em cada célula, a caixa do dia começa em 24 e sobram 3.
+  const dias = await page.locator(".primeira-semana li").evaluateAll((celulas) =>
+    celulas.map((celula) => {
+      const fora = celula.getBoundingClientRect();
+      const dia = celula.querySelector(".primeira-semana-dia")?.getBoundingClientRect();
+      if (!dia) throw new Error("célula sem dia");
+      return [Math.round(dia.top - fora.top), Math.round(fora.bottom - dia.bottom)];
+    }),
+  );
+  expect(dias).toEqual(Array(7).fill([24, 3]));
+
+  const letra = (seletor: string) =>
+    page
+      .locator(seletor)
+      .first()
+      .evaluate((el) => {
+        const estilo = getComputedStyle(el);
+        return `${estilo.fontWeight} ${estilo.fontSize}/${estilo.lineHeight}`;
+      });
+  expect(await letra(".primeira-semana-dia")).toBe("600 17px/38px");
+  expect(await letra(".primeira-previa h3")).toBe("700 20px/27px");
+  expect(await letra(".primeira-previa-nota")).toBe("500 14px/19px");
+});
+
+test("no cadastro, 8 da senha à ajuda e 16 da ajuda ao fuso", async ({ page }) => {
+  await page.goto("/criar-conta");
+  const caixa = async (seletor: string) => {
+    const lida = await page.locator(seletor).boundingBox();
+    if (!lida) throw new Error(seletor);
+    return lida;
+  };
+  const senha = await caixa("#senha");
+  const ajuda = await caixa("#senha-regra");
+  const fuso = await caixa("label[for=fuso]");
+
+  expect(Math.round(ajuda.y - (senha.y + senha.height))).toBe(8);
+  expect(Math.round(fuso.y - (ajuda.y + ajuda.height))).toBe(16);
+});
+
+for (const tema of ["light", "dark"] as const) {
+  test(`cadastro e primeiro acesso passam na auditoria, com capturas (${tema})`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
+    const conferir = async (nome: string) => {
+      await page.screenshot({
+        path: `${capturasDoMotor(CAPTURAS)}/${nome}-${tema}.png`,
+        fullPage: true,
+      });
+      await page.keyboard.press("Tab");
+      expect(await auditarPagina(page, "main"), nome).toEqual([]);
+    };
+
+    await page.goto("/conheca");
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: `${capturasDoMotor(CAPTURAS)}/publica-cadastro-aberto-${tema}.png`,
+    });
+    expect(await auditarPagina(page), "página pública").toEqual([]);
+
+    // O foco como o teclado o mostra, um controle por captura.
+    const focar = async (alvo: Locator, nome: string) => {
+      await alvo.focus();
+      // O WebKit só leva o Tab a botões e ligações com a tecla Opção, como o Safari de fábrica.
+      const opcao = browserName === "webkit" ? "Alt+" : "";
+      await page.keyboard.press(`${opcao}Shift+Tab`);
+      await page.keyboard.press(`${opcao}Tab`);
+      await expect(alvo).toBeFocused();
+      await page.screenshot({
+        path: `${capturasDoMotor(CAPTURAS)}/${nome}-${tema}.png`,
+        fullPage: true,
+      });
+    };
+
+    await page.goto("/entrar");
+    await expect(page.getByRole("link", { name: "Criar conta" })).toBeVisible();
+    await conferir("entrada");
+    await focar(page.getByRole("button", { name: "Entrar" }), "entrada-foco-entrar");
+
+    await page.goto("/criar-conta");
+    await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Manaus");
+    await conferir("criar-conta");
+    const pessoa = novaPessoa();
+    await preencher(page, pessoa);
+    await focar(page.getByRole("link", { name: "Entrar" }), "criar-conta-foco-entrar");
+    await focar(page.getByRole("button", { name: "Criar conta" }), "criar-conta-foco-botao");
+    await focar(page.getByLabel("Fuso horário"), "criar-conta-foco-fuso");
+    await preencher(page, { ...pessoa, senha: "password" });
+    await criar(page);
+    await expect(page.getByLabel("Senha")).toHaveAttribute("aria-invalid", "true");
+    await conferir("criar-conta-senha-recusada");
+    await preencher(page, pessoa);
+    await criar(page);
+
+    await expect(previa(page)).toContainText("Sua tarefa vai aparecer aqui.");
+    await conferir("primeiro-acesso-vazio");
+    await titulo(page).fill(TITULO);
+    await conferir("primeiro-acesso-preenchido");
+  });
+}
+
+test("sem marcar o aceite não nasce conta, e ler os textos não apaga o digitado", async ({
+  page,
+  context,
+}) => {
+  const pessoa = novaPessoa();
+  await page.goto("/criar-conta");
+  await expect(aceite(page)).not.toBeChecked();
+  await preencher(page, pessoa);
+  await aceite(page).uncheck();
+
+  await criar(page);
+
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Marque que leu e aceita os termos e a política de privacidade.",
+  );
+  await expect(aceite(page)).toBeFocused();
+  for (const [ligacao, endereco, texto] of [
+    ["Ler os termos", "/termos", "Termos de uso"],
+    ["Ler a política", "/privacidade", "Política de privacidade"],
+  ] as const) {
+    const aba = context.waitForEvent("page");
+    await page.getByRole("link", { name: ligacao }).click();
+    const lida = await aba;
+    await expect(lida).toHaveURL(new RegExp(`${endereco}$`));
+    await expect(lida.getByRole("heading", { level: 1, name: texto })).toBeVisible();
+    await lida.close();
+  }
+  await expect(page.getByLabel("Nome")).toHaveValue(pessoa.nome);
+  await expect(page.getByLabel("E-mail")).toHaveValue(pessoa.email);
+  await expect(page.getByLabel("Senha")).toHaveValue(pessoa.senha);
+
+  // Como o teclado mostra a tela, em cada tema e largura, numa página aberta de novo.
+  for (const tema of ["light", "dark"] as const) {
+    for (const [largura, altura] of [
+      [320, 800],
+      [1440, 900],
+    ] as const) {
+      await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
+      await page.setViewportSize({ width: largura, height: altura });
+      await page.goto("/criar-conta");
+      await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Manaus");
+      const nome = `cadastro-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
+      await page.screenshot({
+        path: `${capturasDoMotor("../../test-results/capturas-lg-03")}/${nome}`,
+        fullPage: true,
+      });
+      await page.keyboard.press("Tab");
+      expect(await auditarPagina(page, "main"), nome).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
+    }
+  }
+  await preencher(page, pessoa);
+  await aceite(page).check();
+  await criar(page);
+  await expect(page).toHaveURL(/\/primeiro-acesso$/);
+});
+
+for (const tema of ["light", "dark"] as const) {
+  test(`capturas da entrada com o rodapé (${tema})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
+    for (const largura of [320, 1440]) {
+      await page.setViewportSize({ width: largura, height: 800 });
+      await page.goto("/entrar");
+      await expect(page.getByRole("contentinfo").getByRole("link")).toHaveText([
+        "Privacidade",
+        "Termos",
+      ]);
+      await page.evaluate(() => document.fonts.ready);
+      const nome = `entrada-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
+      await page.screenshot({
+        path: `${capturasDoMotor("../../test-results/capturas-lg-03")}/${nome}`,
+        fullPage: true,
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
+      expect(await auditarPagina(page, "footer"), nome).toEqual([]);
+    }
+  });
+}
