@@ -1,0 +1,5 @@
+provas/foco-politica (93e45ae13dfd43e6d8ee658e7eeb5d9af9b299f3): VERMELHO
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 539 s, 182 passaram, 2 falharam, 0 pulados
+  2x [next] politica.spec.ts › a página não abre dentro da de outro site ⇒ Test timeout of 30000ms exceeded.
