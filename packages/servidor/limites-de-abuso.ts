@@ -21,3 +21,13 @@ export async function permitirRecuperacao(
   );
   return rows[0]?.allowed === true;
 }
+
+/** A chave só vive no processo durante o pedido e não entra em diagnóstico. */
+export async function obterChaveDeRede(conexoes: Pool): Promise<{ dia: string; chave: Buffer }> {
+  const { rows } = await conexoes.query<{ dia: string; chave: Buffer }>(
+    "SELECT to_char(key_day, 'YYYY-MM-DD') AS dia, secret AS chave FROM identity.network_key_current()",
+  );
+  const linha = rows[0];
+  if (linha?.chave.length !== 32) throw new Error("Chave diária indisponível.");
+  return linha;
+}

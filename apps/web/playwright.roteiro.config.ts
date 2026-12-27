@@ -23,7 +23,7 @@ export default defineConfig<OpcoesDoRoteiro>({
   fullyParallel: false,
   forbidOnly: true,
   outputDir: "../../test-results/roteiro",
-  use: { locale: "pt-BR", viewport: TELA },
+  use: { locale: "pt-BR", timezoneId: "America/Sao_Paulo", viewport: TELA },
   projects: [
     {
       name: "next",

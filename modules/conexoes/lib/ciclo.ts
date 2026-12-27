@@ -103,6 +103,24 @@ async function renovarCredencialAtual(fontes: FontesDoModulo, contexto: Contexto
   if (credencial) await renovarNaHora(fontes, contexto, id, credencial);
 }
 
+/**
+ * A origem recusou o acesso antes da hora. A mesma credencial volta ao cofre pelo destino, como
+ * qualquer outra, agora marcada para renovar já.
+ */
+async function renovarCredencialRecusada(
+  fontes: FontesDoModulo,
+  contexto: Contexto,
+  { id, servico, identidade }: LinhaDeConexao,
+  credencial: Credencial,
+) {
+  const imediata = { ...credencial, renovarEm: contexto.agora };
+  await destinarCredencial(fontes, contexto, { servico, identidade }, imediata, {
+    tipo: "usar",
+    conexao: id,
+  });
+  await planejarRenovacao(fontes, contexto, id, imediata);
+}
+
 type Renovacao = ReturnType<typeof respostaDaRenovacao.parse>;
 type Preparado =
   | {
@@ -394,9 +412,7 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
         } else if (preparado.credencialRejeitada) {
           const credencial = await lerCredencial(fontes.segredos, contexto, id);
           if (credencial) {
-            const imediata = { ...credencial, renovarEm: contexto.agora };
-            await fontes.segredos.guardar(contexto.banco, contexto.titular, id, imediata);
-            await planejarRenovacao(fontes, contexto, id, imediata);
+            await renovarCredencialRecusada(fontes, contexto, conexao, credencial);
           } else {
             await aplicarOcorrencia(fontes, contexto, conexao, { tipo: "falhou_por_enquanto" });
             await reagendar(fontes, contexto, conexao, LISTAR_CALENDARIOS);

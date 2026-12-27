@@ -26,6 +26,10 @@ O alvo é um **nome** (`recuperacao-ensaio`, com sufixo opcional). O Docker prec
 | `armazem.ts` | comprime e cifra com AES-256-GCM. Objetos são imutáveis e as referências das listas são atualizadas à parte |
 | `servidor.ts` | o Postgres em contêiner, com `pg_dump` e `pg_restore` da mesma versão; `instalarCaptura` |
 
+## Chave diária de rede
+
+A estrutura de `identity.daily_network_key` é restaurada vazia: as linhas ficam fora da cópia completa, dos trechos e da conferência de conteúdo. A chave anterior não deve reaparecer ao restaurar. O registro interno do banco (WAL) tem retenção própria e não é abrangido por essa exclusão.
+
 ## O ponto
 
 Cada manifesto em `pontos/<número>` leva a identidade da origem e o retrato da captura. A rotina guarda os objetos, monta o candidato pela mesma função da restauração e confere os dados. Depois atualiza `cabecas/pontos` e confirma na origem.

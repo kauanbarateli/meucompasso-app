@@ -77,6 +77,72 @@ afterAll(async () => {
   for (const pasta of pastas) rmSync(pasta, { recursive: true, force: true });
 });
 
+it("não leva a chave diária de rede na cópia completa nem no trecho", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  const copia = (minutos: number) =>
+    copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => DEPOIS(minutos),
+    });
+  await cenario.sql(
+    origem.base,
+    "INSERT INTO identity.daily_network_key (key_day, secret) VALUES (DATE '2026-03-16', decode(repeat('aa', 32), 'hex'))",
+  );
+  const primeiroPonto = await copia(0);
+  const completa = armazem.ler(lerPonto(armazem, primeiroPonto.ponto).full);
+  expect(completa.includes(Buffer.alloc(32, 0xaa))).toBe(false);
+  expect(completa.includes(Buffer.from("aa".repeat(32)))).toBe(false);
+  const primeira = await restaurarEmBaseNova(armazem);
+  expect(await cenario.sql(primeira, "SELECT key_day FROM identity.daily_network_key")).toEqual([]);
+  await cenario.sql(
+    origem.base,
+    "INSERT INTO identity.daily_network_key (key_day, secret) VALUES (DATE '2026-03-17', decode(repeat('bb', 32), 'hex'))",
+  );
+  const segundoPonto = await copia(5);
+  for (const nome of lerPonto(armazem, segundoPonto.ponto).segments) {
+    const trecho = armazem.ler(nome);
+    expect(trecho.includes(Buffer.alloc(32, 0xbb))).toBe(false);
+    expect(trecho.includes(Buffer.from("bb".repeat(32)))).toBe(false);
+    expect(trecho.toString("utf8")).not.toContain("daily_network_key");
+  }
+  const segunda = await restaurarEmBaseNova(armazem);
+  expect(await cenario.sql(segunda, "SELECT key_day FROM identity.daily_network_key")).toEqual([]);
+});
+
+it("recusa e remove captura antiga da chave diária antes de copiar", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(
+    origem.base,
+    `
+    CREATE TRIGGER recovery_capture AFTER INSERT OR UPDATE OR DELETE ON identity.daily_network_key
+      FOR EACH ROW EXECUTE FUNCTION recovery.capture('key_day');
+    INSERT INTO identity.daily_network_key (key_day, secret)
+      VALUES (DATE '2026-03-16', decode(repeat('cc', 32), 'hex'))`,
+  );
+  const copiarPonto = () =>
+    copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+  await expect(copiarPonto()).rejects.toThrow(/reinstale a captura/);
+  await instalarCaptura(origem.servidor);
+  expect(
+    await cenario.sql(
+      origem.base,
+      "SELECT 1 FROM recovery.changes WHERE schema_name = 'identity' AND table_name = 'daily_network_key'",
+    ),
+  ).toEqual([]);
+  const ponto = await copiarPonto();
+  const dump = armazem.ler(lerPonto(armazem, ponto.ponto).full);
+  expect(dump.includes(Buffer.from("cc".repeat(32)))).toBe(false);
+});
+
 describe("cópia completa", () => {
   it("volta igual em uma base isolada, e as contas entram com a mesma senha", async () => {
     const origem = await cenario.origem();
@@ -652,6 +718,7 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
       WHERE c.relkind IN ('r', 'p')
         AND left(n.nspname, 3) <> 'pg_'
         AND n.nspname NOT IN ('recovery', 'information_schema')
+        AND NOT (n.nspname = 'identity' AND c.relname = 'daily_network_key')
       ORDER BY tabela`,
   );
   const esperado = await resumoDoBanco(origem.servidor);

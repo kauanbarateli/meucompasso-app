@@ -86,7 +86,8 @@ CREATE OR REPLACE VIEW recovery.tables AS
   FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE c.relkind IN ('r', 'p') AND n.nspname NOT LIKE 'pg\_%'
-    AND n.nspname NOT IN ('information_schema', 'recovery');
+    AND n.nspname NOT IN ('information_schema', 'recovery')
+    AND NOT (n.nspname = 'identity' AND c.relname = 'daily_network_key');
 
 CREATE OR REPLACE FUNCTION recovery.install() RETURNS void
   LANGUAGE plpgsql
@@ -95,6 +96,13 @@ CREATE OR REPLACE FUNCTION recovery.install() RETURNS void
 DECLARE
   t record;
 BEGIN
+  -- A chave diária não é copiada: remova instrumentação deixada por uma versão anterior.
+  IF to_regclass('identity.daily_network_key') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS recovery_capture ON identity.daily_network_key;
+    DROP TRIGGER IF EXISTS recovery_truncate ON identity.daily_network_key;
+    DELETE FROM recovery.changes
+      WHERE schema_name = 'identity' AND table_name = 'daily_network_key';
+  END IF;
   FOR t IN SELECT * FROM recovery.tables WHERE NOT captured LOOP
     IF t.key_columns IS NULL THEN
       RAISE EXCEPTION 'table %.% has no primary key', t.schema_name, t.table_name;
