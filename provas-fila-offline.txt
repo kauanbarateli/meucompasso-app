@@ -1,0 +1,17 @@
+provas/fila-offline (279859ce023a07b89fe3fd44c9199d2c07094fd2): VERMELHO
+minutos: 44
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 22 s
+roteiro-1de4: success, 545 s (preparo 75 s), 221 passaram, 0 falharam, 68 pulados
+roteiro-2de4: failure, 411 s (preparo 65 s), 216 passaram, 1 falharam, 141 pulados
+  [next-safari] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Descrição sintética" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descr
+roteiro-3de4: success, 488 s (preparo 61 s), 154 passaram, 0 falharam, 164 pulados
+roteiro-4de4: failure, 459 s (preparo 58 s), 251 passaram, 1 falharam, 92 pulados
+  [next-safari] cadastro.spec.ts › primeiro acesso: escrever antes de a tela saber do envio antigo › sem resposta à pergunta, salvar espera um limite e reaproveita o envio ⇒ Test timeout of 30000ms exceeded.
+testes-1de2: failure, 250 s (preparo 19 s), 1168 passaram, 3 falharam, 98 pulados
+  packages/sync/tests/bateria.test.ts › sequências sorteadas de falhas 120 sequências sem violar invariante, passando por cada tipo de falha ⇒ Error: semente 22: web-A manda description=A:6, que a pessoa não escolheu mac-B cria B:10 mac-B edita dca3 {"title":"B:12"} mac-B cria B:13 web-A fecha servidor recebe de mac-B (receber) mac-B recebe a resposta (receber) web-A edita 10e5 {"due_on":null} servidor recebe de web-A (receber) web-A edita
+  packages/sync/tests/sementes.test.ts › semente 1316647, 400 passos (motor: uma edição de tela antiga bifurcava a fila, e a exclusão pulava o meio) ⇒ Error: semente 1316647: mac-B manda due_on=3100-02-18, que a pessoa não escolheu sessão de mac-B revogada web grava direto em 6c79 description=A:85 Mac passa para A servidor recebe de mac-B (receber) mac-A escolhe enviar 6c79 mac-B recebe a resposta (receber) servidor recebe de web-A (receber) web g
+  packages/sync/tests/sementes.test.ts › semente 3101434, 400 passos (conferente: cobrava do servidor restaurado o que a página antiga contou) ⇒ Error: semente 3101434: web-A manda due_on=null, que a pessoa não escolheu web grava direto em 11c2 description=A:90 mac-B recebe a resposta (receber) web grava direto em 11c2 description=A:91 web-A troca de motor mac-B exclui b0e8 mac-B cria B:92 servidor recebe de mac-B (enviar) web-A exclui 67c7 
+testes-2de2: failure, 156 s (preparo 17 s), 1339 passaram, 1 falharam, 81 pulados
+  apps/mac/tests/contrato-dos-modulos.test.ts › toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+tipos: success, 20 s
