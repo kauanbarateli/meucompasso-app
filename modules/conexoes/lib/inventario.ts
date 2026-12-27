@@ -92,6 +92,25 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     recebe: ["hospedagem", "banco"],
   },
   {
+    tabela: "public.google_calendars",
+    colunas: {
+      owner_id: "identificacao",
+      id: "tecnico",
+      connection_id: "tecnico",
+      external_id: "identificacao",
+      name: "texto",
+      visible: "texto",
+      version: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda: "O nome e o identificador dos calendários da conta Google e quais são visíveis.",
+    para: "Mostrar os calendários disponíveis e lembrar suas escolhas ao reconectar.",
+    prazo:
+      "Até o calendário sair do Google ou você desconectar a conta. Após trinta dias sem autorização, apagamos os nomes e guardamos os identificadores dos calendários escolhidos para quando você reconectar.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
     tabela: "connection_private.connection_secrets",
     colunas: {
       owner_id: "identificacao",

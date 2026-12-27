@@ -1495,5 +1495,331 @@
       "type": "cancelarEntrada",
       "name": "tarefasDeHoje"
     }
+  },
+  {
+    "caso": "situação da cópia não aceita titular",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "situacao",
+      "account": "conta-b"
+    }
+  },
+  {
+    "caso": "página da cópia só avança com o identificador da leitura",
+    "recusa": "campo_invalido",
+    "pedido": { "contract": "ponte-mac/v1", "type": "copia", "action": "ler", "pagina": 1 }
+  },
+  {
+    "caso": "motor abre o armazém",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": null,
+      "revisao": null
+    }
+  },
+  {
+    "caso": "motor não escolhe conta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": null,
+      "revisao": null,
+      "account": "conta-sintetica"
+    }
+  },
+  {
+    "caso": "motor não continua página sem revisão",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": "marcos",
+      "revisao": null
+    }
+  },
+  {
+    "caso": "motor grava uma transação",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorGravar",
+      "revisao": "01990000-0000-7000-8000-000000000011",
+      "mudancas": [
+        {
+          "tipo": "publicar_carga"
+        }
+      ]
+    }
+  },
+  {
+    "caso": "motor não grava identificador fora da tabela",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorGravar",
+      "revisao": "01990000-0000-7000-8000-000000000011",
+      "mudancas": [
+        {
+          "tipo": "gravar",
+          "id": "conta.teste",
+          "valor": {}
+        }
+      ]
+    }
+  },
+  {
+    "caso": "motor recebe uma página do serviço",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorReceber",
+      "recebimento": {
+        "contract": "sync/v1",
+        "request_id": "01990000-0000-7000-8000-000000000011",
+        "cursor": null
+      }
+    }
+  },
+  {
+    "caso": "Agenda com data de outro formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "28/12/2026"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com data seguida de quebra de linha",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "2026-12-28\n"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com semana e parâmetro a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "2026-12-28",
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+      }
+    }
+  },
+  {
+    "caso": "Agenda no Painel com parâmetro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "agendaDoPainel",
+      "params": {
+        "date": "2026-12-28"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de evento",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDoEvento",
+      "params": {
+        "id": "evento"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de reserva",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaReserva",
+      "params": {
+        "id": "reserva"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de tarefa",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "reservasDaTarefa",
+      "params": {
+        "id": "tarefa"
+      }
+    }
+  },
+  {
+    "caso": "Drive escolherArquivos",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": true
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive iniciarEnvio",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "outro.pdf"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive iniciarEnvio retry",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "novo.pdf"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive estadoDaTransferencia",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "estadoDaTransferencia",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive cancelarTransferencia",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "cancelarTransferencia",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive abrirArquivo",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirArquivo",
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive gesto declarado pela pagina",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": true,
+      "gesture": true
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive nome com caminho",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "d/p.pdf"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive identificador junto com url",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirArquivo",
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "url": "https://example.invalid"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive pasta ausente",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive modo numerico",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": 1
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive identificadores de duas modalidades",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "outro.pdf",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "detalhe do hábito com o identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDoHabito",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31"
+      }
+    }
+  },
+  {
+    "caso": "detalhe do hábito com parâmetro fora da lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDoHabito",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "nome": "x"
+      }
+    }
   }
 ]

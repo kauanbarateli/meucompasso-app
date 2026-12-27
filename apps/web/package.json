@@ -20,20 +20,24 @@
     "roteiro": "node ../../infra/banco/com-base.ts pnpm exec playwright test --config playwright.roteiro.config.ts"
   },
   "dependencies": {
+    "@app/agenda": "workspace:*",
     "@app/arquivos": "workspace:*",
+    "@app/assistente": "workspace:*",
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
     "@app/cliente": "workspace:*",
     "@app/conectores": "workspace:*",
     "@app/conexoes": "workspace:*",
     "@app/conta": "workspace:*",
+    "@app/habitos": "workspace:*",
     "@app/painel": "workspace:*",
     "@app/servidor": "workspace:*",
     "@app/tarefas": "workspace:*",
     "@app/ui": "workspace:*",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@app/testes": "workspace:*",

@@ -8,6 +8,12 @@ Reúne registros pessoais em um painel e oferece formas diferentes de consultar 
 A identidade da pessoa no produto, responsável por suas preferências e vínculos.
 _Evitar_: usuário, perfil
 
+**Sessão**:
+O acesso aberto depois da entrada. No navegador, vence após 30 dias sem uso. Sair encerra a sessão do navegador. Trocar a senha encerra as outras sessões e os aparelhos.
+
+**Link de recuperação**:
+O endereço que chega ao e-mail confirmado para definir nova senha da conta. Vale uma hora e pode ser usado uma vez.
+
 **Conta conectada**:
 Uma identidade externa que a pessoa autorizou para fins determinados. Uma pessoa pode conectar várias contas Google sem criar outra **Conta do Meu Compasso**.
 
@@ -46,6 +52,19 @@ Tarefa retirada da lista e das contagens. Durante 30 dias, pode ser restaurada c
 Tarefa em aberto cujo prazo é anterior ao dia de hoje da pessoa.
 _Evitar_: vencida
 
+**Hábito**:
+Algo que a pessoa quer repetir, com um nome e uma meta de vezes por semana. Não se exclui: pode ser pausado e arquivado.
+
+**Marca**:
+O registro de que um hábito foi feito num dia. Há no máximo uma por hábito e dia.
+_Evitar_: check-in
+
+**Semana pausada**:
+Semana com algum dia parado e meta por cumprir. Não é falha nem sucesso.
+
+**Sequência**:
+Quantas semanas seguidas o hábito cumpriu a meta, sem contar as pausadas.
+
 ## Tempo
 
 **Dia civil**:
@@ -83,6 +102,9 @@ O aplicativo que transcreve reuniões e o personagem que o representa nas telas.
 **Assistente**:
 Quem conversa e propõe ações dentro do produto, independentemente do aplicativo de transcrição. Nas telas, chama-se **Timbro**.
 
+**Fonte da inteligência artificial**:
+Um módulo ou uma conta conectada que pode ter autorização própria para fornecer dados ao **Assistente**. A autorização começa desligada e pode ser retirada em Ajustes.
+
 **Transcrição autorizada**:
 O texto de uma reunião que a pessoa escolheu disponibilizar no Drive do produto. Não contém áudio.
 
@@ -102,6 +124,20 @@ O registro de que uma conta a pagar foi quitada. Registrar a baixa não moviment
 
 **Cofre**:
 O espaço individual de credenciais com desbloqueio próprio, fora da busca geral, dos vínculos e do alcance do **Assistente**.
+
+## Agenda
+
+**Evento próprio**:
+Um compromisso pessoal criado na Agenda, com título e, se a pessoa quiser, local e descrição. Pode ocupar um horário ou o dia inteiro e pode se repetir.
+
+**Série**:
+A regra que gera ocorrências de um evento próprio a partir de seu dia inicial.
+
+**Exceção**:
+Uma alteração ou exclusão aplicada a uma ocorrência identificada pelo dia original na série.
+
+**Reserva de tempo**:
+Um horário na Agenda ligado a uma tarefa, com duração própria. Excluir a tarefa esconde a reserva, e restaurar a tarefa devolve a reserva à Agenda.
 
 ## Leitura
 

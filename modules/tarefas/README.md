@@ -1,13 +1,13 @@
 # `@app/tarefas`
 
-Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A lista e a folha de detalhe abrem pela rota Tarefas.
+Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A Lista, o Quadro e a folha de detalhe abrem pela rota Tarefas. Com uma cópia conferida, o Painel do Mac cria, conclui e reabre tarefas sem internet. O Painel e a Lista mostram o estado do envio por tarefa.
 
 | Porta | Promete |
 |---|---|
 | `dominio.ts` | o tipo `Tarefa`, o que se recusa, a ordem da lista, o bloco de hoje e as escolhas de prazo |
 | `contrato.ts` | campos aceitos por comando e consulta, e os limites |
-| `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`, `iniciarTarefa`, `pausarTarefa`, `cancelarTarefa`, `restaurarTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
-| `interface.tsx` | `ListaDeTarefas`, com filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
+| `servidor.ts` | `criarTarefa`, `editarTarefa`, `excluirTarefa`, `concluirTarefa`, `reabrirTarefa`, `iniciarTarefa`, `pausarTarefa`, `cancelarTarefa`, `restaurarTarefa`, `moverTarefa`; `listaDeTarefas`, `detalheDaTarefa`, `tarefasDeHoje`; exportar e excluir os dados |
+| `interface.tsx` | `ListaDeTarefas`, com visão, filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
 
 Capacidades: `tarefas.ler` e `tarefas.escrever`.
 
@@ -21,8 +21,12 @@ Capacidades: `tarefas.ler` e `tarefas.escrever`.
 - Título com texto e até 200 caracteres; descrição até 10 mil; prazo é dia civil.
 - A lista e o Painel usam a mesma classificação no fuso da conta. Atrasadas ainda estão em aberto. Uma concluída com prazo passado fica em Hoje até virar o dia e depois passa a Concluídas antes. Canceladas e excluídas têm filtros próprios.
 - A lista ordena por prazo, hora e identificador. Hora ausente vem por último no dia. A tela mostra até 100 linhas por grupo e pode mostrar mais sob demanda.
+- Lista e Quadro usam a mesma consulta e preservam o filtro no endereço. O Quadro agrupa pausadas em Em andamento e mostra as 20 conclusões mais recentes antes de “Ver mais”.
+- O comando de mover leva a coluna de origem e confirma situação e posição juntos. Quando origem e destino coincidem, altera só a ordem e conserva a situação atual e a data de conclusão. Na troca de coluna vale a última gravação confirmada pelo servidor, inclusive entre abas. Prazo e prioridade continuam os mesmos.
+- O aplicativo é o único que move no Quadro, pois o pedido altera a ordem pessoal. Clientes de fora continuam usando os comandos de situação da tarefa.
+- A posição pertence ao titular. Tarefas antigas usam o identificador como posição virtual. Quando as posições vizinhas não deixam espaço, só a coluna de destino é espaçada de novo. A exportação usa números de ordem.
 - A criação manda todos os campos: o serviço não completa o que a tela não mostrou.
-- A tarefa nasce em aberto. Iniciar, pausar, cancelar, concluir, reabrir, excluir e restaurar são comandos próprios, com recibo.
+- A tarefa nasce em aberto, na posição virtual correspondente ao seu identificador, entre as posições existentes. Iniciar, pausar, cancelar, concluir, reabrir, excluir e restaurar são comandos próprios, com recibo.
 - Hora é opcional e exige dia; ao limpar o dia, a hora também é limpa.
 - Excluir marca a tarefa por 30 dias, preservando identificador e histórico de versão; restaurar retorna a mesma tarefa. Depois do prazo, a limpeza do serviço a remove.
 - A exclusão só é aplicada à versão vista. Nas edições, campos independentes se combinam e o mesmo campo alterado em dois lugares gera conflito. A folha confere a versão antes de salvar e conserva os valores da pessoa até a confirmação.
@@ -52,6 +56,8 @@ A entrega durável de mudanças entre recargas é parte do MC02-04.
 
 ## Banco
 
+A migração `202612261090_posicoes_do_quadro.sql` cria a ordem por titular e tarefa. A posição sobrevive à exclusão recuperável e é apagada junto com a tarefa na exclusão definitiva. A regra e os pedidos concorrentes são exercitados por `tests/quadro.test.ts`, `tests/quadro.banco.test.ts` e o roteiro `tarefas-quadro.spec.ts`.
+
 A migração `202612261000_detalhes_de_tarefas.sql` acrescenta hora e marca de exclusão e expande as situações. O banco exige dia para uma hora, e data de conclusão apenas para tarefa concluída. Os detalhes estão no [ADR 0030](../../docs/adr/0030-ciclo-da-tarefa.md).
 
 Testar: `pnpm vitest run modules/tarefas` no Postgres local. Para tela, compile com `pnpm --filter @app/web roteiro:compilar` e rode `pnpm --filter @app/web roteiro tarefas.spec.ts tarefas-edicao.spec.ts tarefas-capturas.spec.ts tarefas-estados.spec.ts` pela fila. As capturas vão para `test-results/capturas-mc06-01`.
@@ -59,3 +65,5 @@ Testar: `pnpm vitest run modules/tarefas` no Postgres local. Para tela, compile 
 Na execução do Chromium no Mac, o controle nativo de data usou mês/dia/ano mesmo com o locale e `--lang=pt-BR`. O controle nativo de hora também manteve o espaço do período. O contrato grava dia civil e hora de 24 horas.
 
 Na amostra local do Chromium a 1440 px, com 2.000 tarefas sintéticas no Postgres, passaram 77 ms do clique até a leitura da resposta e 91 ms até a primeira página ficar visível. A primeira página tinha 100 linhas. “Mostrar mais” levou o total visível a 200.
+
+A redistribuição de posições fora do diário de mudanças fica para MC06-03.

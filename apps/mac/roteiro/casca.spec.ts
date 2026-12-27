@@ -514,7 +514,7 @@ test("aceite confirmado tira o aviso da Nova tarefa e põe o foco em Salvar tare
 test("aceite confirmado tira o aviso de Registrar leitura e põe o foco em Salvar leitura", async ({
   page,
 }) => {
-  await page.goto("/?telaDaBiblioteca");
+  await page.goto("/");
   await lido(page);
   await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar livro" }).first().click();

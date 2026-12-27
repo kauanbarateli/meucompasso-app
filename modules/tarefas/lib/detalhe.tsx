@@ -15,6 +15,7 @@ import {
   type FormEvent,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -45,6 +46,8 @@ const texto = (valor: string | null) => valor || "Vazio";
 
 type Props = {
   id: string;
+  indisponivel?: boolean;
+  motivoIndisponivel?: string | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   acionador: HTMLButtonElement | null;
   focoAlternativo: RefObject<HTMLElement | null>;
@@ -57,6 +60,8 @@ type Props = {
 
 export function Detalhe({
   id,
+  indisponivel = false,
+  motivoIndisponivel,
   acoesExtras,
   acionador,
   focoAlternativo,
@@ -105,6 +110,14 @@ export function Detalhe({
   );
   useProtegerRascunho(alterados.length > 0);
 
+  // A resposta pode chegar depois de a pessoa começar a escrever.
+  const receberLeitura = useEffectEvent((tarefa: Tarefa) => {
+    if (aguardando.current || envioSemRecibo.current || fechamentoPendente) return;
+    if (tarefaVisivel && tarefa.version < tarefaVisivel.version) return;
+    if (alterados.length > 0 && tarefa.version === tarefaVisivel?.version) return;
+    mostrarLeitura(tarefa);
+  });
+
   useEffect(() => {
     if (!dialogo.current?.open) dialogo.current?.showModal();
   }, []);
@@ -119,9 +132,7 @@ export function Detalhe({
       .consultar("detalheDaTarefa", { id })
       .then((valor) => {
         if (!ativo) return;
-        const tarefa = valor as Tarefa;
-        setOriginal(tarefa);
-        setRascunho(valoresDe(tarefa));
+        receberLeitura(valor as Tarefa);
       })
       .catch((falha) => {
         if (!ativo) return;
@@ -137,6 +148,7 @@ export function Detalhe({
   }, [dados, id, tentativa]);
 
   function editar(campo: CampoEditavel, valor: string | null) {
+    if (indisponivel) return;
     setRascunho(
       (antes) =>
         antes && {
@@ -229,6 +241,7 @@ export function Detalhe({
   }
 
   async function executar(acao: () => Promise<void>) {
+    if (indisponivel) return;
     if (aguardando.current) return;
     aguardando.current = true;
     setOcupada(true);
@@ -236,7 +249,14 @@ export function Detalhe({
     try {
       await acao();
     } catch (falha) {
-      setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
+      if (
+        falha instanceof FalhaDeDados &&
+        ["sem_internet", "sem_resposta"].includes(falha.codigo)
+      ) {
+        setErro("Sem resposta. Confira a conexão e tente de novo.");
+      } else {
+        setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
+      }
     } finally {
       aguardando.current = false;
       setOcupada(false);
@@ -244,7 +264,7 @@ export function Detalhe({
   }
 
   async function ler() {
-    return (await dados.consultar("detalheDaTarefa", { id })) as Tarefa;
+    return (await dados.consultar("detalheDaTarefa", { id }, { somenteServico: true })) as Tarefa;
   }
 
   function mostrarLeitura(lida: Tarefa) {
@@ -445,7 +465,7 @@ export function Detalhe({
                       form={formulario}
                       rows={1}
                       value={rascunho.title ?? ""}
-                      readOnly={ocupada || !!envioSemRecibo.current}
+                      readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
                       onChange={(evento) => editar("title", evento.currentTarget.value)}
                     />
                   </div>
@@ -456,7 +476,7 @@ export function Detalhe({
                     id={`${nome}-descricao`}
                     form={formulario}
                     value={rascunho.description ?? ""}
-                    readOnly={ocupada || !!envioSemRecibo.current}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
                     onChange={(evento) => editar("description", evento.currentTarget.value)}
                   />
                 </div>
@@ -467,7 +487,7 @@ export function Detalhe({
                     rotulo="Prazo"
                     type="date"
                     value={rascunho.due_on ?? ""}
-                    readOnly={ocupada || !!envioSemRecibo.current}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
                     onChange={(evento) => editar("due_on", evento.currentTarget.value || null)}
                   />
                   <Campo
@@ -477,7 +497,7 @@ export function Detalhe({
                     type="time"
                     value={rascunho.due_time ?? ""}
                     disabled={!rascunho.due_on}
-                    readOnly={ocupada || !!envioSemRecibo.current}
+                    readOnly={indisponivel || ocupada || !!envioSemRecibo.current}
                     onChange={(evento) => editar("due_time", evento.currentTarget.value || null)}
                   />
                 </div>
@@ -489,7 +509,7 @@ export function Detalhe({
                     <Botao
                       variante="suave"
                       key={acao}
-                      disabled={ocupada || !!envioSemRecibo.current}
+                      disabled={indisponivel || ocupada || !!envioSemRecibo.current}
                       onClick={() =>
                         void executar(() =>
                           agirNaFolha(async () => {
@@ -509,7 +529,9 @@ export function Detalhe({
                 <Botao
                   ref={pedirExclusao}
                   variante="texto"
-                  disabled={ocupada || !!envioSemRecibo.current || confirmarExclusao}
+                  disabled={
+                    indisponivel || ocupada || !!envioSemRecibo.current || confirmarExclusao
+                  }
                   onClick={() => setConfirmarExclusao(true)}
                 >
                   Excluir tarefa
@@ -621,14 +643,22 @@ export function Detalhe({
           <Botao
             type="submit"
             form={formulario}
+            aria-describedby={indisponivel ? motivoIndisponivel : undefined}
             carregando={ocupada}
-            disabled={confirmarDescarte || !original || conflitos.some((campo) => !escolhas[campo])}
+            disabled={
+              indisponivel ||
+              confirmarDescarte ||
+              !original ||
+              conflitos.some((campo) => !escolhas[campo])
+            }
           >
-            {envioSemRecibo.current
-              ? "Tentar envio de novo"
-              : compararCom
-                ? "Confirmar e salvar"
-                : "Salvar"}
+            {indisponivel
+              ? "Salvar"
+              : envioSemRecibo.current
+                ? "Tentar envio de novo"
+                : compararCom
+                  ? "Confirmar e salvar"
+                  : "Salvar"}
           </Botao>
         </DialogoRodape>
       </div>

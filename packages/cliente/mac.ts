@@ -3,7 +3,7 @@
  * O formato é o de `contracts/ponte-mac/v1`; quem recusa de verdade é o app, em Swift.
  */
 import { type Instante, instante } from "@app/base/tempo";
-import { FalhaDeDados, type PortaDeDados, type Recibo } from "./dados.ts";
+import { FalhaDeDados, type OpcoesDaConsulta, type PortaDeDados, type Recibo } from "./dados.ts";
 
 const CONTRATO = "ponte-mac/v1";
 const LIMITE = 1_048_576;
@@ -49,9 +49,14 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  * Consulta fora daqui não leva nenhum. A mesma lista está no app, que é quem recusa.
  */
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
+  detalheDaReserva: { id: ID },
   detalheDaTarefa: { id: ID },
+  detalheDoEvento: { id: ID },
+  detalheDoHabito: { id: ID },
   historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
+  reservasDaTarefa: { id: ID },
+  semanaDaAgenda: { date: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
 };
 /** O identificador opaco da conta: um e-mail ou um nome não passa. */
 const CONTA = /^[A-Za-z0-9_-]{1,64}$/;
@@ -125,6 +130,9 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (new TextEncoder().encode(escrito).length > LIMITE) return { recusa: "grande_demais" };
   const mensagem = JSON.parse(escrito) as Objeto;
   if (mensagem.contract !== CONTRATO) return { recusa: "contrato_desconhecido" };
+  if (typeof mensagem.type === "string" && TIPOS_DRIVE.has(mensagem.type)) {
+    return pedidoDoDrive(mensagem) ? { mensagem } : { recusa: "campo_invalido" };
+  }
   if (mensagem.type === "consultar") {
     const comParametros = Object.hasOwn(mensagem, "params");
     const valida =
@@ -136,6 +144,22 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
   }
+  if (mensagem.type === "copia" && ACOES_DO_MOTOR.has(mensagem.action as string)) {
+    return pedidoDoMotorValido(mensagem) ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "copia") {
+    const basicos = ["contract", "type", "action"];
+    const inicio = campos(mensagem, basicos);
+    const ler = mensagem.action === "ler";
+    const valida =
+      (inicio && (ler || mensagem.action === "situacao" || mensagem.action === "recuperar")) ||
+      (ler &&
+        campos(mensagem, [...basicos, "leitura", "pagina"]) &&
+        texto(mensagem.leitura, ID) &&
+        Number.isSafeInteger(mensagem.pagina) &&
+        (mensagem.pagina as number) > 0);
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
+  }
   if (mensagem.type === "enviar") {
     const valida =
       campos(mensagem, ["contract", "type", "operation"]) && envelope(mensagem.operation);
@@ -144,13 +168,77 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   return { recusa: "tipo_desconhecido" };
 }
 
+const ACOES_DO_MOTOR = new Set(["motorLer", "motorGravar", "motorReceber"]);
+const PARTES_DO_ARMAZEM = new Set(["copia", "carga", "fila"]);
+
+function linhaDoMotor(valor: unknown): boolean {
+  if (valor === "marcos") return true;
+  if (typeof valor !== "string") return false;
+  const [parte, id, sobra] = valor.split(".");
+  return (
+    parte !== undefined && PARTES_DO_ARMAZEM.has(parte) && sobra === undefined && texto(id, ID)
+  );
+}
+
+function mudancaDoMotor(valor: unknown): boolean {
+  if (!objeto(valor)) return false;
+  switch (valor.tipo) {
+    case "gravar":
+      return (
+        campos(valor, ["tipo", "id", "valor"]) && linhaDoMotor(valor.id) && objeto(valor.valor)
+      );
+    case "apagar":
+      return campos(valor, ["tipo", "id"]) && linhaDoMotor(valor.id) && valor.id !== "marcos";
+    case "publicar_carga":
+    case "descartar_carga":
+      return campos(valor, ["tipo"]);
+    default:
+      return false;
+  }
+}
+
+function pedidoDoMotorValido(pedido: Objeto): boolean {
+  const basicos = ["contract", "type", "action"];
+  switch (pedido.action) {
+    case "motorLer":
+      return (
+        campos(pedido, [...basicos, "depois", "revisao"]) &&
+        (pedido.depois === null || linhaDoMotor(pedido.depois)) &&
+        (pedido.revisao === null ? pedido.depois === null : texto(pedido.revisao, ID))
+      );
+    case "motorGravar":
+      return (
+        campos(pedido, [...basicos, "revisao", "mudancas"]) &&
+        texto(pedido.revisao, ID) &&
+        Array.isArray(pedido.mudancas) &&
+        pedido.mudancas.length > 0 &&
+        pedido.mudancas.every(mudancaDoMotor)
+      );
+    case "motorReceber": {
+      const recebimento = pedido.recebimento;
+      return (
+        campos(pedido, [...basicos, "recebimento"]) &&
+        objeto(recebimento) &&
+        campos(recebimento, ["contract", "request_id", "cursor"]) &&
+        recebimento.contract === "sync/v1" &&
+        texto(recebimento.request_id, ID) &&
+        (recebimento.cursor === null || texto(recebimento.cursor, /^[A-Za-z0-9_.-]{0,1024}$/))
+      );
+    }
+    default:
+      return false;
+  }
+}
+
 export function recusaDoPedido(pedido: unknown): RecusaDaPonte | null {
   const conferido = preparar(pedido);
   return "recusa" in conferido ? conferido.recusa : null;
 }
 
 export interface CanalDaPonte {
-  postMessage(mensagem: unknown): Promise<unknown>;
+  postMessage(mensagem: unknown, opcoes?: OpcoesDaConsulta): Promise<unknown>;
+  /** Em uma resposta sintetizada pela cópia, recupera a falha original do serviço. */
+  falhaOriginal?(resposta: unknown): FalhaDaPonte | undefined;
 }
 
 /** O canal que o app põe na página. */
@@ -166,12 +254,24 @@ export function canalDoApp(): CanalDaPonte {
   };
 }
 
+export interface OrdemDaResposta {
+  pedido: number;
+  ultimoPedidoIniciado: number;
+  /** Só preenchida por uma consulta atendida pelo serviço. */
+  leituraDoServico?: { consulta: string; hora: Instante | null };
+}
+
 export interface FalhaDaPonte {
   codigo: string;
   mensagem: string;
 }
 
 const SEM_RESPOSTA = "Sem resposta. Confira a conexão e tente de novo.";
+export interface PortaDeDadosDoMac extends PortaDeDados {
+  receberParaSincronizacao(recebimento: unknown): Promise<unknown>;
+  situacaoDaCopia(): Promise<unknown>;
+}
+
 const NAO_LEVA = "Não foi possível enviar. Confira o que foi escrito e tente de novo.";
 
 /**
@@ -190,14 +290,29 @@ export async function abrirDadosDoMac({
   /** A hora do serviço, quando a resposta a traz: com ela a casca corrige o próprio relógio. */
   aoSaberAHora?: (doServico: Instante) => void;
   /** A casca acompanha a conexão por aqui: nulo quando deu certo. */
-  aoResponder?: (falha: FalhaDaPonte | null) => void;
-}): Promise<PortaDeDados> {
-  async function pedir(pedido: Objeto, chave: "data" | "receipt" | "account"): Promise<unknown> {
+  aoResponder?: (falha: FalhaDaPonte | null, ordem: OrdemDaResposta) => void;
+}): Promise<PortaDeDadosDoMac> {
+  let ultimoPedidoIniciado = 0;
+  async function pedir(
+    pedido: Objeto,
+    chave: "data" | "receipt" | "account",
+    opcoes?: OpcoesDaConsulta,
+  ): Promise<unknown> {
     const conferido = preparar({ contract: CONTRATO, ...pedido });
     if ("recusa" in conferido) throw new FalhaDeDados("invalido", NAO_LEVA);
+    const ordem = ++ultimoPedidoIniciado;
+    const avisar = (
+      falha: FalhaDaPonte | null,
+      leituraDoServico?: OrdemDaResposta["leituraDoServico"],
+    ) =>
+      aoResponder(falha, {
+        pedido: ordem,
+        ultimoPedidoIniciado,
+        ...(leituraDoServico && { leituraDoServico }),
+      });
     let resposta: unknown;
     try {
-      resposta = await canal.postMessage(conferido.mensagem);
+      resposta = await canal.postMessage(conferido.mensagem, opcoes);
     } catch {
       throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
     }
@@ -205,16 +320,24 @@ export async function abrirDadosDoMac({
     const conhecida = objeto(resposta) && resposta.contract === CONTRATO ? resposta : null;
     const hora =
       typeof conhecida?.server_time === "string" ? Date.parse(conhecida.server_time) : Number.NaN;
-    if (!Number.isNaN(hora)) aoSaberAHora?.(instante(new Date(hora).toISOString()));
+    const horaDoServico = Number.isNaN(hora) ? null : instante(new Date(hora).toISOString());
+    if (horaDoServico) aoSaberAHora?.(horaDoServico);
     const temValor = conhecida?.ok === true && Object.hasOwn(conhecida, chave);
     if (temValor && (chave !== "account" || soAConta(conhecida))) {
-      aoResponder(null);
+      if (chave !== "account" && pedido.action !== "situacao") {
+        const falha = canal.falhaOriginal?.(resposta) ?? null;
+        const leitura =
+          !falha && pedido.type === "consultar" && typeof pedido.name === "string"
+            ? { consulta: pedido.name, hora: horaDoServico }
+            : undefined;
+        avisar(falha, leitura);
+      }
       return conhecida[chave];
     }
     if (conhecida?.ok === false && objeto(conhecida.error)) {
       const { code, message } = conhecida.error;
       if (typeof code === "string" && typeof message === "string") {
-        aoResponder({ codigo: code, mensagem: message });
+        avisar({ codigo: code, mensagem: message });
         // Para a tela, não alcançar o serviço é não ter resposta: o reenvio é seguro.
         throw new FalhaDeDados(code === "sem_internet" ? "sem_resposta" : code, message);
       }
@@ -238,8 +361,12 @@ export async function abrirDadosDoMac({
     get conta() {
       return conta ?? semConta;
     },
-    async consultar(name, params) {
-      const dados = await pedir({ type: "consultar", name, ...(params && { params }) }, "data");
+    async consultar(name, params, opcoes) {
+      const dados = await pedir(
+        { type: "consultar", name, ...(params && { params }) },
+        "data",
+        opcoes,
+      );
       await perguntarAConta();
       return dados;
     },
@@ -249,6 +376,12 @@ export async function abrirDadosDoMac({
         throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
       }
       return pedir({ type: "enviar", operation }, "receipt") as Promise<Recibo>;
+    },
+    receberParaSincronizacao(recebimento) {
+      return pedir({ type: "copia", action: "motorReceber", recebimento }, "data");
+    },
+    situacaoDaCopia() {
+      return pedir({ type: "copia", action: "situacao" }, "data");
     },
   };
 }
@@ -306,5 +439,151 @@ export function acessoDoMac(canal: CanalDaPonte) {
     entrar: () => pedir("entrar"),
     cancelar: () => pedir("cancelarEntrada"),
     abrirAceite: () => pedir("abrirAceite"),
+  };
+}
+
+const TIPOS_DRIVE = new Set([
+  "escolherArquivos",
+  "iniciarEnvio",
+  "estadoDaTransferencia",
+  "cancelarTransferencia",
+  "abrirArquivo",
+]);
+
+function pedidoDoDrive(pedido: Objeto): boolean {
+  const campo = (...extras: string[]) => so(pedido, ["contract", "type", ...extras]);
+  switch (pedido.type) {
+    case "escolherArquivos":
+      return campo("multiple") && typeof pedido.multiple === "boolean";
+    case "iniciarEnvio": {
+      const nome = pedido.name;
+      if (
+        nome !== undefined &&
+        (typeof nome !== "string" ||
+          !nome.length ||
+          new TextEncoder().encode(nome).length > 255 ||
+          /[/\\:\p{Cc}\p{Cf}]/u.test(nome))
+      )
+        return false;
+      if (campo("transfer_id", "name")) return texto(pedido.transfer_id, ID);
+      return (
+        campo("selection_id", "parent_id", "object_id", "name") &&
+        texto(pedido.selection_id, ID) &&
+        (pedido.parent_id === null || texto(pedido.parent_id, ID)) &&
+        (pedido.object_id === undefined || texto(pedido.object_id, ID))
+      );
+    }
+    case "estadoDaTransferencia":
+    case "cancelarTransferencia":
+      return campo("transfer_id") && texto(pedido.transfer_id, ID);
+    case "abrirArquivo":
+      return campo("object_id") && texto(pedido.object_id, ID);
+    default:
+      return false;
+  }
+}
+
+const TIPOS_ARQUIVO = ["application/pdf", "image/jpeg", "image/png"] as const;
+const ETAPAS_DRIVE = [
+  "aguardando",
+  "copiando",
+  "enviando",
+  "finalizando",
+  "concluida",
+  "falhou",
+  "cancelada",
+] as const;
+
+export type ArquivoEscolhidoNoMac = {
+  id: string;
+  name: string;
+  type: (typeof TIPOS_ARQUIVO)[number];
+  size: number;
+};
+export type EstadoDoEnvioNoMac = {
+  stage: (typeof ETAPAS_DRIVE)[number];
+  bytes: number;
+  total: number;
+  object_id?: string;
+  error?: { code: string; message: string };
+};
+
+function erroDoDrive(valor: unknown): valor is { code: string; message: string } {
+  return (
+    objeto(valor) &&
+    campos(valor, ["code", "message"]) &&
+    texto(valor.code, /^[a-z_]{1,40}$/) &&
+    typeof valor.message === "string" &&
+    valor.message.length <= 240
+  );
+}
+
+export function driveDoMac(canal: CanalDaPonte) {
+  function falha(): never {
+    throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+  }
+
+  async function pedir(pedido: Objeto): Promise<unknown> {
+    const pronto = preparar({ contract: CONTRATO, ...pedido });
+    if ("recusa" in pronto) throw new FalhaDeDados("invalido", NAO_LEVA);
+    const resposta = await canal.postMessage(pronto.mensagem).catch(falha);
+    if (!objeto(resposta) || resposta.contract !== CONTRATO) return falha();
+    if (resposta.ok === false && erroDoDrive(resposta.error))
+      throw new FalhaDeDados(resposta.error.code, resposta.error.message);
+    if (resposta.ok !== true || !campos(resposta, ["contract", "ok", "data"])) return falha();
+    return resposta.data;
+  }
+
+  return {
+    async escolher(varios: boolean): Promise<ArquivoEscolhidoNoMac[]> {
+      const arquivos = await pedir({ type: "escolherArquivos", multiple: varios });
+      if (!Array.isArray(arquivos) || arquivos.length > (varios ? 20 : 1)) return falha();
+      return arquivos.map((arquivo) => {
+        if (
+          !objeto(arquivo) ||
+          !campos(arquivo, ["id", "name", "type", "size"]) ||
+          !texto(arquivo.id, ID) ||
+          typeof arquivo.name !== "string" ||
+          arquivo.name.length > 255 ||
+          !um(TIPOS_ARQUIVO, arquivo.type) ||
+          !Number.isSafeInteger(arquivo.size) ||
+          Number(arquivo.size) <= 0 ||
+          Number(arquivo.size) > 50_000_000
+        )
+          return falha();
+        return arquivo as ArquivoEscolhidoNoMac;
+      });
+    },
+    async iniciar(
+      campos:
+        | { selection_id: string; parent_id: string | null; object_id?: string; name?: string }
+        | { transfer_id: string; name?: string },
+    ): Promise<string> {
+      const dado = await pedir({ type: "iniciarEnvio", ...campos });
+      if (typeof dado !== "string" || !texto(dado, ID)) return falha();
+      return dado;
+    },
+    async estado(id: string): Promise<EstadoDoEnvioNoMac> {
+      const dado = await pedir({ type: "estadoDaTransferencia", transfer_id: id });
+      if (
+        !objeto(dado) ||
+        !so(dado, ["stage", "bytes", "total", "object_id", "error"]) ||
+        !um(ETAPAS_DRIVE, dado.stage) ||
+        !Number.isSafeInteger(dado.bytes) ||
+        !Number.isSafeInteger(dado.total) ||
+        Number(dado.bytes) < 0 ||
+        Number(dado.bytes) > Number(dado.total) ||
+        (dado.object_id !== undefined && !texto(dado.object_id, ID)) ||
+        (dado.error !== undefined && !erroDoDrive(dado.error))
+      )
+        return falha();
+      return dado as EstadoDoEnvioNoMac;
+    },
+    async cancelar(id: string): Promise<void> {
+      if ((await pedir({ type: "cancelarTransferencia", transfer_id: id })) !== null) falha();
+    },
+    async abrir(id: string): Promise<void> {
+      if ((await pedir({ type: "abrirArquivo", object_id: id })) !== null) falha();
+    },
   };
 }

@@ -24,8 +24,15 @@ const PUBLICAS: Record<string, string> = {
   "/contato": "por onde pedir sobre os próprios dados",
   "/entrar": "é a entrada",
   "/criar-conta": "é o cadastro, atrás do interruptor",
+  "/recuperar-senha": "a pessoa que perdeu a senha precisa pedir um link sem sessão",
+  "/nova-senha": "o link permite abrir o formulário sem sessão",
+  "/api/recuperar-senha": "solicita o link com resposta igual para qualquer endereço",
+  "/api/conferir-recuperacao": "confere só a validade do link que a pessoa já recebeu",
+  "/api/nova-senha": "o link de uso único autoriza definir a senha sem sessão",
   "/api/entrar": "abre a sessão",
   "/api/conta": "cria a conta e abre a sessão",
+  "/api/saude":
+    "diz só a versão no ar, para quem publica e vigia; o banco fica em /api/saude/banco",
   "/oauth/aceite": "exige pedido assinado e sessão, que a biblioteca confere",
   "/oauth/entrada": "é a entrada de quem chega por outro aplicativo",
   "/oauth/oauth2/authorize": "só encaminha para a entrada ou para a tela de autorização",
@@ -205,6 +212,7 @@ const SEM_TRAVA: Record<string, string> = {
   "/api/aceite": "é onde se aceita",
   "/api/sair": "quem não aceita precisa conseguir sair",
   "/api/trabalhos": "é do agendador, sem sessão de pessoa",
+  "/api/saude/banco": "é de quem publica e vigia: pede o segredo de saúde e não lê dado de pessoa",
 };
 // Endereço desconhecido responde 404 a qualquer um: não há o que prender.
 const travadas = rotas.filter(

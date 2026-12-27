@@ -1,5 +1,5 @@
 import { fuso } from "@app/base/tempo";
-import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import { blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import { Painel, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel/interface";
 import { blocoDeTarefasDeHoje, ContadorDeTarefas } from "@app/tarefas/interface";
@@ -327,12 +327,3 @@ function TelaDeDisposicao() {
     </>
   );
 }
-
-/** Para uma casca que ainda não registra a Biblioteca provar o que as janelas dela fazem. */
-export const TELA_DA_BIBLIOTECA: TelaRegistrada = {
-  id: "biblioteca",
-  titulo: "Biblioteca",
-  endereco: "/biblioteca",
-  icone: "lista",
-  Tela: Biblioteca,
-};

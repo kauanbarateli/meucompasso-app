@@ -34,7 +34,8 @@ import {
 } from "./dominio.ts";
 import { tarefa, tarefaParaRestaurar } from "./lib/entidade.ts";
 import { inventario } from "./lib/inventario.ts";
-import { tarefasDoTitular } from "./lib/leitura.ts";
+import { tarefasComPosicao, tarefasDoTitular } from "./lib/leitura.ts";
+import { exportarTarefas, moverTarefa } from "./lib/quadro-servidor.ts";
 import { tabelas } from "./lib/tabelas.ts";
 
 const ESCREVER = "tarefas.escrever";
@@ -96,12 +97,13 @@ const listaDeTarefas: Consulta<{ status?: string | undefined }, Tarefa[]> = {
   capacidade: LER,
   entrada: filtroDeTarefas,
   carregar: async (contexto, { status }) => {
-    let consulta = tarefasDoTitular(contexto, status === "deleted" ? "excluidas" : "visiveis");
+    let consulta = tarefasComPosicao(contexto, status === "deleted" ? "excluidas" : "visiveis");
     if (status && status !== "deleted")
       consulta = consulta.where("status", "=", status as Situacao);
     const linhas = await consulta.select("completed_at").execute();
-    return linhas.map((linha) => ({
+    return linhas.map(({ position, ...linha }) => ({
       ...linha,
+      ...(position && { position }),
       completed_at: linha.completed_at && instante(new Date(linha.completed_at).toISOString()),
     })) as Tarefa[];
   },
@@ -186,12 +188,24 @@ export const tarefasNoServidor = definirServidor({
     reabrirTarefa,
     excluirTarefa,
     restaurarTarefa,
+    moverTarefa,
   },
   consultas: { listaDeTarefas, detalheDaTarefa, tarefasDeHoje },
   excluidos: {
     prazoEmDias: 30,
     async apagarAnteriores(contexto, limite) {
-      await tabelas(contexto)
+      const banco = tabelas(contexto);
+      const antigas = banco
+        .selectFrom("tasks")
+        .select("id")
+        .where("owner_id", "=", contexto.titular)
+        .where("deleted_at", "<", limite);
+      await banco
+        .deleteFrom("task_positions")
+        .where("owner_id", "=", contexto.titular)
+        .where("task_id", "in", antigas)
+        .execute();
+      await banco
         .deleteFrom("tasks")
         .where("owner_id", "=", contexto.titular)
         .where("deleted_at", "<", limite)
@@ -199,19 +213,11 @@ export const tarefasNoServidor = definirServidor({
     },
   },
   dadosDaConta: {
-    async exportar(contexto) {
-      return {
-        tarefas: await tarefasDoTitular(contexto, "todas")
-          .select("deleted_at")
-          .orderBy("id")
-          .execute(),
-      };
-    },
+    exportar: exportarTarefas,
     async excluir(contexto) {
-      await tabelas(contexto)
-        .deleteFrom("tasks")
-        .where("owner_id", "=", contexto.titular)
-        .execute();
+      const banco = tabelas(contexto);
+      await banco.deleteFrom("task_positions").where("owner_id", "=", contexto.titular).execute();
+      await banco.deleteFrom("tasks").where("owner_id", "=", contexto.titular).execute();
     },
   },
 });

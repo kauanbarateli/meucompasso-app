@@ -1,3 +1,4 @@
+import DadosLocais
 import os
 import ShellKit
 import WebKit
@@ -9,11 +10,13 @@ import WebKit
 public final class Casca: NSObject {
     /// Troca quando a conta muda: quem precisa da janela web a pede aqui a cada vez.
     public private(set) var webView: WKWebView
+    var drive: DriveNoMac?
     private let pacote: Pacote
     private let dados: WKWebsiteDataStore
     /// A conta da última página que a perguntou.
     private var conta: String?
     private let servico: any Servico
+    private let copia: (any CopiaNaCasca)?
     private let entrada: any PortaDeEntrada
     /// A tela de aceite do serviço. Nulo sem serviço.
     private let aceite: URL?
@@ -29,13 +32,14 @@ public final class Casca: NSObject {
 
     public init(
         pacote: Pacote, servico: any Servico, entrada: any PortaDeEntrada, aceite: URL? = nil,
-        dados: WKWebsiteDataStore = .default(),
+        dados: WKWebsiteDataStore = .default(), copia: (any CopiaNaCasca)? = nil,
         abrirExterno: @escaping @MainActor (URL) -> Void
     ) {
         (self.pacote, self.dados) = (pacote, dados)
         webView = Self.janelaWeb(pacote, dados)
         self.servico = servico
         self.entrada = entrada
+        self.copia = copia
         self.aceite = aceite
         self.abrirExterno = abrirExterno
         super.init()
@@ -61,6 +65,7 @@ public final class Casca: NSObject {
     private func descartarAPagina(indoPara destino: URL? = nil) {
         // O que a página antiga ainda ia decidir não chega mais.
         encerrarEspera(.fica)
+        drive?.invalidar()
         let antiga = webView
         antiga.configuration.userContentController.removeAllScriptMessageHandlers()
         (antiga.navigationDelegate, antiga.uiDelegate) = (nil, nil)
@@ -68,12 +73,17 @@ public final class Casca: NSObject {
         ligar()
         webView.pageZoom = antiga.pageZoom
         webView.frame = antiga.frame
-        if let janela = antiga.window, janela.contentView === antiga {
+        if let janela = antiga.window as? JanelaPrincipal {
+            janela.substituir(antiga, por: webView)
+        } else if let janela = antiga.window, janela.contentView === antiga {
             janela.contentView = webView
             janela.makeFirstResponder(webView)
         }
         if let destino { webView.load(URLRequest(url: destino)) } else { abrir() }
     }
+
+    /// Quanto uma página tem para dizer se segura um pedido de ser largada.
+    private static let prazoDaPagina: TimeInterval = 2
 
     /// O que a página fez de um pedido para ser largada.
     public enum Largada: Sendable {
@@ -97,7 +107,7 @@ public final class Casca: NSObject {
         pedidos += 1
         let (numero, pedida) = (pedidos, webView)
         espera = (numero, responder)
-        let prazo = Timer(timeInterval: 2, repeats: false) { [weak self] _ in
+        let prazo = Timer(timeInterval: Self.prazoDaPagina, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.encerrarEspera(.travada, de: numero) }
         }
         // Nos modos comuns: enquanto encerra, o app espera num laço de painel.
@@ -194,6 +204,15 @@ extension Casca: WKScriptMessageHandlerWithReply {
             let resposta = await servico.conta(tela: tela)
             if case .conta(let atual) = resposta.resultado { seguir(atual, de: quemPediu) }
             return (responder(resposta), nil)
+        case .success(.copia(let pedido)):
+            guard quemPediu === webView, let copia else { return recusar(.tipoDesconhecido) }
+            return (responder(await copia.responder(pedido, tela: tela)), nil)
+        case .success(.drive(let pedido)):
+            guard quemPediu === webView else { return recusar(.origemRecusada) }
+            guard let drive else {
+                return (Ponte.resposta(.falha(codigo: "indisponivel", mensagem: "Os arquivos ainda não estão disponíveis.")), nil)
+            }
+            return (responder(await drive.responder(pedido, tela: tela, janela: webView.window)), nil)
         case .success(.enviar(let operacao)):
             return (responder(await servico.enviar(operacao, tela: tela)), nil)
         case .success(.acesso):
@@ -224,6 +243,7 @@ extension Casca: WKScriptMessageHandlerWithReply {
         guard quemPediu === webView else { return }
         let anterior = conta
         conta = atual
+        if anterior != atual { copia?.contaMudou(de: anterior, para: atual) }
         if let anterior, anterior != atual { descartarAPagina() }
     }
 
@@ -267,7 +287,9 @@ extension Casca: WKNavigationDelegate, WKUIDelegate {
 
     /// Documento novo na janela: o que a tela anterior sabia da conta não vale para ele.
     public func webView(_ webView: WKWebView, didCommit navegacao: WKNavigation!) {
+        guard webView === self.webView else { return }
         tela += 1
+        drive?.invalidar()
     }
 
     /// Sem recarga automática: poderia repetir uma gravação em curso. ⌘R recarrega.

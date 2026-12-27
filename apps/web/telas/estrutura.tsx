@@ -7,7 +7,7 @@ import { Estrutura, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel
 import { ProvedorDeTarefas } from "@app/tarefas/interface";
 import { Component, type ReactNode } from "react";
 import { Assinatura } from "./assinatura.tsx";
-import { SECOES, TELAS } from "./painel.ts";
+import { ACOES_DAS_TAREFAS, SECOES, TELAS } from "./painel.ts";
 
 class FronteiraDoProvedor extends Component<
   { children: ReactNode; reserva: ReactNode },
@@ -49,7 +49,10 @@ export function EstruturaDaCasca({
   );
   return (
     <FronteiraDoProvedor reserva={estrutura}>
-      <ProvedorDeTarefas retomar={navegacao.endereco !== "/primeiro-acesso"}>
+      <ProvedorDeTarefas
+        retomar={navegacao.endereco !== "/primeiro-acesso"}
+        acoesExtras={ACOES_DAS_TAREFAS}
+      >
         {estrutura}
       </ProvedorDeTarefas>
     </FronteiraDoProvedor>

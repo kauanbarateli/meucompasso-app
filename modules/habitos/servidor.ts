@@ -1,0 +1,169 @@
+/** Comandos, consultas e dados da conta de hábitos. */
+import type { Id } from "@app/base/identificadores";
+import { diaCivilDe } from "@app/base/tempo";
+import {
+  type Comando,
+  type ComandoComImpedimento,
+  type Consulta,
+  definirServidor,
+} from "@app/servidor/modulo";
+import { sql } from "kysely";
+import {
+  arquivamentoDeHabito,
+  desarquivamentoDeHabito,
+  desmarcaDoDia,
+  edicaoDeHabito,
+  habitoPedido,
+  marcaDoDia,
+  novoHabito,
+  pausaDeHabito,
+  retomadaDeHabito,
+  semEntrada,
+} from "./contrato.ts";
+import { type LinhasDaRotina, recusaDoHabito } from "./dominio.ts";
+import { habito, impedimentoDaMarca } from "./lib/entidade.ts";
+import { inventario } from "./lib/inventario.ts";
+import { habitosDoTitular } from "./lib/leitura.ts";
+import { tabelas } from "./lib/tabelas.ts";
+
+const ESCREVER = "habitos.escrever";
+const LER = "habitos.ler";
+
+const editar = (campos: Comando["campos"]): Comando => ({
+  operacao: "editar",
+  entidade: habito,
+  capacidade: ESCREVER,
+  ...(campos && { campos }),
+});
+
+const criarHabito: Comando = {
+  operacao: "criar",
+  entidade: habito,
+  capacidade: ESCREVER,
+  campos: novoHabito,
+  regra: recusaDoHabito,
+};
+
+const editarHabito: Comando = { ...editar(edicaoDeHabito), regra: recusaDoHabito };
+const pausarHabito = editar(pausaDeHabito);
+const retomarHabito = editar(retomadaDeHabito);
+const arquivarHabito = editar(arquivamentoDeHabito);
+const desarquivarHabito = editar(desarquivamentoDeHabito);
+const marcarDia: ComandoComImpedimento = {
+  ...editar(marcaDoDia),
+  impedimento: impedimentoDaMarca,
+};
+const desmarcarDia = editar(desmarcaDoDia);
+
+const rotinaDeHabitos: Consulta<object, LinhasDaRotina> = {
+  capacidade: LER,
+  entrada: semEntrada,
+  carregar: async (contexto) => ({
+    hoje: diaCivilDe(contexto.agora, contexto.fuso),
+    fuso: contexto.fuso,
+    habitos: await habitosDoTitular(contexto),
+  }),
+  // A tela monta: assim ela vira o dia e mostra a marca antes da resposta, pela mesma regra.
+  montar: (linhas) => linhas,
+};
+
+interface LinhaDaLista {
+  id: string;
+  version: number;
+  name: string;
+  icon: string;
+}
+
+const listaDeHabitos: Consulta<object, LinhaDaLista[]> = {
+  capacidade: LER,
+  entrada: semEntrada,
+  carregar: (contexto) =>
+    tabelas(contexto)
+      .selectFrom("habits")
+      .select(["id", "version", "name", "icon"])
+      .where("owner_id", "=", contexto.titular)
+      .orderBy("id")
+      .execute(),
+  montar: (habitos) => ({ habitos }),
+};
+
+const detalheDoHabito: Consulta<{ id: string }, unknown> = {
+  capacidade: LER,
+  entrada: habitoPedido,
+  async carregar(contexto, { id }) {
+    const lido = await habito.ler(contexto, id as Id);
+    if (!lido) return undefined;
+    const { name, icon, weekly_target, paused, archived } = lido.campos;
+    return { id, version: lido.versao, name, icon, weekly_target, paused, archived };
+  },
+  montar: (linha) => linha ?? null,
+};
+
+export const habitosNoServidor = definirServidor({
+  id: "habitos",
+  inventario,
+  comandos: {
+    criarHabito,
+    editarHabito,
+    pausarHabito,
+    retomarHabito,
+    arquivarHabito,
+    desarquivarHabito,
+    marcarDia,
+    desmarcarDia,
+  },
+  consultas: { rotinaDeHabitos, listaDeHabitos, detalheDoHabito },
+  dadosDaConta: {
+    async exportar(contexto) {
+      const banco = tabelas(contexto);
+      const { titular } = contexto;
+      return {
+        habitos: await banco
+          .selectFrom("habits")
+          .select(["id", "version", "name", "icon", sql<string>`started_on::text`.as("started_on")])
+          .where("owner_id", "=", titular)
+          .orderBy("id")
+          .execute(),
+        metas: await banco
+          .selectFrom("habit_goals")
+          .select([
+            "habit_id",
+            sql<string>`effective_from::text`.as("effective_from"),
+            "weekly_target",
+          ])
+          .where("owner_id", "=", titular)
+          .orderBy("habit_id")
+          .orderBy("effective_from")
+          .execute(),
+        marcas: await banco
+          .selectFrom("habit_marks")
+          .select(["habit_id", sql<string>`marked_on::text`.as("marked_on"), "origin"])
+          .where("owner_id", "=", titular)
+          .orderBy("habit_id")
+          .orderBy("marked_on")
+          .execute(),
+        paradas: await banco
+          .selectFrom("habit_pauses")
+          .select([
+            "habit_id",
+            "reason",
+            sql<string>`starts_on::text`.as("starts_on"),
+            sql<string | null>`resumes_on::text`.as("resumes_on"),
+          ])
+          .where("owner_id", "=", titular)
+          .orderBy("habit_id")
+          .orderBy("starts_on")
+          .execute(),
+      };
+    },
+    async excluir(contexto) {
+      // As filhas primeiro: nenhuma cai sozinha com o hábito.
+      for (const tabela of ["habit_marks", "habit_goals", "habit_pauses", "habits"] as const) {
+        await tabelas(contexto)
+          .deleteFrom(tabela)
+          .where("owner_id", "=", contexto.titular)
+          .execute();
+      }
+    },
+  },
+});
