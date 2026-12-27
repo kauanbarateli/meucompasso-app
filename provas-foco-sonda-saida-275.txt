@@ -1,0 +1,5 @@
+provas/foco-sonda-saida-275 (2e0d635b477a8f583dca6a4814c3c6a548f8e582): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 115 s, 0 passaram, 6 falharam, 0 pulados
+  6x [next] sonda-saida.spec.ts › sonda: o que acontece ao sair em Ajustes com a sessão encerrada ⇒ linha 37: Error: SONDA encerrada=+1129 aviso=true coberta=1 endereco=/ajustes vistos=[/api/v1/consultas/regrasDeTranscricao 401 +1091; /api/v1/consultas/tarefasDoSeuDia 401 +1113; /api/v1/consultas/fusoDaConta 401 +1113] não clicou: locator.click: Timeout 5000ms exceeded. Call log: - waiting for get
