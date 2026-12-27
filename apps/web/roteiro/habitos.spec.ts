@@ -478,6 +478,74 @@ test("o aviso de um dia só sai com a confirmação do pedido daquele dia", asyn
   await expect(quarta).toHaveAttribute("aria-pressed", "true");
 });
 
+const pendencias = (page: Page) => page.getByRole("list", { name: "Marcas sem confirmação" });
+
+/** Perde o envio de uma marca e arquiva o hábito pela janela de editar. */
+async function arquivarComMarcaPerdida(page: Page, app: Casca, dia: Locator) {
+  const soltar = await app.segurarEnvio();
+  await dia.click();
+  await soltar("sem_chegar");
+  await expect(page.getByRole("alert")).toContainText("Não foi possível marcar.");
+  await page.getByRole("button", { name: "Caminhar: editar" }).click();
+  const janela = dialogo(page, "Editar hábito");
+  await janela.getByRole("button", { name: "Arquivar" }).click();
+  await expect(janela).toHaveCount(0);
+}
+
+test("arquivado no dia da marca pendente, a tela diz e só deixa descartar", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "A perda é programada na porta em memória.");
+  await abrirComHabito(page, app);
+  await irParaATela(page);
+  await arquivarComMarcaPerdida(
+    page,
+    app,
+    rotina(page).getByRole("button", { name: hojeDe("Caminhar") }),
+  );
+
+  const lista = pendencias(page);
+  await expect(lista).toContainText("Caminhar está arquivado, e a marca de");
+  // O serviço não marca o dia em que o hábito parou.
+  await expect(lista.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await sairAvisa(page)).toBe(true);
+
+  await lista.getByRole("button", { name: "Descartar a marca" }).click();
+  await lista.getByRole("button", { name: "Voltar" }).click();
+  expect(await sairAvisa(page)).toBe(true);
+  await lista.getByRole("button", { name: "Descartar a marca" }).click();
+  await lista.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(lista).toHaveCount(0);
+  expect(await sairAvisa(page)).toBe(false);
+});
+
+test("arquivado depois do dia da marca pendente, dá para tentar de novo", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "O dia é fixado no relógio da porta em memória.");
+  await page.clock.setFixedTime(QUARTA);
+  await abrirComHabito(page, app);
+  await irParaATela(page);
+  const segunda = /^Caminhar, segunda-feira, 16/;
+  await arquivarComMarcaPerdida(page, app, rotina(page).getByRole("button", { name: segunda }));
+
+  const lista = pendencias(page);
+  await expect(lista).toContainText("segunda-feira, 16 de março");
+  await lista.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(lista).toHaveCount(0);
+  expect(await sairAvisa(page)).toBe(false);
+  await page.getByRole("button", { name: "Desarquivar Caminhar" }).click();
+  await expect(rotina(page).getByRole("button", { name: segunda })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("o envio que não chega volta ao que o serviço tem, e diz", async ({ page, app }) => {
   await abrirComHabito(page, app);
   const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });
