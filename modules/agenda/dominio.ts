@@ -22,6 +22,15 @@ export type Horario = { date: DiaCivil; time_zone: Fuso } & (
 
 export type HorarioComHora = Extract<Horario, { time: string }>;
 
+export function mesmoHorario(a: Horario, b: Horario) {
+  return (
+    a.date === b.date &&
+    a.time === b.time &&
+    a.time_zone === b.time_zone &&
+    a.duration_minutes === b.duration_minutes
+  );
+}
+
 export interface ReservaDeTempo {
   task_id: Id;
   schedule: HorarioComHora;
@@ -119,6 +128,13 @@ export function temOcorrencia(evento: Quando): boolean {
     if (data >= termino) break;
   }
   return false;
+}
+
+export function horarioDaOcorrencia(evento: DefinicaoDeEvento, dia: DiaCivil): Horario | null {
+  if (!ocorreEm(evento, dia)) return null;
+  const excecao = evento.exceptions.find(({ original_date }) => original_date === dia);
+  if (excecao) return excecao.replacement?.schedule ?? null;
+  return { ...evento.schedule, date: dia };
 }
 
 export type MudancaEmEvento =

@@ -16,8 +16,11 @@ import {
   aplicarMudanca,
   type Compromisso,
   type Evento,
+  horarioDaOcorrencia,
   inicioDaSemana,
   intervaloDoHorario,
+  mesmoHorario,
+  type Ocorrencia,
   projetarIntervalo,
   projetarSemana,
   type ReservaDeTempo,
@@ -126,6 +129,23 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     },
   };
 
+  function conflitoDeHorario(operacao: Operacao) {
+    const visto = operacao.changes.ocorrencia_vista?.next as
+      | Pick<Ocorrencia, "original_date" | "schedule">
+      | undefined;
+    if (!visto) return null;
+    const id = operacao.entity_id;
+    if (operacao.command === "moverReserva") {
+      const reserva = estado.reservas?.find((item) => item.id === id);
+      if (reserva && !mesmoHorario(reserva.schedule, visto.schedule)) return reserva.version ?? 1;
+    } else {
+      const evento = estado.eventos?.find((item) => item.id === id && !item.excluido);
+      const horario = evento && horarioDaOcorrencia(evento, visto.original_date);
+      if (evento && (!horario || !mesmoHorario(horario, visto.schedule))) return evento.version;
+    }
+    return null;
+  }
+
   function aplicar({ command, entity_id, observed_version, changes, after }: Operacao) {
     const atual = estado.tarefas.find((tarefa) => tarefa.id === entity_id);
     const novos = Object.fromEntries(
@@ -150,7 +170,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       const registro = estado.eventos?.find(({ id }) => id === entity_id);
       const lido = eventoAlterado.safeParse(novos);
       if (!registro || registro.version !== observed_version || !lido.success) return null;
-      const { quando, exceptions_version, ...texto } = lido.data;
+      const { quando, exceptions_version, ocorrencia_vista: _vista, ...texto } = lido.data;
       Object.assign(registro, texto, quando);
       if (exceptions_version === null) registro.exceptions = [];
       return ++registro.version;
@@ -158,7 +178,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     if (command === "editarOcorrencia") {
       const registro = estado.eventos?.find(({ id }) => id === entity_id);
       const lido = ocorrenciaAlterada.safeParse(novos);
-      const chave = Object.keys(novos).find((campo) => campo !== "quando");
+      const chave = Object.keys(novos).find((campo) => diaDaChaveDaExcecao(campo) !== null);
       const original_date = chave && diaDaChaveDaExcecao(chave);
       if (
         !registro ||
@@ -405,16 +425,18 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (!feito) {
         const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
-        const version = leitura ? null : aplicar(operacao);
+        const conflito = conflitoDeHorario(operacao);
+        const version = leitura || conflito !== null ? null : aplicar(operacao);
         feito = {
           conteudo,
           recibo: leitura ?? {
             operation_id: operacao.operation_id,
             entity_id: operacao.entity_id,
-            result: version === null ? "rejected" : "applied",
-            code: version === null ? "invalido" : null,
-            message: version === null ? "Confira os campos e tente de novo." : null,
-            version,
+            result: conflito !== null ? "conflict" : version === null ? "rejected" : "applied",
+            code: version === null && conflito === null ? "invalido" : null,
+            message:
+              version === null && conflito === null ? "Confira os campos e tente de novo." : null,
+            version: conflito ?? version,
           },
         };
         estado.recibos[operacao.operation_id] = feito;

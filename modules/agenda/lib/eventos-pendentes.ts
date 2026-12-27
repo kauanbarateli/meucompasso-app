@@ -1,12 +1,12 @@
 import {
   type Comando,
   criarOperacao,
-  FalhaDeDados,
   type FontesDaOperacao,
   type PortaDeDados,
   type Recibo,
 } from "@app/cliente/dados";
 import type { Rascunho } from "./edicao.ts";
+import { envioIncerto } from "./falhas-de-envio.ts";
 
 interface PedidoDeEvento {
   readonly rascunho: Rascunho;
@@ -51,7 +51,7 @@ export function prepararEvento(
             return recibo;
           },
           (erro: unknown) => {
-            incerto ||= !(erro instanceof FalhaDeDados) || erro.codigo === "sem_resposta";
+            incerto ||= envioIncerto(erro);
             if (!incerto) retirar();
             envio = undefined;
             throw erro;

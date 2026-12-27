@@ -37,6 +37,7 @@ import {
   editarComandoDeEvento,
   excluirComando,
   horarioDoRascunho,
+  horarioVisto,
   type JanelaAberta,
   lerEvento,
   type Rascunho,
@@ -45,9 +46,13 @@ import {
   terminoDoRascunho,
 } from "./edicao.ts";
 import { avisoDoEventoIncerto, eventoPendente, prepararEvento } from "./eventos-pendentes.ts";
+import { envioIncerto } from "./falhas-de-envio.ts";
 import { HorariosJaReservados, useReservasDaTarefa } from "./reservas-da-tarefa.tsx";
 import { avisoDaReservaIncerta, prepararReserva, reservaPendente } from "./reservas-pendentes.ts";
 import { faltaRespostaDaAgenda, nomesDasCategorias } from "./semana.ts";
+
+const AVISO_DO_MOVIMENTO =
+  "O horário mudou em outro aparelho. Veja o horário atual e reabra para mover.";
 
 type Detalhe = { evento?: EventoLido; reserva?: ReservaLida };
 type Salvar = (texto: string, desfazer: Comando | undefined, focarNovoEvento: boolean) => void;
@@ -328,6 +333,9 @@ function FormularioDoCompromisso({
   bloqueio,
   aoSalvar,
   aoReler,
+  aoConflitoDeMovimento,
+  edicaoIncerta,
+  mostrarHorarioAtual,
   avisoDaSemana,
 }: {
   id: string;
@@ -339,18 +347,28 @@ function FormularioDoCompromisso({
   bloqueio: { atual: () => boolean; pedirDescarte: () => void };
   aoSalvar: Salvar;
   aoReler: () => void;
+  aoConflitoDeMovimento: () => void;
+  edicaoIncerta: RefObject<boolean>;
+  mostrarHorarioAtual: boolean;
   avisoDaSemana: string | null;
 }) {
   const cliente = useCliente();
   const { evento, reserva } = detalhe;
-  const zona = reserva?.schedule.time_zone ?? evento?.definition.schedule.time_zone ?? fuso;
+  const zona =
+    janela.modo === "mover" && !mostrarHorarioAtual
+      ? janela.ocorrencia.schedule.time_zone
+      : (reserva?.schedule.time_zone ?? evento?.definition.schedule.time_zone ?? fuso);
   const [eventoExibido, setEventoExibido] = useState(() =>
     janela.modo === "nova" ? eventoPendente(cliente.dados) : undefined,
   );
   const [dados, setDados] = useState(() => {
     if (eventoExibido) return eventoExibido.rascunho;
-    const inicial = rascunhoDaJanela(janela, evento, reserva);
-    return janela.modo === "mover"
+    const abertura =
+      mostrarHorarioAtual && janela.modo === "mover"
+        ? { ...janela, modo: "editar" as const }
+        : janela;
+    const inicial = rascunhoDaJanela(abertura, evento, reserva);
+    return janela.modo === "mover" && !mostrarHorarioAtual
       ? {
           ...inicial,
           ...destinoNoFuso(janela.posicao, fuso, zona, inicial.diaInteiro),
@@ -364,7 +382,6 @@ function FormularioDoCompromisso({
   const reservaConcluida = useRef(false);
   const pendente = useRef<Operacao | null>(null);
   const [reservaExibida, setReservaExibida] = useState<ReturnType<typeof reservaPendente>>();
-  const edicaoIncerta = useRef(false);
   const [falha, setFalha] = useState<string | null>(eventoExibido ? avisoDoEventoIncerto : null);
   const [semRecibo, setSemRecibo] = useState(Boolean(eventoExibido));
   const [acaoPendente, setAcaoPendente] = useState<Acao | null>(null);
@@ -437,7 +454,13 @@ function FormularioDoCompromisso({
             command: "moverReserva",
             entity_id: compromisso.event_id,
             observed_version: reserva.version,
-            changes: { quando: { seen: reserva.schedule, next: leu.data.quando } },
+            changes: {
+              quando: {
+                seen: janela.modo === "mover" ? compromisso.schedule : reserva.schedule,
+                next: leu.data.quando,
+              },
+              ...(janela.modo === "mover" && { ocorrencia_vista: horarioVisto(compromisso) }),
+            },
           };
         } else {
           pedidoDaReserva = prepararReserva(cliente, leu.data.task_id, leu.data.quando);
@@ -447,13 +470,20 @@ function FormularioDoCompromisso({
       const leu = lerEvento(dados, zona);
       if (leu.success) {
         if (compromisso && evento) {
-          comando = editarComandoDeEvento(
-            evento,
-            compromisso,
-            leu.data,
-            escopo,
-            janela.modo === "mover" ? "mover" : "editar",
-          );
+          try {
+            comando = editarComandoDeEvento(
+              evento,
+              compromisso,
+              leu.data,
+              escopo,
+              janela.modo === "mover" ? "mover" : "editar",
+            );
+          } catch (erro) {
+            if (!(erro instanceof RangeError)) throw erro;
+            setFalha(erro.message);
+            setAcaoPendente(null);
+            return;
+          }
         } else {
           pedidoDoEvento = prepararEvento(
             cliente,
@@ -496,7 +526,10 @@ function FormularioDoCompromisso({
       edicaoIncerta.current = false;
       setSemRecibo(false);
       if (recibo.result !== "applied") {
-        if (recibo.result === "conflict") aoReler();
+        if (recibo.result === "conflict") {
+          aoReler();
+          if (janela.modo === "mover") aoConflitoDeMovimento();
+        }
         setFalha(
           recibo.result === "conflict"
             ? "Este compromisso mudou em outro aparelho. Copie as alterações que quer guardar e reabra o compromisso."
@@ -529,7 +562,7 @@ function FormularioDoCompromisso({
       const semResposta = erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
       const aguardandoReserva = pedidoDaReserva && reservaPendente(cliente.dados, dados.tarefa);
       const aguardandoEvento = pedidoDoEvento && eventoPendente(cliente.dados);
-      edicaoIncerta.current ||= Boolean(pendente.current && semResposta);
+      edicaoIncerta.current ||= Boolean(pendente.current && envioIncerto(erro));
       if (!edicaoIncerta.current) pendente.current = null;
       setEventoExibido(aguardandoEvento);
       setReservaExibida(aguardandoReserva);
@@ -550,7 +583,7 @@ function FormularioDoCompromisso({
 
   function salvar(envio: FormEvent<HTMLFormElement>) {
     envio.preventDefault();
-    if (descartar || conferirAntes) return;
+    if (descartar || conferirAntes || mostrarHorarioAtual) return;
     const acao = acaoPendente ?? "salvar";
     if (!acaoPendente && janela.modo === "editar" && !rascunhoAlterado()) {
       fechar();
@@ -585,11 +618,13 @@ function FormularioDoCompromisso({
   return (
     <form onSubmit={salvar}>
       <DialogoCorpo>
+        {mostrarHorarioAtual && <p role="alert">{AVISO_DO_MOVIMENTO}</p>}
         {avisoDaSemana && <p role="status">{avisoDaSemana}</p>}
         {pedidoPendenteDaReserva && !ocupada && <p role="status">{avisoDaReservaIncerta}</p>}
         <fieldset
           className="agenda-campos"
           disabled={
+            mostrarHorarioAtual ||
             ocupada ||
             semRecibo ||
             Boolean(pedidoPendenteDaReserva) ||
@@ -678,7 +713,7 @@ function FormularioDoCompromisso({
           </p>
         )}
       </DialogoCorpo>
-      {!descartar && (
+      {!descartar && !mostrarHorarioAtual && (
         <DialogoRodape>
           {janela.modo === "editar" && !acaoPendente && (
             <Botao
@@ -743,6 +778,8 @@ export function JanelaDaAgenda({
   const [detalhe, setDetalhe] = useState<Detalhe | null>(janela.modo === "nova" ? {} : null);
   const [erro, setErro] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  const [mostrarHorarioAtual, setMostrarHorarioAtual] = useState(false);
+  const edicaoIncerta = useRef(false);
   const pedirDescarte = () => bloqueio.current.pedirDescarte();
   const voltarAoNovoEvento = useRef(false);
   const { fechar, finalizar } = useHistoricoDoDialogo({
@@ -752,6 +789,7 @@ export function JanelaDaAgenda({
     aoFechar() {
       if (voltarAoNovoEvento.current && !document.querySelector("dialog[open]"))
         focoAlternativo.current?.focus();
+      if (edicaoIncerta.current) aoReler();
       aoFechar();
     },
   });
@@ -847,10 +885,18 @@ export function JanelaDaAgenda({
             aoSalvar(texto, desfazer, focarNovoEvento);
           }}
           aoReler={aoReler}
+          aoConflitoDeMovimento={() => {
+            setMostrarHorarioAtual(true);
+            setDetalhe(null);
+            setTentativa((vez) => vez + 1);
+          }}
+          edicaoIncerta={edicaoIncerta}
+          mostrarHorarioAtual={mostrarHorarioAtual}
           avisoDaSemana={avisoDaSemana}
         />
       ) : (
         <DialogoCorpo>
+          {mostrarHorarioAtual && <p role="alert">{AVISO_DO_MOVIMENTO}</p>}
           {erro ? (
             <>
               <p role="alert">{erro}</p>

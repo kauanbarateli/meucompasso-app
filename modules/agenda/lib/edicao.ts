@@ -18,6 +18,9 @@ import {
   type Compromisso,
   deslocarRepeticao,
   type Horario,
+  mesmoHorario,
+  ocorreEm,
+  type Quando,
   quandoDoEvento,
   type Repeticao,
 } from "../dominio.ts";
@@ -55,15 +58,6 @@ export interface Rascunho {
 
 export const comparar = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function mesmoHorario(a: Horario, b: Horario) {
-  return (
-    a.date === b.date &&
-    a.time === b.time &&
-    a.time_zone === b.time_zone &&
-    a.duration_minutes === b.duration_minutes
-  );
-}
-
 export function dadosDaOcorrencia(ocorrencia: HorarioDaSemana, evento: EventoLido): Compromisso {
   const { definition } = evento;
   const excecao = definition.exceptions.find(
@@ -90,7 +84,8 @@ export function rascunhoDaJanela(
 ): Rascunho {
   const compromisso = janela.modo === "nova" ? undefined : janela.ocorrencia;
   const atual = compromisso && evento ? dadosDaOcorrencia(compromisso, evento) : undefined;
-  const horario = reserva?.schedule ?? atual?.schedule;
+  const horario =
+    janela.modo === "mover" ? janela.ocorrencia.schedule : (reserva?.schedule ?? atual?.schedule);
   const regra = evento?.definition.recurrence;
   const minutos = horario?.duration_minutes ?? 30;
   const date = horario?.date ?? (janela.modo === "nova" ? janela.posicao.dia : "");
@@ -127,7 +122,10 @@ function repeticaoDeslocada({ repeticaoInicial, date }: Rascunho) {
   if (!repeticaoInicial) return null;
   const { data, regra } = repeticaoInicial;
   try {
-    return deslocarRepeticao({ schedule: { date: data }, recurrence: regra }, diaCivil(date));
+    return deslocarRepeticao(
+      { schedule: { date: data }, recurrence: { ...regra, until: null } },
+      diaCivil(date),
+    );
   } catch {
     return regra;
   }
@@ -142,7 +140,7 @@ export function diasDoRascunho(rascunho: Rascunho): readonly number[] {
 }
 
 export function terminoDoRascunho(rascunho: Rascunho) {
-  return rascunho.ate ?? repeticaoDeslocada(rascunho)?.until ?? "";
+  return rascunho.ate ?? rascunho.repeticaoInicial?.regra.until ?? "";
 }
 
 export function lerEvento(rascunho: Rascunho, zona: Fuso) {
@@ -197,6 +195,66 @@ function mudancaDaExcecao(
   };
 }
 
+/** O intervalo mostrado na grade é uma condição, mesmo quando o detalhe veio de outra versão. */
+export function horarioVisto(ocorrencia: HorarioDaSemana) {
+  const { original_date, schedule } = ocorrencia;
+  return { seen: null, next: { original_date, schedule } };
+}
+
+function mesComDia(mes: number, dia: string): DiaCivil | null {
+  const ano = Math.floor(mes / 12);
+  const numero = (mes % 12) + 1;
+  try {
+    return diaCivil(`${String(ano).padStart(4, "0")}-${String(numero).padStart(2, "0")}-${dia}`);
+  } catch {
+    return null;
+  }
+}
+
+function numeroDoMes(dia: DiaCivil) {
+  return Number(dia.slice(0, 4)) * 12 + Number(dia.slice(5, 7)) - 1;
+}
+
+function inicioMensal(inicio: DiaCivil, vista: DiaCivil, destino: DiaCivil) {
+  const mesDoInicio = numeroDoMes(inicio);
+  const mesDoDestino = numeroDoMes(destino);
+  const candidato = mesDoInicio + mesDoDestino - numeroDoMes(vista);
+  for (let mes = Math.max(candidato, mesDoInicio); mes <= mesDoDestino; mes++) {
+    const data = mesComDia(mes, destino.slice(8));
+    if (data && data >= inicio) return data;
+  }
+  return destino;
+}
+
+function reagendarSerie(base: Quando, original: Horario, quando: EventoValido["quando"]) {
+  const { recurrence, schedule } = quando;
+  if (!recurrence) return quando;
+  const inicio = base.schedule.date;
+  const destino = schedule.date;
+  if (destino < inicio || (recurrence.until && destino > recurrence.until))
+    throw new RangeError("Escolha uma data dentro do período da série.");
+  const mesmoDia = mesmoHorario(schedule, original);
+  if (mesmoDia && comparar(base.recurrence, recurrence) && ocorreEm(base, destino)) {
+    return { schedule: base.schedule, recurrence };
+  }
+
+  let date: DiaCivil;
+  if (recurrence.frequency === "monthly") {
+    date = inicioMensal(inicio, original.date, destino);
+  } else {
+    const dias = (Date.parse(destino) - Date.parse(original.date)) / 86_400_000;
+    const limite = (Date.parse(destino) - Date.parse(inicio)) / 86_400_000;
+    date = somarDias(inicio, Math.max(0, Math.min(dias, limite)));
+    if (recurrence.frequency === "weekly") {
+      if (!ocorreEm({ schedule: { ...schedule, date }, recurrence }, destino))
+        throw new RangeError("Inclua na repetição o dia da semana da data escolhida.");
+      while (!ocorreEm({ schedule: { ...schedule, date }, recurrence }, date))
+        date = somarDias(date, 1);
+    }
+  }
+  return { schedule: { ...schedule, date }, recurrence };
+}
+
 export function editarComandoDeEvento(
   evento: EventoLido,
   ocorrencia: HorarioDaSemana,
@@ -207,6 +265,7 @@ export function editarComandoDeEvento(
   const { quando, ...texto } = novo;
   const base = evento.definition;
   const original = dadosDaOcorrencia(ocorrencia, evento);
+  const moveu = acao === "mover" && !mesmoHorario(quando.schedule, ocorrencia.schedule);
   if (base.recurrence && escopo === "one") {
     const { location, description, ...demais } = texto;
     const previa = base.exceptions.find(
@@ -215,7 +274,7 @@ export function editarComandoDeEvento(
     const localEnviado = location === original.location ? previa?.location : location;
     const descricaoEnviada =
       description === original.description ? previa?.description : description;
-    return mudancaDaExcecao(evento, ocorrencia, {
+    const comando = mudancaDaExcecao(evento, ocorrencia, {
       replacement: {
         ...demais,
         schedule: quando.schedule,
@@ -223,21 +282,20 @@ export function editarComandoDeEvento(
         ...(descricaoEnviada !== undefined && { description: descricaoEnviada }),
       },
     });
+    return {
+      ...comando,
+      changes: { ...comando.changes, ocorrencia_vista: horarioVisto(ocorrencia) },
+    };
   }
 
-  const vistos = quandoDoEvento(base);
-  let proximos = quandoDoEvento(quando);
-  if (base.recurrence && quando.recurrence) {
-    const dias =
-      (Date.parse(quando.schedule.date) - Date.parse(original.schedule.date)) / 86_400_000;
-    const schedule = mesmoHorario(quando.schedule, original.schedule)
-      ? base.schedule
-      : { ...quando.schedule, date: somarDias(base.schedule.date, dias) };
-    proximos = quandoDoEvento({
-      schedule,
-      recurrence: acao === "mover" ? deslocarRepeticao(base, schedule.date) : quando.recurrence,
-    });
-  }
+  const vistos = quandoDoEvento(
+    moveu && !base.recurrence ? { ...base, schedule: ocorrencia.schedule } : base,
+  );
+  const proximos = quandoDoEvento(
+    base.recurrence && quando.recurrence
+      ? reagendarSerie(base, acao === "mover" ? ocorrencia.schedule : original.schedule, quando)
+      : quando,
+  );
   const changes: Comando["changes"] = {};
   for (const campo of ["title", "location", "description", "category"] as const) {
     if (texto[campo] !== (original[campo] ?? "")) {
@@ -245,10 +303,12 @@ export function editarComandoDeEvento(
     }
   }
   if (
+    moveu ||
     !mesmoHorario(vistos.schedule, proximos.schedule) ||
     !comparar(vistos.recurrence, proximos.recurrence)
   )
     changes.quando = { seen: vistos, next: proximos };
+  if (moveu) changes.ocorrencia_vista = horarioVisto(ocorrencia);
   if (changes.quando || base.recurrence) {
     changes.exceptions_version = { seen: evento.exceptions_version, next: null };
   }

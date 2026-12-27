@@ -23,8 +23,10 @@ import {
   semanaPedida,
 } from "./contrato.ts";
 import {
+  horarioDaOcorrencia,
   inicioDaSemana,
   intervaloDoHorario,
+  mesmoHorario,
   type Ocorrencia,
   projetarIntervalo,
   projetarSemana,
@@ -43,6 +45,7 @@ import {
   impedimentoDaOcorrencia,
   removerEventos,
   reserva,
+  reservaDoTitular,
   reservaExcluida,
   reservasAtivasDaTarefa,
 } from "./lib/persistencia.ts";
@@ -72,12 +75,23 @@ const criarEvento: ComandoComImpedimento = {
   impedimento: impedirIdentificadorOcupado,
 };
 
-const editarEvento: Comando = {
+async function conflitoDoHorarioVisto(contexto: Contexto, id: Id, campos: Campos) {
+  const visto = campos.ocorrencia_vista as
+    | Pick<Ocorrencia, "original_date" | "schedule">
+    | undefined;
+  if (!visto) return null;
+  const evento = await detalheDoTitular(contexto, id);
+  const atual = evento && horarioDaOcorrencia(evento.definition, visto.original_date);
+  return atual && mesmoHorario(atual, visto.schedule) ? null : { conflito: "quando" };
+}
+
+const editarEvento: ComandoComImpedimento = {
   operacao: "editar",
   entidade: evento,
   capacidade: ESCREVER,
   campos: eventoAlterado,
   regra: recusaDaSerie,
+  impedimento: conflitoDoHorarioVisto,
 };
 
 const editarOcorrencia: ComandoComImpedimento = {
@@ -85,7 +99,12 @@ const editarOcorrencia: ComandoComImpedimento = {
   entidade: evento,
   capacidade: ESCREVER,
   campos: ocorrenciaAlterada,
-  impedimento: impedimentoDaOcorrencia,
+  async impedimento(contexto, id, campos) {
+    return (
+      (await conflitoDoHorarioVisto(contexto, id, campos)) ??
+      impedimentoDaOcorrencia(contexto, id, campos)
+    );
+  },
 };
 
 const excluirEvento: Comando = {
@@ -128,7 +147,13 @@ const moverReserva: ComandoComImpedimento = {
   entidade: reserva,
   capacidade: ESCREVER,
   campos: reservaMovida,
-  async impedimento(contexto, id) {
+  async impedimento(contexto, id, campos) {
+    const visto = campos.ocorrencia_vista as Pick<Ocorrencia, "schedule"> | undefined;
+    if (visto) {
+      const atual = await reservaDoTitular(contexto, id);
+      if (!atual || !mesmoHorario(atual.definition.schedule, visto.schedule))
+        return { conflito: "quando" };
+    }
     if (!podeLerTitulos(contexto)) return null;
     return (await detalheDaReserva(contexto, id)) ? null : tarefaAusente;
   },

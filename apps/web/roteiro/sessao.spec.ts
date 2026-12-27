@@ -38,5 +38,8 @@ test("abrir o Painel dois dias depois renova o cookie", async ({ page, context }
   await page.goto(ENDERECOS.painel);
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 
-  expect((await daSessao()).expires).toBeGreaterThan(Date.now() / 1000 + 29 * DIA);
+  const limite = Date.now() / 1000 + 29 * DIA;
+  await expect
+    .poll(async () => (await daSessao()).expires, { timeout: 10_000 })
+    .toBeGreaterThan(limite);
 });

@@ -13,3 +13,7 @@ A reserva ocupa uma linha da tabela da Agenda, distinguida pelo identificador da
 Criar uma reserva exige `agenda.escrever` e `tarefas.ler`. Sem a segunda capacidade, a Agenda devolve a mesma recusa para qualquer identificador e encerra antes de consultar Tarefas. Mover ou excluir uma reserva própria exige `agenda.escrever` e o recibo preserva o sigilo do vínculo.
 
 A consulta `reservasDaTarefa` exige `agenda.ler` e `tarefas.ler` e só lista horários ativos de tarefa visível ao titular. A janela consulta antes de oferecer outro horário após recarregar a página.
+
+**Edição da série inteira.** Em Todos, a data exibida na janela é sempre uma ocorrência da série salva. O início permanece no dia original ou depois dele. No mensal, o deslocamento segue os meses e o dia escolhido na janela. Por exemplo, mover 28 de abril para 1º de maio muda a regra para todo dia 1º, com 28 de março passando para 1º de abril. Ao trocar de semanal para mensal a partir de 24 de março, a regra passa a todo dia 24. O término mantém a data anterior, salvo se a pessoa a editar.
+
+**Horário visto.** Um movimento leva o horário da grade como condição da operação. Se o horário mudou ou a ocorrência saiu da série, a transação devolve conflito. Um novo pedido de confirmação conserva o envelope enquanto o efeito estiver em dúvida, inclusive se o serviço responde que está indisponível.

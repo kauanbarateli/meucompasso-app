@@ -598,3 +598,78 @@ it("projeta presença de descrição, herda metadados ausentes e só entrega o t
   const detalhe = (await a.consulta("detalheDoEvento", { id })).corpo.data;
   expect(detalhe.definition.description).toBe(base.description);
 });
+
+it("a agenda recusa o movimento de um horário visto na semana antes de outra edição", async () => {
+  const id = ambiente.novoId();
+  const schedule = { ...definicao.schedule, date: "2027-03-17" };
+  const visto = { schedule, recurrence: null };
+  expect((await criar({ ...definicao, ...visto }, id)).corpo.receipt.result).toBe("applied");
+  const atual = { ...visto, schedule: { ...schedule, date: "2027-03-19", time: "15:00" } };
+  expect(
+    (
+      await a.comando("editarEvento", {
+        entity_id: id,
+        observed_version: 1,
+        changes: {
+          quando: { seen: visto, next: atual },
+          exceptions_version: { seen: 0, next: null },
+        },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+
+  const recibo = (
+    await a.comando("editarEvento", {
+      entity_id: id,
+      observed_version: 2,
+      changes: {
+        quando: { seen: atual, next: atual },
+        exceptions_version: { seen: 0, next: null },
+        ocorrencia_vista: { seen: null, next: { original_date: schedule.date, schedule } },
+      },
+    })
+  ).corpo.receipt;
+
+  expect(recibo).toMatchObject({ result: "conflict", version: 2, change_number: null });
+  expect((await a.consulta("detalheDoEvento", { id })).corpo.data).toMatchObject({
+    version: 2,
+    definition: { schedule: atual.schedule },
+  });
+});
+
+it("a agenda retorna conflito para a ocorrência que estava visível e foi cancelada", async () => {
+  const id = ambiente.novoId();
+  expect((await criar(definicao, id)).corpo.receipt.result).toBe("applied");
+  const original_date = "2027-03-17";
+  const chave = "exception_2027_03_17";
+  expect(
+    (
+      await a.comando("editarOcorrencia", {
+        entity_id: id,
+        observed_version: 1,
+        changes: { quando: guardaDoHorario, [chave]: { seen: null, next: { replacement: null } } },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+
+  const schedule = { ...definicao.schedule, date: original_date };
+  const recibo = (
+    await a.comando("editarOcorrencia", {
+      entity_id: id,
+      observed_version: 2,
+      changes: {
+        quando: guardaDoHorario,
+        [chave]: {
+          seen: { replacement: null },
+          next: { replacement: { title: "Outro título", category: "work", schedule } },
+        },
+        ocorrencia_vista: { seen: null, next: { original_date, schedule } },
+      },
+    })
+  ).corpo.receipt;
+
+  expect(recibo).toMatchObject({ result: "conflict", version: 2, change_number: null });
+  expect((await a.consulta("detalheDoEvento", { id })).corpo.data.definition.exceptions).toEqual([
+    { original_date, replacement: null },
+  ]);
+});
