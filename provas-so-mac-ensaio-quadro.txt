@@ -1,0 +1,6 @@
+provas/so-mac-ensaio-quadro (e5ea00704ca8e8d2cd3beb8fa445243bde61738e): VERMELHO
+minutos: 4
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: failure, 191 s, 8 passaram, 2 falharam, 0 pulados
+  apps/mac/tests/ensaio.test.ts › o app de Mac com janela lê a tarefa em andamento da web e mantém a posição no Quadro ao recarregar ⇒ AssertionError: expected 'Pular para o conteúdo\nPainel\nTarefa…' to contain 'Tarefa em andamento da web' at /Users/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/ensaio.test.ts:438:25 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///Users/r
+  apps/mac/tests/ensaio.test.ts › o app de Mac com janela com a entrada em outra conta, nada da anterior fica na janela ⇒ Error: Não chegou: document.body.innerText.includes("Tarefa do ensaio") Pular para o conteúdo Painel Tarefas CE Conta de Ensaio Minha conta Boa noite, Conta. sábado, 26 de dezembro de 2026 Tarefas de hoje Não foi possível carregar as tarefas. Tentar de novo at Object.ate (/Users/runner/work/meucompa
