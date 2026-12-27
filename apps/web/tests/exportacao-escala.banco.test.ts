@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
+import { arquivosNoServidor } from "@app/arquivos/servidor";
 import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { contaNoServidor } from "@app/conta/servidor";
 import { criarApiDeExportacao, criarExportacao } from "@app/servidor/exportacao";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { arquivosNoServidor } from "../servidor.ts";
 
 const bytes = new TextEncoder().encode("Arquivo sintético para a medida.\n");
 const resumo = createHash("sha256").update(bytes).digest("hex");
