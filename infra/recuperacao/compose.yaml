@@ -1,0 +1,4 @@
+# O ensaio usa a configuração comum do Postgres, sem criar rede de projeto.
+services:
+  banco:
+    network_mode: bridge

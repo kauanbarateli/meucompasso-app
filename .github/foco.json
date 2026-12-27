@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/percurso-dos-quadros.test.ts", "modules/tarefas/tests/cor2-quadro.banco.test.ts", "modules/tarefas/tests/quadro.banco.test.ts", "modules/tarefas/tests/quadro.test.ts"]}
