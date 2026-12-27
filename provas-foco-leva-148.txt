@@ -1,0 +1,14 @@
+provas/foco-leva-148 (0f6d7b3b082553eded17078b1feb8f5037076158): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 372 s, 333 passaram, 4 falharam, 0 pulados
+  1x sem cookie a rota /api/conexoes/google/seletor/retorno recusa todos os métodos ⇒ AssertionError: expected [ 'GET', 303 ] to deeply equal [ 'GET', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:235:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x com cookie inventado a rota /api/conexoes/google/seletor/retorno recusa todos os métodos ⇒ AssertionError: expected [ 'GET', 303 ] to deeply equal [ 'GET', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:235:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x com sessão e texto por aceitar a rota /api/conexoes/google/seletor/autorizar responde aceite_pendente em todos os métodos ⇒ AssertionError: expected [ 'POST', 503, { error: { …(2) } } ] to match object [ 'POST', 403, …(1) ] (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x com sessão e texto por aceitar a rota /api/conexoes/google/seletor/retorno responde aceite_pendente em todos os métodos ⇒ SyntaxError: Unexpected end of JSON input at JSON.parse (<anonymous>) at parseJSONFromBytes (node:internal/deps/undici/undici:3226:19) at successSteps (node:internal/deps/undici/undici:7169:27) at consumeBody (node:internal/deps/undici/undici:7175:9) at Response.json (node:internal/deps/undici/undic
+  diferença: -   401,
+  diferença: +   303,
+  diferença: -   403,
+  diferença: +   503,
+  diferença: -       "code": "aceite_pendente",
+  diferença: +       "code": "indisponivel",
