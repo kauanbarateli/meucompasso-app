@@ -1,0 +1,6 @@
+provas/foco-cor7 (3ee6452193b2023b41bd4324a9a56fbc9fdae2f7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 41 s, 543 passaram, 2 falharam, 0 pulados
+  1x sequências sorteadas de falhas 120 sequências sem violar invariante, passando por cada tipo de falha ⇒ Error: semente 89: mac-B manda due_on=3100-01-11, que a pessoa não escolheu Mac passa para B web-A entra de novo web-A edita a0f6 {"description":"A:8"} servidor recebe de mac-B (receber) mac-B cria B:9 mac-B perde a resposta servidor recebe de web-A (receber) web-A edita a0f6 {"title":"A:11"} web-A 
+  1x semente 260, 120 passos (o branco do formulário de criação não sai na escolha, nem campo não tocado) ⇒ Error: semente 260: mac-A manda title=A:13, que a pessoa não escolheu web-A fecha web-A edita e259 {"title":"A:14","description":"A:15"} web-A exclui e259 mac-A entra de novo servidor recebe de web-A (receber) mac-A recebe a resposta (receber) web-A exclui b6a6 cópia do servidor mac-A edita b112 {"t
