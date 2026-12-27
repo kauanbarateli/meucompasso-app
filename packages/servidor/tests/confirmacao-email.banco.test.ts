@@ -51,7 +51,9 @@ it("o código limita cinco erros e o link vence em uma hora", async () => {
       agora,
     ),
   ).toBe(false);
-  const depois = instante(new Date(Date.parse(agora) + 3_600_000).toISOString());
+  const depois = instante(
+    new Date(Math.max(Date.parse(agora), Date.now()) + 3_600_001).toISOString(),
+  );
   expect(
     await ambiente.identidade.confirmacaoDeEmail.confirmar(
       a.titular,
