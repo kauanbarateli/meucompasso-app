@@ -1,0 +1,13 @@
+provas/foco-leva-2 (0be2dc8dc8b118920f30c00b2bdde34c2b68e3e1): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 61 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  ../../modules/tarefas/interface.tsx(269,10): error TS2375: Type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante | nul
+  Types of property 'due_time' are incompatible.
+  Type 'string | null | undefined' is not assignable to type 'string | null'.
+  Type 'undefined' is not assignable to type 'string | null'.
+  ../../modules/tarefas/interface.tsx(269,70): error TS2375: Type 'TarefaDoDia | { version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: Id; due_on: DiaCivil | null; completed_at: Instante | null
+  Type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante | null; }' is not assignable to type 'TarefaDoDia' with 'exactOp
+  Types of property 'due_time' are incompatible.
+  Type 'string | null | undefined' is not assignable to type 'string | null'.
