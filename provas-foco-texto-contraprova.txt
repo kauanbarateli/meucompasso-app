@@ -1,0 +1,6 @@
+provas/foco-texto-contraprova (0af66f652ae64bea55f8ed4412e3fca152dc7770): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 111 s, 2 passaram, 2 falharam, 0 pulados
+  1x [next] cadastro.spec.ts › primeira tarefa conserva o texto antes de hidratar ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByLabel('Título da tarefa') Expected: "Enviar a proposta para a Ana" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByLabel('Título da tarefa') with timeout 5000ms - waiting for getByLabel('Título da tarefa') 14 × loca
+  1x [next-safari] cadastro.spec.ts › primeira tarefa conserva o texto antes de hidratar ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByLabel('Título da tarefa') Expected: "Enviar a proposta para a Ana" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByLabel('Título da tarefa') with timeout 5000ms - waiting for getByLabel('Título da tarefa') 14 × loca
