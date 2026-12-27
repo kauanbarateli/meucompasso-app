@@ -1,4 +1,4 @@
-provas/foco-aparencia (3d1e0e95ec91bcbd698e42f9d4df44430b652fd9): VERDE
-minutos: 3
+provas/foco-aparencia (3f28c8c365b1edeb8cf3ea46f463625efc819d44): VERDE
+minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 125 s, 272 passaram, 0 falharam, 4 pulados
+foco: success, 89 s, 160 passaram, 0 falharam, 4 pulados
