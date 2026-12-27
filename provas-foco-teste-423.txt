@@ -1,0 +1,6 @@
+provas/foco-teste-423 (8f588f19b3a6115c4cb354d0d700df93be8a251a): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 50 s, 300 passaram, 1 falharam, 174 pulados
+  1x não acrescenta armazenamento do navegador fora dos usos conhecidos ⇒ AssertionError: expected [ …(9) ] to deeply equal [ …(6) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/armazenamento-do-navegador.test.ts:104:23 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@t
+  diferença: +   "apps/web/telas/primeiro-envio.ts:sessionStorage",
