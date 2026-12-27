@@ -1,0 +1,4 @@
+provas/foco-tipos-assistente-1 (316ce3f2fa9ff9e636900206b1a7dccd7396ede9): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 43 s
