@@ -1,0 +1,4 @@
+provas/foco-visual-360 (280a3ba5b8fab661b957c8fd6ccb9fb6ef597449): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 314 s, 94 passaram, 0 falharam, 126 pulados
