@@ -1,39 +1,4 @@
-provas/foco-tipos-sistema (2b302cade13c698dabee652c189ef771d34cfb42): VERMELHO
+provas/foco-tipos-sistema (d6f6aad66cdfdf1873b4bda82c388d1b998998cc): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 23 s
-  $ tsc -b
-  $ biome check --error-on-warnings .
-  apps/web/tests/cofre-compilado.banco.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Formatter would have printed the following content:
-      161 161 │                   expect(cofre.status).toBe(404);
-      162 162 │                   expect(resposta.cabecalhos["x-middleware-rewrite"]).toBeUndefined();
-      163     │ - ················expect(resposta.cabecalhos["content-security-policy"]).toContain("'strict-dynamic'");
-      164     │ - ················expect(resposta.cabecalhos["content-security-policy"]).not.toContain("'wasm-unsafe-eval'");
-          163 │ + ················expect(resposta.cabecalhos["content-security-policy"]).toContain(
-          164 │ + ··················"'strict-dynamic'",
-          165 │ + ················);
-          166 │ + ················expect(resposta.cabecalhos["content-security-policy"]).not.toContain(
-          167 │ + ··················"'wasm-unsafe-eval'",
-          168 │ + ················);
-      165 169 │                   expect(textoAusente + textoOutro).not.toMatch(/cofre/i);
-      166 170 │                 }
-  apps/web/tests/rota-privada.banco.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Formatter would have printed the following content:
-       42  42 │       expect(resposta.headers.get("content-security-policy")).toContain("'nonce-");
-       43  43 │       expect(resposta.headers.has("x-middleware-rewrite")).toBe(false);
-       44     │ - ····expect((await·abrir("/abcde",·fora.cabecalhos)).headers.get("content-security-policy")).not.toContain(
-       45     │ - ······"'wasm-unsafe-eval'",
-       46     │ - ····);
-           44 │ + ····expect(
-           45 │ + ······(await·abrir("/abcde",·fora.cabecalhos)).headers.get("content-security-policy"),
-           46 │ + ····).not.toContain("'wasm-unsafe-eval'");
-       47  47 │     } finally {
-       48  48 │       vi.stubEnv("COFRE_CONTAS_DE_TESTE", "");
-  Checked 1073 files in 1173ms. No fixes applied.
-  Found 2 errors.
-  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Some errors were emitted while running checks.
-  [ELIFECYCLE] Command failed with exit code 1.
-  $ node config/fronteiras/verificar.ts
-  Fronteiras: nenhuma violação.
+tipos: success, 25 s
