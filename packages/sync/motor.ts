@@ -438,7 +438,11 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     exigir(
       Object.values(comando.changes).every(({ next, seen }) =>
         [next, ...(seen === undefined ? [] : [seen])].every(
-          (valor) => valor === null || ["string", "number", "boolean"].includes(typeof valor),
+          (valor) =>
+            valor === null ||
+            typeof valor === "string" ||
+            typeof valor === "boolean" ||
+            (typeof valor === "number" && Number.isFinite(valor)),
         ),
       ),
       "Valor inválido.",

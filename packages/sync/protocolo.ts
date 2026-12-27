@@ -36,17 +36,21 @@ export function bytesDe(valor: unknown): number {
 
 /** Compara envelopes pelo conteúdo, independente da ordem das chaves dos objetos. */
 export function impressaoDoComando(valor: unknown): string {
-  function ordenar(item: unknown): unknown {
-    if (Array.isArray(item)) return item.map(ordenar);
-    if (item === null || typeof item !== "object") return item;
+  function escrever(item: unknown): string | undefined {
+    if (typeof item === "number" && !Number.isFinite(item)) return String(item);
+    if (Array.isArray(item))
+      return `[${Array.from(item, (valor) => escrever(valor) ?? "null").join(",")}]`;
+    if (item === null || typeof item !== "object") return JSON.stringify(item);
     const objeto = item as Record<string, unknown>;
-    return Object.fromEntries(
-      Object.keys(objeto)
-        .sort()
-        .map((chave) => [chave, ordenar(objeto[chave])]),
-    );
+    const pares = Object.keys(objeto)
+      .sort()
+      .flatMap((chave) => {
+        const valor = escrever(objeto[chave]);
+        return valor === undefined ? [] : [`${JSON.stringify(chave)}:${valor}`];
+      });
+    return `{${pares.join(",")}}`;
   }
-  return JSON.stringify(ordenar(valor));
+  return escrever(valor) ?? "undefined";
 }
 
 export type Valor = string | number | boolean | null;
