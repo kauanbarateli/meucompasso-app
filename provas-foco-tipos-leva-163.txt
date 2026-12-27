@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-163 (209506cd87f1d468507b0e5b5261d7f973152c6e): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 27 s
+  $ tsc -b
+  apps/mac/pacote/painel.tsx(169,64): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'Proposta' does not exist in type 'Attributes'.
+  apps/web/servidor/montagem.ts(242,39): error TS2345: Argument of type 'readonly [{ id: "conta"; desativacao: { readonly desativavel: false; readonly motivo: "A Conta guarda o seu acesso e não pode ser desativada."; }; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; ... 6 more ...; cri
+    Type 'ModuloNoServidor | { id: "conta"; desativacao: { readonly desativavel: false; readonly motivo: "A Conta guarda o seu acesso e não pode ser desativada."; }; ... 8 more ...; criar: ...; } | ... 15 more ... | ModuloDeclarado' is not assignable to type 'ModuloDeclarado'.
+      Type 'ModuloNoServidor' is not assignable to type 'ModuloDeclarado' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+        Type 'ModuloNoServidor' is not assignable to type '{ desativacao: Desativacao; }'.
+          Property 'desativacao' is optional in type 'ModuloNoServidor' but required in type '{ desativacao: Desativacao; }'.
+  apps/web/telas/painel.ts(160,64): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'Proposta' does not exist in type 'Attributes'.
+  modules/estudos/servidor.ts(433,11): error TS2353: Object literal may only specify known properties, and 'excluir' does not exist in type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; ex
+  modules/estudos/servidor.ts(433,19): error TS7006: Parameter 'contexto' implicitly has an 'any' type.
+  modules/projetos/lib/vinculos.ts(287,15): error TS2345: Argument of type '{ owner_id: Id; id: Id; version: number; project_id: Id; kind: string; target_id: Id; removed_at: null; created_at: Instante; changed_at: Instante; changed_channel: string; }' is not assignable to parameter of type 'InsertExpr
+    Types of property 'changed_channel' are incompatible.
+      Type 'string' is not assignable to type 'ValueExpression<Tabelas, "project_links", "agente" | "assistente" | "mac" | "timbro" | "trabalho" | "web"> | undefined'.
+  packages/cliente/lote.ts(183,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  apps/web/servidor/montagem.ts(242,39): error TS2345: Argument of type 'readonly [{ id: "conta"; desativacao: { readonly desativavel: false; readonly motivo: "A Conta guarda o seu acesso e não pode ser desativada."; }; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; ... 6 more ...; cri
+    Type 'ModuloNoServidor | { readonly perguntas: readonly [FonteDePergunta]; readonly acoes: readonly [AcaoProponivel]; readonly busca: { readonly fontes: readonly [{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; } & ...]; }; ... 8 more ...; readonly
+      Type 'ModuloNoServidor' is not assignable to type 'ModuloDeclarado' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+        Type 'ModuloNoServidor' is not assignable to type '{ desativacao: Desativacao; }'.
+          Property 'desativacao' is optional in type 'ModuloNoServidor' but required in type '{ desativacao: Desativacao; }'.
+  apps/web/telas/painel.ts(160,64): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'Proposta' does not exist in type 'Attributes'.
+  modules/estudos/servidor.ts(433,11): error TS2353: Object literal may only specify known properties, and 'excluir' does not exist in type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; ex
+  modules/estudos/servidor.ts(433,19): error TS7006: Parameter 'contexto' implicitly has an 'any' type.
+  modules/projetos/lib/vinculos.ts(287,15): error TS2345: Argument of type '{ owner_id: Id; id: Id; version: number; project_id: Id; kind: string; target_id: Id; removed_at: null; created_at: Instante; changed_at: Instante; changed_channel: string; }' is not assignable to parameter of type 'InsertExpr
+    Types of property 'changed_channel' are incompatible.
+      Type 'string' is not assignable to type 'ValueExpression<Tabelas, "project_links", "agente" | "assistente" | "mac" | "timbro" | "trabalho" | "web"> | undefined'.
+  packages/cliente/lote.ts(183,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  packages/cliente/lote.ts(183,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  packages/ui/tests/selecao-multipla.test.ts(2,28): error TS6142: Module '../selecao-multipla.tsx' was resolved to '/home/runner/work/meucompasso-app/meucompasso-app/packages/ui/selecao-multipla.tsx', but '--jsx' is not set.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1989 files in 1616ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
