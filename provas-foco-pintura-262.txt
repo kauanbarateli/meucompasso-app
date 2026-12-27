@@ -1,0 +1,4 @@
+provas/foco-pintura-262 (f106d914f91d28bc4fe687d35dbc25abeb6c4b83): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 308 s, 231 passaram, 0 falharam, 0 pulados
