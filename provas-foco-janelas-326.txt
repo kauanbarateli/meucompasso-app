@@ -1,0 +1,5 @@
+provas/foco-janelas-326 (a43075fcab6d5b26dcfc7ec6786ee664131653a7): VERMELHO
+minutos: 13
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 773 s, 213 passaram, 1 falharam, 73 pulados
+  1x [next-safari] estudos.spec.ts › cria o plano até a prova, mostra a prévia e fixa uma sessão ⇒ linha 169: Error: Test timeout of 30000ms exceeded 167 | ), 168 | ) > 169 | .toBe(true); | ^ 170 | await page.keyboard.press("Escape"); 171 | await expect(sessao).toBeHidden(); 172 | await expect(plano).toBeVisible(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/estudos.spec
