@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-129 (b0f7aadde704bf3aac619e48cc0a98085a6195c4): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 33 s
+  $ tsc -b
+  modules/conexoes/lib/consulta-drive.ts(17,11): error TS2322: Type '(contexto: Contexto, { conexao }: { conexao: string; }) => Promise<{ conta: string; itens: unknown[]; mais: boolean; } | null>' is not assignable to type '(contexto: Contexto, entrada: { conexao: string; }) => Promise<{ conta: string
+    Type 'Promise<{ conta: string; itens: unknown[]; mais: boolean; } | null>' is not assignable to type 'Promise<{ conta: string; itens: { id: string; nome: string | null; destino: string | null; disponivel: boolean; }[]; mais: boolean; } | null>'.
+      Type '{ conta: string; itens: unknown[]; mais: boolean; } | null' is not assignable to type '{ conta: string; itens: { id: string; nome: string | null; destino: string | null; disponivel: boolean; }[]; mais: boolean; } | null'.
+        Type '{ conta: string; itens: unknown[]; mais: boolean; }' is not assignable to type '{ conta: string; itens: { id: string; nome: string | null; destino: string | null; disponivel: boolean; }[]; mais: boolean; }'.
+          Types of property 'itens' are incompatible.
+            Type 'unknown[]' is not assignable to type '{ id: string; nome: string | null; destino: string | null; disponivel: boolean; }[]'.
+              Type 'unknown' is not assignable to type '{ id: string; nome: string | null; destino: string | null; disponivel: boolean; }'.
+  modules/conexoes/lib/consulta-drive.ts(37,36): error TS2345: Argument of type '(this: undefined, { id: local }: { id: Id; }) => { id: Id; nome: null; destino: null; disponivel: boolean; }[] | { id: Id; nome: string; destino: string; disponivel: boolean; }[]' is not assignable to parameter of type '(
+    Type '{ id: Id; nome: null; destino: null; disponivel: boolean; }[] | { id: Id; nome: string; destino: string; disponivel: boolean; }[]' is not assignable to type 'readonly { id: Id; nome: null; destino: null; disponivel: boolean; }[] | { id: Id; nome: null; destino: null; disponivel: boolean; }'.
+      Type '{ id: Id; nome: string; destino: string; disponivel: boolean; }[]' is not assignable to type 'readonly { id: Id; nome: null; destino: null; disponivel: boolean; }[] | { id: Id; nome: null; destino: null; disponivel: boolean; }'.
+        Type '{ id: Id; nome: string; destino: string; disponivel: boolean; }[]' is not assignable to type 'readonly { id: Id; nome: null; destino: null; disponivel: boolean; }[]'.
+          Type '{ id: Id; nome: string; destino: string; disponivel: boolean; }' is not assignable to type '{ id: Id; nome: null; destino: null; disponivel: boolean; }'.
+            Types of property 'nome' are incompatible.
+              Type 'string' is not assignable to type 'null'.
+  modules/conexoes/lib/navegacao-drive.ts(37,15): error TS2339: Property 'rows' does not exist on type '{ external_id: any; id: any; }[]'.
+  modules/conexoes/lib/navegacao-drive.ts(44,26): error TS7006: Parameter 'item' implicitly has an 'any' type.
+  packages/conectores/google/drive.ts(319,9): error TS2552: Cannot find name 'signal'. Did you mean 'sinal'?
+  apps/web/tests/conexoes/drive-seletor.banco.test.ts(244,58): error TS2339: Property 'excluir' does not exist on type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; exportar(contexto: Cont
+  modules/conexoes/lib/consulta-drive.ts(17,11): error TS2322: Type '(contexto: Contexto, { conexao }: { conexao: string; }) => Promise<{ conta: string; itens: unknown[]; mais: boolean; } | null>' is not assignable to type '(contexto: Contexto, entrada: { conexao: string; }) => Promise<{ conta: string
+    Type 'Promise<{ conta: string; itens: unknown[]; mais: boolean; } | null>' is not assignable to type 'Promise<{ conta: string; itens: { id: string; nome: string | null; destino: string | null; disponivel: boolean; }[]; mais: boolean; } | null>'.
+      Type '{ conta: string; itens: unknown[]; mais: boolean; } | null' is not assignable to type '{ conta: string; itens: { id: string; nome: string | null; destino: string | null; disponivel: boolean; }[]; mais: boolean; } | null'.
+        Type '{ conta: string; itens: unknown[]; mais: boolean; }' is not assignable to type '{ conta: string; itens: { id: string; nome: string | null; destino: string | null; disponivel: boolean; }[]; mais: boolean; }'.
+          Types of property 'itens' are incompatible.
+            Type 'unknown[]' is not assignable to type '{ id: string; nome: string | null; destino: string | null; disponivel: boolean; }[]'.
+              Type 'unknown' is not assignable to type '{ id: string; nome: string | null; destino: string | null; disponivel: boolean; }'.
+  modules/conexoes/lib/consulta-drive.ts(37,36): error TS2345: Argument of type '(this: undefined, { id: local }: { id: Id; }) => { id: Id; nome: null; destino: null; disponivel: boolean; }[] | { id: Id; nome: string; destino: string; disponivel: boolean; }[]' is not assignable to parameter of type '(
+    Type '{ id: Id; nome: null; destino: null; disponivel: boolean; }[] | { id: Id; nome: string; destino: string; disponivel: boolean; }[]' is not assignable to type 'readonly { id: Id; nome: null; destino: null; disponivel: boolean; }[] | { id: Id; nome: null; destino: null; disponivel: boolean; }'.
+      Type '{ id: Id; nome: string; destino: string; disponivel: boolean; }[]' is not assignable to type 'readonly { id: Id; nome: null; destino: null; disponivel: boolean; }[] | { id: Id; nome: null; destino: null; disponivel: boolean; }'.
+        Type '{ id: Id; nome: string; destino: string; disponivel: boolean; }[]' is not assignable to type 'readonly { id: Id; nome: null; destino: null; disponivel: boolean; }[]'.
+          Type '{ id: Id; nome: string; destino: string; disponivel: boolean; }' is not assignable to type '{ id: Id; nome: null; destino: null; disponivel: boolean; }'.
+            Types of property 'nome' are incompatible.
+              Type 'string' is not assignable to type 'null'.
+  modules/conexoes/lib/navegacao-drive.ts(37,15): error TS2339: Property 'rows' does not exist on type '{ external_id: any; id: any; }[]'.
+  modules/conexoes/lib/navegacao-drive.ts(44,26): error TS7006: Parameter 'item' implicitly has an 'any' type.
+  packages/conectores/google/drive.ts(319,9): error TS2552: Cannot find name 'signal'. Did you mean 'sinal'?
+  packages/conectores/google/drive.ts(319,9): error TS2552: Cannot find name 'signal'. Did you mean 'sinal'?
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1878 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
