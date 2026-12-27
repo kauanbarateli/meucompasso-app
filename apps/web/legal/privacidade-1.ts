@@ -56,7 +56,7 @@ export default {
           paraQue:
             "Guardar as ideias que você anota e lembrar no que cada uma virou: tarefa ou livro.",
           prazo:
-            "Enquanto a conta existir. Uma captura excluída volta em até 30 dias e é apagada em até 33.",
+            "Enquanto a conta existir. Você pode restaurar uma captura até o 30º dia após a exclusão. A limpeza diária apaga a captura em até 33 dias após a exclusão.",
         },
         {
           nome: "Seus eventos e reservas na Agenda",

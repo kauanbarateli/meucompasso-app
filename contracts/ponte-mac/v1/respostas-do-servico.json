@@ -520,6 +520,7 @@
       "corrigirRegistroDeLeitura",
       "excluirRegistroDeLeitura",
       "desfazerExclusaoDeLeitura",
+      "desfazerCadastroDeLivro",
       "configurarCofre",
       "confirmarCofre"
     ],
@@ -2316,6 +2317,40 @@
         "result": "rejected",
         "code": "pagina_acima_do_total",
         "message": "A página não pode passar do total do livro.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo livro_com_registros leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "livro_com_registros",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "livro_com_registros",
+        "message": "Este livro já tem leitura registrada.",
         "version": null,
         "change_number": null,
         "recorded_at": "2026-12-26T13:04:05.000Z",

@@ -127,7 +127,9 @@ describe("converter em tarefa", () => {
       conversao(id, ambiente.novoId(), "livro", livro),
     );
 
-    expect(repetida.corpo).toEqual(primeira.corpo);
+    // Cada pedido tem o seu `request_id`; o recibo é o mesmo.
+    expect(primeira.corpo).toMatchObject({ receipt: { result: "applied", version: 2 } });
+    expect(repetida.corpo.receipt).toEqual(primeira.corpo.receipt);
     expect(doOutro.corpo).toMatchObject({ receipt: { result: "applied", version: 2, code: null } });
     expect(await tarefas(a)).toHaveLength(1);
     expect(

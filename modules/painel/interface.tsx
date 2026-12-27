@@ -26,10 +26,13 @@ export function CabecalhoDoPainel({
   pessoa,
   agora,
   erro,
+  acoes,
 }: {
   pessoa: { nome: string; fuso: Fuso } | null;
   agora: Instante;
   erro: boolean;
+  /** Ações que a casca registra no canto do cabeçalho. */
+  acoes?: ReactNode;
 }) {
   const cabecalho = pessoa ? montarCabecalho({ agora, ...pessoa }) : null;
   return (
@@ -44,6 +47,7 @@ export function CabecalhoDoPainel({
         </p>
       )}
       {!cabecalho && !erro && <div aria-hidden="true" className="painel-cabecalho-espera" />}
+      {acoes && <div className="painel-cabecalho-acoes">{acoes}</div>}
     </header>
   );
 }

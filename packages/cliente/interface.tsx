@@ -537,6 +537,17 @@ export function useRegistrarConsultaDoBloco(nome: string) {
   useContext(ConsultasDoBloco)?.add(nome);
 }
 
+/** Para quem grava algo que outra tela lê: as consultas citadas são lidas de novo. */
+export function useRevalidar() {
+  const consultas = useQueryClient();
+  return useCallback(
+    (nomes: readonly string[]) => {
+      for (const nome of nomes) void consultas.invalidateQueries({ queryKey: [nome] });
+    },
+    [consultas],
+  );
+}
+
 export function useConsulta<Dados>(
   nome: string,
   {

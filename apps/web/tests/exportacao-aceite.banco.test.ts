@@ -175,6 +175,7 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.task_positions",
       "public.ai_permissions",
       "public.ai_usage",
+      "public.captures",
       ...Object.keys(TABELAS_TECNICAS),
     ].sort(),
   );

@@ -225,6 +225,29 @@
   font: var(--mc-type-introducao);
 }
 
+.painel-cabecalho-acoes {
+  position: absolute;
+  z-index: 2;
+  top: 19px;
+  right: var(--mc-space-34);
+  display: flex;
+  gap: var(--mc-space-8);
+}
+
+/* Estreito, as ações ficam abaixo da data, sem cobrir a saudação. */
+@media (max-width: 767px) {
+  .painel-cabecalho:has(.painel-cabecalho-acoes) {
+    height: auto;
+    min-height: var(--mc-altura-faixa-painel);
+  }
+
+  .painel-cabecalho-acoes {
+    position: relative;
+    top: var(--mc-space-12);
+    right: auto;
+  }
+}
+
 .painel-foto {
   position: absolute;
   right: 0;

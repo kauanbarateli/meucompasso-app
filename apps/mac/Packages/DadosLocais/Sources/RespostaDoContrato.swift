@@ -50,6 +50,7 @@ enum RespostaDoContrato {
         "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
         "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
         "pagina_acima_do_total": "A página não pode passar do total do livro.",
+        "livro_com_registros": "Este livro já tem leitura registrada.",
         "situacao_invalida": "Essa mudança de situação não está disponível.",
     ]
 

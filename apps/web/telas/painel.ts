@@ -3,6 +3,12 @@
 import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
 import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import {
+  AtalhoDePendentes,
+  BotaoCapturar,
+  origemDaTarefa,
+  TelaCapturas,
+} from "@app/captura/interface";
 import { useCliente } from "@app/cliente/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
@@ -19,7 +25,7 @@ import {
   ContadorDeTarefas,
   ListaDeTarefas,
 } from "@app/tarefas/interface";
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
@@ -33,7 +39,10 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeLeituraAtual,
   blocoDaAgenda,
 ];
-export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
+  acaoDeReservarTempo,
+  origemDaTarefa,
+];
 const TelaPainel = () => {
   const { dados, erro } = useMinhaConta();
   const { relogio } = useCliente();
@@ -44,11 +53,29 @@ const TelaPainel = () => {
       pessoa: dados?.fuso ? { ...dados, fuso: dados.fuso } : null,
       agora: relogio.agora(),
       erro: Boolean(erro || (dados && !dados.fuso)),
+      acoes: createElement(
+        Fragment,
+        null,
+        createElement(AtalhoDePendentes),
+        createElement(BotaoCapturar),
+      ),
     }),
     createElement(Painel, { blocos: BLOCOS }),
   );
 };
 const TelaTarefas = () => createElement(ListaDeTarefas);
+const TelaDasCapturas = () => {
+  const { dados } = useMinhaConta();
+  return createElement(TelaCapturas, { fuso: dados?.fuso ?? undefined });
+};
+/** Aberta pelo Painel: entra no menu só enquanto se está nela. */
+export const CAPTURAS: TelaRegistrada = {
+  id: "capturas",
+  titulo: "Capturas",
+  endereco: ENDERECOS.capturas,
+  icone: "lista",
+  Tela: TelaDasCapturas,
+};
 export const SECOES: readonly SecaoDeAjustes[] = [
   {
     id: "perfil",

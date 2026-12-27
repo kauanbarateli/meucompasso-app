@@ -490,6 +490,9 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           controle.drive ?? { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false }
         );
       }
+      // A captura grava no serviço; aqui ela só não tem nada.
+      if (nome === "contagemDeCapturas") return { pendentes: 0 };
+      if (nome === "capturaDeOrigem") return { captura: null };
       if (nome !== "tarefasDeHoje") throw new FalhaDeDados("nao_encontrado", "Sem consulta.");
       if (controle.tarefasInvalidas === "vazia") return {};
       const resposta = montarTarefasDeHoje({
