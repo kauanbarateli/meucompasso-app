@@ -1,4 +1,4 @@
-provas/foco-tipos-sair-pendente (7c14670c6ae05636337477fd8d598cbbf8cca1d4): VERDE
+provas/foco-tipos-sair-pendente (42ace57c3171d4a71128356d13a6cd06c176dd1e): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 26 s
+tipos: success, 24 s
