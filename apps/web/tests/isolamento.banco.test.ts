@@ -208,6 +208,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "conexao",
       // O fuso da conta se prova em fuso-da-conta.banco.test.ts: ela não nasce por comando.
       "conta",
+      "encerramentoDeTranscricao",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
@@ -235,6 +236,30 @@ it("B não desconecta a conta conectada de A pelo registro da montagem", async (
     expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
   }
   expect(await linhasDe("connections", a.titular)).toEqual(antes);
+});
+
+it("B não encerra o aparelho de transcrição de A", async () => {
+  const aparelho = "a".repeat(43);
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
+     VALUES ($1, 'timbro', $2, 'Aparelho sintético', '0.1.0', now())`,
+    [a.titular, aparelho],
+  );
+  const antes = await ambiente.comoAdmin(
+    "SELECT generation, ended_at FROM identity.device WHERE owner_id = $1 AND client_id = 'timbro' AND id = $2",
+    [a.titular, aparelho],
+  );
+  const tentativa = await b.comando("encerrarConexaoDeTranscricao", {
+    changes: { device_id: { next: aparelho } },
+  });
+  expect(tentativa.status).toBe(200);
+  expect(tentativa.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT generation, ended_at FROM identity.device WHERE owner_id = $1 AND client_id = 'timbro' AND id = $2",
+      [a.titular, aparelho],
+    ),
+  ).toEqual(antes);
 });
 
 describe.each(ENTIDADES)("$tipo", (entidade) => {

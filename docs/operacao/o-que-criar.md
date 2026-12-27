@@ -16,7 +16,7 @@ Nada disto foi feito. Na ordem. Preços e limites lidos nas páginas oficiais em
 | 10 | Cria o token da Vercel, que precisa alcançar **os dois** projetos (mesma conta ou time), e, em cada projeto, o segredo de [Protection Bypass for Automation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation) | o token publica; o segredo abre a candidata protegida para a conferência | grátis, em todos os planos |
 | 11 | Grava no GitHub, para `ENSAIO_` e `PRODUCAO_`: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_AUTOMATION_BYPASS_SECRET` | o workflow os lê só no passo que publica. O `ENSAIO_BANCO_MIGRADOR_URL` é lido também antes de a produção publicar, para conferir que o ensaio não tem pendência | grátis |
 
-Depois disso: em `infra/ambientes`, o endereço, o `projetoNaVercel` e a impressão do banco reais de cada ambiente; uma primeira publicação no ensaio, conferindo a [lista abaixo](#o-que-conferir-na-primeira-publicação); e a variável `PUBLICACAO_LIGADA=sim` no repositório. Domínio e e-mail são de OP-03.
+Depois disso: em `infra/ambientes`, o endereço, o `projetoNaVercel` e a impressão do banco reais de cada ambiente; uma primeira publicação no ensaio, conferindo a [lista abaixo](#o-que-conferir-na-primeira-publicação); e a variável `PUBLICACAO_LIGADA=sim` no repositório. Para o domínio e o envio de e-mail, veja [E-mail](email.md).
 
 ## O que conferir na primeira publicação
 
