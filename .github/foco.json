@@ -1,1 +1,1 @@
-{"testes": ["apps/web/tests/rota-privada.banco.test.ts", "apps/web/tests/sessao.banco.test.ts", "apps/web/tests/isolamento.banco.test.ts", "apps/web/tests/privadas.banco.test.ts", "modules/cofre"]}
+{"testes": ["apps/web/tests/cabecalhos.test.ts", "apps/web/tests/rota-privada.banco.test.ts", "apps/web/tests/sessao.banco.test.ts", "modules/cofre", "apps/web/tests/isolamento.banco.test.ts", "apps/mac/tests/contrato-dos-modulos.test.ts", "apps/web/tests/privadas.banco.test.ts"]}
