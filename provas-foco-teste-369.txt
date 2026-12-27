@@ -1,0 +1,5 @@
+provas/foco-teste-369 (af284d0955ecc2eea0d774c4b4331c898967c6d7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 53 s, 130 passaram, 1 falharam, 0 pulados
+  1x a política de agora diz o que guarda das ações em outros serviços, sem prometer que algum está ligado ⇒ AssertionError: expected '{"titulo":"Ações em outros serviços",…' to contain 'Hoje nenhum serviço está ligado' at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:110:19 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+
