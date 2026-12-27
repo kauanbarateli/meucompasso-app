@@ -1,0 +1,4 @@
+provas/foco-encerrar-72 (bcdde23200e69061cc73bad99f64d174a9ab99bc): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 39 s, 219 passaram, 0 falharam, 0 pulados
