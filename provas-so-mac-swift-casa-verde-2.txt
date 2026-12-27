@@ -1,0 +1,4 @@
+provas/so-mac-swift-casa-verde-2 (0af9e695ec714df7559ada73a73abd06059e3c84): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 216 s, 241 passaram, 0 falharam, 1 pulados
