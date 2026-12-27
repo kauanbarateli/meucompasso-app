@@ -1,0 +1,4 @@
+provas/foco-tipos-carga-tipos-3 (7d7a891ae4a8939a0fc84902389eb73fc1d817eb): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 44 s
