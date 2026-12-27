@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { SEGREDOS_SORTEADOS } from "../alvo.ts";
+import { SEGREDO_DO_EMAIL, SEGREDOS_SORTEADOS } from "../alvo.ts";
 
 interface Passo {
   uses?: string;
@@ -168,7 +168,7 @@ jobs:
     const publica = passos.findIndex(({ run }) => run?.includes("publicar.ts"));
     const variaveis = passos[publica]?.env ?? {};
     const exigidas = [
-      ...["BANCO_MIGRADOR_URL", "BANCO_SERVICO_URL", ...SEGREDOS_SORTEADOS],
+      ...["BANCO_MIGRADOR_URL", "BANCO_SERVICO_URL", ...SEGREDOS_SORTEADOS, SEGREDO_DO_EMAIL],
       ...["VERCEL_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID"],
       "VERCEL_AUTOMATION_BYPASS_SECRET",
     ];

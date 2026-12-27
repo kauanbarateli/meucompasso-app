@@ -19,7 +19,7 @@
   background: var(--mc-texto-principal);
   color: var(--mc-superficie-painel);
   font: var(--mc-type-mini);
-  line-height: 18px;
+  line-height: var(--mc-size-18);
 }
 .avisos-janela.dialogo {
   width: min(484px, calc(100vw - var(--mc-space-32)));
@@ -34,7 +34,7 @@
 }
 /* As linhas passam 11 além do corpo, como no quadro: x17 na janela de 484. */
 .avisos-lista {
-  margin: 0 -11px;
+  margin: 0 calc(-1 * var(--mc-space-11));
   padding: 0;
   list-style: none;
   max-height: 50vh;
@@ -42,7 +42,7 @@
 }
 .avisos-lista li + li {
   margin-top: var(--mc-space-2);
-  border-top: 1px solid var(--mc-superficie-linha);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
 }
 .avisos-linha {
   display: grid;
@@ -56,8 +56,7 @@
   border-radius: var(--mc-radius-8);
   background: none;
   color: var(--mc-texto-principal);
-  font: var(--mc-type-linha);
-  font-weight: 600;
+  font: var(--mc-type-linha-forte);
   text-align: left;
   cursor: pointer;
 }
@@ -65,8 +64,8 @@
   background: var(--mc-superficie-botao);
 }
 .avisos-linha:focus-visible {
-  outline: 3px solid var(--mc-controle-foco);
-  outline-offset: -3px;
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: calc(-1 * var(--mc-foco-largura));
 }
 .avisos-linha svg {
   width: 100%;

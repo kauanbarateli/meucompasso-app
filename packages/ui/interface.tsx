@@ -8,6 +8,7 @@ import {
   BookOpen,
   CalendarCheck,
   CalendarDays,
+  Camera,
   ChartColumn,
   Check,
   CheckCircle2,
@@ -29,6 +30,7 @@ import {
   FolderClosed,
   Folders,
   Footprints,
+  Globe,
   GraduationCap,
   HardDrive,
   LayoutDashboard,
@@ -39,6 +41,7 @@ import {
   Mail,
   Minus,
   Pause,
+  Pencil,
   Plug,
   Plus,
   Search,
@@ -116,6 +119,7 @@ const icones = {
   "calendar-days": CalendarDays,
   biblioteca: BookOpen,
   calendario: CalendarDays,
+  camera: Camera,
   "calendario-marcado": CalendarCheck,
   capelo: GraduationCap,
   chama: Flame,
@@ -124,10 +128,12 @@ const icones = {
   concluido: CheckCircle2,
   detalhe: ChevronDown,
   erro: AlertCircle,
+  editar: Pencil,
   eye: Eye,
   "eye-off": EyeOff,
   fechar: X,
   informacao: CircleHelp,
+  globo: Globe,
   lista: ClipboardList,
   mail: Mail,
   "lista-simples": List,
@@ -159,7 +165,7 @@ export function Icone({
 }: {
   nome: NomeIcone;
   className?: string;
-  tamanho?: 14 | 16 | 17 | 18 | 19 | 20;
+  tamanho?: 14 | 15 | 16 | 17 | 18 | 19 | 20;
 }) {
   const Desenho = icones[nome];
   return (

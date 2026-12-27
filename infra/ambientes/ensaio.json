@@ -1,6 +1,7 @@
 {
   "nome": "ensaio",
   "origem": "https://ensaio.exemplo.invalid",
+  "remetente": "nao-responda@ensaio.exemplo.invalid",
   "regiao": "gru1",
   "projetoNaVercel": "prj_exemplo_ensaio",
   "impressaoDoBanco": "ffcbe699dedb009be5961178bce158739b119e589a52bafd71574db202d72a8e",

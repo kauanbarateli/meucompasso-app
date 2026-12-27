@@ -5,7 +5,7 @@ import { AjustesDeIa } from "@app/assistente/interface";
 import { AjustesDeAvisos, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
-import { SugestaoDeFuso, useMinhaConta } from "@app/conta/interface";
+import { AtalhosDoPerfil, SugestaoDeFuso, usePessoaDoPerfil } from "@app/conta/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
@@ -43,19 +43,20 @@ export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
 const enderecoDoItem = (tipo: string) =>
   tipo === "tarefa" ? { tela: ENDERECOS.tarefas, parametro: "tarefa" } : null;
 const TelaPainel = () => {
-  const { dados, erro } = useMinhaConta();
+  const { pessoa, erro } = usePessoaDoPerfil();
   const { relogio } = useCliente();
   return createElement(
     "div",
     null,
     createElement(CabecalhoDoPainel, {
-      pessoa: dados?.fuso ? { ...dados, fuso: dados.fuso } : null,
+      pessoa,
       agora: relogio.agora(),
-      erro: Boolean(erro || (dados && !dados.fuso)),
+      erro,
       acoes: createElement(SinoDeAvisos, { enderecoDoItem }),
     }),
     createElement(SugestaoDeFuso, { Previa: PreviaNaTroca }),
     createElement(Painel, { blocos: BLOCOS }),
+    createElement(AtalhosDoPerfil),
   );
 };
 const TelaTarefas = () => createElement(ListaDeTarefas);
