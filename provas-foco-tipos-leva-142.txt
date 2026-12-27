@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-142 (8ba9fdbd3527fd13e6f979df08bc5e672545f6c7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 32 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  modules/agenda/lib/agenda.css format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      692 692 │   }
+      693 693 │
+      694     │ - .agenda-pessoas·{·display:·flex;·align-items:·center;·min-height:·var(--mc-size-20);·}
+      695     │ - .agenda-pessoa·{·display:·inline-grid;·place-items:·center;·overflow:·hidden;·width:·var(--mc-size-20);·height:·var(--mc-size-20);·flex:·none;·border-radius:·var(--mc-radius-20);·background:·var(--mc-superficie-trabalho);·color:·var(--mc-texto-principal);·}
+      696     │ - .agenda-pessoa·+·.agenda-pessoa·{·margin-inline-start:·calc(-1·*·var(--mc-space-6));·}
+      697     │ - .agenda-pessoa·img·{·width:·100%;·height:·100%;·object-fit:·cover;·}
+      698     │ - .agenda-pessoas[data-painel]·.agenda-pessoa·{·width:·var(--mc-space-28);·height:·var(--mc-space-28);·border:·var(--mc-stroke-2)·solid·var(--mc-superficie-janela);·}
+          694 │ + .agenda-pessoas·{
+          695 │ + ··display:·flex;
+          696 │ + ··align-items:·center;
+          697 │ + ··min-height:·var(--mc-size-20);
+          698 │ + }
+          699 │ + .agenda-pessoa·{
+          700 │ + ··display:·inline-grid;
+          701 │ + ··place-items:·center;
+          702 │ + ··overflow:·hidden;
+          703 │ + ··width:·var(--mc-size-20);
+          704 │ + ··height:·var(--mc-size-20);
+          705 │ + ··flex:·none;
+          706 │ + ··border-radius:·var(--mc-radius-20);
+          707 │ + ··background:·var(--mc-superficie-trabalho);
+          708 │ + ··color:·var(--mc-texto-principal);
+          709 │ + }
+          710 │ + .agenda-pessoa·+·.agenda-pessoa·{
+          711 │ + ··margin-inline-start:·calc(-1·*·var(--mc-space-6));
+          712 │ + }
+          713 │ + .agenda-pessoa·img·{
+          714 │ + ··width:·100%;
+          715 │ + ··height:·100%;
+          716 │ + ··object-fit:·cover;
+          717 │ + }
+          718 │ + .agenda-pessoas[data-painel]·.agenda-pessoa·{
+          719 │ + ··width:·var(--mc-space-28);
+          720 │ + ··height:·var(--mc-space-28);
+          721 │ + ··border:·var(--mc-stroke-2)·solid·var(--mc-superficie-janela);
+          722 │ + }
+      699 723 │   .agenda-aviso ul {
+      700 724 │     width: 100%;
+  Checked 1912 files in 1959ms. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
