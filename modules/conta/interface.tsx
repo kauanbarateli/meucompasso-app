@@ -1,0 +1,104 @@
+"use client";
+
+import { fuso } from "@app/base/tempo";
+import { FalhaDeDados } from "@app/cliente/dados";
+import { useConsulta } from "@app/cliente/interface";
+import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import type { MouseEventHandler, ReactNode } from "react";
+import { respostaMinhaConta } from "./contrato.ts";
+import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
+import "./lib/conta.css";
+
+function validarMinhaConta(valor: unknown) {
+  const resultado = respostaMinhaConta.safeParse(valor);
+  if (!resultado.success)
+    throw new FalhaDeDados("formato_invalido", "Não foi possível ler a conta.");
+  return resultado.data;
+}
+
+export function useMinhaConta() {
+  const consulta = useConsulta("minhaConta", {
+    validade: 60_000,
+    mudaComDia: false,
+    validar: validarMinhaConta,
+  });
+  const conta = consulta.dados;
+  let regiao = null;
+  try {
+    if (conta) regiao = fuso(conta.fuso);
+  } catch {
+    /* O navegador não reconhece a região. */
+  }
+  return { ...consulta, dados: conta ? { ...conta, fuso: regiao } : undefined };
+}
+
+export function RodapeDaConta({
+  endereco,
+  ativo,
+  aoAbrir,
+}: {
+  endereco: string;
+  ativo: boolean;
+  aoAbrir: MouseEventHandler<HTMLAnchorElement>;
+}) {
+  const { dados } = useMinhaConta();
+  const nomes = dados?.nome.trim().split(/\s+/).filter(Boolean) ?? [];
+  const iniciais =
+    `${nomes[0]?.[0] ?? ""}${nomes.length > 1 ? (nomes.at(-1)?.[0] ?? "") : ""}`.toUpperCase();
+  return (
+    <a
+      className="conta-rodape"
+      href={endereco}
+      aria-current={ativo ? "page" : undefined}
+      aria-label={dados ? `${dados.nome} — Minha conta` : "Minha conta"}
+      onClick={aoAbrir}
+    >
+      <span className="conta-avatar" aria-hidden="true">
+        {dados ? iniciais : <Icone nome="perfil" tamanho={20} />}
+      </span>
+      <span className="conta-rodape-texto">
+        <span>{dados?.nome ?? "Minha conta"}</span>
+        {dados && <span className="conta-rodape-subtitulo">Minha conta</span>}
+      </span>
+      <Icone nome="ajustes" tamanho={18} className="conta-ajustes" />
+    </a>
+  );
+}
+
+export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: ReactNode }) {
+  const { dados, erro, tentarDeNovo } = useMinhaConta();
+  if ((!dados && erro) || (dados && !dados.fuso))
+    return (
+      <TelaEstado
+        titulo="Meu perfil"
+        descricao="Não foi possível carregar seu perfil."
+        icone="erro"
+      >
+        <Botao variante="contorno" onClick={tentarDeNovo}>
+          Tentar novamente
+        </Botao>
+        {children}
+      </TelaEstado>
+    );
+  return (
+    <Bloco titulo="Meu perfil" icone="perfil" className="conta-perfil">
+      {dados ? (
+        <dl>
+          <dt>Nome</dt>
+          <dd>{dados.nome}</dd>
+          <dt>E-mail</dt>
+          <dd>{dados.email}</dd>
+          <dt>Fuso horário</dt>
+          <dd>{dados.fuso && <LinhaDoFuso daConta={dados.fuso} Previa={Previa} />}</dd>
+        </dl>
+      ) : (
+        <Esqueleto rotulo="Carregando perfil…" />
+      )}
+      {dados && <SugestaoDeFuso Previa={Previa} />}
+      {children}
+    </Bloco>
+  );
+}
+
+export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
+export { type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
