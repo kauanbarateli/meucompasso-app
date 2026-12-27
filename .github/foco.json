@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/cofre.banco.test.ts", "apps/web/tests/sonda-mc27-03.banco.test.ts", "apps/web/tests/privadas.banco.test.ts", "packages/servidor/tests/fila-de-email.banco.test.ts", "packages/servidor/tests/modelos-de-email.test.ts", "config/fronteiras/tests/verificar.test.ts", "modules/cofre/tests/sonda-cripto.test.ts", "modules/cofre/tests/tela.test.tsx"]}

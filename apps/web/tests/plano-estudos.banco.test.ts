@@ -1,0 +1,146 @@
+/** O plano de estudos pelo serviço: prévia, aceite, fixação e a exclusão do curso. Só sintéticos. */
+import { sessoesNaAgenda } from "@app/agenda/servidor";
+import type { Id } from "@app/base/identificadores";
+import { fuso } from "@app/base/tempo";
+import { sessoesPlanejadas } from "@app/estudos/servidor";
+import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { CONTA, MODULOS } from "../servidor/montagem.ts";
+
+const ZONA = "America/Sao_Paulo";
+let ambiente: Ambiente;
+
+beforeAll(async () => {
+  ambiente = await abrirAmbiente({ modulos: MODULOS, conta: CONTA });
+});
+afterAll(() => ambiente?.fechar());
+
+async function cenario() {
+  const pessoa = await ambiente.pessoa({ fuso: ZONA });
+  const [curso, materia] = [ambiente.novoId(), ambiente.novoId()];
+  const state = JSON.stringify({
+    name: "Curso sintético",
+    project_id: null,
+    notebook_id: null,
+    subjects: [
+      {
+        id: materia,
+        name: "Matéria sintética",
+        subject: "",
+        status: "a_comecar",
+        icon: "book",
+        exam_name: "Prova",
+        exam_on: "2026-03-24",
+        lessons: ["Primeira", "Segunda"].map((name) => ({
+          id: ambiente.novoId(),
+          name,
+          minutes: 30,
+          completed: false,
+        })),
+      },
+    ],
+  });
+  const criado = await pessoa.comando("aceitarCurso", {
+    entity_id: curso,
+    changes: { state: { next: state }, notebook_name: { next: null } },
+  });
+  expect(criado.corpo.receipt.result).toBe("applied");
+  const janela = {
+    course_id: curso,
+    subject_id: materia,
+    exam_on: "2026-03-24",
+    minutes_per_day: 60,
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    from: 1080,
+    to: 1320,
+    removed: [],
+  };
+  return { pessoa, curso, janela };
+}
+
+async function previa(pessoa: Pessoa, janela: object) {
+  const resposta = await ambiente.api.tratar(
+    new Request(`${ORIGEM}/api/v1/consultas/previaDoPlano`, {
+      method: "POST",
+      headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+      body: JSON.stringify({ pedido: JSON.stringify({ ...janela, plan_id: null }) }),
+    }),
+  );
+  expect(resposta.status).toBe(200);
+  return (await resposta.json()).data as { status: string; sessions: Record<string, unknown>[] };
+}
+
+const naAgenda = (pessoa: Pessoa, ids: Id[]) =>
+  ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
+    const lidas = await sessoesNaAgenda(
+      { banco, titular: pessoa.titular, fuso: fuso(ZONA), agora: ambiente.relogio.agora() },
+      ids,
+    );
+    return [...lidas.keys()].sort();
+  });
+
+it("aceita a prévia uma vez e, ao excluir o curso, deixa na agenda só a sessão fixada", async () => {
+  const { pessoa, curso, janela } = await cenario();
+  const lida = await previa(pessoa, janela);
+  expect(lida.status).toBe("calculada");
+  expect(await naAgenda(pessoa, [])).toEqual([]);
+  const sessions = lida.sessions.map(({ title: _, ...sessao }) => ({
+    id: ambiente.novoId(),
+    ...sessao,
+  }));
+  const ids = sessions.map(({ id }) => id);
+  const plano = ambiente.novoId();
+  const aceite = pessoa.envelope("aceitarPlano", {
+    entity_id: plano,
+    changes: { state: { next: JSON.stringify({ ...janela, sessions }) } },
+  });
+  expect((await pessoa.enviar(aceite)).corpo.receipt.result).toBe("applied");
+  expect((await pessoa.enviar(aceite)).corpo.receipt.result).toBe("applied");
+  expect(await naAgenda(pessoa, ids)).toEqual([...ids].sort());
+  const planejadas = await ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
+    sessoesPlanejadas({
+      banco,
+      titular: pessoa.titular,
+      fuso: fuso(ZONA),
+      agora: ambiente.relogio.agora(),
+    }),
+  );
+  expect(planejadas.map(({ id }) => id).sort()).toEqual([...ids].sort());
+  expect(planejadas[0]).toMatchObject({ planoId: plano, cursoId: curso });
+
+  const outro = await pessoa.comando("aceitarPlano", {
+    entity_id: ambiente.novoId(),
+    changes: {
+      state: {
+        next: JSON.stringify({
+          ...janela,
+          sessions: sessions.map((sessao) => ({ ...sessao, id: ambiente.novoId() })),
+        }),
+      },
+    },
+  });
+  expect(outro.corpo.receipt.result).toBe("rejected");
+
+  const [fixada] = ids;
+  const fixou = await pessoa.comando("fixarSessao", {
+    entity_id: plano,
+    observed_version: 1,
+    changes: {
+      session_id: { seen: fixada, next: fixada },
+      fixed: { seen: false, next: true },
+    },
+  });
+  expect(fixou.corpo.receipt.result).toBe("applied");
+  const antes = (await pessoa.consulta("planoNaExclusaoDoCurso", { id: curso })).corpo.data;
+  expect(antes).toMatchObject({ plans: 1, leaving: ids.length - 1 });
+  expect(antes.staying).toHaveLength(1);
+
+  const excluido = await pessoa.comando("excluirCurso", {
+    entity_id: curso,
+    observed_version: 1,
+    changes: { deleted: { seen: false, next: true } },
+  });
+  expect(excluido.corpo.receipt.result).toBe("applied");
+  expect((await pessoa.consulta("planos")).corpo.data.items).toEqual([]);
+  expect(await naAgenda(pessoa, ids)).toEqual([fixada]);
+});
