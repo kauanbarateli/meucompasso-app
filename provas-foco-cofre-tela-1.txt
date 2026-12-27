@@ -1,0 +1,10 @@
+provas/foco-cofre-tela-1 (9f9a6b90070b8e24f4be71ec024a0fd45a26e8a1): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 69 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/cofre-busca-assistente.spec.ts(41,10): error TS2704: The operand of a 'delete' operator cannot be a read-only property.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
