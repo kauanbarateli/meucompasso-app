@@ -9,7 +9,8 @@ import {
   somarDias,
 } from "@app/base/tempo";
 
-export type Situacao = "open" | "in_progress" | "paused" | "done" | "cancelled";
+export const SITUACOES = ["open", "in_progress", "paused", "done", "cancelled"] as const;
+export type Situacao = (typeof SITUACOES)[number];
 export type AcaoDaTarefa = "iniciar" | "pausar" | "cancelar" | "concluir" | "reabrir";
 
 /** As mudanças de situação são explícitas; uma passagem inválida não muda o registro. */

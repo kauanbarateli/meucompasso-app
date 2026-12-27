@@ -2,7 +2,7 @@ import type { IModule } from "dependency-cruiser";
 import { lerJson } from "./arquivos.ts";
 
 const MAPA = "config/fronteiras/mapa-de-modulos.json";
-/** Qualquer módulo usa o apoio, e o apoio não usa ninguém. */
+/** O apoio serve aos módulos que podem conversar entre si. */
 const APOIO = new Set(["conta", "vinculos"]);
 const DONO = /^modules\/([^/]+)\//;
 
@@ -16,6 +16,14 @@ export function conferirMapa(raiz: string, modulos: IModule[]) {
     for (const dependencia of modulo.dependencies) {
       const para = DONO.exec(dependencia.resolved)?.[1];
       if (!para || para === de) continue;
+      if (de === "cofre" || para === "cofre") {
+        violacoes.push({
+          regra: "cofre-isolado",
+          arquivo: modulo.source,
+          alvo: dependencia.resolved,
+        });
+        continue;
+      }
       const permitido = !APOIO.has(de) && (APOIO.has(para) || mapa[de]?.includes(para));
       if (!permitido) {
         violacoes.push({
@@ -23,6 +31,14 @@ export function conferirMapa(raiz: string, modulos: IModule[]) {
           arquivo: modulo.source,
           alvo: dependencia.resolved,
         });
+      }
+    }
+  }
+
+  for (const [de, destinos] of Object.entries(mapa)) {
+    for (const para of destinos) {
+      if (de === "cofre" || para === "cofre") {
+        violacoes.push({ regra: "cofre-isolado", arquivo: MAPA, alvo: `${de} → ${para}` });
       }
     }
   }

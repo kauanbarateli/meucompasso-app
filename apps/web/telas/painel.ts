@@ -4,7 +4,8 @@ import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/in
 import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
-import { useMinhaConta } from "@app/conta/interface";
+import { SugestaoDeFuso, useMinhaConta } from "@app/conta/interface";
+import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
@@ -19,13 +20,16 @@ import {
   ListaDeTarefas,
 } from "@app/tarefas/interface";
 import { createElement } from "react";
+import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
 import { MeuPerfilWeb } from "./perfil-web.tsx";
+import { PrazosNaPrevia } from "./previa-do-fuso.tsx";
 
 export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
+  blocoDeHabitos,
   blocoDoDrive,
   blocoDeLeituraAtual,
   blocoDaAgenda,
@@ -42,6 +46,7 @@ const TelaPainel = () => {
       agora: relogio.agora(),
       erro: Boolean(erro || (dados && !dados.fuso)),
     }),
+    createElement(SugestaoDeFuso, { Previa: PrazosNaPrevia }),
     createElement(Painel, { blocos: BLOCOS }),
   );
 };
@@ -68,6 +73,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: ConexoesWeb,
   },
   {
+    id: "baixar-dados",
+    modulo: "conta",
+    titulo: "Baixar meus dados",
+    icone: "lista",
+    endereco: "/ajustes/baixar-dados",
+    lugar: { coluna: "larga", ordem: 3 },
+    precisaDeInternet: true,
+    Secao: SecaoBaixarDados,
+  },
+  {
     id: "inteligencia-artificial",
     modulo: "assistente",
     titulo: "Inteligência artificial",
@@ -90,6 +105,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     Contador: ContadorDeTarefas,
   },
   telaDaAgenda,
+  {
+    id: "habitos",
+    titulo: "Hábitos",
+    endereco: ENDERECOS.habitos,
+    icone: "alvo",
+    Tela: TelaHabitos,
+  },
   {
     id: "biblioteca",
     titulo: "Biblioteca",

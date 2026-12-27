@@ -213,8 +213,10 @@ it("exporta só os eventos do titular e remove suas séries ativas e excluídas 
 
   const modulo = MODULOS.find((modulo) => modulo.id === "agenda");
   if (!modulo) throw new Error("Agenda ausente da montagem.");
+  const exportar = "exportar" in modulo.dadosDaConta ? modulo.dadosDaConta.exportar : undefined;
+  if (typeof exportar === "undefined") throw new Error("Exportação da Agenda ausente da montagem.");
   const exportado = await ambiente.banco.comoPessoa(a.titular, (banco) =>
-    modulo.dadosDaConta.exportar({
+    exportar({
       titular: a.titular,
       agora: ambiente.relogio.agora(),
       fuso: fuso("America/New_York"),

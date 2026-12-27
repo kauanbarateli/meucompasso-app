@@ -5,11 +5,13 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { createServer, request, type Server } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import type { Id } from "@app/base/identificadores";
 import { diaCivilDe, fuso, instante } from "@app/base/tempo";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
 import { criarBanco } from "@app/servidor/banco";
@@ -17,29 +19,82 @@ import { criarIdentidade } from "@app/servidor/identidade";
 import { exigirBancoLocal } from "@app/testes/banco-local";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { textosAtuais } from "../../web/legal/textos.ts";
-import { abertos, abrir, arquivo, binario, capturar, clicar, comTexto, pausa } from "./janela.ts";
 
 const PASTA = process.env.ENSAIO_DO_APP ?? "";
+const ENSAIO_DO_COFRE = process.env.ENSAIO_DO_COFRE === "1";
 const RAIZ = fileURLToPath(new URL("../../../", import.meta.url));
 const lerJson = (caminho: string) => JSON.parse(readFileSync(caminho, "utf8"));
+const { arquivo } = lerJson(join(RAIZ, "apps/mac/identidade.json"));
 const NOME = lerJson(join(RAIZ, "produto.json")).name as string;
 const PROVAS = join(RAIZ, "dist/mac/provas");
-const prova = (nome: string) => `${PROVAS}/${nome}.png`;
+const SEM_REDE = "(version 1)(allow default)(deny network*)";
 /** A cópia sem isolamento guarda dados fora do contêiner: identificador que só o ensaio usa. */
-const ID_SEM_REDE = "br.organizacaopessoal.mac.semrede.ensaio";
+const ID_SEM_REDE = process.env.ENSAIO_ID_SEM_REDE ?? "br.organizacaopessoal.mac.semrede.ensaio";
 const LSREGISTER =
   "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+
+interface Estado {
+  titulo: string;
+  menus: string[][];
+  url: string;
+  abertosFora: string[];
+  sistema: string;
+}
+
+interface App {
+  processo: number;
+  /** Resolve quando o processo acaba. */
+  fim: Promise<void>;
+  janela: number;
+  ordem<T = Record<string, unknown>>(ordem: Record<string, string>): Promise<T>;
+  estado(): Promise<Estado>;
+  js<T>(corpo: string): Promise<T>;
+  ate(condicao: string): Promise<void>;
+  texto(): Promise<string>;
+  menu(item: string): Promise<void>;
+  fechar(): Promise<void>;
+  matar(): Promise<void>;
+}
 
 /**
  * Entre o app e o serviço. Com `cortar`, o envio chega e é aplicado, e a resposta se perde.
  */
 function atravessador(atras: number) {
-  const controle = { cortar: false, semRede: false, comandos: 0 };
+  const controle = {
+    cortar: false,
+    semRede: false,
+    comandos: 0,
+    fora: false,
+    aceitePendente: false,
+    tentativasDeComando: 0,
+    conferenciasDoAceite: 0,
+  };
   const servidor: Server = createServer((pedido, resposta) => {
+    if (controle.fora) {
+      resposta.destroy();
+      return;
+    }
     const { url: path, method, headers } = pedido;
     if (path === "/api/v1/comandos") controle.comandos++;
     if (controle.semRede) {
       pedido.socket.destroy();
+      return;
+    }
+    if (path === "/api/v1/comandos") controle.tentativasDeComando++;
+    if (
+      controle.aceitePendente &&
+      (path === "/api/v1/comandos" ||
+        path === "/api/v1/sync/recebimento" ||
+        path?.startsWith("/api/v1/consultas/"))
+    ) {
+      if (path === "/api/v1/consultas/tarefasDeHoje") controle.conferenciasDoAceite++;
+      pedido.resume();
+      resposta.writeHead(403, { "content-type": "application/json" });
+      resposta.end(
+        JSON.stringify({
+          error: { code: "aceite_pendente", message: "Há um texto novo para aceitar." },
+        }),
+      );
       return;
     }
     const destino = { host: "127.0.0.1", port: atras, path, method, headers };
@@ -57,8 +112,115 @@ function atravessador(atras: number) {
   return { servidor, controle };
 }
 
+const abertos = new Set<ChildProcess>();
+const pausa = (ms: number) => new Promise((pronto) => setTimeout(pronto, ms));
+const binario = (pasta: string) => join(pasta, `${arquivo}.app/Contents/MacOS/${arquivo}`);
+
+async function abrir(pasta: string, { semRede = false } = {}): Promise<App> {
+  const processo = semRede
+    ? spawn("/usr/bin/sandbox-exec", ["-p", SEM_REDE, binario(pasta)])
+    : spawn(binario(pasta));
+  abertos.add(processo);
+  const fim = new Promise<void>((pronto) =>
+    processo.on("exit", () => {
+      // Quem já saiu não volta a sair: a limpeza esperaria por um fim que já passou.
+      abertos.delete(processo);
+      pronto();
+    }),
+  );
+  const respostas: Record<string, unknown>[] = [];
+  const espera: ((resposta: Record<string, unknown>) => void)[] = [];
+  createInterface({ input: processo.stdout }).on("line", (linha) => {
+    if (!linha.startsWith("ensaio: ")) return;
+    const resposta = JSON.parse(linha.slice("ensaio: ".length));
+    const proximo = espera.shift();
+    if (proximo) proximo(resposta);
+    else respostas.push(resposta);
+  });
+  const ler = (pedido = "abrir") =>
+    new Promise<Record<string, unknown>>((pronto, falhou) => {
+      const pronta = respostas.shift();
+      if (pronta) return pronto(pronta);
+      const prazo = setTimeout(
+        () => falhou(new Error(`O app não respondeu em 20 s a: ${pedido}`)),
+        20_000,
+      );
+      espera.push((resposta) => {
+        clearTimeout(prazo);
+        pronto(resposta);
+      });
+    });
+  const { janela } = (await ler()) as { janela: number };
+
+  const app: App = {
+    processo: processo.pid as number,
+    fim,
+    janela,
+    async ordem<T>(ordem: Record<string, string>) {
+      const pedido = JSON.stringify(ordem);
+      processo.stdin.write(`${pedido}\n`);
+      return (await ler(pedido)) as T;
+    },
+    estado: () => app.ordem<Estado>({ acao: "estado" }),
+    async js<T>(corpo: string) {
+      const { valor, erro } = await app.ordem({ acao: "js", corpo });
+      if (erro) throw new Error(String(erro));
+      return valor as T;
+    },
+    async ate(condicao) {
+      for (let vez = 0; vez < 100; vez++) {
+        // Erro da página, como no meio de uma navegação, é "ainda não". App mudo é falha.
+        const { valor } = await app.ordem({ acao: "js", corpo: `return Boolean(${condicao});` });
+        if (valor) return;
+        await pausa(100);
+      }
+      throw new Error(`Não chegou: ${condicao}\n${await app.texto()}`);
+    },
+    texto: () => app.js<string>("return document.body.innerText;"),
+    async menu(item) {
+      expect(await app.ordem({ acao: "menu", item }), item).toEqual({ feito: true });
+    },
+    async matar() {
+      processo.kill("SIGKILL");
+      await fim;
+      abertos.delete(processo);
+    },
+    async fechar() {
+      processo.stdin.end();
+      await fim;
+      abertos.delete(processo);
+    },
+  };
+  return app;
+}
+
+/** O pedido de encerrar que o desligamento do Mac e o Dock mandam, sem ser o sinal do processo. */
+function pedirAoSistemaParaEncerrar(app: App) {
+  const roteiro = `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${app.processo}).terminate`;
+  execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", roteiro]);
+}
+
+/** Falha se o app não sair no limite. */
+async function saiuEm(app: App, limiteMs: number) {
+  let relogio: NodeJS.Timeout | undefined;
+  const estourou = new Promise<never>((_, falhou) => {
+    relogio = setTimeout(() => falhou(new Error(`O app não saiu em ${limiteMs} ms.`)), limiteMs);
+  });
+  await Promise.race([app.fim, estourou]).finally(() => clearTimeout(relogio));
+}
+
+/** Só a janela do app, pelo número dela. */
+function capturar(app: App, nome: string) {
+  execFileSync("/usr/sbin/screencapture", ["-x", "-o", `-l${app.janela}`, `${PROVAS}/${nome}.png`]);
+}
+
+const comTexto = (texto: string) => `document.body.innerText.includes(${JSON.stringify(texto)})`;
+const clicar = (texto: string) =>
+  `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(texto)}).click();`;
+
 describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
   let servidor: ChildProcess;
+  let titularDoEnsaio: Id;
   const instalada = join(PASTA, "Applications");
   const semRede = join(PASTA, "sem-rede");
   const origem = process.env.APP_ORIGEM ?? "";
@@ -73,14 +235,18 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
 
   beforeAll(async () => {
     await mkdir(PROVAS, { recursive: true });
-    await criarConta();
+    titularDoEnsaio = await criarConta();
     await new Promise<void>((pronto, falhou) => {
       rede.servidor.once("error", falhou).listen(PORTA, "127.0.0.1", pronto);
     });
     servidor = spawn(
       process.execPath,
       ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(PORTA + 1000)],
-      { cwd: join(RAIZ, "apps/web"), stdio: "ignore" },
+      {
+        cwd: join(RAIZ, "apps/web"),
+        stdio: "ignore",
+        env: { ...process.env, ...(ENSAIO_DO_COFRE && { COFRE_CONTAS_DE_TESTE: titularDoEnsaio }) },
+      },
     );
     for (let vez = 0; ; vez++) {
       if ((await fetch(`${origem}/entrar`).catch(() => null))?.ok) break;
@@ -166,6 +332,29 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     }
   }
 
+  it.skipIf(!ENSAIO_DO_COFRE)("configura o Cofre pela sessão de ensaio do pacote", async () => {
+    const app = await abrir(instalada);
+    await app.ate("document.querySelector('a[href=\"/cofre\"]')");
+    await app.js("document.querySelector('a[href=\"/cofre\"]').click();");
+    await app.ate(comTexto("Cofre bloqueado"));
+    expect((await app.estado()).url).toBe("pacote://app/cofre");
+    await app.js(clicar("Configurar Cofre"));
+    await app.ate(comTexto("Crie a senha do Cofre"));
+    await app.js(`
+      const input = document.getElementById("cofre-senha-propria");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Senha sintética do ensaio nativo ☆");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      document.querySelector(".cofre-tela input[type=checkbox]").click();
+    `);
+    await app.js(clicar("Gerar chave"));
+    await app.ate('document.querySelector(".cofre-chave")?.textContent.length === 44');
+    capturar(app, "cofre-chave-sintetica");
+    await app.js(clicar("Interromper configuração"));
+    await app.ate(comTexto("Retomar configuração"));
+    expect(await app.js('return !document.querySelector(".cofre-chave");')).toBe(true);
+    await app.fechar();
+  });
+
   it("mostra o Painel do pacote e grava uma tarefa pela ponte", async () => {
     const app = await abrir(instalada);
     await app.ate(comTexto("Nenhuma tarefa para hoje."));
@@ -204,7 +393,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
           document.querySelector(".menu-assinatura").naturalWidth > 0`,
       );
       await pausa(500);
-      capturar(app, prova(`painel-${tema}`));
+      capturar(app, `painel-${tema}`);
     }
     await app.fechar();
   });
@@ -219,11 +408,97 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.menu("Recarregar");
     await pausa(500);
     await app.ate(`${titulo} === "Tarefas" && ${comTexto("Tarefa do ensaio")}`);
-    capturar(app, prova("tarefas"));
+    capturar(app, "tarefas");
     await app.menu("Painel");
     await app.ate(comTexto("Tarefas de hoje"));
     expect((await app.estado()).url).toBe("pacote://app/");
-    await app.fechar();
+    // Sem texto por salvar, encerrar não pergunta nada.
+    await app.menu(`Encerrar ${NOME}`);
+    await app.fim;
+  });
+
+  it("cria, conclui e reabre sem rede e repete uma única vez após KILL e resposta perdida", async () => {
+    const titulo = "Tarefa que sobrevive ao envio";
+    const caixa = `[...document.querySelectorAll(".tarefas-de-hoje li")].find((li) =>
+      li.textContent.includes(${JSON.stringify(titulo)})).querySelector("input[type=checkbox]")`;
+    const banco = criarBanco({ connectionString: process.env.BANCO_SERVICO_URL ?? "" });
+    const efeitos = () =>
+      banco.comoPessoa(titularDoEnsaio, async (base) => {
+        const tarefas = await base
+          .selectFrom("tasks")
+          .select(["id", "status", "version"])
+          .where("owner_id", "=", titularDoEnsaio)
+          .where("title", "=", titulo)
+          .execute();
+        const [tarefa] = tarefas;
+        if (!tarefa || tarefas.length !== 1) return { tarefas, diario: [] };
+        const diario = await base
+          .selectFrom("change_log")
+          .select("operation_id")
+          .where("owner_id", "=", titularDoEnsaio)
+          .where("entity_id", "=", tarefa.id)
+          .orderBy("change_number")
+          .execute();
+        return { tarefas, diario };
+      });
+    let app = await abrir(instalada);
+    try {
+      await app.ate(comTexto("Tarefas de hoje"));
+      rede.controle.fora = true;
+      await app.js('window.dispatchEvent(new Event("focus"));');
+      await app.ate(comTexto("Sem internet"));
+      await app.js(`document.querySelector('button[aria-label="Adicionar tarefa"]').click();`);
+      await app.ate('document.querySelector("dialog[open] input")');
+      await app.js(`
+        const campo = document.querySelector("dialog[open] input");
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, ${JSON.stringify(titulo)});
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+        ${clicar("Salvar tarefa")}
+      `);
+      await app.ate(comTexto("Tarefa salva neste Mac"));
+      await app.js(clicar("Voltar ao painel"));
+      await app.ate(`${caixa} && !${caixa}.checked`);
+      await app.js(`${caixa}.click();`);
+      await app.ate(`${caixa}.checked`);
+      await app.js(`${caixa}.click();`);
+      await app.ate(`!${caixa}.checked`);
+      expect((await efeitos()).tarefas).toEqual([]);
+
+      await app.matar();
+      app = await abrir(instalada);
+      await app.ate(comTexto(titulo));
+      const tentativas = rede.controle.tentativasDeComando;
+      rede.controle.aceitePendente = true;
+      rede.controle.fora = false;
+      await app.js('window.dispatchEvent(new Event("focus"));');
+      await app.ate(comTexto("Há um texto novo para aceitar"));
+      const conferencias = rede.controle.conferenciasDoAceite;
+      await app.js('window.dispatchEvent(new Event("focus"));');
+      await expect.poll(() => rede.controle.conferenciasDoAceite).toBeGreaterThan(conferencias);
+      expect(await app.js(`return ${comTexto("Há um texto novo para aceitar")}`)).toBe(true);
+      expect(rede.controle.tentativasDeComando).toBe(tentativas);
+      expect((await efeitos()).tarefas).toEqual([]);
+
+      rede.controle.cortar = true;
+      rede.controle.aceitePendente = false;
+      await app.js('window.dispatchEvent(new Event("focus"));');
+      await expect.poll(async () => (await efeitos()).diario.length).toBe(1);
+
+      await app.matar();
+      rede.controle.cortar = false;
+      app = await abrir(instalada);
+      await app.ate(comTexto(titulo));
+      await expect.poll(async () => (await efeitos()).diario.length, { timeout: 15_000 }).toBe(3);
+      const { tarefas, diario } = await efeitos();
+      expect(tarefas).toMatchObject([{ status: "open" }]);
+      expect(Number(tarefas[0]?.version)).toBe(3);
+      expect(new Set(diario.map(({ operation_id }) => operation_id)).size).toBe(3);
+    } finally {
+      rede.controle.fora = false;
+      rede.controle.cortar = false;
+      rede.controle.aceitePendente = false;
+      await banco.fechar();
+    }
   });
 
   it("abre a Biblioteca pelo menu do app e relê a página gravada pela ponte nativa", async () => {
@@ -346,9 +621,23 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     });
 
     rede.controle.cortar = false;
+    // Com o texto na janela, ⌘R pergunta antes: continuar fica no mesmo documento, com o texto.
+    const pergunta = `document.querySelector(".casca-descarte")`;
+    await app.js(`window.marcaDoEnsaio = true;`);
     await app.menu("Recarregar");
+    await app.ate(pergunta);
+    await app.js(clicar("Continuar editando"));
+    await app.ate(`!${pergunta}`);
+    expect(
+      await app.js(
+        `return [window.marcaDoEnsaio, document.querySelector("dialog[open] input").value];`,
+      ),
+    ).toEqual([true, TITULO]);
+    await app.menu("Recarregar");
+    await app.ate(pergunta);
+    await app.js(clicar("Descartar"));
     await app.ate(comTexto("Tarefa salva"));
-    capturar(app, prova("retomada"));
+    capturar(app, "retomada");
     await app.js(clicar("Voltar ao painel"));
     await app.menu("Recarregar");
     await pausa(500);
@@ -357,6 +646,79 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       await app.js(`return document.body.innerText.split(${JSON.stringify(TITULO)}).length - 1;`),
     ).toBe(1);
     await app.fechar();
+  });
+
+  it("sem texto por salvar, o sinal e o pedido do sistema encerram na hora", async () => {
+    for (const encerrar of [
+      (app: App) => process.kill(app.processo, "SIGTERM"),
+      pedirAoSistemaParaEncerrar,
+    ]) {
+      const app = await abrir(instalada);
+      await app.ate(comTexto("Tarefa do ensaio"));
+      encerrar(app);
+      await saiuEm(app, 3_000);
+    }
+  });
+
+  it("com texto por salvar, Ir > Painel e Encerrar perguntam antes", async () => {
+    const app = await abrir(instalada);
+    await app.ate(comTexto("Tarefa do ensaio"));
+    const pergunta = `document.querySelector(".casca-descarte")`;
+    const campo = `document.querySelector("dialog[open] input")`;
+    const escrever = async () => {
+      await app.js(`document.querySelector('button[aria-label="Adicionar tarefa"]').click();`);
+      await app.ate(campo);
+      await app.js(`
+        const campo = ${campo};
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, "Ainda por salvar");
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+      `);
+    };
+    await escrever();
+    for (const pedir of [
+      () => app.menu("Painel"),
+      () => app.menu(`Encerrar ${NOME}`),
+      async () => pedirAoSistemaParaEncerrar(app),
+    ]) {
+      await pedir();
+      await app.ate(pergunta);
+      await app.js(clicar("Continuar editando"));
+      await app.ate(`!${pergunta}`);
+      expect(await app.js(`return ${campo}.value;`)).toBe("Ainda por salvar");
+    }
+    await app.menu("Painel");
+    await app.ate(pergunta);
+    await app.js(clicar("Descartar"));
+    await app.ate(`!${campo} && ${comTexto("Tarefa do ensaio")}`);
+
+    await escrever();
+    await app.menu(`Encerrar ${NOME}`);
+    await app.ate(pergunta);
+    // O clique sai depois da resposta desta ordem: o app acaba em seguida.
+    await app.js(`setTimeout(() => { ${clicar("Descartar")} }, 100);`);
+    await app.fim;
+  });
+
+  it("com a página travada, ⌘R recarrega e o pedido do sistema encerra assim mesmo", async () => {
+    const app = await abrir(instalada);
+    await app.ate(comTexto("Tarefa do ensaio"));
+    // O laço tem fim: um conserto que falhe não deixa um processo preso para sempre.
+    const travar = async () => {
+      await app.js(`
+        window.marcaDoEnsaio = true;
+        setTimeout(() => { const fim = Date.now() + 30_000; while (Date.now() < fim); }, 100);
+      `);
+      await pausa(500);
+    };
+    await travar();
+    await app.menu("Recarregar");
+    // A casca espera 2 segundos pela resposta antes de trocar a janela web.
+    await pausa(3_000);
+    await app.ate(`!window.marcaDoEnsaio && ${comTexto("Tarefa do ensaio")}`);
+    // Travada de novo, o pedido do sistema encerra no prazo da casca, de 2 segundos.
+    await travar();
+    pedirAoSistemaParaEncerrar(app);
+    await saiuEm(app, 5_000);
   });
 
   it("manda o link externo ao navegador do sistema, sem mudar a janela", async () => {
@@ -406,7 +768,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.ate(`location.pathname === "/vitrine.html" && document.querySelector("h1")`);
     expect((await app.estado()).url).toBe("pacote://app/vitrine.html");
     await pausa(500);
-    capturar(app, prova("vitrine"));
+    capturar(app, "vitrine");
     await app.menu("Painel");
     await app.ate(comTexto("Tarefas de hoje"));
     await app.fechar();
@@ -431,7 +793,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     expect(estado.menus[0]).toContain("Encerrar Nome Trocado no Ensaio");
     expect(await app.ordem({ acao: "lerMarca" })).toEqual({ valor: "antes da troca" });
     expect(await app.js(`return localStorage.getItem("marca");`)).toBe("antes da troca");
-    capturar(app, prova("nome-trocado"));
+    capturar(app, "nome-trocado");
     await app.fechar();
   });
 
@@ -576,7 +938,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.ate(comTexto("A sessão acabou"));
     // Coberta: o texto visível não traz nada da conta anterior.
     expect(await app.texto()).not.toContain("Tarefa do ensaio");
-    capturar(app, prova("sem-sessao"));
+    capturar(app, "sem-sessao");
 
     await app.js(clicar("Sair desta página"));
     await app.ate(comTexto("Nenhuma tarefa para hoje."));
@@ -589,7 +951,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     expect((await fetch(`${origem}/entrar`)).ok).toBe(true);
     const app = await abrir(semRede, { semRede: true });
     for (let quadro = 1; quadro <= 6; quadro++) {
-      capturar(app, prova(`sem-rede-${quadro}`));
+      capturar(app, `sem-rede-${quadro}`);
       await pausa(250);
     }
     await app.ate(comTexto("Sem internet"));
@@ -599,7 +961,86 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     const estado = await app.estado();
     expect(estado.url).toBe("pacote://app/");
     expect(estado.menus.length).toBe(6);
-    capturar(app, prova("sem-rede"));
+    capturar(app, "sem-rede");
     await app.fechar();
   });
+
+  it("lê mil tarefas no Mac depois que o serviço desliga", async () => {
+    const endereco = process.env.BANCO_SERVICO_URL ?? "";
+    exigirBancoLocal(endereco);
+    const banco = criarBanco({ connectionString: endereco });
+    const agora = new Date().toISOString();
+    const marca = "Amostra de tarefa copiada";
+    try {
+      await banco.comoPessoa(titularDoEnsaio, (transacao) =>
+        transacao
+          .insertInto("tasks")
+          .values(
+            Array.from({ length: 1_000 }, (_, indice) => ({
+              owner_id: titularDoEnsaio,
+              id: crypto.randomUUID(),
+              title: indice === 0 ? marca : `Tarefa sintética ${indice}`,
+              description: "Descrição de ensaio da leitura local.",
+              due_on: indice === 0 ? "2026-01-01" : null,
+              created_at: agora,
+              changed_at: agora,
+              changed_channel: "app",
+            })),
+          )
+          .execute(),
+      );
+    } finally {
+      await banco.fechar();
+    }
+    const app = await abrir(instalada);
+    await app.ate(comTexto(marca));
+
+    const dados = execFileSync(binario(instalada), ["--mostrar-dados"], {
+      encoding: "utf8",
+      timeout: 20_000,
+    }).split(/\r?\n/)[0];
+    if (!dados) throw new Error("O app não informou sua pasta de dados.");
+    const pasta = join(dados, "copias", titularDoEnsaio);
+    for (let tentativa = 0; ; tentativa += 1) {
+      if ((await stat(join(pasta, "atual")).catch(() => null))?.isFile()) break;
+      if (tentativa === 200) throw new Error("A cópia das mil tarefas não foi publicada.");
+      await pausa(100);
+    }
+    let bytes = 0;
+    for (const item of await readdir(pasta, { recursive: true, withFileTypes: true })) {
+      if (item.isFile()) bytes += (await stat(join(item.parentPath, item.name))).size;
+    }
+
+    const desligado = new Promise((pronto) => servidor.once("exit", pronto));
+    servidor.kill();
+    await desligado;
+    const inicio = performance.now();
+    await app.js(`window.dispatchEvent(new Event("focus"));
+      document.querySelector('nav a[href="/tarefas"]').click();`);
+    await app.ate(
+      `document.querySelector("main h1")?.textContent === "Tarefas" && ${comTexto(marca)}`,
+    );
+    const primeiraLista = performance.now() - inicio;
+    await app.ate(comTexto("Dados de "));
+    await app.ate(`[...document.querySelectorAll("button")].some((botao) =>
+      botao.disabled && botao.textContent.trim() === "Nova tarefa" &&
+      document.getElementById(botao.getAttribute("aria-describedby"))?.textContent.includes("Para criar pela Lista ou editar, conecte-se à internet."))`);
+    await app.js(`[...document.querySelectorAll("button")].find((botao) =>
+      botao.textContent.trim() === ${JSON.stringify(marca)}).click();`);
+    await app.ate(`document.querySelector('dialog[open] h2')?.textContent === "Detalhes da tarefa" &&
+      document.querySelector('dialog[open] textarea[id$="-descricao"]')?.value ===
+        "Descrição de ensaio da leitura local."`);
+    await app.ate(`[...document.querySelectorAll("dialog[open] button")].some((botao) =>
+      botao.textContent.trim() === "Salvar" && botao.disabled)`);
+    console.info(
+      JSON.stringify({
+        evento: "lista_local",
+        tarefas: 1_000,
+        ms: Math.round(primeiraLista),
+        bytes,
+      }),
+    );
+    expect(bytes).toBeGreaterThan(0);
+    await app.fechar();
+  }, 90_000);
 });

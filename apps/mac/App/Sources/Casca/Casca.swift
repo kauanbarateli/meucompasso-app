@@ -16,25 +16,30 @@ public final class Casca: NSObject {
     /// A conta da última página que a perguntou.
     private var conta: String?
     private let servico: any Servico
+    private let copia: (any CopiaNaCasca)?
     private let entrada: any PortaDeEntrada
     /// A tela de aceite do serviço. Nulo sem serviço.
     private let aceite: URL?
     private let abrirExterno: @MainActor (URL) -> Void
     /// Só a classe e a contagem: o conteúdo nunca vai para o registro.
     private var recusas = 0
+    /// O pedido para largar a página ainda sem resposta.
+    private var espera: (numero: Int, responder: @MainActor (Largada) -> Void)?
+    private var pedidos = 0
     /// Quantos documentos já foram carregados na janela.
     private var tela = 0
     private let registro = Logger(subsystem: Identidade.identificador, category: "ponte")
 
     public init(
         pacote: Pacote, servico: any Servico, entrada: any PortaDeEntrada, aceite: URL? = nil,
-        dados: WKWebsiteDataStore = .default(),
+        dados: WKWebsiteDataStore = .default(), copia: (any CopiaNaCasca)? = nil,
         abrirExterno: @escaping @MainActor (URL) -> Void
     ) {
         (self.pacote, self.dados) = (pacote, dados)
         webView = Self.janelaWeb(pacote, dados)
         self.servico = servico
         self.entrada = entrada
+        self.copia = copia
         self.aceite = aceite
         self.abrirExterno = abrirExterno
         super.init()
@@ -57,7 +62,9 @@ public final class Casca: NSObject {
 
     /// A conta mudou: a página e o histórico dela saem junto com a janela web que os guardava.
     /// Esconder não bastaria, porque o que sobrasse poderia ser gravado na conta nova.
-    private func descartarAPagina() {
+    private func descartarAPagina(indoPara destino: URL? = nil) {
+        // O que a página antiga ainda ia decidir não chega mais.
+        encerrarEspera(.fica)
         drive?.invalidar()
         let antiga = webView
         antiga.configuration.userContentController.removeAllScriptMessageHandlers()
@@ -72,7 +79,89 @@ public final class Casca: NSObject {
             janela.contentView = webView
             janela.makeFirstResponder(webView)
         }
-        abrir()
+        if let destino { webView.load(URLRequest(url: destino)) } else { abrir() }
+    }
+
+    /// Quanto uma página tem para dizer se segura um pedido de ser largada.
+    private static let prazoDaPagina: TimeInterval = 2
+
+    /// O que a página fez de um pedido para ser largada.
+    public enum Largada: Sendable {
+        /// Não havia texto por salvar, ou a pessoa escolheu descartar.
+        case livre
+        /// A pessoa continuou editando.
+        case fica
+        /// Sem resposta no prazo.
+        case travada
+    }
+
+    /// ⌘R, Ir > Painel e Encerrar largam a página. Com texto por salvar, ela segura o pedido,
+    /// pergunta e diz o que foi escolhido. São também a saída de uma tela travada: sem resposta no
+    /// prazo, seguem assim mesmo. Todo pedido é respondido, também o que outro atropela.
+    public func pedirParaLargar(
+        perguntando: @escaping @MainActor () -> Void = {},
+        _ responder: @escaping @MainActor (Largada) -> Void
+    ) {
+        encerrarEspera(.fica)
+        guard webView.url != nil else { return responder(.livre) }
+        pedidos += 1
+        let (numero, pedida) = (pedidos, webView)
+        espera = (numero, responder)
+        let prazo = Timer(timeInterval: Self.prazoDaPagina, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.encerrarEspera(.travada, de: numero) }
+        }
+        // Nos modos comuns: enquanto encerra, o app espera num laço de painel.
+        RunLoop.main.add(prazo, forMode: .common)
+        pedida.callAsyncJavaScript(
+            "return window.dispatchEvent(new Event('casca:largar', { cancelable: true }));",
+            arguments: [:], in: nil, in: .page
+        ) { [weak self] resposta in
+            guard let self, self.espera?.numero == numero else { return }
+            guard case .success(let segue) = resposta, segue as? Bool == false else {
+                return self.encerrarEspera(.livre, de: numero)
+            }
+            // Respondeu: a página está viva, e daqui em diante a escolha é da pessoa, sem prazo.
+            prazo.invalidate()
+            perguntando()
+            pedida.callAsyncJavaScript(
+                "return await new Promise((d) => window.addEventListener('casca:decidido', (e) => d(e.detail), { once: true }));",
+                arguments: [:], in: nil, in: .page
+            ) { [weak self] escolha in
+                let descartou = (try? escolha.get()) as? Bool == true
+                self?.encerrarEspera(descartou ? .livre : .fica, de: numero)
+            }
+        }
+    }
+
+    private func encerrarEspera(_ como: Largada, de numero: Int? = nil) {
+        guard let pendente = espera, numero == nil || pendente.numero == numero else { return }
+        espera = nil
+        pendente.responder(como)
+    }
+
+    public func recarregar() {
+        guard webView.url != nil else { return abrir() }
+        let pedida = webView
+        pedirParaLargar { [weak self] como in
+            guard let self, self.webView === pedida else { return }
+            switch como {
+            case .livre: pedida.reload()
+            // Uma página presa não atende nem a recarga: a janela web é trocada.
+            case .travada: self.descartarAPagina(indoPara: pedida.url)
+            case .fica: break
+            }
+        }
+    }
+
+    /// O `abrir` pedido pela pessoa num menu.
+    public func irPara(_ caminho: String = "") {
+        pedirParaLargar { [weak self] como in
+            switch como {
+            case .livre: self?.abrir(caminho)
+            case .travada: self?.descartarAPagina(indoPara: URL(string: Identidade.inicio + caminho))
+            case .fica: break
+            }
+        }
     }
 
     public func abrir(_ caminho: String = "") {
@@ -115,6 +204,9 @@ extension Casca: WKScriptMessageHandlerWithReply {
             let resposta = await servico.conta(tela: tela)
             if case .conta(let atual) = resposta.resultado { seguir(atual, de: quemPediu) }
             return (responder(resposta), nil)
+        case .success(.copia(let pedido)):
+            guard quemPediu === webView, let copia else { return recusar(.tipoDesconhecido) }
+            return (responder(await copia.responder(pedido, tela: tela)), nil)
         case .success(.drive(let pedido)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }
             guard let drive else {
@@ -151,6 +243,7 @@ extension Casca: WKScriptMessageHandlerWithReply {
         guard quemPediu === webView else { return }
         let anterior = conta
         conta = atual
+        if anterior != atual { copia?.contaMudou(de: anterior, para: atual) }
         if let anterior, anterior != atual { descartarAPagina() }
     }
 

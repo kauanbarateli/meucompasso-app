@@ -3,6 +3,7 @@ import type { Consulta, Contexto } from "@app/servidor/modulo";
 import type { Contas } from "../contrato.ts";
 import { semEntrada } from "../contrato.ts";
 import { acessoConcedido, situacaoNaTela } from "../dominio.ts";
+import { GOOGLE } from "./calendarios-google.ts";
 import { type LinhaDeConexao, listarConexoes } from "./linhas.ts";
 import type { Provedor } from "./provedor.ts";
 
@@ -69,7 +70,7 @@ export function montarContas(
             abertos.some((a) => a.connection_id === conexao.id),
           faltando: lista.filter((permissao) => !permissao.concedida).length,
         }),
-        motivo: conexao.motivo,
+        motivo: conexao.servico === GOOGLE ? null : conexao.motivo,
         acesso: acessoConcedido(doProvedor, concedidas),
         permissoes: lista,
         conectadaEm: conexao.conectadaEm,

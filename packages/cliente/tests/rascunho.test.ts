@@ -1,6 +1,12 @@
 import { webcrypto } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { criarDepositoDeRascunhos } from "../rascunho.ts";
+import {
+  confirmarNavegadorAutorizado,
+  criarDepositoDeRascunhos,
+  limparRascunhosDoNavegador,
+  navegadorAutorizado,
+  reservarGeracaoDeRascunhos,
+} from "../rascunho.ts";
 
 function armazenamento() {
   const valores = new Map<string, string>();
@@ -253,6 +259,75 @@ describe("depósito de rascunhos", () => {
     expect(await primeira.gravar(atualizado)).toBe(true);
     expect(await segunda.gravar({ ...rascunho, titulo: "Edição antiga" })).toBe(false);
     expect(await primeira.ler("nova-tarefa", null)).toEqual(atualizado);
+  });
+
+  it("só autoriza este navegador após confirmação e desliga na limpeza", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const cifra = webcrypto as unknown as Crypto;
+    expect(navegadorAutorizado(memoria)).toBe(false);
+    const geracao = await reservarGeracaoDeRascunhos({
+      armazenamento: memoria,
+      trava: coordenacao,
+      cifra,
+      autorizado: true,
+    });
+    expect(navegadorAutorizado(memoria)).toBe(false);
+    expect(
+      await confirmarNavegadorAutorizado({
+        armazenamento: memoria,
+        trava: coordenacao,
+        geracaoEsperada: geracao as string,
+      }),
+    ).toBe(true);
+    expect(navegadorAutorizado(memoria)).toBe(true);
+    await limparRascunhosDoNavegador({ armazenamento: memoria, trava: coordenacao, cifra });
+    expect(navegadorAutorizado(memoria)).toBe(false);
+    expect(
+      await confirmarNavegadorAutorizado({
+        armazenamento: memoria,
+        trava: coordenacao,
+        geracaoEsperada: geracao as string,
+      }),
+    ).toBe(false);
+    expect(navegadorAutorizado(memoria)).toBe(false);
+  });
+
+  it("uma resposta atrasada da chave não grava depois da troca de conta", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const cifra = webcrypto as unknown as Crypto;
+    const geracaoEsperada = await reservarGeracaoDeRascunhos({
+      armazenamento: memoria,
+      trava: coordenacao,
+      cifra,
+      autorizado: true,
+    });
+    expect(geracaoEsperada).not.toBeNull();
+    await limparRascunhosDoNavegador({ armazenamento: memoria, trava: coordenacao, cifra });
+    const atrasada = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: await gerarChave(),
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      geracaoEsperada: geracaoEsperada as string,
+      agora,
+    });
+    expect(await atrasada.gravar(rascunho)).toBe(false);
+    expect(memoria.valores.has("rascunhos")).toBe(false);
+  });
+
+  it("sem autorização não reserva nem deixa marcador no navegador", async () => {
+    const memoria = armazenamento();
+    expect(
+      await reservarGeracaoDeRascunhos({
+        armazenamento: memoria,
+        trava: criarTrava(),
+        cifra: webcrypto as unknown as Crypto,
+      }),
+    ).toBeNull();
+    expect(memoria.valores.size).toBe(0);
   });
 
   it("não retoma um rascunho depois de 30 dias", async () => {

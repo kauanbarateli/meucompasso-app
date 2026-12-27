@@ -23,6 +23,7 @@ export interface TravaDeRascunhos {
 }
 const CHAVE = "rascunhos";
 const GERACAO = "rascunhos-geracao";
+const AUTORIZACAO = "rascunhos-autorizados";
 const PRAZO = 30 * 24 * 60 * 60 * 1000;
 const CAMPOS = ["tela", "registro", "versao", "titulo", "descricao", "prazo", "hora"];
 
@@ -59,6 +60,73 @@ function bytes(texto: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(texto), (letra) => letra.charCodeAt(0));
 }
 
+/** Reserve antes de pedir a chave: a troca de conta invalida a resposta que chegar depois. */
+export async function reservarGeracaoDeRascunhos({
+  armazenamento,
+  trava,
+  cifra,
+  autorizado = false,
+}: {
+  armazenamento: Armazenamento;
+  trava: TravaDeRascunhos;
+  cifra: Crypto;
+  autorizado?: boolean;
+}): Promise<string | null> {
+  if (!autorizado) return null;
+  return trava.request(CHAVE, async () => {
+    const atual = armazenamento.getItem(GERACAO);
+    if (atual) return atual;
+    const nova = base64(cifra.getRandomValues(new Uint8Array(16)));
+    armazenamento.setItem(GERACAO, nova);
+    return nova;
+  });
+}
+
+/** Sem decisão expressa neste navegador, a escolha permanece desligada. */
+export function navegadorAutorizado(armazenamento: Armazenamento): boolean {
+  return armazenamento.getItem(AUTORIZACAO) === "sim";
+}
+
+/** Confirma só a geração da sessão para a qual a chave foi pedida. */
+export async function confirmarNavegadorAutorizado({
+  armazenamento,
+  trava,
+  geracaoEsperada,
+}: {
+  armazenamento: Armazenamento;
+  trava: TravaDeRascunhos;
+  geracaoEsperada: string;
+}): Promise<boolean> {
+  return trava.request(CHAVE, async () => {
+    if (!geracaoEsperada || armazenamento.getItem(GERACAO) !== geracaoEsperada) return false;
+    armazenamento.setItem(AUTORIZACAO, "sim");
+    return true;
+  });
+}
+
+/** Na troca confirmada de conta, revoga todas as abas e remove o conteúdo cifrado. */
+export async function limparRascunhosDoNavegador({
+  armazenamento,
+  trava,
+  cifra,
+}: {
+  armazenamento: Armazenamento;
+  trava: TravaDeRascunhos;
+  cifra: Crypto;
+}): Promise<void> {
+  await trava.request(CHAVE, async () => {
+    if (
+      armazenamento.getItem(GERACAO) !== null ||
+      armazenamento.getItem(CHAVE) !== null ||
+      armazenamento.getItem(AUTORIZACAO) !== null
+    ) {
+      armazenamento.setItem(GERACAO, base64(cifra.getRandomValues(new Uint8Array(16))));
+      armazenamento.removeItem(CHAVE);
+      armazenamento.removeItem(AUTORIZACAO);
+    }
+  });
+}
+
 /** Sem autorização, nenhum método grava. A chave não é exportada nem guardada no navegador. */
 export function criarDepositoDeRascunhos({
   armazenamento,
@@ -66,6 +134,7 @@ export function criarDepositoDeRascunhos({
   autorizado = false,
   cifra,
   trava,
+  geracaoEsperada,
   agora,
 }: {
   armazenamento: Armazenamento;
@@ -73,6 +142,7 @@ export function criarDepositoDeRascunhos({
   autorizado?: boolean;
   cifra: Crypto;
   trava: TravaDeRascunhos;
+  geracaoEsperada?: string;
   agora: () => number;
 }) {
   if (
@@ -92,6 +162,11 @@ export function criarDepositoDeRascunhos({
   // A inscrição é pedida na criação: a saída posterior pode invalidar até uma aba ainda sem texto.
   const inicializacao = permitido
     ? trava.request(CHAVE, async () => {
+        // A reserva antecede o pedido de chave; não a substitua se a sessão mudou.
+        if (geracaoEsperada !== undefined) {
+          geracao = geracaoEsperada;
+          return;
+        }
         geracao = armazenamento.getItem(GERACAO);
         if (!geracao) {
           geracao = novaGeracao();
