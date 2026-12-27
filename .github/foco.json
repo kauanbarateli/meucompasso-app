@@ -1,0 +1,1 @@
+{"roteiros": ["habitos.spec.ts", "conta-e-painel.spec.ts"], "projetos": ["next"], "casos": "", "vezes": 1, "testes": ["modules/habitos", "apps/mac/tests/contrato-dos-modulos.test.ts", "apps/web/tests/isolamento.banco.test.ts"]}
