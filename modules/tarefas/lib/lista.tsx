@@ -5,6 +5,7 @@ import { useCliente } from "@app/cliente/interface";
 import { Botao, CampoEscolha, Esqueleto, Icone, Selecao } from "@app/ui";
 import {
   type MouseEvent,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -80,9 +81,9 @@ export function ListaDeTarefas({
   retorno,
   somenteLeitura = false,
   motivoIndisponivel,
-  textoDoEnvio,
+  avisoDoEnvio,
 }: {
-  textoDoEnvio?: ((tarefa: Tarefa) => string | undefined) | undefined;
+  avisoDoEnvio?: ((tarefa: Tarefa) => ReactNode) | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   hoje: TarefasDeHoje | null;
   erroDoDia: Error | null;
@@ -204,8 +205,11 @@ export function ListaDeTarefas({
   useEffect(() => {
     if (!criada || filtro === "deleted" || (filtro && criada.status !== filtro)) return;
     setTarefas((atuais) => {
-      if (!atuais || atuais.some((tarefa) => tarefa.id === criada.id)) return atuais;
-      return [...atuais, criada];
+      if (!atuais) return atuais;
+      if (!atuais.some((tarefa) => tarefa.id === criada.id)) return [...atuais, criada];
+      return atuais.map((tarefa) =>
+        tarefa.id === criada.id && tarefa.version <= criada.version ? criada : tarefa,
+      );
     });
   }, [criada, filtro]);
 
@@ -558,9 +562,7 @@ export function ListaDeTarefas({
                       className={`tarefas-prazo${grupo === "atrasadas" ? " tarefas-prazo--atrasado" : ""}`}
                     >
                       {dia && textoDaData(tarefa, dia, grupo === "atrasadas")}
-                      {textoDoEnvio?.(tarefa) && (
-                        <span className="tarefas-envio">{textoDoEnvio(tarefa)}</span>
-                      )}
+                      {avisoDoEnvio?.(tarefa)}
                     </span>
                     <span
                       className={

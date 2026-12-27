@@ -18,6 +18,10 @@ anterior quando ela contém pendências ou a contagem não pode ser lida. A pess
 saber a contagem mesmo se a chave anterior sumir. Depois de conferir e publicar a geração
 nova, o app remove a pasta e a chave da anterior se a própria geração mostrar zero pendências.
 Um marcador local mantém a limpeza pendente se o app fechar entre a publicação e a remoção.
+Se a assinatura mudou e o macOS recusar a exclusão da chave de uma geração já publicada,
+a pasta pode sair primeiro. Resta uma chave sem dados para abrir, registrada para nova
+tentativa. Um preparo nunca publicado conserva a pasta e a chave até o Chaveiro permitir
+a remoção da chave. A próxima limpeza tenta de novo.
 
 O app usa o Chaveiro comum já adotado para a sessão, com o serviço próprio
 `<identificador do app>.dados`. O item não sincroniza com o iCloud. Uma cópia do Chaveiro

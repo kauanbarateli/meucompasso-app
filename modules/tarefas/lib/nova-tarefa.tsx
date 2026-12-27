@@ -43,7 +43,7 @@ export function NovaTarefa({
   indisponivel = false,
   motivoIndisponivel,
   salvarNesteMac,
-  tituloInicial,
+  tarefaInicial,
   motivoDaCorrecao,
   acionador,
   avisoDaSessao,
@@ -58,7 +58,7 @@ export function NovaTarefa({
   salvarNesteMac?:
     | ((pedido: PedidoDaTarefa, fuso: Fuso, manterPrazo: boolean) => Promise<Tarefa>)
     | undefined;
-  tituloInicial?: string | undefined;
+  tarefaInicial?: Tarefa | undefined;
   motivoDaCorrecao?: string | null | undefined;
   /** A tarefa de um envio de antes de recarregar: a janela abre confirmando. */
   recuperada?: Tarefa | null;
@@ -79,7 +79,7 @@ export function NovaTarefa({
   const emAndamento = useRef(false);
   const nome = useId();
 
-  const [titulo, setTitulo] = useState(tituloInicial ?? "");
+  const [titulo, setTitulo] = useState(tarefaInicial?.title ?? "");
   const [prazoMudou, setPrazoMudou] = useState(false);
   const [salvaNesteMac, setSalvaNesteMac] = useState(false);
   const caminho = useRef<{ local: typeof salvarNesteMac } | null>(null);
@@ -135,7 +135,7 @@ export function NovaTarefa({
     try {
       caminho.current ??= { local: salvarNesteMac };
       const local = caminho.current.local;
-      const pedido = { title: titulo, description: "", escolha };
+      const pedido = { title: titulo, description: tarefaInicial?.description ?? "", escolha };
       const tarefa = local ? await local(pedido, fuso, !prazoMudou) : await salvar(pedido, fuso);
       if (!tarefa) return;
       setSalvaNesteMac(Boolean(local));
@@ -205,7 +205,7 @@ export function NovaTarefa({
         </>
       ) : (
         <form noValidate onSubmit={enviar}>
-          {cabecalho(tituloInicial !== undefined ? "Corrigir tarefa" : "Nova tarefa")}
+          {cabecalho(tarefaInicial !== undefined ? "Corrigir tarefa" : "Nova tarefa")}
           <DialogoCorpo className="tarefa-nova">
             <Campo
               ref={campo}
@@ -215,6 +215,7 @@ export function NovaTarefa({
               aria-describedby={avisoDaJanela ? `${nome}-aviso` : undefined}
               autoComplete="off"
               value={titulo}
+              readOnly={enviando}
               onChange={(evento) => {
                 setTitulo(evento.currentTarget.value);
                 setErroDoTitulo(null);
@@ -231,7 +232,9 @@ export function NovaTarefa({
                 rotulo="Prazo"
                 variante="linha"
                 value={escolha}
+                disabled={enviando}
                 onChange={(evento) => {
+                  if (emAndamento.current) return;
                   setPrazoMudou(true);
                   setEscolha(evento.currentTarget.value as EscolhaDePrazo);
                 }}

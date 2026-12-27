@@ -178,7 +178,7 @@ export interface Acontecimento {
 
 export type Escolha =
   /** `visto` é o `atual` que o cartão mostrou, nulo quando não havia outro lado. */
-  | { tipo: "enviar"; visto: OutroLado | null; correcoes?: Campos }
+  | { tipo: "enviar"; visto: OutroLado | null; correcoes?: Campos; operacao?: string }
   /** Só depois de o serviço recusar o identificador. */
   | { tipo: "enviar_como_nova"; visto: OutroLado | null; correcoes?: Campos }
   | { tipo: "descartar" };
@@ -842,7 +842,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     const confirmadas = presas.filter((p) => p.estado === "recebido");
     const quis = (acao: Acao) =>
       soltas.find((p) => acaoDe(p.comando.command).acao === acao)?.comando.command;
-    const criacao = quis("criar");
+    const criacao = soltas.find((p) => acaoDe(p.comando.command).acao === "criar")?.comando;
 
     // Sem onde gravar, a correção não se perde: fica guardada como o resto do texto.
     if (correcoes && !querido) {
@@ -877,16 +877,42 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
 
     if (!base) {
       if (!criacao || !fields) return;
-      const changes = Object.fromEntries(
-        Object.entries(fields).map(([campo, next]) => [campo, { next }]),
+      const entrada = acaoDe(criacao.command);
+      exigir(entrada.acao === "criar", "Comando desconhecido.");
+      const alvo = comoNova ? ids.novo() : entityId;
+      const corrigidos = new Set(
+        entrada.campos.filter((campo) => correcoes?.[campo] !== undefined),
       );
-      enfileirar(tx, {
-        command: criacao,
-        entity_id: comoNova ? ids.novo() : entityId,
+      const changes = Object.fromEntries(
+        entrada.campos.map((campo) => {
+          const corrigido = correcoes?.[campo];
+          const next = corrigido !== undefined ? corrigido : (criacao.changes[campo]?.next ?? null);
+          return [campo, { next }];
+        }),
+      );
+      // Cada ação mantém seu comando. O recibo anterior fornece a versão nova à próxima.
+      let after = enfileirar(tx, {
+        command: criacao.command,
+        entity_id: alvo,
         observed_version: null,
         after: null,
         changes,
       });
+      for (const { comando } of soltas) {
+        const { acao } = acaoDe(comando.command);
+        if (acao === "criar") continue;
+        const alteracoes = Object.fromEntries(
+          Object.entries(comando.changes).filter(([campo]) => !corrigidos.has(campo)),
+        );
+        if (acao === "editar" && Object.keys(alteracoes).length === 0) continue;
+        after = enfileirar(tx, {
+          command: comando.command,
+          entity_id: alvo,
+          observed_version: null,
+          after,
+          changes: alteracoes,
+        });
+      }
     } else if (!fields) {
       const command = quis("excluir") ?? comandoPara(base.type, "excluir");
       enfileirar(tx, { ...comum, command, changes: {} }, "pendente", visto);
@@ -947,6 +973,9 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const [presa] = vivas;
       exigir(presa, "O registro não existe mais: o rascunho só pode ser descartado.");
       const { visto, correcoes } = escolha;
+      if (escolha.tipo === "enviar" && escolha.operacao) {
+        exigir(presa.comando.operation_id === escolha.operacao, MUDOU);
+      }
       exigir(visto !== undefined, SEM_TELA);
       const copia = tx.registro(entityId);
       exigir(visto ? !deOutraEpoca(tx, visto) : !copia, MUDOU);

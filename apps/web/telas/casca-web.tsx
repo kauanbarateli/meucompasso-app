@@ -8,6 +8,7 @@ import { criarDadosHttp } from "@app/cliente/http";
 import {
   type Cliente,
   criarRegistroDeJanelas,
+  navegarSemAvisoDeRascunho,
   ProvedorDoCliente,
   type RegistroDeJanelas,
 } from "@app/cliente/interface";
@@ -24,7 +25,9 @@ import { estaCoberta, observarCobertura, pausandoSemSessao, VigiaDaSessao } from
 /** Carrega a página inteira: nada de uma conta fica em memória para a seguinte. */
 const irPara: Cliente["navegacao"]["irPara"] = (destino) => {
   if (destino === "entrada" || destino === "inicio") {
-    window.location.assign(destino === "entrada" ? "/entrar" : "/");
+    navegarSemAvisoDeRascunho(() =>
+      window.location.assign(destino === "entrada" ? "/entrar" : "/"),
+    );
   } else {
     window.history.pushState(null, "", destino);
   }
@@ -55,7 +58,7 @@ function levandoAoAceite(dados: PortaDeDados, janelas: RegistroDeJanelas): Porta
   const desviar = () => {
     if (!pendente || janelas.temTexto() || estaCoberta()) return;
     pendente = false;
-    window.location.assign("/aceite");
+    navegarSemAvisoDeRascunho(() => window.location.assign("/aceite"));
   };
   const confirmado = (ordem: number) => {
     ultimaConfirmacao = Math.max(ultimaConfirmacao, ordem);
@@ -228,7 +231,7 @@ async function criarConta(dados: DadosDoCadastro) {
     );
   }
   // Carga inteira: a tela nasce já com a conta nova.
-  window.location.assign("/primeiro-acesso");
+  navegarSemAvisoDeRascunho(() => window.location.assign("/primeiro-acesso"));
 }
 
 export function CriarContaWeb(props: {

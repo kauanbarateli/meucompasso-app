@@ -21,6 +21,20 @@
     "pagina": { "codigo": "aceite_pendente", "mensagem": "Há um texto novo para aceitar." }
   },
   {
+    "caso": "conta suspensa",
+    "consulta": "tarefasDeHoje",
+    "status": 403,
+    "servico": { "error": { "code": "conta_suspensa", "message": "texto-do-servico" } },
+    "pagina": { "codigo": "conta_suspensa", "mensagem": "A conta está suspensa." }
+  },
+  {
+    "caso": "conta excluída",
+    "consulta": "tarefasDeHoje",
+    "status": 410,
+    "servico": { "error": { "code": "conta_excluida", "message": "texto-do-servico" } },
+    "pagina": { "codigo": "conta_excluida", "mensagem": "A conta foi excluída." }
+  },
+  {
     "caso": "registro que não há",
     "consulta": "detalheDaTarefa",
     "status": 404,
@@ -204,6 +218,17 @@
   },
   {
     "caso": "recibo aplicado, sem campo a mais",
+    "comandos": [
+      "criarTarefa",
+      "editarTarefa",
+      "iniciarTarefa",
+      "pausarTarefa",
+      "cancelarTarefa",
+      "concluirTarefa",
+      "reabrirTarefa",
+      "excluirTarefa",
+      "restaurarTarefa"
+    ],
     "status": 200,
     "servico": {
       "receipt": {
@@ -304,6 +329,125 @@
         "recorded_at": "2026-12-26T13:04:05.000Z",
         "conflicts": [{ "field": "title", "current": "Outro título" }],
         "last_change": { "channel": "web", "at": "2026-12-26T13:00:00.000Z" }
+      }
+    }
+  },
+  {
+    "caso": "recibo de tarefa inexistente",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "nao_encontrado",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "nao_encontrado",
+        "message": "Registro não encontrado.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo de versão antiga",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "versao_antiga",
+        "message": "texto-do-servico",
+        "version": 3,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [
+          {
+            "field": "title",
+            "current": "Outro título",
+            "segredo": "texto-do-servico"
+          }
+        ],
+        "last_change": {
+          "channel": "web",
+          "at": "2026-12-26T13:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "versao_antiga",
+        "message": "Isto mudou em outro lugar. Confira e tente de novo.",
+        "version": 3,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [
+          {
+            "field": "title",
+            "current": "Outro título"
+          }
+        ],
+        "last_change": {
+          "channel": "web",
+          "at": "2026-12-26T13:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "recibo de ação anterior ainda em curso",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "ainda_pode_concluir",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "ainda_pode_concluir",
+        "message": "A ação anterior ainda pode terminar. Aguarde um instante.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
       }
     }
   },

@@ -148,6 +148,42 @@ final class CopiaPorTitularTests: XCTestCase {
         }
     }
 
+    func testPreparoSubstituidoEsperaOChaveiroLiberarAExclusao() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var itens: [String: Data] = [:]
+        var recusada: String?
+        let chaves = ChavesDaCopia(
+            ler: {
+                if $0 == recusada { throw FalhaAoLerChaveDaCopia.acessoRecusado }
+                return itens[$0]
+            },
+            abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
+            apagar: {
+                if $0 == recusada { throw Recusa.chaveiro }
+                itens.removeValue(forKey: $0)
+            },
+            nomes: { Array(itens.keys) })
+        let copia = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: chaves)
+        _ = try copia.preparar()
+        let chave = try XCTUnwrap(itens.keys.first)
+        let diretorio = pasta.appendingPathComponent("conta-a")
+            .appendingPathComponent(String(chave.dropFirst("conta-a.".count)))
+        recusada = chave
+
+        let nova = try copia.preparar(recuperando: true)
+        try escreverCopia(nova, titular: copia.titular, titulo: "conferida")
+        try copia.publicar(nova)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: diretorio.path))
+        XCTAssertNotNil(itens[chave])
+
+        recusada = nil
+        let reaberta = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: chaves)
+        XCTAssertNotNil(try reaberta.abrir())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: diretorio.path))
+        XCTAssertNil(itens[chave])
+    }
+
     private func escreverCopia(_ geracao: GeracaoDaCopia, titular: String, titulo: String) throws {
         let pagina = try JSONDecoder().decode(PaginaDaCopia.self, from: Data("""
             {"contract":"sync/v1","request_id":"teste","status":"ok","server_time":"2026-03-16T14:00:00.000Z",

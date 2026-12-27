@@ -49,6 +49,7 @@ const ponteSimulada = {
   },
   semSessao: false,
   semInternet: busca.get("semInternet") === "sim",
+  horaDoServico: busca.get("hora") ?? undefined,
   /** A entrada no navegador terminou com uma conta que não é a da tela. */
   entrouOutraConta: false,
   pedidos: [] as string[],
@@ -68,7 +69,7 @@ const aceitePendente = () => {
   return guardado === "pendente" || (guardado !== "feito" && busca.get("aceite") === "pendente");
 };
 /** A hora que o "serviço" diz em cada resposta, quando o roteiro quer uma. */
-const horaDoServico = new URLSearchParams(location.search).get("hora") ?? undefined;
+const horaDaCopia = busca.get("hora") ?? undefined;
 declare global {
   interface Window {
     ponteSimulada: typeof ponteSimulada;
@@ -104,7 +105,7 @@ async function atender(mensagem: Mensagem) {
     return { ...sobreOAcesso, access: lerAcesso() };
   }
   if (mensagem.type === "copia") {
-    const hora = horaDoServico ?? new Date().toISOString();
+    const hora = horaDaCopia ?? new Date().toISOString();
     const situacao = ponteSimulada.semInternet
       ? { situacao: "dados_de", hora }
       : { situacao: "ao_vivo" };
@@ -171,11 +172,14 @@ Object.assign(window, {
   webkit: {
     messageHandlers: {
       ponte: {
-        postMessage: async (mensagem: Mensagem) =>
-          structuredClone({
-            ...(await atender(structuredClone(mensagem))),
-            ...(horaDoServico && { server_time: horaDoServico }),
-          }),
+        async postMessage(mensagem: Mensagem) {
+          const resposta = await atender(structuredClone(mensagem));
+          const atendidaPeloServico =
+            resposta.ok && (mensagem.type === "consultar" || mensagem.type === "enviar");
+          const hora =
+            ponteSimulada.horaDoServico ?? (atendidaPeloServico ? relogio.agora() : undefined);
+          return structuredClone({ ...resposta, ...(hora && { server_time: hora }) });
+        },
       },
     },
   },

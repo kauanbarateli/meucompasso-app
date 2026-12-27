@@ -3,7 +3,7 @@
  * O formato é o de `contracts/ponte-mac/v1`; quem recusa de verdade é o app, em Swift.
  */
 import { type Instante, instante } from "@app/base/tempo";
-import { FalhaDeDados, type PortaDeDados, type Recibo } from "./dados.ts";
+import { FalhaDeDados, type OpcoesDaConsulta, type PortaDeDados, type Recibo } from "./dados.ts";
 
 const CONTRATO = "ponte-mac/v1";
 const LIMITE = 1_048_576;
@@ -228,7 +228,7 @@ export function recusaDoPedido(pedido: unknown): RecusaDaPonte | null {
 }
 
 export interface CanalDaPonte {
-  postMessage(mensagem: unknown): Promise<unknown>;
+  postMessage(mensagem: unknown, opcoes?: OpcoesDaConsulta): Promise<unknown>;
   /** Em uma resposta sintetizada pela cópia, recupera a falha original do serviço. */
   falhaOriginal?(resposta: unknown): FalhaDaPonte | undefined;
 }
@@ -249,6 +249,8 @@ export function canalDoApp(): CanalDaPonte {
 export interface OrdemDaResposta {
   pedido: number;
   ultimoPedidoIniciado: number;
+  /** Só preenchida por uma consulta atendida pelo serviço. */
+  leituraDoServico?: { consulta: string; hora: Instante | null };
 }
 
 export interface FalhaDaPonte {
@@ -259,6 +261,7 @@ export interface FalhaDaPonte {
 const SEM_RESPOSTA = "Sem resposta. Confira a conexão e tente de novo.";
 export interface PortaDeDadosDoMac extends PortaDeDados {
   receberParaSincronizacao(recebimento: unknown): Promise<unknown>;
+  situacaoDaCopia(): Promise<unknown>;
 }
 
 const NAO_LEVA = "Não foi possível enviar. Confira o que foi escrito e tente de novo.";
@@ -282,15 +285,26 @@ export async function abrirDadosDoMac({
   aoResponder?: (falha: FalhaDaPonte | null, ordem: OrdemDaResposta) => void;
 }): Promise<PortaDeDadosDoMac> {
   let ultimoPedidoIniciado = 0;
-  async function pedir(pedido: Objeto, chave: "data" | "receipt" | "account"): Promise<unknown> {
+  async function pedir(
+    pedido: Objeto,
+    chave: "data" | "receipt" | "account",
+    opcoes?: OpcoesDaConsulta,
+  ): Promise<unknown> {
     const conferido = preparar({ contract: CONTRATO, ...pedido });
     if ("recusa" in conferido) throw new FalhaDeDados("invalido", NAO_LEVA);
     const ordem = ++ultimoPedidoIniciado;
-    const avisar = (falha: FalhaDaPonte | null) =>
-      aoResponder(falha, { pedido: ordem, ultimoPedidoIniciado });
+    const avisar = (
+      falha: FalhaDaPonte | null,
+      leituraDoServico?: OrdemDaResposta["leituraDoServico"],
+    ) =>
+      aoResponder(falha, {
+        pedido: ordem,
+        ultimoPedidoIniciado,
+        ...(leituraDoServico && { leituraDoServico }),
+      });
     let resposta: unknown;
     try {
-      resposta = await canal.postMessage(conferido.mensagem);
+      resposta = await canal.postMessage(conferido.mensagem, opcoes);
     } catch {
       throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
     }
@@ -298,10 +312,18 @@ export async function abrirDadosDoMac({
     const conhecida = objeto(resposta) && resposta.contract === CONTRATO ? resposta : null;
     const hora =
       typeof conhecida?.server_time === "string" ? Date.parse(conhecida.server_time) : Number.NaN;
-    if (!Number.isNaN(hora)) aoSaberAHora?.(instante(new Date(hora).toISOString()));
+    const horaDoServico = Number.isNaN(hora) ? null : instante(new Date(hora).toISOString());
+    if (horaDoServico) aoSaberAHora?.(horaDoServico);
     const temValor = conhecida?.ok === true && Object.hasOwn(conhecida, chave);
     if (temValor && (chave !== "account" || soAConta(conhecida))) {
-      if (chave !== "account") avisar(canal.falhaOriginal?.(resposta) ?? null);
+      if (chave !== "account" && pedido.action !== "situacao") {
+        const falha = canal.falhaOriginal?.(resposta) ?? null;
+        const leitura =
+          !falha && pedido.type === "consultar" && typeof pedido.name === "string"
+            ? { consulta: pedido.name, hora: horaDoServico }
+            : undefined;
+        avisar(falha, leitura);
+      }
       return conhecida[chave];
     }
     if (conhecida?.ok === false && objeto(conhecida.error)) {
@@ -331,8 +353,12 @@ export async function abrirDadosDoMac({
     get conta() {
       return conta ?? semConta;
     },
-    async consultar(name, params) {
-      const dados = await pedir({ type: "consultar", name, ...(params && { params }) }, "data");
+    async consultar(name, params, opcoes) {
+      const dados = await pedir(
+        { type: "consultar", name, ...(params && { params }) },
+        "data",
+        opcoes,
+      );
       await perguntarAConta();
       return dados;
     },
@@ -345,6 +371,9 @@ export async function abrirDadosDoMac({
     },
     receberParaSincronizacao(recebimento) {
       return pedir({ type: "copia", action: "motorReceber", recebimento }, "data");
+    },
+    situacaoDaCopia() {
+      return pedir({ type: "copia", action: "situacao" }, "data");
     },
   };
 }

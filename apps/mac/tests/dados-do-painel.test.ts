@@ -31,7 +31,7 @@ function simular() {
       pedidos.push(pedido);
       if (pedido.type === "conta") return { ...contrato, ok: true, account: "conta-a" };
       if (pedido.type !== "copia")
-        return codigo ? falha(codigo) : { ...contrato, ok: true, data: [] };
+        return codigo ? falha(codigo) : { ...contrato, ok: true, data: [], server_time: hora };
       return {
         ...contrato,
         ok: true,
@@ -79,6 +79,25 @@ describe("dados do Painel do Mac", () => {
     avisos.length = 0;
     await expect(dados.consultar("tarefasDeHoje")).resolves.toMatchObject({ tarefas: [tarefa] });
     expect(avisos).toEqual(["sem_internet"]);
+  });
+
+  it("só carimba a consulta quando ela traz a hora de uma resposta do serviço", async () => {
+    const { canal, definaFalha } = simular();
+    const aoResponder = vi.fn();
+    const dados = await abrirDadosDoMac({ canal: canalComCopia(canal, agora), aoResponder });
+
+    await dados.consultar("tarefasDeHoje");
+    expect(aoResponder).toHaveBeenLastCalledWith(
+      expect.objectContaining({ codigo: "sem_internet" }),
+      expect.not.objectContaining({ leituraDoServico: expect.anything() }),
+    );
+
+    definaFalha("");
+    await dados.consultar("tarefasDeHoje");
+    expect(aoResponder).toHaveBeenLastCalledWith(
+      null,
+      expect.objectContaining({ leituraDoServico: { consulta: "tarefasDeHoje", hora } }),
+    );
   });
 
   it("usa o serviço vivo e nunca oferece a cópia numa recusa de sessão ou de aceite", async () => {

@@ -14,20 +14,35 @@ async function medir(janela: Locator) {
   });
 }
 
-for (const largura of [390, 1280]) {
+for (const largura of [320, 390, 1280]) {
   test(`formulários dos diálogos mantêm a altura e o display em ${largura}px`, async ({
     page,
     app,
     casca,
   }, info) => {
     test.skip(casca !== "next", "O Drive usa a sessão da casca web.");
-    await page.setViewportSize({ width: largura, height: 900 });
+    await page.setViewportSize({ width: largura, height: largura === 320 ? 568 : 900 });
     await app.abrir();
     const amostras: Record<string, Awaited<ReturnType<typeof medir>>> = {};
     const janela = (nome: string) => page.getByRole("dialog", { name: nome, exact: true });
     async function registrar(nome: string, chave = nome) {
       const aberta = janela(nome);
       amostras[chave] = await medir(aberta);
+      if (largura === 320) {
+        const limites = await aberta.evaluate((elemento) => {
+          const caixa = elemento.getBoundingClientRect();
+          return {
+            esquerda: caixa.left,
+            direita: caixa.right,
+            topo: caixa.top,
+            base: caixa.bottom,
+          };
+        });
+        expect(limites.esquerda, chave).toBeGreaterThanOrEqual(-1);
+        expect(limites.direita, chave).toBeLessThanOrEqual(321);
+        expect(limites.topo, chave).toBeGreaterThanOrEqual(-1);
+        expect(limites.base, chave).toBeLessThanOrEqual(569);
+      }
       return aberta;
     }
     async function sair(aberta: Locator) {
@@ -127,11 +142,11 @@ for (const largura of [390, 1280]) {
     expect(amostras["Detalhes da tarefa"]).toMatchObject({ display: "none", altura: 0 });
     expect(amostras["Adicionar livro"]).toMatchObject({
       display: "flex",
-      minimo: largura === 390 ? 0 : 513,
+      minimo: largura <= 390 ? 0 : 513,
     });
     expect(amostras["Registrar leitura"]).toMatchObject({
       display: "flex",
-      minimo: largura === 390 ? 0 : 465,
+      minimo: largura <= 390 ? 0 : 465,
     });
     expect(amostras["Corrigir registro"]).toMatchObject({ display: "flex", minimo: 0 });
     expect(amostras["Excluir registro"]).toMatchObject({ display: "flex", minimo: 0 });

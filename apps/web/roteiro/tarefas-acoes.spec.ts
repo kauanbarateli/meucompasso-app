@@ -1,4 +1,5 @@
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { conferirPixelsDaCaptura } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
 for (const modo of ["lista", "painel"]) {
@@ -47,6 +48,7 @@ test("preserva as medidas da folha com ações ausentes, vazias e uma ação", a
     await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=${modo}`);
     await page.getByRole("button", { name: tituloDaTarefa, exact: true }).click();
     await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(tituloDaTarefa);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const geometria = await detalhe.evaluate((folha) =>
       Object.fromEntries(
         (
@@ -78,12 +80,18 @@ test("preserva as medidas da folha com ações ausentes, vazias e uma ação", a
         [...folha.querySelectorAll("*")].filter((elemento) => elemento.getClientRects().length > 0)
           .length,
     );
-    return { geometria, botoes, elementosComCaixa };
+    const captura =
+      modo === "uma" ? null : await detalhe.screenshot({ animations: "disabled", caret: "hide" });
+    return { medidas: { geometria, botoes, elementosComCaixa }, captura };
   }
 
-  const ausentes = await medir("ausentes");
-  expect(await medir("vazia")).toEqual(ausentes);
-  const comAcao = await medir("uma");
+  const { medidas: ausentes, captura: capturaAusente } = await medir("ausentes");
+  const { medidas: vazia, captura: capturaVazia } = await medir("vazia");
+  expect(vazia).toEqual(ausentes);
+  if (!capturaVazia || !capturaAusente)
+    throw new Error("Faltam as capturas de ações vazias e ausentes.");
+  await conferirPixelsDaCaptura(page, capturaVazia, capturaAusente, "Detalhes sem ações extras");
+  const { medidas: comAcao } = await medir("uma");
   const nomeDaAcao = `Primeira ação: ${tituloDaTarefa}`;
   expect(comAcao.geometria).toEqual(ausentes.geometria);
   expect(comAcao.botoes.filter((nome) => nome === nomeDaAcao)).toHaveLength(1);
@@ -102,7 +110,7 @@ for (const saida of SAIDAS) {
     test.skip(casca !== "memoria", "A ação sintética roda na casca em memória.");
     await app.abrir();
     await app.tarefaDeOntem("Título antes da ação");
-    await page.goto("/tarefas?acoesDeTarefas=janela");
+    await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
     const entradas = () => page.evaluate(() => history.length);
     const noInicio = await entradas();
     await page.getByRole("button", { name: "Título antes da ação" }).click();
@@ -140,7 +148,7 @@ test("o título abre perto do topo físico da folha da tarefa", async ({ page, a
   test.skip(casca !== "memoria", "A medida roda nas duas versões da casca sintética.");
   await app.abrir();
   await app.tarefaDeOntem("Tarefa para medir");
-  await page.goto("/tarefas?acoesDeTarefas=janela");
+  await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
   await page.getByRole("button", { name: "Tarefa para medir" }).click();
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   const titulo = detalhe.getByRole("heading", { name: "Detalhes da tarefa" });
@@ -164,7 +172,7 @@ for (const saida of [
     test.skip(casca !== "memoria", "O envio da ação é sintético.");
     await app.abrir();
     await app.tarefaDeOntem("Tarefa com ação pendente");
-    await page.goto("/tarefas?acoesDeTarefas=janela");
+    await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
     await page.getByRole("button", { name: "Tarefa com ação pendente" }).click();
     const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
     const descricao = detalhe.getByLabel("Descrição");
@@ -226,7 +234,7 @@ test("janela interna enviando segura salto com a folha sem rascunho", async ({
   test.skip(casca !== "memoria", "O envio da ação é sintético.");
   await app.abrir();
   await app.tarefaDeOntem("Tarefa sem rascunho");
-  await page.goto("/tarefas?acoesDeTarefas=janela");
+  await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
   await page.getByRole("button", { name: "Tarefa sem rascunho" }).click();
   const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await detalhe.getByRole("button", { name: "Abrir ação" }).click();
@@ -253,7 +261,7 @@ for (const comando of ["Salvar", "Confirmar exclusão", "Confirmar alteração a
     test.skip(casca !== "memoria", "O envio da ação é sintético.");
     await app.abrir();
     await app.tarefaDeOntem("Tarefa com gravação");
-    await page.goto("/tarefas?acoesDeTarefas=janela");
+    await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=janela`);
     await page.getByRole("button", { name: "Tarefa com gravação" }).click();
     const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
     if (comando === "Salvar") await detalhe.getByLabel("Descrição").fill("Texto para salvar");
@@ -267,6 +275,8 @@ for (const comando of ["Salvar", "Confirmar exclusão", "Confirmar alteração a
     const soltar = await app.segurarEnvio();
     try {
       await detalhe.getByRole("button", { name: comando, exact: true }).click();
+      // Salvar também faz uma leitura. A porta de prova só segura o envio que vem depois.
+      await expect.poll(() => page.evaluate(() => window.memoria.segurar)).toBe(false);
       await expect(detalhe.getByRole("status")).toHaveText(
         "Aguarde a confirmação da alteração da tarefa.",
       );
@@ -280,5 +290,34 @@ for (const comando of ["Salvar", "Confirmar exclusão", "Confirmar alteração a
       await soltar();
     }
     await expect(detalhe).toHaveCount(0);
+    if (comando === "Salvar") {
+      await page.getByRole("button", { name: "Tarefa com gravação", exact: true }).click();
+      await expect(detalhe.getByLabel("Descrição")).toHaveValue("Texto para salvar");
+    }
   });
 }
+
+test("remontar a janela interna reaproveita a entrada do histórico", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "A remontagem é provocada pela ação sintética.");
+  await app.abrir();
+  await app.tarefaDeOntem("Tarefa para remontar");
+  await page.goto(`${ENDERECOS.tarefas}?acoesDeTarefas=remontagem`);
+  await page.getByRole("button", { name: "Tarefa para remontar" }).click();
+  const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
+  const interna = page.getByRole("dialog", { name: "Janela da ação" });
+  await detalhe.getByRole("button", { name: "Abrir ação" }).click();
+  const entradas = await page.evaluate(() => history.length);
+  await interna.getByRole("button", { name: "Remontar janela" }).click();
+  await expect(interna).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBe(entradas);
+
+  await page.evaluate(() => history.back());
+  await expect(interna).toHaveCount(0);
+  await expect(detalhe).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(detalhe).toHaveCount(0);
+});
