@@ -1,0 +1,4 @@
+provas/foco-fila-limites (8a56fa1368a684b1c8bf4ea72b0628500b285a73): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 155 s, 340 passaram, 0 falharam, 0 pulados
