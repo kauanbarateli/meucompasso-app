@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/conexoes", "modules/conexoes/tests", "modules/agenda/tests", "modules/avisos/tests", "apps/web/tests/aviso-de-compromisso.banco.test.ts", "apps/web/tests/agenda.banco.test.ts", "apps/web/tests/trabalhos.banco.test.ts", "apps/web/tests/lugares-do-painel.test.ts"]}
