@@ -1,0 +1,72 @@
+/** Formato validado dos comandos e das consultas, com os limites do módulo. */
+import { identificador } from "@app/base/identificadores";
+import { type DiaCivil, diaCivil, fuso } from "@app/base/tempo";
+import { z } from "zod";
+import { ICONES } from "./dominio.ts";
+
+export const LIMITES = { nome: 200, metaMinima: 1, metaMaxima: 7 } as const;
+
+/** Por onde a marca chegou. O estudo entra depois, com a própria origem. */
+export const ORIGENS = ["manual"] as const;
+
+/** Cada dia é um campo: duas marcas de dias diferentes não disputam o mesmo valor. */
+export const campoDoDia = (dia: string) => `day_${dia.replaceAll("-", "_")}`;
+export const diaDoCampo = (campo: string) => campo.slice(4).replaceAll("_", "-") as DiaCivil;
+
+// Conta caracteres como o banco: um emoji vale um. O Postgres não guarda o nulo.
+const nome = z
+  .string()
+  .refine((valor) => !valor.includes("\u0000") && [...valor].length <= LIMITES.nome);
+const meta = z.number().int().min(LIMITES.metaMinima).max(LIMITES.metaMaxima);
+const icone = z.enum(ICONES);
+
+/** Sem valor padrão: quem cria manda tudo, e criação incompleta é recusada. */
+export const novoHabito = z.object({ name: nome, weekly_target: meta, icon: icone });
+export const edicaoDeHabito = novoHabito.partial();
+
+/** Parar e voltar têm comando próprio e um só destino. */
+export const pausaDeHabito = z.object({ paused: z.literal(true) });
+export const retomadaDeHabito = z.object({ paused: z.literal(false) });
+export const arquivamentoDeHabito = z.object({ archived: z.literal(true) });
+export const desarquivamentoDeHabito = z.object({ archived: z.literal(false) });
+
+const umDia = (marcado: boolean) =>
+  z
+    .record(z.string().regex(/^day_\d{4}_\d{2}_\d{2}$/), z.literal(marcado))
+    .refine((campos) => Object.keys(campos).length === 1);
+export const marcaDoDia = umDia(true);
+export const desmarcaDoDia = umDia(false);
+
+export const semEntrada = z.object({});
+export const habitoPedido = z.object({ id: z.uuid().toLowerCase() });
+
+const reconhecido = (ler: (texto: string) => unknown) => (texto: string) => {
+  try {
+    ler(texto);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const diaLido = z.string().refine(reconhecido(diaCivil)).transform(diaCivil);
+
+/** Formato da leitura que alimenta a tela e o bloco do Painel. */
+export const respostaRotina = z.object({
+  hoje: diaLido,
+  fuso: z.string().refine(reconhecido(fuso)).transform(fuso),
+  habitos: z.array(
+    z.object({
+      id: z.uuid().transform(identificador),
+      version: z.number().int().positive(),
+      nome,
+      icone,
+      inicio: diaLido,
+      metas: z.array(z.object({ desde: diaLido, vezes: meta })),
+      paradas: z.array(
+        z.object({ motivo: z.enum(["pausa", "arquivo"]), de: diaLido, ate: diaLido.nullable() }),
+      ),
+      marcas: z.array(diaLido),
+      estudo: z.array(diaLido).default([]),
+    }),
+  ),
+});
