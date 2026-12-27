@@ -1,0 +1,14 @@
+provas/foco-leva-38 (25f2e58b87bb63d2547b430cd1d0e9f6cd0a1ad4): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 316 s, 282 passaram, 5 falharam, 1 pulados
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(86) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
+  1x pagamento divide o parcial pelas categorias, e o resto continua em aberto ⇒ AssertionError: expected { lazer: 30000, …(3) } to deeply equal { lazer: 30000, …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cartao.banco.test.ts:201:34 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuc
+  1x resumo e privacidade com os valores ocultos, nada de número, e dá para pagar sem ver o total ⇒ AssertionError: pagarFatura: expected undefined to match object { result: 'applied' } at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chun
+  1x toda tabela com dado de pessoa só o executor da fila atravessa contas, e só nestas tabelas e colunas ⇒ AssertionError: expected [ …(11) ] to deeply equal [ …(10) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:943:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+  1x são as 46 operações de Finanças e Avisos, e nenhuma é delegável ⇒ AssertionError: expected 58 to be 46 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/reservadas-de-fora.banco.test.ts:32:46 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node
+  diferença: -   "alimentacao": 5000,
+  diferença: +   "alimentacao": 10000,
+  diferença: +   "notices SELECT {app_worker}",
+  diferença: - 46
+  diferença: + 58
