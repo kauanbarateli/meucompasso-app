@@ -135,28 +135,21 @@ test("ida interrompida ao Painel volta a proteger o texto novo", async ({ page }
   await campo.click();
   await campo.fill("Texto antes de sair");
   const documento = await page.evaluate(() => performance.timeOrigin);
-  let interromper = () => {};
-  const aguardarInterrupcao = new Promise<void>((pronto) => {
-    interromper = pronto;
-  });
+  let idas = 0;
   const painel = (url: URL) => url.pathname === ENDERECOS.painel;
-  await page.route(painel, async (rota) => {
-    await aguardarInterrupcao;
-    await rota.abort("aborted").catch(() => {});
-  });
-  const ida = page.waitForRequest(
-    (pedido) => pedido.isNavigationRequest() && painel(new URL(pedido.url())),
+  await page.route(
+    painel,
+    async (rota) => {
+      // O navegador recebe a ida, mas a resposta sem conteúdo mantém o documento atual.
+      await rota.fulfill({ status: 204 });
+      idas++;
+    },
+    { times: 1 },
   );
-  try {
-    await page.getByRole("button", { name: "Fazer depois" }).evaluate((elemento) => {
-      if (elemento instanceof HTMLButtonElement) elemento.click();
-    });
-    await ida;
-    await page.evaluate(() => window.stop());
-  } finally {
-    interromper();
-    await page.unroute(painel);
-  }
+  await page.getByRole("button", { name: "Fazer depois" }).evaluate((elemento) => {
+    if (elemento instanceof HTMLButtonElement) setTimeout(() => elemento.click());
+  });
+  await expect.poll(() => idas).toBe(1);
 
   await expect(page).toHaveURL("/primeiro-acesso");
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documento);

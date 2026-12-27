@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import { type Casca, expect, test } from "./casca.ts";
 
 const coluna = (page: Page, nome: string) => page.getByRole("region", { name: nome, exact: true });
@@ -175,12 +175,17 @@ test("capturas do quadro nos dois temas", async ({ page, app, casca }, info) => 
       ["grafite", "dark"],
     ] as const) {
       await page.emulateMedia({ colorScheme: cor, reducedMotion: "reduce" });
-      for (const width of [1440, 420]) {
+      const larguras = estado === "preenchido" ? [1440, 1024, 768, 420, 320] : [1440, 420];
+      for (const width of larguras) {
         await page.setViewportSize({ width, height: 900 });
         await page.evaluate(() => document.fonts.ready);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
+        if (width >= 900) {
+          const nova = page.getByRole("button", { name: "Nova tarefa", exact: true });
+          expect((await nova.boundingBox())?.width).toBeCloseTo(177, 0);
+        }
         const nome = `quadro-${estado}-${tema}-${width}`;
         const caminho = info.outputPath(`${nome}.png`);
         await page.screenshot({ path: caminho, fullPage: true });
@@ -259,39 +264,60 @@ test("dois cartões movidos em abas diferentes convergem para a mesma ordem", as
   }
 });
 
-test("capturas das situações de Tarefas e medidas do menu", async ({ page, app, casca }, info) => {
-  test.skip(casca !== "memoria", "As capturas usam os dados sintéticos da casca em memória.");
-  test.setTimeout(45_000);
-  await app.abrir();
-  await page.evaluate(() => {
-    window.memoria.tarefaDeOntem("Conferir autorização para a visita", { situacao: "in_progress" });
-    window.memoria.tarefaDeOntem("Rever as etapas da proposta", { situacao: "paused" });
-    window.memoria.tarefaDeOntem("Separar referências para a reunião", { situacao: "cancelled" });
-    window.memoria.tarefaDeOntem("Revisar a pauta de amanhã", { prazo: "amanha" });
-    window.memoria.tarefaDeOntem("Anotar ideias para o próximo projeto", { prazo: "sem_data" });
-    window.memoria.tarefaDeOntem("Organizar os arquivos da semana", { situacao: "done" });
-    window.memoria.tarefaDeOntem("Verificar o endereço de entrega");
-  });
-  await page.locator('nav a[href="/tarefas"]').first().click();
-  const tarefa = (nome: string) => page.getByRole("button", { name: nome, exact: true });
-  const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
-  const filtro = page.getByLabel("Situação", { exact: true });
-  const medir = async (estado: string, width: number, tema: string) => {
-    const nome = `tarefas-${estado}-${tema}-${width}`;
-    const caminho = info.outputPath(`${nome}.png`);
-    await page.screenshot({ path: caminho, fullPage: true });
-    await info.attach(nome, { path: caminho, contentType: "image/png" });
-  };
-  const menu = page.getByRole("combobox", { name: "Ações de Verificar o endereço de entrega" });
-  const medidas: unknown[] = [];
-  for (const [tema, cor] of [
+async function fotografar(
+  page: Page,
+  info: TestInfo,
+  larguras: number[],
+  cena: (quadro: {
+    tema: string;
+    width: number;
+    capturar: (estado: string) => Promise<void>;
+  }) => Promise<void>,
+) {
+  for (const [tema, colorScheme] of [
     ["claro", "light"],
     ["grafite", "dark"],
   ] as const) {
-    await page.emulateMedia({ colorScheme: cor, reducedMotion: "reduce" });
-    for (const width of [1440, 420, 320]) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    for (const width of larguras) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => document.fonts.ready);
+      await cena({
+        tema,
+        width,
+        async capturar(estado) {
+          const nome = `tarefas-${estado}-${tema}-${width}`;
+          const caminho = info.outputPath(`${nome}.png`);
+          await page.screenshot({ path: caminho, fullPage: true });
+          await info.attach(nome, { path: caminho, contentType: "image/png" });
+        },
+      });
+    }
+  }
+}
+
+test.describe("capturas das situações de Tarefas", () => {
+  test.beforeEach(async ({ page, app, casca }) => {
+    test.skip(casca !== "memoria", "As capturas usam os dados sintéticos da casca em memória.");
+    await app.abrir();
+    await page.evaluate(() => {
+      window.memoria.tarefaDeOntem("Conferir autorização para a visita", {
+        situacao: "in_progress",
+      });
+      window.memoria.tarefaDeOntem("Rever as etapas da proposta", { situacao: "paused" });
+      window.memoria.tarefaDeOntem("Separar referências para a reunião", { situacao: "cancelled" });
+      window.memoria.tarefaDeOntem("Revisar a pauta de amanhã", { prazo: "amanha" });
+      window.memoria.tarefaDeOntem("Anotar ideias para o próximo projeto", { prazo: "sem_data" });
+      window.memoria.tarefaDeOntem("Organizar os arquivos da semana", { situacao: "done" });
+      window.memoria.tarefaDeOntem("Verificar o endereço de entrega");
+    });
+    await page.locator('nav a[href="/tarefas"]').first().click();
+  });
+
+  test("menu e medidas nas três larguras", async ({ page }, info) => {
+    const menu = page.getByRole("combobox", { name: "Ações de Verificar o endereço de entrega" });
+    const medidas: unknown[] = [];
+    await fotografar(page, info, [1440, 420, 320], async ({ tema, width, capturar }) => {
       await menu.scrollIntoViewIfNeeded();
       const caixa = await menu.evaluate((seletor) => {
         const campo = seletor as HTMLSelectElement;
@@ -299,31 +325,42 @@ test("capturas das situações de Tarefas e medidas do menu", async ({ page, app
         const estilo = getComputedStyle(campo);
         const contexto = document.createElement("canvas").getContext("2d");
         if (contexto) contexto.font = estilo.font;
+        const opcoes = Array.from(campo.options, (opcao) => ({
+          texto: opcao.text,
+          largura: Math.ceil(contexto?.measureText(opcao.text).width ?? 0),
+        }));
         return {
           esquerda: Math.round(left),
           direita: Math.round(right),
           controle: Math.round(aberto),
           quebraNaCelula: getComputedStyle(campo.closest("li") ?? campo).overflowWrap,
           quebra: estilo.overflowWrap,
-          maiorOpcao: Math.ceil(
-            Math.max(
-              ...Array.from(campo.options, (opcao) => contexto?.measureText(opcao.text).width ?? 0),
-            ),
-          ),
+          opcoes,
+          maiorOpcao: Math.max(...opcoes.map(({ largura }) => largura)),
         };
       });
       expect(caixa.esquerda).toBeGreaterThanOrEqual(0);
       expect(caixa.direita).toBeLessThanOrEqual(width);
       medidas.push({ tema, width, ...caixa });
-      await menu.click();
-      await medir("menu-aberto", width, tema);
-      await page.keyboard.press("Escape");
+      await menu.focus();
+      await capturar("acionador-do-menu");
+    });
+    await info.attach("medidas-menu-tarefas", {
+      body: JSON.stringify(medidas, null, 2),
+      contentType: "application/json",
+    });
+    console.log("MEDIDAS MENU TAREFAS", JSON.stringify(medidas));
+  });
 
-      if (width === 320) continue;
+  test("situações, prazos e reabertura", async ({ page }, info) => {
+    const tarefa = (nome: string) => page.getByRole("button", { name: nome, exact: true });
+    const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
+    const filtro = page.getByLabel("Situação", { exact: true });
+    await fotografar(page, info, [1440, 420], async ({ capturar }) => {
       await expect(page.getByRole("heading", { name: /Próximas/ })).toBeVisible();
       await expect(page.getByRole("heading", { name: /Sem data/ })).toBeVisible();
       await expect(page.getByRole("heading", { name: /Concluídas antes/ })).toBeVisible();
-      await medir("proximas-sem-data-e-concluidas-antes", width, tema);
+      await capturar("proximas-sem-data-e-concluidas-antes");
 
       for (const [estado, nome, acao] of [
         ["em-andamento", "Conferir autorização para a visita", "Pausar"],
@@ -332,23 +369,30 @@ test("capturas das situações de Tarefas e medidas do menu", async ({ page, app
       ] as const) {
         await tarefa(nome).click();
         await expect(detalhe.getByRole("button", { name: acao, exact: true })).toBeVisible();
-        await medir(estado, width, tema);
+        await capturar(estado);
         await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
       }
 
       await filtro.selectOption("cancelled");
       await tarefa("Separar referências para a reunião").click();
       await expect(detalhe.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
-      await medir("cancelada-oferece-reabrir", width, tema);
+      await capturar("cancelada-oferece-reabrir");
       await detalhe.getByRole("button", { name: "Reabrir", exact: true }).click();
       await expect(detalhe.getByText("A fazer", { exact: true })).toBeVisible();
-      await medir("reaberta", width, tema);
+      await capturar("reaberta");
       // Devolve o estado de ensaio para a próxima largura.
       await detalhe.getByRole("button", { name: "Cancelar tarefa", exact: true }).click();
       await expect(detalhe.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
       await detalhe.getByRole("button", { name: "Fechar", exact: true }).click();
       await filtro.selectOption("");
+    });
+  });
 
+  test("criação, restauração e falta de permissão", async ({ page }, info) => {
+    const tarefa = (nome: string) => page.getByRole("button", { name: nome, exact: true });
+    const detalhe = page.getByRole("dialog", { name: "Detalhes da tarefa" });
+    const filtro = page.getByLabel("Situação", { exact: true });
+    await fotografar(page, info, [1440, 420], async ({ capturar }) => {
       const restaurar = "Verificar o endereço de entrega";
       await tarefa(restaurar).click();
       await detalhe.getByRole("button", { name: "Excluir tarefa", exact: true }).click();
@@ -364,32 +408,49 @@ test("capturas das situações de Tarefas e medidas do menu", async ({ page, app
       await expect(page.getByText("Nenhuma tarefa nesta lista.")).toBeVisible();
       await filtro.selectOption("");
       await expect(tarefa(restaurar)).toBeVisible();
-      await medir("depois-de-restaurar", width, tema);
+      await capturar("depois-de-restaurar");
 
       await page.getByRole("button", { name: "Nova tarefa", exact: true }).click();
       const nova = page.getByRole("dialog", { name: "Nova tarefa" });
       await nova.getByLabel("O que você precisa fazer?").fill("Confirmar o horário da reunião");
-      await medir("criacao", width, tema);
+      await capturar("criacao");
       await nova.getByRole("button", { name: "Cancelar", exact: true }).click();
       await expect(nova).toBeHidden();
 
       await page.evaluate(() => {
-        window.memoria.semPermissaoDeListar = true;
+        window.memoria.falhaDeListar = "sem_permissao";
       });
       await page.locator('nav a[href="/"]').first().click();
       await page.locator('nav a[href="/tarefas"]').first().click();
       await expect(page.getByRole("alert")).toContainText("Você não tem permissão");
-      await medir("sem-permissao", width, tema);
+      await capturar("sem-permissao");
       await page.evaluate(() => {
-        window.memoria.semPermissaoDeListar = false;
+        delete window.memoria.falhaDeListar;
         window.dispatchEvent(new Event("focus"));
       });
-      await expect(menu).toBeVisible();
-    }
-  }
-  await info.attach("medidas-menu-tarefas", {
-    body: JSON.stringify(medidas, null, 2),
-    contentType: "application/json",
+      await expect(tarefa(restaurar)).toBeVisible();
+    });
   });
-  console.log("MEDIDAS MENU TAREFAS", JSON.stringify(medidas));
+});
+
+test("capturas do quadro carregando e com erro de leitura", async ({ page, app, casca }, info) => {
+  test.skip(casca !== "memoria", "As capturas usam os dados sintéticos da casca em memória.");
+  await app.abrir();
+  await page.evaluate(() => {
+    window.memoria.segurarLista = true;
+  });
+  await page.locator('nav a[href="/tarefas"]').first().click();
+  await page.getByRole("button", { name: "Quadro", exact: true }).click();
+  const carregando = page.getByRole("status").filter({ hasText: "Carregando tarefas…" });
+  await expect(carregando).toBeVisible();
+  await fotografar(page, info, [1440, 420], async ({ capturar }) => capturar("quadro-carregando"));
+
+  await page.evaluate(() => {
+    window.memoria.falhaDeListar = "sem_resposta";
+    window.memoria.soltarLista();
+  });
+  await expect(page.getByRole("alert")).toContainText("Sem resposta");
+  await fotografar(page, info, [1440, 420], async ({ capturar }) =>
+    capturar("quadro-erro-de-leitura"),
+  );
 });

@@ -96,6 +96,7 @@ export function ListaDeTarefas({
   const { dados: porta, ids, relogio, navegacao } = useCliente();
   const observarRetomada = navegacao.observarRetomada;
   const [filtro, setFiltro] = useState("");
+  const [filtroPronto, setFiltroPronto] = useState(false);
   const [visao, setVisao] = useState<"lista" | "quadro">("lista");
   const [id, setId] = useState<string | null>(null);
   const [tarefas, setTarefas] = useState<Tarefa[] | null>(null);
@@ -142,7 +143,7 @@ export function ListaDeTarefas({
     };
   }, [observarRetomada]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const voltar = () => {
       setFiltro(lerParametro("situacao") ?? "");
       setVisao(lerParametro("visualizacao") === "quadro" ? "quadro" : "lista");
@@ -151,6 +152,7 @@ export function ListaDeTarefas({
       setId((aberta) => aberta ?? pedida);
     };
     voltar();
+    setFiltroPronto(true);
     window.addEventListener("popstate", voltar);
     return () => window.removeEventListener("popstate", voltar);
   }, []);
@@ -467,7 +469,7 @@ export function ListaDeTarefas({
   const falhaDaLeitura =
     erroDeLeitura ?? (!hoje && erroDoDia ? "Não foi possível carregar as tarefas." : null);
   return (
-    <section className="tarefas-lista" ref={lista}>
+    <section className="tarefas-lista" data-visao={visao} ref={lista}>
       <div className="tarefas-topo">
         <h1 ref={cabecalho} tabIndex={-1}>
           Tarefas
@@ -513,6 +515,7 @@ export function ListaDeTarefas({
           id="filtro-situacao"
           rotulo="Situação"
           variante="linha"
+          disabled={!filtroPronto}
           value={filtro}
           onChange={(evento) => {
             const valor = evento.currentTarget.value;

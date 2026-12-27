@@ -37,7 +37,9 @@ export interface Controle {
   corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
   semSessaoDeProva: boolean;
   tarefasInvalidas: string | null;
-  semPermissaoDeListar?: boolean;
+  falhaDeListar?: "sem_resposta" | "sem_permissao";
+  segurarLista: boolean;
+  soltarLista(): void;
   atrasoDasConsultas: number;
   /** Responde as perguntas por uma tarefa que ficaram esperando. */
   responderPerguntas(): void;
@@ -75,6 +77,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   /** Ligado antes de recarregar: a pergunta por uma tarefa espera ser respondida. */
   let segurarPergunta = sessionStorage.getItem("segurar_pergunta") === "sim";
   const perguntas: (() => void)[] = [];
+  const leiturasDaLista: (() => void)[] = [];
 
   const controle: Controle = {
     responderPerguntas() {
@@ -99,6 +102,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     derrubarConsultas: sessionStorage.getItem("derrubar") === "sim",
     semSessaoDeProva: false,
     tarefasInvalidas,
+    segurarLista: false,
+    soltarLista() {
+      controle.segurarLista = false;
+      for (const ler of leiturasDaLista.splice(0)) ler();
+    },
     atrasoDasConsultas: Number(sessionStorage.getItem("atraso") ?? 0),
     tarefaDeOntem(title, { prazo, situacao = "open" } = {}) {
       const ontem = somarDias(hoje(), -1);
@@ -215,8 +223,14 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         if (tarefa && !tarefa.deleted_at) return structuredClone(tarefa);
       }
       if (nome === "listaDeTarefas") {
-        if (controle.semPermissaoDeListar)
-          throw new FalhaDeDados("sem_permissao", "Você não tem permissão para ver estas tarefas.");
+        if (controle.segurarLista) await new Promise<void>((ler) => leiturasDaLista.push(ler));
+        if (controle.falhaDeListar)
+          throw new FalhaDeDados(
+            controle.falhaDeListar,
+            controle.falhaDeListar === "sem_permissao"
+              ? "Você não tem permissão para ver estas tarefas."
+              : SEM_RESPOSTA,
+          );
         const filtro = parametros?.status;
         const tarefas = estado.tarefas.filter((tarefa) =>
           filtro === "deleted"

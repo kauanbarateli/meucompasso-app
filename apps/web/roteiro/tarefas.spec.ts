@@ -23,6 +23,36 @@ test("o filtro de situação fica no endereço", async ({ page, app }) => {
   await expect(page).toHaveURL(/situacao=cancelled/);
 });
 
+test("o filtro só aceita escolha quando pode guardá-la no endereço", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A prova segura os scripts servidos com o HTML do Next.");
+  await app.abrir();
+  let liberar = () => {};
+  const aguardar = new Promise<void>((pronto) => {
+    liberar = pronto;
+  });
+  await page.route("**/_next/static/**/*.js", async (rota) => {
+    await aguardar;
+    await rota.continue().catch(() => {});
+  });
+  const filtro = page.getByLabel("Situação", { exact: true });
+  try {
+    await page.goto(ENDERECOS.tarefas, { waitUntil: "commit" });
+    await expect(filtro).toBeVisible();
+    await expect(filtro).toBeDisabled();
+  } finally {
+    liberar();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  await filtro.selectOption("cancelled");
+  await expect(page).toHaveURL(/situacao=cancelled/);
+  await page.reload();
+  await expect(filtro).toHaveValue("cancelled");
+});
+
 test("a tarefa criada pela lista aparece sem recarregar a página", async ({ page, app }) => {
   await app.abrir();
   await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
