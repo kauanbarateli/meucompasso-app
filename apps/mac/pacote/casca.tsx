@@ -64,13 +64,15 @@ const ids = criarGeradorDeIds({
   },
 });
 
+const VOLTA_COM_A_CONEXAO = "O que depende do serviço volta quando a conexão voltar.";
+
 /** As falhas que valem para o app inteiro. As demais ficam com a tela que pediu. */
 function situacao(falha: FalhaDaPonte | null) {
   switch (falha?.codigo) {
     case "sem_internet":
       return {
         titulo: "Sem internet",
-        descricao: "O que depende do serviço volta quando a conexão voltar.",
+        descricao: VOLTA_COM_A_CONEXAO,
       };
     case "app_desatualizado":
       return { titulo: "Atualize o app", descricao: falha.mensagem };
@@ -848,7 +850,11 @@ function Aplicacao({
       >
         <div className="casca-situacao" role="status">
           {somenteLeitura && estadoDaCopia.situacao !== "ao_vivo" ? (
-            <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+            <>
+              <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+              {/* O aviso da cópia fala das tarefas: o resto continua esperando o serviço. */}
+              <p>{VOLTA_COM_A_CONEXAO}</p>
+            </>
           ) : (
             aviso && <TelaEstado {...aviso} icone="aviso" />
           )}
