@@ -1,0 +1,27 @@
+provas/foco-tipos-leva-93 (a1502df6dd9a3af2d08bf052e4ef819aeda379ae): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 28 s
+  $ tsc -b
+  apps/web/servidor/previa-de-extrato.ts(42,32): error TS2379: Argument of type '{ colunas: { dia: number; descricao: number; valor: number; }; data: "ano_mes_dia" | "dia_mes_ano" | "mes_dia_ano"; decimal: "," | "."; sinalPositivo: "entrada" | "saida"; primeiraLinha: "cabecalho" | "dados"; separador?:
+    Types of property 'separador' are incompatible.
+      Type '"\t" | "," | ";" | undefined' is not assignable to type '"\t" | "," | ";"'.
+        Type 'undefined' is not assignable to type '"\t" | "," | ";"'.
+  packages/servidor/tests/protecao-da-copia.banco.test.ts(36,16): error TS2571: Object is of type 'unknown'.
+  packages/servidor/tests/protecao-da-copia.banco.test.ts(60,12): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1721 files in 1577ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  ✖ contrato-incompativel: contracts/ponte-mac/v1/pedido.resumo-barra.exemplo.json → exemplo publicado mudou
+    Exemplo publicado não muda; mudança em contracts/ que o quebra pede versão nova.
+  1 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
