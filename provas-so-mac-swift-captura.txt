@@ -1,4 +1,4 @@
-provas/so-mac-swift-captura (30062a13f27c9a17818283b8dcfd82df414bfafd): VERDE
+provas/so-mac-swift-captura (980605b9cf8ca931590c8e15f6f6465273fde538): VERDE
 minutos: 4
 Só o Mac (swift): o Linux não rodou nesta rodada
 swift: success, 236 s, 241 passaram, 0 falharam, 1 pulados
