@@ -64,3 +64,55 @@ it("libera a reserva vencida e reconhece uma conta já conectada", async () => {
   expect((await bancada.contas(pessoa)).conexoes).toHaveLength(2);
   expect(google.chamadas.revogar).toBe(0);
 });
+
+it("desliga apenas a Agenda, apaga sua cópia e não revoga a conta Google", async () => {
+  const pessoa = await bancada.pessoa();
+  const outra = await bancada.pessoa();
+  const conexao = (await ligar(pessoa, "primeira")).conexao as Id;
+  await bancada.ambiente.comoAdmin(
+    "INSERT INTO connection_permissions(owner_id, connection_id, permission) VALUES ($1, $2, 'outro_servico')",
+    [pessoa.titular, conexao],
+  );
+  await bancada.ambiente.comoAdmin(
+    "INSERT INTO google_calendars(owner_id,id,connection_id,external_id,name,changed_at,changed_channel) VALUES ($1,$2,$3,'agenda','Agenda',now(),'web')",
+    [pessoa.titular, bancada.ambiente.novoId(), conexao],
+  );
+  const desligar = async (quem: Pessoa) => {
+    const resposta = await bancada.api.tratar(
+      new Request("http://localhost:3000/api/v1/comandos", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          cookie: quem.cookie,
+          "x-app-account": quem.titular,
+        },
+        body: JSON.stringify({
+          contract: "sync/v1",
+          operation_id: bancada.ambiente.novoId(),
+          entity_id: conexao,
+          command: "desligarAgendaDoGoogle",
+          after: null,
+          observed_version: 1,
+          created_at: bancada.ambiente.relogio.agora(),
+          changes: { agenda_enabled: { seen: true, next: false } },
+        }),
+      }),
+    );
+    return (await resposta.json()).receipt;
+  };
+  expect(await desligar(outra)).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(await desligar(pessoa)).toMatchObject({ result: "applied" });
+  expect(
+    await bancada.ambiente.comoAdmin("SELECT id FROM google_calendars WHERE owner_id = $1", [
+      pessoa.titular,
+    ]),
+  ).toEqual([]);
+  expect(
+    await bancada.ambiente.comoAdmin(
+      "SELECT permission FROM connection_permissions WHERE owner_id = $1 AND permission = 'outro_servico'",
+      [pessoa.titular],
+    ),
+  ).toHaveLength(1);
+  expect(google.chamadas.revogar).toBe(0);
+});

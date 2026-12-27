@@ -269,6 +269,7 @@ export const comandoDeEscolhaDeCalendarioDoGoogle: Comando = {
         .where("g.name", "is not", null)
         .where("c.status", "=", "active")
         .where("p.permission", "=", CONSULTAR_CALENDARIOS)
+        .where("p.disabled_at", "is", null)
         .forUpdate("g")
         .executeTakeFirst();
       return linha

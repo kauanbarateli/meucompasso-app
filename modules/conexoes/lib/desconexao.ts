@@ -167,6 +167,10 @@ export function dadosDasConexoes(fontes: FontesDoModulo): DadosDaConta {
               .filter((linha) => linha.connection_id === id)
               .map((linha) => linha.permission)
               .sort(),
+            servicos_desligados: permissoes
+              .filter((linha) => linha.connection_id === id && linha.disabled_at !== null)
+              .map((linha) => linha.permission)
+              .sort(),
           }),
         ),
       };

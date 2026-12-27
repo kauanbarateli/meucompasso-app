@@ -38,8 +38,10 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       connection_id: "tecnico",
       permission: "texto",
       version: "tecnico",
+      disabled_at: "tecnico",
     },
-    guarda: "As permissões que o serviço concedeu para a conexão.",
+    guarda:
+      "As permissões que o serviço concedeu para a conexão e quando um serviço foi desligado no aplicativo.",
     para: "Limitar o acesso ao que foi autorizado.",
     prazo: "Até a conexão ser removida ou o serviço informar uma mudança nas permissões.",
     recebe: ["hospedagem", "banco"],

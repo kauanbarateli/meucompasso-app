@@ -1,1 +1,1 @@
-{"testes": ["apps/web/tests/conexoes/tres-contas-google.banco.test.ts", "apps/web/tests/conexoes/calendarios-google.banco.test.ts"]}
+{"testes": ["apps/web/tests/conexoes/tres-contas-google.banco.test.ts", "apps/web/tests/conexoes/calendarios-google.banco.test.ts", "apps/web/tests/aplicativo-de-fora.test.ts"]}

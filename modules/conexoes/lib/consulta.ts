@@ -9,14 +9,14 @@ import type { Provedor } from "./provedor.ts";
 
 interface Linhas {
   conexoes: LinhaDeConexao[];
-  permissoes: { connection_id: string; permission: string }[];
+  permissoes: { connection_id: string; permission: string; disabled_at: Date | null }[];
   abertos: { service: string; connection_id: string | null }[];
 }
 
 export async function carregarContas({ banco, titular, agora }: Contexto): Promise<Linhas> {
   const permissoes = await banco
     .selectFrom("connection_permissions")
-    .select(["connection_id", "permission"])
+    .select(["connection_id", "permission", "disabled_at"])
     .where("owner_id", "=", titular)
     .execute();
   const abertos = await banco
@@ -57,6 +57,12 @@ export function montarContas(
         id,
         nome,
         concedida: concedidas.includes(id),
+        desligada: permissoes.some(
+          (linha) =>
+            linha.connection_id === conexao.id &&
+            linha.permission === id &&
+            linha.disabled_at !== null,
+        ),
       }));
       return {
         id: conexao.id,
