@@ -1,0 +1,15 @@
+provas/foco-tipos-rodada-5 (39577892bbca20ac3958a0bf14e14166f5e268c0): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 19 s
+  $ tsc -b
+  packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
+  packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 845 files in 581ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  ✖ contrato-incompativel: contracts/ponte-mac/v1/pedido.mover-tarefa.exemplo.json → falta no registro de publicados: fa2af47e6394fe12b35285a6ef52956d42e6b6219b72a624b8bd5a447ae7629d
+    Exemplo publicado não muda; mudança em contracts/ que o quebra pede versão nova.
+  1 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
