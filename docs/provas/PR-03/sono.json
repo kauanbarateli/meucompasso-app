@@ -1,0 +1,194 @@
+{
+  "preparo": {
+    "server_version": "18.7 (70668ff2)",
+    "acessoMs": 3255,
+    "migracaoMs": 3204,
+    "ligadosNoModelo": [],
+    "esperaMs": 57,
+    "copiasDoModeloMs": [
+      297,
+      99,
+      99
+    ],
+    "papeis": [
+      {
+        "rolname": "app_migrator",
+        "rolsuper": false,
+        "rolbypassrls": true,
+        "rolcreatedb": false,
+        "rolcreaterole": true
+      },
+      {
+        "rolname": "app_person",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolcreatedb": false,
+        "rolcreaterole": false
+      },
+      {
+        "rolname": "app_service",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolcreatedb": false,
+        "rolcreaterole": false
+      },
+      {
+        "rolname": "postgres",
+        "rolsuper": false,
+        "rolbypassrls": true,
+        "rolcreatedb": true,
+        "rolcreaterole": true
+      }
+    ]
+  },
+  "sono": {
+    "idaEVoltaMs": 54,
+    "tarefasNaLista": "de 20 a 32",
+    "ciclos": [
+      {
+        "ciclo": 1,
+        "dormiu": true,
+        "primeiroMs": 2065,
+        "conexaoNovaMs": 890,
+        "consultaMs": [
+          476,
+          478,
+          478,
+          478,
+          484
+        ],
+        "gravacaoMs": [
+          915,
+          892,
+          891
+        ],
+        "bytesPorConsulta": 3271,
+        "bytesPorGravacao": 2113
+      },
+      {
+        "ciclo": 2,
+        "dormiu": true,
+        "primeiroMs": 2106,
+        "conexaoNovaMs": 925,
+        "consultaMs": [
+          499,
+          508,
+          504,
+          502,
+          500
+        ],
+        "gravacaoMs": [
+          955,
+          938,
+          940
+        ],
+        "bytesPorConsulta": 3607,
+        "bytesPorGravacao": 2113
+      },
+      {
+        "ciclo": 3,
+        "dormiu": true,
+        "primeiroMs": 1596,
+        "conexaoNovaMs": 983,
+        "consultaMs": [
+          476,
+          477,
+          479,
+          479,
+          480
+        ],
+        "gravacaoMs": [
+          919,
+          898,
+          901
+        ],
+        "bytesPorConsulta": 3943,
+        "bytesPorGravacao": 2113
+      }
+    ]
+  },
+  "consumo": {
+    "acordadoPrevistoS": 1304,
+    "computacaoPrevistaS": 326,
+    "leituras": [
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 0
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 5
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 10
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 15
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 20
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 25
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 30
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 35
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 40
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 45
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 50
+      },
+      {
+        "computacao_s": 0,
+        "ativo_s": 0,
+        "saida_bytes": 0,
+        "atrasoMin": 55
+      },
+      {
+        "computacao_s": 348,
+        "ativo_s": 1368,
+        "saida_bytes": 163927,
+        "atrasoMin": 60
+      }
+    ]
+  }
+}
