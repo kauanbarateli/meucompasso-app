@@ -1,0 +1,1 @@
+{"testes": ["packages/sync/tests/rastro-correcao.test.ts", "packages/sync/tests/ciclo.test.ts", "packages/sync/tests/sementes.test.ts", "packages/sync/tests/bateria.test.ts", "apps/mac/tests/correcao-tarefas.banco.test.ts", "apps/mac/tests/contrato-dos-modulos.test.ts"]}
