@@ -1,0 +1,5 @@
+provas/foco-leva-31-telas (5f7e3fea4ed2c6e5efe0f349e345c16716a3efd2): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 156 s, 111 passaram, 1 falharam, 76 pulados
+  1x [memoria] navegacao.spec.ts › fuso desconhecido da conta preserva nome e tarefas e isola o perfil ⇒ linha 291: Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Olá.', exact: true }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Olá.', exact: true }) with timeout 5000ms - waiting for get
