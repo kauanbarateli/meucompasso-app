@@ -1,4 +1,4 @@
-provas/foco-tipos-fuso (aba82cf53475557edd5f12b8751c5aa26673233f): VERDE
+provas/foco-tipos-fuso (befad88124cec0263891f72f5bcc626ac7e80785): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 24 s
+tipos: success, 28 s
