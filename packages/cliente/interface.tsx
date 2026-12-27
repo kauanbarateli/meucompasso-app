@@ -385,6 +385,10 @@ export function useProtegerRascunho(ativo: boolean) {
 /** A mesma porta, que avisa quem pediu quando um comando é aplicado. */
 const contandoEnvios = (porta: PortaDeDados, ouvintes: ReadonlySet<() => void>): PortaDeDados => ({
   ...porta,
+  // No Mac é um leitor: copiar o valor de agora deixaria a conta antiga presa na porta.
+  get conta() {
+    return porta.conta;
+  },
   async enviar(operacao) {
     const recibo = await porta.enviar(operacao);
     if (recibo.result === "applied") for (const ouvinte of ouvintes) ouvinte();
