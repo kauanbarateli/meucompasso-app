@@ -1,0 +1,19 @@
+{
+  "name": "@app/base",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./comandos": "./comandos.ts",
+    "./dinheiro": "./dinheiro.ts",
+    "./erros": "./erros.ts",
+    "./gerador-de-ids": "./gerador-de-ids.ts",
+    "./identificadores": "./identificadores.ts",
+    "./nome-de-arquivo": "./nome-de-arquivo.ts",
+    "./padroes-de-senha": "./padroes-de-senha.ts",
+    "./politica-da-copia": "./politica-da-copia.ts",
+    "./produto": "./produto.ts",
+    "./relogio": "./relogio.ts",
+    "./tempo": "./tempo.ts",
+    "./termos-da-busca": "./termos-da-busca.ts"
+  }
+}
