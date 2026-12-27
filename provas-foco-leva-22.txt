@@ -1,0 +1,7 @@
+provas/foco-leva-22 (aba16078430940656bfb987d9728888c7033d991): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 350 s, 1407 passaram, 1 falharam, 191 pulados
+  1x mil trabalhos parados em um módulo não atrasam o trabalho de outro, criado depois de todos eles ⇒ AssertionError: expected 993 to be 995 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/fila-limites.banco.test.ts:327:85 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app
+  diferença: - 995
+  diferença: + 993
