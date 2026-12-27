@@ -1,0 +1,92 @@
+import { esperarAcoesRecuadas } from "./botoes-livres.ts";
+import { expect, test } from "./casca.ts";
+
+test("edita o perfil e só mostra no Painel atalhos HTTPS configurados", async ({
+  app,
+  page,
+  casca,
+}) => {
+  await app.abrir();
+  await expect(page.getByRole("navigation", { name: "Atalhos pessoais" })).toHaveCount(0);
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.getByRole("button", { name: "Editar perfil e foto" }).click();
+  const perfil = page.getByRole("dialog", { name: "Editar perfil" });
+  await expect(perfil.getByRole("button", { name: "Alterar foto" })).toBeVisible();
+  await expect(perfil.getByRole("button", { name: "Cancelar" })).toBeVisible();
+  // Quadro 21-6646: 484 × 383. O nome é um campo, sem a altura de um formulário de janela inteira.
+  // Onde o aparelho não troca foto, a janela ganha a linha que diz isso, e a medida é outra.
+  if (casca === "next") expect((await perfil.boundingBox())?.height ?? 0).toBeLessThanOrEqual(400);
+  const tela = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await esperarAcoesRecuadas(perfil);
+  if (tela) await page.setViewportSize(tela);
+  await perfil.getByLabel("Nome de exibição").fill("Lia Sintética");
+  await perfil.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(perfil).toBeHidden();
+  await expect(page.getByRole("link", { name: /Lia Sintética — Minha conta/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Portfólio", exact: true }).click();
+  const dialogo = page.getByRole("dialog", { name: "Portfólio" });
+  await dialogo.getByLabel("Endereço do link").fill("javascript:alert(1)");
+  await dialogo.getByRole("button", { name: "Guardar link" }).click();
+  await expect(dialogo.getByText(/endereço HTTPS válido/)).toBeVisible();
+  await dialogo.getByLabel("Endereço do link").fill("exemplo.invalid/portfolio");
+  await expect(dialogo.getByText("Será salvo: https://exemplo.invalid/portfolio")).toBeVisible();
+  await dialogo.getByRole("button", { name: "Guardar link" }).click();
+  await expect(dialogo).toBeHidden();
+  await page.getByRole("link", { name: "Painel", exact: true }).click();
+  const rodape = page.getByRole("navigation", { name: "Atalhos pessoais" });
+  const link = rodape.getByRole("link", { name: "Portfólio" });
+  await expect(link).toHaveAttribute("href", "https://exemplo.invalid/portfolio");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(page.getByRole("heading", { name: /Lia/ })).toBeVisible();
+});
+
+test("protege os rascunhos do perfil e dos atalhos nas saídas", async ({ app, page }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  const abrirPerfil = page.getByRole("button", { name: "Editar perfil e foto" });
+  await abrirPerfil.click();
+  const perfil = page.getByRole("dialog", { name: "Editar perfil" });
+  await perfil.getByRole("button", { name: "Cancelar" }).click();
+  await expect(perfil).toBeHidden();
+  await abrirPerfil.click();
+  const nome = perfil.getByLabel("Nome de exibição");
+  await nome.fill("Nome sintético por salvar");
+  for (const sair of [
+    async () => {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    },
+    () => perfil.getByRole("button", { name: "Fechar", exact: true }).click(),
+    () => perfil.getByRole("button", { name: "Cancelar" }).click(),
+    () => page.evaluate(() => history.back()),
+  ]) {
+    await sair();
+    await expect(perfil.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    await perfil.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(nome).toHaveValue("Nome sintético por salvar");
+  }
+  await perfil.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(perfil).toBeHidden();
+  await page.getByRole("button", { name: "Portfólio", exact: true }).click();
+  const atalho = page.getByRole("dialog", { name: "Portfólio" });
+  await atalho.getByLabel("Endereço do link").fill("https://exemplo.invalid/");
+  await page.keyboard.press("Escape");
+  await expect(atalho.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await atalho.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(atalho.getByLabel("Endereço do link")).toHaveValue("https://exemplo.invalid/");
+  await atalho.getByRole("button", { name: "Guardar link" }).click();
+  await expect(atalho).toBeHidden();
+});
+
+test("conserva o código de suporte ao voltar à seção", async ({ app, page }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  const codigo = page.getByLabel("Código do pedido (se apareceu)");
+  await codigo.fill("codigo-sintetico");
+  await page.getByRole("link", { name: "Painel", exact: true }).click();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  await expect(codigo).toHaveValue("codigo-sintetico");
+});
