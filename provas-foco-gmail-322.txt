@@ -1,0 +1,5 @@
+provas/foco-gmail-322 (f0bfaad287c261d430b11f0a1e8d050711db3476): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 246 s, 17 passaram, 1 falharam, 0 pulados
+  1x [claro] gmail.roteiro.ts › autoriza só no primeiro uso e isola uma mensagem hostil sem rede ⇒ linha 141: Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Tarefas de hoje' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Tarefas de hoje' }) with timeout 5000ms - waiting for getByRo
