@@ -1,0 +1,6 @@
+provas/foco-cofre-cota-1 (67f395d6b5b4775b1eb6819b3d2a2346aa2ebcc2): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 288 s, 0 passaram, 2 falharam, 0 pulados
+  1x cofre-regressao chromium ⇒ ERRADO a cota de conta nova informa o limite e o tempo de espera: Error: expect(locator).toBeVisible() failed ERRADO a mensagem local da ponte também estima a espera da cota: Error: expect(locator).toBeVisible() failed CERTO o item aberto explica o bloqueio e abre a proteção por teclado CERTO o bloq
+  1x cofre-regressao webkit ⇒ ERRADO a cota de conta nova informa o limite e o tempo de espera: Error: expect(locator).toBeVisible() failed ERRADO a mensagem local da ponte também estima a espera da cota: Error: expect(locator).toBeVisible() failed CERTO o item aberto explica o bloqueio e abre a proteção por teclado CERTO o bloq
