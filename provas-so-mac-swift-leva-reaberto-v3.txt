@@ -1,0 +1,4 @@
+provas/so-mac-swift-leva-reaberto-v3 (5125fc3c69b5053dc6032f64eda5df1ec2fcf407): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 230 s, 449 passaram, 0 falharam, 1 pulados
