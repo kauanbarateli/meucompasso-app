@@ -16,18 +16,22 @@
     "@app/agenda": "workspace:*",
     "@app/arquivos": "workspace:*",
     "@app/assistente": "workspace:*",
+    "@app/avisos": "workspace:*",
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
+    "@app/captura": "workspace:*",
     "@app/cliente": "workspace:*",
     "@app/cofre": "workspace:*",
     "@app/conta": "workspace:*",
+    "@app/financas": "workspace:*",
     "@app/habitos": "workspace:*",
     "@app/painel": "workspace:*",
     "@app/sync": "workspace:*",
     "@app/tarefas": "workspace:*",
     "@app/ui": "workspace:*",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@app/reunioes": "workspace:*"
   },
   "devDependencies": {
     "@app/servidor": "workspace:*",

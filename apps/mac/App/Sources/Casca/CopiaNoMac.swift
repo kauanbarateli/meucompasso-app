@@ -156,6 +156,10 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
         return resposta
     }
 
+    func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {
+        await cliente.diagnosticar(aviso, tela: tela)
+    }
+
     func consultar(_ nome: String, parametros: [String: String], tela: Int) async -> RespostaDoServico {
         let sessao = ativa
         let pedido = sessao?.registrarPedido()

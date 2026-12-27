@@ -38,11 +38,15 @@ public final class ArmazemDoMotor {
         }
     }
 
-    private struct RegistroInicial: Codable {
+    private struct TipoDaLinha: Decodable {
+        let type: String
+    }
+
+    private struct RegistroInicial<Campos: Codable>: Codable {
         let type: String
         let entity_id: String
         let version: Int
-        let fields: TarefaEmCopia
+        let fields: Campos
     }
 
     private let banco: BancoLocal
@@ -63,6 +67,13 @@ public final class ArmazemDoMotor {
                 let registro = RegistroInicial(type: tarefa.type, entity_id: tarefa.entity_id,
                                                version: tarefa.version, fields: campos)
                 try banco.gravar(gravar.encode(registro), id: LinhasDoMotor.copia + tarefa.entity_id)
+            }
+            // O ponto de retomada vem junto: hábito que ficasse aqui só voltaria quando mudasse.
+            for habito in confirmada?.habitos ?? [] {
+                guard let campos = habito.habito else { continue }
+                let registro = RegistroInicial(type: habito.type, entity_id: habito.entity_id,
+                                               version: habito.version, fields: campos)
+                try banco.gravar(gravar.encode(registro), id: LinhasDoMotor.copia + habito.entity_id)
             }
             let marcos = MarcosIniciais(cursor: confirmada?.estado.cursor, epoca: confirmada?.estado.epoca,
                                         horaDoServidor: confirmada?.estado.ultimaAtualizacao,
@@ -149,8 +160,11 @@ public final class ArmazemDoMotor {
             guard let hora = try horaDaLeitura() else { return nil }
             let linhas = try banco.ler(prefixo: LinhasDoMotor.copia)
             guard linhas.ilegiveis == 0 else { throw FalhaDoBancoLocal.cifra }
-            let tarefas = try linhas.registros.map { linha in
-                let lida = try JSONDecoder().decode(RegistroInicial.self, from: linha.dados)
+            // A cópia do motor guarda outros tipos além das tarefas, e esta exportação é só delas.
+            let tarefas = try linhas.registros.compactMap { linha -> TarefaExportada? in
+                guard try JSONDecoder().decode(TipoDaLinha.self, from: linha.dados).type == "tarefa"
+                else { return nil }
+                let lida = try JSONDecoder().decode(RegistroInicial<TarefaEmCopia>.self, from: linha.dados)
                 return TarefaExportada(id: lida.entity_id, version: lida.version, campos: lida.fields)
             }
             return (hora, tarefas)
@@ -175,6 +189,11 @@ public final class ArmazemDoMotor {
         guard let primeiro = id.firstIndex(of: "."),
             [LinhasDoMotor.copia, LinhasDoMotor.carga, LinhasDoMotor.fila].contains(String(id[...primeiro]))
         else { return false }
-        return UUID(uuidString: String(id[id.index(after: primeiro)...])) != nil
+        let resto = String(id[id.index(after: primeiro)...])
+        let partes = resto.split(separator: "~", omittingEmptySubsequences: false)
+        guard let ultimo = partes.last, UUID(uuidString: String(ultimo)) != nil else { return false }
+        if partes.count == 1 { return true }
+        return !id.hasPrefix(LinhasDoMotor.fila) && partes.count >= 2 &&
+            !partes.dropLast().joined(separator: "~").isEmpty
     }
 }

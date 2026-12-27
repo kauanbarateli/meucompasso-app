@@ -2,7 +2,9 @@
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
 import type { Instante } from "@app/base/tempo";
+import { ProvedorDeCaptura } from "@app/captura/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import {
   type Cliente,
   criarRegistroDeJanelas,
@@ -21,7 +23,8 @@ import {
   type PortaDeDadosDoMac,
 } from "@app/cliente/mac";
 import { TelaDoCofre, useCofreLiberado } from "@app/cofre/interface";
-import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
+import { GerenteDaTransparenciaDoMac, RodapeDaConta, useMinhaConta } from "@app/conta/interface";
+import { type EscritaDeHabitosNoMac, ProvedorDeHabitosNoMac } from "@app/habitos/interface";
 import {
   Estrutura,
   type ReferenciaDaLeitura,
@@ -37,17 +40,30 @@ import { Botao, TelaEstado } from "@app/ui";
 import {
   Component,
   type ComponentProps,
+  createContext,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
+import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
 import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
+import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
-import { ACOES_DAS_TAREFAS, ProvedorDaReferenciaDoPainel, SECOES, TELAS } from "./painel.tsx";
+import type { EnvioNaTela } from "./envio.ts";
+import { ligarHabitosAoMotor } from "./habitos-do-motor.ts";
+import { IndicadorDoEnvio } from "./indicador-do-envio.tsx";
+import {
+  ACOES_DAS_TAREFAS,
+  CAPTURAS,
+  ProvedorDaReferenciaDoPainel,
+  SECOES,
+  TELAS,
+} from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
@@ -60,13 +76,15 @@ const ids = criarGeradorDeIds({
   },
 });
 
+const VOLTA_COM_A_CONEXAO = "O que depende do serviço volta quando a conexão voltar.";
+
 /** As falhas que valem para o app inteiro. As demais ficam com a tela que pediu. */
 function situacao(falha: FalhaDaPonte | null) {
   switch (falha?.codigo) {
     case "sem_internet":
       return {
         titulo: "Sem internet",
-        descricao: "O que depende do serviço volta quando a conexão voltar.",
+        descricao: VOLTA_COM_A_CONEXAO,
       };
     case "app_desatualizado":
       return { titulo: "Atualize o app", descricao: falha.mensagem };
@@ -226,6 +244,9 @@ class FronteiraDoProvedor extends Component<
   static getDerivedStateFromError() {
     return { falhou: true };
   }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
+  }
   override render() {
     return this.state.falhou ? this.props.reserva : this.props.children;
   }
@@ -245,13 +266,31 @@ const COFRE: TelaRegistrada = {
   Tela: () => (location.pathname === "/cofre" ? <TelaDoCofre /> : null),
 };
 
+/** A fila é coisa só deste app: chega ao rodapé do menu sem passar pelo Painel. */
+const ContextoDoEnvio = createContext<EnvioNaTela | undefined>(undefined);
+
+function RodapeDoMac(props: ComponentProps<typeof RodapeDaConta>) {
+  const envio = useContext(ContextoDoEnvio);
+  return (
+    <div className="casca-rodape">
+      {envio && <IndicadorDoEnvio envio={envio} />}
+      <RodapeDaConta {...props} />
+    </div>
+  );
+}
+
 /** A mesma estrutura do navegador, com as telas registradas aqui. */
 function Telas({
   telas = TELAS,
   secoes = SECOES,
   somenteLeitura,
   escrita,
-}: TelasDaCasca & { somenteLeitura: boolean; escrita?: EscritaDeTarefasNoPainel | undefined }) {
+  escritaDosHabitos,
+}: TelasDaCasca & {
+  somenteLeitura: boolean;
+  escrita?: EscritaDeTarefasNoPainel | undefined;
+  escritaDosHabitos?: EscritaDeHabitosNoMac | undefined;
+}) {
   const produto = lerProduto();
   const { navegacao } = useCliente();
   const { dados } = useMinhaConta();
@@ -267,9 +306,14 @@ function Telas({
   const assinatura = produto.marca.assinatura;
   const estrutura = (
     <Estrutura
-      telas={cofre ? [...telas, COFRE] : telas}
+      telas={[
+        ...telas,
+        ...(cofre ? [COFRE] : []),
+        // Aberta pelo Painel: entra no menu só enquanto se está nela.
+        ...(navegacao.endereco === CAPTURAS.endereco ? [CAPTURAS] : []),
+      ]}
       secoes={secoes}
-      Rodape={RodapeDaConta}
+      Rodape={RodapeDoMac}
       nome={produto.nome}
       marca={
         assinatura ? (
@@ -292,15 +336,26 @@ function Telas({
   );
   return (
     <FronteiraDoProvedor reserva={estrutura}>
-      <ProvedorDeTarefas
-        retomar={navegacao.endereco !== "/primeiro-acesso"}
-        somenteLeitura={somenteLeitura}
-        escrita={escrita}
-        motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
-        acoesExtras={ACOES_DAS_TAREFAS}
-      >
-        {estrutura}
-      </ProvedorDeTarefas>
+      <ProvedorDeHabitosNoMac escrita={escritaDosHabitos} semInternet={somenteLeitura}>
+        <ProvedorDeTarefas
+          retomar={navegacao.endereco !== "/primeiro-acesso"}
+          somenteLeitura={somenteLeitura}
+          escrita={escrita}
+          motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
+          acoesExtras={ACOES_DAS_TAREFAS}
+        >
+          {navegacao.endereco === "/primeiro-acesso" ? (
+            estrutura
+          ) : (
+            <ProvedorDeCaptura
+              destinos={DESTINOS_DA_CAPTURA}
+              flutuante={!["/", CAPTURAS.endereco, "/cofre"].includes(navegacao.endereco)}
+            >
+              {estrutura}
+            </ProvedorDeCaptura>
+          )}
+        </ProvedorDeTarefas>
+      </ProvedorDeHabitosNoMac>
     </FronteiraDoProvedor>
   );
 }
@@ -590,6 +645,7 @@ function Aplicacao({
   const conferindoAceite = useRef(false);
   const [cliente, setCliente] = useState<(Cliente & { dados: PortaDeDadosDoMac }) | null>(null);
   const [tarefasLocais, setTarefasLocais] = useState<ReturnType<typeof ligarTarefasAoMotor>>();
+  const [habitosLocais, setHabitosLocais] = useState<ReturnType<typeof ligarHabitosAoMotor>>();
   const semRede = useRef(false);
   // Diz, sem guardar o conteúdo, se há texto por salvar em alguma janela ou tela.
   const [janelas] = useState(criarRegistroDeJanelas);
@@ -768,8 +824,32 @@ function Aplicacao({
       () => semRede.current,
       () => (coberta.current || versaoRecusada.current ? ultimaFalhaQueCobre.current : null),
     );
-    setTarefasLocais(ligacao);
-    return () => ligacao.encerrar();
+    const dados = ligarCapturaAoMotor(
+      ligacao.dados,
+      ligacao.motor,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+    );
+    const habitos = ligarHabitosAoMotor(
+      { ...ligacao, dados },
+      relogio,
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+    );
+    setTarefasLocais({
+      ...ligacao,
+      dados,
+      // Ao voltar a conexão, o que ficou guardado das capturas também é tentado de novo.
+      retomar: () => {
+        void dados.retomar().catch(() => {});
+        return ligacao.retomar();
+      },
+    });
+    setHabitosLocais(habitos);
+    return () => {
+      habitos.encerrar();
+      ligacao.encerrar();
+    };
   }, [cliente, comFilaDeTarefas, titular]);
   // A cópia só limita a tela quando o serviço ficou fora de alcance.
   const somenteLeitura = falha?.codigo === "sem_internet";
@@ -783,8 +863,8 @@ function Aplicacao({
   } else if (!somenteLeitura && horaDasTarefasNoServico) {
     referencia = { origem: "servico", hora: horaDasTarefasNoServico };
   }
-  const escrita =
-    !somenteLeitura || estadoDaCopia.situacao === "dados_de" ? tarefasLocais?.escrita : undefined;
+  const filaDisponivel = !somenteLeitura || estadoDaCopia.situacao === "dados_de";
+  const escrita = filaDisponivel ? tarefasLocais?.escrita : undefined;
   // Depois de entrar de novo, uma leitura que passa descobre a tela, e as que falharam releem.
   const conferirSessao = useCallback(async () => {
     await cliente?.dados.consultar("minhaConta");
@@ -831,7 +911,11 @@ function Aplicacao({
       >
         <div className="casca-situacao" role="status">
           {somenteLeitura && estadoDaCopia.situacao !== "ao_vivo" ? (
-            <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+            <>
+              <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+              {/* O aviso da cópia fala das tarefas: o resto continua esperando o serviço. */}
+              <p>{VOLTA_COM_A_CONEXAO}</p>
+            </>
           ) : (
             aviso && <TelaEstado {...aviso} icone="aviso" />
           )}
@@ -840,12 +924,20 @@ function Aplicacao({
         {cliente && (
           <ProvedorDoCliente
             {...cliente}
-            dados={tarefasLocais?.dados ?? cliente.dados}
+            dados={habitosLocais?.dados ?? tarefasLocais?.dados ?? cliente.dados}
             aceitesConfirmados={anunciados}
           >
+            <GerenteDaTransparenciaDoMac />
             <EnviosDoMac>
               <ProvedorDaReferenciaDoPainel value={referencia}>
-                <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
+                <ContextoDoEnvio value={tarefasLocais?.envio}>
+                  <Telas
+                    {...registro}
+                    somenteLeitura={somenteLeitura}
+                    escrita={escrita}
+                    escritaDosHabitos={filaDisponivel ? habitosLocais?.escrita : undefined}
+                  />
+                </ContextoDoEnvio>
               </ProvedorDaReferenciaDoPainel>
             </EnviosDoMac>
             {lendo && (

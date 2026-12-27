@@ -16,3 +16,5 @@ Um bloco, seção de Ajustes ou tela que falha ao desenhar não derruba os demai
 Cada registro informa `acompanhamento: { consulta, useLeitura }` e `lugar: { coluna: "larga" | "estreita", ordem }`, com ordem inteira positiva. A montagem recusa dados ausentes ou inválidos e dois blocos no mesmo lugar. As colunas usam até 652 e 486 px; abaixo de 1000 px, os blocos seguem a ordem inicial em uma coluna. O lugar é apenas a disposição inicial, ainda sem personalização.
 
 Em Ajustes, a casca reúne as seções em `SECOES`. Cada `SecaoDeAjustes` declara `id`, `modulo`, `titulo`, `icone`, `endereco` (em `/ajustes/`), `lugar: { coluna, ordem }`, `precisaDeInternet` e o componente `Secao`. Use um título de seção no componente para receber o foco ao abrir pelo endereço. Na coluna estreita fica Meu perfil (1). Na larga ficam Contas e conexões (1), Dispositivos (2), Baixar meus dados (3), Aparência (4) e Excluir a conta (5), à medida que forem registradas. A estrutura aceita `semInternet` da casca e mostra um estado próprio nas seções que precisam de rede.
+
+Seu dia reúne as origens declaradas pelas cascas e escolhe até três registros distintos no fuso da conta.

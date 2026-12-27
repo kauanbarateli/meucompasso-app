@@ -6,7 +6,8 @@ Promete guardar os hábitos de um titular, com meta semanal, a marca de cada dia
 |---|---|
 | `dominio.ts` | a semana, a situação de cada dia, a sequência e a rotina que as telas mostram |
 | `contrato.ts` | campos aceitos por comando e consulta, os limites e as origens da marca |
-| `interface.tsx` | `TelaHabitos`, `HabitosDoPainel` e `blocoDeHabitos`, o registro do bloco |
+| `interface.tsx` | `TelaHabitos`, `HabitosDoPainel`, `blocoDeHabitos`, o registro do bloco, e `ProvedorDeHabitosNoMac`, por onde o app do Mac entrega a fila |
+| `local.ts` | as três consultas sobre a cópia do Mac, o catálogo de `marcarDia` e `desmarcarDia` e as marcas na fila |
 | `servidor.ts` | `criarHabito`, `editarHabito`, `pausarHabito`, `retomarHabito`, `arquivarHabito`, `desarquivarHabito`, `marcarDia`, `desmarcarDia`; `rotinaDeHabitos`, `listaDeHabitos`, `detalheDoHabito`; exportar e excluir os dados |
 
 Capacidades: `habitos.ler` e `habitos.escrever`.
@@ -22,8 +23,9 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 
 ## Na tela
 
+- O dia é o do fuso da conta, lido a cada pergunta. A marca guarda o dia civil em que foi feita, e trocar de fuso não a move. Para o leste, o hoje de antes vira ontem. Para o oeste, a marca de um dia que ainda não chegou fica na data dela e já vale quando ele chegar. Nos dois casos ela conta uma vez.
 - A consulta `rotinaDeHabitos` devolve as linhas guardadas, e a tela monta a semana, o mês, a meta e a sequência por `montarRotina`. O Painel e a tela Hábitos leem o mesmo dado, mostram a marca antes da resposta e viram o dia sozinhos.
-- Marcar sem resposta não apaga o que se pediu depois: vale o último pedido. O envio sem resposta só sai de novo se ainda for o pedido; se não, o app lê o serviço e manda apenas o último, sem reenviar a marca desfeita. O aviso de um dia só sai com a confirmação do pedido daquele dia. Sem conexão, o pedido fica na tela e sai quando ela volta, enquanto a tela estiver aberta. Há pendência quando o querido difere do confirmado: até o serviço confirmar o mesmo, com envio no ar ou não, sair ou recarregar avisa. Toda pendência tem na tela um jeito de resolver: se o dia dela não tem botão, como no hábito arquivado, uma linha diz qual é e deixa tentar de novo, quando o serviço aceitaria, ou descartar, com confirmação.
+- Marcar sem resposta não apaga o que se pediu depois: vale o último pedido. O envio sem resposta só sai de novo se ainda for o pedido; se não, o app lê o serviço e manda apenas o último, sem reenviar a marca desfeita. O aviso de um dia só sai com a confirmação do pedido daquele dia. Sem conexão, o pedido fica na tela e sai quando ela volta, enquanto a tela estiver aberta. Há pendência quando o querido difere do confirmado: até o serviço confirmar o mesmo, com envio no ar ou não, sair ou recarregar avisa. A pendência vive fora da tela, na memória da conta (`useMemoriaDaConta`): trocar de tela não a perde, o aviso ao sair vale em qualquer uma, e ela nunca vai para o armazenamento do navegador. Toda pendência tem na tela um jeito de resolver: se o dia dela não tem botão, como no hábito arquivado, uma linha diz qual é e deixa tentar de novo, quando o serviço aceitaria, ou descartar, com confirmação.
 - Limite conhecido ([ADR 0031](../../docs/adr/0031-marca-de-habito-vale-o-ultimo-pedido.md)): um envio antigo que chegue depois da releitura ainda é aceito se o dia voltou ao valor que ele viu. A pessoa vê a marca e a desfaz com um clique.
   Saída estudada e não adotada: gastar o identificador antigo com outro conteúdo, para o atrasado cair em `conflito_de_recibo`.
 - "Editar hábito" pergunta antes de descartar o que mudou, inclusive ao pausar e arquivar. "Novo hábito" fecha sem perguntar.
@@ -32,6 +34,13 @@ Capacidades: `habitos.ler` e `habitos.escrever`.
 - O mês é uma grade: cada dia diz a data e quantos registros, e se percorre pelas setas. A cor nunca é o único sinal: o dia com marca traz o número.
 - O hábito nasce com o alvo. O ícone se escolhe na edição, entre alvo, passos, livro, formatura, broto e chama.
 - A rotina se ajusta pela largura do bloco, e não pela da janela. Abaixo de 700, cada hábito vira um grupo, com os sete dias numa linha; a tabela e a leitura continuam as mesmas, por isso os papéis vêm escritos.
+
+## No Mac, sem internet ([ADR 0079](../../docs/adr/0079-habitos-sem-internet-no-mac.md))
+
+- Marcar e desfazer entram na fila do Mac, com ou sem internet. A marca leva o dia da conta na hora do clique.
+- A leitura sai da cópia quando falta internet ou há marca por enviar. A marca que parou não aparece no dia: a tela mostra o que o serviço tem e uma linha diz qual parou, por quê, e deixa descartar.
+- O dia que este aparelho confirmou e outro mudou ganha um aviso, no Mac e no navegador. Não há escolha a fazer: vale a última ação que o serviço recebeu.
+- Sem internet, "Novo hábito", editar e "Desarquivar" ficam parados, com a frase de que é preciso internet.
 
 ## Regras da semana
 

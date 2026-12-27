@@ -213,6 +213,9 @@ extension Casca: WKScriptMessageHandlerWithReply {
                 return (Ponte.resposta(.falha(codigo: "indisponivel", mensagem: "Os arquivos ainda não estão disponíveis.")), nil)
             }
             return (responder(await drive.responder(pedido, tela: tela, janela: webView.window)), nil)
+        case .success(.diagnostico(let aviso)):
+            await servico.diagnosticar(aviso, tela: tela)
+            return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.enviar(let operacao)):
             return (responder(await servico.enviar(operacao, tela: tela)), nil)
         case .success(.acesso):

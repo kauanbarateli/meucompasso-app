@@ -3,6 +3,7 @@ import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
 import { moduloDeConexoes } from "@app/conexoes/servidor";
 import { aceitar } from "@app/conta/servidor";
 import { criarApi } from "@app/servidor/api";
+import { calcularPessoasAtivas, definirAtividade } from "@app/servidor/atividade";
 import { criarApiDeExportacao, criarExportacao } from "@app/servidor/exportacao";
 import { inventarioDoServico } from "@app/servidor/inventario";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
@@ -66,8 +67,15 @@ const PROJECOES = [
       generation: "Descarta resultados de uma conexão que já perdeu a autorização.",
       retry_count: "Controla as tentativas de encerrar o acesso.",
       deletion_started_at: "Relógio interno da revogação durante a exclusão da conta.",
+      events_read_at: "Relógio técnico da última leitura de eventos pela tela.",
     },
-    complementares: ["permissions", "service_name", "permission_names"],
+    complementares: [
+      "permissions",
+      "disabled_permissions",
+      "service_name",
+      "permission_names",
+      "disabled_permission_names",
+    ],
   },
   {
     modulo: "conexoes",
@@ -76,6 +84,19 @@ const PROJECOES = [
     omitidas: {
       owner_id: VINCULO_INTERNO,
       external_id: "Identificador da origem que pode correlacionar contas externas.",
+      sync_cursor: "Cursor técnico da sincronização com a origem.",
+      synced_at: "Momento técnico da última sincronização.",
+      sync_failures: "Contador técnico de novas tentativas.",
+    },
+  },
+  {
+    modulo: "conexoes",
+    tipo: "eventos_google",
+    tabela: "public.google_events",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      next_retention_check: "Data técnica da próxima conferência de retenção.",
     },
   },
   {
@@ -86,9 +107,21 @@ const PROJECOES = [
   },
   {
     modulo: "conta",
+    tipo: "atividade",
+    tabela: "activity_private.useful_activity",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
+    modulo: "conta",
     tipo: "conta",
     tabela: "public.accounts",
-    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle interno de quando o fuso mudou.",
+      changed_channel: "Controle interno de onde o fuso mudou.",
+      diagnostic_ref: "Referência interna de falha que ligaria o diagnóstico à conta.",
+    },
   },
   {
     modulo: "conta",
@@ -146,6 +179,12 @@ const PROJECOES = [
 ];
 
 const TABELAS_TECNICAS = {
+  "public.google_event_loads":
+    "Páginas temporárias, ainda não publicadas, de uma atualização em andamento.",
+  "operation_diagnostics.events": "Falhas técnicas com referência interna, fora da cópia da conta.",
+  "operation_diagnostics.episodes": "Estado dos alertas de operação, sem dados da conta.",
+  "operation_diagnostics.alerts": "Alertas agregados da operação, sem dados da conta.",
+  "operation_diagnostics.usage_totals": "Totais de uso agregados, sem referência à conta.",
   "public.meeting_delivery_keys": "Chaves técnicas de repetição e recibos de envio.",
   "public.connection_requests": "Autorização transitória com marcas internas de estado e sessão.",
   "public.connection_revocations": "Fila técnica de revogação dos acessos.",
@@ -158,23 +197,39 @@ const TABELAS_TECNICAS = {
 };
 
 function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
-  const tabelas = modulos.flatMap(({ inventario, dadosDaConta }) =>
-    dadosDaConta.soNoAplicativo ? [] : inventario.map(({ tabela }) => tabela),
-  );
+  const tabelas = [
+    ...modulos.flatMap(({ inventario, dadosDaConta }) =>
+      dadosDaConta.soNoAplicativo ? [] : inventario.map(({ tabela }) => tabela),
+    ),
+    ...inventarioDoServico
+      .filter(({ tabela }) => tabela.startsWith("operation_diagnostics."))
+      .map(({ tabela }) => tabela),
+  ];
   expect(tabelas.sort()).toEqual(
     [
       ...PROJECOES.filter(
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
+      "public.appearance",
       "public.connection_permissions",
+      "public.account_profiles",
       "public.habits",
       "public.habit_goals",
       "public.habit_marks",
       "public.habit_pauses",
+      "public.notices",
+      "public.notice_choices",
+      "public.notice_types",
+      "public.bills",
+      "public.bill_payments",
+      "public.bank_accounts",
+      "public.ledger_entries",
+      "public.money_preferences",
       "public.agenda_events",
       "public.task_positions",
       "public.ai_permissions",
       "public.ai_usage",
+      "public.captures",
       ...Object.keys(TABELAS_TECNICAS),
     ].sort(),
   );
@@ -200,10 +255,32 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
     }
   }
 
+  // O perfil separa o nome e a foto dos três atalhos ordenados na cópia.
+  const inventarioDoPerfil = INVENTARIO.find(({ tabela }) => tabela === "public.account_profiles");
+  expect(Object.keys(inventarioDoPerfil?.colunas ?? {}).sort()).toEqual(
+    [
+      "owner_id",
+      "version",
+      "display_name",
+      "photo_id",
+      "links",
+      "changed_at",
+      "changed_channel",
+    ].sort(),
+  );
+  const perfil = dados.filter((entrada) => entrada.modulo === "conta" && entrada.tipo === "perfil");
+  expect(perfil).toHaveLength(1);
+  expect(Object.keys(perfil[0]?.registro ?? {}).sort()).toEqual(["name", "photo_id"]);
+  const atalhos = dados.filter(
+    (entrada) => entrada.modulo === "conta" && entrada.tipo === "atalhos",
+  );
+  expect(atalhos).toHaveLength(3);
+  for (const { registro } of atalhos) expect(Object.keys(registro).sort()).toEqual(["type", "url"]);
+
   // A permissão sai agrupada pela conexão; owner, connection_id e version são vínculos e controle.
   const permissoes = INVENTARIO.find(({ tabela }) => tabela === "public.connection_permissions");
   expect(Object.keys(permissoes?.colunas ?? {}).sort()).toEqual(
-    ["owner_id", "connection_id", "permission", "version"].sort(),
+    ["owner_id", "connection_id", "permission", "version", "disabled_at", "granted"].sort(),
   );
 
   // O módulo dos pacotes guarda apenas andamento, retomada e referências privadas da própria cópia.
@@ -277,6 +354,20 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   expect(pasta.corpo.receipt.result).toBe("applied");
   const outra = await ambiente.pessoa();
   await aceitar(ambiente.banco, outra.titular, textosAtuais());
+  const referencias = await ambiente.comoAdmin<{ referencia: string }>(
+    "SELECT diagnostic_ref::text AS referencia FROM accounts WHERE owner_id IN ($1, $2)",
+    [pessoa.titular, outra.titular],
+  );
+  expect(referencias).toHaveLength(2);
+  for (const { referencia } of referencias) {
+    await ambiente.comoAdmin(
+      `INSERT INTO operation_diagnostics.events
+        (request_id, event, code, observed_at, server_error, record)
+       VALUES (gen_random_uuid(), 'consulta', 'indisponivel', now(), true,
+         jsonb_build_object('account_ref', $1::text))`,
+      [referencia],
+    );
+  }
   for (const [titular, texto] of [
     [pessoa.titular, "Transcrição sintética de A"],
     [outra.titular, "Transcrição sintética de B"],
@@ -306,6 +397,14 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     },
   });
   expect(criadaDaOutra.corpo.receipt.result).toBe("applied");
+  const atividade = definirAtividade(MODULOS);
+  if (!atividade) throw new Error("Lista de ações ausente.");
+  await calcularPessoasAtivas(
+    ambiente.banco,
+    atividade.versao,
+    ambiente.relogio.agora(),
+    atividade.comandos,
+  );
   await ambiente.comoAdmin(
     `INSERT INTO task_positions (owner_id, task_id, position)
      VALUES ($1, $3, '00000000000000000000000000000001'),
@@ -365,6 +464,20 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       calendarioB,
       conexaoA,
       conexaoB,
+      instanteDaConclusao,
+    ],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_day,end_day,changed_at)
+     VALUES ($1,$3,$5,'evento-a','Evento sintético de A','2026-03-16','2026-03-17',$7),
+            ($2,$4,$6,'evento-b','Evento sintético de B','2026-03-16','2026-03-17',$7)`,
+    [
+      pessoa.titular,
+      outra.titular,
+      ambiente.novoId(),
+      ambiente.novoId(),
+      calendarioA,
+      calendarioB,
       instanteDaConclusao,
     ],
   );
@@ -501,6 +614,8 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     leitura.some((parte) => /segredo-sintetico|token-sintetico|Aplicativo de B/.test(parte)),
   ).toBe(false);
   conferirColunas(dados);
+  for (const { referencia } of referencias) expect(JSON.stringify(dados)).not.toContain(referencia);
+  expect(JSON.stringify(dados)).not.toContain("diagnostic_ref");
   expect(JSON.stringify(dados)).toContain("Transcrição sintética de A");
   expect(JSON.stringify(dados)).not.toContain("Transcrição sintética de B");
   expect(dados.filter(({ modulo, tipo }) => modulo === "agenda" && tipo === "eventos")).toEqual([
@@ -525,6 +640,18 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       }),
     }),
   ]);
+  expect(
+    dados.filter(({ modulo, tipo }) => modulo === "conexoes" && tipo === "eventos_google"),
+  ).toEqual([
+    expect.objectContaining({
+      registro: expect.objectContaining({
+        title: "Evento sintético de A",
+        start_day: "2026-03-16",
+        end_day: "2026-03-17",
+      }),
+    }),
+  ]);
+  expect(JSON.stringify(dados)).not.toContain("Evento sintético de B");
   const conexoes = dados.filter(({ tipo }) => tipo === "conexoes");
   expect(conexoes).toEqual([
     expect.objectContaining({
@@ -581,10 +708,16 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     leitura.some((parte) => parte.includes("Ler a agenda, Ler tarefas, zzz.permissao-antiga")),
   ).toBe(true);
   const avisos = registrar.mock.calls
-    .flat()
-    .filter(({ codigo }) => codigo.startsWith("valor_sem_rotulo."));
+    .map(([registro]) => registro)
+    .filter(
+      (registro) =>
+        typeof registro?.codigo === "string" && registro.codigo.startsWith("valor_sem_rotulo."),
+    );
   expect(avisos).toEqual([expect.objectContaining({ codigo: "valor_sem_rotulo.capabilities" })]);
   expect(JSON.stringify(avisos)).not.toContain("zzz.permissao-antiga");
+  expect(leitura.some((parte) => parte.includes("Falhas, alertas e totais de diagnóstico."))).toBe(
+    true,
+  );
   expect(leitura.some((parte) => parte.includes("historico-de-leitura.html"))).toBe(true);
   expect(leitura.some((parte) => parte.includes("organizacao-do-drive.html"))).toBe(true);
   expect(leitura.some((parte) => parte.includes('"storage_key"'))).toBe(false);
@@ -617,6 +750,18 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
       "name email",
       "id image emailVerified createdAt updatedAt",
       "Vínculo, verificação e datas técnicas do acesso.",
+    ],
+    [
+      "identity.pending_email_change",
+      "address requested_at",
+      "owner_id",
+      "A cópia mostra o endereço pendente e quando foi solicitado; o vínculo interno fica no serviço.",
+    ],
+    [
+      "identity.separated_access",
+      "separated_at expires_at expired_at",
+      "user_id",
+      "A cópia mostra a separação e seus prazos; o vínculo interno fica no serviço.",
     ],
     [
       "identity.oauthClient",
@@ -664,8 +809,32 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
   ] as const;
   const excluidas = [
     {
+      motivo:
+        "Chave e escolha técnicas para retomar rascunhos cifrados no navegador; o texto não fica no serviço.",
+      tabelas: ["public.draft_keys"],
+    },
+    {
       motivo: "Segredo de recuperação de acesso, válido por uma hora.",
-      tabelas: ["identity.password_recovery"],
+      tabelas: [
+        "identity.password_recovery",
+        "identity.email_confirmation",
+        "identity.unconfirmed_recovery",
+      ],
+    },
+    {
+      motivo:
+        "Envio dos e-mails da conta: a mensagem com o link ainda por sair, resumos do endereço e a contagem sem pessoa.",
+      tabelas: [
+        "identity.email_delivery_rate",
+        "identity.email_outbox",
+        "identity.email_sent",
+        "identity.email_suppression",
+        "identity.email_count",
+      ],
+    },
+    {
+      motivo: "Registro de quem opera o serviço, sem dado de quem usa o produto.",
+      tabelas: ["operation_switches.changes", "operation_switches.overdue_alerts"],
     },
     {
       motivo: "Credenciais, tokens e material de autenticação ou assinatura.",
@@ -690,6 +859,16 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
       ],
     },
     {
+      motivo:
+        "Falhas, alertas e totais técnicos da operação, que podem reunir informações de várias contas.",
+      tabelas: [
+        "operation_diagnostics.alerts",
+        "operation_diagnostics.episodes",
+        "operation_diagnostics.events",
+        "operation_diagnostics.usage_totals",
+      ],
+    },
+    {
       motivo: "Controle técnico da sincronização, da fila de trabalhos e das chaves da guarda.",
       tabelas: [
         "public.change_counters",
@@ -700,6 +879,9 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
         "public.stored_keys",
         "storage_private.removal_queue",
         "sync_meta.journal_epoch",
+        "activity_private.test_accounts",
+        "activity_private.action_series",
+        "activity_private.active_people_daily",
       ],
     },
   ];

@@ -34,6 +34,9 @@ _Evitar_: perfil
 **Módulo**:
 Uma área do produto, como Estudos. Ocultar o atalho preserva a atividade; desativar o módulo suspende as operações e conexões dele.
 
+**Interruptor**:
+O desligamento de um módulo ou conector pela operação, por defeito ou incidente. Não é a escolha da pessoa de desativar um módulo, não cancela nem apaga nada, e o aviso mostra a previsão de volta.
+
 **Projeto**:
 Um conjunto de entregas e materiais ligados a um objetivo. Sua pasta é uma representação visual.
 
@@ -79,6 +82,11 @@ Um momento exato, igual em qualquer lugar.
 
 **Fuso**:
 A região cujo relógio vale para a conta.
+
+## Operação
+
+**Diagnóstico**:
+Registro técnico temporário de falhas, tempos de resposta e fila, acessível a quem opera o serviço.
 
 ## Sincronização
 
@@ -160,3 +168,8 @@ O espaço privado da conta para guardar arquivos em pastas e consultar o espaço
 
 **Lixeira**:
 Os arquivos e pastas excluídos que a conta ainda pode restaurar. Seus bytes continuam no uso do Drive enquanto estiverem guardados.
+
+## Perfil
+
+**Atalho pessoal**:
+Um endereço HTTPS que a pessoa configura para abrir fora do aplicativo a partir do rodapé do Painel.

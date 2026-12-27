@@ -46,7 +46,7 @@ test("conta sintética aparece na saudação, no rodapé e em Meu perfil", async
     .filter({ has: page.getByRole("heading", { name: "Meu perfil" }) });
   await expect(perfil.getByText("Clara Sintética")).toBeVisible();
   await expect(perfil.getByText("clara@exemplo.invalid")).toBeVisible();
-  await expect(perfil.getByText("São Paulo (GMT−3)")).toBeVisible();
+  await expect(perfil.getByText("São Paulo (UTC−3)")).toBeVisible();
 });
 
 test("sem a conta, navegação e saudação continuam disponíveis", async ({ page, casca }) => {
@@ -421,4 +421,13 @@ test("registra as seções de Ajustes em duas colunas e empilha na ordem de leit
   expect(segunda?.y).toBeGreaterThan(primeira?.y ?? Infinity);
   expect(terceira?.y).toBeGreaterThan(segunda?.y ?? Infinity);
   await expect(dados).toBeFocused();
+});
+
+test("fronteira relata a falha de um bloco real sem conteúdo", async ({ page, casca }) => {
+  test.skip(casca !== "memoria", "O bloco defeituoso é sintético.");
+  await page.goto("/exemplo?blocosDeProva=1&diagnosticoDeProva=1");
+  await expect(page.getByText("Bloco defeituoso")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.avisosDeDiagnosticoDeProva))
+    .toEqual([{ code: "falha_interface", screen: "painel" }]);
 });

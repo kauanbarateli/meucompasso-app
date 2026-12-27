@@ -85,6 +85,10 @@
 .painel-coluna > div {
   order: calc(var(--ordem-do-bloco) * 2 + var(--coluna-do-bloco));
 }
+/* Bloco de área desligada não deixa buraco na coluna. */
+.painel-coluna > div:has(> .bloco-registrado[hidden]) {
+  display: none;
+}
 .painel-coluna {
   display: grid;
   gap: var(--mc-space-18);
@@ -109,6 +113,17 @@
   background: var(--mc-superficie-alerta);
   color: var(--mc-texto-principal);
 }
+.aviso-desligado {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  margin: var(--mc-space-12) var(--mc-space-34) 0;
+  padding: var(--mc-space-12);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-alerta);
+  color: var(--mc-texto-principal);
+}
+.aviso-desligado .icone,
 .aviso-estreito .icone {
   color: var(--mc-estado-prazo);
 }
@@ -223,6 +238,30 @@
   max-width: calc(100% - var(--mc-space-2));
   color: var(--mc-texto-apoio);
   font: var(--mc-type-introducao);
+}
+
+/* O sino do quadro 3-185: 38×38 no canto, acima da foto. */
+.painel-acoes {
+  position: absolute;
+  z-index: 2;
+  top: var(--mc-space-24);
+  right: var(--mc-space-34);
+  display: flex;
+  gap: var(--mc-space-8);
+}
+
+/* Estreito, as ações ficam abaixo da data, sem cobrir a saudação. */
+@media (max-width: 767px) {
+  .painel-cabecalho:has(.painel-acoes) {
+    height: auto;
+    min-height: var(--mc-altura-faixa-painel);
+  }
+
+  .painel-acoes {
+    position: relative;
+    top: var(--mc-space-12);
+    right: auto;
+  }
 }
 
 .painel-foto {
@@ -370,6 +409,7 @@
     margin-top: 0;
     padding-top: var(--mc-space-16);
   }
+  .aviso-desligado,
   .aviso-estreito {
     margin: var(--mc-space-12);
   }
@@ -388,4 +428,52 @@
   height: var(--mc-altura-assinatura);
   color: var(--mc-texto-principal);
   filter: var(--mc-filtro-assinatura);
+}
+
+.seu-dia-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.seu-dia-lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-12);
+  padding: var(--mc-space-12);
+}
+.seu-dia-lista button {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.seu-dia-lista button span {
+  font: var(--mc-type-linha);
+}
+.seu-dia-lista :focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.seu-dia-reservado {
+  min-height: calc(var(--altura-seu-dia, 0px) * 1);
+}
+.seu-dia-lista button strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .seu-dia-lista li {
+    flex-wrap: wrap;
+  }
+  .seu-dia-lista li > span:last-child {
+    flex-basis: 100%;
+  }
+}
+
+/* A saudação não passa por baixo do sino. */
+.painel-cabecalho:has(.painel-acoes) h1 {
+  max-width: calc(100% - 38px - var(--mc-space-12));
 }

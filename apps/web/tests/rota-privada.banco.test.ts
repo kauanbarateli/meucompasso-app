@@ -144,6 +144,7 @@ it.each([true, false])("igual na rota publicada com sessão %s", async (autentic
   try {
     const adicional = (nome: string) => {
       substituir.mockReturnValue({
+        ...api,
         tratar: (pedido) => api.tratar(pedido, { consultasAdicionais: [nome] }),
       });
       return ver(GET, consulta("minhaConta"));

@@ -20,6 +20,7 @@ export interface Contexto {
   titular: Id;
   fuso: Fuso;
   agora: Instante;
+  cadastro?: Instante | undefined;
   /** Capacidade da sessão deste pedido. Ausente vale como falso, inclusive em trabalhos. */
   temCapacidade?(capacidade: string): boolean;
 }
@@ -68,6 +69,8 @@ export type AcessoDaOperacao =
 export type Comando = AcessoDaOperacao & {
   operacao: "criar" | "editar" | "excluir";
   entidade: Entidade;
+  /** Uma confirmação por iniciativa da pessoa entra na métrica de atividade. */
+  acaoUtil?: true;
   /** Na criação, o registro inteiro. Na edição, só os campos enviados. */
   campos?: ZodType<Campos>;
   /** Regra pura do módulo. Devolve o motivo, sem repetir o que a pessoa escreveu. */
@@ -79,9 +82,34 @@ export type Comando = AcessoDaOperacao & {
 /** Resultado da conferência do módulo contra o que está gravado, na mesma transação. */
 export type Impedimento = { code: string; message: string } | { conflito: string };
 
+/** Outro registro que muda junto: o comando de outro módulo, pelo caminho de todos. */
+export interface ComandoJunto {
+  comando: string;
+  entityId: Id;
+  observedVersion?: number;
+  changes?: Alteracoes;
+  /** O que o comando principal responde quando este não é aplicado. Sem ela, a resposta deste. */
+  recusa?: { code: string; message: string };
+}
+
 export type ComandoComImpedimento = Comando & {
   /** Na mesma transação, após validar os campos e verificar conflitos. Na exclusão, campos é vazio. */
   impedimento?(contexto: Contexto, id: Id, campos: Campos): Promise<Impedimento | null>;
+  /**
+   * O que se pede já está feito, por este aparelho ou por outro: responde aplicado, na versão
+   * atual, sem gravar e sem comparar o que a pessoa via. Só na edição.
+   */
+  jaCumprido?(atual: Registro, campos: Campos): boolean;
+  /**
+   * O pedido não traz o que permita comparar com o que a pessoa viu: se o registro já não é o da
+   * tela, é conflito. Só na edição.
+   */
+  exigeVersaoVista?(campos: Campos): boolean;
+  /**
+   * Um comando de outro registro, na mesma transação e antes de gravar este. Não sendo aplicado,
+   * este é recusado e nada muda. Só na edição.
+   */
+  junto?(contexto: Contexto, id: Id, campos: Campos, atual: Registro): Promise<ComandoJunto | null>;
 };
 
 export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
@@ -317,12 +345,16 @@ export interface ModuloNoServidor {
   id: string;
   /** O que a pessoa autorizou outro aplicativo a fazer, em linguagem de gente. */
   rotulosDeCapacidade?: Readonly<Record<string, string>>;
+  /** O interruptor de operação não o alcança: conta e cópia dos dados (ADR 0076). */
+  nuncaDesliga?: true;
   /** Se faltar, segue o acesso usual. Se recusar o titular, suas operações ficam invisíveis. */
   liberado?(titular: Id): boolean;
   finalidadesDeArquivo?: Readonly<Record<string, FinalidadeDeArquivo>>;
   comandos: Record<string, Comando>;
   // biome-ignore lint/suspicious/noExplicitAny: cada consulta tem os próprios tipos.
   consultas: Record<string, Consulta<any, any>>;
+  /** Projeções para a cópia: cada vista filtra pelo titular e expõe owner_id, id, version e fields. */
+  copia?: readonly { tipo: string; consulta: string; vista: string }[];
   /** Tipos de registro cuja mudança grava um trabalho para este módulo, na mesma transação. */
   acompanha?: readonly string[];
   /** Executa os trabalhos gravados para este módulo. */
@@ -347,5 +379,9 @@ export interface LeitorDeConta {
   ler(
     banco: Transacao,
     titular: Id,
-  ): Promise<{ fuso: Fuso; aceitos?: Readonly<Record<string, number>> } | null>;
+  ): Promise<{
+    fuso: Fuso;
+    aceitos?: Readonly<Record<string, number>>;
+    cadastro?: Instante;
+  } | null>;
 }

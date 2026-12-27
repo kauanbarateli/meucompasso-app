@@ -12,14 +12,17 @@ import {
   ProvedorDoCliente,
   type RegistroDeJanelas,
 } from "@app/cliente/interface";
+import { ProvedorDeFotoDoPerfil } from "@app/conta/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { CadastroRecusado, CriarConta, type DadosDoCadastro } from "./criar-conta.tsx";
 import { Entrada } from "./entrada.tsx";
 import { EstruturaDaCasca } from "./estrutura.tsx";
+import { criarFotosDoPerfil } from "./foto-perfil.ts";
 import { ContextoDoPerfilWeb } from "./perfil-web.tsx";
 import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
+import { limparNaEntrada } from "./rascunhos-web.ts";
 import { observarRetomada } from "./retomada-da-pagina.ts";
 import { estaCoberta, observarCobertura, pausandoSemSessao, VigiaDaSessao } from "./saida.tsx";
 
@@ -136,6 +139,7 @@ interface DaPintura {
   agora: string;
   tarefasDeHoje: unknown;
   minhaConta?: unknown;
+  fusoDaConta?: unknown;
   enderecoInicial?: string;
   cofre?: unknown;
   cofreLiberado?: boolean;
@@ -147,19 +151,26 @@ function ComConta({
   agora,
   tarefasDeHoje,
   minhaConta,
+  fusoDaConta,
   cofre,
   enderecoInicial = "/",
   children,
 }: DaPintura & { children: ReactNode }) {
   // Fica a conta com que a tela nasceu, mesmo que outra entre depois.
   const [cliente] = useState(() => criarCliente(conta, agora, enderecoInicial));
+  const [fotos] = useState(() => criarFotosDoPerfil(conta, () => cliente.ids.novo()));
   useEffect(() => observarCobertura(() => cliente.registroDeJanelas?.notificar()), [cliente]);
+  useEffect(() => {
+    void limparNaEntrada(conta, false);
+  }, [conta]);
   return (
     <ProvedorDoCliente
       {...cliente}
-      iniciais={{ tarefasDeHoje, minhaConta, situacaoDoCofre: cofre }}
+      iniciais={{ tarefasDeHoje, minhaConta, fusoDaConta, situacaoDoCofre: cofre }}
     >
-      <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+      <ProvedorDeFotoDoPerfil porta={fotos}>
+        <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
+      </ProvedorDeFotoDoPerfil>
       <VigiaDaSessao conta={conta} dados={cliente.dados} />
     </ProvedorDoCliente>
   );
@@ -209,6 +220,8 @@ async function entrar(dados: { email: string; senha: string }) {
     const corpo = await resposta.json().catch(() => null);
     throw new Error(corpo?.error?.message ?? "Não foi possível entrar. Tente de novo.");
   }
+  const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;
+  if (typeof corpo?.data?.conta === "string") await limparNaEntrada(corpo.data.conta, true);
   irPara("inicio");
 }
 
@@ -242,6 +255,8 @@ async function criarConta(dados: DadosDoCadastro) {
       error?.code === "email_em_uso",
     );
   }
+  const corpo = (await resposta.json().catch(() => null)) as { data?: { conta?: unknown } } | null;
+  if (typeof corpo?.data?.conta === "string") await limparNaEntrada(corpo.data.conta, true);
   // Carga inteira: a tela nasce já com a conta nova.
   navegarSemAvisoDeRascunho(() => window.location.assign("/primeiro-acesso"));
 }

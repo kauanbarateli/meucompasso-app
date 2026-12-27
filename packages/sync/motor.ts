@@ -15,6 +15,7 @@ import {
   CONTRATO,
   type Comando,
   type EntradaDoCatalogo,
+  impressaoDoComando,
   LIMITES,
   type PedidoDeEnvio,
   type PedidoDeRecebimento,
@@ -83,14 +84,14 @@ export interface Marcos {
 }
 
 export interface Transacao {
-  registro(entityId: string): RegistroLocal | undefined;
+  registro(entityId: string, type?: string): RegistroLocal | undefined;
   registros(): RegistroLocal[];
   gravar(registro: RegistroLocal): void;
-  apagar(entityId: string): void;
+  apagar(entityId: string, type?: string): void;
   /** A carga completa se junta à parte e substitui a cópia de uma vez. */
   descartarCarga(): void;
   gravarNaCarga(registro: RegistroLocal): void;
-  apagarDaCarga(entityId: string): void;
+  apagarDaCarga(entityId: string, type?: string): void;
   trocarCopiaPelaCarga(): void;
   /** Na ordem em que entraram. */
   fila(): Pendencia[];
@@ -177,11 +178,14 @@ export interface Acontecimento {
 }
 
 export type Escolha =
-  /** `visto` é o `atual` que o cartão mostrou, nulo quando não havia outro lado. */
+  /**
+   * `visto` é o `atual` que o cartão mostrou, nulo quando não havia outro lado. Em comando
+   * `porCampo`, `operacao` diz qual das cadeias paradas do registro a pessoa resolveu.
+   */
   | { tipo: "enviar"; visto: OutroLado | null; correcoes?: Campos; operacao?: string }
   /** Só depois de o serviço recusar o identificador. */
   | { tipo: "enviar_como_nova"; visto: OutroLado | null; correcoes?: Campos }
-  | { tipo: "descartar" };
+  | { tipo: "descartar"; operacao?: string };
 
 export interface Motor {
   /** Grava a ação da pessoa na fila. Sem nada a mudar, não grava. */
@@ -194,7 +198,7 @@ export interface Motor {
   sincronizar(): Promise<Resultado>;
   visao(): Promise<Visao>;
   /** Decide o que espera a pessoa naquele registro, e tudo o que se apoia nisso. */
-  resolver(entityId: string, escolha: Escolha): Promise<void>;
+  resolver(entityId: string, escolha: Escolha, type?: string): Promise<void>;
   /** Ao trocar de sessão ou de conta: daqui em diante, nenhuma resposta grava. */
   encerrar(): void;
 }
@@ -261,6 +265,24 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     return entrada;
   }
 
+  /**
+   * O que um comando `porCampo` disputa: os campos dele. Nulo quando disputa o registro inteiro.
+   */
+  function parteDe(comando: Comando): string | null {
+    const entrada = acaoDe(comando.command);
+    return entrada.acao !== "criar" && entrada.porCampo
+      ? Object.keys(comando.changes).sort().join()
+      : null;
+  }
+
+  /** As que se esperam: a criação do registro e, de um comando `porCampo`, só a mesma parte. */
+  const mesmaCadeia = (pendencias: Pendencia[], parte: string | null) =>
+    parte === null
+      ? pendencias
+      : pendencias.filter(
+          ({ comando }) => acaoDe(comando.command).acao === "criar" || parteDe(comando) === parte,
+        );
+
   function comandoPara(type: string, acao: Acao): string {
     const nome = Object.keys(catalogo).find(
       (chave) => catalogo[chave]?.type === type && catalogo[chave].acao === acao,
@@ -299,8 +321,14 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
   const visivelDe = (copia: RegistroLocal | undefined, pendencias: Pendencia[]) =>
     sobrepor(copia ?? null, foraDaCopia(copia, pendencias));
 
-  const doRegistro = (tx: Transacao, entityId: string) =>
-    tx.fila().filter((pendencia) => pendencia.comando.entity_id === entityId);
+  const doRegistro = (tx: Transacao, entityId: string, type?: string) =>
+    tx
+      .fila()
+      .filter(
+        (pendencia) =>
+          pendencia.comando.entity_id === entityId &&
+          (type === undefined || pendencia.type === type),
+      );
 
   const semRascunho = (pendencias: Pendencia[]) =>
     pendencias.filter((pendencia) => pendencia.estado !== "rascunho");
@@ -367,8 +395,8 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
 
     return armazem.transacao((tx) => {
       exigir(!encerrado, JA_ENCERRADO);
-      const copia = tx.registro(alvo);
-      const naFila = semRascunho(doRegistro(tx, alvo));
+      const copia = tx.registro(alvo, entrada.type);
+      const naFila = semRascunho(doRegistro(tx, alvo, entrada.type));
       const visivel = visivelDe(copia, naFila);
       const nada = { entityId: alvo, operationId: null };
 
@@ -396,6 +424,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       }
       const exclui = entrada.acao === "excluir";
       if (!exclui && Object.keys(alteracoes).length === 0) return nada;
+      const parte = entrada.porCampo ? Object.keys(alteracoes).sort().join() : null;
       // Excluído em outro lugar com a tela aberta: excluir já está feito, e o texto fica guardado.
       if (!visivel && exclui) return nada;
       const estado = !visivel
@@ -411,9 +440,11 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
           observed_version: tela.version || null,
           // A edição entra no fim da fila do registro, mesmo vinda de uma tela antiga: a cadeia é
           // uma só, e nada depois pula o que ficou no meio. A exclusão cita o que a tela mostrava.
+          // O de campo independente só cita o que mexe no mesmo campo, ou a criação por sair.
           after: exclui
             ? tela.apos
-            : (foraDaCopia(copia, naFila).at(-1)?.comando.operation_id ?? tela.apos),
+            : (foraDaCopia(copia, mesmaCadeia(naFila, parte)).at(-1)?.comando.operation_id ??
+              (parte === null ? tela.apos : null)),
           changes: exclui ? {} : alteracoes,
         },
         estado,
@@ -437,7 +468,11 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     exigir(
       Object.values(comando.changes).every(({ next, seen }) =>
         [next, ...(seen === undefined ? [] : [seen])].every(
-          (valor) => valor === null || ["string", "number", "boolean"].includes(typeof valor),
+          (valor) =>
+            valor === null ||
+            typeof valor === "string" ||
+            typeof valor === "boolean" ||
+            (typeof valor === "number" && Number.isFinite(valor)),
         ),
       ),
       "Valor inválido.",
@@ -447,7 +482,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const existente = tx.fila().find((p) => p.comando.operation_id === comando.operation_id);
       if (existente) {
         exigir(
-          JSON.stringify(existente.comando) === JSON.stringify(comando),
+          impressaoDoComando(existente.comando) === impressaoDoComando(comando),
           "Operação já existe com outro conteúdo.",
         );
         return;
@@ -512,8 +547,8 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     for (const mudanca of resposta.changes) {
       const { type, entity_id, version } = mudanca;
       if (mudanca.operation === "delete") {
-        if (resposta.snapshot) tx.apagarDaCarga(entity_id);
-        else tx.apagar(entity_id);
+        if (resposta.snapshot) tx.apagarDaCarga(entity_id, type);
+        else tx.apagar(entity_id, type);
       } else if (mudanca.operation === "upsert") {
         const registro = { type, entity_id, version, fields: mudanca.fields };
         if (resposta.snapshot) tx.gravarNaCarga(registro);
@@ -603,8 +638,18 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
           tx.atualizar(pendencia);
         }
       }
-      if (SEGURAM.has(pendencia.estado) || adiados.has(operation_id)) seguros.add(entity_id);
-      else if (pendencia.estado === "pendente" && !seguros.has(entity_id) && !cheio) {
+      const parte = parteDe(pendencia.comando);
+      // Tipos diferentes podem repetir o identificador: quem segura é o par.
+      const chave = JSON.stringify([pendencia.type, entity_id]);
+      // O que segura o registro segura tudo dele; o de um campo, só quem mexe no mesmo.
+      const presa = parte === null ? chave : `${chave} ${parte}`;
+      if (SEGURAM.has(pendencia.estado) || adiados.has(operation_id)) seguros.add(presa);
+      else if (
+        pendencia.estado === "pendente" &&
+        !seguros.has(chave) &&
+        !seguros.has(presa) &&
+        !cheio
+      ) {
         const comEste = bytes + bytesDe(pendencia.comando) + 1;
         // Depois do primeiro que não couber, ninguém passa na frente dele.
         cheio = lote.length >= maximo || (lote.length > 0 && comEste > LIMITES.bytesPorLote);
@@ -626,7 +671,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     if (recibo.result === "rejected" && recibo.code === "nao_encontrado") {
       // O registro não existe mais: o que tem texto vira rascunho, o resto já está feito.
       tx.atualizar(pendencia);
-      for (const outra of doRegistro(tx, pendencia.comando.entity_id)) {
+      for (const outra of doRegistro(tx, pendencia.comando.entity_id, pendencia.type)) {
         if (outra.estado === "recebido" || outra.estado === "rascunho") continue;
         if (temTexto(outra)) tx.atualizar({ ...outra, estado: "rascunho" });
         else tx.retirar(outra.comando.operation_id);
@@ -787,10 +832,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
    * O que o servidor tem, até onde o cliente sabe: a cópia e o que já foi confirmado. O que
    * ainda não saiu do aparelho não entra, porque pode nem chegar.
    */
-  function outroLado(tx: Transacao, entityId: string): OutroLado | null {
+  function outroLado(tx: Transacao, entityId: string, type: string): OutroLado | null {
     const marcos = tx.marcos();
-    const copia = tx.registro(entityId);
-    const pendencias = semRascunho(doRegistro(tx, entityId));
+    const copia = tx.registro(entityId, type);
+    const pendencias = semRascunho(doRegistro(tx, entityId, type));
     const base = visivelDe(
       copia,
       pendencias.filter((p) => p.estado === "recebido"),
@@ -813,12 +858,15 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const fila = tx.fila();
       const epoca = epocaDosDados(tx.marcos());
       const alvos = new Set([
-        ...tx.registros().map((registro) => registro.entity_id),
-        ...semRascunho(fila).map((pendencia) => pendencia.comando.entity_id),
+        ...tx.registros().map((registro) => JSON.stringify([registro.type, registro.entity_id])),
+        ...semRascunho(fila).map((pendencia) =>
+          JSON.stringify([pendencia.type, pendencia.comando.entity_id]),
+        ),
       ]);
-      const registros = [...alvos].flatMap((entityId) => {
-        const copia = tx.registro(entityId);
-        const pendencias = semRascunho(doRegistro(tx, entityId));
+      const registros = [...alvos].flatMap((alvo) => {
+        const [type, entityId] = JSON.parse(alvo) as [string, string];
+        const copia = tx.registro(entityId, type);
+        const pendencias = semRascunho(doRegistro(tx, entityId, type));
         const visivel = visivelDe(copia, pendencias);
         if (!visivel) return [];
         const ultima = foraDaCopia(copia, pendencias).at(-1);
@@ -835,7 +883,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
           },
         ];
       });
-      const pendencias = fila.map(({ comando, estado, criadaEm, recibo, recusa }) => ({
+      const pendencias = fila.map(({ comando, type, estado, criadaEm, recibo, recusa }) => ({
         operationId: comando.operation_id,
         entityId: comando.entity_id,
         command: comando.command,
@@ -844,7 +892,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
         changes: comando.changes,
         recibo: recibo ?? null,
         recusa: recusa ?? null,
-        atual: outroLado(tx, comando.entity_id),
+        atual: outroLado(tx, comando.entity_id, type),
       }));
       return { registros, pendencias };
     });
@@ -878,7 +926,8 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       comoNova,
     }: { visto: OutroLado | null; correcoes?: Campos | undefined; comoNova: boolean },
   ) {
-    const copia = tx.registro(entityId);
+    const type = presas[0]?.type ?? anteriores[0]?.type;
+    const copia = tx.registro(entityId, type);
     const base = visivelDe(copia, anteriores);
     // A criação que já chegou: o que a pessoa escreveu nela vale como edição do que ela viu.
     const querido = sobrepor(base, presas, base !== null);
@@ -959,16 +1008,86 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       // O cartão mostrou o que o servidor tem. O que ainda sai antes deste entra por cima.
       const antes = naFrente.filter((p) => p.estado !== "recebido");
       const partida = visto ? sobrepor({ type: base.type, fields: visto.fields }, antes) : base;
-      const changes: Alteracoes = {};
-      for (const campo of escritos(soltas, correcoes)) {
-        const next = fields[campo] ?? null;
-        const seen = (partida ?? base).fields[campo] ?? null;
-        if (seen !== next) changes[campo] = { seen, next };
+      const permitidos = escritos(soltas, correcoes);
+      const iniciais = { ...(partida ?? base).fields };
+      // Só refaz um campo cujo resultado ainda difere do que o serviço já tem.
+      const necessarios = new Set(
+        [...permitidos].filter((campo) => (fields[campo] ?? null) !== (iniciais[campo] ?? null)),
+      );
+      const ultimaPorCampo = new Map<string, number>();
+      for (const [indice, { comando }] of soltas.entries()) {
+        for (const campo of Object.keys(comando.changes)) ultimaPorCampo.set(campo, indice);
       }
-      // Nada de diferente: o registro já está como a pessoa queria.
-      if (Object.keys(changes).length === 0) return;
-      const command = quis("editar") ?? comandoPara(base.type, "editar");
-      enfileirar(tx, { ...comum, command, changes }, "pendente", visto);
+      const grupos: { command: string; changes: Alteracoes }[] = [];
+      for (const [indice, { comando }] of soltas.entries()) {
+        const entrada = acaoDe(comando.command);
+        if (entrada.acao === "excluir") continue;
+        const command =
+          entrada.acao === "criar" ? comandoPara(base.type, "editar") : comando.command;
+        for (const [campo, mudanca] of Object.entries(comando.changes)) {
+          if (!necessarios.has(campo)) continue;
+          const next =
+            ultimaPorCampo.get(campo) === indice ? (fields[campo] ?? null) : mudanca.next;
+          // Agrupa o mesmo comando desde que outra ação não tenha tocado nesse campo.
+          let grupo = -1;
+          for (let i = grupos.length - 1; i >= 0; i--) {
+            const anterior = grupos[i] as (typeof grupos)[number];
+            if (anterior.command === command) {
+              grupo = i;
+              break;
+            }
+            if (campo in anterior.changes) break;
+          }
+          if (grupo < 0) {
+            grupos.push({ command, changes: {} });
+            grupo = grupos.length - 1;
+          }
+          (grupos[grupo] as (typeof grupos)[number]).changes[campo] = { next };
+        }
+      }
+      const extras: Alteracoes = {};
+      for (const campo of Object.keys(correcoes ?? {})) {
+        if (necessarios.has(campo) && !ultimaPorCampo.has(campo))
+          extras[campo] = { next: fields[campo] ?? null };
+      }
+      if (Object.keys(extras).length)
+        grupos.push({ command: comandoPara(base.type, "editar"), changes: extras });
+      const atuais = { ...iniciais };
+      let after = comum.after;
+      let primeira = true;
+      for (const grupo of grupos) {
+        const changes: Alteracoes = {};
+        for (const [campo, { next }] of Object.entries(grupo.changes)) {
+          const seen = atuais[campo] ?? null;
+          if (seen !== next) changes[campo] = { seen, next };
+        }
+        if (!Object.keys(changes).length) continue;
+        const entrada = acaoDe(grupo.command);
+        if (entrada.acao !== "criar") {
+          for (const campo of Object.keys(changes)) {
+            for (const acompanhante of entrada.acompanha?.[campo] ?? []) {
+              if (!(acompanhante in changes)) {
+                const valor = atuais[acompanhante] ?? null;
+                changes[acompanhante] = { seen: valor, next: valor };
+              }
+            }
+          }
+        }
+        after = enfileirar(
+          tx,
+          {
+            entity_id: entityId,
+            command: grupo.command,
+            observed_version: primeira ? comum.observed_version : null,
+            after,
+            changes,
+          },
+          "pendente",
+          visto,
+        );
+        primeira = false;
+        for (const [campo, mudanca] of Object.entries(changes)) atuais[campo] = mudanca.next;
+      }
     }
   }
 
@@ -991,17 +1110,30 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     return !recibo && recusa?.code !== "operacao_anterior_desconhecida" && !outraVersao;
   }
 
-  function resolver(recebido: string, escolha: Escolha): Promise<void> {
+  function resolver(recebido: string, escolha: Escolha, type?: string): Promise<void> {
     const entityId = recebido.toLowerCase();
     return armazem.transacao((tx) => {
       exigir(!encerrado, JA_ENCERRADO);
-      const fila = doRegistro(tx, entityId);
+      const fila = doRegistro(tx, entityId, type);
+      exigir(
+        new Set(fila.map((pendencia) => pendencia.type)).size <= 1,
+        "Informe o tipo do registro.",
+      );
+      const tipoDaFila = fila[0]?.type;
       const rascunhos = fila.filter((p) => p.estado === "rascunho");
       const naFila = semRascunho(fila);
-      const primeira = naFila.findIndex((p) => SEGURAM.has(p.estado));
+      const operacao = "operacao" in escolha ? escolha.operacao : undefined;
+      const indicada = naFila.findIndex(
+        (p) =>
+          p.comando.operation_id === operacao &&
+          SEGURAM.has(p.estado) &&
+          parteDe(p.comando) !== null,
+      );
+      const primeira = indicada >= 0 ? indicada : naFila.findIndex((p) => SEGURAM.has(p.estado));
       exigir(primeira >= 0 || rascunhos.length > 0, "Nada neste registro espera escolha.");
       // O que se apoia no que está preso vai junto. O que só veio depois de um rascunho, não.
-      const vivas = primeira < 0 ? [] : naFila.slice(primeira);
+      const parte = primeira < 0 ? null : parteDe((naFila[primeira] as Pendencia).comando);
+      const vivas = primeira < 0 ? [] : mesmaCadeia(naFila.slice(primeira), parte);
       if (escolha.tipo === "descartar") {
         // Descartar o que está preso não desfaz o que o servidor já confirmou.
         for (const { comando, estado } of [...rascunhos, ...vivas]) {
@@ -1016,7 +1148,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
         exigir(presa.comando.operation_id === escolha.operacao, MUDOU);
       }
       exigir(visto !== undefined, SEM_TELA);
-      const copia = tx.registro(entityId);
+      const copia = tx.registro(entityId, tipoDaFila);
       exigir(visto ? !deOutraEpoca(tx, visto) : !copia, MUDOU);
 
       const comoNova = escolha.tipo === "enviar_como_nova";
@@ -1032,7 +1164,8 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const marcos = tx.marcos();
       const mesmas = aSair.every((p) => serveDeNovo(p, visto, marcos));
       if (comoNova || correcoes || !mesmas) {
-        refazer(tx, entityId, naFila.slice(0, primeira), vivas, { visto, correcoes, comoNova });
+        const anteriores = mesmaCadeia(naFila.slice(0, primeira), parte);
+        refazer(tx, entityId, anteriores, vivas, { visto, correcoes, comoNova });
         return;
       }
       const agora = relogio.agora();

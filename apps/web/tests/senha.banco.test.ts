@@ -1,10 +1,12 @@
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { POST as conferir } from "../app/api/conferir-recuperacao/route.ts";
+import { POST as confirmarEmail } from "../app/api/confirmar-email/route.ts";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as entrar } from "../app/api/entrar/route.ts";
 import { POST as redefinir } from "../app/api/nova-senha/route.ts";
 import { POST as recuperar } from "../app/api/recuperar-senha/route.ts";
+import { POST as trocarEmail } from "../app/api/trocar-email/route.ts";
 import { POST as trocar } from "../app/api/trocar-senha/route.ts";
 import { GET as oauthGet, POST as oauthPost } from "../app/oauth/[...caminho]/route.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
@@ -73,8 +75,10 @@ async function conta(confirmada = true) {
 
 const pedir = (email: string) => enviar(recuperar, "recuperar-senha", { email });
 const caixa = async (email: string) => {
-  await new Promise<void>((pronto) => setImmediate(pronto));
-  return montagem().caixaDeEmail?.retirar(email) ?? [];
+  await montagem().assentarEntregas();
+  return (montagem().caixaDeEmail?.retirar(email) ?? []).filter(
+    (mensagem) => mensagem.tipo !== "confirmacao",
+  );
 };
 const definir = (token: string, senha = NOVA) => enviar(redefinir, "nova-senha", { token, senha });
 const logar = (email: string, senha: string) => enviar(entrar, "entrar", { email, senha });
@@ -95,7 +99,7 @@ async function obterLink(email: string) {
   return url.hash.slice(1);
 }
 
-it("recuperação responde igual e só a conta confirmada recebe o link", async () => {
+it("recuperação responde igual e separa os links de senha e de endereço pendente", async () => {
   const [confirmada, pendente] = await Promise.all([conta(), conta(false)]);
   const ausente = emailNovo();
   const respostas = await Promise.all([confirmada.email, pendente.email, ausente].map(pedir));
@@ -108,7 +112,144 @@ it("recuperação responde igual e só a conta confirmada recebe o link", async 
   expect(new Set(corpos).size).toBe(1);
   expect((await caixa(confirmada.email)).map((m) => m.tipo)).toEqual(["recuperacao"]);
   expect(await caixa(ausente)).toEqual([]);
-  expect(await caixa(pendente.email)).toEqual([]);
+  expect((await caixa(pendente.email)).map((m) => m.tipo)).toEqual(["disputa"]);
+});
+
+it("quem tem a senha não segura o aviso nem a recuperação do dono", async () => {
+  const { email, cabecalhos } = await conta();
+  for (let n = 0; n < 5; n++) await obterLink(email);
+
+  const troca = await enviar(
+    trocar,
+    "trocar-senha",
+    { senhaAtual: SENHA, senha: NOVA },
+    cabecalhos,
+  );
+
+  expect(troca.status).toBe(200);
+  expect((await caixa(email)).map((m) => m.tipo)).toEqual(["senha_trocada"]);
+  await obterLink(email);
+});
+
+it("a recuperação responde antes de qualquer trabalho, com conta ou sem ela", async () => {
+  const { email } = await conta();
+  const { senhas } = montagem().identidade;
+  const emitir = senhas.emitirRecuperacao.bind(senhas);
+  const liberar = Promise.withResolvers<void>();
+  const emissao = vi
+    .spyOn(senhas, "emitirRecuperacao")
+    .mockImplementation(async (...pedido) => liberar.promise.then(() => emitir(...pedido)));
+  try {
+    const respostas = [await pedir(email), await pedir(emailNovo())];
+
+    expect(respostas.map((r) => r.status)).toEqual([200, 200]);
+  } finally {
+    liberar.resolve();
+    expect((await caixa(email)).map((m) => m.tipo)).toEqual(["recuperacao"]);
+    emissao.mockRestore();
+  }
+});
+
+it("a entrega não usa o conjunto de conexões que atende as pessoas", async () => {
+  await montagem().assentarEntregas();
+  const conexoes = montagem().banco.conexoes;
+  const tomada = vi.spyOn(conexoes, "connect");
+  const consulta = vi.spyOn(conexoes, "query");
+  try {
+    await montagem().despacharEmails();
+
+    expect(tomada).not.toHaveBeenCalled();
+    expect(consulta).not.toHaveBeenCalled();
+  } finally {
+    tomada.mockRestore();
+    consulta.mockRestore();
+  }
+});
+
+it("dez pedidos sem sessão não tiram a recuperação da dona: passado o teto, ela espaça", {
+  timeout: 60_000,
+}, async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const inicio = Date.now();
+  const aos = (minutos: number) => vi.setSystemTime(inicio + minutos * 60_000);
+  const { email, cabecalhos } = await conta();
+  const recebe = async () => {
+    await pedir(email);
+    return (await caixa(email)).map((m) => m.tipo);
+  };
+  for (const minuto of [0, 61]) {
+    aos(minuto);
+    for (let n = 0; n < 5; n++) await recebe();
+  }
+  aos(62);
+  const troca = await enviar(
+    trocar,
+    "trocar-senha",
+    { senhaAtual: SENHA, senha: NOVA },
+    cabecalhos,
+  );
+  expect(troca.status).toBe(200);
+  expect((await caixa(email)).map((m) => m.tipo)).toEqual(["senha_trocada"]);
+
+  // Logo depois do teto, espera a vaga de uma hora.
+  aos(66);
+  expect(await recebe()).toEqual([]);
+  for (const minuto of [126, 6 * 60, 12 * 60, 23 * 60]) {
+    aos(minuto);
+    expect(await recebe()).toEqual(["recuperacao"]);
+  }
+});
+
+it("o teto diário não impede a disputa do endereço por confirmar", {
+  timeout: 60_000,
+}, async () => {
+  const { email } = await conta(false);
+  await caixa(email);
+  const inicio = Date.now();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const pedirEDrenar = async () => {
+    expect((await pedir(email)).status).toBe(200);
+    return (await caixa(email)).map((mensagem) => mensagem.tipo);
+  };
+  for (const hora of [0, 1.02, 2.04, 3.06]) {
+    vi.setSystemTime(inicio + hora * 60 * 60_000);
+    for (let n = 0; n < 3; n++) {
+      const enviada = hora < 3 || n === 0;
+      expect(await pedirEDrenar()).toEqual(enviada ? ["disputa"] : []);
+    }
+  }
+  for (const hora of [4.2, 8, 12, 20, 24.2]) {
+    vi.setSystemTime(inicio + hora * 60 * 60_000);
+    expect(await pedirEDrenar()).toEqual(["disputa"]);
+  }
+});
+
+it("uma fila de pedidos anônimos não atrasa o aviso de segurança", async () => {
+  const { email, cabecalhos } = await conta();
+  await montagem().assentarEntregas();
+  const liberar = Promise.withResolvers<void>();
+  const emissao = vi
+    .spyOn(montagem().identidade.senhas, "emitirRecuperacao")
+    .mockImplementation(async () => liberar.promise.then(() => null));
+  try {
+    // A primeira procura fica presa, e as demais na fila atrás dela.
+    for (let n = 0; n < 3; n++) await pedir(emailNovo());
+    const troca = await enviar(
+      trocar,
+      "trocar-senha",
+      { senhaAtual: SENHA, senha: NOVA },
+      cabecalhos,
+    );
+    expect(troca.status).toBe(200);
+
+    await vi.waitFor(() =>
+      expect(montagem().caixaDeEmail?.retirar(email)?.[0]?.tipo).toBe("senha_trocada"),
+    );
+  } finally {
+    liberar.resolve();
+    await montagem().assentarEntregas();
+    emissao.mockRestore();
+  }
 });
 
 it("o mesmo link só troca a senha uma vez, mesmo com dois pedidos juntos", async () => {
@@ -304,8 +445,9 @@ it("uma falha do envio depois da troca tem diagnóstico sem credenciais", async 
   }
 });
 
-it("solicitação aguarda a gravação do link, e o e-mail falho tem diagnóstico sem o link", async () => {
+it("o e-mail falho da recuperação tem diagnóstico sem o link", async () => {
   const { email } = await conta();
+  await montagem().assentarEntregas();
   const caixa = montagem().caixaDeEmail;
   if (!caixa) throw new Error("Caixa sintética indisponível.");
   const envio = Promise.withResolvers<void>();
@@ -437,4 +579,38 @@ it("rejeita um corpo acima de 8 KB mesmo quando o campo extra seria ignorado", a
 
   expect(resposta.status).toBe(400);
   expect(await caixa(email)).toEqual([]);
+});
+
+it("link de senha para endereço anterior não vale após confirmar o novo", async () => {
+  const pessoa = await conta();
+  const novo = emailNovo();
+  expect(
+    (
+      await enviar(
+        trocarEmail,
+        "trocar-email",
+        { email: novo, senhaAtual: SENHA },
+        pessoa.cabecalhos,
+      )
+    ).status,
+  ).toBe(200);
+  const caixaNova: { link: string } = { link: "" };
+  await expect
+    .poll(async () => {
+      const achada = montagem()
+        .caixaDeEmail?.retirar(novo)
+        .find((m) => m.tipo === "troca");
+      if (achada?.tipo === "troca") caixaNova.link = achada.link;
+      return Boolean(caixaNova.link);
+    })
+    .toBe(true);
+  const antigo = await obterLink(pessoa.email);
+  const tokenNovo = new URL(caixaNova.link).hash.slice(1);
+  expect(
+    (await enviar(confirmarEmail, "confirmar-email", { token: tokenNovo }, pessoa.cabecalhos))
+      .status,
+  ).toBe(200);
+  expect((await definir(antigo)).status).toBe(410);
+  expect((await logar(novo, SENHA)).status).toBe(200);
+  expect((await logar(novo, NOVA)).status).toBe(401);
 });

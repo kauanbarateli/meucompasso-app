@@ -14,11 +14,17 @@ import {
   diaCurto,
   diaPorExtenso,
   faltaRespostaDaAgenda,
+  type HorarioDaSemana,
   mesDaSemana,
   useSemanaDaAgenda,
 } from "./semana.ts";
 
 const ENDERECO = "/agenda";
+
+let aberturaDoPainel: { conta: string; ocorrencia: HorarioDaSemana } | null = null;
+export function solicitarAberturaDoPainel(conta: string, ocorrencia: HorarioDaSemana) {
+  aberturaDoPainel = { conta, ocorrencia };
+}
 
 function TelaAgenda() {
   const cliente = useCliente();
@@ -32,6 +38,18 @@ function TelaAgenda() {
   const [restaurando, setRestaurando] = useState(false);
   const operacaoDeDesfazer = useRef<Operacao | null>(null);
   const acaoNova = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!aberturaDoPainel) return;
+    if (aberturaDoPainel.conta !== cliente.dados.conta) {
+      aberturaDoPainel = null;
+      return;
+    }
+    if (!dados || !acaoNova.current) return;
+    const { ocorrencia } = aberturaDoPainel;
+    aberturaDoPainel = null;
+    abrirJanela({ modo: "editar", ocorrencia, acionador: acaoNova.current });
+  }, [dados, cliente.dados.conta, abrirJanela]);
 
   useEffect(() => {
     const atualizar = () => setAgora(cliente.relogio.agora());

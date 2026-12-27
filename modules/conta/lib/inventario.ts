@@ -3,15 +3,61 @@ import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
 
 export const inventario: readonly DeclaracaoDeTabela[] = [
   {
+    tabela: "activity_private.useful_activity",
+    colunas: { owner_id: "identificacao", day: "tecnico", series: "tecnico" },
+    guarda: "Os dias em que sua conta teve uma ação útil e a versão da lista de ações.",
+    para: "Contar quantas pessoas usam o serviço sem guardar o conteúdo das ações.",
+    prazo: "Até 93 dias. Sai na limpeza diária ou na exclusão da conta.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
     tabela: "public.accounts",
     colunas: {
       owner_id: "identificacao",
       version: "tecnico",
       timezone: "texto",
+      declined_timezones: "texto",
       created_at: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+      // Só o serviço usa esta correspondência para o diagnóstico. Exportá-la ligaria o UUID à conta.
+      diagnostic_ref: "tecnico",
     },
-    guarda: "O fuso horário que você escolheu e o dia em que a conta foi criada.",
+    guarda:
+      "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
     para: "Saber que dia é hoje para você.",
+    prazo: "Enquanto a conta existir.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.appearance",
+    colunas: {
+      owner_id: "identificacao",
+      theme: "texto",
+      transparency: "texto",
+      reduce_motion: "texto",
+      version: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda: "As escolhas de tema, transparência e movimento.",
+    para: "Aplicar a aparência escolhida nos aparelhos.",
+    prazo: "Enquanto a conta existir.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.account_profiles",
+    colunas: {
+      owner_id: "identificacao",
+      version: "tecnico",
+      display_name: "identificacao",
+      photo_id: "identificacao",
+      links: "texto",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda: "O nome de exibição, a referência à foto e os atalhos pessoais.",
+    para: "Mostrar seu perfil e os atalhos que você escolheu.",
     prazo: "Enquanto a conta existir.",
     recebe: ["hospedagem", "banco"],
   },

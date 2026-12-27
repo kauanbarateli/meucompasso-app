@@ -97,6 +97,16 @@ const falha = async (promessa: Promise<unknown>) => {
 };
 
 describe("adaptador de dados do Mac", () => {
+  it("exibe o código do pedido que atravessou a ponte numa falha do serviço", async () => {
+    const resposta = ler("resposta.falha-do-pedido.exemplo.json");
+    const { dados } = await porta(resposta);
+    await expect(dados.consultar("tarefasDeHoje")).rejects.toMatchObject({
+      codigo: "indisponivel",
+      pedido: resposta.request_id,
+      message: expect.stringContaining(resposta.request_id),
+    });
+  });
+
   it("pergunta a conta antes de qualquer coisa, e a tela nasce com ela", async () => {
     const { dados, perguntas, enviadas } = await porta(null);
 
@@ -299,6 +309,19 @@ describe("adaptador de dados do Mac", () => {
     );
   });
 
+  it("preserva a falta de rede escolhida pela casca só para consultas", async () => {
+    const canal: CanalDaPonte = {
+      preservarSemInternet: () => true,
+      async postMessage(pedido) {
+        return (pedido as { type: string }).type === "conta" ? CONTA : SEM_INTERNET;
+      },
+    };
+    const dados = await abrirDadosDoMac({ canal });
+    const mensagem = "Sem internet. Confira a conexão e tente de novo.";
+    expect(await falha(dados.consultar("consultaSintetica"))).toEqual(["sem_internet", mensagem]);
+    expect(await falha(dados.enviar(CRIAR))).toEqual(["sem_resposta", mensagem]);
+  });
+
   it("entrega a hora do serviço de cada resposta, também nas de erro", async () => {
     const { dados, aoSaberAHora } = await porta(ler("resposta.hora.exemplo.json"));
     await dados.consultar("tarefasDeHoje");
@@ -429,7 +452,7 @@ describe("entrada do Mac pela ponte", () => {
 });
 
 describe("Hábitos pela ponte do Mac", () => {
-  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito"])(
+  it.each(["rotina-habitos", "lista-habitos", "detalhe-habito", "conexoes-transcricao"])(
     "leva a consulta de %s",
     async (nome) => {
       const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
@@ -450,6 +473,7 @@ describe("Hábitos pela ponte do Mac", () => {
     "desarquivar-habito",
     "marcar-dia",
     "desmarcar-dia",
+    "encerrar-conexao-transcricao",
   ])("leva o comando de %s e recebe o recibo", async (nome) => {
     const pedido = ler(`pedido.${nome}.exemplo.json`);
     const exemplo = ler("resposta.recibo.exemplo.json");

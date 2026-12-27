@@ -12,6 +12,7 @@ O aplicativo do navegador, em Next.js. Ele monta telas e serviços; regra de pro
 | `legal/` | os textos em versões. Rascunho se reescreve (dado pessoal novo só acrescenta a linha dele na v1); revisada, não se edita: crie a seguinte e registre o resumo em `tests/textos.test.ts` |
 | `servidor/inventario.ts`, `servidor/fornecedores.ts` | o inventário de dados e quem os recebe |
 | `app/aceite`, `app/api/aceite`, `app/api/sair` | o novo aceite e o cadastro que parou no meio: ver o que falta, aceitar e sair. Os formulários funcionam sem JavaScript; com ele, sair limpa a aba e avisa as outras (`telas/saida.tsx`) |
+| `app/api/v1/rascunhos/chave` | `POST`: entrega à sessão web a chave do rascunho, sem cache |
 | `app/api/conta` | `POST`: cria a conta e abre a sessão. Só com o cadastro aberto e a origem de `APP_ORIGEM` |
 | `app/recuperar-senha`, `app/nova-senha` | pedido público de recuperação e definição da nova senha |
 | `app/api/recuperar-senha`, `app/api/conferir-recuperacao`, `app/api/nova-senha`, `app/api/trocar-senha` | solicitação, conferência e ações de senha por `POST`, com origem conferida |
@@ -25,7 +26,7 @@ O aplicativo do navegador, em Next.js. Ele monta telas e serviços; regra de pro
 | `telas/` | o adaptador do navegador, as telas de cadastro, entrada e primeiro acesso, e a lista de blocos do Painel |
 | `vercel.json` | o agendamento de reserva |
 
-A saída está em Ajustes, em Meu perfil, e na tela do aceite. O limite de tentativas chega com o MC03-04. Por isso o cadastro só abre com `APP_ORIGEM` em endereço local (`localhost`, `127.0.0.1` ou `[::1]`). Fora dele, só com `CADASTRO_ABERTO=sim` **e** quem responde pelos dados e o contato configurados (LG-03). `CADASTRO_ABERTO` com outro valor fecha. Uma função só decide: `cadastroAberto`.
+A saída está em Ajustes, em Meu perfil, e na tela do aceite. Ela troca a chave de rascunho deste navegador na mesma transação que encerra a sessão; falha na troca mantém a sessão e informa que a saída não foi concluída. O limite de tentativas chega com o MC03-04. Por isso o cadastro só abre com `APP_ORIGEM` em endereço local (`localhost`, `127.0.0.1` ou `[::1]`). Fora dele, só com `CADASTRO_ABERTO=sim` **e** quem responde pelos dados e o contato configurados (LG-03). `CADASTRO_ABERTO` com outro valor fecha. Uma função só decide: `cadastroAberto`.
 
 ## Texto novo
 
@@ -62,6 +63,8 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `RESPONSAVEL_PELOS_DADOS`, `CONTATO_PARA_DADOS` | quem responde e o e-mail ou endereço `https` de contato. Sem os dois, as páginas dizem que serão definidos |
 | `SESSAO_SEGREDO` | segredo das sessões, com 32 caracteres ou mais |
 | `RECIBO_CHAVE` | chave do resumo de conteúdo dos recibos |
+| `EMAIL_REMETENTE` | opcional sem provedor: quem envia os e-mails da conta. Vazio ou inválido desliga só o e-mail |
+| `EMAIL_SEGREDO` | `1:` e 32 caracteres ou mais: a cifra da fila de e-mail. Exigido só com envio de verdade ([E-mail](../../docs/operacao/email.md)) |
 | `CRON_SECRET` | segredo do agendador, com 16 caracteres ou mais. Sem ele, `/api/trabalhos` se recusa |
 
 A compilação não precisa de nenhuma. Sem elas, o primeiro pedido à API falha.

@@ -546,6 +546,38 @@ test("arquivado depois do dia da marca pendente, dá para tentar de novo", async
   );
 });
 
+test("a marca pendente continua depois de trocar de tela, e o aviso ao sair também", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "memoria", "A perda é programada na porta em memória.");
+  await abrirComHabito(page, app);
+  await irParaATela(page);
+  const soltar = await app.segurarEnvio();
+  await rotina(page)
+    .getByRole("button", { name: hojeDe("Caminhar") })
+    .click();
+  await soltar("sem_chegar");
+  await expect(page.getByRole("alert")).toContainText("Não foi possível marcar.");
+
+  await page.getByRole("link", { name: "Painel", exact: true }).click();
+  await expect(bloco(page).getByRole("alert")).toContainText("Não foi possível marcar.");
+  expect(await sairAvisa(page)).toBe(true);
+  // Em uma tela sem hábitos, a pendência continua guardada.
+  await page.getByRole("link", { name: "Tarefas" }).first().click();
+  expect(await sairAvisa(page)).toBe(true);
+
+  await page.getByRole("link", { name: "Painel", exact: true }).click();
+  const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });
+  await app.enviando(() => hoje.click());
+  await expect(hoje).toHaveAttribute("aria-pressed", "true");
+  // No Painel, outros blocos mantêm regiões de aviso vazias: a conta é a do bloco.
+  await expect(bloco(page).getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Marcas sem confirmação" })).toHaveCount(0);
+  expect(await sairAvisa(page)).toBe(false);
+});
+
 test("o envio que não chega volta ao que o serviço tem, e diz", async ({ page, app }) => {
   await abrirComHabito(page, app);
   const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });

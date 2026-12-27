@@ -12,18 +12,30 @@ import {
 import {
   apagarCalendariosDoGoogle,
   apagarNomesDeCalendariosDoGoogle,
-  GOOGLE,
-  LISTAR_CALENDARIOS,
   type ListaPreparada,
   planejarListaDoGoogle,
   prepararListaDoGoogle,
   publicarCalendariosDoGoogle,
 } from "./calendarios-google.ts";
+import {
+  type EventosPreparados,
+  gravarEventos,
+  planejarEventos,
+  prepararEventos,
+  SINCRONIZAR_EVENTOS,
+} from "./eventos-google.ts";
 import { em, planejar, temTrabalhoVivo } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
+import { GOOGLE, LISTAR_CALENDARIOS } from "./google-constantes.ts";
 import { ESPERAS_MINUTOS, MINUTO_MS, PRAZO_DE_REVOGACAO_NA_EXCLUSAO_DIAS } from "./limites.ts";
 import { gravarConexao, type LinhaDeConexao, lerConexao } from "./linhas.ts";
 import { type Credencial, chamar, lerCredencial, respostaDaRenovacao } from "./provedor.ts";
+import {
+  gravarRetencao,
+  prepararRetencao,
+  type RetencaoPreparada,
+  VERIFICAR_RETENCAO_SERIE,
+} from "./retencao-google.ts";
 import {
   anotarRevogacaoIncerta,
   type ContextoDaCompensacao,
@@ -103,6 +115,24 @@ async function renovarCredencialAtual(fontes: FontesDoModulo, contexto: Contexto
   if (credencial) await renovarNaHora(fontes, contexto, id, credencial);
 }
 
+/**
+ * A origem recusou o acesso antes da hora. A mesma credencial volta ao cofre pelo destino, como
+ * qualquer outra, agora marcada para renovar já.
+ */
+async function renovarCredencialRecusada(
+  fontes: FontesDoModulo,
+  contexto: Contexto,
+  { id, servico, identidade }: LinhaDeConexao,
+  credencial: Credencial,
+) {
+  const imediata = { ...credencial, renovarEm: contexto.agora };
+  await destinarCredencial(fontes, contexto, { servico, identidade }, imediata, {
+    tipo: "usar",
+    conexao: id,
+  });
+  await planejarRenovacao(fontes, contexto, id, imediata);
+}
+
 type Renovacao = ReturnType<typeof respostaDaRenovacao.parse>;
 type Preparado =
   | {
@@ -115,6 +145,8 @@ type Preparado =
   | { tipo: typeof REVOGAR; geracao: number; confirmada: boolean }
   | RevogacaoPreparada
   | ListaPreparada
+  | EventosPreparados
+  | RetencaoPreparada
   | null;
 
 export type OcorrenciaDoConector = Extract<
@@ -317,6 +349,8 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
     async preparar({ tipo, id }, ler) {
       if (tipo === REVOGAR_CONCESSAO) return prepararRevogacao(fontes, id, ler);
       if (tipo === LISTAR_CALENDARIOS) return prepararListaDoGoogle(fontes, id, ler);
+      if (tipo === SINCRONIZAR_EVENTOS) return prepararEventos(fontes, id, ler);
+      if (tipo === VERIFICAR_RETENCAO_SERIE) return prepararRetencao(fontes, id, ler);
       if (tipo !== RENOVAR && tipo !== REVOGAR) return null;
       const alvo = await ler(async (contexto) => {
         const conexao = await lerConexao(contexto, id);
@@ -368,6 +402,18 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
     async gravar(contexto, { id, tipo }, _acoes, preparado) {
       if (preparado?.tipo === REVOGAR_CONCESSAO)
         return gravarRevogacao(fontes, contexto, id, preparado);
+      if (preparado?.tipo === VERIFICAR_RETENCAO_SERIE)
+        return gravarRetencao(contexto, id, preparado);
+      if (preparado?.tipo === SINCRONIZAR_EVENTOS) {
+        const acao = await gravarEventos(fontes, contexto, id, preparado);
+        if (acao === "renovar") {
+          const credencial = await lerCredencial(fontes.segredos, contexto, preparado.conexao);
+          const conexao = await lerConexao(contexto, preparado.conexao, "escrita");
+          if (credencial && conexao && aceitaResultado(conexao, preparado.geracao))
+            await renovarCredencialRecusada(fontes, contexto, conexao, credencial);
+        }
+        return;
+      }
       const conexao = await lerConexao(contexto, id, "escrita");
       if (preparado?.tipo === RENOVAR)
         return aplicarRenovacao(fontes, contexto, conexao, preparado);
@@ -385,6 +431,15 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
             preparado.geracao,
             preparado.lista,
           );
+          const escolhidos = await contexto.banco
+            .selectFrom("google_calendars")
+            .select("id")
+            .where("owner_id", "=", contexto.titular)
+            .where("connection_id", "=", id)
+            .where("visible", "=", true)
+            .execute();
+          for (const escolhido of escolhidos)
+            await planejarEventos(fontes, contexto, escolhido.id as Id);
           await contexto.banco
             .updateTable("connections")
             .set({ retry_count: 0 })
@@ -394,9 +449,7 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
         } else if (preparado.credencialRejeitada) {
           const credencial = await lerCredencial(fontes.segredos, contexto, id);
           if (credencial) {
-            const imediata = { ...credencial, renovarEm: contexto.agora };
-            await fontes.segredos.guardar(contexto.banco, contexto.titular, id, imediata);
-            await planejarRenovacao(fontes, contexto, id, imediata);
+            await renovarCredencialRecusada(fontes, contexto, conexao, credencial);
           } else {
             await aplicarOcorrencia(fontes, contexto, conexao, { tipo: "falhou_por_enquanto" });
             await reagendar(fontes, contexto, conexao, LISTAR_CALENDARIOS);

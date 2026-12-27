@@ -1,13 +1,25 @@
 "use client";
 
-import type { Fuso, Instante } from "@app/base/tempo";
+import { diaCivilDe, type Fuso, type Instante } from "@app/base/tempo";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 /** O Painel recebe seus pontos de extensão de quem monta o aplicativo. */
 import {
   ProvedorDeConsultasDoBloco,
+  useAvisosDeDesligamento,
   useCliente,
+  useConsultaDesligada,
   useRegistrarConsultaDoBloco,
 } from "@app/cliente/interface";
-import { Botao, Icone, type LinkNavegacao, MenuLateral, type NomeIcone, TelaEstado } from "@app/ui";
+import {
+  Bloco,
+  Botao,
+  Icone,
+  type LinkNavegacao,
+  MenuLateral,
+  type NomeIcone,
+  Selecao,
+  TelaEstado,
+} from "@app/ui";
 import {
   Component,
   type ComponentType,
@@ -16,9 +28,11 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
 } from "react";
-import { montarCabecalho } from "./dominio.ts";
+import { type ItemDoDia, montarCabecalho, selecionarPrioridadesDoDia } from "./dominio.ts";
 import foto from "./lib/ceu.webp";
 import "./lib/painel.css";
 
@@ -26,10 +40,13 @@ export function CabecalhoDoPainel({
   pessoa,
   agora,
   erro,
+  acoes,
 }: {
   pessoa: { nome: string; fuso: Fuso } | null;
   agora: Instante;
   erro: boolean;
+  /** O que quem monta o aplicativo põe no canto do cabeçalho, como o sino. */
+  acoes?: ReactNode;
 }) {
   const cabecalho = pessoa ? montarCabecalho({ agora, ...pessoa }) : null;
   return (
@@ -44,6 +61,7 @@ export function CabecalhoDoPainel({
         </p>
       )}
       {!cabecalho && !erro && <div aria-hidden="true" className="painel-cabecalho-espera" />}
+      {acoes && <div className="painel-acoes">{acoes}</div>}
     </header>
   );
 }
@@ -99,6 +117,9 @@ class FronteiraDoBloco extends Component<
   override state = { falhou: false, tentando: false };
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
   private tentar = async () => {
     this.setState({ tentando: true });
@@ -182,6 +203,9 @@ class FronteiraDaTela extends Component<
   static getDerivedStateFromError() {
     return { falhou: true };
   }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
+  }
   override render() {
     if (!this.state.falhou) return this.props.children;
     return (
@@ -206,6 +230,9 @@ class FronteiraDoContador extends Component<{ children: ReactNode }, { falhou: b
   static getDerivedStateFromError() {
     return { falhou: true };
   }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
+  }
   override render() {
     return this.state.falhou ? null : this.props.children;
   }
@@ -218,6 +245,9 @@ class FronteiraDaParte extends Component<
   override state = { falhou: false };
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
   override render() {
     return this.state.falhou ? this.props.reserva : this.props.children;
@@ -252,6 +282,20 @@ const LinkDoMenu: LinkNavegacao = ({ destino, children, onClick, ...props }) => 
   );
 };
 
+/** A área que a operação desligou. A região fica sempre na tela, para o leitor anunciar. */
+function AvisosDeDesligamento() {
+  return (
+    <div role="status">
+      {useAvisosDeDesligamento().map((frase) => (
+        <p className="aviso-desligado" key={frase}>
+          <Icone nome="aviso" tamanho={20} />
+          <span>{frase}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function ComAcompanhamento({
   bloco,
   acompanhamento,
@@ -278,8 +322,10 @@ function ComAcompanhamento({
       : null;
   const rotulo = referencia?.origem === "copia" ? "Dados de" : "Atualizado às";
   const Bloco = bloco;
+  // Área desligada: o Painel segue sem o bloco. Ele fica montado e volta quando ela voltar.
+  const desligado = useConsultaDesligada(acompanhamento.consulta);
   return (
-    <div className="bloco-registrado">
+    <div className="bloco-registrado" hidden={desligado}>
       <Bloco />
       {leitura.demorado && (
         <div role="status">
@@ -332,7 +378,232 @@ export function BlocoRegistrado({ registro }: { registro: BlocoDoPainel }) {
   );
 }
 
-export function Painel({ blocos }: { blocos: readonly BlocoDoPainel[] }) {
+export type ItemSeuDia = ItemDoDia & {
+  origem: string;
+  selecionar: () => void;
+  concluir?: (valor: boolean) => void;
+};
+export type FonteDoSeuDia = {
+  id: string;
+  mensagem: string;
+  itens: ItemSeuDia[];
+  erro: unknown;
+  carregando: boolean;
+  tentarDeNovo: () => void;
+};
+
+export function SeuDia({ fontes, fuso }: { fontes: readonly FonteDoSeuDia[]; fuso: Fuso | null }) {
+  const { relogio, navegacao } = useCliente();
+  const [desfazer, setDesfazer] = useState<ItemSeuDia | null>(null);
+  const [restituido, setRestituido] = useState<ItemSeuDia | null>(null);
+  const [removidos, setRemovidos] = useState<ReadonlySet<string>>(new Set());
+  const regiao = useRef<HTMLDivElement>(null);
+  const alturaGuardada = useRef<number | null>(null);
+  const precisaFoco = useRef(false);
+  const [alturaReservada, setAlturaReservada] = useState<number | null>(null);
+
+  // Enquanto alguém opera um bloco abaixo, preserve a posição dos seus controles.
+  useEffect(() => {
+    let ponteiroAbaixo = false;
+    let focoAbaixo = false;
+    const abaixo = (alvo: EventTarget | null) => {
+      const atual = regiao.current;
+      return (
+        alvo instanceof Node &&
+        atual !== null &&
+        atual.parentElement?.contains(alvo) === true &&
+        !atual.contains(alvo) &&
+        Boolean(atual.compareDocumentPosition(alvo) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+    };
+    const atualizar = () => {
+      if (ponteiroAbaixo || focoAbaixo) {
+        if (alturaGuardada.current === null && regiao.current) {
+          const altura = regiao.current.getBoundingClientRect().height;
+          if (altura > 0) {
+            alturaGuardada.current = altura;
+            setAlturaReservada(altura);
+          }
+        }
+      } else if (alturaGuardada.current !== null) {
+        alturaGuardada.current = null;
+        setAlturaReservada(null);
+      }
+    };
+    const sobre = (evento: PointerEvent) => {
+      ponteiroAbaixo = abaixo(evento.target);
+      atualizar();
+    };
+    const saiu = (evento: PointerEvent) => {
+      ponteiroAbaixo = abaixo(evento.relatedTarget);
+      atualizar();
+    };
+    const entrouFoco = (evento: FocusEvent) => {
+      focoAbaixo = abaixo(evento.target);
+      atualizar();
+    };
+    const saiuFoco = (evento: FocusEvent) => {
+      focoAbaixo = abaixo(evento.relatedTarget);
+      atualizar();
+    };
+    document.addEventListener("pointerover", sobre);
+    document.addEventListener("pointerout", saiu);
+    document.addEventListener("focusin", entrouFoco);
+    document.addEventListener("focusout", saiuFoco);
+    return () => {
+      document.removeEventListener("pointerover", sobre);
+      document.removeEventListener("pointerout", saiu);
+      document.removeEventListener("focusin", entrouFoco);
+      document.removeEventListener("focusout", saiuFoco);
+    };
+  }, []);
+  const falhouTarefa = fontes.some((fonte) => fonte.id === "tarefas" && Boolean(fonte.erro));
+  useEffect(() => {
+    if (falhouTarefa) {
+      setRemovidos(new Set());
+      setDesfazer(null);
+      setRestituido(null);
+    }
+  }, [falhouTarefa]);
+
+  const agora = relogio.agora();
+  const declarados = fontes.flatMap((fonte) => fonte.itens);
+  const restituiuNaFonte =
+    restituido !== null && declarados.some((item) => item.registro === restituido.registro);
+  useEffect(() => {
+    if (restituiuNaFonte) setRestituido(null);
+  }, [restituiuNaFonte]);
+  if (restituido && !restituiuNaFonte) declarados.push(restituido);
+  const itensComAcoes = declarados
+    .filter((item) => !removidos.has(item.registro))
+    .map((item) => {
+      const acao = declarados.find(
+        (outro) => outro.registro === item.registro && outro.concluir,
+      )?.concluir;
+      return acao ? { ...item, concluir: acao } : item;
+    });
+  const itens = fuso ? selecionarPrioridadesDoDia(itensComAcoes, agora, fuso, 4) : [];
+  const falhas = fontes.filter((fonte) => fonte.erro);
+  const carregando = fontes.some((fonte) => fonte.carregando);
+  const vazio = !itens.length && !falhas.length && !carregando && !desfazer;
+  useLayoutEffect(() => {
+    if (!vazio && alturaGuardada.current !== null && regiao.current) {
+      const altura = regiao.current.getBoundingClientRect().height;
+      if (altura > alturaGuardada.current) {
+        alturaGuardada.current = altura;
+        setAlturaReservada(altura);
+      }
+    }
+    if (precisaFoco.current) {
+      precisaFoco.current = false;
+      const controle = regiao.current?.querySelector<HTMLElement>(
+        ".seu-dia-lista input:not(:disabled), .seu-dia-desfazer",
+      );
+      controle?.focus();
+    }
+  });
+  if (vazio)
+    return alturaReservada === null ? null : (
+      <div
+        ref={regiao}
+        className="seu-dia-reservado"
+        style={{ "--altura-seu-dia": `${alturaReservada}px` }}
+        aria-hidden="true"
+      />
+    );
+  const hoje = fuso ? diaCivilDe(agora, fuso) : null;
+  const detalhe = (item: ItemSeuDia) =>
+    item.dia < (hoje ?? "")
+      ? `Atrasado desde ${item.dia.slice(8, 10)}/${item.dia.slice(5, 7)}`
+      : item.dia === hoje
+        ? (item.hora ?? "hoje")
+        : `${item.dia.slice(8, 10)}/${item.dia.slice(5, 7)}${item.hora ? ` às ${item.hora}` : ""}`;
+  return (
+    <div
+      ref={regiao}
+      className="seu-dia seu-dia-reservado"
+      style={{ "--altura-seu-dia": alturaReservada === null ? undefined : `${alturaReservada}px` }}
+    >
+      <Bloco
+        titulo="Seu dia"
+        icone="calendar-days"
+        acao={
+          itens.length > 3 ? (
+            <Botao variante="texto" onClick={() => navegacao.irPara("/tarefas")}>
+              Ver tudo
+            </Botao>
+          ) : undefined
+        }
+      >
+        {carregando && <p role="status">Carregando prioridades…</p>}
+        {falhas.map((fonte) => (
+          <p role="status" key={fonte.id}>
+            {fonte.mensagem}{" "}
+            <Botao variante="texto" onClick={fonte.tentarDeNovo}>
+              Tentar novamente
+            </Botao>
+          </p>
+        ))}
+        {itens.length > 0 && (
+          <ul className="seu-dia-lista">
+            {itens.slice(0, 3).map((item) => (
+              <li key={item.registro}>
+                {item.concluir && (
+                  <Selecao
+                    somenteCaixa
+                    rotulo={`Concluir ${item.titulo}`}
+                    checked={false}
+                    onChange={() => {
+                      precisaFoco.current = true;
+                      setRestituido(null);
+                      setDesfazer(item);
+                      setRemovidos((atual) => new Set([...atual, item.registro]));
+                      item.concluir?.(true);
+                    }}
+                  />
+                )}
+                <button type="button" onClick={item.selecionar}>
+                  <strong>{item.titulo}</strong>
+                  <span>{item.origem}</span>
+                </button>
+                <span>{detalhe(item)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {desfazer && (
+          <p role="status">
+            Tarefa concluída.{" "}
+            <Botao
+              variante="texto"
+              className="seu-dia-desfazer"
+              onClick={() => {
+                desfazer.concluir?.(false);
+                setRestituido(desfazer);
+                setRemovidos((atual) => {
+                  const proximo = new Set(atual);
+                  proximo.delete(desfazer.registro);
+                  return proximo;
+                });
+                setDesfazer(null);
+              }}
+            >
+              Desfazer
+            </Botao>
+          </p>
+        )}
+      </Bloco>
+    </div>
+  );
+}
+
+export function Painel({
+  blocos,
+  seuDia,
+}: {
+  blocos: readonly BlocoDoPainel[];
+  seuDia?: ReactNode;
+}) {
   const lugares = new Set<string>();
   for (const bloco of blocos) {
     validarBloco(bloco);
@@ -359,6 +630,7 @@ export function Painel({ blocos }: { blocos: readonly BlocoDoPainel[] }) {
           .filter((coluna) => coluna.length > 0)
           .map((coluna) => (
             <div className="painel-coluna" key={coluna[0]?.lugar.coluna}>
+              {coluna[0]?.lugar.coluna === "larga" && seuDia}
               {coluna.map((registro) => (
                 <div
                   key={registro.id}
@@ -557,6 +829,7 @@ export function Estrutura({
           <Icone nome="aviso" tamanho={20} />
           <span>Esta janela é estreita. Você pode continuar.</span>
         </div>
+        <AvisosDeDesligamento />
         {endereco === "/primeiro-acesso" && primeiroAcesso ? (
           primeiroAcesso
         ) : ajustes ? (

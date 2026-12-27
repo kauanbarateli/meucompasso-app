@@ -31,13 +31,24 @@ const PUBLICAS: Record<string, string> = {
   "/termos": "termos de uso, que se leem sem conta",
   "/termos/[versao]": "versões publicadas dos termos",
   "/contato": "por onde pedir sobre os próprios dados",
+  "/situacao": "quem não consegue entrar precisa saber o que está fora; não lê dado de conta",
   "/entrar": "é a entrada",
   "/criar-conta": "é o cadastro, atrás do interruptor",
   "/recuperar-senha": "a pessoa que perdeu a senha precisa pedir um link sem sessão",
   "/nova-senha": "o link permite abrir o formulário sem sessão",
+  "/confirmar-email": "mostra a orientação do link sem dados de conta",
+  "/recuperar-conta": "mostra as escolhas sem ler dados da conta anterior",
+  "/api/comecar-outra-conta": "exige a prova de posse e cria outra identidade",
+  "/api/confirmar-email": "retorna a mesma recusa para link inválido ou sem sessão",
+  "/api/reenviar-confirmacao": "não envia nem expõe dados sem sessão",
+  "/api/trocar-email": "não altera endereço sem sessão e senha",
   "/api/recuperar-senha": "solicita o link com resposta igual para qualquer endereço",
   "/api/conferir-recuperacao": "confere só a validade do link que a pessoa já recebeu",
   "/api/nova-senha": "o link de uso único autoriza definir a senha sem sessão",
+  "/api/operacao": "fechada com 404 até existir credencial própria de operação",
+  "/api/operacao/vivo": "sonda pública sem segredo; revela apenas se o serviço está no ar ou fora",
+  "/api/operacao/diagnostico":
+    "sem segredo de sessão; recebe eventos filtrados com origem e cotas verificadas",
   "/api/entrar": "abre a sessão",
   "/api/conta": "cria a conta e abre a sessão",
   "/api/saude":
@@ -244,6 +255,27 @@ describe("com sessão e texto por aceitar", () => {
   // Uma por caso: rota solta que encerre a sessão não esconde o resultado das seguintes.
   beforeEach(async () => {
     pessoa = await ambiente.pessoa();
+  });
+
+  it("o recebimento verifica o aceite antes de validar o corpo", async () => {
+    const rota = privadas.find(({ endereco }) => endereco === "/api/v1/sync/recebimento");
+    if (!rota) throw new Error("Rota de recebimento ausente.");
+    const { POST } = (await rota.carregar()) as { POST: (pedido: Request) => Promise<Response> };
+    for (const corpo of [
+      "{}",
+      "{",
+      JSON.stringify({ contract: "sync/v1", request_id: ambiente.novoId(), cursor: null }),
+    ]) {
+      const resposta = await POST(
+        new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
+          method: "POST",
+          headers: { origin: ORIGEM, "content-type": "application/json", ...pessoa.cabecalhos },
+          body: corpo,
+        }),
+      );
+      expect(resposta.status).toBe(403);
+      expect(await resposta.json()).toMatchObject({ error: { code: "aceite_pendente" } });
+    }
   });
 
   it("a lista de exceções da trava não tem sobra", () => {

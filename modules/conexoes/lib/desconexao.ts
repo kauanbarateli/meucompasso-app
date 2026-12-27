@@ -1,14 +1,16 @@
 import type { Id } from "@app/base/identificadores";
 import type { Canal, Comando, Contexto, DadosDaConta } from "@app/servidor/modulo";
+import { sql } from "kysely";
 import { desconexao } from "../contrato.ts";
 import { passar } from "../dominio.ts";
 import { apagarPedido, bloquearIdentidadeDosPedidos } from "./autorizacao.ts";
-import { apagarCalendariosDoGoogle, GOOGLE } from "./calendarios-google.ts";
+import { apagarCalendariosDoGoogle } from "./calendarios-google.ts";
 import { acabouPrazoDaExclusao, encerrarRevogacao, garantirRevogacao, RENOVAR } from "./ciclo.ts";
-import { calendariosNaCopia, conexoesNaCopia } from "./conexoes-na-copia.ts";
+import { calendariosNaCopia, conexoesNaCopia, eventosGoogleNaCopia } from "./conexoes-na-copia.ts";
 import { carregarContas } from "./consulta.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
+import { GOOGLE } from "./google-constantes.ts";
 import { gravarConexao, lerConexao, listarConexoes, travarContas } from "./linhas.ts";
 import { despertarRevogacoes, marcarExclusao, prepararRevogacoesDaExclusao } from "./revogacoes.ts";
 
@@ -147,7 +149,7 @@ export function dadosDasConexoes(
   fontes: FontesDoModulo,
 ): Extract<DadosDaConta, { soNoAplicativo?: never }> {
   return {
-    partes: [conexoesNaCopia(fontes.provedores), calendariosNaCopia],
+    partes: [conexoesNaCopia(fontes.provedores), calendariosNaCopia, eventosGoogleNaCopia],
     async exportar(contexto) {
       const { conexoes, permissoes } = await carregarContas(contexto);
       const calendarios = await contexto.banco
@@ -156,8 +158,29 @@ export function dadosDasConexoes(
         .where("owner_id", "=", contexto.titular)
         .orderBy("id")
         .execute();
+      const eventosGoogle = await contexto.banco
+        .selectFrom("google_events")
+        .select([
+          "id",
+          "calendar_id",
+          "title",
+          "cancelled",
+          sql<string | null>`start_day::text`.as("start_day"),
+          "start_at",
+          "start_zone",
+          sql<string | null>`end_day::text`.as("end_day"),
+          "end_at",
+          "end_zone",
+          "series_id",
+          "original_start",
+          "recurrence",
+        ])
+        .where("owner_id", "=", contexto.titular)
+        .orderBy("id")
+        .execute();
       return {
         ...(calendarios.length > 0 && { calendarios }),
+        ...(eventosGoogle.length > 0 && { eventos_google: eventosGoogle }),
         conexoes: conexoes.map(
           ({ id, servico, rotulo, situacao, motivo, conectadaEm, atualizadaEm }) => ({
             id,
@@ -168,7 +191,11 @@ export function dadosDasConexoes(
             conectadaEm,
             atualizadaEm,
             permissoes: permissoes
-              .filter((linha) => linha.connection_id === id)
+              .filter((linha) => linha.connection_id === id && linha.granted)
+              .map((linha) => linha.permission)
+              .sort(),
+            servicos_desligados: permissoes
+              .filter((linha) => linha.connection_id === id && linha.disabled_at !== null)
               .map((linha) => linha.permission)
               .sort(),
           }),

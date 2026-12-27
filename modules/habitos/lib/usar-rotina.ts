@@ -2,10 +2,17 @@
 
 import type { DiaCivil } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
-import { useCliente, useConsulta, useDiaDeHoje, useProtegerRascunho } from "@app/cliente/interface";
-import { useEffect, useRef, useState } from "react";
+import { useCliente, useConsulta, useDiaDeHoje, useMemoriaDaConta } from "@app/cliente/interface";
+import { useEffect, useRef } from "react";
 import { campoDoDia, respostaRotina } from "../contrato.ts";
-import { type LinhasDaRotina, montarRotina } from "../dominio.ts";
+import {
+  type DiaConfirmado,
+  type LinhasDaRotina,
+  montarRotina,
+  mudadosEmOutroLugar,
+} from "../dominio.ts";
+import { useHabitosNoMac } from "./escrita-no-mac.tsx";
+import { nomeDoDia } from "./textos.ts";
 
 export const CONSULTA = "rotinaDeHabitos";
 
@@ -27,10 +34,35 @@ interface Querido {
   aviso: string | null;
 }
 
+/**
+ * O que ainda não se resolveu. Vive fora da tela: trocar de tela não perde a marca pendente.
+ * Só em memória, e de uma conta.
+ */
+function semPendencias() {
+  return {
+    /**
+     * A última vontade de cada dia. Ela só sai daqui quando o serviço confirma o mesmo ou recusa:
+     * há pendência quando o querido difere do confirmado, com envio no ar ou não.
+     */
+    queridos: new Map<string, Querido>(),
+    emAndamento: new Set<string>(),
+    /** Operações sem resposta. Pedido o mesmo, ela sai de novo, e o serviço devolve o recibo. */
+    semRecibo: new Map<string, Operacao>(),
+    recusa: null as string | null,
+    /** O que este aparelho gravou em cada dia, para notar quando outro mudar. */
+    confirmados: new Map<string, DiaConfirmado>(),
+    /** Os dias que mudaram em outro lugar, até a pessoa dizer que viu. */
+    mudancas: new Map<string, string>(),
+  };
+}
+
 const comMarca = (marcas: readonly DiaCivil[], dia: DiaCivil, marcado: boolean) => [
   ...marcas.filter((outro) => outro !== dia),
   ...(marcado ? [dia] : []),
 ];
+
+/** Na chave da pendência, o que está parado na fila do Mac. */
+const NA_FILA = "fila:";
 
 /** Uma marca sem confirmação cujo dia a tela não mostra como botão. */
 export interface Pendencia {
@@ -41,6 +73,8 @@ export interface Pendencia {
   arquivado: boolean;
   /** Falso quando o serviço recusaria de novo: o dia está parado. */
   podeTentar: boolean;
+  /** Por que parou, quando o serviço já respondeu. */
+  motivo?: string;
 }
 
 /** `soHoje`: a tela em que só o dia de hoje tem botão, como o Painel. */
@@ -49,18 +83,19 @@ export function useRotina({ soHoje = false } = {}) {
   const { dados, erro, demorado, atualizadoEm, tentarDeNovo, ler, alterar, revalidar } =
     useConsulta<LinhasDaRotina>(CONSULTA, { validar });
   const diaDoRelogio = useDiaDeHoje(dados?.fuso ?? null);
+  const { escrita, estado: noMac } = useHabitosNoMac();
 
-  /**
-   * A última vontade de cada dia. Ela só sai daqui quando o serviço confirma o mesmo ou recusa:
-   * há pendência quando o querido difere do confirmado, com envio no ar ou não.
-   */
-  const queridos = useRef(new Map<string, Querido>());
-  const [pendentes, setPendentes] = useState<typeof queridos.current>(new Map());
-  const emAndamento = useRef(new Set<string>());
-  /** Operações sem resposta. Pedido o mesmo, ela sai de novo, e o serviço devolve o recibo. */
-  const semRecibo = useRef(new Map<string, Operacao>());
-  const [recusa, setRecusa] = useState<string | null>(null);
-  const publicar = () => setPendentes(new Map(queridos.current));
+  const [pendencias, publicar] = useMemoriaDaConta(
+    "habitos",
+    semPendencias,
+    ({ queridos }) => queridos.size > 0,
+  );
+  const { queridos, emAndamento, semRecibo, recusa, confirmados, mudancas } = pendencias;
+  const pendentes = queridos;
+  const recusar = (mensagem: string | null) => {
+    pendencias.recusa = mensagem;
+    publicar();
+  };
   const arquivado = (id: string) =>
     Boolean(
       dados?.habitos
@@ -71,8 +106,6 @@ export function useRotina({ soHoje = false } = {}) {
   const aviso =
     [...pendentes.values()].filter((outro) => outro.aviso && !arquivado(outro.id)).at(-1)?.aviso ??
     null;
-  // Havendo pendência, sair ou recarregar avisa.
-  useProtegerRascunho(pendentes.size > 0);
 
   /** Depois de um envio sem resposta, só o serviço diz o que está guardado. */
   async function reler() {
@@ -81,26 +114,26 @@ export function useRotina({ soHoje = false } = {}) {
   }
 
   function avisar(chave: string, causa: unknown, parado: boolean) {
-    const querido = queridos.current.get(chave);
+    const querido = queridos.get(chave);
     if (!querido) return;
     const frase =
       causa instanceof FalhaDeDados && causa.codigo === "sem_sessao"
         ? causa.message
         : `Não foi possível ${querido.marcado ? "marcar" : "desmarcar"}. Confira a conexão e tente de novo.`;
-    queridos.current.set(chave, { ...querido, parado, aviso: frase });
+    queridos.set(chave, { ...querido, parado, aviso: frase });
   }
 
   /** O que o serviço já mostra como querido deixa de ser pendência. */
   const conferir = useRef((_lidas: LinhasDaRotina | undefined) => {});
   conferir.current = (lidas) => {
     let mudou = false;
-    for (const [chave, { id, dia, marcado, parado }] of queridos.current) {
+    for (const [chave, { id, dia, marcado, parado }] of queridos) {
       // Com o envio no ar ou por sair, só o recibo resolve.
       if (!parado) continue;
       const habito = lidas?.habitos.find((outro) => outro.id === id);
       if (habito?.marcas.includes(dia) !== marcado) continue;
-      queridos.current.delete(chave);
-      semRecibo.current.delete(chave);
+      queridos.delete(chave);
+      semRecibo.delete(chave);
       mudou = true;
     }
     if (mudou) publicar();
@@ -112,12 +145,12 @@ export function useRotina({ soHoje = false } = {}) {
    * serviço e manda só o último: marca desfeita não é reenviada.
    */
   async function enviarVontade(chave: string) {
-    emAndamento.current.add(chave);
+    emAndamento.add(chave);
     try {
       for (;;) {
-        const querido = queridos.current.get(chave);
+        const querido = queridos.get(chave);
         if (!querido) return;
-        const antiga = semRecibo.current.get(chave);
+        const antiga = semRecibo.get(chave);
         const repetir = (antiga?.command === "marcarDia") === querido.marcado ? antiga : undefined;
         if (antiga && !repetir) {
           try {
@@ -127,13 +160,16 @@ export function useRotina({ soHoje = false } = {}) {
             avisar(chave, causa, false);
             return;
           }
-          semRecibo.current.delete(chave);
+          semRecibo.delete(chave);
           continue;
         }
-        const habito = ler()?.habitos.find((outro) => outro.id === querido.id);
+        const lida = ler();
+        // Sem leitura guardada, a pendência espera: não há com o que comparar.
+        if (!lida) return;
+        const habito = lida.habitos.find((outro) => outro.id === querido.id);
         const gravada = habito?.marcas.includes(querido.dia) ?? false;
         if (!habito || (!repetir && gravada === querido.marcado)) {
-          queridos.current.delete(chave);
+          queridos.delete(chave);
           return;
         }
         const operacao =
@@ -150,18 +186,25 @@ export function useRotina({ soHoje = false } = {}) {
         const pedido = operacao.command === "marcarDia";
         try {
           const recibo = await porta.enviar(operacao);
-          semRecibo.current.delete(chave);
+          semRecibo.delete(chave);
           // Só a confirmação do último pedido encerra a pendência do dia.
-          const oUltimo = queridos.current.get(chave)?.marcado === pedido;
+          const oUltimo = queridos.get(chave)?.marcado === pedido;
           if (recibo.result !== "applied" || recibo.version === null) {
             // O pedido mudou com este no ar: a recusa era do anterior.
             if (!oUltimo) continue;
-            queridos.current.delete(chave);
-            setRecusa(recibo.message ?? "Este hábito mudou em outro lugar.");
+            queridos.delete(chave);
+            recusar(recibo.message ?? "Este hábito mudou em outro lugar.");
+            if (recibo.result !== "conflict") return;
+            // Tela de antes de uma troca de fuso: a leitura nova diz se o dia já chegou.
+            await reler().catch(() => {});
+            if (queridos.has(chave)) continue;
+            const hoje = ler()?.hoje;
+            if (hoje && querido.dia > hoje) recusar("Este dia ainda não chegou na sua conta.");
             return;
           }
-          if (oUltimo) queridos.current.delete(chave);
+          if (oUltimo) queridos.delete(chave);
           const versao = recibo.version;
+          confirmados.set(chave, { id: habito.id, dia: querido.dia, marcado: pedido, versao });
           alterar((atual) => ({
             ...atual,
             habitos: atual.habitos.map((outro) =>
@@ -171,17 +214,17 @@ export function useRotina({ soHoje = false } = {}) {
             ),
           }));
         } catch (causa) {
-          semRecibo.current.set(chave, operacao);
+          semRecibo.set(chave, operacao);
           // O pedido mudou com este no ar: resolve-se já, porque vale o último.
-          if (queridos.current.get(chave)?.marcado !== pedido) continue;
+          if (queridos.get(chave)?.marcado !== pedido) continue;
           avisar(chave, causa, true);
           return;
         }
       }
     } finally {
-      emAndamento.current.delete(chave);
+      emAndamento.delete(chave);
       publicar();
-      const querido = queridos.current.get(chave);
+      const querido = queridos.get(chave);
       if (!querido || querido.parado) {
         await revalidar();
         conferir.current(ler());
@@ -189,19 +232,48 @@ export function useRotina({ soHoje = false } = {}) {
     }
   }
 
+  /** No Mac a marca entra na fila, que a guarda e a envia, com ou sem internet. */
+  async function marcarNaFila(id: string, dia: DiaCivil, marcado: boolean) {
+    try {
+      if (!(await escrita?.marcar(id, dia, marcado))) return false;
+      alterar((atual) => ({
+        ...atual,
+        habitos: atual.habitos.map((outro) =>
+          outro.id === id ? { ...outro, marcas: comMarca(outro.marcas, dia, marcado) } : outro,
+        ),
+      }));
+    } catch {
+      recusar(`Não foi possível ${marcado ? "marcar" : "desmarcar"}. Tente de novo.`);
+    }
+    await revalidar();
+    return true;
+  }
+
   function marcar(id: string, dia: DiaCivil, marcado: boolean) {
     const chave = `${id}:${dia}`;
-    setRecusa(null);
-    const aviso = queridos.current.get(chave)?.aviso ?? null;
-    queridos.current.set(chave, { id, dia, marcado, parado: false, aviso });
+    pendencias.recusa = null;
+    // A escolha nova substitui a confirmada: a diferença daqui em diante não veio de fora.
+    confirmados.delete(chave);
+    mudancas.delete(chave);
+    if (!escrita) return enviarPeloServico(id, dia, marcado);
     publicar();
-    if (!emAndamento.current.has(chave)) void enviarVontade(chave);
+    void marcarNaFila(id, dia, marcado).then((naFila) => {
+      if (!naFila) enviarPeloServico(id, dia, marcado);
+    });
+  }
+
+  function enviarPeloServico(id: string, dia: DiaCivil, marcado: boolean) {
+    const chave = `${id}:${dia}`;
+    const aviso = queridos.get(chave)?.aviso ?? null;
+    queridos.set(chave, { id, dia, marcado, parado: false, aviso });
+    publicar();
+    if (!emAndamento.has(chave)) void enviarVontade(chave);
   }
 
   const retomar = useRef(() => {});
   retomar.current = () => {
-    for (const [chave, { parado }] of queridos.current) {
-      if (!parado && !emAndamento.current.has(chave)) void enviarVontade(chave);
+    for (const [chave, { parado }] of queridos) {
+      if (!parado && !emAndamento.has(chave)) void enviarVontade(chave);
     }
   };
   // O que ficou por sair vai quando a conexão volta ou a pessoa volta à janela.
@@ -219,6 +291,32 @@ export function useRotina({ soHoje = false } = {}) {
     conferir.current(dados);
     retomar.current();
   }, [dados]);
+
+  // A fila andou ou a cópia mudou: a tela lê de novo.
+  const revisao = noMac?.revisao;
+  useEffect(() => {
+    if (revisao !== undefined) void revalidar();
+  }, [revisao, revalidar]);
+
+  const notar = useRef((_lidas: LinhasDaRotina) => {});
+  notar.current = (lidas) => {
+    for (const confirmado of escrita?.recolherConfirmados() ?? []) {
+      confirmados.set(`${confirmado.id}:${confirmado.dia}`, confirmado);
+    }
+    const mudados = mudadosEmOutroLugar(confirmados.values(), lidas.habitos).filter(
+      ({ id, dia }) => !queridos.has(`${id}:${dia}`),
+    );
+    for (const { id, dia } of mudados) {
+      const nome = lidas.habitos.find((outro) => outro.id === id)?.nome;
+      confirmados.delete(`${id}:${dia}`);
+      mudancas.set(`${id}:${dia}`, `Em ${nome}, ${nomeDoDia(dia)} mudou em outro lugar.`);
+    }
+    if (mudados.length > 0) publicar();
+  };
+  // A cada desenho: o recibo chega sem a leitura mudar, e sem achar nada isto não publica.
+  useEffect(() => {
+    if (dados) notar.current(dados);
+  });
 
   // A tela mostra a vontade por cima do que está gravado; a memória só recebe o confirmado.
   const rotina =
@@ -259,21 +357,51 @@ export function useRotina({ soHoje = false } = {}) {
     ];
   });
 
+  // O que parou na fila aparece sempre: a tela mostra o que o serviço tem, e isto diz o resto.
+  const paradasNaFila = (noMac?.presas ?? []).map(
+    ({ operacao, id, dia, marcado, motivo, podeTentar }): Pendencia => ({
+      chave: `${NA_FILA}${operacao}`,
+      nome: dados?.habitos.find((outro) => outro.id === id)?.nome ?? "um hábito",
+      dia,
+      marcado,
+      arquivado: arquivado(id),
+      podeTentar,
+      motivo,
+    }),
+  );
+
+  async function resolverNaFila(chave: string, escolha: "tentar" | "descartar") {
+    try {
+      await escrita?.[escolha](chave.slice(NA_FILA.length));
+    } catch {
+      recusar("A marca mudou. Confira de novo.");
+    }
+    await revalidar();
+  }
+
   function tentar(chave: string) {
-    const querido = queridos.current.get(chave);
+    if (chave.startsWith(NA_FILA)) return void resolverNaFila(chave, "tentar");
+    const querido = queridos.get(chave);
     if (querido) marcar(querido.id, querido.dia, querido.marcado);
   }
 
   /** A pessoa desiste: a pendência some e a tela fica com o que o serviço tem. */
   function descartar(chave: string) {
-    queridos.current.delete(chave);
-    semRecibo.current.delete(chave);
+    if (chave.startsWith(NA_FILA)) return void resolverNaFila(chave, "descartar");
+    queridos.delete(chave);
+    semRecibo.delete(chave);
     publicar();
     void revalidar();
   }
 
+  function entendi() {
+    mudancas.clear();
+    publicar();
+  }
+
   return {
-    pendencias: { itens: semBotao, tentar, descartar },
+    pendencias: { itens: [...paradasNaFila, ...semBotao], tentar, descartar },
+    mudancas: { textos: [...mudancas.values()], entendi },
     rotina,
     erro,
     semPermissao: erro instanceof FalhaDeDados && erro.codigo === "sem_permissao",

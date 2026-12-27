@@ -5,12 +5,17 @@
   "exports": {
     "./dominio": "./dominio.ts",
     "./contrato": "./contrato.ts",
-    "./servidor": "./servidor.ts"
+    "./servidor": "./servidor.ts",
+    "./interface": "./interface.tsx"
   },
   "dependencies": {
     "@app/arquivos": "workspace:*",
     "zod": "4.6.7",
     "@app/servidor": "workspace:*",
-    "kysely": "0.29.10"
+    "kysely": "0.29.10",
+    "@app/base": "workspace:*",
+    "@app/cliente": "workspace:*",
+    "@app/ui": "workspace:*",
+    "react": "19.3.1"
   }
 }

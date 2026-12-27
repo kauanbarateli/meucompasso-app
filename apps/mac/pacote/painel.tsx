@@ -1,9 +1,31 @@
 /** O registro das telas do app de Mac: módulo novo entra com uma linha. */
-import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import {
+  acaoDeReservarTempo,
+  blocoDaAgenda,
+  telaDaAgenda,
+  useItensDaAgendaDoSeuDia,
+} from "@app/agenda/interface";
 import { AjustesDeIa } from "@app/assistente/interface";
+import { AjustesDeAvisos, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import {
+  AtalhoDePendentes,
+  BotaoCapturar,
+  origemDaTarefa,
+  TelaCapturas,
+} from "@app/captura/interface";
 import { useCliente } from "@app/cliente/interface";
-import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
+import {
+  AjustesDeAparencia,
+  AtalhosDoPerfil,
+  AvisoDeEmailPendente,
+  MeuPerfil,
+  SecaoDeSuporte,
+  SugestaoDeFuso,
+  useMinhaConta,
+  usePessoaDoPerfil,
+} from "@app/conta/interface";
+import { blocoDeContasAPagar, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
@@ -11,17 +33,21 @@ import {
   Painel,
   type ReferenciaDaLeitura,
   type SecaoDeAjustes,
+  SeuDia,
   type TelaRegistrada,
 } from "@app/painel/interface";
+import { DispositivosDeTranscricao } from "@app/reunioes/interface";
 import {
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
   ContadorDeTarefas,
   ListaDeTarefas,
+  useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
-import { createContext, createElement, useContext } from "react";
+import { createContext, createElement, Fragment, useContext } from "react";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
+import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 
 const ReferenciaDoPainel = createContext<ReferenciaDaLeitura | null>(null);
 export const ProvedorDaReferenciaDoPainel = ReferenciaDoPainel.Provider;
@@ -39,28 +65,74 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
     },
   },
   blocoDeHabitos,
+  blocoDeContasAPagar,
   blocoDoDriveNoMac,
   blocoDeLeituraAtual,
   blocoDaAgenda,
 ];
-export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
+  acaoDeReservarTempo,
+  origemDaTarefa,
+  avisoDaTarefa,
+];
 
+const AvisoDeEmailNoMac = () => <AvisoDeEmailPendente somenteNavegador />;
+/** Onde cada tipo de aviso abre o seu item. */
+const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> = {
+  tarefa: { tela: "/tarefas", parametro: "tarefa" },
+  contaapagar: { tela: "/financas", parametro: "conta", rotulo: "Abrir conta" },
+};
+const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
+
+const SeuDiaDaCasca = () => {
+  const tarefas = useItensDeTarefasDoSeuDia();
+  const agenda = useItensDaAgendaDoSeuDia();
+  const { pessoa } = usePessoaDoPerfil();
+  return createElement(SeuDia, {
+    fontes: [tarefas, agenda],
+    fuso: pessoa?.fuso ?? tarefas.fuso ?? agenda.fuso,
+  });
+};
 const TelaPainel = () => {
-  const { dados, erro } = useMinhaConta();
+  const { pessoa, erro } = usePessoaDoPerfil();
   const { relogio } = useCliente();
   return createElement(
     "div",
     null,
     createElement(CabecalhoDoPainel, {
-      pessoa: dados?.fuso ? { ...dados, fuso: dados.fuso } : null,
+      pessoa,
       agora: relogio.agora(),
-      erro: Boolean(erro || (dados && !dados.fuso)),
+      erro,
+      acoes: createElement(
+        Fragment,
+        null,
+        createElement(AtalhoDePendentes),
+        createElement(BotaoCapturar),
+        createElement(SinoDeAvisos, { enderecoDoItem }),
+      ),
     }),
-    createElement(Painel, { blocos: BLOCOS }),
+    createElement(AvisoDeEmailNoMac),
+    createElement(SugestaoDeFuso, { Previa: PreviaNaTroca }),
+    createElement(Painel, { blocos: BLOCOS, seuDia: createElement(SeuDiaDaCasca) }),
+    createElement(AtalhosDoPerfil),
   );
 };
 
 const TelaTarefas = () => createElement(ListaDeTarefas);
+const TelaDasCapturas = () => {
+  const { dados } = useMinhaConta();
+  return createElement(TelaCapturas, { fuso: dados?.fuso ?? undefined });
+};
+export const CAPTURAS: TelaRegistrada = {
+  id: "capturas",
+  titulo: "Capturas",
+  endereco: "/capturas",
+  icone: "lista",
+  Tela: TelaDasCapturas,
+};
+
+const PerfilNoMac = () =>
+  createElement(MeuPerfil, { Previa: PreviaNaTroca, somenteNavegador: true });
 
 const ConexoesNoMac = () => (
   <Bloco titulo="Contas e conexões" icone="plug">
@@ -80,7 +152,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/perfil",
     lugar: { coluna: "estreita", ordem: 1 },
     precisaDeInternet: false,
-    Secao: MeuPerfil,
+    Secao: PerfilNoMac,
   },
   {
     id: "conexoes",
@@ -93,6 +165,36 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: ConexoesNoMac,
   },
   {
+    id: "dispositivos",
+    modulo: "reunioes",
+    titulo: "Dispositivos",
+    icone: "permissao",
+    endereco: "/ajustes/dispositivos",
+    lugar: { coluna: "larga", ordem: 2 },
+    precisaDeInternet: true,
+    Secao: DispositivosDeTranscricao,
+  },
+  {
+    id: "aparencia",
+    modulo: "conta",
+    titulo: "Aparência",
+    icone: "aparencia",
+    endereco: "/ajustes/aparencia",
+    lugar: { coluna: "larga", ordem: 4 },
+    precisaDeInternet: false,
+    Secao: AjustesDeAparencia,
+  },
+  {
+    id: "avisos",
+    modulo: "avisos",
+    titulo: "Avisos",
+    icone: "sino",
+    endereco: "/ajustes/avisos",
+    lugar: { coluna: "larga", ordem: 5 },
+    precisaDeInternet: true,
+    Secao: AjustesDeAvisos,
+  },
+  {
     id: "inteligencia-artificial",
     modulo: "assistente",
     titulo: "Inteligência artificial",
@@ -101,6 +203,17 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
     Secao: AjustesDeIa,
+  },
+  {
+    id: "suporte",
+    modulo: "conta",
+    titulo: "Ajuda e suporte",
+    icone: "informacao",
+    endereco: "/ajustes/suporte",
+    lugar: { coluna: "estreita", ordem: 7 },
+    precisaDeInternet: false,
+    // O app leva as telas no pacote: sem as páginas do serviço, a seção só prepara o texto.
+    Secao: SecaoDeSuporte,
   },
 ];
 
@@ -121,6 +234,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     endereco: "/habitos",
     icone: "alvo",
     Tela: TelaHabitos,
+  },
+  {
+    id: "financas",
+    titulo: "Finanças",
+    endereco: "/financas",
+    icone: "carteira",
+    Tela: TelaFinancas,
   },
   {
     id: "biblioteca",

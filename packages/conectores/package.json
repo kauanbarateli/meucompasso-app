@@ -7,6 +7,7 @@
     "./simulador-ia": "./simulador-ia.ts",
     "./operacao": "./operacao.ts",
     "./email": "./email.ts",
+    "./simulador-email": "./simulador-email.ts",
     "./simulador": "./simulador.ts",
     "./armazenamento": "./armazenamento.ts",
     "./autorizacao": "./autorizacao.ts",
@@ -14,6 +15,7 @@
     "./simulador-armazenamento": "./simulador-armazenamento.ts",
     "./google/autorizacao": "./google/autorizacao.ts",
     "./google/calendarios": "./google/calendarios.ts",
+    "./google/eventos": "./google/eventos.ts",
     "./google/simulador": "./google/simulador.ts"
   },
   "dependencies": {

@@ -36,7 +36,7 @@ test("cadastro leva ao primeiro acesso com menu e depois ao perfil real", async 
   await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
   await page.getByRole("link", { name: /Minha conta/ }).click();
   await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByText("São Paulo (GMT−3)")).toBeVisible();
+  await expect(page.getByText("São Paulo (UTC−3)")).toBeVisible();
 });
 
 test("sem resposta da conta, mostra saudação e acesso genéricos", async ({ page, casca }) => {
@@ -326,4 +326,130 @@ test("comando aplicado depois da pintura antiga aparece na releitura da recarga"
   liberarPintura();
   await recarga;
   await expect(caixa).toBeChecked();
+});
+
+test("informa o risco de e-mail pendente e permite dispensar o aviso", async ({ page, app }) => {
+  await app.abrir();
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await expect(aviso).toContainText("esquecer a senha");
+  await aviso.getByRole("button", { name: "Dispensar aviso" }).click();
+  await expect(aviso).toBeHidden();
+  await page.getByRole("link", { name: "Minha conta" }).click();
+  await expect(page.getByRole("region", { name: "E-mail não confirmado" })).toBeVisible();
+});
+
+test("o aviso envia o código e mostra a confirmação", async ({ page, app }) => {
+  await app.abrir();
+  await page.route("**/api/confirmar-email", async (rota) => {
+    expect(rota.request().postDataJSON()).toEqual({ codigo: "123456" });
+    await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+  });
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await aviso.getByLabel("Código de confirmação").fill("123456");
+  await aviso.getByRole("button", { name: "Confirmar e-mail" }).click();
+  await expect(aviso.getByRole("status")).toHaveText("E-mail confirmado.");
+});
+
+test("o link retira o segredo do endereço e espera confirmação explícita", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  let chamadas = 0;
+  await page.route("**/api/confirmar-email", async (rota) => {
+    chamadas++;
+    await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+  });
+  await page.goto(`/confirmar-email#${"a".repeat(43)}`);
+  await expect(page).toHaveURL(/\/confirmar-email$/);
+  expect(chamadas).toBe(0);
+  await page.getByRole("button", { name: "Confirmar e-mail" }).click();
+  await expect(page.getByRole("status")).toHaveText("E-mail confirmado.");
+  expect(chamadas).toBe(1);
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toContain("a".repeat(43));
+  await page.goBack();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/confirmar-email$/);
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toContain("a".repeat(43));
+});
+
+test("conta separada com troca pendente oferece o código e reenvio", async ({ page, casca }) => {
+  test.skip(casca !== "memoria", "O estado separado é sintético na casca em memória.");
+  await page.goto("/?fuso=UTC&contaSeparada=1");
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await expect(aviso.getByLabel("Código de confirmação")).toBeVisible();
+  await expect(aviso.getByRole("button", { name: "Reenviar código" })).toBeVisible();
+});
+
+test("link de confirmação substituído usa o novo fragmento e o retira do endereço", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  const provas: string[] = [];
+  await page.route("**/api/confirmar-email", async (rota) => {
+    provas.push(rota.request().postDataJSON().token);
+    await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+  });
+  await page.goto(`/confirmar-email#${"a".repeat(43)}`);
+  await expect(page).toHaveURL(/\/confirmar-email$/);
+  await page.evaluate(() => {
+    location.hash = "b".repeat(43);
+  });
+  await expect(page).toHaveURL(/\/confirmar-email$/);
+  await page.getByRole("button", { name: "Confirmar e-mail" }).click();
+  await expect(page.getByRole("status")).toHaveText("E-mail confirmado.");
+  expect(provas).toEqual(["b".repeat(43)]);
+});
+
+test("recuperação substitui o fragmento antes de iniciar outra conta", async ({ page, app }) => {
+  await app.abrir();
+  const provas: string[] = [];
+  await page.route("**/api/comecar-outra-conta", async (rota) => {
+    provas.push(rota.request().postDataJSON().token);
+    await rota.fulfill({ status: 400, json: { error: { message: "Link sintético recusado." } } });
+  });
+  await page.goto(`/recuperar-conta#${"a".repeat(43)}`);
+  await expect(page).toHaveURL(/\/recuperar-conta$/);
+  await page.evaluate(() => {
+    location.hash = "b".repeat(43);
+  });
+  await expect(page).toHaveURL(/\/recuperar-conta$/);
+  await page.getByRole("button", { name: "Não reconheço esta conta" }).click();
+  await page.getByLabel("Nome", { exact: true }).fill("Pessoa sintética");
+  await page.getByLabel("Senha", { exact: true }).fill("outra-trilha-sintetica");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Criar outra conta" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Link sintético recusado.");
+  expect(provas).toEqual(["b".repeat(43)]);
+});
+
+test("falha após iniciar outra conta orienta a entrar com a senha escolhida", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A página pública pertence à casca web.");
+  await app.abrir();
+  await page.route("**/api/comecar-outra-conta", (rota) =>
+    rota.fulfill({
+      status: 503,
+      json: {
+        error: {
+          code: "indisponivel",
+          message:
+            "Não foi possível concluir. Tente entrar com o endereço e a senha que escolheu; se não conseguir, tente o cadastro com os mesmos dados.",
+        },
+      },
+    }),
+  );
+  await page.goto(`/recuperar-conta#${"a".repeat(43)}`);
+  await page.getByRole("button", { name: "Não reconheço esta conta" }).click();
+  await page.getByLabel("Nome", { exact: true }).fill("Pessoa sintética");
+  await page.getByLabel("Senha", { exact: true }).fill("outra-trilha-sintetica");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Criar outra conta" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "entrar com o endereço e a senha que escolheu",
+  );
 });

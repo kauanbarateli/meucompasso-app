@@ -7,6 +7,7 @@ public enum ResultadoDoServico: Sendable, Equatable {
     /// O identificador opaco da conta da sessão: nem nome, nem e-mail, nem sessão.
     case conta(String)
     case falha(codigo: String, mensagem: String)
+    case falhaDoPedido(codigo: String, mensagem: String, pedido: String)
 }
 
 public enum RecusaDaPonte: String, Error, Sendable {
@@ -31,6 +32,25 @@ public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
     case recuperar
 }
 
+public struct AvisoDeDiagnostico: Sendable, Equatable {
+    public enum Codigo: String, Sendable {
+        case falhaInterface = "falha_interface"
+    }
+
+    public enum Tela: String, Sendable {
+        case painel, tarefas, biblioteca, drive, ajustes, perfil, conexoes, entrada
+        case desconhecida = "nao_encontrado"
+    }
+
+    public let codigo: Codigo
+    public let tela: Tela
+
+    public init(codigo: Codigo, tela: Tela) {
+        self.codigo = codigo
+        self.tela = tela
+    }
+}
+
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
@@ -43,6 +63,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case cancelarEntrada
     case abrirAceite
     case copia(PedidoDaCopiaNaPonte)
+    case diagnostico(AvisoDeDiagnostico)
     case drive(PedidoDoDrive)
 }
 
@@ -52,17 +73,29 @@ public enum Ponte {
     static let profundidade = 32
     private static let formatoDeIdentificador =
         "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+    private static let formatoDeMes = "[0-9]{4}-(?:0[1-9]|1[0-2])"
+    /// Sem estes, o pedido com parâmetros não diz o que ler.
+    private static let parametrosObrigatorios = [
+        "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"],
+    ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        "avisoDoItem": ["tipo": "[a-z]{1,40}", "id": formatoDeIdentificador],
+        "contasDoMes": ["mes": formatoDeMes],
+        "detalheDaConta": ["id": formatoDeIdentificador],
+        "capturaDeOrigem": ["id": formatoDeIdentificador],
+        "capturas": ["id": formatoDeIdentificador, "antes": formatoDeIdentificador],
         "detalheDaReserva": ["id": formatoDeIdentificador],
         "detalheDaTarefa": ["id": formatoDeIdentificador],
         "detalheDoEvento": ["id": formatoDeIdentificador],
         "detalheDoHabito": ["id": formatoDeIdentificador],
+        "extratoDoMes": ["mes": formatoDeMes],
         "historicoDeLeitura": [
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],
         "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
+        "previaDosAvisos": ["fuso": "[A-Za-z0-9_+/-]{1,64}"],
         "reservasDaTarefa": ["id": formatoDeIdentificador],
         "semanaDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
     ]
@@ -94,6 +127,10 @@ public enum Ponte {
         let json: Data
         switch resultado {
         case .falha(let codigo, let mensagem): return falha(codigo, mensagem)
+        case .falhaDoPedido(let codigo, let mensagem, let pedido):
+            var resposta = falha(codigo, mensagem)
+            if casa(pedido, formatoDeIdentificador) { resposta["request_id"] = pedido }
+            return resposta
         case .conta(let conta):
             // Um e-mail ou um nome no lugar do identificador não chega à página.
             guard casa(conta, "[A-Za-z0-9_-]{1,64}") else { return falha(semResposta.0, semResposta.1) }
@@ -130,6 +167,12 @@ public enum Ponte {
                 let lidos = parametros(pedido["params"], de: nome)
             else { throw RecusaDaPonte.campoInvalido }
             return .consultar(nome: nome, parametros: lidos)
+        case "diagnostico":
+            guard campos(pedido, ["contract", "type", "code", "screen"]),
+                let code = pedido["code"] as? String, let codigo = AvisoDeDiagnostico.Codigo(rawValue: code),
+                let screen = pedido["screen"] as? String, let tela = AvisoDeDiagnostico.Tela(rawValue: screen)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .diagnostico(AvisoDeDiagnostico(codigo: codigo, tela: tela))
         case "conta": return try semCampos(pedido, .conta)
         case "acesso": return try semCampos(pedido, .acesso)
         case "entrar": return try semCampos(pedido, .entrar)
@@ -183,7 +226,8 @@ public enum Ponte {
     }
 
     private static func idDoArmazem(_ id: String) -> Bool {
-        id == "marcos" || casa(id, "(copia|carga|fila)[.]" + formatoDeIdentificador)
+        id == "marcos" || casa(id, "fila[.]" + formatoDeIdentificador) ||
+            casa(id, "(copia|carga)[.]([A-Za-z0-9_%!~*'()-]{1,240}~)?" + formatoDeIdentificador)
     }
 
     private static func mudancaDoMotor(_ mudanca: [String: Any]) -> Bool {
@@ -215,7 +259,7 @@ public enum Ponte {
         guard let pedidos = valor as? [String: Any], !pedidos.isEmpty,
             let lista = parametrosDasConsultas[consulta]
         else { return nil }
-        guard consulta != "historicoDeLeitura" || pedidos["id"] != nil else { return nil }
+        guard (parametrosObrigatorios[consulta] ?? []).allSatisfy({ pedidos[$0] != nil }) else { return nil }
         var lidos: [String: String] = [:]
         for (nome, valor) in pedidos {
             guard let formato = lista[nome], let escrito = valor as? String, casa(escrito, formato)
@@ -313,4 +357,9 @@ public protocol Servico: Sendable {
     func conta(tela: Int) async -> RespostaDoServico
     /// `operacao` é o envelope de `sync/v1` em JSON.
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico
+    func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async
+}
+
+extension Servico {
+    public func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
 }

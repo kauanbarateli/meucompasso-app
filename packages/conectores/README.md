@@ -4,7 +4,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 
 | Porta | Contém |
 |---|---|
-| `email.ts` | mensagens de e-mail e caixa simulada em memória, sem rede |
+| `email.ts` | mensagens de e-mail, o que um provedor de envio responde e a caixa local em memória, sem rede |
+| `simulador-email.ts` | provedor de envio sintético: fora do ar, lento, limite, endereço inexistente e resposta perdida |
 | `operacao.ts` | o que um conector entrega para a operação externa confirmada: executar uma vez e conferir |
 | `ia.ts` | transporte de inteligência artificial, com reserva máxima e chamada única |
 | `simulador-ia.ts` | resposta sintética, demora, recusa e registro do que o teste enviou |
@@ -15,7 +16,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 | `simulador-armazenamento.ts` | origem S3 sintética, com relógio e condição de sobrescrita configuráveis |
 | `google/autorizacao.ts` | consentimento, troca, renovação e confirmação de revogação por transporte recebido como parâmetro |
 | `google/calendarios.ts` | leitura paginada de calendários por transporte recebido como parâmetro |
-| `google/simulador.ts` | consentimento sintético e leitura de calendários pelas permissões realmente concedidas |
+| `google/eventos.ts` | leitura paginada de eventos e cursor por calendário |
+| `google/simulador.ts` | consentimento sintético, calendários e eventos pelas permissões realmente concedidas |
 
 ## O que um conector promete
 

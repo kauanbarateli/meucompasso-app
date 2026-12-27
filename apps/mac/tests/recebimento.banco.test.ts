@@ -34,13 +34,18 @@ async function criar(pessoa: Pessoa, title: string) {
   return entity_id;
 }
 
-async function receber(acesso: string, cursor: string | null = null, api = apiComAceite) {
+async function receber(
+  acesso: string,
+  cursor: string | null = null,
+  api = apiComAceite,
+  types?: string[],
+) {
   const request_id = ambiente.novoId();
   const resposta = await api.tratar(
     new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${acesso}` },
-      body: JSON.stringify({ contract: "sync/v1", request_id, cursor }),
+      body: JSON.stringify({ contract: "sync/v1", request_id, cursor, ...(types && { types }) }),
     }),
   );
   const corpo = await resposta.json();
@@ -323,4 +328,147 @@ it("a cabeça antes sem linha vence se uma restauração devolve aquela linha", 
     status: "cursor_expired",
     epoch: semLinha.corpo.epoch,
   });
+});
+
+it("negocia tipos e vincula o cursor ao conjunto entendido", async () => {
+  const a = await pessoaComAceite();
+  const id = await criar(a, "Tarefa sintética");
+  const { acesso } = await mac(ambiente).entrar(a);
+  const antigo = await receber(acesso);
+  expect(antigo.corpo.changes).toMatchObject([{ type: "tarefa", entity_id: id }]);
+  const desconhecido = await receber(acesso, antigo.corpo.cursor, apiComAceite, [
+    "tarefa",
+    "futuro",
+  ]);
+  expect(desconhecido.corpo.status).toBe("ok");
+  const semTipos = await receber(acesso, antigo.corpo.cursor, apiComAceite, []);
+  expect(semTipos.corpo.status).toBe("cursor_expired");
+  const vazia = await receber(acesso, null, apiComAceite, []);
+  expect(vazia.corpo).toMatchObject({ status: "ok", snapshot: true, changes: [] });
+});
+
+it("um tipo registrado respeita a conta e desaparece quando perde a capacidade", async () => {
+  const a = await pessoaComAceite();
+  const b = await pessoaComAceite();
+  const idA = await criar(a, "Só A");
+  const idB = await criar(b, "Só B");
+  const fonte = { tipo: "sintetico", consulta: "consultaSintetica", vista: "sync_task_records" };
+  const modulo = {
+    ...tarefasNoServidor,
+    copia: [fonte],
+    consultas: {
+      ...tarefasNoServidor.consultas,
+      consultaSintetica: {
+        ...tarefasNoServidor.consultas.listaDeTarefas,
+        capacidade: "tarefas.ler",
+      },
+    },
+  };
+  const comTipo = criarApi({
+    ...ambiente.fontes,
+    modulos: [contaNoServidor, modulo],
+    aceitesExigidos: exigidos(),
+  });
+  const { acesso } = await mac(ambiente).entrar(a);
+  const antigos = await receber(acesso, null, comTipo);
+  expect(antigos.corpo.changes).toMatchObject([{ type: "tarefa", entity_id: idA }]);
+  const solicitados = ["tarefa", "sintetico"];
+  expect((await receber(acesso, antigos.corpo.cursor, comTipo, solicitados)).corpo.status).toBe(
+    "cursor_expired",
+  );
+  const ambos = await receber(acesso, null, comTipo, solicitados);
+  expect(ambos.corpo.changes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ type: "tarefa", entity_id: idA }),
+      expect.objectContaining({ type: "sintetico", entity_id: idA }),
+    ]),
+  );
+  expect(
+    ambos.corpo.changes.some((mudanca: { entity_id: string }) => mudanca.entity_id === idB),
+  ).toBe(false);
+  const semPermissao = criarApi({
+    ...ambiente.fontes,
+    modulos: [
+      contaNoServidor,
+      {
+        ...modulo,
+        consultas: {
+          ...modulo.consultas,
+          consultaSintetica: { ...modulo.consultas.consultaSintetica, capacidade: "outra.ler" },
+        },
+      },
+    ],
+    aceitesExigidos: exigidos(),
+  });
+  expect((await receber(acesso, ambos.corpo.cursor, semPermissao, solicitados)).corpo.status).toBe(
+    "cursor_expired",
+  );
+  const restante = await receber(acesso, null, semPermissao, solicitados);
+  expect(restante.corpo.changes).toMatchObject([{ type: "tarefa", entity_id: idA }]);
+});
+
+it("recebe outro tipo quando o módulo de tarefas está desligado", async () => {
+  const a = await pessoaComAceite();
+  const id = await criar(a, "Dado sintético");
+  const contaComCopia = {
+    ...contaNoServidor,
+    copia: [{ tipo: "sintetico", consulta: "consultaSintetica", vista: "sync_task_records" }],
+    consultas: {
+      ...contaNoServidor.consultas,
+      consultaSintetica: {
+        ...tarefasNoServidor.consultas.listaDeTarefas,
+        capacidade: "tarefas.ler",
+      },
+    },
+  };
+  const api = criarApi({
+    ...ambiente.fontes,
+    modulos: [contaComCopia, { ...tarefasNoServidor, liberado: () => false }],
+    aceitesExigidos: exigidos(),
+  });
+  const { acesso } = await mac(ambiente).entrar(a);
+  const resposta = await receber(acesso, null, api, ["tarefa", "sintetico"]);
+  expect(resposta.corpo).toMatchObject({
+    status: "ok",
+    changes: [{ type: "sintetico", entity_id: id }],
+  });
+});
+
+it("um corpo que demora a chegar não segura conexão do banco", async () => {
+  const pessoa = await pessoaComAceite();
+  const { acesso } = await mac(ambiente).entrar(pessoa);
+  let envio!: ReadableStreamDefaultController<Uint8Array>;
+  let comecouALer = () => {};
+  const lendo = new Promise<void>((resolver) => {
+    comecouALer = resolver;
+  });
+  // Sem folga na fila: `pull` só é chamado quando o serviço pede o corpo.
+  const corpo = new ReadableStream<Uint8Array>(
+    {
+      start(controle) {
+        envio = controle;
+      },
+      pull: () => comecouALer(),
+    },
+    { highWaterMark: 0 },
+  );
+  const resposta = apiComAceite.tratar(
+    new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${acesso}` },
+      body: corpo,
+      duplex: "half",
+    } as RequestInit & { duplex: "half" }),
+  );
+
+  await lendo;
+  // Tempo para uma transação aberta junto com a leitura aparecer.
+  await new Promise((resolver) => setTimeout(resolver, 100));
+  const { totalCount, idleCount } = ambiente.banco.conexoes;
+  expect(totalCount - idleCount).toBe(0);
+
+  const pedido = { contract: "sync/v1", request_id: ambiente.novoId(), cursor: null };
+  envio.enqueue(new TextEncoder().encode(JSON.stringify(pedido)));
+  envio.close();
+  expect((await resposta).status).toBe(200);
 });

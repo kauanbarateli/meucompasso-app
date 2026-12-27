@@ -20,6 +20,36 @@ test("o dia e os prazos saem do relógio do serviço, e não do Mac", async ({ p
 const lido = (page: import("@playwright/test").Page) =>
   expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
 
+test("Seu dia explica quando a Agenda está sem internet", async ({ page }) => {
+  await page.goto("/");
+  await lido(page);
+  await page.evaluate(() => {
+    const ponte = (
+      window as unknown as {
+        webkit: {
+          messageHandlers: {
+            ponte: { postMessage(mensagem: { type: string; name?: string }): Promise<unknown> };
+          };
+        };
+      }
+    ).webkit.messageHandlers.ponte;
+    const enviar = ponte.postMessage.bind(ponte);
+    ponte.postMessage = (mensagem) =>
+      mensagem.type === "consultar" && mensagem.name === "agendaDoSeuDia"
+        ? Promise.resolve({
+            contract: "ponte-mac/v1",
+            ok: false,
+            error: { code: "sem_internet", message: "Sem internet." },
+          })
+        : enviar(mensagem);
+    window.dispatchEvent(new Event("focus"));
+  });
+  const bloco = page.locator("section", { has: page.getByRole("heading", { name: "Seu dia" }) });
+  await expect(
+    bloco.getByText("A Agenda precisa de internet para carregar os compromissos."),
+  ).toBeVisible();
+});
+
 async function perderASessao(page: import("@playwright/test").Page) {
   // A próxima leitura, a de quando a janela volta à frente, já não tem sessão.
   await page.evaluate(() => {
@@ -847,4 +877,34 @@ test("sem serviço publicado, diz isso e não mostra botão", async ({ page }) =
 
   await expect(page.getByRole("heading", titulo("Entrada ainda não disponível"))).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
+});
+
+test("o pedido do menu altera a transparência da conta fora dos Ajustes", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Clara Sintética — Minha conta" })).toBeVisible();
+  await page.evaluate(() =>
+    window.dispatchEvent(new CustomEvent("app:transparencia-da-janela", { detail: false })),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.hasAttribute("data-mc-sem-transparencia")),
+    )
+    .toBe(true);
+  await page.getByRole("link", { name: "Clara Sintética — Minha conta" }).click();
+  await expect(page.getByRole("combobox", { name: "Transparência" })).toHaveValue("desligada");
+});
+
+test("o menu devolve a escolha e avisa quando está sem conexão", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Clara Sintética — Minha conta" })).toBeVisible();
+  await page.evaluate(() => {
+    window.ponteSimulada.semInternet = true;
+    window.dispatchEvent(new CustomEvent("app:transparencia-da-janela", { detail: false }));
+  });
+  await expect(page.getByRole("alert").filter({ hasText: "Sem resposta" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.hasAttribute("data-mc-sem-transparencia")),
+    )
+    .toBe(false);
 });

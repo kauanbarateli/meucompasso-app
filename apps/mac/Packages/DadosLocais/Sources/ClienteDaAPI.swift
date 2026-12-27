@@ -182,6 +182,17 @@ public actor ClienteDaAPI: Servico {
         return RespostaDoServico(.dados(conferida), hora: resposta.hora)
     }
 
+    public func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {
+        guard tela >= self.tela, let corpo = try? JSONSerialization.data(withJSONObject: [
+            "code": aviso.codigo.rawValue, "screen": aviso.tela.rawValue,
+        ]) else { return }
+        var envio = pedido("POST", "/api/operacao/diagnostico", corpo)
+        envio.setValue(nil, forHTTPHeaderField: "origin")
+        envio.httpShouldHandleCookies = false
+        envio.timeoutInterval = 2
+        _ = try? await sessao.data(for: envio)
+    }
+
     enum RotaDeArquivo {
         case reservar(Data)
         case finalizar(Data)
@@ -266,7 +277,7 @@ public actor ClienteDaAPI: Servico {
             guard tela == self.tela, conta == atual, contaDaTela == nil || contaDaTela == conta
             else { return (nil, RespostaDoServico(Self.outraTela, hora: resposta.hora)) }
             contaDaTela = conta
-        case .conta, .falha: break
+        case .conta, .falha, .falhaDoPedido: break
         }
         return (conta, resposta)
     }
@@ -354,6 +365,7 @@ public actor ClienteDaAPI: Servico {
         switch resposta.resultado {
         case .dados(let dados), .recibo(let dados): texto = dados
         case .falha(let codigo, let mensagem): texto = Data("\(codigo) \(mensagem)".utf8)
+        case .falhaDoPedido(let codigo, let mensagem, let pedido): texto = Data("\(codigo) \(mensagem) \(pedido)".utf8)
         case .conta: return resposta
         }
         let repete = segredos.contains { !$0.isEmpty && texto.range(of: Data($0.utf8)) != nil }
@@ -442,6 +454,13 @@ public actor ClienteDaAPI: Servico {
                 return .falha(codigo: codigo, mensagem: frase)
             }
             guard let frase = RespostaDoContrato.frases[codigo] else { return Self.semResposta }
+            if codigo == "indisponivel", let pedido = corpo["request_id"] as? String,
+                UUID(uuidString: pedido) != nil {
+                switch leitura {
+                case .consulta, .recibo: return .falhaDoPedido(codigo: codigo, mensagem: frase, pedido: pedido)
+                case .entrada, .recebimento, .arquivo, .finalizacaoDeArquivo: break
+                }
+            }
             return .falha(codigo: codigo, mensagem: frase)
         }
         let valor: Any? =

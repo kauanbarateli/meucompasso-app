@@ -3,14 +3,29 @@
  * publica: hoje as rotas do Next.js, depois um serviço próprio.
  */
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
+import { versaoDasAcoes } from "./atividade.ts";
 import type { Banco } from "./banco.ts";
 import type { Sessao, VerificadorDeSessao } from "./identidade.ts";
+import type { Interruptores } from "./interruptores.ts";
 import { contaComAceite } from "./lib/aceite.ts";
 import { executarComando } from "./lib/comando.ts";
-import { type Diagnostico, descreverFalha, type RegistrarDiagnostico } from "./lib/diagnostico.ts";
+import {
+  catalogoDeDiagnostico,
+  type Diagnostico,
+  descreverFalha,
+  type MetadadosDoDiagnostico,
+  protegerRegistro,
+  type RegistrarDiagnostico,
+} from "./lib/diagnostico.ts";
 import { lerEnvelope } from "./lib/envelope.ts";
-import { consultaDoRecebimento, lerRecebimento, paginaDeRecebimento } from "./lib/recebimento.ts";
+import {
+  consultaDoRecebimento,
+  fonteDeTarefas,
+  lerRecebimento,
+  paginaDeRecebimento,
+} from "./lib/recebimento.ts";
 import { Recusa } from "./lib/recusa.ts";
 import { codigoPorVersao, type VersoesMinimas } from "./lib/versao.ts";
 import type {
@@ -22,7 +37,7 @@ import type {
 } from "./modulo.ts";
 
 export type { Recibo } from "./lib/comando.ts";
-export type { Diagnostico } from "./lib/diagnostico.ts";
+export { type Diagnostico, filtrarDiagnostico } from "./lib/diagnostico.ts";
 export type { VersoesMinimas } from "./lib/versao.ts";
 export { contaComAceite, descreverFalha, Recusa };
 
@@ -43,6 +58,9 @@ export interface FontesDaApi {
   /** Chave do resumo de conteúdo guardado no recibo. */
   chave: string;
   registrar: RegistrarDiagnostico;
+  /** A falha de papel precisa de destino que não dependa do banco. */
+  registrarFalhaDePapel?: RegistrarDiagnostico;
+  diagnostico?: MetadadosDoDiagnostico;
   /**
    * Chamado depois de montar a resposta a quem tem sessão, para a fila rodar sem atrasar a
    * pessoa. Quem monta decide como adiar.
@@ -50,9 +68,12 @@ export interface FontesDaApi {
   gatilho?: () => void;
   /** Abaixo delas, o app instalado recebe `app_desatualizado`. */
   versoesMinimas?: VersoesMinimas;
+  /** Módulo desligado pela operação responde `modulo_desligado` (ADR 0076). */
+  interruptores?: Interruptores;
 }
 
 export interface Api {
+  contadores(): { semSessao: number };
   tratar(pedido: Request, opcoes?: { consultasAdicionais: readonly string[] }): Promise<Response>;
 }
 
@@ -111,6 +132,14 @@ export function recusarPorVersao(pedido: Request, minimas: VersoesMinimas): Resp
 
 export function criarApi(fontes: FontesDaApi): Api {
   const { banco, sessoes, modulos, relogio } = fontes;
+  const serieDaAtividade = versaoDasAcoes(modulos);
+  let semSessao = 0;
+  const catalogo = catalogoDeDiagnostico(modulos);
+  const registrar = protegerRegistro(fontes.registrar, catalogo, fontes.diagnostico);
+  const registrarFalhaDePapel = protegerRegistro(
+    fontes.registrarFalhaDePapel ?? ((registro) => console.error(JSON.stringify(registro))),
+    catalogo,
+  );
   /**
    * O nome vem do cliente. Um módulo fechado é invisível, inclusive nos diagnósticos, e a
    * operação só do aplicativo também é, para quem não é dele: a mesma resposta do que não existe.
@@ -119,11 +148,12 @@ export function criarApi(fontes: FontesDaApi): Api {
     registro: (modulo: ModuloNoServidor) => Record<string, T>,
     nome: string,
     sessao: Sessao,
-  ): T | undefined {
+  ): { operacao: T; modulo: string; dono: ModuloNoServidor } | undefined {
     const modulo = modulos.find((candidato) => Object.hasOwn(registro(candidato), nome));
     if (!modulo || modulo.liberado?.(sessao.titular) === false) return undefined;
     const operacao = registro(modulo)[nome];
-    return operacao?.soNoAplicativo && !sessao.doAplicativo ? undefined : operacao;
+    if (!operacao || (operacao.soNoAplicativo && !sessao.doAplicativo)) return undefined;
+    return { operacao, modulo: modulo.id, dono: modulo };
   }
 
   /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
@@ -135,6 +165,17 @@ export function criarApi(fontes: FontesDaApi): Api {
     }
   }
 
+  /**
+   * Antes de ler a entrada e de abrir a escrita: desligado responde o código dele, e nada é
+   * gravado nem vira recibo. O fuso da conta só é lido quando há aviso a dar.
+   */
+  async function recusarDesligado(sessao: Sessao, modulo: ModuloNoServidor) {
+    const interruptores = fontes.interruptores;
+    if (!interruptores || modulo.nuncaDesliga) return;
+    if (await interruptores.desligado("module", modulo.id))
+      await comConta(sessao, (contexto) => interruptores.exigirModulo(modulo, contexto.fuso));
+  }
+
   /** Conta e trabalho na mesma transação, já no papel da pessoa. */
   function comConta<T>(sessao: Sessao, trabalho: (contexto: Contexto) => Promise<T>) {
     const { capacidades } = sessao;
@@ -144,6 +185,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         banco: transacao,
         titular: sessao.titular,
         fuso: dados.fuso,
+        cadastro: dados.cadastro,
         agora: relogio.agora(),
         temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
       });
@@ -156,15 +198,19 @@ export function criarApi(fontes: FontesDaApi): Api {
       throw new Recusa("sem_permissao");
     const envelope = lerEnvelope(await lerCorpo(pedido));
     if (!envelope) throw new Recusa("invalido");
-    const comando = procurar((modulo) => modulo.comandos, envelope.command, sessao);
-    if (!comando) throw new Recusa("invalido");
+    const achado = procurar((modulo) => modulo.comandos, envelope.command, sessao);
+    if (!achado) throw new Recusa("invalido");
+    const { operacao: comando, modulo, dono } = achado;
     nota.nome = envelope.command;
+    nota.modulo = modulo;
     autorizar(sessao, comando);
+
+    await recusarDesligado(sessao, dono);
 
     const recibo = await comConta(sessao, (contexto) =>
       executarComando(
         { envelope, comando, contexto, canal: sessao.canal, cliente: sessao.cliente },
-        fontes,
+        { ...fontes, serieDaAtividade },
       ),
     );
     nota.codigo = recibo.code ?? recibo.result;
@@ -185,11 +231,17 @@ export function criarApi(fontes: FontesDaApi): Api {
     };
     const consultaPrincipal = encontrar(nome);
     nota.nome = nome;
-    const preparar = (consulta: typeof consultaPrincipal, parametros: object) => {
+    nota.modulo = consultaPrincipal.modulo;
+    autorizar(sessao, consultaPrincipal.operacao);
+    await recusarDesligado(sessao, consultaPrincipal.dono);
+    const preparar = (
+      { operacao: consulta, dono }: typeof consultaPrincipal,
+      parametros: object,
+    ) => {
       autorizar(sessao, consulta);
       const entrada = consulta.entrada.safeParse(parametros);
       if (!entrada.success) throw new Recusa("invalido");
-      return { consulta, entrada: entrada.data };
+      return { dono, consulta, entrada: entrada.data };
     };
     const principal = preparar(consultaPrincipal, Object.fromEntries(url.searchParams));
     const outras = adicionais.map((nomeAdicional) => ({
@@ -201,7 +253,12 @@ export function criarApi(fontes: FontesDaApi): Api {
         consulta.montar(await consulta.carregar(contexto, entrada), entrada);
       const data = await ler(principal);
       const extras: Record<string, unknown> = {};
-      for (const outra of outras) extras[outra.nome] = await ler(outra);
+      for (const outra of outras) {
+        // A consulta que veio de carona fica de fora; quem precisa dela pede e recebe o aviso.
+        const { id, nuncaDesliga } = outra.dono;
+        if (!nuncaDesliga && (await fontes.interruptores?.desligado("module", id))) continue;
+        extras[outra.nome] = await ler(outra);
+      }
       return { data, extras };
     });
     if (resultado.data === null) throw new Recusa("nao_encontrado");
@@ -215,8 +272,9 @@ export function criarApi(fontes: FontesDaApi): Api {
     try {
       fontes.gatilho?.();
     } catch (erro) {
-      fontes.registrar({
+      registrar({
         evento: "fila",
+        arquivo: "api.ts",
         nome: null,
         canal: "trabalho",
         codigo: "indisponivel",
@@ -228,6 +286,7 @@ export function criarApi(fontes: FontesDaApi): Api {
   }
 
   return {
+    contadores: () => ({ semSessao }),
     async tratar(pedido, opcoes) {
       const inicio = performance.now();
       const url = new URL(pedido.url);
@@ -236,6 +295,7 @@ export function criarApi(fontes: FontesDaApi): Api {
       const recebimento = url.pathname === RECEBIMENTO;
       const nota: Diagnostico = {
         evento: escrita ? "comando" : "consulta",
+        arquivo: "api.ts",
         nome: null,
         canal: null,
         codigo: "ok",
@@ -245,12 +305,15 @@ export function criarApi(fontes: FontesDaApi): Api {
       const cabecalhos = new Headers({ "cache-control": "no-store" });
       let status = 200;
       let corpo: object;
+      let titular: Id | undefined;
       let idDoRecebimento: string | undefined;
+      const lerPedidoDeRecebimento = async () => {
+        const lido = lerRecebimento(await lerCorpo(pedido));
+        idDoRecebimento = lido?.request_id;
+        return lido;
+      };
 
       try {
-        const pedidoDeRecebimento =
-          recebimento && pedido.method === "POST" ? lerRecebimento(await lerCorpo(pedido)) : null;
-        idDoRecebimento = pedidoDeRecebimento?.request_id;
         // Antes da sessão: a recusa não chega ao banco.
         const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
         if (antigo) throw new Recusa(antigo);
@@ -265,15 +328,56 @@ export function criarApi(fontes: FontesDaApi): Api {
         // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
         conferirConta(pedido, sessao);
         nota.canal = sessao.canal;
+        titular = sessao.titular;
         if (recebimento) {
+          // A cópia do aparelho é leitura dos próprios dados e não passa pelo interruptor.
+          // Depois da sessão e antes de qualquer transação: corpo lento não segura conexão.
+          const pedidoDeRecebimento = await lerPedidoDeRecebimento();
+          // O formato só é recusado depois do aceite, que a transação confere antes de tudo.
+          if (!pedidoDeRecebimento)
+            throw await comConta(sessao, async () => new Recusa("invalido"));
           const fonte = procurar((modulo) => modulo.consultas, consultaDoRecebimento, sessao);
-          if (!fonte) throw new Recusa("nao_encontrado");
-          nota.nome = "recebimento";
-          autorizar(sessao, fonte);
-          const pagina = await comConta(sessao, (contexto) => {
-            if (!pedidoDeRecebimento) throw new Recusa("invalido");
-            return paginaDeRecebimento(contexto, pedidoDeRecebimento, fontes.chave);
+          // Pedidos antigos conservam também as recusas anteriores.
+          if (!pedidoDeRecebimento.types) {
+            if (!fonte) throw new Recusa("nao_encontrado");
+            autorizar(sessao, fonte.operacao);
+          }
+          const disponiveis = [
+            {
+              fonte: fonteDeTarefas,
+              modulo: modulos.find((item) => Object.hasOwn(item.consultas, consultaDoRecebimento)),
+            },
+            ...modulos.flatMap((modulo) =>
+              (modulo.copia ?? []).map((fonte) => ({ fonte, modulo })),
+            ),
+          ];
+          if (new Set(disponiveis.map(({ fonte }) => fonte.tipo)).size !== disponiveis.length)
+            throw new Error("Tipo de cópia duplicado.");
+          const solicitados = pedidoDeRecebimento.types ?? [fonteDeTarefas.tipo];
+          const permitidas = disponiveis.flatMap(({ fonte, modulo }) => {
+            if (
+              !solicitados.includes(fonte.tipo) ||
+              !modulo ||
+              modulo.liberado?.(sessao.titular) === false
+            )
+              return [];
+            const acesso = modulo.consultas[fonte.consulta];
+            if (!acesso || (acesso.soNoAplicativo && !sessao.doAplicativo)) return [];
+            try {
+              autorizar(sessao, acesso);
+              return [fonte];
+            } catch (erro) {
+              if (erro instanceof Recusa && erro.codigo === "sem_permissao") return [];
+              throw erro;
+            }
           });
+          if (fonte) {
+            nota.nome = consultaDoRecebimento;
+            nota.modulo = fonte.modulo;
+          }
+          const pagina = await comConta(sessao, (contexto) =>
+            paginaDeRecebimento(contexto, pedidoDeRecebimento, fontes.chave, permitidas),
+          );
           nota.codigo = pagina.status;
           nota.contagem = pagina.status === "ok" ? pagina.changes.length : 0;
           corpo = pagina;
@@ -287,6 +391,9 @@ export function criarApi(fontes: FontesDaApi): Api {
         if (recusa !== erro) nota.falha = descreverFalha(erro);
         nota.codigo = recusa.codigo;
         status = recusa.status;
+        // A recusa anterior à leitura também devolve o id: sem ele, o aparelho lê falta de rede.
+        if (recebimento && pedido.method === "POST" && !pedido.bodyUsed)
+          await lerPedidoDeRecebimento().catch(() => {});
         corpo = {
           ...(recebimento && { contract: "sync/v1" }),
           error: { code: recusa.codigo, message: recusa.message },
@@ -294,7 +401,9 @@ export function criarApi(fontes: FontesDaApi): Api {
       }
 
       nota.duracao_ms = Math.round(performance.now() - inicio);
-      fontes.registrar(nota);
+      if (!titular) semSessao++;
+      if (nota.falha?.tipo === "PapelRecusado") registrarFalhaDePapel(nota);
+      else if (titular) registrar(nota, titular);
       // O canal só existe com sessão: sem ela, ninguém faz o banco trabalhar.
       if (nota.canal) disparar(nota.request_id);
       return Response.json(

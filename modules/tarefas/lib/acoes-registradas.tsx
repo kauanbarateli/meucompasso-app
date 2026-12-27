@@ -1,3 +1,4 @@
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import { Component, type ComponentType, type ReactNode } from "react";
 import type { Tarefa } from "../dominio.ts";
 
@@ -15,6 +16,9 @@ export class LimiteDaAcaoRegistrada extends Component<
 
   static getDerivedStateFromError() {
     return { falhou: true };
+  }
+  override componentDidCatch() {
+    relatarFalhaDeRenderizacao();
   }
 
   override render() {

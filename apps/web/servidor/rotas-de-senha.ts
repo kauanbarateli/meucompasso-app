@@ -1,4 +1,4 @@
-import type { EnviarEmail } from "@app/conectores/email";
+import type { EnviarEmail, MensagemDeEmail } from "@app/conectores/email";
 import {
   conferirRecuperacao,
   novaSenha,
@@ -7,6 +7,7 @@ import {
 } from "@app/conta/contrato";
 import { mudarSenha, solicitarRecuperacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
+import { modeloDeEmail } from "@app/servidor/email";
 import { temCookieDeSessao } from "@app/servidor/identidade";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
@@ -79,27 +80,36 @@ async function conferirConta(pedido: Request, { identidade, banco, fontes, relog
 
 export const recuperar = rota(
   "pedir_recuperacao",
-  async (_pedido, corpo, { identidade, enviarEmail, origem, relogio }) => {
+  async (
+    _pedido,
+    corpo,
+    { identidade, entregarRecuperacao, depoisDaResposta, origem, relogio },
+  ) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
-    if (enviarEmail) {
-      await solicitarRecuperacao(
-        {
-          identidade,
-          origem,
-          agora: relogio.agora(),
-          enviar: (para, link) =>
-            enviarEmail({
-              tipo: "recuperacao",
-              para,
-              assunto: "Recupere a senha da sua conta",
-              texto:
-                "Use o link em até uma hora. Se você não pediu a recuperação, pode ignorar esta mensagem.",
-              link,
-            }),
-        },
-        entrada.data.email,
-      );
+    if (entregarRecuperacao) {
+      const agora = relogio.agora();
+      // A resposta sai antes de saber se a conta existe: a procura acontece no trabalho.
+      const preparar = async () => {
+        let mensagem: MensagemDeEmail | undefined;
+        const enviar = (para: string, link: string) => {
+          mensagem = { tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") };
+        };
+        await solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email);
+        if (mensagem) return mensagem;
+        const email = entrada.data.email.trim().toLowerCase();
+        const token = await identidade.disputa.emitir(email, agora);
+        if (!token) return undefined;
+        const link = new URL("/recuperar-conta", origem);
+        link.hash = token;
+        return {
+          tipo: "disputa" as const,
+          para: email,
+          link: link.href,
+          ...modeloDeEmail("disputa"),
+        };
+      };
+      depoisDaResposta(() => entregarRecuperacao(preparar));
     }
     return recebido();
   },
@@ -118,14 +128,8 @@ export const conferir = rota(
 
 function avisoDaTroca(enviarEmail?: EnviarEmail) {
   if (!enviarEmail) return;
-  return (para: string) =>
-    enviarEmail({
-      tipo: "senha_trocada",
-      para,
-      assunto: "A senha da sua conta foi trocada",
-      texto:
-        "Outras sessões foram encerradas. Se você não reconhece esta troca, peça uma recuperação.",
-    });
+  return (para: string, conta: string) =>
+    enviarEmail({ tipo: "senha_trocada", para, conta, ...modeloDeEmail("senha_trocada") });
 }
 
 function respostaDaTroca(resultado: Awaited<ReturnType<typeof mudarSenha>>) {

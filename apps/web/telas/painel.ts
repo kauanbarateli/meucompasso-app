@@ -1,16 +1,39 @@
+import { DispositivosDeTranscricao } from "@app/reunioes/interface";
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
-import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import {
+  acaoDeReservarTempo,
+  blocoDaAgenda,
+  telaDaAgenda,
+  useItensDaAgendaDoSeuDia,
+} from "@app/agenda/interface";
 import { AjustesDeIa } from "@app/assistente/interface";
+import { AjustesDeAvisos, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import {
+  AtalhoDePendentes,
+  BotaoCapturar,
+  origemDaTarefa,
+  TelaCapturas,
+} from "@app/captura/interface";
 import { useCliente } from "@app/cliente/interface";
-import { useMinhaConta } from "@app/conta/interface";
+import {
+  AjustesDeAparencia,
+  AtalhosDoPerfil,
+  AvisoDeEmailPendente,
+  SecaoDeSuporte,
+  SugestaoDeFuso,
+  useMinhaConta,
+  usePessoaDoPerfil,
+} from "@app/conta/interface";
+import { blocoDeContasAPagar, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
   Painel,
   type SecaoDeAjustes,
+  SeuDia,
   type TelaRegistrada,
 } from "@app/painel/interface";
 import {
@@ -18,37 +41,83 @@ import {
   blocoDeTarefasDeHoje,
   ContadorDeTarefas,
   ListaDeTarefas,
+  useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
 import { MeuPerfilWeb } from "./perfil-web.tsx";
+import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 
 export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
   blocoDeHabitos,
+  blocoDeContasAPagar,
   blocoDoDrive,
   blocoDeLeituraAtual,
   blocoDaAgenda,
 ];
-export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
+  acaoDeReservarTempo,
+  origemDaTarefa,
+  avisoDaTarefa,
+];
+/** Onde cada tipo de aviso abre o seu item. */
+const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> = {
+  tarefa: { tela: ENDERECOS.tarefas, parametro: "tarefa" },
+  contaapagar: { tela: ENDERECOS.financas, parametro: "conta", rotulo: "Abrir conta" },
+};
+const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
+const SeuDiaDaCasca = () => {
+  const tarefas = useItensDeTarefasDoSeuDia();
+  const agenda = useItensDaAgendaDoSeuDia();
+  const { pessoa } = usePessoaDoPerfil();
+  return createElement(SeuDia, {
+    fontes: [tarefas, agenda],
+    fuso: pessoa?.fuso ?? tarefas.fuso ?? agenda.fuso,
+  });
+};
 const TelaPainel = () => {
-  const { dados, erro } = useMinhaConta();
+  const { pessoa, erro } = usePessoaDoPerfil();
   const { relogio } = useCliente();
   return createElement(
     "div",
     null,
     createElement(CabecalhoDoPainel, {
-      pessoa: dados?.fuso ? { ...dados, fuso: dados.fuso } : null,
+      pessoa,
       agora: relogio.agora(),
-      erro: Boolean(erro || (dados && !dados.fuso)),
+      erro,
+      acoes: createElement(
+        Fragment,
+        null,
+        createElement(AtalhoDePendentes),
+        createElement(BotaoCapturar),
+        createElement(SinoDeAvisos, { enderecoDoItem }),
+      ),
     }),
-    createElement(Painel, { blocos: BLOCOS }),
+    createElement(AvisoDeEmailPendente),
+    createElement(SugestaoDeFuso, { Previa: PreviaNaTroca }),
+    createElement(Painel, { blocos: BLOCOS, seuDia: createElement(SeuDiaDaCasca) }),
+    createElement(AtalhosDoPerfil),
   );
 };
 const TelaTarefas = () => createElement(ListaDeTarefas);
+const SuporteNaWeb = () =>
+  createElement(SecaoDeSuporte, { contato: "/contato", situacao: "/situacao" });
+const TelaDasCapturas = () => {
+  const { dados } = useMinhaConta();
+  return createElement(TelaCapturas, { fuso: dados?.fuso ?? undefined });
+};
+/** Aberta pelo Painel: entra no menu só enquanto se está nela. */
+export const CAPTURAS: TelaRegistrada = {
+  id: "capturas",
+  titulo: "Capturas",
+  endereco: ENDERECOS.capturas,
+  icone: "lista",
+  Tela: TelaDasCapturas,
+};
 export const SECOES: readonly SecaoDeAjustes[] = [
   {
     id: "perfil",
@@ -71,6 +140,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: ConexoesWeb,
   },
   {
+    id: "dispositivos",
+    modulo: "reunioes",
+    titulo: "Dispositivos",
+    icone: "permissao",
+    endereco: "/ajustes/dispositivos",
+    lugar: { coluna: "larga", ordem: 2 },
+    precisaDeInternet: true,
+    Secao: DispositivosDeTranscricao,
+  },
+  {
     id: "baixar-dados",
     modulo: "conta",
     titulo: "Baixar meus dados",
@@ -81,6 +160,26 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: SecaoBaixarDados,
   },
   {
+    id: "aparencia",
+    modulo: "conta",
+    titulo: "Aparência",
+    icone: "aparencia",
+    endereco: "/ajustes/aparencia",
+    lugar: { coluna: "larga", ordem: 4 },
+    precisaDeInternet: false,
+    Secao: AjustesDeAparencia,
+  },
+  {
+    id: "avisos",
+    modulo: "avisos",
+    titulo: "Avisos",
+    icone: "sino",
+    endereco: "/ajustes/avisos",
+    lugar: { coluna: "larga", ordem: 5 },
+    precisaDeInternet: true,
+    Secao: AjustesDeAvisos,
+  },
+  {
     id: "inteligencia-artificial",
     modulo: "assistente",
     titulo: "Inteligência artificial",
@@ -89,6 +188,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
     Secao: AjustesDeIa,
+  },
+  {
+    id: "suporte",
+    modulo: "conta",
+    titulo: "Ajuda e suporte",
+    icone: "informacao",
+    endereco: "/ajustes/suporte",
+    lugar: { coluna: "estreita", ordem: 7 },
+    precisaDeInternet: false,
+    Secao: SuporteNaWeb,
   },
 ];
 
@@ -109,6 +218,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     endereco: ENDERECOS.habitos,
     icone: "alvo",
     Tela: TelaHabitos,
+  },
+  {
+    id: "financas",
+    titulo: "Finanças",
+    endereco: ENDERECOS.financas,
+    icone: "carteira",
+    Tela: TelaFinancas,
   },
   {
     id: "biblioteca",

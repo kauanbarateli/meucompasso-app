@@ -4,9 +4,12 @@
   "type": "module",
   "exports": {
     "./dados": "./dados.ts",
+    "./diagnostico": "./diagnostico.ts",
+    "./envio": "./envio.ts",
     "./http": "./http.ts",
     "./interface": "./interface.tsx",
-    "./mac": "./mac.ts"
+    "./mac": "./mac.ts",
+    "./rascunho": "./rascunho.ts"
   },
   "dependencies": {
     "@app/base": "workspace:*",

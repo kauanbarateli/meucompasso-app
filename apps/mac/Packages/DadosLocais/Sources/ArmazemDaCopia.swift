@@ -15,6 +15,8 @@ public struct LeituraDaCopia: Sendable {
     public let estado: EstadoDaCopia
     public let tarefas: [MudancaDaCopia]
     public let ilegiveis: Int
+    /// O armazém do motor nasce desta leitura e precisa de tudo o que o ponto de retomada cobre.
+    var habitos: [MudancaDaCopia] = []
 
     public var conferida: Bool { estado.vigente != nil && ilegiveis == 0 }
     public var precisaAtualizar: Bool { tarefas.contains { $0.fields?.situacaoConhecida == false } }
@@ -48,7 +50,8 @@ public final class ArmazemDaCopia {
             return LeituraDaCopia(estado: estado, tarefas: [], ilegiveis: 0)
         }
         let lida = try lerTarefas(vigente)
-        return LeituraDaCopia(estado: estado, tarefas: lida.tarefas, ilegiveis: lida.ilegiveis)
+        return LeituraDaCopia(estado: estado, tarefas: lida.tarefas, ilegiveis: lida.ilegiveis,
+                              habitos: lida.habitos)
     }
 
     /// Marcos e linhas precisam pertencer ao mesmo instante, mesmo se o diário avançar nesse meio.
@@ -125,10 +128,13 @@ public final class ArmazemDaCopia {
 
     private func prefixo(_ geracao: UUID) -> String { geracao.uuidString + "/" }
 
-    private func lerTarefas(_ geracao: UUID) throws -> (tarefas: [MudancaDaCopia], ilegiveis: Int) {
+    private func lerTarefas(_ geracao: UUID) throws
+        -> (tarefas: [MudancaDaCopia], habitos: [MudancaDaCopia], ilegiveis: Int) {
         let lidos = try banco.ler(prefixo: prefixo(geracao))
-        let tarefas = lidos.registros.compactMap { try? decifrado(MudancaDaCopia.self, $0.dados) }
-        return (tarefas, lidos.ilegiveis + lidos.registros.count - tarefas.count)
+        let lidas = lidos.registros.compactMap { try? decifrado(MudancaDaCopia.self, $0.dados) }
+        // A cópia recebe todo tipo que o app anuncia: cada um sai no seu lugar.
+        return (lidas.filter { $0.type == "tarefa" }, lidas.filter { $0.type == "habito" },
+                lidos.ilegiveis + lidos.registros.count - lidas.count)
     }
 
     private func decifrado<Conteudo: Codable>(_ tipo: Conteudo.Type, _ dados: Data) throws -> Conteudo {

@@ -2,7 +2,13 @@
 
 /** O que a casca entrega às telas, e os ganchos com que elas leem e escrevem. */
 import { type DiaCivil, diaCivilDe, type Fuso, intervaloDoDia } from "@app/base/tempo";
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -11,10 +17,13 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { FalhaDeDados, type FontesDaOperacao, type PortaDeDados } from "./dados.ts";
+import { criarMemoriaDaConta } from "./lib/memoria-da-conta.ts";
 
 export interface PortaDeNavegacao {
   endereco: string;
@@ -82,6 +91,37 @@ export function criarRegistroDeJanelas(): RegistroDeJanelas {
     },
   };
   return registro;
+}
+
+const ContextoDaMemoria = createContext<ReturnType<typeof criarMemoriaDaConta> | null>(null);
+
+/**
+ * Um valor da conta que as telas dividem e que continua depois de elas saírem. Devolve o valor e
+ * o aviso de que ele mudou. Enquanto `pendente` for verdadeiro, sair ou recarregar avisa.
+ */
+export function useMemoriaDaConta<T>(
+  chave: string,
+  criar: () => T,
+  pendente: (valor: T) => boolean,
+): [T, () => void] {
+  const memoria = useContext(ContextoDaMemoria);
+  const { dados: porta } = useCliente();
+  if (!memoria) throw new Error("Falta o ProvedorDoCliente em volta da tela.");
+  useSyncExternalStore(memoria.observar, memoria.versao, memoria.versao);
+  return [memoria.abrir(porta.conta, chave, criar, pendente), memoria.mudou];
+}
+
+/** O aviso ao sair vale em qualquer tela, e não só na que criou a pendência. */
+function GuardaDaMemoria() {
+  const memoria = useContext(ContextoDaMemoria);
+  if (!memoria) return null;
+  return <Proteger memoria={memoria} />;
+}
+
+function Proteger({ memoria }: { memoria: ReturnType<typeof criarMemoriaDaConta> }) {
+  const { observar, haPendencia } = memoria;
+  useProtegerRascunho(useSyncExternalStore(observar, haPendencia, haPendencia));
+  return null;
 }
 
 const Contexto = createContext<Cliente | null>(null);
@@ -348,6 +388,31 @@ export function useProtegerRascunho(ativo: boolean) {
   }, [janelas, ativo]);
 }
 
+/** A mesma porta, que avisa quem pediu quando um comando é aplicado. */
+const contandoEnvios = (porta: PortaDeDados, ouvintes: ReadonlySet<() => void>): PortaDeDados => ({
+  ...porta,
+  // No Mac é um leitor: copiar o valor de agora deixaria a conta antiga presa na porta.
+  get conta() {
+    return porta.conta;
+  },
+  async enviar(operacao) {
+    const recibo = await porta.enviar(operacao);
+    if (recibo.result === "applied") for (const ouvinte of ouvintes) ouvinte();
+    return recibo;
+  },
+});
+
+const ContextoDosEnvios = createContext<Set<() => void> | null>(null);
+
+/** Para o que fica na tela e muda com um comando de outro módulo, como o número do sino. */
+export function useDepoisDeEnviar(fazer: () => void) {
+  const ouvintes = useContext(ContextoDosEnvios);
+  useEffect(() => {
+    ouvintes?.add(fazer);
+    return () => void ouvintes?.delete(fazer);
+  }, [ouvintes, fazer]);
+}
+
 export function useCliente(): Cliente {
   const cliente = useContext(Contexto);
   if (!cliente) throw new Error("Falta o ProvedorDoCliente em volta da tela.");
@@ -369,6 +434,9 @@ export function ProvedorDoCliente({
   );
   const [aguardandoHistorico, setAguardandoHistorico] = useState(false);
   const [janelas] = useState(() => cliente.registroDeJanelas ?? criarRegistroDeJanelas());
+  const [memoria] = useState(criarMemoriaDaConta);
+  const [ouvintes] = useState(() => new Set<() => void>());
+  const porta = useMemo(() => contandoEnvios(cliente.dados, ouvintes), [cliente.dados, ouvintes]);
   const voltaDaPaginaPedida = useRef(false);
   useLayoutEffect(() => {
     if (!janelaDaPaginaAnterior || !history.state?.[MARCA_DA_JANELA]) return;
@@ -435,10 +503,15 @@ export function ProvedorDoCliente({
   }, [consultas]);
   if (aguardandoHistorico) return null;
   return (
-    <Contexto.Provider value={{ ...cliente, navegacao }}>
+    <Contexto.Provider value={{ ...cliente, dados: porta, navegacao }}>
       <QueryClientProvider client={consultas}>
         <ContextoDeJanelas.Provider value={janelas}>
-          <GerenteDoDia>{children}</GerenteDoDia>
+          <ContextoDaMemoria.Provider value={memoria}>
+            <GuardaDaMemoria />
+            <ContextoDosEnvios.Provider value={ouvintes}>
+              <GerenteDoDia>{children}</GerenteDoDia>
+            </ContextoDosEnvios.Provider>
+          </ContextoDaMemoria.Provider>
         </ContextoDeJanelas.Provider>
       </QueryClientProvider>
     </Contexto.Provider>
@@ -516,6 +589,25 @@ export function useDiaDeHoje(fuso: Fuso | null): DiaCivil | null {
 
 const ConsultasDoBloco = createContext<Set<string> | null>(null);
 
+/** Uma mudança que alcança tudo, como a do fuso da conta: cada leitura guardada é refeita. */
+export function useRelerTudo() {
+  const consultas = useQueryClient();
+  return useCallback(() => consultas.invalidateQueries(), [consultas]);
+}
+
+/** Joga fora o que estava guardado destas leituras, e relê as que estão na tela. */
+export function useEsquecer() {
+  const consultas = useQueryClient();
+  return useCallback(
+    async (nomes: readonly string[]) => {
+      await Promise.all(
+        nomes.map((nome) => consultas.resetQueries({ queryKey: [nome], exact: true })),
+      );
+    },
+    [consultas],
+  );
+}
+
 /** Registra as consultas do bloco para reler somente elas depois de uma falha de desenho. */
 export function ProvedorDeConsultasDoBloco({
   children,
@@ -535,6 +627,49 @@ export function ProvedorDeConsultasDoBloco({
 /** Liga uma leitura compartilhada à tentativa do bloco que a apresenta. */
 export function useRegistrarConsultaDoBloco(nome: string) {
   useContext(ConsultasDoBloco)?.add(nome);
+}
+
+/** O serviço recusou porque a operação desligou a área (ADR 0076): a frase vem dele. */
+const avisoDeDesligamento = (erro: unknown) =>
+  erro instanceof FalhaDeDados && erro.codigo === "modulo_desligado" ? erro.message : null;
+
+/** Sem repetir, e só das consultas que alguém está olhando. */
+export function frasesDeDesligamento(cache: QueryCache): readonly string[] {
+  const frases = cache
+    .findAll()
+    .filter((consulta) => consulta.getObserversCount() > 0)
+    .map((consulta) => avisoDeDesligamento(consulta.state.error));
+  return [...new Set(frases.filter((frase) => frase !== null))];
+}
+
+/**
+ * As frases das consultas que estão na tela e acharam a área desligada. Somem sozinhas quando
+ * elas voltam a responder.
+ */
+export function useAvisosDeDesligamento(): readonly string[] {
+  const cache = useQueryClient().getQueryCache();
+  // Um texto só: o retrato precisa ser o mesmo enquanto nada mudar.
+  const ler = () => frasesDeDesligamento(cache).join("\n");
+  const avisos = useSyncExternalStore((mudou) => cache.subscribe(mudou), ler, ler);
+  return avisos ? avisos.split("\n") : [];
+}
+
+/** Se esta consulta achou a área desligada. Quem a usa continua montado, e ela volta a tentar. */
+export function useConsultaDesligada(nome: string): boolean {
+  const cache = useQueryClient().getQueryCache();
+  const ler = () => avisoDeDesligamento(cache.find({ queryKey: [nome] })?.state.error) !== null;
+  return useSyncExternalStore((mudou) => cache.subscribe(mudou), ler, ler);
+}
+
+/** Para quem grava algo que outra tela lê: as consultas citadas são lidas de novo. */
+export function useRevalidar() {
+  const consultas = useQueryClient();
+  return useCallback(
+    (nomes: readonly string[]) => {
+      for (const nome of nomes) void consultas.invalidateQueries({ queryKey: [nome] });
+    },
+    [consultas],
+  );
 }
 
 export function useConsulta<Dados>(

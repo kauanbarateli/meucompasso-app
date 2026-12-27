@@ -1,36 +1,43 @@
 /** A conta que a sessão usa e o cadastro pela pessoa. */
 import type { Id } from "@app/base/identificadores";
-import { fuso, type Instante } from "@app/base/tempo";
+import { fuso, type Instante, instante } from "@app/base/tempo";
+import { exportarAtividadeDaConta } from "@app/servidor/atividade";
 import type { Banco } from "@app/servidor/banco";
 import type { Identidade } from "@app/servidor/identidade";
-import { definirServidor, type LeitorDeConta, type Transacao } from "@app/servidor/modulo";
-import { type Kysely, sql } from "kysely";
-import { type Cadastro, RECUPERACAO_SEGUNDOS } from "./contrato.ts";
-import { type Conta, recusaDaSenha } from "./dominio.ts";
+import {
+  type Comando,
+  type Contexto,
+  definirServidor,
+  type LeitorDeConta,
+  type Transacao,
+} from "@app/servidor/modulo";
+import { sql } from "kysely";
+import {
+  type Cadastro,
+  RECUPERACAO_SEGUNDOS,
+  recusaDeFuso,
+  semEntrada,
+  trocaDeFuso,
+} from "./contrato.ts";
+import { type Conta, FUSO_DE_RESERVA, recusaDaSenha, regiaoConhecida } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
+import { mudarAparencia } from "./lib/aparencia-servidor.ts";
+import { conta } from "./lib/entidade.ts";
+import { fusoDaConta } from "./lib/fuso-da-conta.ts";
 import { inventario } from "./lib/inventario.ts";
 import { minhaConta } from "./lib/minha-conta.ts";
+import { editarPerfil, lerPerfil } from "./lib/perfil.ts";
 import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
 import { SENHAS_VAZADAS } from "./lib/senhas-vazadas.ts";
-
-interface Tabelas {
-  policy_acceptances: {
-    owner_id: string;
-    document: string;
-    text_version: number;
-    accepted_at: Date | string;
-  };
-  accounts: { owner_id: string; version: number; timezone: string; created_at: Date | string };
-}
-
-const tabelas = (banco: Transacao) => banco as unknown as Kysely<Tabelas>;
+import { tabelas } from "./lib/tabelas.ts";
 
 const ler: LeitorDeConta["ler"] = async (banco, titular) => {
   const linha = await tabelas(banco)
     .selectFrom("accounts")
     .select([
       "timezone",
+      "created_at",
       // Na mesma ida ao banco: a trava do aceite é conferida a cada pedido.
       sql<Record<string, number> | null>`(
         SELECT json_object_agg(document, ultima) FROM (
@@ -41,7 +48,14 @@ const ler: LeitorDeConta["ler"] = async (banco, titular) => {
     ])
     .where("owner_id", "=", titular)
     .executeTakeFirst();
-  return linha ? { fuso: fuso(linha.timezone), aceitos: linha.aceitos ?? {} } : null;
+  if (!linha) return null;
+  // Região que o sistema deixou de conhecer não derruba a conta: a tela diz e oferece trocar.
+  const regiao = regiaoConhecida(linha.timezone) ? fuso(linha.timezone) : FUSO_DE_RESERVA;
+  return {
+    fuso: regiao,
+    aceitos: linha.aceitos ?? {},
+    cadastro: instante(new Date(linha.created_at).toISOString()),
+  };
 };
 
 /** O fuso é obrigatório: sem ele não há dia civil. */
@@ -50,24 +64,146 @@ async function criar(banco: Transacao, { titular, fuso: regiao }: Conta, agora: 
     .insertInto("accounts")
     .values({ owner_id: titular, version: 1, timezone: fuso(regiao), created_at: agora })
     .execute();
+  await sql`INSERT INTO account_profiles (owner_id) VALUES (${titular})`.execute(banco);
 }
+
+async function lerPerfilParaCopia(contexto: Parameters<typeof lerPerfil>[0]) {
+  const perfil = await lerPerfil(contexto);
+  return perfil ? { name: perfil.name, photo_id: perfil.photo_id } : null;
+}
+
+/** Remove os dados deste módulo; a exclusão da conta é responsabilidade do fluxo completo. */
+export async function excluirDoTitular({ banco, titular }: Pick<Contexto, "banco" | "titular">) {
+  await sql`DELETE FROM account_profiles WHERE owner_id = ${titular}`.execute(banco);
+  await sql`UPDATE stored_objects SET current_key = NULL, current_version_id = NULL, current_sequence = NULL
+    WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(banco);
+  await sql`DELETE FROM stored_versions WHERE owner_id = ${titular} AND object_id IN
+    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
+    banco,
+  );
+  await sql`DELETE FROM stored_keys WHERE owner_id = ${titular} AND object_id IN
+    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
+    banco,
+  );
+  await sql`DELETE FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(
+    banco,
+  );
+}
+
+/** Trocar de fuso e recusar a sugestão são só do aplicativo: nenhum cliente autorizado faz. */
+const editarConta = (campos: Comando["campos"]): Comando => ({
+  operacao: "editar",
+  entidade: conta,
+  soNoAplicativo: true,
+  ...(campos && { campos }),
+});
 
 export const contaNoServidor = {
   ...definirServidor({
     id: "conta",
+    nuncaDesliga: true,
     inventario,
-    rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
-    comandos: {},
-    consultas: { minhaConta },
+    rotulosDeCapacidade: {
+      "conta.ler": "Ler os dados da conta",
+      "conta.escrever": "Alterar os dados e dispositivos da conta",
+    },
+    finalidadesDeArquivo: {
+      foto_perfil: {
+        tamanhoMaximo: 10_000_000,
+        imagem: true,
+        tipos: ["image/jpeg", "image/png"],
+        ladoMaximo: 1024,
+      },
+    },
+    comandos: {
+      mudarAparencia,
+      editarPerfil,
+      trocarFuso: editarConta(trocaDeFuso),
+      recusarFuso: editarConta(recusaDeFuso),
+    },
+    consultas: {
+      minhaConta,
+      fusoDaConta,
+      perfilDaConta: {
+        soNoAplicativo: true,
+        entrada: semEntrada,
+        carregar: lerPerfil,
+        montar: (perfil) =>
+          perfil
+            ? {
+                id: perfil.owner_id,
+                version: perfil.version,
+                name: perfil.name,
+                email: perfil.email,
+                fuso: perfil.fuso,
+                photo_id: perfil.photo_id,
+                links: perfil.links,
+              }
+            : null,
+      },
+    },
     dadosDaConta: {
       partesAdicionais: [aparelhosNaCopia],
       leitura: {
+        atividade: {
+          titulo: "Dias de atividade",
+          arquivo: "dias-de-atividade",
+          campos: {
+            day: { rotulo: "Dia", formato: "dia" },
+            series: { rotulo: "Versão da lista de ações" },
+          },
+        },
         conta: {
           titulo: "Conta",
           arquivo: "conta",
           campos: {
             timezone: { rotulo: "Fuso horário" },
+            declined_timezones: { rotulo: "Fusos que você recusou usar" },
             created_at: { rotulo: "Criada em", formato: "instante" },
+          },
+        },
+        estadoDoEmail: {
+          titulo: "Estado do e-mail",
+          arquivo: "estado-do-email",
+          campos: {
+            pending_address: { rotulo: "Novo endereço pendente" },
+            pending_at: { rotulo: "Pedido em", formato: "instante" },
+            separated_at: { rotulo: "Separada em", formato: "instante" },
+            expires_at: { rotulo: "Prazo", formato: "instante" },
+            expired_at: { rotulo: "Marcada como vencida em", formato: "instante" },
+          },
+        },
+        aparencia: {
+          titulo: "Aparência",
+          arquivo: "aparencia",
+          campos: {
+            theme: {
+              rotulo: "Tema",
+              codigos: ["sistema", "claro", "grafite"],
+              valores: { sistema: "Igual ao sistema", claro: "Claro", grafite: "Grafite" },
+            },
+            transparency: { rotulo: "Transparência" },
+            reduce_motion: { rotulo: "Reduzir movimento" },
+          },
+        },
+        perfil: {
+          titulo: "Perfil",
+          arquivo: "perfil",
+          campos: {
+            name: { rotulo: "Nome de exibição" },
+            photo_id: { rotulo: "Foto", formato: "arquivo-da-copia" },
+          },
+        },
+        atalhos: {
+          titulo: "Atalhos pessoais",
+          arquivo: "atalhos-pessoais",
+          campos: {
+            type: {
+              rotulo: "Tipo",
+              codigos: ["portfolio", "linkedin", "instagram"],
+              valores: { portfolio: "Portfólio", linkedin: "LinkedIn", instagram: "Instagram" },
+            },
+            url: { rotulo: "Endereço" },
           },
         },
         aceites: {
@@ -84,13 +220,26 @@ export const contaNoServidor = {
           },
         },
       },
-      async exportar({ banco, titular }) {
+      async exportar(contexto) {
+        const { banco, titular } = contexto;
         return {
+          atividade: await exportarAtividadeDaConta(contexto),
+          estadoDoEmail: (await sql`SELECT * FROM current_owner_email_state()`.execute(banco)).rows,
           conta: await tabelas(banco)
             .selectFrom("accounts")
-            .select(["timezone", "created_at"])
+            .select([
+              "timezone",
+              sql<string>`array_to_string(declined_timezones, ', ')`.as("declined_timezones"),
+              "created_at",
+            ])
             .where("owner_id", "=", titular as Id)
             .executeTakeFirst(),
+          aparencia:
+            (
+              await sql`SELECT theme, transparency, reduce_motion FROM appearance WHERE owner_id = ${titular}`.execute(
+                banco,
+              )
+            ).rows[0] ?? null,
           aceites: await tabelas(banco)
             .selectFrom("policy_acceptances")
             .select(["document", "text_version", "accepted_at"])
@@ -98,14 +247,17 @@ export const contaNoServidor = {
             .orderBy("accepted_at")
             .orderBy("document")
             .execute(),
+          perfil: await lerPerfilParaCopia({ banco, titular }),
+          atalhos: (await lerPerfil({ banco, titular }))?.links ?? [],
         };
       },
       /**
        * Por último: os registros de todos os módulos apontam para a conta. Os aceites saem
        * juntos. A pessoa não apaga a tabela: só esta função, e só a conta da transação.
        */
-      async excluir({ banco }) {
-        await sql`SELECT delete_current_account()`.execute(banco);
+      async excluir(contexto) {
+        await excluirDoTitular(contexto);
+        await sql`SELECT delete_current_account()`.execute(contexto.banco);
       },
     },
   }),
@@ -146,11 +298,18 @@ async function criarSeFaltar(
     .values({ owner_id: titular, version: 1, timezone: fuso(regiao), created_at: agora })
     .onConflict((conflito) => conflito.column("owner_id").doNothing())
     .execute();
+  await sql`INSERT INTO account_profiles (owner_id) VALUES (${titular}) ON CONFLICT DO NOTHING`.execute(
+    banco,
+  );
 }
 
 const RECUSADAS = {
   has: (senha: string) => SENHAS_VAZADAS.has(senha) || ehComumNoBrasil(senha),
 };
+
+export function validarSenhaDaConta(senha: string, email: string) {
+  return recusaDaSenha(senha, email, RECUSADAS);
+}
 
 export type ResultadoDoCadastro =
   | { situacao: "entrou"; conta: Id; cookies: string[]; aceitos: Aceite[] }
@@ -228,7 +387,7 @@ export async function mudarSenha(
   }: {
     identidade: Pick<Identidade, "senhas">;
     agora: Instante;
-    enviar?: ((para: string) => void) | undefined;
+    enviar?: ((para: string, conta: string) => void) | undefined;
   },
   dados: { token: string; senha: string } | { pedido: Request; senhaAtual: string; senha: string },
 ) {
@@ -240,6 +399,36 @@ export async function mudarSenha(
         { senha: dados.senha, senhaAtual: dados.senhaAtual, agora },
         validar,
       ));
-  if (resultado.situacao === "trocada" && resultado.email) enviar?.(resultado.email);
+  if (resultado.situacao === "trocada" && resultado.email) {
+    enviar?.(resultado.email, resultado.titular);
+  }
   return resultado;
+}
+
+/** Emite a prova pela identidade; falha de entrega não interfere no cadastro. */
+export async function solicitarConfirmacao(
+  {
+    identidade,
+    origem,
+    agora,
+    enviar,
+  }: {
+    identidade: Pick<Identidade, "confirmacaoDeEmail">;
+    origem: string;
+    agora: Instante;
+    enviar: (
+      para: string,
+      link: string,
+      codigo: string,
+      tipo: "confirmacao" | "troca",
+    ) => void | Promise<void>;
+  },
+  titular: Id,
+) {
+  const prova = await identidade.confirmacaoDeEmail.emitir(titular, agora);
+  if (!prova) return false;
+  const link = new URL("/confirmar-email", origem);
+  link.hash = prova.token;
+  await enviar(prova.email, link.href, prova.codigo, prova.tipo);
+  return true;
 }

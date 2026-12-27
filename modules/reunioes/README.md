@@ -10,6 +10,8 @@ podem se sobrepor e uma lacuna pode ter duração zero.
   declara exportação paginada das publicações, exclusão e inventário. A credencial usa
   `transcricoes.publicar` e só alcança publicações da própria conta e cliente.
 
+O cliente nativo delegado pede somente as capacidades de transcrição e cada concessão pertence a um aparelho. Em Dispositivos, encerrar o acesso invalida o próximo envio e preserva o conteúdo recebido. A consulta de conta ligada mascara o e-mail e informa versões aceitas e último recebimento da conta.
+
 A transação grava documento, chave de entrega e trabalho pendente de indexação
 sob a trava do titular. O texto fica no Drive. O recibo leva só o estado e os
 identificadores. `TIMBRO_RECEBIMENTO=desligado` suspende o envio de texto e mantém

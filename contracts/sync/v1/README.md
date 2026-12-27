@@ -21,6 +21,10 @@ O envelope que toda escrita usa e o que o serviço devolve. Quem lê: `packages/
 - `after` cita uma operação sobre **o mesmo registro**, tipo e identificador; sobre outro, a resposta é `invalido`. O `client_id` pode ter mudado entre as duas: depois de entrar de novo, o Mac envia as pendências antigas normalmente.
 - Número que não cabe em um número de ponto flutuante, como `1e999`, é recusado com `invalido`, sem recibo.
 
+## Recebimento e tipos
+
+`recebimento.schema.json` é o pedido de `POST /api/v1/sync/recebimento`. `types` diz o que a cópia sabe guardar, como `tarefa` e `habito`; sem ele vão só tarefas, e o tipo desconhecido é ignorado. O tipo que o acesso não pode ler fica de fora, sem recusar o resto. O cursor vale para os tipos com que nasceu: com outros, a resposta é `cursor_expired`, e o cliente carrega tudo de novo ([ADR 0081](../../../docs/adr/0081-tipos-da-copia-no-mac.md)).
+
 ## `after` que o servidor não conhece
 
 A operação citada ainda não chegou, a primeira tentativa se perdeu, ou ela é de outro titular. Nos três casos a resposta é a mesma, `operacao_anterior_desconhecida`, **sem recibo**: recibo é definitivo, e a edição se perderia quando a primeira chegasse.

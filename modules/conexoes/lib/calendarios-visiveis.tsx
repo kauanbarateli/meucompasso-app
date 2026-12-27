@@ -1,3 +1,4 @@
+import type { Fuso } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Esqueleto, Lista, Selecao } from "@app/ui";
@@ -20,10 +21,12 @@ function revelarAlerta(alerta: HTMLParagraphElement | null) {
 
 export function CalendariosVisiveis({
   conexao,
+  fuso,
   atualizadaEm,
   falhaDaOrigem,
 }: {
   conexao: string;
+  fuso: Fuso;
   atualizadaEm: string | null;
   falhaDaOrigem: boolean;
 }) {
@@ -71,6 +74,12 @@ export function CalendariosVisiveis({
     };
   }, [atualizadaEm, falhaDaOrigem, lerLista]);
 
+  useEffect(() => {
+    if (!lista?.some((item) => item.visible && (item.carregando || item.atrasadaDesde))) return;
+    const timer = setTimeout(() => void lerLista(), 15_000);
+    return () => clearTimeout(timer);
+  }, [lista, lerLista]);
+
   function marcarFalha(id: string, falhou: boolean) {
     avisarFalhas((atuais) => {
       if (atuais.has(id) === falhou) return atuais;
@@ -115,7 +124,13 @@ export function CalendariosVisiveis({
         (atuais) =>
           atuais?.map((atual) =>
             atual.id === id && atual.version <= versao
-              ? { ...atual, visible: visivel, version: versao }
+              ? {
+                  ...atual,
+                  visible: visivel,
+                  version: versao,
+                  carregando: visivel,
+                  atrasadaDesde: null,
+                }
               : atual,
           ) ?? null,
       );
@@ -163,6 +178,21 @@ export function CalendariosVisiveis({
                     aria-describedby={alertaId}
                     onChange={(evento) => void escolher(calendario, evento.currentTarget.checked)}
                   />
+                  {visivel(calendario) && calendario.atrasadaDesde ? (
+                    <p role="status">
+                      A agenda está atrasada desde{" "}
+                      {new Intl.DateTimeFormat("pt-BR", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                        timeZone: fuso,
+                      }).format(new Date(calendario.atrasadaDesde))}
+                      .
+                    </p>
+                  ) : visivel(calendario) &&
+                    (calendario.carregando ||
+                      (escolhas.get(calendario.id) && !calendario.visible)) ? (
+                    <p role="status">Carregando a agenda</p>
+                  ) : null}
                   {alertaId && (
                     <p
                       className="conexoes-falha-de-escolha"

@@ -1,8 +1,11 @@
 import { lerProduto } from "@app/base/produto";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import "@app/ui/estilos.css";
+import { lerCookieDeAparencia } from "../servidor/aparencia.ts";
 import { MODULOS } from "../servidor/montagem.ts";
+import { DiagnosticoDaWeb } from "../telas/diagnostico-da-web.tsx";
 import { descricaoDoSite } from "../telas/frase.ts";
 
 const produto = lerProduto();
@@ -16,9 +19,19 @@ export default async function Raiz({ children }: { children: ReactNode }) {
   // Toda página é montada a cada pedido: a política de conteúdo libera script pelo número do
   // pedido, e uma página pronta desde a compilação não o teria. Vale também para a página nova.
   await connection();
+  const escolha = lerCookieDeAparencia((await cookies()).get("aparencia")?.value);
   return (
-    <html lang="pt-BR">
-      <body>{children}</body>
+    <html
+      lang="pt-BR"
+      suppressHydrationWarning
+      data-mc-theme={escolha && escolha.theme !== "sistema" ? escolha.theme : undefined}
+      data-mc-sem-transparencia={escolha && !escolha.transparency ? "" : undefined}
+      data-mc-reduzir-movimento={escolha?.reduce_motion ? "" : undefined}
+    >
+      <body>
+        {children}
+        <DiagnosticoDaWeb />
+      </body>
     </html>
   );
 }

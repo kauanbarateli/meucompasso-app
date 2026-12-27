@@ -153,7 +153,8 @@
         "required": ["code", "requestId"],
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "description": "Código estável de recusa; conta_suspensa indica que o cliente deve interromper os envios até a conta voltar a ficar disponível."
           },
           "requestId": {
             "type": "string"
@@ -170,6 +171,33 @@
     }
   },
   "paths": {
+    "/v1/timbro/account": {
+      "get": {
+        "summary": "Consultar a conta conectada e as versões aceitas",
+        "responses": {
+          "200": {
+            "description": "Conta da própria credencial, com e-mail mascarado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "email", "lastReceivedAt", "acceptedContractVersions"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "email": { "type": ["string", "null"] },
+                    "lastReceivedAt": { "type": ["string", "null"], "format": "date-time" },
+                    "acceptedContractVersions": { "type": "array", "items": { "type": "integer" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Credencial ou aparelho encerrado" },
+          "403": { "description": "Capacidade ou aceite ausente" }
+        }
+      }
+    },
     "/v1/timbro/publications/{publicationId}": {
       "put": {
         "operationId": "authorize",

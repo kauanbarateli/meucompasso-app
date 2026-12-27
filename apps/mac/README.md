@@ -12,6 +12,12 @@ O aplicativo de Mac: uma janela WebKit com as mesmas telas do navegador, instala
 | `roteiro/` | o mesmo pacote com a ponte simulada, para o roteiro de navegador |
 | `scripts/` | montar, ensaiar, instalar, abrir, ver a situação e remover |
 
+## Envio e conflitos
+
+Com alguma coisa a dizer, o menu mostra acima da conta um indicador: sem internet, esperando, enviando ou precisa de você. Em dia, não mostra nada. A janela que ele abre traz a última atualização, quantas mudanças esperam, a próxima tentativa e "Tentar agora".
+
+Campo mudado nos dois lados mostra os dois valores, e a escolha vira um comando novo. Tarefa excluída em outro lugar não volta sozinha: o que foi escrito neste Mac fica como rascunho, para criar de novo ou descartar. `pacote/envio.ts` é a lógica, testada com o motor em memória; `pacote/indicador-do-envio.tsx` é a tela. Editar e excluir sem internet ainda não existem na tela.
+
 ## Comandos
 
 Todos são pesados e passam pela fila de comandos pesados desta máquina. Precisam do Xcode; os scripts usam `DEVELOPER_DIR` sem mudar o ajuste do sistema.
@@ -121,6 +127,8 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 - Quem já entrou antes da Biblioteca precisa entrar de novo pelo navegador e autorizar a leitura e a escrita de livros e registros. A nova autorização na mesma conta preserva os dados já guardados.
 - O mesmo vale para quem entrou antes de Hábitos: entra de novo e autoriza ver e mudar os hábitos.
 - Hábitos precisa de internet no app: o módulo não tem `local.ts`. Sem conexão, a tela diz que não carregou e oferece tentar de novo, e o que já estava na tela fica.
+- O mesmo vale para quem entrou antes de Finanças e Avisos: entra de novo e autoriza ver e mudar o dinheiro e os avisos.
+- Finanças e Avisos também precisam de internet. Finanças e a Central dizem isso, e nenhum valor guardado aparece sem conexão.
 - Não há página de aceite dentro do app. Com aceite pendente, ele cobre a tela e pausa toda a fila. A pessoa aceita no navegador. Ao voltar ao app, uma leitura real confirma o aceite antes de descobrir a tela e retomar o envio. "Já aceitei" também faz essa conferência. A trava vale igual, e só solta depois que as duas coberturas saíram. O link "Ler e aceitar os textos", que uma janela deixa depois do envio recusado, abre a mesma tela por cima dela, sem trocar de documento; aberta assim, Voltar, Escape e Cancelar devolvem ao rascunho. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente.
 - ⌘R, Ir > Painel, Encerrar e "Sair desta página" perguntam antes quando há texto por salvar; a troca de conta não pergunta. Sem resposta da página em 2 segundos, ⌘R, Ir > Painel e Encerrar seguem assim mesmo, e os dois primeiros trocam a janela web por outra: é a saída de uma tela travada, e o que a página guardava só para aquela janela se perde. Encerrar vale também para o Dock e o desligamento do Mac, que mandam o mesmo pedido; o sinal de término do processo (`kill`) encerra na hora, sem passar pela janela.
 
