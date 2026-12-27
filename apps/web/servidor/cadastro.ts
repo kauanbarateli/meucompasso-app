@@ -3,10 +3,12 @@ import { randomUUID } from "node:crypto";
 import { cadastro } from "@app/conta/contrato";
 import { cadastrar } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
+import { contarCadastro, obterChaveDeRede } from "@app/servidor/limites-de-abuso";
 import { pendenciasDePublicacao, TEXTOS, textosAtuais } from "../legal/textos.ts";
 import { lerCorpo } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
+import { origemDeRede } from "./origem-de-rede.ts";
 import { responsavelPelosDados } from "./responsavel.ts";
 
 /** Nomes que só existem na própria máquina. */
@@ -88,6 +90,21 @@ export async function criarContaPelaRota(pedido: Request): Promise<Response> {
       }),
     );
   try {
+    if (process.env.ABUSO_LIMITES_ATIVOS === "sim") {
+      const limiteRede = Number(process.env.LIMITE_CADASTRO_REDE_HORA ?? "10");
+      const limiteGeral = Number(process.env.LIMITE_CADASTRO_GERAL_HORA ?? "1000");
+      let contagem: Awaited<ReturnType<typeof contarCadastro>> = "dia_mudou";
+      for (let tentativa = 0; tentativa < 2 && contagem === "dia_mudou"; tentativa++) {
+        const { dia, chave } = await obterChaveDeRede(banco.conexoes);
+        const rede = origemDeRede(pedido.headers, process.env.CABECALHO_DE_REDE, chave, dia);
+        contagem = await contarCadastro(banco.conexoes, dia, rede, limiteRede, limiteGeral);
+      }
+      if (contagem === "dia_mudou") throw new Error("Contagem de cadastro indisponível.");
+      if (contagem === "desafio") {
+        registrar("desafio_necessario");
+        return recusar(429, "desafio_necessario", "Confirme que é uma pessoa para continuar.");
+      }
+    }
     const resultado = await cadastrar(
       { identidade, banco, agora: relogio.agora(), textos: textosAtuais() },
       lido.data,

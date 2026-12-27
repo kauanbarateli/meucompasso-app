@@ -10,6 +10,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `exportacao.ts` | pedido, montagem em segundo plano, entrega e remoção da cópia da conta |
 | `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
 | `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
+| `email.ts` | `criarCorreio`: a fila de envio dos e-mails da conta, cifrada, com repetição, limite por endereço, supressão e contagem do dia; `modeloDeEmail` ([ADR 0063](../../docs/adr/0063-fila-de-email.md)) |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
@@ -38,6 +39,7 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 - **O que o cliente autorizado pode é conferido a cada pedido**, na concessão da pessoa: as capacidades que valem são as atuais que ela também aceitou. O token não as carrega. Cookie e `Bearer` juntos são recusados. Decisão e limites no [ADR 0019](../../docs/adr/0019-autorizacao-unica-de-clientes.md).
 - **Campos de outro módulo.** Uma leitura pode usar `Contexto.temCapacidade` para esconder um campo de outro módulo. A própria operação continua exigindo a capacidade com que foi registrada.
 - **Número fora da faixa não entra.** `1e999` é recusado na leitura do pedido, sem recibo.
+- **Cadastro com limite em construção.** A contagem atômica considera a rede e o total do serviço em janelas de hora UTC; as recusas também contam, e a chave muda à meia-noite. Ameaça: muitos cadastros por robôs. Limite: o interruptor começa desligado e ainda não há desafio conectado, portanto esta etapa não autoriza abertura pública.
 - **Recuperação com limite.** Pedidos pelo mesmo endereço usam HMAC com a chave do serviço e uma janela deslizante de uma hora, com três admissões por padrão. A transação conta também as recusas, sem estender a espera com elas. Ameaça: inundar a caixa ou esgotar o provedor; limite: só o limite por endereço não impede muitos endereços diferentes, e a proteção por origem e geral ainda está em construção. A limpeza apaga os contadores após o vencimento e a folga.
 - **Diagnóstico sem conteúdo.** Tipo, nome registrado, canal, código, duração, contagem e identificador do pedido; de erro interno, a classe e o código do banco, nunca a mensagem.
 - **Confirmação de senha.** Para impedir que um cookie roubado baste para uma ação sensível, `confirmarSenha` confere a senha da própria sessão web no pedido da ação. A porta devolve só o resultado, usa o mesmo limite e a mesma normalização do cadastro, e distingue recusa da senha, sessão ausente, token e falha do serviço. O limite de tentativas será compartilhado com a entrada no MC03-04.

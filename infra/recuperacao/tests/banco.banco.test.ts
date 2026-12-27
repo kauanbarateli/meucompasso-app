@@ -77,6 +77,23 @@ afterAll(async () => {
   for (const pasta of pastas) rmSync(pasta, { recursive: true, force: true });
 });
 
+function conferirSemChave(conteudo: Buffer, byte: number) {
+  expect(conteudo.includes(Buffer.alloc(32, byte))).toBe(false);
+  expect(conteudo.includes(Buffer.from(byte.toString(16).padStart(2, "0").repeat(32)))).toBe(false);
+}
+
+it("a prova acusa uma cópia que contém a chave diária", async () => {
+  const origem = await cenario.origem();
+  await cenario.sql(
+    origem.base,
+    "INSERT INTO identity.daily_network_key (key_day, secret) VALUES (DATE '2026-03-16', decode(repeat('aa', 32), 'hex'))",
+  );
+  // Contraprova: dump sem a exclusão, com dados sintéticos, nunca publicado como cópia.
+  const comChave = origem.servidor.pgDump(["--format=custom", "--compress=0"]);
+  expect(comChave.includes(Buffer.from("aa".repeat(32)))).toBe(true);
+  expect(() => conferirSemChave(comChave, 0xaa)).toThrow();
+});
+
 it("não leva a chave diária de rede na cópia completa nem no trecho", async () => {
   const origem = await cenario.origem();
   const { armazem } = destino();
@@ -93,8 +110,7 @@ it("não leva a chave diária de rede na cópia completa nem no trecho", async (
   );
   const primeiroPonto = await copia(0);
   const completa = armazem.ler(lerPonto(armazem, primeiroPonto.ponto).full);
-  expect(completa.includes(Buffer.alloc(32, 0xaa))).toBe(false);
-  expect(completa.includes(Buffer.from("aa".repeat(32)))).toBe(false);
+  conferirSemChave(completa, 0xaa);
   const primeira = await restaurarEmBaseNova(armazem);
   expect(await cenario.sql(primeira, "SELECT key_day FROM identity.daily_network_key")).toEqual([]);
   await cenario.sql(
@@ -104,8 +120,7 @@ it("não leva a chave diária de rede na cópia completa nem no trecho", async (
   const segundoPonto = await copia(5);
   for (const nome of lerPonto(armazem, segundoPonto.ponto).segments) {
     const trecho = armazem.ler(nome);
-    expect(trecho.includes(Buffer.alloc(32, 0xbb))).toBe(false);
-    expect(trecho.includes(Buffer.from("bb".repeat(32)))).toBe(false);
+    conferirSemChave(trecho, 0xbb);
     expect(trecho.toString("utf8")).not.toContain("daily_network_key");
   }
   const segunda = await restaurarEmBaseNova(armazem);
@@ -615,6 +630,17 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO identity.recovery_rate_limit (subject_hash, accepted_at, attempts, allowed, expires_at)
        VALUES (repeat('h', 43), ARRAY[now()], 1, true, now() + interval '1 hour')`,
+    `INSERT INTO identity.registration_rate_limit (scope, subject_hash, window_end, attempts)
+       VALUES ('network', repeat('n', 43), now() + interval '1 hour', 1)`,
+    `INSERT INTO identity.email_outbox
+         (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)
+       SELECT gen_random_uuid(), owner_id, 'recuperacao', repeat('e', 43), decode('00', 'hex'),
+         now(), now() + interval '1 hour' FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_sent (id, address_hash, kind, sent_at)
+       VALUES (gen_random_uuid(), repeat('e', 43), 'recuperacao', now())`,
+    `INSERT INTO identity.email_suppression (address_hash, reason, expires_at)
+       VALUES (repeat('s', 43), 'devolvido', now() + interval '1 day')`,
+    `INSERT INTO identity.email_count (day, outcome, total) VALUES ('2026-03-16', 'enviado', 1)`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.

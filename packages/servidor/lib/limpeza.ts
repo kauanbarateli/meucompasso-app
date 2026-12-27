@@ -106,6 +106,25 @@ const DE_AUTORIZACAO: ReadonlyArray<{
                           WHERE t."authorizationCodeId" = g.code_hash)
         LIMIT ${linhas})`,
   },
+  {
+    tabela: "identity.email_outbox",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_outbox WHERE id IN (
+        SELECT id FROM identity.email_outbox WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_sent",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_sent WHERE id IN (
+        SELECT id FROM identity.email_sent WHERE sent_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_suppression",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_suppression WHERE address_hash IN (
+        SELECT address_hash FROM identity.email_suppression
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
 ];
 
 /**
@@ -144,6 +163,19 @@ export const DA_IDENTIDADE: ReadonlyArray<{
     apagar: async (banco: Transacao, corte: Instante, linhas: number) =>
       Number((await lote(corte, linhas).execute(banco)).numAffectedRows ?? 0),
   })),
+  {
+    tabela: "identity.registration_rate_limit",
+    apagar: async (banco, corte, linhas) =>
+      Number(
+        (
+          await sql`
+        DELETE FROM identity.registration_rate_limit WHERE (scope, subject_hash, window_end) IN (
+          SELECT scope, subject_hash, window_end FROM identity.registration_rate_limit
+           WHERE window_end <= ${corte}::timestamptz + interval '1 day' LIMIT ${linhas})
+      `.execute(banco)
+        ).numAffectedRows ?? 0,
+      ),
+  },
   {
     tabela: "identity.daily_network_key",
     apagar: async (banco) => {

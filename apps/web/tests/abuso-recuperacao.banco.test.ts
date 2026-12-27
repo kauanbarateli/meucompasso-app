@@ -43,7 +43,7 @@ it("limita recuperação concorrente sem revelar a existência do endereço", as
   ]);
   expect(new Set(await Promise.all(respostas.map((resposta) => resposta.text()))).size).toBe(1);
   expect(respostas.every((resposta) => resposta.status === 200)).toBe(true);
-  await new Promise<void>((pronto) => setImmediate(pronto));
+  await montagem().assentarEntregas();
   expect(montagem().caixaDeEmail?.retirar(email)).toHaveLength(3);
   expect(montagem().caixaDeEmail?.retirar(ausente)).toHaveLength(0);
   const contadores = await ambiente.comoAdmin<{ subject_hash: string; attempts: string }>(
@@ -56,6 +56,6 @@ it("limita recuperação concorrente sem revelar a existência do endereço", as
     "UPDATE identity.recovery_rate_limit SET accepted_at = ARRAY[clock_timestamp() - interval '2 hours'], expires_at = clock_timestamp() - interval '1 hour'",
   );
   expect((await pedir(email)).status).toBe(200);
-  await new Promise<void>((pronto) => setImmediate(pronto));
+  await montagem().assentarEntregas();
   expect(montagem().caixaDeEmail?.retirar(email)).toHaveLength(1);
 });

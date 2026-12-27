@@ -57,8 +57,46 @@ it("a pessoa e o executor não leem a chave", async () => {
   await ambiente.comoAdmin(
     "INSERT INTO identity.daily_network_key (key_day, secret) VALUES ((now() AT TIME ZONE 'UTC')::date - 3, decode(repeat('aa', 32), 'hex'))",
   );
+  const segredo = Buffer.alloc(32, 0xdd);
+  const erro = await ambiente.banco.conexoes
+    .query(
+      "INSERT INTO identity.daily_network_key (key_day, secret) VALUES (CURRENT_DATE + 1, $1)",
+      [segredo],
+    )
+    .then(
+      () => null,
+      (falha: Error) => falha,
+    );
+  expect(erro).toBeInstanceOf(Error);
+  expect(String(erro)).not.toContain(segredo.toString("hex"));
+  expect((erro as Error & { detail?: string }).detail ?? "").not.toContain(segredo.toString("hex"));
   const limpeza = await ambiente.banco.comoExecutor((tx) =>
     sql<{ total: string }>`SELECT identity.discard_expired_network_keys() AS total`.execute(tx),
   );
   expect(Number(limpeza.rows[0]?.total)).toBe(1);
+});
+
+it("uma falha do banco não devolve a chave diária nem o detalhe interno", async () => {
+  await ambiente.comoAdmin(`
+    CREATE FUNCTION public.falha_chave_sintetica() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'falha sintética' USING DETAIL = 'MARCADOR-' || encode(NEW.secret, 'hex');
+    END;
+    $$;
+    CREATE TRIGGER falha_chave_sintetica BEFORE INSERT ON identity.daily_network_key
+      FOR EACH ROW EXECUTE FUNCTION public.falha_chave_sintetica()`);
+  try {
+    const erro = await obterChaveDeRede(ambiente.banco.conexoes).then(
+      () => null,
+      (falha: Error & { detail?: string; where?: string }) => falha,
+    );
+    expect(erro).toBeInstanceOf(Error);
+    expect(
+      JSON.stringify({ mensagem: erro?.message, detalhe: erro?.detail, contexto: erro?.where }),
+    ).not.toContain("MARCADOR-");
+  } finally {
+    await ambiente.comoAdmin(`
+      DROP TRIGGER falha_chave_sintetica ON identity.daily_network_key;
+      DROP FUNCTION public.falha_chave_sintetica()`);
+  }
 });
