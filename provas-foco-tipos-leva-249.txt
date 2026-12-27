@@ -1,0 +1,37 @@
+provas/foco-tipos-leva-249 (79aac09eb6146553024273d8b8fa37bf1ae1dc25): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 37 s
+  $ tsc -b
+  infra/operacao/tests/sonda.test.ts(1,26): error TS2307: Cannot find module '@app/base/tempo' or its corresponding type declarations.
+  infra/operacao/tests/sonda.test.ts(2,35): error TS2307: Cannot find module '@app/servidor/diagnostico' or its corresponding type declarations.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2119 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ import-nao-resolvido: infra/operacao/tests/sonda.test.ts → @app/base/tempo
+    Import que não aponta para nada escapa das outras regras.
+  ✖ import-nao-resolvido: infra/operacao/tests/sonda.test.ts → @app/servidor/diagnostico
+    Import que não aponta para nada escapa das outras regras.
+  2 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
