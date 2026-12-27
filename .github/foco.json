@@ -1,0 +1,1 @@
+{"testes": ["packages/sync", "packages/cliente", "apps/mac/tests", "modules/tarefas", "apps/web/tests/clickup-integracao.banco.test.ts", "apps/web/tests/clickup-avisos.banco.test.ts", "apps/web/tests/clickup-busca.banco.test.ts", "apps/web/tests/projetos.banco.test.ts"]}
