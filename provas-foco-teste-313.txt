@@ -1,0 +1,5 @@
+provas/foco-teste-313 (9fbfe13444da8acc66e3448b1b73573b7dc8c4cd): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 55 s, 185 passaram, 1 falharam, 0 pulados
+  1x as telas não chamam diálogos nativos que bloqueiam o Mac ⇒ TypeError: Cannot read properties of undefined (reading 'Latest') at /home/runner/work/meucompasso-app/meucompasso-app/config/fronteiras/tests/sem-dialogos-nativos.test.ts:19:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6
