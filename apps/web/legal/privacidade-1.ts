@@ -174,11 +174,6 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
         },
         {
-          nome: "A ordem em que você organiza suas tarefas no quadro.",
-          paraQue: "Mostrar os cartões na ordem que você escolheu.",
-          prazo: "Até a tarefa ser apagada de vez ou a conta ser excluída.",
-        },
-        {
           nome: "Os livros que você cadastrou: título, autor, edição e total de páginas.",
           paraQue: "Organizar a Biblioteca e mostrar a sua leitura atual.",
           prazo: "Até você excluir a conta.",

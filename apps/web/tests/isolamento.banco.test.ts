@@ -24,10 +24,6 @@ const ENTIDADES = [
     resto: { description: { next: "" }, due_on: { next: null } },
     /** Comandos próprios da entidade, além de criar, editar e excluir. */
     proprios: [
-      {
-        comando: "moverTarefa",
-        changes: { board_move: { seen: null, next: { column: "done", before_id: null } } },
-      },
       { comando: "iniciarTarefa", changes: { status: { seen: "open", next: "in_progress" } } },
       { comando: "pausarTarefa", changes: { status: { seen: "in_progress", next: "paused" } } },
       { comando: "cancelarTarefa", changes: { status: { seen: "open", next: "cancelled" } } },
@@ -330,21 +326,6 @@ describe("toda tabela com dado de pessoa", () => {
   });
 
   it("não mostra a B nem deixa B mexer em linha de A", async () => {
-    const tarefa = ambiente.novoId();
-    await a.comando("criarTarefa", {
-      entity_id: tarefa,
-      changes: {
-        title: { next: "Com lugar no quadro" },
-        description: { next: "" },
-        due_on: { next: null },
-      },
-    });
-    const movimento = await a.comando("moverTarefa", {
-      entity_id: tarefa,
-      observed_version: 1,
-      changes: { board_move: { seen: null, next: { column: "done", before_id: null } } },
-    });
-    expect(movimento.corpo.receipt.result).toBe("applied");
     await contexto(a, ({ banco }) =>
       sql`INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
           VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x', ${ambiente.novoId()}, now())`.execute(

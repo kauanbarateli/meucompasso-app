@@ -1,7 +1,6 @@
 /** Formato validado dos comandos e das consultas, com os limites do módulo. */
 import { diaCivil, fuso, instante } from "@app/base/tempo";
 import { z } from "zod";
-import { COLUNAS_DO_QUADRO } from "./dominio.ts";
 
 export const LIMITES = { titulo: 200, descricao: 10_000 } as const;
 
@@ -47,13 +46,6 @@ export const exclusaoDeTarefa = z.strictObject({});
 export const restauracaoDeTarefa = z.object({ deleted: z.literal(false) });
 export const conclusaoDeTarefa = z.object({ status: z.literal("done") });
 export const reaberturaDeTarefa = z.object({ status: z.literal("open") });
-
-export const movimentoDaTarefa = z.strictObject({
-  board_move: z.strictObject({
-    column: z.enum(COLUNAS_DO_QUADRO),
-    before_id: z.uuid().toLowerCase().nullable(),
-  }),
-});
 
 export const semEntrada = z.object({});
 export const filtroDeTarefas = z.object({
