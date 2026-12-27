@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-277 (9879a41332a7e5d6c64ffd5c55541c855fbb3b3d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 35 s
+  $ tsc -b
+  packages/servidor/tests/corpo-lento.banco.test.ts(204,5): error TS2379: Argument of type '{ banco: Banco; sessoes: VerificadorDeSessao; conta: LeitorDeConta; relogio: Relogio; ids: GeradorDeIds; aceitesExigidos?: Readonly<Record<string, number>>; origem: string; chave: string; ... 9 more ...; modulo
+    Types of property 'modulos' are incompatible.
+      Type '(ModuloNoServidor | { id: string; rotulosDeCapacidade?: Readonly<Record<string, string>>; nuncaDesliga?: true; foraDoLote?: true; desativacao?: Desativacao; ... 19 more ...; consultas: ...; })[]' is not assignable to type 'readonly ModuloNoServidor[]'.
+        Type 'ModuloNoServidor | { id: string; rotulosDeCapacidade?: Readonly<Record<string, string>>; nuncaDesliga?: true; foraDoLote?: true; desativacao?: Desativacao; ... 19 more ...; consultas: ...; }' is not assignable to type 'ModuloNoServidor' with 'exactOptionalPropertyTypes: true'. Consider a
+          Type '{ id: string; rotulosDeCapacidade?: Readonly<Record<string, string>>; nuncaDesliga?: true; foraDoLote?: true; desativacao?: Desativacao; liberado?(titular: Id): boolean; antesDeApagar?: Readonly<Record<string, Excluidos["apagarAnteriores"]>>; ... 17 more ...; consultas: ...; }' is not 
+            Types of property 'consultas' are incompatible.
+              Type '{ listaDeAnotacoes: { capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; entrada: ZodType<object, unknown, $ZodTypeInternals<object, unknown>>; ... 5 more ...; entradaNoCorpo: boolean; }; }' is not assignable to type 'Record<string, Cons
+                Property 'listaDeAnotacoes' is incompatible with index signature.
+                  Type '{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; entrada: ZodType<object, unknown, $ZodTypeInternals<object, unknown>>; ... 5 more ...; entradaNoCorpo: boolean; }' is not assignable to type 'Consulta<any, any>' with 'exactOptiona
+                    Type '{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; entrada: ZodType<object, unknown, $ZodTypeInternals<object, unknown>>; ... 5 more ...; entradaNoCorpo: boolean; }' is not assignable to type '{ capacidade: string; soNoAplicativo
+                      Type '{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; entrada: ZodType<object, unknown, $ZodTypeInternals<object, unknown>>; ... 5 more ...; entradaNoCorpo: boolean; }' is not assignable to type '{ entradaNoCorpo?: true; entrada: 
+                        Types of property 'entradaNoCorpo' are incompatible.
+                          Type 'boolean' is not assignable to type 'true'.
+  packages/servidor/tests/corpo-lento.banco.test.ts(204,5): error TS2379: Argument of type '{ banco: Banco; sessoes: VerificadorDeSessao; conta: LeitorDeConta; relogio: Relogio; ids: GeradorDeIds; aceitesExigidos?: Readonly<Record<string, number>>; origem: string; chave: string; ... 9 more ...; modulo
+    Types of property 'modulos' are incompatible.
+      Type '(ModuloNoServidor | { id: string; rotulosDeCapacidade?: Readonly<Record<string, string>>; nuncaDesliga?: true; foraDoLote?: true; desativacao?: Desativacao; ... 19 more ...; consultas: ...; })[]' is not assignable to type 'readonly ModuloNoServidor[]'.
+        Type 'ModuloNoServidor | { id: string; rotulosDeCapacidade?: Readonly<Record<string, string>>; nuncaDesliga?: true; foraDoLote?: true; desativacao?: Desativacao; ... 19 more ...; consultas: ...; }' is not assignable to type 'ModuloNoServidor' with 'exactOptionalPropertyTypes: true'. Consider a
+          Type '{ id: string; rotulosDeCapacidade?: Readonly<Record<string, string>>; nuncaDesliga?: true; foraDoLote?: true; desativacao?: Desativacao; liberado?(titular: Id): boolean; antesDeApagar?: Readonly<Record<string, Excluidos["apagarAnteriores"]>>; ... 17 more ...; consultas: ...; }' is not 
+            Types of property 'consultas' are incompatible.
+              Type '{ listaDeAnotacoes: { capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; entrada: ZodType<object, unknown, $ZodTypeInternals<object, unknown>>; ... 5 more ...; entradaNoCorpo: boolean; }; }' is not assignable to type 'Record<string, Cons
+                Property 'listaDeAnotacoes' is incompatible with index signature.
+                  Type '{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; entrada: ZodType<object, unknown, $ZodTypeInternals<object, unknown>>; ... 5 more ...; entradaNoCorpo: boolean; }' is not assignable to type 'Consulta<any, any>' with 'exactOptiona
+                    Type '{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; entrada: ZodType<object, unknown, $ZodTypeInternals<object, unknown>>; ... 5 more ...; entradaNoCorpo: boolean; }' is not assignable to type '{ capacidade: string; soNoAplicativo
+                      Type '{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; entrada: ZodType<object, unknown, $ZodTypeInternals<object, unknown>>; ... 5 more ...; entradaNoCorpo: boolean; }' is not assignable to type '{ entradaNoCorpo?: true; entrada: 
+                        Types of property 'entradaNoCorpo' are incompatible.
+                          Type 'boolean' is not assignable to type 'true'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2173 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
