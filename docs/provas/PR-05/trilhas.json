@@ -1,0 +1,74 @@
+{
+  "medidoEm": "2026-12-26T14:58:15.188Z",
+  "postgres": "18, no contêiner, 512 MB",
+  "copiaCompleta": {
+    "bytesDeDados": 3822190
+  },
+  "intervaloVazio": {
+    "wal": {
+      "bytes": 546,
+      "idasEVoltas": 3,
+      "duracaoMs": 3,
+      "itens": 0,
+      "acordadoNoNeonMsProjetado": 171
+    },
+    "gatilho": {
+      "bytes": 780,
+      "idasEVoltas": 7,
+      "duracaoMs": 4,
+      "itens": 0,
+      "acordadoNoNeonMsProjetado": 396
+    }
+  },
+  "intervaloMovimentado": {
+    "carga": "200 criarTarefa pela API, 200 edições em 50 tarefas, 20 exclusões",
+    "wal": {
+      "bytes": 753158,
+      "idasEVoltas": 4,
+      "duracaoMs": 10,
+      "itens": 2227,
+      "acordadoNoNeonMsProjetado": 234
+    },
+    "gatilho": {
+      "bytes": 368075,
+      "idasEVoltas": 12,
+      "duracaoMs": 23,
+      "itens": 851,
+      "acordadoNoNeonMsProjetado": 695
+    }
+  },
+  "custoNaOrigem": {
+    "semNada": {
+      "gravacoes": 500,
+      "walBytes": 228144,
+      "duracaoMs": 151
+    },
+    "comGatilho": {
+      "gravacoes": 500,
+      "walBytes": 351168,
+      "duracaoMs": 147
+    },
+    "comWalLogico": {
+      "gravacoes": 500,
+      "walBytes": 402448,
+      "duracaoMs": 136
+    }
+  },
+  "foraDeOrdem": {
+    "wal": {
+      "lentaNaPrimeira": false,
+      "lentaNaSegunda": true
+    },
+    "gatilho": {
+      "lentaNaPrimeira": false,
+      "lentaNaSegunda": true
+    },
+    "cursorPorNumero": {
+      "lentaNaSegunda": false
+    }
+  },
+  "retidoNaOrigemApos500GravacoesSemLeitura": {
+    "walBytes": 1727840,
+    "gatilhoBytes": 671744
+  }
+}
