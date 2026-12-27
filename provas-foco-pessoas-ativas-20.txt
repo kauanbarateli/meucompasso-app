@@ -1,0 +1,4 @@
+provas/foco-pessoas-ativas-20 (2b8892852455a151688d464572b6f48b081accf8): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 90 s, 209 passaram, 0 falharam, 0 pulados
