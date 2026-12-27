@@ -1,0 +1,50 @@
+provas/foco-tipos-moldura (08d9cc8c8b6f272ee80f13b363f295bdc0946e4f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 21 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/biblioteca.spec.ts:3:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+    × Sort the imported names.
+      1 │ import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
+      2 │ import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+    > 3 │ import { type OpcoesDoRoteiro, expect, test } from "./casca.ts";
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      4 │
+      5 │ const estreitas = process.env.MC16_CAPTURAS === "estreitas";
+    i Safe fix: Organize imports and exports (Biome)
+        1   1 │   import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
+        2   2 │   import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
+        3     │ - import·{·type·OpcoesDoRoteiro,·expect,·test·}·from·"./casca.ts";
+            3 │ + import·{·expect,·type·OpcoesDoRoteiro,·test·}·from·"./casca.ts";
+        4   4 │
+        5   5 │   const estreitas = process.env.MC16_CAPTURAS === "estreitas";
+  apps/web/roteiro/biblioteca.spec.ts:108:25 lint/correctness/noEmptyPattern ━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Unexpected empty object pattern.
+      106 │   test.skip(({ casca }) => casca !== "next", "A casca em memória usa o armazém da aba.");
+      107 │   let navegador: Browser;
+    > 108 │   test.beforeAll(async ({}, { project }) => {
+          │                         ^^
+      109 │     if ((project.use as Partial<OpcoesDoRoteiro>).casca === "memoria") return;
+      110 │     // O projeto next passa --lang ao Chromium. O WebKit no Linux encerra com esse argumento.
+    i An empty pattern does not create any variables, but it can still throw an error for an invalid value.
+    i Add the names you want to extract, or remove the pattern.
+  apps/web/roteiro/cadastro.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       88  88 │             status: resposta.status(),
+       89  89 │             contemTarefa: resposta.ok()
+       90     │ - ············?·(await·resposta.json()).data.tarefas.some(({·id·}:·{·id:·string·})·=>·id·===·entity_id)
+           90 │ + ············?·(await·resposta.json()).data.tarefas.some(
+           91 │ + ················({·id·}:·{·id:·string·})·=>·id·===·entity_id,
+           92 │ + ··············)
+       91  93 │               : null,
+       92  94 │           }))
+  apps/web/roteiro/capturas-percurso.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       92  92 │           if (tema === "dark" && saudacao === "Bom dia, Pessoa." && largura === 1280) {
+       93  93 │             const mutacao = await page.addStyleTag({
+       94     │ - ············content:·".painel-cabecalho·h1·span·{·color:·#ff00ff·!important;·transition:·none·!important;·}",
+           94 │ + ············content:
+           95 │ + ··············".painel-cabecalho·h1·span·{·color:·#ff00ff·!important;·transition:·none·!important;·}",
+       95  96 │             });
+       96  97 │             try {
