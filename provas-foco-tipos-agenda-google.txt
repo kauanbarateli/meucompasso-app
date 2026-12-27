@@ -1,4 +1,4 @@
-provas/foco-tipos-agenda-google (eb820fe2b8a17adb96b8a1b69196ab7c38f7776f): VERDE
+provas/foco-tipos-agenda-google (17621834cf12370d2c6543fa27b7506c13ddd05e): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 24 s
+tipos: success, 22 s
