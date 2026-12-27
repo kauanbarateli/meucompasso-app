@@ -1,0 +1,10 @@
+provas/foco-agenda-cor4 (eedb4a832330d6c0d7510091a00eb3d48b94fdd0): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 56 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  ../../modules/agenda/lib/janela-evento.tsx(885,30): error TS2741: Property 'id' is missing in type '{ title: string; category: "meetings" | "personal" | "study" | "work"; location?: string | undefined; description?: string | undefined; schedule: { date: DiaCivil; time_zone: Fuso; time: string; durat
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
