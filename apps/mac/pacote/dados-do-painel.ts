@@ -23,9 +23,10 @@ const objeto = (valor: unknown): valor is Record<string, unknown> =>
 const linhaDaCopia = respostaTarefasDeHoje.shape.tarefas.element.omit({ atrasada: true });
 
 function lerTarefa(valor: unknown): TarefaDoDia {
-  const linha = linhaDaCopia.parse(valor);
+  const { source, ...linha } = linhaDaCopia.parse(valor);
   return {
     ...linha,
+    ...(source && { source }),
     id: identificador(linha.id),
     due_on: linha.due_on ? diaCivil(linha.due_on) : null,
     due_time: linha.due_time ?? null,
