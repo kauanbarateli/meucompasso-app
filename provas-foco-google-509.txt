@@ -1,0 +1,8 @@
+provas/foco-google-509 (6de1e18e68b331b05a791fa50b7877bc14e2134a): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 38 s, 78 passaram, 2 falharam, 2 pulados
+  1x a conta simulada pede reconexão, com a tela de pé e nada enviado ao Google ⇒ AssertionError: expected [ 'conectado' ] to deeply equal [ 'ativa' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/google-de-verdade.banco.test.ts:139:60 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  1x o seletor volta para o endereço que o comando manda cadastrar ⇒ Error: Pedido ao seletor inválido. at enderecoDoSeletorDoGoogle (/home/runner/work/meucompasso-app/meucompasso-app/packages/conectores/google/drive.ts:289:11) at Object.endereco (/home/runner/work/meucompasso-app/meucompasso-app/modules/conexoes/lib/calendarios-google.ts:155:11) at /home/runner/work
+  diferença: -   "ativa",
+  diferença: +   "conectado",
