@@ -1,0 +1,66 @@
+/** Regras de Estudos; datas e horários entram pela conta, nunca pelo relógio global. */
+import { type DiaCivil, diaCivilDe, type Fuso, type Instante } from "@app/base/tempo";
+import { progresso } from "@app/projetos/dominio";
+
+/** A tela do plano agrupa as sessões por semana como a Agenda conta as semanas. */
+export { inicioDaSemana } from "@app/agenda/dominio";
+
+export const ID_DA_PREFERENCIA_DE_ESTUDOS = "01990000-0000-7000-8000-000000000004";
+
+export interface AulaParaContagem {
+  concluida: boolean;
+}
+export type SituacaoDaMateria = "a_comecar" | "em_andamento" | "concluida";
+export interface Prova {
+  nome: string;
+  data: DiaCivil | null;
+}
+
+/** Projetos mantém a única conta; cada aula é uma unidade, nunca uma média de matérias. */
+export function contagemDeAulas(materias: Iterable<Iterable<AulaParaContagem>>) {
+  const situacoes: ("done" | "open")[] = [];
+  for (const materia of materias)
+    for (const aula of materia) situacoes.push(aula.concluida ? "done" : "open");
+  return progresso(situacoes);
+}
+
+/** A pessoa pode trocar a sugestão; ela não altera as aulas. */
+export function situacaoSugerida(aulas: readonly AulaParaContagem[]): SituacaoDaMateria {
+  if (!aulas.some((aula) => aula.concluida)) return "a_comecar";
+  return aulas.every((aula) => aula.concluida) ? "concluida" : "em_andamento";
+}
+
+/** A diferença é de dias civis e não de horas, inclusive na mudança de fuso. */
+export function fraseDaProva(data: DiaCivil, agora: Instante, fuso: Fuso): string | null {
+  const hoje = diaCivilDe(agora, fuso);
+  const dias = Math.round(
+    (Date.parse(`${data}T00:00:00Z`) - Date.parse(`${hoje}T00:00:00Z`)) / 86400000,
+  );
+  if (dias < 0) return null;
+  if (dias === 0) return "É hoje";
+  if (dias === 1) return "É amanhã";
+  return `Faltam ${dias} dias`;
+}
+
+export function proximaProva<T extends Prova>(
+  provas: readonly T[],
+  agora: Instante,
+  fuso: Fuso,
+): T | null {
+  const hoje = diaCivilDe(agora, fuso);
+  return (
+    [...provas]
+      .filter((prova) => prova.data !== null && prova.data >= hoje)
+      .sort((a, b) => (a.data ?? "").localeCompare(b.data ?? ""))[0] ?? null
+  );
+}
+
+/** A escolha da placa vem do identificador, sem interpretar o nome da matéria. */
+export function iconeDaMateria(id: string): "book" | "type" | "palette" | "panels" | "graduation" {
+  const opcoes = ["book", "type", "palette", "panels", "graduation"] as const;
+  const numero = [...id].reduce(
+    (soma, letra) => (soma * 31 + letra.charCodeAt(0)) % opcoes.length,
+    0,
+  );
+  return opcoes[numero] ?? "book";
+}
