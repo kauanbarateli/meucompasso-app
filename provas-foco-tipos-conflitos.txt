@@ -1,4 +1,4 @@
-provas/foco-tipos-conflitos (98e43f3f9e26bf591d9a5aef940b19ef7f2409d5): VERDE
+provas/foco-tipos-conflitos (36cf5668819b7be665cec26023e55f9a319907ec): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 27 s
+tipos: success, 25 s
