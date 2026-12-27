@@ -406,3 +406,30 @@ it("um tipo registrado respeita a conta e desaparece quando perde a capacidade",
   const restante = await receber(acesso, null, semPermissao, solicitados);
   expect(restante.corpo.changes).toMatchObject([{ type: "tarefa", entity_id: idA }]);
 });
+
+it("recebe outro tipo quando o módulo de tarefas está desligado", async () => {
+  const a = await pessoaComAceite();
+  const id = await criar(a, "Dado sintético");
+  const contaComCopia = {
+    ...contaNoServidor,
+    copia: [{ tipo: "sintetico", consulta: "consultaSintetica", vista: "sync_task_records" }],
+    consultas: {
+      ...contaNoServidor.consultas,
+      consultaSintetica: {
+        ...tarefasNoServidor.consultas.listaDeTarefas,
+        capacidade: "tarefas.ler",
+      },
+    },
+  };
+  const api = criarApi({
+    ...ambiente.fontes,
+    modulos: [contaComCopia, { ...tarefasNoServidor, liberado: () => false }],
+    aceitesExigidos: exigidos(),
+  });
+  const { acesso } = await mac(ambiente).entrar(a);
+  const resposta = await receber(acesso, null, api, ["tarefa", "sintetico"]);
+  expect(resposta.corpo).toMatchObject({
+    status: "ok",
+    changes: [{ type: "sintetico", entity_id: id }],
+  });
+});

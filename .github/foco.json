@@ -1,1 +1,1 @@
-{"testes": ["apps/mac/tests/recebimento.banco.test.ts", "packages/sync/tests", "apps/mac/tests/contrato-dos-modulos.test.ts"]}
+{"testes": ["apps/mac/tests", "packages/sync/tests", "packages/servidor/tests", "modules/tarefas/tests"]}

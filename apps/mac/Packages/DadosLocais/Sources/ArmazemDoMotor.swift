@@ -175,6 +175,11 @@ public final class ArmazemDoMotor {
         guard let primeiro = id.firstIndex(of: "."),
             [LinhasDoMotor.copia, LinhasDoMotor.carga, LinhasDoMotor.fila].contains(String(id[...primeiro]))
         else { return false }
-        return UUID(uuidString: String(id[id.index(after: primeiro)...])) != nil
+        let resto = String(id[id.index(after: primeiro)...])
+        let partes = resto.split(separator: "~", omittingEmptySubsequences: false)
+        guard let ultimo = partes.last, UUID(uuidString: String(ultimo)) != nil else { return false }
+        if partes.count == 1 { return true }
+        return !id.hasPrefix(LinhasDoMotor.fila) && partes.count >= 2 &&
+            !partes.dropLast().joined(separator: "~").isEmpty
     }
 }
