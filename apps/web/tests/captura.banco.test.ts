@@ -182,6 +182,100 @@ describe("converter em tarefa", () => {
   });
 });
 
+describe("o que quem só pode ver capturas enxerga", () => {
+  it("vê que a captura virou tarefa, e não o título que só Tarefas mostra", async () => {
+    const id = await capturar(a);
+    const destino = ambiente.novoId();
+    await a.comando("converterCaptura", conversao(id, destino));
+    const edicao = await a.comando("editarTarefa", {
+      entity_id: destino,
+      observed_version: 1,
+      changes: {
+        title: {
+          seen: "Ligar para o contador sintético",
+          next: "Título que só Tarefas mostra",
+        },
+      },
+    });
+    expect(edicao.corpo.receipt?.result).toBe("applied");
+    const acesso = await mac(ambiente).entrar(a);
+
+    const resposta = await ambiente.api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/capturas`, {
+        headers: { authorization: `Bearer ${acesso.acesso}` },
+      }),
+    );
+
+    expect(resposta.status).toBe(200);
+    const texto = await resposta.text();
+    expect(texto).toContain(destino);
+    expect(texto).not.toContain("Título que só Tarefas mostra");
+  });
+});
+
+describe("um destino que não está liberado para a conta", () => {
+  it("não recebe nada pela conversão, e a captura continua pendente", async () => {
+    const semBiblioteca = await abrirAmbiente({
+      modulos: MODULOS.map((modulo) =>
+        modulo.id === "biblioteca" ? { ...modulo, liberado: () => false } : modulo,
+      ),
+      conta: CONTA,
+    });
+    try {
+      const pessoa = await semBiblioteca.pessoa();
+      const id = semBiblioteca.novoId();
+      await pessoa.comando("criarCaptura", { entity_id: id, changes: novos({ text: "Livro" }) });
+
+      const resposta = await pessoa.comando(
+        "converterCaptura",
+        conversao(id, semBiblioteca.novoId(), "livro", livro),
+      );
+
+      expect(resposta.corpo.receipt).toBeUndefined();
+      expect(resposta.corpo.error?.code).toBe("sem_permissao");
+      expect((await capturas(pessoa)).pendentes).toMatchObject([{ id, version: 1 }]);
+    } finally {
+      await semBiblioteca.fechar();
+    }
+  });
+});
+
+describe("pedir por uma captura de outra conta", () => {
+  it("não traz nada, nem pelo identificador nem como ponto de partida da página", async () => {
+    const deA = await capturar(a);
+    await capturar(b, "Captura de B");
+
+    for (const parametros of [{ id: deA }, { antes: deA }]) {
+      const { corpo } = await b.consulta("capturas", parametros);
+      expect(corpo.data).toMatchObject({ pendentes: [], arquivadas: [], convertidas: [] });
+    }
+  });
+});
+
+describe("a lista de capturas longas", () => {
+  it("vem em páginas que cabem na ponte do Mac, sem faltar nem repetir", async () => {
+    await ambiente.comoAdmin(
+      `INSERT INTO captures (owner_id, id, version, content, created_at, changed_at, changed_channel)
+       SELECT $1, gen_random_uuid(), 1, repeat('a', 10000), now() - make_interval(secs => n), now(), 'web'
+         FROM generate_series(1, 120) AS n`,
+      [a.titular],
+    );
+    const vistas: string[] = [];
+    let antes: string | undefined;
+    for (let pagina = 0; pagina < 10; pagina += 1) {
+      const { corpo } = await a.consulta("capturas", antes ? { antes } : undefined);
+      // Ponte.limite, no pacote da casca do Mac.
+      expect(Buffer.byteLength(JSON.stringify(corpo))).toBeLessThanOrEqual(1_048_576);
+      vistas.push(...corpo.data.pendentes.map((item: { id: string }) => item.id));
+      antes = vistas.at(-1);
+      if (!corpo.data.mais) break;
+    }
+
+    expect(vistas).toHaveLength(120);
+    expect(new Set(vistas).size).toBe(120);
+  });
+});
+
 describe("desfazer a conversão", () => {
   async function convertida(tipo = "tarefa", campos: object = {}) {
     const id = await capturar(a);
@@ -199,6 +293,30 @@ describe("desfazer a conversão", () => {
     expect(resposta.corpo).toMatchObject({ receipt: { result: "applied", version: 3 } });
     expect(await tarefas(a)).toMatchObject([{ id: destino, deleted: true }]);
     expect((await capturas(a)).pendentes).toMatchObject([{ id, version: 3 }]);
+  });
+
+  it("com tempo reservado na Agenda, recusa com o motivo, e a reserva continua", async () => {
+    const { id, destino } = await convertida();
+    const reserva = await a.comando("criarReserva", {
+      entity_id: ambiente.novoId(),
+      changes: novos({
+        task_id: destino,
+        quando: {
+          date: "2026-03-16",
+          time: "14:00",
+          time_zone: "America/Sao_Paulo",
+          duration_minutes: 30,
+        },
+      }),
+    });
+    expect(reserva.corpo.receipt?.result).toBe("applied");
+
+    const desfeita = await a.comando("desfazerConversao", desfazimento(id, destino));
+
+    expect(desfeita.corpo.receipt).toMatchObject({ result: "rejected", code: "destino_mudou" });
+    expect(desfeita.corpo.receipt?.message).toContain("como nasceu");
+    const semana = await a.consulta("semanaDaAgenda", { date: "2026-03-16" });
+    expect(semana.corpo.data.occurrences).toHaveLength(1);
   });
 
   it("com a tarefa já alterada, não apaga nada", async () => {

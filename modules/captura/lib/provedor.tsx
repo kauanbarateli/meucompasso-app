@@ -1,7 +1,7 @@
 /** Capturar de qualquer tela: a janela, o atalho e o aviso com Desfazer. */
 
 import type { Comando } from "@app/cliente/dados";
-import { useRevalidar } from "@app/cliente/interface";
+import { useCliente, useRevalidar } from "@app/cliente/interface";
 import { Botao, Icone } from "@app/ui";
 import {
   createContext,
@@ -12,8 +12,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { respostaCapturas } from "../contrato.ts";
 import { CONSULTAS, desfazerConversao, editar, excluir } from "./comandos.ts";
-import type { DestinoNaTela } from "./destinos.ts";
+import { type DestinoNaTela, destinoQueJaHavia } from "./destinos.ts";
 import { useEnvio } from "./envio.ts";
 import { type Feito, JanelaDeCaptura, type Modo } from "./janela.tsx";
 
@@ -45,7 +46,10 @@ function avisoDoFeito(feito: Feito, texto: string | null, origem: HTMLElement | 
   if (destino) {
     const virou = `Virou ${destino.tipo.rotulo.toLowerCase()}.`;
     return {
-      texto: nesteAparelho ? `Salvo neste Mac. ${virou}` : virou,
+      // Na fila, ainda não virou nada: o aviso não diz que virou antes do envio.
+      texto: nesteAparelho
+        ? `Salvo neste Mac. Vira ${destino.tipo.rotulo.toLowerCase()} quando for enviado.`
+        : virou,
       origem,
       desfazer: {
         comando: desfazerConversao(
@@ -104,6 +108,7 @@ export function ProvedorDeCaptura({
   const [aviso, setAviso] = useState<(Aviso & { numero: number }) | null>(null);
   const numeros = useRef(0);
   const revalidar = useRevalidar();
+  const { dados: porta } = useCliente();
   const { emOrdem, enviando } = useEnvio();
 
   const abrir = useCallback((modo: Modo = { tipo: "nova" }, acionador?: HTMLElement | null) => {
@@ -126,6 +131,25 @@ export function ProvedorDeCaptura({
     document.addEventListener("keydown", atalho);
     return () => document.removeEventListener("keydown", atalho);
   }, [abrir]);
+
+  /** O aviso diz o destino que a captura tem, e não o que acabou de ser escolhido. */
+  async function avisarDoFeito(feito: Feito, antes: string | null, origem: HTMLElement | null) {
+    const { captura, destino, nesteAparelho, recusa } = feito;
+    if (destino && !nesteAparelho && !recusa) {
+      const real = await porta
+        .consultar("capturas", { id: captura.id })
+        .then((lido) => destinoQueJaHavia(respostaCapturas.parse(lido), captura.id, destino.id))
+        // Sem a leitura, vale o que o recibo confirmou.
+        .catch(() => null);
+      if (real) {
+        const tipo = destinos.find((opcao) => opcao.tipo === real.type);
+        const virou = tipo?.rotulo.toLowerCase() ?? "outro registro";
+        avisar({ texto: `Esta captura já tinha virado ${virou}. Nada novo foi criado.`, origem });
+        return;
+      }
+    }
+    avisar(avisoDoFeito(feito, antes, origem));
+  }
 
   function fecharAviso(origem: HTMLElement | null | undefined) {
     setAviso(null);
@@ -167,7 +191,7 @@ export function ProvedorDeCaptura({
           aoFeito={(feito) => {
             const antes = aberta.modo.tipo === "editar" ? aberta.modo.captura.text : null;
             revalidar([...CONSULTAS, ...(feito.destino?.tipo.consultas ?? [])]);
-            avisar(avisoDoFeito(feito, antes, aberta.acionador));
+            void avisarDoFeito(feito, antes, aberta.acionador);
           }}
           aoFechar={() => {
             // Sem recibo, a gravação pode ter acontecido: a tela confere ao fechar.

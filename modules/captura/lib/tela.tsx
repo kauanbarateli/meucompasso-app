@@ -2,7 +2,7 @@
 import { type Comando, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useRevalidar } from "@app/cliente/interface";
 import { Botao, Esqueleto, TelaEstado } from "@app/ui";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { type CapturaLida, respostaCapturas } from "../contrato.ts";
 import { BotaoCapturar } from "./botoes.tsx";
 import { CONSULTAS, desfazerConversao, editar, excluir, restaurar } from "./comandos.ts";
@@ -30,7 +30,7 @@ function Data({ instante, fuso }: { instante: string; fuso: string | undefined }
 
 export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
   const captura = useCaptura();
-  const { navegacao } = useCliente();
+  const { navegacao, dados: porta } = useCliente();
   const revalidar = useRevalidar();
   const { emOrdem, enviando } = useEnvio();
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -38,6 +38,36 @@ export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
     mudaComDia: false,
     validar: (valor) => respostaCapturas.parse(valor),
   });
+  /** As páginas seguintes valem para a leitura de que partiram: relida a lista, começam de novo. */
+  const [antigas, setAntigas] = useState<{
+    base: unknown;
+    itens: CapturaLida[];
+    mais: boolean;
+  } | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const [semPagina, setSemPagina] = useState(false);
+  const seguintes = antigas && antigas.base === dados ? antigas : null;
+  const pendentes = [...(dados?.pendentes ?? []), ...(seguintes?.itens ?? [])];
+  const haMais = seguintes ? seguintes.mais : (dados?.mais ?? false);
+
+  async function mostrarMais() {
+    const ultima = pendentes.at(-1);
+    if (!ultima || carregando) return;
+    setCarregando(true);
+    setSemPagina(false);
+    try {
+      const lida = respostaCapturas.parse(await porta.consultar("capturas", { antes: ultima.id }));
+      setAntigas({
+        base: dados,
+        itens: [...(seguintes?.itens ?? []), ...lida.pendentes],
+        mais: lida.mais,
+      });
+    } catch {
+      setSemPagina(true);
+    } finally {
+      setCarregando(false);
+    }
+  }
 
   /** Grava e diz como voltar. O item sai da lista: o foco vai para o título. */
   async function agir(comando: Comando, aviso: Aviso, consultas: readonly string[] = []) {
@@ -127,7 +157,7 @@ export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
         <section aria-labelledby="capturas-pendentes">
           <h2 id="capturas-pendentes">Pendentes</h2>
           <ul>
-            {dados.pendentes.map((item) => (
+            {pendentes.map((item) => (
               <li key={item.id}>
                 <p className="captura-texto">{item.text}</p>
                 <Data instante={item.created_at} fuso={fuso} />
@@ -158,7 +188,12 @@ export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
               </li>
             ))}
           </ul>
-          {dados.mais && <p>Há capturas mais antigas. Resolva estas para vê-las.</p>}
+          {haMais && (
+            <Botao variante="contorno" carregando={carregando} onClick={() => void mostrarMais()}>
+              Mostrar mais
+            </Botao>
+          )}
+          {semPagina && <p role="alert">Não foi possível carregar as mais antigas.</p>}
         </section>
       )}
 
@@ -209,7 +244,8 @@ export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
                             navegacao.irPara(destino.endereco);
                           }}
                         >
-                          {title}
+                          {/* Sem permissão de ler o destino, o título não vem. */}
+                          {title || (destino?.rotulo ?? "Abrir")}
                         </a>
                       </>
                     )}

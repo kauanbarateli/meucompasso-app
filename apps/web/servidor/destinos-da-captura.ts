@@ -1,4 +1,5 @@
 /** No que uma captura pode virar. Só quem monta conhece a captura e os módulos dos destinos. */
+import { tarefaTemTempoReservado } from "@app/agenda/servidor";
 import { novoLivro } from "@app/biblioteca/contrato";
 import { lerTitulosDeLivros } from "@app/biblioteca/servidor";
 import { tituloDoTexto } from "@app/captura/dominio";
@@ -14,6 +15,7 @@ export const DESTINOS_DA_CAPTURA: DestinosDaCaptura = {
   tarefa: {
     rotulo: "Tarefa",
     capacidade: "tarefas.escrever",
+    capacidadeDeLer: "tarefas.ler",
     campos: z.strictObject({}),
     criar(id, _campos, texto) {
       const { titulo, inteiro } = tituloDoTexto(texto, LIMITES_DA_TAREFA.titulo);
@@ -25,11 +27,17 @@ export const DESTINOS_DA_CAPTURA: DestinosDaCaptura = {
       };
     },
     desfazer: (id) => ({ comando: "excluirTarefa", entityId: id, observedVersion: 1 }),
+    // A reserva não muda a tarefa, e sem a tarefa ela some da Agenda.
+    impedeDesfazer: async (contexto, id) =>
+      (await tarefaTemTempoReservado(contexto, id))
+        ? "A tarefa tem tempo reservado na Agenda. Só dá para desfazer enquanto está como nasceu."
+        : null,
     titulos: lerTitulosDeTarefas,
   },
   livro: {
     rotulo: "Livro",
     capacidade: "biblioteca.escrever",
+    capacidadeDeLer: "biblioteca.ler",
     // O texto fica na captura: o livro pede o título e o que mais a Biblioteca exige.
     campos: novoLivro,
     criar: (id, campos) => ({

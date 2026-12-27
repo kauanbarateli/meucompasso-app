@@ -50,6 +50,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  */
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
   capturaDeOrigem: { id: ID },
+  capturas: { id: ID, antes: ID },
   detalheDaReserva: { id: ID },
   detalheDaTarefa: { id: ID },
   detalheDoEvento: { id: ID },

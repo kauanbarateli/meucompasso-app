@@ -73,9 +73,10 @@ export async function detalheDaTarefa(leitura: LeituraLocalDeTarefas, { id }: { 
   return { ...campos, ...(completed_at && { completed_at }) };
 }
 
-/** Só as três operações que o Painel do Mac pode gravar sem rede. */
+/** Operações da fila local; editar preserva correções de um envio sem resposta. */
 export const catalogoLocalDeTarefas: Catalogo = {
   criarTarefa: { type: "tarefa", acao: "criar", campos: ["title", "description", "due_on"] },
+  editarTarefa: { type: "tarefa", acao: "editar" },
   concluirTarefa: { type: "tarefa", acao: "editar" },
   reabrirTarefa: { type: "tarefa", acao: "editar" },
 };

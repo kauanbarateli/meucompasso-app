@@ -18,7 +18,7 @@ A captura não conhece nenhum. Quem monta entrega cada um duas vezes, com o mesm
 
 ## Sem rede, no app do Mac
 
-`apps/mac/pacote/captura-do-motor.ts` grava o comando no armazém antes de ir à rede e só depois o envia, com a mesma operação. Criar, editar, converter, desfazer e excluir esperam na fila, em ordem. A cópia que desce do serviço não traz capturas: sem rede aparecem só as feitas ou mexidas naquele Mac, e a tela diz isso.
+`apps/mac/pacote/captura-do-motor.ts` grava o comando no armazém antes de ir à rede e só depois o envia, com a mesma operação. Criar, editar, converter, desfazer e excluir esperam na fila, em ordem. A cópia que desce do serviço não traz capturas: sem rede aparecem só as feitas ou mexidas naquele Mac, e a tela diz isso. O que o serviço recusou não se perde: o texto em conflito é escolhido em "Envio deste Mac", e o resto fica ali até a pessoa copiar ou descartar. A lista vem em páginas que cabem na ponte do Mac.
 
 ## Invariantes
 

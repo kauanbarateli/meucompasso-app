@@ -5,7 +5,7 @@ import "./lib/captura.css";
 import { OrigemDaCaptura } from "./lib/origem.tsx";
 
 export { AtalhoDePendentes, BotaoCapturar } from "./lib/botoes.tsx";
-export type { CampoDoDestino, DestinoNaTela } from "./lib/destinos.ts";
+export { type CampoDoDestino, camposDoDestino, type DestinoNaTela } from "./lib/destinos.ts";
 export { ProvedorDeCaptura } from "./lib/provedor.tsx";
 export { TelaCapturas } from "./lib/tela.tsx";
 

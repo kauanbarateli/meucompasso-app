@@ -237,7 +237,24 @@
               }
             },
             "else": {
-              "properties": { "params": false }
+              "if": {
+                "properties": { "name": { "const": "capturas" } }
+              },
+              "then": {
+                "properties": {
+                  "params": {
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                      "id": { "$ref": "#/$defs/id" },
+                      "antes": { "$ref": "#/$defs/id" }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "properties": { "params": false }
+              }
             }
           }
         }

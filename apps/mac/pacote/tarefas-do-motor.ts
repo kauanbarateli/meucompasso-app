@@ -17,6 +17,7 @@ import {
   listaDeTarefas,
   tarefasDeHoje,
 } from "@app/tarefas/local";
+import { criarEnvioNaTela } from "./envio.ts";
 import { criarSincronizacaoDoMac } from "./sincronizacao.ts";
 
 const CONSULTAS_LOCAIS = new Set(["tarefasDeHoje", "listaDeTarefas", "detalheDaTarefa"]);
@@ -45,9 +46,26 @@ export function ligarTarefasAoMotor(
   let dasUltimasTarefas = "";
   let temAlteracaoLocal = false;
   let encerrada = false;
-  const motor = criarSincronizacaoDoMac(canal, base, fontes, () => void atualizar(), falhaQueCobre);
+  const motor = criarSincronizacaoDoMac(
+    canal,
+    base,
+    fontes,
+    (resultado) => {
+      envio.terminou(resultado);
+      void atualizar();
+    },
+    () => void atualizarEnvio(),
+    falhaQueCobre,
+  );
+  const envio = criarEnvioNaTela(motor, semRede, () => atualizar());
+  const atualizarEnvio = () =>
+    envio.atualizar().catch(() => {
+      // Sem armazém aberto não há o que dizer do envio; a tela apresenta a própria falha.
+    });
 
   async function atualizar() {
+    // O indicador lê por conta própria: a primeira consulta das telas não espera por ele.
+    void atualizarEnvio();
     try {
       const visao = await motor.visao();
       if (encerrada) return;
@@ -107,8 +125,36 @@ export function ligarTarefasAoMotor(
     if (aceitaDadosLocais()) return leitura;
   }
 
+  // A casca descobre a falta de internet por uma consulta: o indicador acompanha na hora.
+  let semRedeVista = false;
+  function conferirRede() {
+    if (semRede() === semRedeVista) return;
+    semRedeVista = !semRedeVista;
+    void atualizarEnvio();
+  }
+
   const dados: PortaDeDados = {
     conta: base.conta,
+    async corrigirEnvioGuardado(operacao, campos) {
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+      const visao = await motor.visao();
+      const presa = visao.pendencias.find((p) => p.operationId === operacao.operation_id);
+      const visto = visao.registros.find((r) => r.entity_id === operacao.entity_id);
+      if (!presa || presa.entityId !== operacao.entity_id || !visto)
+        throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de salvar.");
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+      await motor.registrar({
+        command: "editarTarefa",
+        entityId: operacao.entity_id,
+        visto,
+        changes: campos as { title: string; description: string; due_on: string | null },
+      });
+      await atualizar();
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+    },
     async consultar(nome, parametros, opcoes) {
       if (opcoes?.somenteServico) return base.consultar(nome, parametros, opcoes);
       await primeiraLeitura;
@@ -118,9 +164,11 @@ export function ligarTarefasAoMotor(
       }
       try {
         const resposta = await base.consultar(nome, parametros);
+        conferirRede();
         if (semRede()) return (await lerSeDisponivel(nome, parametros)) ?? resposta;
         return resposta;
       } catch (erro) {
+        conferirRede();
         if (semRede()) {
           const local = await lerSeDisponivel(nome, parametros);
           if (local !== undefined) return local;
@@ -139,7 +187,9 @@ export function ligarTarefasAoMotor(
           !aceitaDadosLocais() ||
           !(erro instanceof FalhaDeDados) ||
           !["indisponivel", "sem_internet", "sem_resposta"].includes(erro.codigo) ||
-          !["criarTarefa", "concluirTarefa", "reabrirTarefa"].includes(operacao.command)
+          !["criarTarefa", "editarTarefa", "concluirTarefa", "reabrirTarefa"].includes(
+            operacao.command,
+          )
         )
           throw erro;
         await motor.adotar(base.conta, operacao as Comando);
@@ -225,6 +275,7 @@ export function ligarTarefasAoMotor(
   mudarFoco();
   window.addEventListener("focus", retomar);
   window.addEventListener("online", retomar);
+  window.addEventListener("offline", atualizarEnvio);
   window.addEventListener("blur", mudarFoco);
   document.addEventListener("visibilitychange", mudarFoco);
   return {
@@ -232,13 +283,16 @@ export function ligarTarefasAoMotor(
     escrita,
     /** O mesmo motor atende os outros módulos: o armazém é um só. */
     motor,
+    envio,
     retomar,
     encerrar() {
       encerrada = true;
       ouvintes.clear();
       window.removeEventListener("focus", retomar);
       window.removeEventListener("online", retomar);
+      window.removeEventListener("offline", atualizarEnvio);
       window.removeEventListener("blur", mudarFoco);
+      envio.encerrar();
       document.removeEventListener("visibilitychange", mudarFoco);
       motor.encerrar();
     },

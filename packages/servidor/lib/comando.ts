@@ -253,13 +253,17 @@ function operacaoJunta(operacao: string): Id {
   return identificador(hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-"));
 }
 
-/** O outro comando, com a mesma pessoa, canal e transação. A capacidade dele também vale. */
+/**
+ * O outro comando, com a mesma pessoa, canal e transação. A capacidade dele também vale, e o
+ * módulo dele precisa estar liberado para o titular, como num pedido direto.
+ */
 function executarJunto(outro: ComandoJunto, pedido: Pedido, fontes: Fontes) {
   const { envelope, contexto, canal, cliente } = pedido;
-  const comando = fontes.modulos.find((modulo) => Object.hasOwn(modulo.comandos, outro.comando))
-    ?.comandos[outro.comando];
+  const modulo = fontes.modulos.find(({ comandos }) => Object.hasOwn(comandos, outro.comando));
+  const comando = modulo?.comandos[outro.comando];
   // Só quem é do aplicativo decide a operação reservada; nenhuma junta chega a uma delas.
   if (!comando || comando.soNoAplicativo) throw new Error("Junta sem comando.");
+  if (modulo?.liberado?.(contexto.titular) === false) throw new Recusa("sem_permissao");
   if (!contexto.temCapacidade?.(comando.capacidade)) throw new Recusa("sem_permissao");
   return executarComando(
     {
