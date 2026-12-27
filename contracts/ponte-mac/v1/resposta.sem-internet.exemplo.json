@@ -1,0 +1,8 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": false,
+  "error": {
+    "code": "sem_internet",
+    "message": "Sem internet. Confira a conexão e tente de novo."
+  }
+}
