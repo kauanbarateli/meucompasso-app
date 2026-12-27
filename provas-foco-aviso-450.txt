@@ -1,0 +1,6 @@
+provas/foco-aviso-450 (6c805e97ef12c0b956f0561b9eede0539fdd84bc): VERMELHO
+minutos: 12
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 703 s, 234 passaram, 1 falharam, 72 pulados
+  1x [next-safari] painel.spec.ts › cliques enquanto a resposta não chega › vale a última intenção, um comando de cada vez ⇒ linha 34: Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog', { name: 'Tarefa salva' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog', { name: 'Tarefa salva' }) with timeout 5000ms - waiting for getByRole('dialo
+  medida 1x caiu fim da mensagem: Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog', { name: 'Tarefa salva' }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog', { name: 'Tarefa salva' }) with timeout 5000ms - waiting for getByRole('dialog', { name: 'Tarefa salva' }) 32 | await prazo(janela).selectOption(escolha); 33 | await salvar(janela); > 34 | await expect(salva(page)).toBeVisible(); | ^ 35 | await voltar(page); 36 | } 37 | at criar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/painel.spec.ts:34:29) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/painel.spec.ts:348:5
