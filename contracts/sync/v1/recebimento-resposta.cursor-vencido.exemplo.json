@@ -1,0 +1,7 @@
+{
+  "contract": "sync/v1",
+  "request_id": "01990000-0000-7000-8000-000000000023",
+  "status": "cursor_expired",
+  "server_time": "2026-03-16T14:09:00.000Z",
+  "epoch": "2"
+}
