@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-89 (850a33a4d24fd63ec6b8dcc5650f17c8d4889236): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 26 s
+  $ tsc -b
+  infra/recuperacao/comando.ts(30,5): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+  modules/conexoes/lib/calendarios-google.ts(231,39): error TS2741: Property 'agora' is missing in type '{ banco: Transacao; titular: Id; }' but required in type 'NaConta'.
+  apps/web/tests/exportacao-aceite.banco.test.ts(185,3): error TS1137: Expression or comma expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(185,4): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(188,9): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(189,11): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(190,13): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(190,44): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(191,4): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(194,9): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(195,11): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(196,13): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(196,44): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(198,3): error TS1109: Expression expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(198,4): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(201,9): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(202,11): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(203,13): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(203,44): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(205,3): error TS1109: Expression expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(205,4): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(208,9): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(209,11): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(210,13): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(210,44): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(212,3): error TS1109: Expression expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(212,4): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(215,9): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(216,11): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(217,13): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(217,44): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(218,4): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(221,9): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(222,11): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(223,13): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(225,13): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(226,5): error TS1109: Expression expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(226,6): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(227,4): error TS1128: Declaration or statement expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(230,9): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(231,11): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(232,13): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(234,12): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(235,20): error TS1005: ';' expected.
+  apps/web/tests/exportacao-aceite.banco.test.ts(236,16): error TS1005: ';' expected.
