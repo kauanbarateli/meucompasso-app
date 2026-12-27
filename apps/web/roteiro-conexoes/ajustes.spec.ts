@@ -227,9 +227,11 @@ test("só o provedor escolhido indica a espera da autorização", async ({ page 
   const seletor = page.getByRole("dialog", { name: "Conectar serviço" });
   const agenda = seletor.getByRole("button", { name: "Agenda simulada", exact: true });
   const tarefas = seletor.getByRole("button", { name: "Tarefas simuladas", exact: true });
+  // O último da lista, que não é o segundo: o Google e o ClickUp vêm depois.
+  const derradeiro = seletor.getByRole("listitem").last().getByRole("button");
   async function conferirRespiro() {
     const janela = await seletor.boundingBox();
-    const ultimo = await tarefas.boundingBox();
+    const ultimo = await derradeiro.boundingBox();
     if (!janela || !ultimo) throw new Error("A janela ou o último provedor está sem medida.");
     const respiro = janela.y + janela.height - ultimo.y - ultimo.height;
     expect(respiro).toBeGreaterThanOrEqual(16);

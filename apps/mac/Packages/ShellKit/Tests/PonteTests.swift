@@ -250,6 +250,20 @@ final class PonteTests: XCTestCase {
         XCTAssertThrowsError(try Ponte.ler(grande).get())
     }
 
+    func testSoAImportacaoDeExtratoEnviaAcimaDoLimite() throws {
+        let envio = try XCTUnwrap(
+            try json(pasta().appendingPathComponent("pedido.criar.exemplo.json")) as? [String: Any])
+        var operacao = try XCTUnwrap(envio["operation"] as? [String: Any])
+        operacao["changes"] = ["content": ["next": String(repeating: "A", count: 2_666_668)]]
+        for (comando, aceito) in [("importarExtrato", true), ("criarTarefa", false)] {
+            operacao["command"] = comando
+            let pedido: [String: Any] = [
+                "contract": "ponte-mac/v1", "type": "enviar", "operation": operacao,
+            ]
+            XCTAssertEqual((try? Ponte.ler(pedido).get()) != nil, aceito, comando)
+        }
+    }
+
     private func arquivosDoContrato() throws -> [URL] {
         try FileManager.default.contentsOfDirectory(at: pasta(), includingPropertiesForKeys: nil)
     }

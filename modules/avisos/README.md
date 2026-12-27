@@ -33,3 +33,5 @@ Com a tela parada o sino não consulta: marca a próxima leitura para a hora do 
 - **Compromisso** ([ADR 0094](../../docs/adr/0094-aviso-antes-de-compromisso.md)): chega por `FonteDeCompromissos`. Desligado, 5, 10, 15 ou 30 minutos, ligado com 10; o evento próprio pode ter outra antecedência, nenhuma ou voltar à geral (`padrao`), e o convite do Google segue a geral. A marca é o começo, e não a antecedência. O que já começou não avisa. A fila olha as próximas 48 horas quando algo muda, na hora de cada toque e uma vez por dia; a limpeza diária inclui quem já tinha evento; trocar o fuso não move esses avisos.
 
 A resposta pronta do assistente usa a mesma Central e entrega somente avisos cujo título e destino estão disponíveis ao pedido. Os endereços dos itens são fornecidos pela montagem, sem nova dependência entre módulos.
+
+A janela de aviso protege alterações na hora; uma escolha isolada de antecedência fecha sem pergunta. O rascunho interrompido vive apenas na memória da conta.

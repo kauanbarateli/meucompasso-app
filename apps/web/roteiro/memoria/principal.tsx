@@ -2,7 +2,7 @@ import "@app/ui/estilos.css";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { fuso, instante } from "@app/base/tempo";
 import { observarErrosDaInterface } from "@app/cliente/diagnostico";
-import { ProvedorDoCliente } from "@app/cliente/interface";
+import { criarRegistroDeJanelas, ProvedorDoCliente } from "@app/cliente/interface";
 import { createRoot } from "react-dom/client";
 import produto from "../../../../produto.json";
 import { ConfirmarEmail } from "../../telas/confirmar-email.tsx";
@@ -29,6 +29,9 @@ if (new URLSearchParams(location.search).has("diagnosticoDeProva")) {
     },
   );
 }
+
+const janelasDeProva = criarRegistroDeJanelas();
+window.addEventListener("cobertura-de-prova", () => janelasDeProva.notificar());
 
 const relogio = { agora: () => instante(new Date().toISOString()) };
 const pedido = new URLSearchParams(location.search).get("fuso");
@@ -64,6 +67,7 @@ if (raiz && location.pathname === "/confirmar-email") {
         : {})}
       relogio={relogio}
       ids={ids}
+      registroDeJanelas={janelasDeProva}
       segurarJanelas={() => sessionStorage.getItem("segurarJanelasDeProva") === "sim"}
       // Não há tela de entrada aqui: o pacote do Mac entra pelo navegador do sistema.
       navegacao={{

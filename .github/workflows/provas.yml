@@ -544,7 +544,7 @@ jobs:
   foco:
     if: ${{ startsWith(github.ref_name, 'provas/foco-') && !startsWith(github.ref_name, 'provas/foco-ensaio-publicacao') && !startsWith(github.ref_name, 'provas/foco-tipos-') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -560,12 +560,14 @@ jobs:
       - run: echo "ROTEIROS=$(node -p 'JSON.parse(require("fs").readFileSync(".github/foco.json", "utf8")).roteiros?.length || 0')" >> "$GITHUB_ENV"
       - run: |
           echo "VITRINE=$(node -p 'Number(JSON.parse(require("fs").readFileSync(".github/foco.json", "utf8")).vitrine === true)')" >> "$GITHUB_ENV"
-      - if: ${{ env.ROTEIROS != '0' || env.VITRINE == '1' }}
+      - run: |
+          echo "SCRIPT=$(node -p 'JSON.parse(require("fs").readFileSync(".github/foco.json", "utf8")).script || ""')" >> "$GITHUB_ENV"
+      - if: ${{ env.ROTEIROS != '0' || env.VITRINE == '1' || env.SCRIPT != '' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - if: ${{ env.ROTEIROS != '0' || env.VITRINE == '1' }}
+      - if: ${{ env.ROTEIROS != '0' || env.VITRINE == '1' || env.SCRIPT != '' }}
         run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
       - name: compilar
         if: ${{ env.ROTEIROS != '0' || env.VITRINE == '1' }}
@@ -584,9 +586,9 @@ jobs:
         run: |
           node --input-type=module <<'FIM'
           import { spawnSync } from "node:child_process";
-          import { openSync, readFileSync } from "node:fs";
+          import { openSync, readFileSync, writeFileSync } from "node:fs";
           import { join } from "node:path";
-          const { roteiros = [], projetos = [], casos, vezes = 1, testes = [], node = [], vitrine = false } = JSON.parse(readFileSync(".github/foco.json", "utf8"));
+          const { roteiros = [], projetos = [], casos, vezes = 1, testes = [], node = [], vitrine = false, script = "" } = JSON.parse(readFileSync(".github/foco.json", "utf8"));
           const { RUNNER_TEMP } = process.env;
           let fim = 0;
           if (roteiros.length > 0) {
@@ -605,6 +607,36 @@ jobs:
               ["--filter", "@app/web", "vitrine:testar", ...projetos.map((um) => `--project=${um}`),
                 ...(casos ? ["--grep", casos] : []), `--repeat-each=${vezes}`, "--reporter=json"],
               { stdio: ["ignore", saida, saida], env: { ...process.env, COMPILACAO_DE_PROVA: "1" } },
+            ).status ?? 1;
+          }
+          // Roteiros com configuração própria, que sobem o próprio servidor: conexões e Gmail.
+          // A regressão do Cofre é um pacote à parte, sem serviço: vira um relatório TAP por motor.
+          if (script === "cofre:regressao") {
+            const saida = join(RUNNER_TEMP, "cofre");
+            const pacote = spawnSync("node", ["modules/cofre/tests/empacotar-vetores.ts", saida, "--somente-empacotar"], { encoding: "utf8" });
+            const linhas = [];
+            let certos = 0;
+            let errados = 0;
+            const anotar = (nome, feito) => {
+              if (feito.status === 0) certos += 1;
+              else {
+                errados += 1;
+                const fala = `${feito.stderr}\n${feito.stdout}`.replace(/\u001b\[[0-9;]*m/g, "").split("\n").filter((um) => um.trim());
+                const onde = fala.findIndex((um) => /Error|erro|falh/i.test(um));
+                linhas.push(`not ok ${errados} - ${nome}`, `  error: |-`, ...fala.slice(Math.max(0, onde), Math.max(0, onde) + 6).map((um) => `    ${um.slice(0, 280)}`));
+              }
+            };
+            if (pacote.status !== 0) anotar("empacotar", pacote);
+            else for (const motor of ["chromium", "webkit"]) for (let vez = 1; vez <= vezes; vez += 1)
+              anotar(`cofre-regressao ${motor}`, spawnSync("node", ["apps/web/roteiro/cofre-regressao.ts", saida, motor], { encoding: "utf8", timeout: 600000 }));
+            writeFileSync(join(RUNNER_TEMP, "node-900.tap"), `${[...linhas, `# pass ${certos}`, `# fail ${errados}`, "# skipped 0"].join("\n")}\n`);
+            fim = errados > 0 ? 1 : 0;
+          } else if (script) {
+            const saida = openSync(join(RUNNER_TEMP, "roteiro.saida"), "a");
+            fim = spawnSync(
+              "pnpm",
+              ["--filter", "@app/web", script, ...(casos ? ["--grep", casos] : []), `--repeat-each=${vezes}`, "--reporter=json"],
+              { stdio: ["ignore", saida, saida] },
             ).status ?? 1;
           }
           for (let vez = 1; testes.length > 0 && vez <= vezes; vez += 1) {
@@ -643,6 +675,7 @@ jobs:
           const arquivo = join(RUNNER_TEMP, "roteiro.json");
           let rodou = false;
           const impressas = new Map();
+          const percurso = [];
           if (existsSync(arquivo)) {
             rodou = true;
             const { stats, errors, suites } = JSON.parse(readFileSync(arquivo, "utf8"));
@@ -652,6 +685,12 @@ jobs:
             const andar = (grupo, caminho) => {
               const aqui = [...caminho, grupo.title];
               for (const spec of grupo.specs) for (const teste of spec.tests) {
+                // O percurso anexa a lista inteira do que falhou, uma linha por quadro.
+                for (const anexo of teste.results?.at(-1)?.attachments ?? []) {
+                  if (anexo.name !== "falhas-do-percurso.txt") continue;
+                  const texto = anexo.body ? Buffer.from(anexo.body, "base64").toString("utf8") : readFileSync(anexo.path, "utf8");
+                  for (const linha of texto.split("\n").filter(Boolean).slice(0, 200)) percurso.push(`percurso: ${umaLinha(linha)}`);
+                }
                 if (teste.status === "unexpected") caiu(`[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`, `linha ${(teste.results?.at(-1)?.errors ?? []).find((um) => um.location)?.location.line ?? "?"}: ${(teste.results?.at(-1)?.errors ?? []).map((um) => um.message ?? "").join(" · ")}`);
                 // Medidas que o roteiro imprime em JSON, juntas quando iguais e separadas por desfecho.
                 for (const resultado of teste.results ?? []) for (const { text = "" } of resultado.stdout ?? []) for (const linha of text.split("\n")) {
@@ -661,10 +700,10 @@ jobs:
                 }
                 // Em que etapa nomeada um caso que caiu parou, e quanto cada uma levou.
                 for (const resultado of teste.results ?? []) {
-                  if (resultado.status === "passed" || resultado.status === "skipped" || !resultado.steps?.length) continue;
-                  const etapas = resultado.steps.map((um) => `${umaLinha(um.title)} ${um.duration} ms${um.error ? " (parou aqui)" : ""}`).join(" | ");
+                  if (resultado.status === "passed" || resultado.status === "skipped") continue;
+                  const etapas = (resultado.steps ?? []).map((um) => `${umaLinha(um.title)} ${um.duration} ms${um.error ? " (parou aqui)" : ""}`).join(" | ");
                   const chave = `caiu etapas de "${umaLinha(spec.title)}": ${etapas}`.slice(0, 1200);
-                  impressas.set(chave, (impressas.get(chave) ?? 0) + 1);
+                  if (etapas) impressas.set(chave, (impressas.get(chave) ?? 0) + 1);
                   // O fim da mensagem diz em que ponto do clique ou da espera ele ficou.
                   const inteira = (resultado.errors ?? []).map((um) => um.message ?? "").join(" · ").replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+/g, " ").trim();
                   if (inteira.length > 300) {
@@ -733,7 +772,7 @@ jobs:
           const porQuantidade = [...impressas].sort(([, uma], [, outra]) => outra - uma);
           medidas.push(...porQuantidade.slice(0, 20).map(([chave, quantas]) => `medida ${quantas}x ${chave}`));
           if (porQuantidade.length > 20) medidas.push(`(mais ${porQuantidade.length - 20} medidas diferentes)`);
-          parte.nomes.push(...medidas);
+          parte.nomes.push(...medidas, ...percurso);
           console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
           writeFileSync("parte.json", JSON.stringify(parte));
           if (parte.situacao !== "success") process.exitCode = 1;
@@ -1230,7 +1269,8 @@ jobs:
   # (opcional, depois do ID: `--project=...`; sem ele, `next` e `memoria`).
   capturas:
     if: ${{ startsWith(github.ref_name, 'provas/capturas-') }}
-    runs-on: macos-26
+    # O percurso dos 77 quadros vai no Linux: a fila das máquinas da Apple passa de meia hora.
+    runs-on: ${{ startsWith(github.ref_name, 'provas/capturas-mc30-01') && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1244,12 +1284,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/Library/Caches/ms-playwright
+          path: ${{ runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
           key: navegadores-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @app/web exec playwright install chromium webkit
+      - run: pnpm --filter @app/web exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium webkit
       # O Mac do GitHub não tem Docker: o Postgres 18 sobe direto, e um `docker` de mentira
       # responde ao que o repositório pergunta sobre o contêiner. O produto não muda.
       - name: banco
+        if: ${{ runner.os == 'macOS' }}
         run: |
           HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet postgresql@18 > /dev/null
           BIN="$(brew --prefix postgresql@18)/bin"

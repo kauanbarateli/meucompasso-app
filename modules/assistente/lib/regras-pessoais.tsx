@@ -3,7 +3,7 @@
 /** Nos Ajustes: ligar, ver, desfazer e desligar as regras pessoais (ADR 0126). */
 import { fuso, instante, paredeDe } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useMemoriaDaConta } from "@app/cliente/interface";
 import { Bloco, Botao, Campo, CampoEscolha, Esqueleto, Selecao } from "@app/ui";
 import { useRef, useState } from "react";
 import {
@@ -286,18 +286,33 @@ function NovaRegra({
   executar: Executar;
 }) {
   const cliente = useCliente();
-  const [calendario, escolher] = useState("");
-  const [nome, escrever] = useState("");
-  const [soComPrazo, marcar] = useState(false);
+  const [rascunho, publicar] = useMemoriaDaConta(
+    `assistente:nova-regra:${modelo.name}`,
+    () => ({ calendario: "", nome: "", soComPrazo: false }),
+    (valor) => valor.calendario !== "" || valor.nome !== "" || valor.soComPrazo,
+  );
+  const { calendario, nome, soComPrazo } = rascunho;
+  const escolher = (valor: string) => {
+    rascunho.calendario = valor;
+    publicar();
+  };
+  const escrever = (valor: string) => {
+    rascunho.nome = valor;
+    publicar();
+  };
+  const marcar = (valor: boolean) => {
+    rascunho.soComPrazo = valor;
+    publicar();
+  };
   const [previa, mostrar] = useState<PreviaDaRegra | null>(null);
   const [lendo, ler] = useState(false);
   const [falha, avisar] = useState("");
   const completo = calendario !== "" && nome.trim() !== "";
   const escopo = () =>
     JSON.stringify({
-      calendar_id: calendario,
-      name: nome.trim(),
-      tasks: soComPrazo ? "with_due_date" : "all",
+      calendar_id: rascunho.calendario,
+      name: rascunho.nome.trim(),
+      tasks: rascunho.soComPrazo ? "with_due_date" : "all",
     });
   const mudou = () => {
     mostrar(null);
@@ -325,16 +340,17 @@ function NovaRegra({
 
   async function ligar() {
     if (!completo) return;
+    const enviado = escopo();
     const ligou = await executar(
       {
         command: "criarRegraPessoal",
         entity_id: cliente.ids.novo(),
         observed_version: null,
-        changes: { model: { next: modelo.name }, scope: { next: escopo() } },
+        changes: { model: { next: modelo.name }, scope: { next: enviado } },
       },
       "Regra ligada.",
     );
-    if (ligou) {
+    if (ligou && escopo() === enviado) {
       escolher("");
       escrever("");
       marcar(false);

@@ -18,6 +18,8 @@ import {
   contaBancariaNova,
   contaEditada,
   contaNova,
+  extratoImportado,
+  extratoRevertido,
   itemNovo,
   lancamentoEditado,
   lancamentoNovo,
@@ -74,6 +76,12 @@ import {
   metaParaRestaurar,
   orcamento,
 } from "./lib/entidades-de-orcamento.ts";
+import {
+  CORPO_DO_EXTRATO,
+  importacaoDeExtrato,
+  importacoesDaConta,
+  TIPO_DO_LOTE,
+} from "./lib/importacao-de-extrato.ts";
 import { inventario } from "./lib/inventario.ts";
 import { preferencia } from "./lib/privacidade.ts";
 import {
@@ -323,6 +331,29 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
     impedimento: impedimentoDoPagamentoDaFatura,
   };
 
+  const doExtrato = importacaoDeExtrato(ids);
+  // O arquivo e as escolhas não vão para recibo, diário, conflito nem diagnóstico.
+  const importarExtrato: ComandoComImpedimento = {
+    operacao: "criar",
+    acaoUtil: true,
+    entidade: doExtrato.lote,
+    ...ESCRITA,
+    campos: extratoImportado,
+    sigilosos: ["content", "mapping", "choices"],
+    corpoMaximo: CORPO_DO_EXTRATO,
+    impedimento: doExtrato.impedimento,
+    efeitosDepoisDeGravar: doExtrato.efeitos,
+  };
+  const reverterExtrato: ComandoComImpedimento = {
+    operacao: "editar",
+    entidade: doExtrato.lote,
+    ...ESCRITA,
+    campos: extratoRevertido,
+    // O segundo aparelho ouve que já foi.
+    jaCumprido: (atual) => atual.campos.reverted === true,
+    efeitosDepoisDeGravar: doExtrato.efeitos,
+  };
+
   return definirServidor({
     id: "financas",
     busca: {
@@ -331,6 +362,10 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
         {
           tipo: "extrato_ofx",
           motivo: "A prévia é temporária e contém identificadores bancários e valores.",
+        },
+        {
+          tipo: TIPO_DO_LOTE,
+          motivo: "É o registro de uma importação; o que se procura são os lançamentos.",
         },
       ],
     },
@@ -456,6 +491,8 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
         campos: restauracao,
       },
       pagarFatura,
+      importarExtrato,
+      reverterExtrato,
       desfazerPagamentoDeFatura: {
         operacao: "editar",
         entidade: pagamentoDeFatura,
@@ -468,6 +505,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       ...consultasDeGastos,
       ...consultasDeOrcamento,
       ...consultasDeCartao,
+      importacoesDeExtrato: importacoesDaConta,
     },
     // A regra que muda vira um trabalho, na mesma transação.
     acompanha: [TIPO_DA_SERIE],
@@ -785,6 +823,9 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             account_id: { rotulo: "Conta bancária" },
             created_at: { rotulo: "Importado em", formato: "instante" },
             reverted_at: { rotulo: "Revertido em", formato: "instante" },
+            known_rows: { rotulo: "Linhas já conhecidas" },
+            error_rows: { rotulo: "Linhas com erro" },
+            ignored_rows: { rotulo: "Linhas ignoradas" },
           },
         },
         linhas_extrato: {
@@ -1020,7 +1061,16 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             .execute(),
           lotes_extrato: await banco
             .selectFrom("statement_import_batches")
-            .select(["id", "version", "account_id", "created_at", "reverted_at"])
+            .select([
+              "id",
+              "version",
+              "account_id",
+              "created_at",
+              "reverted_at",
+              "known_rows",
+              "error_rows",
+              "ignored_rows",
+            ])
             .where("owner_id", "=", contexto.titular)
             .execute(),
           linhas_extrato: await banco

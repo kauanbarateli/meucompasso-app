@@ -3,10 +3,11 @@
 import {
   useCliente,
   useConsulta,
-  useHistoricoDoDialogo,
   useJanelaAberta,
+  useJanelaComRascunho,
+  useMemoriaDaConta,
 } from "@app/cliente/interface";
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, Icone } from "@app/ui";
+import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, Icone, PerguntaDeDescarte } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   type AjustesDaIa,
@@ -23,7 +24,7 @@ type Estado =
   | { tipo: "carregando" }
   | { tipo: "falha" }
   | { tipo: "resposta"; dados: RespostaDoDia }
-  | { tipo: "livre"; texto: string }
+  | { tipo: "livre"; texto: string; original: string }
   | { tipo: "conversas" };
 
 /** O aviso descreve somente fontes que podem participar da pergunta livre. */
@@ -71,7 +72,18 @@ function Janela({
   const [estado, setEstado] = useState<Estado>({ tipo: "inicio" });
   const [pergunta, setPergunta] = useState<"hoje" | "avisos">("hoje");
   const destino = useRef<string | null>(null);
-  const [texto, escrever] = useState("");
+  const [rascunho, publicar] = useMemoriaDaConta(
+    "assistente:pergunta",
+    () => ({ texto: "" }),
+    (valor) => valor.texto !== "",
+  );
+  const texto = rascunho.texto;
+  const rascunhoAtual = useRef(rascunho);
+  rascunhoAtual.current = rascunho;
+  const escrever = (valor: string) => {
+    rascunho.texto = valor;
+    publicar();
+  };
   const ajustes = useConsulta("ajustesDeIa", {
     mudaComDia: false,
     validar: respostaAjustesDaIa.parse,
@@ -80,14 +92,17 @@ function Janela({
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
   }, []);
-  const { fechar, finalizar } = useHistoricoDoDialogo({
+  const protecao = useJanelaComRascunho({
     dialogoRef,
+    mudou: () => rascunhoAtual.current.texto !== "",
+    ocupado: () => false,
     aoFechar: () => {
       aoFechar();
       const alvo = destino.current;
       if (alvo) setTimeout(() => navegacao.irPara(alvo));
     },
   });
+  const { fechar, finalizar } = protecao;
   async function perguntar(tipo: "hoje" | "avisos") {
     setPergunta(tipo);
     if (semInternet) {
@@ -136,7 +151,22 @@ function Janela({
           <Icone nome="fechar" />
         </Botao>
       </DialogoCabecalho>
-      <DialogoCorpo>
+      {protecao.perguntando && (
+        <DialogoCorpo>
+          <PerguntaDeDescarte
+            continuarRef={protecao.continuarRef}
+            continuar={() => {
+              destino.current = null;
+              protecao.continuar();
+            }}
+            descartar={() => {
+              escrever("");
+              protecao.descartar();
+            }}
+          />
+        </DialogoCorpo>
+      )}
+      <DialogoCorpo hidden={protecao.perguntando}>
         {estado.tipo === "inicio" ? (
           <>
             <p className="assistente-introducao">O que você quer fazer agora?</p>
@@ -174,8 +204,7 @@ function Janela({
                 evento.preventDefault();
                 const escrita = texto.trim();
                 if (!escrita || semInternet || !fornecedor) return;
-                escrever("");
-                setEstado({ tipo: "livre", texto: escrita });
+                setEstado({ tipo: "livre", texto: escrita, original: texto });
               }}
             >
               <input
@@ -185,7 +214,9 @@ function Janela({
                 maxLength={2000}
                 disabled={semInternet || !fornecedor}
                 value={texto}
-                onChange={(evento) => escrever(evento.target.value)}
+                onChange={(evento) => {
+                  escrever(evento.currentTarget.value);
+                }}
               />
               <Botao type="submit" disabled={semInternet || !fornecedor || !texto.trim()}>
                 Perguntar
@@ -202,6 +233,9 @@ function Janela({
         ) : estado.tipo === "livre" ? (
           <PerguntaLivre
             pergunta={estado.texto}
+            aoGuardar={() => {
+              if (rascunhoAtual.current.texto === estado.original) escrever("");
+            }}
             aoVoltar={() => setEstado({ tipo: "inicio" })}
             ir={ir}
             janelaDaOrigem={janelaDaOrigem}

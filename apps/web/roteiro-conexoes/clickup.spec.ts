@@ -1,13 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { capturarVariantes } from "../roteiro/capturas.ts";
 import { criarConta, entrar, fixarHoraDasConsultas } from "../roteiro/casca.ts";
+import { perguntaAntesDeDescartar } from "./descartar.ts";
 
-test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async ({ page }) => {
-  if (process.env.CAPTURAS === "1") {
-    test.setTimeout(180_000);
-    await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
-    await fixarHoraDasConsultas(page.context());
-  } else test.setTimeout(120_000);
+// Um pedido interceptado ainda no ar quando o teste acaba não pode derrubá-lo.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+/** Uma conta nova com o ClickUp ligado, parada no detalhe da tarefa que veio dele. */
+async function abrirTarefaDoClickUp(page: Page) {
   await entrar(page, await criarConta());
   await page.goto("/ajustes/conexoes");
   await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
@@ -41,7 +43,32 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     "href",
     "https://app.clickup.com/t/sintetica",
   );
+  return tarefa;
+}
+
+test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async ({ page }) => {
+  if (process.env.CAPTURAS === "1") {
+    test.setTimeout(180_000);
+    await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+    await fixarHoraDasConsultas(page.context());
+  } else test.setTimeout(120_000);
+  const tarefa = await abrirTarefaDoClickUp(page);
   if (process.env.CAPTURAS !== "1") {
+    await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+    const alteracao = page.getByRole("dialog", { name: "Alterar no ClickUp" });
+    const descricao = alteracao.getByLabel("Descrição");
+    await expect(descricao).toBeVisible();
+    await alteracao.getByRole("button", { name: "Voltar" }).click();
+    await expect(alteracao).toBeHidden();
+    await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+    await expect(descricao).toBeVisible();
+    await descricao.fill("Descrição sintética por salvar");
+    await perguntaAntesDeDescartar(alteracao, descricao);
+    await page.evaluate(() => history.back());
+    await expect(alteracao.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    await alteracao.getByRole("button", { name: "Descartar alterações" }).click();
+    await expect(alteracao).toBeHidden();
+    await expect(tarefa).toBeVisible();
     await tarefa.getByRole("button", { name: "Comentário e anotação" }).click();
     const escrita = page.getByRole("dialog", { name: "Comentário e anotação" });
     await escrita.getByLabel("Sua anotação").fill("Somente minha");
@@ -56,6 +83,22 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await escrita
       .getByRole("checkbox", { name: "Avisar todos os participantes no ClickUp" })
       .check();
+    for (const sair of [
+      async () => {
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+      },
+      () => page.evaluate(() => history.back()),
+      () => escrita.getByRole("button", { name: "Voltar", exact: true }).click(),
+    ]) {
+      await sair();
+      await expect(escrita.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+      await escrita.getByRole("button", { name: "Continuar editando" }).click();
+      await expect(escrita.getByLabel("Comentário", { exact: true })).toHaveValue(
+        "Primeira linha\n  segunda linha  ",
+      );
+      await expect(tarefa).toBeAttached();
+    }
     await escrita.getByRole("button", { name: "Revisar" }).click();
     const confirmacao = page.getByRole("dialog", { name: "Comentário no ClickUp" });
     await expect(confirmacao.getByText("Primeira linha", { exact: false })).toBeVisible();
@@ -101,8 +144,8 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
       "Segunda tentativa",
     );
     await escrita.getByRole("button", { name: "Voltar", exact: true }).click();
-    await expect(escrita.getByText("Descartar o que você escreveu?")).toBeVisible();
-    await escrita.getByRole("button", { name: "Descartar" }).click();
+    await expect(escrita.getByText("Descartar alterações?")).toBeVisible();
+    await escrita.getByRole("button", { name: "Descartar alterações" }).click();
     await expect(escrita).toBeHidden();
     await expect(tarefa.getByRole("button", { name: "Comentário e anotação" })).toBeFocused();
 
@@ -183,7 +226,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await expect(escrita.getByLabel("Comentário", { exact: true })).toHaveValue("Fica pendente");
     await page.unroute("**/api/v1/consultas/detalheDaOperacao**");
     await escrita.getByRole("button", { name: "Voltar", exact: true }).click();
-    await escrita.getByRole("button", { name: "Descartar" }).click();
+    await escrita.getByRole("button", { name: "Descartar alterações" }).click();
     await expect(escrita).toBeHidden();
 
     // A escolha única aparece pelo rótulo, na janela e na confirmação.
@@ -212,8 +255,12 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     );
     await page.getByRole("button", { name: "Criar no ClickUp" }).click();
     const nova = page.getByRole("dialog", { name: "Criar no ClickUp" });
+    await nova.getByRole("button", { name: "Voltar" }).click();
+    await expect(nova).toBeHidden();
+    await page.getByRole("button", { name: "Criar no ClickUp" }).click();
     await nova.getByRole("combobox", { name: "Conta, espaço e lista" }).selectOption({ index: 1 });
     await nova.getByLabel("Título").fill("Tarefa sintética nova");
+    await perguntaAntesDeDescartar(nova, nova.getByLabel("Título"));
     await nova
       .getByRole("combobox", { name: "Prioridade (obrigatório)" })
       .selectOption("opcao-alta");
@@ -338,4 +385,31 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await expect(page.getByText("Na proposta anterior")).toBeVisible();
     await capturarVariantes(page, { ...dados, estado: "conflito" }, [1440, 768, 320]);
   }
+});
+
+test("confirmar e fechar a alteração não leva o detalhe no descarte seguinte", async ({ page }) => {
+  test.skip(process.env.CAPTURAS === "1", "Não há o que capturar.");
+  test.setTimeout(120_000);
+  const tarefa = await abrirTarefaDoClickUp(page);
+  const abrir = tarefa.getByRole("button", { name: "Alterar no ClickUp" });
+  const alteracao = page.getByRole("dialog", { name: "Alterar no ClickUp" });
+  const descricao = alteracao.getByLabel("Descrição");
+
+  await abrir.click();
+  await descricao.fill("Descrição sintética confirmada");
+  await alteracao.getByRole("button", { name: "Revisar mudança" }).click();
+  const confirmacao = page.getByRole("dialog", { name: "Tarefa do ClickUp" });
+  await confirmacao.getByRole("button", { name: "Salvar no ClickUp" }).click();
+  await expect(confirmacao.getByText("A alteração foi feita no ClickUp.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await confirmacao.getByRole("button", { name: "Fechar" }).last().click();
+  await expect(alteracao).toBeHidden();
+
+  await abrir.click();
+  await descricao.fill("Descrição sintética por descartar");
+  await alteracao.getByRole("button", { name: "Voltar", exact: true }).click();
+  await alteracao.getByRole("button", { name: "Descartar alterações" }).click();
+  await expect(alteracao).toBeHidden();
+  await expect(abrir).toBeFocused();
 });

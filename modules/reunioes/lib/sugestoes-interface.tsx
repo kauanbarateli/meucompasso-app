@@ -1,7 +1,7 @@
 "use client";
 
 import { criarOperacao, type Operacao } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useMemoriaDaConta } from "@app/cliente/interface";
 import { Bloco, Botao, Campo, Selecao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { respostaSugestoesDaReuniao, type SugestoesDaReuniao } from "../contrato.ts";
@@ -34,15 +34,16 @@ const ajusteDe = (item: Sugestao): Ajuste => ({
 });
 
 /** Cada pedido guarda a própria operação: repetir depois de uma resposta perdida não duplica. */
-function useEnvio() {
+function useEnvio(guardados?: Map<string, Operacao>) {
   const cliente = useCliente();
-  const pendentes = useRef(new Map<string, Operacao>());
+  const locais = useRef(new Map<string, Operacao>());
+  const pendentes = guardados ?? locais.current;
   return async (comando: Comando) => {
     const chave = `${comando.command}:${comando.entity_id}:${JSON.stringify(comando.changes)}`;
-    const operacao = pendentes.current.get(chave) ?? criarOperacao(comando, cliente);
-    pendentes.current.set(chave, operacao);
+    const operacao = pendentes.get(chave) ?? criarOperacao(comando, cliente);
+    pendentes.set(chave, operacao);
     const recibo = await cliente.dados.enviar(operacao);
-    pendentes.current.delete(chave);
+    pendentes.delete(chave);
     return recibo;
   };
 }
@@ -61,14 +62,33 @@ export function Sugestoes({
   tempos: ReadonlyMap<string, string>;
 }) {
   const cliente = useCliente();
-  const enviar = useEnvio();
+  const [rascunho, publicar] = useMemoriaDaConta(
+    `reunioes:sugestoes:${id}`,
+    () => ({
+      escolhidas: new Set<string>(),
+      ajustes: {} as Record<string, Ajuste>,
+      pendentes: new Map<string, Operacao>(),
+    }),
+    (valor) =>
+      valor.escolhidas.size > 0 ||
+      Object.keys(valor.ajustes).length > 0 ||
+      valor.pendentes.size > 0,
+  );
+  const enviar = useEnvio(rascunho.pendentes);
   const [dados, definir] = useState<SugestoesDaReuniao | null>(null);
   const [erro, avisar] = useState("");
   const [mensagem, informar] = useState("");
   const [ocupado, ocupar] = useState(false);
   const [tentativa, reler] = useState(0);
-  const [escolhidas, escolher] = useState<ReadonlySet<string>>(new Set());
-  const [ajustes, ajustar] = useState<Readonly<Record<string, Ajuste>>>({});
+  const { escolhidas, ajustes } = rascunho;
+  const escolher = (mudar: (antes: ReadonlySet<string>) => Set<string>) => {
+    rascunho.escolhidas = mudar(rascunho.escolhidas);
+    publicar();
+  };
+  const ajustar = (mudar: (antes: Readonly<Record<string, Ajuste>>) => Record<string, Ajuste>) => {
+    rascunho.ajustes = mudar(rascunho.ajustes);
+    publicar();
+  };
   useEffect(() => {
     void tentativa;
     let cancelado = false;
@@ -107,11 +127,18 @@ export function Sugestoes({
     const recusas: string[] = [];
     try {
       for (const comando of comandos) {
+        const enviado = rascunho.ajustes[comando.entity_id];
         const recibo = await enviar(comando);
         if (recibo.result !== "applied")
           recusas.push(recibo.message ?? "A sugestão mudou. Confira novamente.");
-        else
+        else {
           escolher((atual) => new Set([...atual].filter((tarefa) => tarefa !== comando.entity_id)));
+          ajustar((atual) => {
+            const restantes = { ...atual };
+            if (restantes[comando.entity_id] === enviado) delete restantes[comando.entity_id];
+            return restantes;
+          });
+        }
       }
       if (recusas.length) informar(recusas[0] as string);
     } catch {
@@ -351,11 +378,28 @@ export function TarefaDaFala({
   texto: string;
 }) {
   const cliente = useCliente();
-  const enviar = useEnvio();
-  const [ajuste, ajustar] = useState<Ajuste | null>(null);
+  const [rascunho, publicar] = useMemoriaDaConta(
+    `reunioes:fala:${transcricao}:${fala}`,
+    () => ({
+      ajuste: null as Ajuste | null,
+      identificador: null as string | null,
+      pendentes: new Map<string, Operacao>(),
+    }),
+    (valor) =>
+      valor.ajuste !== null &&
+      (valor.ajuste.titulo !== texto.slice(0, 200).toWellFormed() ||
+        valor.ajuste.prazo !== "" ||
+        valor.ajuste.hora !== "" ||
+        valor.pendentes.size > 0),
+  );
+  const enviar = useEnvio(rascunho.pendentes);
+  const ajuste = rascunho.ajuste;
+  const ajustar = (valor: Ajuste | null) => {
+    rascunho.ajuste = valor;
+    publicar();
+  };
   const [mensagem, informar] = useState("");
   const [ocupado, ocupar] = useState(false);
-  const identificador = useRef<string | null>(null);
   const formulario = useRef<HTMLFormElement>(null);
   const aberto = ajuste !== null;
   useEffect(() => {
@@ -364,13 +408,13 @@ export function TarefaDaFala({
 
   async function criar() {
     if (!ajuste || ocupado || !ajuste.titulo.trim()) return;
-    identificador.current ??= cliente.ids.novo();
+    rascunho.identificador ??= cliente.ids.novo();
     ocupar(true);
     informar("");
     try {
       const recibo = await enviar({
         command: "criarTarefaDaFala",
-        entity_id: identificador.current,
+        entity_id: rascunho.identificador,
         observed_version: null,
         changes: {
           transcript: { next: transcricao },
@@ -385,8 +429,11 @@ export function TarefaDaFala({
         informar(recibo.message ?? "Não foi possível criar a tarefa.");
         return;
       }
-      identificador.current = null;
-      ajustar(null);
+      if (rascunho.ajuste === ajuste) {
+        rascunho.identificador = null;
+        rascunho.pendentes.clear();
+        ajustar(null);
+      }
       informar("Tarefa criada.");
     } catch {
       informar("Sem resposta. Confira a conexão e tente novamente.");
@@ -423,7 +470,7 @@ export function TarefaDaFala({
             maxLength={200}
             value={ajuste.titulo}
             onChange={(evento) => {
-              identificador.current = null;
+              rascunho.identificador = null;
               ajustar({ ...ajuste, titulo: evento.currentTarget.value });
             }}
           />
@@ -433,7 +480,7 @@ export function TarefaDaFala({
             type="date"
             value={ajuste.prazo}
             onChange={(evento) => {
-              identificador.current = null;
+              rascunho.identificador = null;
               ajustar({ ...ajuste, prazo: evento.currentTarget.value });
             }}
           />
@@ -444,7 +491,7 @@ export function TarefaDaFala({
             disabled={!ajuste.prazo}
             value={ajuste.hora}
             onChange={(evento) => {
-              identificador.current = null;
+              rascunho.identificador = null;
               ajustar({ ...ajuste, hora: evento.currentTarget.value });
             }}
           />
@@ -455,7 +502,8 @@ export function TarefaDaFala({
             <Botao
               variante="texto"
               onClick={() => {
-                identificador.current = null;
+                rascunho.identificador = null;
+                rascunho.pendentes.clear();
                 ajustar(null);
               }}
             >

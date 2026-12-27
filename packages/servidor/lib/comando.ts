@@ -17,6 +17,7 @@ import type {
   ComandoComImpedimento,
   ComandoJunto,
   Contexto,
+  EfeitoDaGravacao,
   ModuloNoServidor,
   Registro,
   RegistroMudado,
@@ -35,6 +36,7 @@ import {
 import { type CotasDeContaNova, exigirCotaDeGravacao } from "./cotas-conta-nova.ts";
 import type { Envelope } from "./envelope.ts";
 import { recusarPorImpedimento } from "./impedimento.ts";
+import { LIMITES } from "./limites.ts";
 import { Recusa } from "./recusa.ts";
 
 export interface Recibo {
@@ -88,6 +90,8 @@ type Decisao = Pick<Recibo, "result" | "code" | "message" | "version"> &
     junto?: () => Promise<ComandoJunto | null>;
     /** Os outros registros que o comando muda, lidos antes de gravar. */
     tambemMudam?: () => Promise<readonly RegistroMudado[]>;
+    /** O que só se sabe depois de gravar (ADR 0138). */
+    efeitos?: () => Promise<readonly EfeitoDaGravacao[]>;
     /** A mudança partiu do que a pessoa via: não juntou nada que ela não tivesse visto. */
     partiuDoVisto?: boolean;
     /** O registro nasce aqui: o identificador dele passa a usado. */
@@ -172,13 +176,15 @@ async function decidir(
   // Na criação não há o que ver antes.
   const partiuDoVisto =
     comando.operacao === "criar" || (anteriorLimpa && atual?.versao === versaoObservada);
-  const aplicado = (version: number, gravar: () => Promise<void>): Decisao => ({
+  const { efeitosDepoisDeGravar } = comando as ComandoComImpedimento;
+  const aplicado = (version: number, campos: Campos, gravar: () => Promise<void>): Decisao => ({
     result: "applied",
     code: null,
     message: null,
     version,
     gravar,
     partiuDoVisto,
+    ...(efeitosDepoisDeGravar && { efeitos: () => efeitosDepoisDeGravar(contexto, id, campos) }),
   });
 
   if (comando.operacao === "criar") {
@@ -204,13 +210,13 @@ async function decidir(
     if (impedido) return impedido;
     if (atual) {
       const versao = atual.versao + 1;
-      return aplicado(versao, () =>
+      return aplicado(versao, lido.campos, () =>
         entidade.atualizar(contexto, id, alteracao(versao, lido.campos)),
       );
     }
     const { juntoNaCriacao, tambemMudamNaCriacao } = comando as ComandoComImpedimento;
     return {
-      ...aplicado(1, () => entidade.inserir(contexto, id, alteracao(1, lido.campos))),
+      ...aplicado(1, lido.campos, () => entidade.inserir(contexto, id, alteracao(1, lido.campos))),
       criou: true,
       ...(juntoNaCriacao && { junto: () => juntoNaCriacao(contexto, id, lido.campos) }),
       ...(tambemMudamNaCriacao && {
@@ -232,7 +238,7 @@ async function decidir(
     if (impedido) return impedido;
     const { tambemMudam } = comando as ComandoComImpedimento;
     return {
-      ...aplicado(versao, () => entidade.remover(contexto, id)),
+      ...aplicado(versao, {}, () => entidade.remover(contexto, id)),
       ...(tambemMudam && { tambemMudam: () => tambemMudam(contexto, id, {}) }),
     };
   }
@@ -277,7 +283,9 @@ async function decidir(
   if (impedido) return impedido;
 
   return {
-    ...aplicado(versao, () => entidade.atualizar(contexto, id, alteracao(versao, lido.campos))),
+    ...aplicado(versao, lido.campos, () =>
+      entidade.atualizar(contexto, id, alteracao(versao, lido.campos)),
+    ),
     ...(junto && { junto: () => junto(contexto, id, lido.campos, atual) }),
     ...(tambemMudam && { tambemMudam: () => tambemMudam(contexto, id, lido.campos) }),
   };
@@ -322,6 +330,19 @@ async function seguinte(pedido: Pedido): Promise<Decisao> {
     };
   }
   return decidir(pedido, previa.entity_version, previa.applied_on_seen);
+}
+
+/** Recusar aqui desfaz a transação inteira: o que já se gravou não fica e não há recibo. */
+function conferirEfeitos(efeitos: readonly EfeitoDaGravacao[], titular: Id) {
+  if (efeitos.length > LIMITES.efeitosPorComando) {
+    throw new Recusa(
+      "invalido",
+      `Esta ação mudaria mais de ${LIMITES.efeitosPorComando.toLocaleString("pt-BR")} registros de uma vez. Nada foi gravado. Divida em partes menores.`,
+    );
+  }
+  // O banco já impede a escrita na linha alheia; isto barra o módulo que a declare mesmo assim.
+  if (efeitos.some((efeito) => efeito.titular !== titular)) throw new Recusa("sem_permissao");
+  return efeitos;
 }
 
 /** Determinístico: quem repete a operação recebe o recibo dela e não chega a repetir a junta. */
@@ -469,7 +490,14 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
 
   const cotas = canal === "trabalho" ? null : (fontes.cotasDeContaNova?.() ?? null);
   await exigirCotaDeGravacao(contexto, cotas);
-  const { junto, tambemMudam, criou, partiuDoVisto = false, ...decidido } = await seguinte(pedido);
+  const {
+    junto,
+    tambemMudam,
+    efeitos: lerEfeitos,
+    criou,
+    partiuDoVisto = false,
+    ...decidido
+  } = await seguinte(pedido);
   let { gravar, ...decisao } = decidido;
   const { entidade } = comando;
   let numero: number | null = null;
@@ -512,8 +540,10 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
       `.execute(banco);
       if (!rows[0]?.correta) throw new Recusa("sem_permissao");
     }
-    const tambem = (await tambemMudam?.()) ?? [];
+    const lidosAntes = (await tambemMudam?.()) ?? [];
     await gravar();
+    const efeitos = conferirEfeitos((await lerEfeitos?.()) ?? [], titular);
+    const tambem: readonly RegistroMudado[] = [...lidosAntes, ...efeitos];
     pedido.aoGravar?.();
     // Só agora: o registro que vai junto e o que o módulo anota ao gravar já levaram números.
     numero = (await travarContadorDeMudancas(contexto)) + 1;
@@ -531,6 +561,17 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
       await banco
         .insertInto("used_identifiers")
         .values({ owner_id: titular, entity_type: entidade.tipo, entity_id: envelope.entity_id })
+        .execute();
+    }
+    const criados = efeitos.filter(({ mudanca }) => mudanca === "criacao");
+    for (let inicio = 0; inicio < criados.length; inicio += 500) {
+      await banco
+        .insertInto("used_identifiers")
+        .values(
+          criados
+            .slice(inicio, inicio + 500)
+            .map(({ tipo, id }) => ({ owner_id: titular, entity_type: tipo, entity_id: id })),
+        )
         .execute();
     }
     await banco

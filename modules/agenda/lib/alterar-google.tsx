@@ -152,6 +152,8 @@ export function AlterarGoogle({
   const [erro, definirErro] = useState<string | null>(null);
   const [ocupado, definirOcupadoEstado] = useState(false);
   const ocupadoRef = useRef(false);
+  /** A confirmação fechou a janela toda: nada mais a segura. */
+  const encerrada = useRef(false);
   function definirOcupado(valor: boolean) {
     ocupadoRef.current = valor;
     definirOcupadoEstado(valor);
@@ -169,7 +171,7 @@ export function AlterarGoogle({
   const formularioOriginal = useRef<Formulario | null>(null);
   const protecao = useJanelaComRascunho({
     dialogoRef: janela,
-    ocupado: () => ocupadoRef.current,
+    ocupado: () => !encerrada.current && ocupadoRef.current,
     mudou: () => {
       const d = janela.current;
       const original = formularioOriginal.current;
@@ -583,7 +585,9 @@ export function AlterarGoogle({
             : null)
         }
         aoFechar={() => {
-          aoFechar();
+          encerrada.current = true;
+          // Sai pelo histórico: desmontada sem voltar, a entrada dela sobra.
+          protecao.salvo();
         }}
       />
     );

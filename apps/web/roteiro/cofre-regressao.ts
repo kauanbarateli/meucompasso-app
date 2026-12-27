@@ -39,6 +39,12 @@ let passeVale = false;
 let recusarPasse = false;
 let conflitoNoProximo = false;
 let perderRespostaDaTroca = false;
+let falharAntesDaTroca = false;
+const envioDeProva: { segurar: boolean; liberar: (() => void) | null } = {
+  segurar: false,
+  liberar: null,
+};
+let perderRespostaDoRecomeco = false;
 const recibosDeTroca = new Map<string, object>();
 const enviosDeTroca: string[] = [];
 const envios: string[] = [];
@@ -50,6 +56,7 @@ const contexto = await navegador.newContext();
 const pagina = await contexto.newPage();
 pagina.on("dialog", (dialogo) => void dialogo.accept());
 await pagina.context().addInitScript(() => {
+  window.confirm = () => false;
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: {
@@ -98,14 +105,25 @@ await pagina.context().route("**/api/v1/privadas/*", (rota) => {
   if (nome === "bloquearCofre") return rota.fulfill({ json: { data: { bloqueado: true } } });
   return rota.fulfill({ status: 403, json: { error: { code: "sem_permissao", message: "Não." } } });
 });
-await pagina.context().route("**/api/v1/comandos", (rota) => {
+await pagina.context().route("**/api/v1/comandos", async (rota) => {
   const { command, changes, entity_id, operation_id } = rota.request().postDataJSON();
+  if (envioDeProva.segurar && command === "criarItemDoCofre") {
+    await new Promise<void>((resolver) => {
+      envioDeProva.liberar = resolver;
+    });
+    envioDeProva.segurar = false;
+    envioDeProva.liberar = null;
+  }
   if (command === "criarItemDoCofre" || command === "editarItemDoCofre") envios.push(operation_id);
   if (command === "editarItemDoCofre" && conflitoNoProximo) {
     conflitoNoProximo = false;
     return rota.fulfill({ json: { receipt: { result: "conflict", version: 2 } } });
   }
   if (command === "recomecarCofre") {
+    if (perderRespostaDoRecomeco) {
+      perderRespostaDoRecomeco = false;
+      return rota.abort();
+    }
     if (
       changes.account_password?.next !== "senha sintética da conta" ||
       changes.confirm?.next !== true
@@ -120,6 +138,10 @@ await pagina.context().route("**/api/v1/comandos", (rota) => {
     return rota.fulfill({ json: { receipt: { result: "applied", version: 4 } } });
   }
   if (command === "trocarCofrePorRecuperacao" || command === "trocarCofrePorSenha") {
+    if (falharAntesDaTroca) {
+      falharAntesDaTroca = false;
+      return rota.abort();
+    }
     enviosDeTroca.push(operation_id);
     const anterior = recibosDeTroca.get(operation_id);
     if (anterior) return rota.fulfill({ json: { receipt: anterior } });
@@ -167,6 +189,7 @@ await pagina.context().route("**/api/v1/comandos", (rota) => {
       status: 403,
       json: { error: { code: "sem_permissao", message: "Não." } },
     });
+  else if (changes.deleted?.next === true) itens.delete(entity_id);
   else itens.set(entity_id, { item_id: entity_id, version: 1, envelope: changes.envelope.next });
   return rota.fulfill({
     json: { receipt: { result: "applied", version: (situacao.revision as number) ?? 1 } },
@@ -199,6 +222,11 @@ async function provar(nome: string, prova: () => Promise<void>) {
     console.log(`ERRADO ${nome}: ${String(erro).split("\n")[0]}`);
   }
   semRede = false;
+  perderRespostaDoRecomeco = false;
+  falharAntesDaTroca = false;
+  envioDeProva.liberar?.();
+  envioDeProva.liberar = null;
+  envioDeProva.segurar = false;
   acessoRecusado = false;
   recusarPasse = false;
   await pagina.goto(`http://127.0.0.1:${port}/tela.html`);
@@ -222,6 +250,234 @@ for (const campo of await pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).a
 }
 await botao("Confirmar chave").click();
 await expect(pagina.getByText("Chave confirmada")).toBeVisible();
+
+await provar(
+  "cancelar, trocar item e bloquear preservam e descartam com pergunta na página",
+  async () => {
+    await abrir();
+    await guardar("Item alvo sintético");
+    await botao("Novo item").click();
+    await botao("Cancelar").click();
+    await expect(
+      pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+    ).toHaveCount(0);
+    await botao("Novo item").click();
+    await pagina.getByLabel("Título").fill("Rascunho sintético");
+    await pagina.getByLabel("Usuário").fill("Usuário sintético");
+    await pagina.getByLabel("Senha", { exact: true }).fill("Senha sintética");
+    await botao("Cancelar").click();
+    await expect(
+      pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+    ).toBeVisible();
+    await expect(pagina.getByLabel("Senha", { exact: true })).toBeHidden();
+    await pagina.keyboard.press("Escape");
+    await pagina.keyboard.press("Escape");
+    await expect(
+      pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+    ).toBeVisible();
+    await botao("Continuar editando").click();
+    await expect(pagina.getByLabel("Senha", { exact: true })).toBeFocused();
+    await expect(pagina.getByLabel("Usuário")).toHaveValue("Usuário sintético");
+    await expect(pagina.getByLabel("Senha", { exact: true })).toHaveValue("Senha sintética");
+    await botao("Item alvo sintético").click();
+    await botao("Continuar editando").click();
+    await expect(pagina.getByLabel("Título")).toHaveValue("Rascunho sintético");
+    await botao("Trocar senha e chave").click();
+    await expect(
+      pagina.getByRole("heading", { name: "Descartar a edição não salva para trocar a senha?" }),
+    ).toBeVisible();
+    await botao("Continuar editando").click();
+    await botao("Bloquear").click();
+    await expect(
+      pagina.getByRole("heading", {
+        name: "Descartar a edição que ainda não foi salva e bloquear?",
+      }),
+    ).toBeVisible();
+    await botao("Continuar editando").click();
+    await botao("Cancelar").click();
+    await botao("Descartar alterações").click();
+    await expect(pagina.getByLabel("Título")).toHaveCount(0);
+    await botao("Item alvo sintético").click();
+    await botao("Editar").click();
+    await botao("Cancelar").click();
+    await expect(
+      pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+    ).toHaveCount(0);
+    await botao("Excluir").click();
+    await expect(pagina.getByRole("heading", { name: "Excluir este item?" })).toBeVisible();
+    await pagina
+      .getByRole("region", { name: "Excluir este item?" })
+      .getByRole("button", { name: "Excluir" })
+      .click();
+    await expect(pagina.getByText("Item excluído.")).toBeVisible();
+  },
+);
+
+await provar(
+  "as escolhas de trocar item, trocar senha e bloquear executam após o descarte",
+  async () => {
+    await abrir();
+    await guardar("Destino sintético");
+    await botao("Novo item").click();
+    await pagina.getByLabel("Título").fill("Primeiro rascunho");
+    await botao("Destino sintético").click();
+    await botao("Descartar alterações").click();
+    await expect(botao("Editar")).toBeVisible();
+    await botao("Editar").click();
+    await pagina.getByLabel("Usuário").fill("Pessoa sintética");
+    await botao("Trocar senha e chave").click();
+    await botao("Descartar alterações").click();
+    await expect(pagina.getByLabel("Senha atual do Cofre")).toBeVisible();
+    await botao("Cancelar").click();
+    await botao("Novo item").click();
+    await pagina.getByLabel("Título").fill("Outro rascunho");
+    await botao("Bloquear").click();
+    await botao("Descartar alterações").click();
+    await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+    await expect(pagina.locator("#cofre-item-titulo")).toHaveCount(0);
+  },
+);
+
+await provar("nota segura continua inteira e o bloqueio vence pergunta aberta", async () => {
+  await abrir();
+  await botao("Novo item").click();
+  await pagina.getByLabel("Tipo").selectOption("note");
+  await pagina.getByLabel("Título").fill("Nota sintética");
+  await pagina.getByLabel("Nota", { exact: true }).fill("Texto da nota sintética");
+  await botao("Cancelar").click();
+  await botao("Continuar editando").click();
+  await expect(pagina.getByLabel("Nota", { exact: true })).toHaveValue("Texto da nota sintética");
+  await expect(pagina.getByLabel("Nota", { exact: true })).toBeFocused();
+  await botao("Bloquear").click();
+  await expect(
+    pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva e bloquear?" }),
+  ).toBeVisible();
+  await pagina.clock.fastForward(301_000);
+  await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+  await expect(pagina.locator("#cofre-item-nota")).toHaveCount(0);
+  await expect(
+    pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva e bloquear?" }),
+  ).toHaveCount(0);
+});
+
+// Cada pergunta deve ser destruída pelos três meios, mesmo sem sessão aberta nesta aba.
+async function abrirPerguntaDe(t: "excluir" | "troca" | "recomeço") {
+  if (t === "excluir") {
+    await abrir();
+    await guardar("Item para bloqueio sintético");
+    await botao("Excluir").click();
+    return "Excluir este item?";
+  }
+  await botao("Desbloquear").first().click();
+  if (t === "recomeço") {
+    await botao("Perdi a senha e a chave").click();
+    await pagina.getByLabel("Senha da conta").fill("senha sintética da conta");
+    await pagina.getByRole("checkbox", { name: /itens serão apagados/ }).check();
+    perderRespostaDoRecomeco = true;
+    await botao("Apagar o Cofre").click();
+    await expect(botao("Tentar de novo")).toBeVisible();
+    await botao("Voltar").click();
+    return "A exclusão pode ter sido concluída. Sair sem confirmar o resultado?";
+  }
+  await botao("Usar chave de recuperação").click();
+  await pagina.getByLabel("Chave de recuperação", { exact: true }).fill(partes.join("-"));
+  await botao("Continuar").click();
+  await pagina.getByLabel("Nova senha do Cofre").fill("Senha sintética alternativa ☆ 72");
+  await botao("Gerar nova chave").click();
+  const chave = pagina.getByLabel("Nova chave de recuperação");
+  await expect(chave).toBeVisible({ timeout: 30_000 });
+  const grupos = ((await chave.textContent()) ?? "").split("-");
+  await pagina.getByRole("checkbox", { name: /Anotei a nova chave/ }).check();
+  await botao("Continuar").click();
+  for (const campo of await pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).all()) {
+    const rotulo = await pagina
+      .locator(`label[for="${await campo.getAttribute("id")}"]`)
+      .textContent();
+    await campo.fill(grupos[Number(rotulo?.split(" ").at(-1)) - 1] ?? "");
+  }
+  falharAntesDaTroca = true;
+  await botao("Confirmar troca").click();
+  await expect(botao("Tentar de novo")).toBeVisible();
+  await botao("Cancelar").click();
+  return "A troca pode ter sido concluída. Guarde a chave nova e a anterior até confirmar qual funciona. Sair agora?";
+}
+
+for (const pergunta of ["excluir", "troca", "recomeço"] as const) {
+  for (const motivo of ["tempo", "casca", "outra aba"] as const) {
+    await provar(`bloqueio por ${motivo} encerra a pergunta de ${pergunta}`, async () => {
+      itens.clear();
+      const texto = await abrirPerguntaDe(pergunta);
+      await expect(pagina.getByRole("heading", { name: texto })).toBeVisible();
+      await pagina.keyboard.press("Escape");
+      await expect(pagina.getByRole("heading", { name: texto })).toBeVisible();
+      if (pergunta === "troca") {
+        await botao("Continuar").click();
+        await expect(pagina.getByRole("textbox", { name: /^Grupo \d+$/ }).last()).toBeFocused();
+        await botao("Cancelar").click();
+        await expect(pagina.getByRole("heading", { name: texto })).toBeVisible();
+      } else if (pergunta === "recomeço") {
+        await botao("Continuar").click();
+        await expect(botao("Voltar")).toBeFocused();
+        await botao("Voltar").click();
+        await expect(pagina.getByRole("heading", { name: texto })).toBeVisible();
+      }
+      if (motivo === "tempo") await pagina.clock.fastForward(301_000);
+      else if (motivo === "casca")
+        await pagina.evaluate(() => window.dispatchEvent(new Event("casca:proteger")));
+      else {
+        const outra = await pagina.context().newPage();
+        try {
+          await outra.goto(`http://127.0.0.1:${port}/tela.html`);
+          await outra.getByRole("button", { name: "Desbloquear", exact: true }).first().click();
+          await outra.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA);
+          await outra.getByRole("button", { name: "Desbloquear", exact: true }).click();
+          await expect(outra.getByRole("heading", { name: "Itens privados" })).toBeVisible({
+            timeout: 30_000,
+          });
+          await outra.getByRole("button", { name: "Bloquear", exact: true }).click();
+          await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+        } finally {
+          await outra.close();
+        }
+      }
+      await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+      await expect(pagina.getByRole("heading", { name: texto })).toHaveCount(0);
+      await expect(
+        pagina.locator("#cofre-item-titulo, #cofre-recomeco-senha, #cofre-troca-primeiro"),
+      ).toHaveCount(0);
+      if (pergunta === "troca" && (motivo === "tempo" || motivo === "outra aba"))
+        await expect(pagina.getByText(/tente primeiro a senha nova/)).toBeVisible();
+    });
+  }
+}
+
+await provar(
+  "inatividade antes do envio na recuperação conserva as credenciais anteriores",
+  async () => {
+    await botao("Desbloquear").first().click();
+    await botao("Usar chave de recuperação").click();
+    await pagina.getByLabel("Chave de recuperação", { exact: true }).fill(partes.join("-"));
+    await botao("Continuar").click();
+    await pagina.getByLabel("Nova senha do Cofre").fill("Senha ainda não enviada ☆ 42");
+    await pagina.clock.fastForward(301_000);
+    await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+    await expect(pagina.getByText(/senha e a chave anteriores continuam válidas/)).toBeVisible();
+    await abrir();
+  },
+);
+
+await provar("não cancela o rascunho enquanto o envio está em curso", async () => {
+  await abrir();
+  await botao("Novo item").click();
+  await pagina.getByLabel("Título").fill("Envio sintético em curso");
+  envioDeProva.segurar = true;
+  await botao("Guardar").click();
+  await expect.poll(() => envioDeProva.liberar !== null).toBe(true);
+  await expect(botao("Cancelar")).toBeDisabled();
+  await expect(pagina.getByLabel("Título")).toHaveValue("Envio sintético em curso");
+  envioDeProva.liberar?.();
+  await expect(botao("Envio sintético em curso")).toBeVisible();
+});
 
 await provar("passe vencido não prende a edição", async () => {
   await abrir();
@@ -314,6 +570,21 @@ await provar("cinco minutos sem atividade bloqueiam o Cofre", async () => {
   await pagina.clock.fastForward(301_000);
   await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
 });
+await provar("a proteção da casca tranca mesmo com uma pergunta aberta", async () => {
+  await abrir();
+  await botao("Novo item").click();
+  await pagina.getByLabel("Título").fill("Rascunho a proteger");
+  await botao("Cancelar").click();
+  await expect(
+    pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+  ).toBeVisible();
+  await pagina.evaluate(() => window.dispatchEvent(new Event("casca:proteger")));
+  await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+  await expect(pagina.locator("#cofre-item-titulo")).toHaveCount(0);
+  await expect(
+    pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+  ).toHaveCount(0);
+});
 await provar("recarregar e fechar uma aba bloqueada preserva a edição da outra", async () => {
   await abrir();
   await botao("Novo item").click();
@@ -343,9 +614,17 @@ await provar("bloquear uma aba fecha a outra e avisa perda da edição", async (
     });
     await outra.getByRole("button", { name: "Novo item" }).click();
     await outra.getByLabel("Título").fill("Edição da outra aba");
+    await outra.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(
+      outra.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+    ).toBeVisible();
     await botao("Bloquear").click();
     await expect(outra.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
     await expect(outra.getByText(/edição não salva foi perdida/)).toBeVisible();
+    await expect(
+      outra.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
+    ).toHaveCount(0);
+    await expect(outra.locator("#cofre-item-titulo")).toHaveCount(0);
   } finally {
     await outra.close();
   }
@@ -372,7 +651,9 @@ await provar("esconde a nova chave de recuperação após cinco minutos", async 
   await botao("Gerar nova chave").click();
   const chave = pagina.getByLabel("Nova chave de recuperação");
   await expect(chave).toBeVisible({ timeout: 30_000 });
-  await pagina.clock.fastForward(300_001);
+  await pagina.clock.fastForward(150_000);
+  await pagina.keyboard.press("Tab");
+  await pagina.clock.fastForward(150_001);
   await expect(chave).toHaveText("Chave oculta");
   await expect(botao("Mostrar chave")).toBeVisible();
 });
@@ -506,6 +787,12 @@ await provar("recupera em outro aparelho e repete a troca depois da resposta per
   perderRespostaDaTroca = true;
   await botao("Confirmar troca").click();
   await expect(botao("Tentar de novo")).toBeVisible();
+  await botao("Cancelar").click();
+  await expect(
+    pagina.getByRole("heading", { name: /A troca pode ter sido concluída/ }),
+  ).toBeVisible();
+  await botao("Continuar").click();
+  await expect(botao("Tentar de novo")).toBeVisible();
   semRede = true;
   await relerSituacao();
   await pagina.waitForTimeout(1_000);
@@ -631,7 +918,17 @@ await provar("recomeço pede senha da conta e avisa sobre a perda definitiva", a
   await botao("Apagar o Cofre").click();
   await expect(pagina.getByRole("alert")).toContainText("Confira a senha da conta");
   await pagina.getByLabel("Senha da conta").fill("senha sintética da conta");
+  perderRespostaDoRecomeco = true;
   await botao("Apagar o Cofre").click();
+  await expect(botao("Tentar de novo")).toBeVisible();
+  await botao("Voltar").click();
+  await expect(
+    pagina.getByRole("heading", {
+      name: "A exclusão pode ter sido concluída. Sair sem confirmar o resultado?",
+    }),
+  ).toBeVisible();
+  await botao("Continuar").click();
+  await botao("Tentar de novo").click();
   await expect(pagina.getByText(/Cofre foi apagado/)).toBeVisible();
   await expect(botao("Configurar Cofre").first()).toBeVisible();
   expect(itens.size).toBe(0);

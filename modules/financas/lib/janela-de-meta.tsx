@@ -14,12 +14,14 @@ const VOLTAR = { deleted: { seen: true, next: false } };
 
 export function JanelaDaMeta({
   meta: atual,
+  coberto,
   acionador,
   aoFechar,
   aoMudar,
 }: {
   /** Nula: meta nova. */
   meta: MetaLida | null;
+  coberto: boolean;
   acionador: HTMLElement;
   aoFechar: () => void;
   aoMudar: (desfazivel?: Desfazivel) => void;
@@ -52,7 +54,7 @@ export function JanelaDaMeta({
         .filter(([campo, next]) => antes[campo] !== next)
         .map(([campo, next]) => [campo, meta ? { seen: antes[campo], next } : { next }]),
     );
-    if (!Object.keys(changes).length) return fechar();
+    if (!Object.keys(changes).length) return fecharSemMudanca();
     const aplicou = await enviar(
       meta
         ? { command: "editarMeta", entity_id: meta.id, observed_version: meta.version, changes }
@@ -94,22 +96,25 @@ export function JanelaDaMeta({
   }
 
   let fecharDaMoldura = () => {};
+  let fecharSemMudanca = () => {};
   return (
     <Moldura
+      coberto={coberto}
       titulo={meta ? "Editar meta" : "Nova meta"}
       acionador={acionador}
       noAr={noAr}
       aoFechar={aoFechar}
       aoEnviar={() => void salvar(fecharDaMoldura)}
-      rodape={(fechar) => {
-        fecharDaMoldura = fechar;
+      rodape={(fechar, salvo) => {
+        fecharDaMoldura = salvo;
+        fecharSemMudanca = fechar;
         return (
           <>
             {meta && (
               <Botao
                 variante="texto"
                 disabled={enviando}
-                onClick={() => void excluirMeta(meta, fechar)}
+                onClick={() => void excluirMeta(meta, salvo)}
               >
                 Excluir meta
               </Botao>
@@ -185,12 +190,14 @@ export function JanelaDaMeta({
 
 export function JanelaDoAporte({
   meta,
+  coberto,
   hoje,
   acionador,
   aoFechar,
   aoMudar,
 }: {
   meta: MetaLida;
+  coberto: boolean;
   hoje: string;
   acionador: HTMLElement;
   aoFechar: () => void;
@@ -230,13 +237,14 @@ export function JanelaDoAporte({
   let fecharDaMoldura = () => {};
   return (
     <Moldura
+      coberto={coberto}
       titulo="Registrar aporte"
       acionador={acionador}
       noAr={noAr}
       aoFechar={aoFechar}
       aoEnviar={() => void salvar(fecharDaMoldura)}
-      rodape={(fechar) => {
-        fecharDaMoldura = fechar;
+      rodape={(fechar, salvo) => {
+        fecharDaMoldura = salvo;
         return (
           <>
             <Botao variante="texto" onClick={fechar}>

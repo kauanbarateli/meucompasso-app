@@ -199,6 +199,10 @@ Ao entrar pelo navegador, o app pede acesso para ver, criar e alterar compromiss
 
 A Agenda precisa de rede para ler e gravar. Se a conexão cai, o bloco do Painel e a semana avisam. A janela aberta conserva o rascunho em memória e permite repetir um envio sem recibo quando a rede voltar.
 
+## O que o navegador faz e a janela do app precisa fazer
+
+A janela web não traz tudo o que um navegador traz: sem o método correspondente, o botão fica mudo. `PaineisDoSistema.swift` atende o campo de arquivo (painel de abrir, com o `accept` e o `multiple` da tela), o `window.print` (painel de impressão, com o que a folha de impressão mostra), o arquivo que a própria página monta para guardar (painel de salvar) e o link para o aceite dos textos (navegador padrão). O que a pessoa escolhe num painel só vale para a página e a conta que o abriram, e nenhum nome vai para registro. `tests/recursos-do-navegador.test.ts` conta esses usos nas telas e falha quando aparece um sem resposta no app.
+
 ## Alertas
 
 Decisões no [ADR 0096](../../docs/adr/0096-alertas-no-app-de-mac.md). O Mac agenda no macOS o que a central de avisos prevê, até 64 pedidos, e eles tocam sem internet. A relação é lida de carona na sincronização e guardada cifrada por conta.

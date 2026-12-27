@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { criarConta, entrar } from "../roteiro/casca.ts";
 
+// Um pedido interceptado ainda no ar quando o teste acaba não pode derrubá-lo.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 const conexao = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12";
 const evento = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13";
 const png =

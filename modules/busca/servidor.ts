@@ -397,10 +397,12 @@ export function criarBuscaNoServidor({
     inventario,
     comandos: { registrarAbertura, salvarAtalhos },
     consultas: { buscar, buscasRecentes, atalhos },
-    // Quem muda o registro não conhece a busca: o comando grava o trabalho para ela.
-    acompanha: [...fontes.values()].map(
-      ({ declaracao }) => declaracao.acompanhaTipo ?? declaracao.tipo,
-    ),
+    // Quem muda o registro não conhece a busca: o comando grava o trabalho para ela. A fonte com
+    // `candidatos` é consultada direto na tabela dela: o trabalho não teria o que fazer, e um
+    // lote grande travaria o contador uma vez por linha.
+    acompanha: [...fontes.values()]
+      .filter(({ declaracao }) => !declaracao.candidatos)
+      .map(({ declaracao }) => declaracao.acompanhaTipo ?? declaracao.tipo),
     trabalho: trabalhoDoIndice(
       new Map([...fontes].map(([tipo, { declaracao }]) => [tipo, declaracao])),
       ids,

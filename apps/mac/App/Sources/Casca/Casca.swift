@@ -12,6 +12,8 @@ public final class Casca: NSObject {
     /// Troca quando a conta muda: quem precisa da janela web a pede aqui a cada vez.
     public private(set) var webView: WKWebView
     var drive: DriveNoMac?
+    /// Escolher arquivo, imprimir e guardar (`PaineisDoSistema.swift`).
+    let paineis = PaineisDoSistema()
     /// Trocado no teste; sem isso, quem conta é o Drive.
     var enviosDoDrive: (@MainActor () -> Int)?
     private let pacote: Pacote
@@ -160,6 +162,7 @@ public final class Casca: NSObject {
         webView.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ponte")
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        paineis.ligar(webView, a: self)
     }
 
     /// Não conserva o texto na tarefa: só apaga se ninguém voltou a copiar.
@@ -557,6 +560,9 @@ extension Casca: WKNavigationDelegate, WKUIDelegate {
         _ webView: WKWebView, decidePolicyFor acao: WKNavigationAction
     ) async -> WKNavigationActionPolicy {
         guard let url = acao.request.url else { return .cancel }
+        if acao.shouldPerformDownload, url.scheme == "blob" {
+            return paineis.baixa(acao, de: webView) ? .download : .cancel
+        }
         // Sem quadro de destino é pedido de janela nova: decide `createWebViewWith`.
         guard let destino = acao.targetFrame else { return .allow }
         let tipo: TipoDeNavegacao =
@@ -573,7 +579,10 @@ extension Casca: WKNavigationDelegate, WKUIDelegate {
         _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
         for acao: WKNavigationAction, windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        if let url = acao.request.url, decidir(url, .janelaNova, quadroPrincipal: true) {
+        if let url = acao.request.url, let aceite, !terminandoSaida, acao.sourceFrame.isMainFrame,
+            PaineisDoSistema.pedeOAceite(url) {
+            abrirExterno(aceite)
+        } else if let url = acao.request.url, decidir(url, .janelaNova, quadroPrincipal: true) {
             webView.load(acao.request)
         }
         return nil

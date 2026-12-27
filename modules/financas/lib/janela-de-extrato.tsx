@@ -282,6 +282,7 @@ export function JanelaDeExtrato({
                   </CampoEscolha>
                   <label>
                     <input
+                      id={`${base}-cabecalho`}
                       type="checkbox"
                       checked={cabecalho}
                       onChange={(e) => {

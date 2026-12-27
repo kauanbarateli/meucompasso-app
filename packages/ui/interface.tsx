@@ -621,20 +621,26 @@ export function PerguntaDeDescarte({
   continuarRef,
   continuar,
   descartar,
+  titulo = "Descartar alterações?",
+  rotuloContinuar = "Continuar editando",
+  rotuloDescartar = "Descartar alterações",
 }: {
   continuarRef: RefObject<HTMLButtonElement | null>;
   continuar: () => void;
   descartar: () => void;
+  titulo?: string;
+  rotuloContinuar?: string;
+  rotuloDescartar?: string;
 }) {
   return (
-    <section className="habito-descarte" aria-label="Descartar alterações?">
-      <h3>Descartar alterações?</h3>
+    <section className="habito-descarte" aria-label={titulo}>
+      <h3>{titulo}</h3>
       <div className="rascunho-acoes habito-acoes">
         <Botao ref={continuarRef} variante="contorno" onClick={continuar}>
-          Continuar editando
+          {rotuloContinuar}
         </Botao>
         <Botao variante="principal" onClick={descartar}>
-          Descartar alterações
+          {rotuloDescartar}
         </Botao>
       </div>
     </section>

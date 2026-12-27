@@ -151,6 +151,8 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "habitosParaEstudos",
     "historicoDeDelegacoesDoProjeto",
     "historicoDeOperacoes",
+    "importacoesDeExtrato",
+    "importarExtrato",
     "iniciarSessaoEstudo",
     "itensDoProjeto",
     "lancarNaFatura",
@@ -238,6 +240,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     // O resumo da reunião gasta inteligência artificial: pedir, ler e apagar é da pessoa (MC24-02).
     "resumoDaReuniao",
     "retomarSessaoEstudo",
+    "reverterExtrato",
     // Gravar os atalhos trocados vem junto de lê-los: preferência da pessoa (UX-01).
     "salvarAnotacaoClickUp",
     "salvarAtalhos",

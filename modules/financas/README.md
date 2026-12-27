@@ -32,22 +32,32 @@ Orçamento, metas, gastos por semana e por mês, cartão com parcelas e faturas.
 - **Cartão:** compra não é gasto; o gasto nasce do pagamento, pelas categorias das compras. A fatura se calcula dos itens e das partes dos pagamentos, sem total guardado.
 - **Fatura** leva o nome do mês em que vence. Compra no dia do fechamento cai na seguinte. Dia 29 a 31 em mês curto é o último dia.
 
-As decisões estão nos ADRs 0080, 0087, 0088, 0091, 0092 e 0129.
+As decisões estão nos ADRs 0080, 0087, 0088, 0091, 0092, 0129 e 0138.
 
 ## Leitor OFX
 
-`lerExtratoOfx` recebe bytes em memória e devolve a identidade do banco e da conta e as linhas de um único extrato bancário, sem salvar arquivo nem acessar rede. Aceita OFX 1 em SGML e OFX 2 em XML, UTF-8, Windows-1252 e UTF-16 com marca ou padrão de bytes reconhecível. Um cabeçalho de DTD externo é ignorado; declaração ou uso de entidade não reconhecida é recusado. Moeda diferente de BRL, mais de 2 MB, mais de 5.000 transações ou estrutura ambígua são recusados. A data é o dia civil escrito no arquivo; o horário e o deslocamento não mudam esse dia. Valores são lidos em centavos inteiros com o sinal do OFX. Cada linha mantém seu FITID; ausente ou repetido no arquivo, a identidade é marcada como não confiável e nenhuma ocorrência é descartada. As linhas são numeradas na ordem das transações, começando em um; problemas de data, descrição ou valor são indicados por linha. A conferência compara FITID confiável por instituição, agência, conta, dia e valor; identificadores ausentes, repetidos ou incompatíveis recuam para a mesma regra do CSV. A identidade divergente recebe aviso, e a primeira identidade permanece não confirmada enquanto a confirmação estiver desligada.
+`lerExtratoOfx` recebe bytes em memória e devolve a identidade do banco e da conta e as linhas de um único extrato bancário, sem salvar arquivo nem acessar rede. Aceita OFX 1 em SGML e OFX 2 em XML, UTF-8, Windows-1252 e UTF-16 com marca ou padrão de bytes reconhecível. Um cabeçalho de DTD externo é ignorado; declaração ou uso de entidade não reconhecida é recusado. Moeda diferente de BRL, mais de 2 MB, mais de 5.000 transações ou estrutura ambígua são recusados. A data é o dia civil escrito no arquivo; o horário e o deslocamento não mudam esse dia. Valores são lidos em centavos inteiros com o sinal do OFX. Cada linha mantém seu FITID; ausente ou repetido no arquivo, a identidade é marcada como não confiável e nenhuma ocorrência é descartada. As linhas são numeradas na ordem das transações, começando em um; problemas de data, descrição ou valor são indicados por linha. A conferência compara FITID confiável por instituição, agência, conta, dia e valor; identificadores ausentes, repetidos ou incompatíveis recuam para a mesma regra do CSV. A identidade divergente recebe aviso. A primeira importação em OFX guarda a identidade na conta bancária, e as seguintes não a trocam.
 
 A estrutura e os campos seguem a [especificação OFX 2.2 da Financial Data Exchange](https://www.financialdataexchange.org/common/Uploaded%20files/OFX%20files/OFX%202.2.pdf), consultada em 27/12/2026. Testar: `pnpm vitest run modules/financas/tests/ofx.test.ts`.
 
-## Conferência de extratos
+## Extratos
 
-CSV e OFX são lidos no serviço, em memória, com limite de 2 MB e 5.000 linhas. A prévia usa os dados da conta, mostra erros e marca ocorrências já importadas; com valores ocultos não entrega linhas. O arquivo original não é guardado e a operação é reservada ao aplicativo. As tabelas de mapa, lotes e linhas participam da cópia, inventário e exclusão. O mapa só será lembrado quando houver confirmação segura. Mapa, lote e linha levam versão: o mapa pode mudar por conta bancária e a linha pode ser revertida; quando essas gravações forem habilitadas, cada alteração deverá avançar sua versão.
+CSV e OFX são lidos no serviço, em memória, com limite de 2 MB e 5.000 linhas. O arquivo original não é guardado, e tudo é reservado ao aplicativo. A prévia (`POST /api/v1/extratos/previa`) mostra erros, marca o que já foi importado e sugere vínculos; com valores ocultos não entrega linhas.
 
-**Confirmar importação está desativado.** Com os comandos de Finanças existentes, uma baixa pode já ter sido registrada antes e o comando de desfazer não confere na mesma transação a versão do lançamento alterado depois. Um recibo fixo por linha resolve o reenvio, mas não prova essa proveniência nem protege a reversão concorrente. Não há gravação parcial nem reversão disponível nesta entrega. O [ADR 0087](../../docs/adr/0087-conferencia-de-extratos.md) registra o motivo e a decisão pendente.
+**Confirmar** (`importarExtrato`) cria um lote. Vão o arquivo, o formato, as colunas do CSV e uma escolha por linha (`criar`, `vincular` ou `ignorar`). Sem escolha, a linha nova é criada; o provável vínculo pede escolha. O serviço refaz a prévia sob a trava do titular, e o lote inteiro entra ou nada entra:
 
-Provas escritas: `pnpm vitest run modules/financas/tests/extrato.test.ts modules/financas/tests/ofx.test.ts apps/web/tests/extrato-dados.banco.test.ts apps/web/tests/previa-extrato.banco.test.ts`, os testes da ponte do Mac e o roteiro `financas-extrato.spec.ts`. Não foram executadas neste andar.
+- o que já foi importado não repete, e um lote sem nada novo é recusado (`extrato_ja_importado`);
+- vincular a uma conta em aberto registra a baixa na data da linha, e não cria outra saída;
+- vincular a um lançamento só liga os dois;
+- linha com erro fica de fora e é contada.
 
-As provas de concorrência e retomada do pagamento estão em `apps/web/tests/pagamentos-concorrentes.banco.test.ts` e `apps/web/roteiro/financas-resposta-perdida.spec.ts`.
+**Reverter** (`reverterExtrato`) desfaz só o que o lote fez. Ficam o lançamento feito à mão, o vínculo que já existia, o que a pessoa editou depois e o que outro registro passou a usar. Repetido, responde aplicado sem mudar nada.
 
 A busca geral pode encontrar lançamentos pela descrição, somente no aplicativo e quando os valores não estão ocultos. Ela não lê nem indexa valor ou saldo; o resultado abre o lançamento no mês correspondente.
+
+As janelas com campos de escrita perguntam antes de descartar alterações; os passos da fatura conservam os campos ao voltar. Orçamento e metas mantêm a edição aberta durante releituras e cobrem seus valores quando necessário. A proteção usa memória da janela e não grava os dados no navegador.
+**O que aconteceu** vem de `importacoesDeExtrato`, pela conta bancária: as colunas lembradas e os lotes, com as contagens (gravados, vinculados, baixas, conhecidos, com erro, ignorados, desfeitos) e as linhas mantidas depois de reverter. O recibo não traz nada disso.
+
+Os lançamentos e as contas tocados chegam ao diário pelos efeitos depois da gravação ([ADR 0138](../../docs/adr/0138-efeitos-depois-da-gravacao.md)). No Mac, confirmar e reverter precisam de internet. A tela ainda não chama esses comandos.
+
+Provas escritas: `pnpm vitest run modules/financas/tests/extrato.test.ts modules/financas/tests/ofx.test.ts apps/web/tests/extrato-dados.banco.test.ts apps/web/tests/previa-extrato.banco.test.ts apps/web/tests/extrato-importacao.banco.test.ts`, os testes da ponte do Mac e o roteiro `financas-extrato.spec.ts`. Não foram executadas neste andar.

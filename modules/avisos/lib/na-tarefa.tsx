@@ -1,6 +1,11 @@
 /** "Aviso" na folha da tarefa: quanto antes avisar e, sem hora no prazo, a que horas. */
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useHistoricoDoDialogo, useJanelaAberta } from "@app/cliente/interface";
+import {
+  useCliente,
+  useJanelaAberta,
+  useJanelaComRascunho,
+  useMemoriaDaConta,
+} from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -11,6 +16,7 @@ import {
   DialogoRodape,
   Esqueleto,
   Icone,
+  PerguntaDeDescarte,
 } from "@app/ui";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { type AvisoDoItem, respostaDoItem } from "../contrato.ts";
@@ -31,31 +37,57 @@ const SEM_HORA: typeof COM_HORA = [
   { valor: "1_dia", rotulo: "1 dia antes" },
 ];
 
+type MemoriaDoAviso = {
+  aberta: boolean;
+  tocado: boolean;
+  antecedencia: Antecedencia | "";
+  hora: string;
+  horaInicial: string;
+};
+
 function JanelaDoAviso({
   tarefa,
   acionador,
   aoFechar,
+  memoria,
+  publicar,
 }: {
   tarefa: { id: string; title: string };
   acionador: HTMLElement;
   aoFechar: () => void;
+  memoria: MemoriaDoAviso;
+  publicar: () => void;
 }) {
   const base = useId();
   const { dados: porta, relogio } = useCliente();
   const { enviar, enviando, falha, noAr } = useEnvio();
   const [lido, setLido] = useState<AvisoDoItem | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [antecedencia, setAntecedencia] = useState<Antecedencia | "">("");
-  const [hora, setHora] = useState(HORA_DE_PARTIDA);
+  const [antecedencia, setAntecedencia] = useState<Antecedencia | "">(memoria.antecedencia);
+  const [hora, setHora] = useState(memoria.hora);
+  const horaInicial = useRef(memoria.horaInicial);
+  const horaAtual = useRef(memoria.hora);
+  const tocado = useRef(memoria.tocado);
   const dialogoRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
   }, []);
-  const { fechar, finalizar } = useHistoricoDoDialogo({
+  const janela = useJanelaComRascunho({
     dialogoRef,
-    segurar: () => noAr.current,
-    aoFechar,
+    mudou: () =>
+      (dialogoRef.current?.querySelector<HTMLInputElement>('input[type="time"]')?.value ??
+        horaAtual.current) !== horaInicial.current,
+    ocupado: () => noAr.current,
+    aoFechar: () => {
+      if (dialogoRef.current) {
+        memoria.aberta = false;
+        memoria.tocado = false;
+        publicar();
+      }
+      aoFechar();
+    },
   });
+  const { fechar, finalizar } = janela;
 
   const carregar = useCallback(async () => {
     setErro(null);
@@ -65,8 +97,15 @@ function JanelaDoAviso({
       );
       setLido(resposta);
       // A tarefa só recebe as antecedências dela: o servidor recusa as de compromisso.
-      setAntecedencia((resposta.escolha?.antecedencia ?? "") as Antecedencia | "");
-      setHora(resposta.escolha?.hora ?? HORA_DE_PARTIDA);
+      if (!tocado.current) {
+        setAntecedencia((resposta.escolha?.antecedencia ?? "") as Antecedencia | "");
+        horaInicial.current = resposta.escolha?.hora ?? HORA_DE_PARTIDA;
+        horaAtual.current = horaInicial.current;
+        memoria.antecedencia = (resposta.escolha?.antecedencia ?? "") as Antecedencia | "";
+        memoria.hora = horaInicial.current;
+        memoria.horaInicial = horaInicial.current;
+        setHora(horaInicial.current);
+      }
     } catch (causa) {
       setErro(
         causa instanceof FalhaDeDados && causa.codigo === "sem_permissao"
@@ -76,7 +115,7 @@ function JanelaDoAviso({
             : "Não foi possível carregar o aviso.",
       );
     }
-  }, [porta, tarefa.id]);
+  }, [porta, tarefa.id, memoria]);
   useEffect(() => {
     void carregar();
   }, [carregar]);
@@ -97,7 +136,7 @@ function JanelaDoAviso({
     const lead = antecedencia || null;
     const hour = semHora ? hora : null;
     const antes = lido.escolha;
-    if (!antes && !lead) return fechar();
+    if (!antes && !lead) return janela.salvo();
     const feito = await enviar(
       antes
         ? {
@@ -116,7 +155,7 @@ function JanelaDoAviso({
             changes: { item_type: { next: "tarefa" }, lead: { next: lead }, hour: { next: hour } },
           },
     );
-    if (feito) fechar();
+    if (feito) janela.salvo();
   }
 
   return (
@@ -143,7 +182,16 @@ function JanelaDoAviso({
             <Icone nome="fechar" />
           </Botao>
         </DialogoCabecalho>
-        <DialogoCorpo>
+        {janela.perguntando && (
+          <DialogoCorpo>
+            <PerguntaDeDescarte
+              continuarRef={janela.continuarRef}
+              continuar={janela.continuar}
+              descartar={janela.descartar}
+            />
+          </DialogoCorpo>
+        )}
+        <DialogoCorpo hidden={janela.perguntando}>
           <p>{tarefa.title}</p>
           {erro ? (
             <>
@@ -164,9 +212,13 @@ function JanelaDoAviso({
                 id={`${base}-antes`}
                 rotulo="Avisar"
                 value={antecedencia}
-                onChange={(evento) =>
-                  setAntecedencia(evento.currentTarget.value as Antecedencia | "")
-                }
+                onChange={(evento) => {
+                  tocado.current = true;
+                  memoria.tocado = true;
+                  memoria.antecedencia = evento.currentTarget.value as Antecedencia | "";
+                  publicar();
+                  setAntecedencia(memoria.antecedencia);
+                }}
               >
                 <option value="">Sem aviso</option>
                 {opcoes.map(({ valor, rotulo }) => (
@@ -181,7 +233,14 @@ function JanelaDoAviso({
                   rotulo="Hora do aviso"
                   type="time"
                   value={hora}
-                  onChange={(evento) => setHora(evento.currentTarget.value)}
+                  onChange={(evento) => {
+                    tocado.current = true;
+                    memoria.tocado = true;
+                    horaAtual.current = evento.currentTarget.value;
+                    memoria.hora = horaAtual.current;
+                    publicar();
+                    setHora(horaAtual.current);
+                  }}
                 />
               )}
               {!lido.ligado && <p>Avisos de tarefas desligados. Ligue em Ajustes.</p>}
@@ -196,7 +255,7 @@ function JanelaDoAviso({
             </p>
           )}
         </DialogoCorpo>
-        <DialogoRodape>
+        <DialogoRodape hidden={janela.perguntando}>
           <Botao variante="texto" onClick={fechar}>
             Cancelar
           </Botao>
@@ -212,15 +271,48 @@ function JanelaDoAviso({
 }
 
 export function AvisoNaTarefa({ tarefa }: { tarefa: { id: string; title: string } }) {
+  return <AvisoDaTarefa key={tarefa.id} tarefa={tarefa} />;
+}
+
+function AvisoDaTarefa({ tarefa }: { tarefa: { id: string; title: string } }) {
   const janela = useJanelaAberta<HTMLElement>();
+  const acionador = useRef<HTMLButtonElement>(null);
+  const [memoria, publicar] = useMemoriaDaConta<MemoriaDoAviso>(
+    `avisos:rascunho:${tarefa.id}`,
+    () => ({
+      aberta: false,
+      tocado: false,
+      antecedencia: "",
+      hora: HORA_DE_PARTIDA,
+      horaInicial: HORA_DE_PARTIDA,
+    }),
+    (valor) => valor.aberta && valor.hora !== valor.horaInicial,
+  );
+  useEffect(() => {
+    if (memoria.aberta && !janela.aberta && acionador.current) janela.abrir(acionador.current);
+  }, [memoria, janela.aberta, janela.abrir]);
   return (
     <>
-      <Botao variante="texto" onClick={(evento) => janela.abrir(evento.currentTarget)}>
+      <Botao
+        ref={acionador}
+        variante="texto"
+        onClick={(evento) => {
+          memoria.aberta = true;
+          publicar();
+          janela.abrir(evento.currentTarget);
+        }}
+      >
         <Icone nome="sino" />
         Aviso
       </Botao>
-      {janela.montar((acionador, fechar) => (
-        <JanelaDoAviso tarefa={tarefa} acionador={acionador} aoFechar={fechar} />
+      {janela.montar((origem, fechar) => (
+        <JanelaDoAviso
+          tarefa={tarefa}
+          acionador={origem}
+          aoFechar={fechar}
+          memoria={memoria}
+          publicar={publicar}
+        />
       ))}
     </>
   );

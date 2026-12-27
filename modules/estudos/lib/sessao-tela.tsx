@@ -70,6 +70,9 @@ export function SessaoDoPlano({
   const observacaoTocada = useRef(false);
   const aulaTocada = useRef(false);
   const [mudancaRemota, setMudancaRemota] = useState<EstadoDaSessao | null>(null);
+  const [minutosRemotos, setMinutosRemotos] = useState(0);
+  const [respostaPerdida, setRespostaPerdida] = useState(false);
+  const idDaCriacao = useRef<string | null>(null);
   const referencia = useRef({
     minutos: minutosIniciais,
     dia: diaInicial,
@@ -231,6 +234,13 @@ export function SessaoDoPlano({
     setEnviando(true);
     setErro(null);
     const state = JSON.stringify(estado);
+    if (!anterior && command === "registrarSessaoEstudo" && !idDaCriacao.current)
+      idDaCriacao.current = cliente.ids.novo();
+    const entidade =
+      anterior?.id ??
+      (command === "registrarSessaoEstudo"
+        ? (idDaCriacao.current ?? cliente.ids.novo())
+        : cliente.ids.novo());
     const chave = JSON.stringify({
       command,
       state,
@@ -243,7 +253,7 @@ export function SessaoDoPlano({
         : criarOperacao(
             {
               command,
-              entity_id: anterior?.id ?? cliente.ids.novo(),
+              entity_id: entidade,
               observed_version: anterior?.version ?? null,
               changes: {
                 state: anterior ? { seen: anterior.state, next: state } : { next: state },
@@ -255,15 +265,29 @@ export function SessaoDoPlano({
     try {
       const recibo = await cliente.dados.enviar(operacao);
       if (recibo.result !== "applied") {
-        if (!anterior || (!modoJanela && aberta !== "encerrar" && aberta !== "corrigir")) {
+        if (
+          !anterior &&
+          command === "registrarSessaoEstudo" &&
+          recibo.code === "registro_indisponivel"
+        ) {
+          setErro(recibo.message ?? "Esta sessão não está disponível.");
+          return false;
+        }
+        if (!anterior && command !== "registrarSessaoEstudo") {
           setErro("Não foi possível salvar a sessão. Confira os dados e tente novamente.");
           await registros.revalidar().catch(() => {});
           return false;
         }
         try {
           const dados = (await cliente.dados.consultar("sessoesDeEstudo")) as { items: Linha[] };
-          const linhaNova = dados.items.find((item) => item.id === anterior.id);
-          if (!linhaNova) throw new Error("Sessão ausente");
+          const linhaNova = dados.items.find((item) => item.id === entidade);
+          if (!linhaNova) {
+            setErro(
+              recibo.message ??
+                "Não foi possível salvar a sessão. Confira os dados e tente novamente.",
+            );
+            return false;
+          }
           const estadoNovo = estadoDaSessao.parse(JSON.parse(linhaNova.state));
           const nova = { ...linhaNova, estado: estadoNovo };
           const emAndamento = estadoNovo.status === "andando" || estadoNovo.status === "pausada";
@@ -276,8 +300,21 @@ export function SessaoDoPlano({
             ultima: estadoNovo.status === "concluida" ? nova : undefined,
           };
           registroDoFormulario.current = nova;
+          setRespostaPerdida(!anterior);
           setDesfeitaRemota(desfeita);
-          const minutosNovos = estadoNovo.minutes ?? Math.ceil(estadoNovo.accumulated_ms / 60_000);
+          const minutosNovos =
+            estadoNovo.minutes ??
+            encerrarCronometro(
+              estadoNovo.status === "andando" && estadoNovo.started_at
+                ? {
+                    situacao: "andando",
+                    acumuladoMs: estadoNovo.accumulated_ms,
+                    inicio: instante(estadoNovo.started_at),
+                  }
+                : { situacao: "pausado", acumuladoMs: estadoNovo.accumulated_ms, inicio: null },
+              cliente.relogio.agora(),
+            );
+          setMinutosRemotos(minutosNovos);
           const valores = {
             aberta: (emAndamento ? "encerrar" : "corrigir") as "encerrar" | "corrigir",
             dia: diaTocado.current ? valoresAtuais.current.dia : estadoNovo.day,
@@ -307,7 +344,9 @@ export function SessaoDoPlano({
           setErro(
             desfeita
               ? "Esta sessão foi desfeita em outro aparelho. Confira os valores e escolha registrar novamente."
-              : "A sessão mudou em outro aparelho. Confira os valores recebidos antes de salvar novamente.",
+              : !anterior
+                ? "O registro anterior chegou ao serviço. Confira os valores antes de salvar novamente."
+                : "A sessão mudou em outro aparelho. Confira os valores recebidos antes de salvar novamente.",
           );
         } catch {
           setErro(
@@ -317,18 +356,42 @@ export function SessaoDoPlano({
         return false;
       }
       preparado.current = null;
+      if (command === "registrarSessaoEstudo") idDaCriacao.current = null;
       marcarRegistrada(command);
       await registros.revalidar().catch(() => {});
-      window.dispatchEvent(new Event("sessao-de-estudo-atualizada"));
+      if (
+        !modoJanela &&
+        aberta === "encerrar" &&
+        (command === "pausarSessaoEstudo" || command === "retomarSessaoEstudo")
+      ) {
+        const linha = registros.ler()?.items.find((item) => item.id === entidade);
+        if (linha) {
+          try {
+            const lida = estadoDaSessao.safeParse(JSON.parse(linha.state));
+            if (lida.success) registroDoFormulario.current = { ...linha, estado: lida.data };
+          } catch {
+            // Uma leitura inválida não desfaz a pausa já confirmada.
+          }
+        }
+      }
+      window.dispatchEvent(new CustomEvent("sessao-de-estudo-atualizada", { detail: { command } }));
       return true;
     } catch (falha) {
       if (falha instanceof FalhaGuardadaNaFila) {
         preparado.current = null;
+        if (command === "registrarSessaoEstudo") idDaCriacao.current = null;
         marcarRegistrada(command);
         await registros.revalidar().catch(() => {});
-        window.dispatchEvent(new Event("sessao-de-estudo-atualizada"));
+        window.dispatchEvent(
+          new CustomEvent("sessao-de-estudo-atualizada", { detail: { command } }),
+        );
         return true;
       }
+      if (
+        falha instanceof FalhaDeDados &&
+        (falha.codigo === "sem_resposta" || falha.codigo === "sem_internet")
+      )
+        await registros.revalidar().catch(() => {});
       setErro(
         falha instanceof FalhaDeDados
           ? falha.message
@@ -515,6 +578,8 @@ export function SessaoDoPlano({
     ) {
       avisarRascunho({ aberta: null, observacao: "" });
       registroDoFormulario.current = undefined;
+      idDaCriacao.current = null;
+      setRespostaPerdida(false);
       setMudancaRemota(null);
       setDesfeitaRemota(false);
       setAberta(null);
@@ -524,11 +589,16 @@ export function SessaoDoPlano({
     }
   }
   async function desfazer() {
+    if (rascunhoAtual.current) return;
     if (
       ultima &&
       (await gravar("desfazerSessaoEstudo", { ...ultima.estado, status: "desfeita" }, ultima))
     ) {
       vistoNaAbertura.current = null;
+      registroDoFormulario.current = undefined;
+      idDaCriacao.current = null;
+      preparado.current = null;
+      avisarRascunho({ aberta: modoJanela ? "registrar" : null });
       setAberta(modoJanela ? "registrar" : null);
     }
   }
@@ -646,7 +716,11 @@ export function SessaoDoPlano({
                 >
                   Corrigir registro
                 </Botao>
-                <Botao variante="texto" disabled={enviando} onClick={() => void desfazer()}>
+                <Botao
+                  variante="texto"
+                  disabled={enviando || temRascunho}
+                  onClick={() => void desfazer()}
+                >
                   Desfazer registro
                 </Botao>
               </>
@@ -781,6 +855,8 @@ export function SessaoDoPlano({
                   descarte.perguntar(rascunhoAtual.current, () => {
                     avisarRascunho({ aberta: null });
                     registroDoFormulario.current = undefined;
+                    idDaCriacao.current = null;
+                    preparado.current = null;
                     setMudancaRemota(null);
                     setDesfeitaRemota(false);
                     setAberta(null);
@@ -826,15 +902,17 @@ export function SessaoDoPlano({
       {erro && <p role="alert">{erro}</p>}
       {mudancaRemota && (
         <p>
-          Outro aparelho registrou: dia {mudancaRemota.day},{" "}
-          {mudancaRemota.minutes ?? Math.ceil(mudancaRemota.accumulated_ms / 60_000)} minutos,
-          observação: {mudancaRemota.note || "sem observação"}.
+          {respostaPerdida ? "Registro confirmado:" : "Outro aparelho registrou:"} dia{" "}
+          {mudancaRemota.day}, {minutosRemotos} minutos, observação:{" "}
+          {mudancaRemota.note || "sem observação"}.
         </p>
       )}
       {desfeitaRemota && (
         <Botao
           onClick={() => {
             registroDoFormulario.current = undefined;
+            idDaCriacao.current = null;
+            preparado.current = null;
             setDesfeitaRemota(false);
             avisarRascunho({ aberta: "registrar" });
             setAberta("registrar");

@@ -2,6 +2,8 @@
 
 27/12/2026. MC20-01; as provas ainda não rodaram.
 
+**Superado na confirmação e na reversão** pelo [ADR 0138](0138-efeitos-depois-da-gravacao.md), no mesmo dia: o responsável autorizou a mudança no caminho dos comandos, e as duas passaram a existir. A prévia continua como está descrita aqui.
+
 ## Decisão
 
 A pessoa escolhe uma conta bancária e envia um CSV ou OFX ao serviço para conferir, sem gravar a prévia. O arquivo viaja no corpo do pedido, só em memória; o limite é de 2.000.000 bytes e 5.000 linhas. CSV aceita UTF-8 com ou sem marca e Windows-1252, e a pessoa escolhe colunas, data, decimal e sinal. OFX usa o leitor próprio de Finanças. As duas leituras usam a mesma conferência por titular e conta bancária. Não se consulta banco externo.

@@ -82,7 +82,7 @@ export function JanelaDoCartao({
           .filter(([campo, next]) => antes[campo] !== next)
           .map(([campo, next]) => [campo, { seen: antes[campo], next }]),
       );
-      if (!Object.keys(changes).length) return fechar();
+      if (!Object.keys(changes).length) return fecharSemMudanca();
       comando = {
         command: "editarCartao",
         entity_id: cartao.id,
@@ -118,6 +118,7 @@ export function JanelaDoCartao({
   );
 
   let fecharDaMoldura = () => {};
+  let fecharSemMudanca = () => {};
   return (
     <Moldura
       titulo={cartao ? "Editar cartão" : "Adicionar cartão"}
@@ -125,8 +126,9 @@ export function JanelaDoCartao({
       noAr={noAr}
       aoFechar={aoFechar}
       aoEnviar={() => void salvar(fecharDaMoldura)}
-      rodape={(fechar) => {
-        fecharDaMoldura = fechar;
+      rodape={(fechar, salvo) => {
+        fecharDaMoldura = salvo;
+        fecharSemMudanca = fechar;
         return (
           <>
             <Botao variante="texto" onClick={fechar}>
@@ -247,8 +249,8 @@ export function JanelaDaCompra({
       noAr={noAr}
       aoFechar={aoFechar}
       aoEnviar={() => void salvar(fecharDaMoldura)}
-      rodape={(fechar) => {
-        fecharDaMoldura = fechar;
+      rodape={(fechar, salvo) => {
+        fecharDaMoldura = salvo;
         return (
           <>
             <Botao variante="texto" onClick={fechar}>

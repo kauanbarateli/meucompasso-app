@@ -207,6 +207,16 @@ export interface PossivelVinculo {
   version: number;
 }
 
+/** Mesmo valor e até três dias de diferença. A confirmação confere o alvo por esta regra. */
+export function combinaComVinculo(
+  linha: { dia: string; centavos: number },
+  vinculo: Pick<PossivelVinculo, "dia" | "centavos">,
+) {
+  if (vinculo.centavos !== linha.centavos) return false;
+  const distancia = Math.abs(Date.parse(vinculo.dia) - Date.parse(linha.dia));
+  return Number.isFinite(distancia) && distancia <= 3 * 86_400_000;
+}
+
 /** Calcula a prévia em memória. O vínculo só ocorre depois de uma escolha confirmada. */
 export function preverExtrato(
   conta: string,
@@ -280,15 +290,9 @@ export function preverExtrato(
       usadas.add(anterior);
       return { ...linha, repeticao, situacao: "conhecida" as const, possiveis: [] };
     }
-    const dia = Date.parse(linha.dia);
     const possiveis: PossivelVinculo[] = [];
     for (const vinculo of referencias.vinculos) {
-      if (
-        vinculo.centavos !== linha.centavos ||
-        !Number.isFinite(Date.parse(vinculo.dia)) ||
-        Math.abs(Date.parse(vinculo.dia) - dia) > 3 * 86_400_000
-      )
-        continue;
+      if (!combinaComVinculo(linha, vinculo)) continue;
       possiveis.push(vinculo);
       if (
         referencias.maximoDeVinculos !== undefined &&

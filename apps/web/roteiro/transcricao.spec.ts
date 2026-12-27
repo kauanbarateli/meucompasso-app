@@ -707,3 +707,107 @@ test("desfaz uma tarefa da regra e a sugestão volta à reunião", async ({ app,
   await expect(item.getByText("Este cadastro foi desfeito.")).toBeVisible();
   expect((await servico.operacoes()).some((o) => o.command === "desfazerItemDaRegra")).toBe(true);
 });
+
+test("rascunho da fala sobrevive à busca e à troca de página", async ({ app, casca, page }) => {
+  await app.abrir();
+  await preparar(page, casca);
+  await prepararSugestoes(page, casca);
+  await abrirReuniao(page);
+  const fala = page.locator("#fala-00000000-0000-4000-8000-000000000001");
+  await fala.getByRole("button", { name: "Criar tarefa desta fala" }).click();
+  await fala.getByLabel("Título da tarefa").fill("Título escrito na fala");
+  await fala.getByLabel("Prazo").fill("2099-02-10");
+  await page.getByLabel("Buscar na transcrição").fill("sintética 2");
+  await expect(fala).toHaveCount(0);
+  await page.getByLabel("Buscar na transcrição").clear();
+  await expect(fala.getByLabel("Título da tarefa")).toHaveValue("Título escrito na fala");
+  await page.getByRole("link", { name: "Tarefas", exact: true }).first().click();
+  await abrirReuniao(page);
+  await expect(fala.getByLabel("Título da tarefa")).toHaveValue("Título escrito na fala");
+  await expect(fala.getByLabel("Prazo")).toHaveValue("2099-02-10");
+  await fala.getByRole("button", { name: "Cancelar" }).click();
+  await fala.getByRole("button", { name: "Criar tarefa desta fala" }).click();
+  await expect(fala.getByLabel("Título da tarefa")).not.toHaveValue("Título escrito na fala");
+});
+
+test("sugestão editada e selecionada volta ao retornar à reunião", async ({ app, casca, page }) => {
+  await app.abrir();
+  await preparar(page, casca);
+  await prepararSugestoes(page, casca);
+  await abrirReuniao(page);
+  await page.getByRole("button", { name: "Procurar tarefas", exact: true }).click();
+  const sugestao = page
+    .locator("li.sugestao")
+    .filter({ has: page.getByRole("checkbox", { name: /Enviar proposta|Proposta conservada/ }) });
+  await sugestao.getByRole("button", { name: "Editar" }).click();
+  await sugestao.getByLabel("Título", { exact: true }).fill("Proposta conservada");
+  await sugestao.getByRole("checkbox").check();
+  await page.getByRole("link", { name: "Tarefas", exact: true }).first().click();
+  await abrirReuniao(page);
+  await expect(sugestao.getByLabel("Título", { exact: true })).toHaveValue("Proposta conservada");
+  await expect(sugestao.getByRole("checkbox")).toBeChecked();
+  await page.getByRole("button", { name: "Cadastrar selecionadas (1)" }).click();
+  await expect(sugestao).toHaveCount(0);
+});
+
+test("rascunho da fala resiste à virtualização na reunião longa", async ({ app, casca, page }) => {
+  await app.abrir();
+  await preparar(page, casca);
+  await prepararSugestoes(page, casca);
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Reunião sintética de quatro horas", exact: true })
+    .click();
+  await expect(page.getByText("3600 de 3600 trechos")).toBeVisible();
+  const fala = page.locator("#fala-00000000-0000-4000-8000-000000000001");
+  await fala.getByRole("button", { name: "Criar tarefa desta fala" }).click();
+  await fala.getByLabel("Título da tarefa").fill("Título após a rolagem");
+  await page.getByText("3600 de 3600 trechos").scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(fala).toHaveCount(0);
+  await page.getByLabel("Buscar na transcrição").scrollIntoViewIfNeeded();
+  await expect(fala.getByLabel("Título da tarefa")).toHaveValue("Título após a rolagem");
+});
+
+test("regra pessoal conserva a escrita quando a consulta falha", async ({ app, casca, page }) => {
+  test.skip(casca !== "next", "A falha da consulta é simulada pelo serviço de prova.");
+  const regras = {
+    daily_limit: 5,
+    rules: [],
+    models: [
+      {
+        name: "reuniao",
+        title: "Registrar promessas",
+        description: "Modelo sintético",
+        source_authorized: true,
+        calendars: [{ id: "calendario-sintetico", name: "Calendário sintético" }],
+        examples: [],
+      },
+    ],
+  };
+  let falhar = false;
+  await page.route("**/api/v1/consultas/regrasPessoais", (rota) =>
+    falhar
+      ? rota.fulfill({
+          status: 503,
+          json: { error: { code: "indisponivel", message: "Indisponível." } },
+        })
+      : rota.fulfill({ json: { data: regras } }),
+  );
+  await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  await page.getByLabel("Calendário", { exact: true }).selectOption("calendario-sintetico");
+  await page.getByLabel("Como seu nome aparece nas reuniões").fill("Pessoa sintética");
+  await page.getByRole("checkbox", { name: "Só o que tiver prazo" }).check();
+  await page.getByRole("link", { name: "Tarefas", exact: true }).first().click();
+  falhar = true;
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  await expect(page.getByText("Não foi possível carregar as regras.")).toBeVisible();
+  falhar = false;
+  await page.getByRole("button", { name: "Tentar de novo" }).last().click();
+  await expect(page.getByLabel("Calendário", { exact: true })).toHaveValue("calendario-sintetico");
+  await expect(page.getByLabel("Como seu nome aparece nas reuniões")).toHaveValue(
+    "Pessoa sintética",
+  );
+  await expect(page.getByRole("checkbox", { name: "Só o que tiver prazo" })).toBeChecked();
+});

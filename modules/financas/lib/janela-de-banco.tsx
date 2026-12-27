@@ -71,7 +71,7 @@ export function JanelaDeBanco({
           .filter(([campo, next]) => antes[campo] !== next)
           .map(([campo, next]) => [campo, { seen: antes[campo], next }]),
       );
-      if (!Object.keys(changes).length) return fechar();
+      if (!Object.keys(changes).length) return fecharSemMudanca();
       comando = {
         command: "editarContaBancaria",
         entity_id: conta.id,
@@ -85,6 +85,7 @@ export function JanelaDeBanco({
   }
 
   let fecharDaMoldura = () => {};
+  let fecharSemMudanca = () => {};
   return (
     <Moldura
       titulo={conta ? "Editar conta bancária" : "Adicionar conta bancária"}
@@ -92,8 +93,9 @@ export function JanelaDeBanco({
       noAr={noAr}
       aoFechar={aoFechar}
       aoEnviar={() => void salvar(fecharDaMoldura)}
-      rodape={(fechar) => {
-        fecharDaMoldura = fechar;
+      rodape={(fechar, salvo) => {
+        fecharDaMoldura = salvo;
+        fecharSemMudanca = fechar;
         return (
           <>
             <Botao variante="texto" onClick={fechar}>

@@ -2,6 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { capturarVariantes } from "../roteiro/capturas.ts";
 import { criarConta, entrar, fixarHoraDasConsultas } from "../roteiro/casca.ts";
 
+// Um pedido interceptado ainda no ar quando o teste acaba não pode derrubá-lo.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test.beforeEach(async ({ page }) => {
   if (process.env.CAPTURAS === "1") {
     await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));

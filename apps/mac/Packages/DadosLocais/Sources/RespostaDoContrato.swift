@@ -119,6 +119,14 @@ enum RespostaDoContrato {
         "pagamento_no_futuro": "A data do pagamento não pode ser no futuro.",
         "ja_paga": "Esta conta já está paga.",
         "conta_indisponivel": "Esta conta bancária não está disponível.",
+        "extrato_invalido": "Confira o formato e o tamanho do extrato.",
+        "valores_ocultos": "Mostre os valores para conferir e importar o extrato.",
+        "escolha_invalida": "As escolhas não combinam com o arquivo. Confira a prévia de novo.",
+        "vinculo_sem_decisao": "Decida o que fazer com cada provável vínculo antes de importar.",
+        "vinculo_mudou": "O que você ia vincular mudou. Confira a prévia de novo.",
+        "extrato_ja_importado": "Este extrato já foi importado. Nada foi gravado de novo.",
+        "extrato_sem_linhas": "Não há linha para importar.",
+        "moeda_ofx_invalida": "O extrato precisa estar em real brasileiro (BRL).",
         "valor_de_conta_paga": "Esta conta já foi paga. Para mudar o valor, desfaça o pagamento, corrija e pague de novo.",
         "valor_ja_recebido": "Este valor já foi recebido. Para mudar, desfaça o recebimento, corrija e registre de novo.",
         "ja_recebida": "Este valor já está recebido.",
@@ -509,6 +517,20 @@ enum RespostaDoContrato {
         "dias": .lista(.objeto(gastoDoDia.merging(["anterior": .nulavel(.objeto(gastoDoDia))]) { $1 })),
         "categorias": .lista(.objeto([
             "categoria": .nulavel(categoriaDoGasto), "valor": centavos, "porcentagem": .inteiro,
+        ])),
+    ])
+    private static let formatoDoExtrato = Formato.objeto([
+        "colunas": .objeto(["dia": .inteiro, "descricao": .inteiro, "valor": .inteiro]),
+        "data": .um(["dia_mes_ano", "mes_dia_ano", "ano_mes_dia"]),
+        "decimal": .um([",", "."]), "sinalPositivo": .um(["entrada", "saida"]),
+        "primeiraLinha": .um(["cabecalho", "dados"]),
+    ], opcionais: ["separador": .um([",", ";", "\t"])])
+    private static let loteDoExtrato = Formato.objeto([
+        "id": identificador, "version": .positivo, "criadoEm": instante, "revertido": .logico,
+        "gravados": .inteiro, "vinculados": .inteiro, "baixas": .inteiro, "conhecidos": .inteiro,
+        "erros": .inteiro, "ignorados": .inteiro, "desfeitos": .inteiro,
+        "mantidos": .lista(.objeto([
+            "linha": .positivo, "dia": dia, "descricao": .texto, "centavos": quantia,
         ])),
     ])
     private static let contaBancaria = Formato.objeto([
@@ -957,6 +979,10 @@ enum RespostaDoContrato {
             valoresDaConta.merging([
                 "hoje": dia, "periodo": .um(["semana", "mes"]), "gastos": .nulavel(somaDosGastos),
             ]) { $1 }),
+        "importacoesDeExtrato": .nulavel(.objeto(
+            valoresDaConta.merging([
+                "formato": .nulavel(formatoDoExtrato), "lotes": .lista(loteDoExtrato),
+            ]) { $1 })),
         "gastosDoDia": .objeto(
             valoresDaConta.merging([
                 "dia": dia,

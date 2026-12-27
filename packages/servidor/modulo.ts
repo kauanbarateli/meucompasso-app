@@ -161,6 +161,14 @@ export interface RegistroMudado {
   versao: number;
 }
 
+/** Um registro que a gravação do comando mudou, conhecido só depois dela (ADR 0138). */
+export interface EfeitoDaGravacao extends RegistroMudado {
+  /** Lido da própria linha: outro que não o titular do comando desfaz tudo. */
+  titular: string;
+  /** Na criação, o identificador passa a usado. */
+  mudanca: "criacao" | "alteracao" | "exclusao";
+}
+
 export type ComandoComImpedimento = Comando & {
   /**
    * Só na criação: o mesmo identificador, com o registro ainda ali, grava por cima dele, e o
@@ -221,6 +229,17 @@ export type ComandoComImpedimento = Comando & {
    * no diário, para quem guarda cópia os ler de novo. Só na edição.
    */
   tambemMudam?(contexto: Contexto, id: Id, campos: Campos): Promise<readonly RegistroMudado[]>;
+  /**
+   * Os outros registros que a gravação criou, mudou ou excluiu, quando só se sabe depois dela.
+   * Roda na mesma transação, depois de gravar e antes de numerar o diário e fechar o recibo, com
+   * o contador do titular já travado; na exclusão, campos é vazio. O serviço os põe no diário, nos
+   * identificadores usados e na fila de quem acompanha: não os anote aqui (ADR 0138).
+   */
+  efeitosDepoisDeGravar?(
+    contexto: Contexto,
+    id: Id,
+    campos: Campos,
+  ): Promise<readonly EfeitoDaGravacao[]>;
 };
 
 export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {

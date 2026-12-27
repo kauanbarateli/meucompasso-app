@@ -364,3 +364,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* O invólucro conserva a composição original e oculta o formulário na confirmação. */
+.gmail-conteudo {
+  display: contents;
+}

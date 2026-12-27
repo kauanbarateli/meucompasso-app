@@ -22,3 +22,5 @@ Uma nota de Notas se liga a uma ou mais obras, com capítulo e página (livro) o
 Os testes entram pelo domínio e pela API. Para conferir o módulo na fila, rode `pnpm vitest run modules/biblioteca --maxWorkers=4` com Postgres local.
 
 O roteiro de navegador está em `apps/web/roteiro/biblioteca.spec.ts`. A casca Web usa a API local e a casca em memória usa dados sintéticos.
+
+As janelas com campos de livro, leitura, filme, série e vínculo de nota usam a proteção comum de alterações ([ADR 0137](../../docs/adr/0137-janela-com-rascunho.md)). A pergunta conserva os campos montados; voltar de um passo conserva a edição. As escolhas da janela de notas usam os dados vistos ao abri-la, inclusive durante uma releitura da fonte.

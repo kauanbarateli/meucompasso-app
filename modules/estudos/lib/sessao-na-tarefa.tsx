@@ -20,7 +20,7 @@ function JanelaDaAcao({
 }: {
   fechar: () => void;
   rascunho: { current: boolean };
-  children: ReactNode;
+  children: (salvo: () => void) => ReactNode;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const acionador = useRef(
@@ -61,7 +61,11 @@ function JanelaDaAcao({
     >
       <div inert={descarte.perguntando}>
         <h2>Sessão de estudo</h2>
-        {children}
+        {children(() => {
+          rascunho.current = false;
+          autorizado.current = true;
+          fecharNoHistorico();
+        })}
         <Botao variante="texto" onClick={pedirFechar}>
           Voltar
         </Botao>
@@ -85,6 +89,7 @@ export function AcaoDaSessaoEmTarefas({
 }) {
   const planos = useConsulta<{ items: Linha[] }>("planos", { mudaComDia: false });
   const rascunho = useRef(false);
+  const avisarAoFechar = useRef(false);
   const descarte = useDescarteDeSessao();
   const protecao = useContext(ContextoDeProtecaoDeFechamento);
   useLayoutEffect(() => {
@@ -103,9 +108,14 @@ export function AcaoDaSessaoEmTarefas({
     };
   }, [protecao, aoFechar, descarte.perguntar]);
   useEffect(() => {
-    const mudou = () => {
-      aoMudar();
-      aoFechar?.();
+    const mudou = (evento: Event) => {
+      const comando = evento instanceof CustomEvent ? evento.detail?.command : null;
+      if (
+        aoFechar &&
+        ["registrarSessaoEstudo", "corrigirSessaoEstudo", "encerrarSessaoEstudo"].includes(comando)
+      )
+        avisarAoFechar.current = true;
+      else aoMudar();
     };
     window.addEventListener("sessao-de-estudo-atualizada", mudou);
     return () => window.removeEventListener("sessao-de-estudo-atualizada", mudou);
@@ -119,31 +129,42 @@ export function AcaoDaSessaoEmTarefas({
       return [];
     }
   })[0];
-  const conteudo = planos.erro ? (
-    <p role="alert">Não foi possível abrir a sessão de estudo.</p>
-  ) : !planos.dados ? (
-    <p role="status">Carregando a sessão de estudo…</p>
-  ) : achado ? (
-    <SessaoDoPlano
-      curso={achado.plano.course_id}
-      materia={achado.plano.subject_id}
-      plano={achado.linha.id}
-      planejada={achado.sessao}
-      fuso={fuso}
-      aoAlterarRascunho={(tem) => {
-        rascunho.current = tem;
-      }}
-    />
-  ) : (
-    <p>Esta sessão não está disponível.</p>
-  );
+  const conteudo = (aoSalvar?: () => void) =>
+    planos.erro ? (
+      <p role="alert">Não foi possível abrir a sessão de estudo.</p>
+    ) : !planos.dados ? (
+      <p role="status">Carregando a sessão de estudo…</p>
+    ) : achado ? (
+      <SessaoDoPlano
+        curso={achado.plano.course_id}
+        materia={achado.plano.subject_id}
+        plano={achado.linha.id}
+        planejada={achado.sessao}
+        fuso={fuso}
+        aoFechar={aoSalvar}
+        aoAlterarRascunho={(tem) => {
+          rascunho.current = tem;
+        }}
+      />
+    ) : (
+      <p>Esta sessão não está disponível.</p>
+    );
   return aoFechar ? (
-    <JanelaDaAcao fechar={aoFechar} rascunho={rascunho}>
-      {conteudo}
+    <JanelaDaAcao
+      fechar={() => {
+        aoFechar();
+        if (avisarAoFechar.current) {
+          avisarAoFechar.current = false;
+          aoMudar();
+        }
+      }}
+      rascunho={rascunho}
+    >
+      {(salvo) => conteudo(salvo)}
     </JanelaDaAcao>
   ) : (
     <>
-      {conteudo}
+      {conteudo()}
       {descarte.pergunta}
     </>
   );

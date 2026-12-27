@@ -62,6 +62,7 @@ test("resposta perdida: relê antes de repetir e alerta ao fechar com o valor mu
   await salvar.click();
   await expect(aviso).toContainText("O registro pode já ter sido salvo.");
   await page.keyboard.press("Escape");
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela).toBeHidden();
   await expect(page.getByText("25 min de leitura", { exact: true })).toBeVisible();
   const historico = page.getByRole("list", { name: "Registros de leitura" });
@@ -260,22 +261,28 @@ async function cobrirJanela(page: Page, casca: "next" | "memoria", coberta: bool
       if (casca === "memoria") {
         if (coberta) sessionStorage.setItem("segurarJanelasDeProva", "sim");
         else sessionStorage.removeItem("segurarJanelasDeProva");
+        window.dispatchEvent(new Event("cobertura-de-prova"));
         return;
       }
-      const marcador = "cobertura-da-biblioteca-de-prova";
-      if (!coberta) {
-        document.getElementById(marcador)?.remove();
-        return;
-      }
-      const cobertura = document.createElement("div");
-      cobertura.id = marcador;
-      cobertura.hidden = true;
-      cobertura.dataset.comConta = "";
-      cobertura.dataset.sessaoPorConferir = "";
-      document.body.append(cobertura);
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (coberta ? "hidden" : "visible"),
+      });
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     },
     { coberta, casca },
   );
+  if (casca === "next") {
+    if (coberta)
+      await expect(page.locator("[data-com-conta]")).toHaveAttribute(
+        "data-sessao-por-conferir",
+        "",
+      );
+    else
+      await expect(page.locator("[data-com-conta]")).not.toHaveAttribute(
+        "data-sessao-por-conferir",
+      );
+  }
 }
 
 test("Corrigir protege alterações ao voltar, usar Escape e fechar", async ({ page, app }) => {
@@ -309,7 +316,7 @@ test("Corrigir protege alterações ao voltar, usar Escape e fechar", async ({ p
     });
   }
   await janela.getByRole("button", { name: "Cancelar" }).click();
-  await janela.getByRole("button", { name: "Descartar", exact: true }).click();
+  await janela.getByRole("button", { name: "Descartar alterações", exact: true }).click();
   await expect(janela).toBeHidden();
   await expect(corrigir).toBeFocused();
   await expect(page.getByText("Página 84 de 240")).toBeVisible();
@@ -335,6 +342,7 @@ test("Esc repetido durante o envio mantém a janela de leitura aberta", async ({
   }
   await expect(janela.getByRole("alert")).toContainText("O registro pode já ter sido salvo.");
   await page.keyboard.press("Escape");
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela).toBeHidden();
 });
 
@@ -375,7 +383,7 @@ test("aceite pendente oferece o link na janela de leitura", async ({ page, app, 
   await expect(aceite).toHaveAttribute("target", "_blank");
 });
 
-test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", async ({
+test("Corrigir fecha depois de salvo quando a casca volta e protege uma nova edição", async ({
   page,
   app,
   casca,
@@ -402,23 +410,27 @@ test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", 
   await expect(janela).toHaveAttribute("open", "");
   await cobrirJanela(page, casca, false);
   await expect(paginaSalva).toBeVisible();
+  await expect(janela).toHaveCount(0);
+  await botao(page, "Corrigir").click();
   await expect(janela).toBeVisible();
+  await expect(pagina).toHaveValue("90");
 
   await pagina.fill("96");
   await page.keyboard.press("Escape");
   await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
   await cobrirJanela(page, casca, true);
   const descartar = janela.getByRole("button", {
-    name: "Descartar",
+    name: "Descartar alterações",
     exact: true,
     includeHidden: true,
   });
-  // No Mac o controle está coberto. Dispare a ação para conferir a trava de fechamento.
-  if (noMac()) await descartar.evaluate((botao: HTMLButtonElement) => botao.click());
-  else await descartar.click();
-  await expect(pagina).toHaveValue("90");
+  // Coberta, dispare a ação diretamente para conferir a trava de fechamento.
+  await descartar.evaluate((botao: HTMLButtonElement) => botao.click());
+  await expect(pagina).toHaveValue("96");
   await cobrirJanela(page, casca, false);
-  await expect(pagina).toBeVisible();
+  await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await janela.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(pagina).toHaveValue("96");
 
   await pagina.fill("100");
   await page.keyboard.press("Escape");
@@ -442,6 +454,7 @@ test("falha na releitura conserva o livro, o histórico e o acionador", async ({
   await expect(historico.getByText("Página 84", { exact: true })).toBeVisible();
   await registrar.click();
   const janela = page.getByRole("dialog", { name: "Registrar leitura" });
+  await janela.getByLabel("Minutos lidos").fill("13");
   if (casca === "next") {
     for (const consulta of ["resumoDaBiblioteca", "historicoDeLeitura", "leituraAtual"]) {
       await page.route(`**/consultas/${consulta}**`, (rota) =>
@@ -463,7 +476,9 @@ test("falha na releitura conserva o livro, o histórico e o acionador", async ({
   await expect(
     page.getByText("A atualização falhou. O histórico mostra os últimos dados disponíveis."),
   ).toBeVisible();
+  await expect(janela.getByLabel("Minutos lidos")).toHaveValue("13");
   await janela.getByRole("button", { name: "Cancelar" }).click();
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(janela).toBeHidden();
   await expect(registrar).toBeFocused();
   await expect(page.getByText("Página 84 de 240")).toBeVisible();
@@ -476,7 +491,7 @@ test("falha na releitura conserva o livro, o histórico e o acionador", async ({
   await expect(botao(page, "Registrar leitura")).toBeVisible();
 });
 
-test("registro salvo com a janela coberta deixa um formulário novo e vazio", async ({
+test("registro salvo com a janela coberta fecha ao descobrir e abre outro formulário vazio", async ({
   page,
   app,
   casca,
@@ -504,9 +519,20 @@ test("registro salvo com a janela coberta deixa um formulário novo e vazio", as
   const leituraSalva = page.getByText("7 min de leitura", { exact: true });
   await expect(leituraSalva).toHaveCount(1);
   await cobrirJanela(page, casca, false);
+  await expect(janela).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
   await expect(leituraSalva).toBeVisible();
-  await minutos.fill("8");
-  await salvar.click();
-  await expect(janela).toBeHidden();
-  await expect(page.getByText("15 min de leitura", { exact: true })).toBeVisible();
+  const historico = page.getByRole("list", { name: "Registros de leitura" });
+  // O primeiro registro veio da página inicial do livro; só um registra os sete minutos.
+  await expect(historico.getByRole("listitem")).toHaveCount(2);
+  await expect(historico.getByText("7 min", { exact: true })).toHaveCount(1);
+
+  await botao(page, "Registrar leitura").click();
+  await expect(janela).toBeVisible();
+  await expect(minutos).toHaveValue("");
+  await expect(janela.getByLabel("Página em que parou")).toHaveValue("");
+  await expect(salvar).toBeEnabled();
+  await janela.getByRole("button", { name: "Cancelar" }).click();
+  await expect(janela).toHaveCount(0);
+  await expect(historico.getByRole("listitem")).toHaveCount(2);
 });

@@ -25,3 +25,5 @@ Seu dia reúne as origens declaradas pelas cascas e escolhe até três registros
 O cabeçalho recebe a imagem privada e o foco pela casca, sem conhecer a conta. O enquadramento acompanha a largura, e o véu usa um limite conservador dos pixels exibidos para manter o contraste dos textos em ambos os temas.
 
 No menu estreito, a tela atual acompanha mudanças de largura até a pessoa interagir com o menu. Depois, a posição escolhida é preservada; o foco por teclado continua revelando o item focado. Mudar de tela reinicia o ajuste automático.
+
+A personalização do perfil pergunta antes de descartar alterações, inclusive ao voltar pelo navegador; a janela só de escolha fecha diretamente.

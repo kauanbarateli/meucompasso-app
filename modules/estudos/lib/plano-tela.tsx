@@ -17,7 +17,14 @@ import {
   useJanelaAberta,
 } from "@app/cliente/interface";
 import { Botao, Dialogo } from "@app/ui";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { inicioDaSemana, resumoDaSemana } from "../dominio.ts";
 import { useDescarteDeSessao } from "./descarte-de-sessao.tsx";
 import type { TipoDeSessao } from "./distribuicao.ts";
@@ -110,17 +117,24 @@ function Caixa({
   fechar,
   temRascunho,
   acionador,
+  concluirRef,
+  fecharAoConcluir,
+  pedirAcaoRef,
   children,
 }: {
   titulo: string;
   fechar: () => void;
   temRascunho?: (() => boolean) | undefined;
   acionador: HTMLElement | null;
+  concluirRef?: { current: () => void } | undefined;
+  fecharAoConcluir?: (() => void) | undefined;
+  pedirAcaoRef?: { current: (acao: () => void) => void } | undefined;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const descarte = useDescarteDeSessao();
   const autorizado = useRef(false);
+  const concluida = useRef(false);
   const { fechar: fecharNoHistorico, finalizar } = useHistoricoDoDialogo({
     dialogoRef: ref,
     segurar: () => !autorizado.current && (temRascunho?.() ?? false),
@@ -129,13 +143,33 @@ function Caixa({
         autorizado.current = true;
         fecharNoHistorico();
       }),
-    aoFechar: fechar,
+    aoFechar: () => {
+      if (concluida.current) (fecharAoConcluir ?? fechar)();
+      else fechar();
+    },
   });
   const pedirFechar = () =>
     descarte.perguntar(temRascunho?.() ?? false, () => {
       autorizado.current = true;
       fecharNoHistorico();
     });
+  const acoes = useRef({ concluir: () => {}, pedir: (_acao: () => void) => {} });
+  acoes.current = {
+    concluir: () => {
+      concluida.current = true;
+      autorizado.current = true;
+      fecharNoHistorico();
+    },
+    pedir: (acao) => descarte.perguntar(temRascunho?.() ?? false, acao),
+  };
+  useLayoutEffect(() => {
+    if (concluirRef) concluirRef.current = () => acoes.current.concluir();
+    if (pedirAcaoRef) pedirAcaoRef.current = (acao) => acoes.current.pedir(acao);
+    return () => {
+      if (concluirRef) concluirRef.current = () => {};
+      if (pedirAcaoRef) pedirAcaoRef.current = (acao) => acao();
+    };
+  }, [concluirRef, pedirAcaoRef]);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -395,6 +429,8 @@ export function PlanoDaMateria({
     .find((item) => item?.plano.subject_id === materia.id);
   const caixa = useJanelaAberta<"janela" | "previa" | "ver" | "remover">();
   const rascunhosDasSessoes = useRef(new Set<string>());
+  const concluirCaixa = useRef<() => void>(() => {});
+  const pedirAcao = useRef<(acao: () => void) => void>((acao) => acao());
   const acionadorDaCaixa = useRef<HTMLElement | null>(null);
   const acionadorExterno = useRef<HTMLElement | null>(null);
   const botaoPrevia = useRef<HTMLButtonElement>(null);
@@ -520,6 +556,7 @@ export function PlanoDaMateria({
 
   async function aceitar() {
     if (!previa) return;
+    const concluir = concluirCaixa.current;
     const sessions = previa.lida.sessions.map(({ title: _, ...sessao }, indice) => ({
       id: previa.ids[indice],
       ...sessao,
@@ -542,7 +579,7 @@ export function PlanoDaMateria({
     );
     if (recibo?.result === "applied") {
       await planos.revalidar();
-      fechar();
+      concluir();
       return;
     }
     if (recibo?.code !== "agenda_mudou") return;
@@ -594,6 +631,7 @@ export function PlanoDaMateria({
 
   async function remover() {
     if (!atual) return;
+    const concluir = concluirCaixa.current;
     const recibo = await enviar({
       command: "excluirPlano",
       entity_id: atual.id,
@@ -602,7 +640,7 @@ export function PlanoDaMateria({
     });
     if (recibo?.result !== "applied") return;
     await planos.revalidar();
-    fechar();
+    concluir();
   }
 
   const titulo = (sessao: SessaoNaTela) =>
@@ -678,6 +716,8 @@ export function PlanoDaMateria({
           {aberta === "previa" && previa && (
             <Caixa
               titulo="Prévia do plano"
+              concluirRef={concluirCaixa}
+              fecharAoConcluir={() => fecharSeAtual("previa")}
               acionador={acionadorDaCaixa.current}
               fechar={() => voltarPara("previa")}
             >
@@ -763,6 +803,7 @@ export function PlanoDaMateria({
           {aberta === "ver" && (
             <Caixa
               titulo={`Plano de ${materia.name}`}
+              pedirAcaoRef={pedirAcao}
               acionador={acionadorDaCaixa.current}
               fechar={() => fecharSeAtual("ver")}
               temRascunho={() => rascunhosDasSessoes.current.size > 0}
@@ -838,8 +879,12 @@ export function PlanoDaMateria({
                   ref={botaoRemover}
                   variante="contorno"
                   onClick={(evento) => {
-                    acionadorDaCaixa.current = evento.currentTarget;
-                    caixa.abrir("remover");
+                    const acionador = evento.currentTarget;
+                    pedirAcao.current(() => {
+                      rascunhosDasSessoes.current.clear();
+                      acionadorDaCaixa.current = acionador;
+                      caixa.abrir("remover");
+                    });
                   }}
                 >
                   Remover plano
@@ -851,6 +896,8 @@ export function PlanoDaMateria({
           {aberta === "remover" && (
             <Caixa
               titulo="Remover plano"
+              concluirRef={concluirCaixa}
+              fecharAoConcluir={() => fecharSeAtual("remover")}
               acionador={acionadorDaCaixa.current}
               fechar={() => voltarPara("remover")}
             >

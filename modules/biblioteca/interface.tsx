@@ -21,7 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ObraAssistida, ResumoBiblioteca } from "./contrato.ts";
+import type { NotasDasObras, ObraAssistida, ResumoBiblioteca } from "./contrato.ts";
 import {
   consultaDoBloco,
   erroDeLeitura,
@@ -354,6 +354,7 @@ export function Biblioteca({
   const notas = useNotasDasObras();
   const [janelaDeNotas, setJanelaDeNotas] = useState<{
     obra: ObraComNotas;
+    notas: NotasDasObras;
     acionador: HTMLButtonElement;
     abertura: number;
   }>();
@@ -452,7 +453,8 @@ export function Biblioteca({
   };
   const abrirNotas = (id: string, acionador: HTMLButtonElement) => {
     const obra = comNotas(id);
-    if (obra) setJanelaDeNotas({ obra, acionador, abertura: ++aberturas.current });
+    if (obra && notas.dados)
+      setJanelaDeNotas({ obra, notas: notas.dados, acionador, abertura: ++aberturas.current });
   };
   // A nota do livro aberto; sem nenhuma, a ligada por último a qualquer obra.
   const ligacoes = notas.dados?.ligacoes ?? [];
@@ -792,12 +794,12 @@ export function Biblioteca({
         </div>
       )}
       <Avisos origem={retorno} aviso={aviso} dispensar={() => setAviso(null)} />
-      {janelaDeNotas && notas.dados && (
+      {janelaDeNotas && (
         <JanelaDeNotas
           key={janelaDeNotas.abertura}
           alvo={janelaDeNotas}
           obra={janelaDeNotas.obra}
-          notas={notas.dados}
+          notas={janelaDeNotas.notas}
           retorno={retorno}
           fechou={() => setJanelaDeNotas((atual) => (atual === janelaDeNotas ? undefined : atual))}
           salvou={guardouVideo}

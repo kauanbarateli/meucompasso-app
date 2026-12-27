@@ -15,6 +15,7 @@ export function JanelaDeLimites({
   mes,
   orcamento,
   copiar,
+  coberto,
   acionador,
   aoFechar,
   aoMudar,
@@ -23,6 +24,7 @@ export function JanelaDeLimites({
   orcamento: MesDoOrcamento;
   /** Os campos partem do mês anterior, para conferir antes de salvar. */
   copiar: boolean;
+  coberto: boolean;
   acionador: HTMLElement;
   aoFechar: () => void;
   aoMudar: (desfazivel: Desfazivel) => void;
@@ -58,7 +60,8 @@ export function JanelaDeLimites({
     const novos = Object.fromEntries(
       lidos.flatMap(({ categoria, valor }) => (valor === null ? [] : [[categoria, valor]])),
     ) as MesDoOrcamento["limites"];
-    if (CATEGORIAS.every((categoria) => novos[categoria] === limites[categoria])) return fechar();
+    if (CATEGORIAS.every((categoria) => novos[categoria] === limites[categoria]))
+      return fecharSemMudanca();
     const id = registro?.id ?? novoId;
     const aplicou = await enviar(
       registro
@@ -90,15 +93,18 @@ export function JanelaDeLimites({
   }
 
   let fecharDaMoldura = () => {};
+  let fecharSemMudanca = () => {};
   return (
     <Moldura
+      coberto={coberto}
       titulo={copiar ? `Copiar limites de ${doAnterior}` : `Limites de ${doMes}`}
       acionador={acionador}
       noAr={noAr}
       aoFechar={aoFechar}
       aoEnviar={() => void salvar(fecharDaMoldura)}
-      rodape={(fechar) => {
-        fecharDaMoldura = fechar;
+      rodape={(fechar, salvo) => {
+        fecharDaMoldura = salvo;
+        fecharSemMudanca = fechar;
         return (
           <>
             <Botao variante="texto" onClick={fechar}>

@@ -421,7 +421,8 @@ export function TelaDoDrive({
   googleDrive?: ReactNode;
   autorizarEnvioGmail?: ((conexao: string) => Promise<void>) | undefined;
 }) {
-  if (offline)
+  const [compondo, setCompondo] = useState(false);
+  if (offline && !compondo)
     return (
       <TelaEstado
         titulo="Drive"
@@ -438,6 +439,8 @@ export function TelaDoDrive({
       acaoNoArquivo={acaoNoArquivo}
       googleDrive={googleDrive}
       autorizarEnvioGmail={autorizarEnvioGmail}
+      compondo={compondo}
+      aoCompor={setCompondo}
     />
   );
 }
@@ -450,6 +453,8 @@ function DriveOnline({
   acaoNoArquivo,
   googleDrive,
   autorizarEnvioGmail,
+  compondo,
+  aoCompor,
 }: {
   arquivos: PortaDeArquivos | PortaNativaDeArquivos;
   navegacao: NavegacaoDoDrive;
@@ -458,9 +463,14 @@ function DriveOnline({
   acaoNoArquivo?: AcaoNoArquivo | undefined;
   googleDrive?: ReactNode;
   autorizarEnvioGmail?: ((conexao: string) => Promise<void>) | undefined;
+  compondo: boolean;
+  aoCompor: (aberta: boolean) => void;
 }) {
   const cliente = useCliente();
   const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
+  const ultimo = useRef<ConsultaDoDrive | undefined>(undefined);
+  if (consulta.dados) ultimo.current = consulta.dados;
+  const dadosDoDrive = consulta.dados ?? (compondo ? ultimo.current : undefined);
   const [janela, definirJanela] = useState<{
     abertura: number;
     atual: DialogoAtual;
@@ -484,8 +494,8 @@ function DriveOnline({
     return () => window.removeEventListener("popstate", lerDestino);
   }, []);
   useEffect(() => {
-    if (!arquivoInicial || !consulta.dados) return;
-    const item = consulta.dados.items.find(
+    if (!arquivoInicial || !dadosDoDrive) return;
+    const item = dadosDoDrive.items.find(
       (atual) => atual.id === arquivoInicial && !atual.trash_id && atual.kind === "file",
     );
     definirArquivoInicial(null);
@@ -495,13 +505,13 @@ function DriveOnline({
     }
     if (item.origin === "timbro" && abrirTranscricao) abrirTranscricao(item.id);
     else void arquivos.abrir(item.id).catch(() => definirErro("Não foi possível abrir o arquivo."));
-  }, [arquivoInicial, consulta.dados, arquivos, abrirTranscricao]);
+  }, [arquivoInicial, dadosDoDrive, arquivos, abrirTranscricao]);
   const titulo = useRef<HTMLHeadingElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
   const registrosDeEnvio = useRef(new Map<string, Operacao>());
   const retorno = useRef<HTMLInputElement>(null);
   const retomar = useRef<ItemDoDrive | null>(null);
-  const itens = consulta.dados?.items ?? [];
+  const itens = dadosDoDrive?.items ?? [];
   const lixeira = navegacao.lugar === "lixeira";
   const pasta = lixeira ? null : navegacao.lugar;
   const caminho = trilha(itens, pasta);
@@ -659,7 +669,7 @@ function DriveOnline({
     }
   }
 
-  if (!consulta.dados && consulta.erro) {
+  if (!dadosDoDrive && consulta.erro) {
     const semPermissao =
       consulta.erro instanceof FalhaDeDados &&
       ["sem_permissao", "sem_sessao"].includes(consulta.erro.codigo);
@@ -677,7 +687,7 @@ function DriveOnline({
       </TelaEstado>
     );
   }
-  if (!consulta.dados)
+  if (!dadosDoDrive)
     return (
       <div className="drive">
         <h1>Drive</h1>
@@ -693,7 +703,7 @@ function DriveOnline({
     (item) => item.status === "pending" && !visiveis.some((envio) => envio.item === item.id),
   );
   const excluidos = itens.filter((item) => item.trash_id !== null);
-  const envioDisponivel = consulta.dados.uploads_available !== false;
+  const envioDisponivel = dadosDoDrive.uploads_available !== false;
   const pastaIndisponivel =
     pasta !== null &&
     !caminho.some((item) => item.id === pasta && item.kind === "folder" && item.trash_id === null);
@@ -706,8 +716,8 @@ function DriveOnline({
             {lixeira ? "Lixeira" : "Drive"}
           </h1>
           <p>
-            {inteiro.format(consulta.dados.total_bytes)} bytes usados,{" "}
-            {inteiro.format(consulta.dados.trash_bytes)} bytes na lixeira
+            {inteiro.format(dadosDoDrive.total_bytes)} bytes usados,{" "}
+            {inteiro.format(dadosDoDrive.trash_bytes)} bytes na lixeira
             {" · "}
             <LinkDoDrive navegacao={navegacao} destino={lixeira ? null : "lixeira"}>
               {lixeira ? "Voltar ao Drive" : "Lixeira"}
@@ -760,7 +770,9 @@ function DriveOnline({
           </div>
         )}
       </header>
-      {!lixeira && <PesquisaGmail autorizarEnvio={autorizarEnvioGmail} />}
+      {(!lixeira || compondo) && (
+        <PesquisaGmail autorizarEnvio={autorizarEnvioGmail} aoCompor={aoCompor} />
+      )}
       {consulta.erro && (
         <p role="status">
           Não foi possível atualizar o Drive.{" "}

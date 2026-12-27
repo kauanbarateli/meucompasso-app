@@ -99,7 +99,7 @@ export function JanelaDeLancamento({
           .filter(([campo, next]) => antes[campo] !== next)
           .map(([campo, next]) => [campo, { seen: antes[campo], next }]),
       );
-      if (!Object.keys(changes).length) return fechar();
+      if (!Object.keys(changes).length) return fecharSemMudanca();
       comando = {
         command: "editarLancamento",
         entity_id: lancamento.id,
@@ -156,6 +156,7 @@ export function JanelaDeLancamento({
   );
 
   let fecharDaMoldura = () => {};
+  let fecharSemMudanca = () => {};
   return (
     <Moldura
       titulo={
@@ -171,8 +172,9 @@ export function JanelaDeLancamento({
       noAr={noAr}
       aoFechar={aoFechar}
       aoEnviar={() => void salvar(fecharDaMoldura)}
-      rodape={(fechar) => {
-        fecharDaMoldura = fechar;
+      rodape={(fechar, salvo) => {
+        fecharDaMoldura = salvo;
+        fecharSemMudanca = fechar;
         return (
           <>
             <Botao variante="texto" onClick={fechar}>

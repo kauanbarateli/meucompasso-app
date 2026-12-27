@@ -1,7 +1,16 @@
 import { criarOperacao, FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
-import { useCliente, useConsulta, useProtegerRascunho } from "@app/cliente/interface";
-import { Botao, Dialogo, Icone } from "@app/ui";
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { useCliente, useConsulta, useJanelaComRascunho } from "@app/cliente/interface";
+import { Botao, Dialogo, Icone, PerguntaDeDescarte } from "@app/ui";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { mudancaDoPainel } from "../contrato.ts";
 import {
   alterarBloco,
@@ -81,14 +90,25 @@ export function ProvedorDePerfis({
   });
   const [erro, setErro] = useState<string | null>(null);
   const [conflito, setConflito] = useState<Estado | null>(null);
-  const [ocupado, setOcupado] = useState(false);
+  const [ocupado, mudarOcupado] = useState(false);
+  const ocupadoAtual = useRef(false);
+  function setOcupado(valor: boolean) {
+    ocupadoAtual.current = valor;
+    mudarOcupado(valor);
+  }
   const [dadosValidos, setDadosValidos] = useState(false);
   const [janela, setJanela] = useState<"escolher" | "editar" | null>(null);
   const [acionador, setAcionador] = useState<HTMLElement | null>(null);
-  const [rascunho, setRascunho] = useState<PerfilDoPainel | null>(null);
+  const [rascunho, mudarRascunho] = useState<PerfilDoPainel | null>(null);
+  const rascunhoAtual = useRef<PerfilDoPainel | null>(null);
+  const inicialDaJanela = useRef<PerfilDoPainel | null>(null);
+  function setRascunho(valor: PerfilDoPainel | null) {
+    rascunhoAtual.current = valor;
+    mudarRascunho(valor);
+  }
+  const controleDaJanela = useRef<{ fechar: () => void; salvo: () => void } | null>(null);
   const [anuncio, setAnuncio] = useState("");
   const [criando, setCriando] = useState(false);
-  const [confirmarSaida, setConfirmarSaida] = useState(false);
   const dialogo = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!consulta.dados) return;
@@ -121,10 +141,9 @@ export function ProvedorDePerfis({
   const atual: PerfilDoPainel = escolhido;
   const sujo =
     janela === "editar" && rascunho !== null && JSON.stringify(rascunho) !== JSON.stringify(atual);
-  useProtegerRascunho(sujo);
 
   async function salvar(proximo: Estado): Promise<boolean> {
-    if (!consulta.dados || !dadosValidos || ocupado) return false;
+    if (!consulta.dados || !dadosValidos || ocupadoAtual.current) return false;
     const anterior = consulta.dados;
     const state = escrever(proximo);
     const operacao = criarOperacao(
@@ -171,18 +190,16 @@ export function ProvedorDePerfis({
   function abrir(qual: "escolher" | "editar", alvo: HTMLElement) {
     setAcionador(alvo);
     setCriando(false);
-    setConfirmarSaida(false);
     setErro(null);
-    setRascunho(atual ? structuredClone(atual) : null);
+    inicialDaJanela.current = structuredClone(atual);
+    setRascunho(structuredClone(atual));
     setJanela(qual);
   }
   function fechar(forcar = false) {
-    if (sujo && !forcar) {
-      setConfirmarSaida(true);
-      return;
-    }
-    setConfirmarSaida(false);
-    if (dialogo.current?.open) dialogo.current.close();
+    if (forcar) controleDaJanela.current?.salvo();
+    else controleDaJanela.current?.fechar();
+  }
+  function finalizarJanela() {
     setJanela(null);
     setRascunho(null);
   }
@@ -206,6 +223,7 @@ export function ProvedorDePerfis({
         : perfilDeModelo(id, modelo, registros);
     const proximo = { selecionado: id, perfis: [...estado.perfis, perfil] };
     if (await salvar(proximo)) {
+      inicialDaJanela.current = structuredClone(perfil);
       setRascunho(perfil);
       setCriando(false);
       setAnuncio(`Perfil ${perfil.nome} criado.`);
@@ -283,16 +301,21 @@ export function ProvedorDePerfis({
         </p>
       )}
       {janela && (
-        <Dialogo
-          ref={dialogo}
+        <JanelaDePerfil
+          dialogo={dialogo}
           acionador={acionador}
-          aria-label={janela === "escolher" ? "Perfis do painel" : "Personalizar painel"}
-          onCancel={(e) => {
-            e.preventDefault();
-            fechar();
+          rotulo={janela === "escolher" ? "Perfis do painel" : "Personalizar painel"}
+          controle={controleDaJanela}
+          ocupado={() => ocupadoAtual.current}
+          mudou={() => {
+            const atual = rascunhoAtual.current;
+            if (janela !== "editar" || !atual) return false;
+            const nome =
+              dialogo.current?.querySelector<HTMLInputElement>('input[maxlength="80"]')?.value ??
+              atual.nome;
+            return JSON.stringify({ ...atual, nome }) !== JSON.stringify(inicialDaJanela.current);
           }}
-          onClose={() => fechar(true)}
-          className="perfis-janela"
+          aoFechar={finalizarJanela}
         >
           <header>
             <h2>{janela === "escolher" ? "Perfis do painel" : "Personalizar painel"}</h2>
@@ -501,20 +524,9 @@ export function ProvedorDePerfis({
               </>
             )
           )}
-          {confirmarSaida && (
-            <div role="alert">
-              <p>Descartar as alterações deste perfil?</p>
-              <Botao variante="contorno" onClick={() => setConfirmarSaida(false)}>
-                Continuar editando
-              </Botao>
-              <Botao variante="contorno" onClick={() => fechar(true)}>
-                Descartar alterações
-              </Botao>
-            </div>
-          )}
           {avisoDeConflito}
           {erro && !conflito && !consulta.dados?.conflito && <p role="alert">{erro}</p>}
-        </Dialogo>
+        </JanelaDePerfil>
       )}
     </>
   );
@@ -522,5 +534,57 @@ export function ProvedorDePerfis({
     <contexto.Provider value={{ blocos: blocosVisiveis(atual, registros), controles }}>
       {children}
     </contexto.Provider>
+  );
+}
+
+function JanelaDePerfil({
+  dialogo,
+  acionador,
+  rotulo,
+  controle,
+  ocupado,
+  mudou,
+  aoFechar,
+  children,
+}: {
+  dialogo: RefObject<HTMLDialogElement | null>;
+  acionador: HTMLElement | null;
+  rotulo: string;
+  controle: { current: { fechar: () => void; salvo: () => void } | null };
+  ocupado: () => boolean;
+  mudou: () => boolean;
+  aoFechar: () => void;
+  children: ReactNode;
+}) {
+  const janela = useJanelaComRascunho({ dialogoRef: dialogo, ocupado, mudou, aoFechar });
+  useLayoutEffect(() => {
+    controle.current = janela;
+    return () => {
+      controle.current = null;
+    };
+  }, [controle, janela]);
+  return (
+    <Dialogo
+      ref={dialogo}
+      acionador={acionador}
+      aria-label={rotulo}
+      className="perfis-janela"
+      onCancel={(evento) => {
+        evento.preventDefault();
+        janela.fechar();
+      }}
+      onClose={janela.finalizar}
+    >
+      {janela.perguntando && (
+        <PerguntaDeDescarte
+          continuarRef={janela.continuarRef}
+          continuar={janela.continuar}
+          descartar={janela.descartar}
+        />
+      )}
+      <div className="perfis-conteudo" hidden={janela.perguntando}>
+        {children}
+      </div>
+    </Dialogo>
   );
 }

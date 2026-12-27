@@ -310,8 +310,12 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       changed_at: "tecnico",
       changed_channel: "tecnico",
       reverted_at: "tecnico",
+      known_rows: "tecnico",
+      error_rows: "tecnico",
+      ignored_rows: "tecnico",
     },
-    guarda: "Os lotes de extrato importados e se foram revertidos.",
+    guarda:
+      "Os lotes de extrato importados, se foram revertidos e quantas linhas já eram conhecidas, tinham erro ou foram ignoradas.",
     para: "Permitir conferir e reverter uma importação.",
     prazo: "Enquanto a conta existir.",
     recebe,

@@ -1,11 +1,12 @@
 import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
 import { useCliente, useProtegerRascunho } from "@app/cliente/interface";
 import { criarOperacoesPrivadas } from "@app/cliente/privadas";
-import { Botao, Campo } from "@app/ui";
+import { Botao, Campo, PerguntaDeDescarte } from "@app/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { type ConteudoDoItem, conteudoDoItem } from "../contrato.ts";
 import { cifrarItem, decifrarItem } from "./formato.ts";
+import { useFocoDaPergunta } from "./pergunta.ts";
 
 export interface CofreAberto {
   conta: string;
@@ -41,7 +42,7 @@ export function CofreAbertoNaTela({
   aoRecusarPasse,
 }: {
   aberto: CofreAberto;
-  edicao: RefObject<boolean>;
+  edicao: RefObject<() => boolean>;
   aoAvisarCopia: (aviso: string) => void;
   reautenticar: (senha: string) => Promise<void>;
   aoRecusarPasse: () => void;
@@ -65,14 +66,29 @@ export function CofreAbertoNaTela({
   const [senhaDeNovo, setSenhaDeNovo] = useState("");
   const atual = itens.find((item) => item.id === selecionado);
   const conteudoAtual = atual?.conteudo;
-  useProtegerRascunho(Boolean(rascunho) || aguardaRecibo);
-
+  const mudou = () =>
+    Boolean(
+      rascunho &&
+        (Object.keys(vazio) as (keyof ConteudoDoItem)[]).some(
+          (campo) => rascunho[campo] !== (conteudoAtual ?? vazio)[campo],
+        ),
+    );
+  edicao.current = () => mudou();
+  useProtegerRascunho(() => mudou() || aguardaRecibo);
+  useEffect(
+    () => () => {
+      edicao.current = () => false;
+    },
+    [edicao],
+  );
+  const [pergunta, setPergunta] = useState<
+    { tipo: "trocar"; id: string | null; novo: boolean } | { tipo: "cancelar" | "excluir" } | null
+  >(null);
+  const foco = useFocoDaPergunta(pergunta !== null);
+  const continuarRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    edicao.current = Boolean(rascunho) || aguardaRecibo;
-    return () => {
-      edicao.current = false;
-    };
-  }, [edicao, rascunho, aguardaRecibo]);
+    if (pergunta) continuarRef.current?.focus();
+  }, [pergunta]);
 
   useEffect(() => {
     montada.current = true;
@@ -295,20 +311,48 @@ export function CofreAbertoNaTela({
     }
   }
 
-  function trocarItem(id: string | null) {
-    if (aguardaRecibo) return false;
-    if (rascunho && !window.confirm("Descartar a edição que ainda não foi salva?")) return false;
+  function mudarItem(id: string | null, novo = false) {
     setRevelar(false);
     setSelecionado(id);
-    setRascunho(null);
+    setRascunho(novo ? { ...vazio } : null);
     setConflito(false);
     setErro("");
-    return true;
+  }
+  function trocarItem(id: string | null, novo = false) {
+    if (aguardaRecibo || carregando) return;
+    if (mudou()) setPergunta({ tipo: "trocar", id, novo });
+    else mudarItem(id, novo);
+  }
+  function confirmar() {
+    if (carregando) return;
+    const decisao = pergunta;
+    setPergunta(null);
+    if (!decisao) return;
+    if (decisao.tipo === "trocar") mudarItem(decisao.id, decisao.novo);
+    else if (decisao.tipo === "excluir") void salvar(false, true);
+    else {
+      setRascunho(null);
+      setConflito(false);
+    }
   }
 
   return (
-    <div className="cofre-aberto">
-      <section className="cofre-lista" aria-label="Itens privados">
+    <div className="cofre-aberto" onFocusCapture={foco.aoFocar}>
+      {pergunta && (
+        <PerguntaDeDescarte
+          continuarRef={continuarRef}
+          titulo={
+            pergunta.tipo === "excluir"
+              ? "Excluir este item?"
+              : "Descartar a edição que ainda não foi salva?"
+          }
+          rotuloContinuar={pergunta.tipo === "excluir" ? "Cancelar" : "Continuar editando"}
+          rotuloDescartar={pergunta.tipo === "excluir" ? "Excluir" : "Descartar alterações"}
+          continuar={() => foco.continuar(() => setPergunta(null))}
+          descartar={confirmar}
+        />
+      )}
+      <section className="cofre-lista" aria-label="Itens privados" hidden={pergunta !== null}>
         <h2>Itens privados</h2>
         <fieldset className="cofre-filtros">
           <legend>Filtrar itens</legend>
@@ -346,16 +390,10 @@ export function CofreAbertoNaTela({
               </li>
             ))}
         </ul>
-        <Botao
-          onClick={() => {
-            if (trocarItem(null)) setRascunho({ ...vazio });
-          }}
-        >
-          Novo item
-        </Botao>
+        <Botao onClick={() => trocarItem(null, true)}>Novo item</Botao>
         <p>O conteúdo é cifrado neste aparelho antes de sair.</p>
       </section>
-      <section className="cofre-detalhe" aria-label="Detalhe do item">
+      <section className="cofre-detalhe" aria-label="Detalhe do item" hidden={pergunta !== null}>
         {rascunho ? (
           <>
             <h2>{atual ? "Editar item" : "Novo item"}</h2>
@@ -434,10 +472,13 @@ export function CofreAbertoNaTela({
             <div className="cofre-acoes">
               <Botao
                 variante="contorno"
-                disabled={aguardaRecibo}
+                disabled={aguardaRecibo || carregando}
                 onClick={() => {
-                  setRascunho(null);
-                  setConflito(false);
+                  if (mudou()) setPergunta({ tipo: "cancelar" });
+                  else {
+                    setRascunho(null);
+                    setConflito(false);
+                  }
                 }}
               >
                 Cancelar
@@ -503,8 +544,8 @@ export function CofreAbertoNaTela({
                 variante="contorno"
                 disabled={carregando || pedeSenha}
                 onClick={() => {
-                  if (aguardaRecibo || window.confirm("Excluir este item?"))
-                    void salvar(false, true);
+                  if (aguardaRecibo) void salvar(false, true);
+                  else setPergunta({ tipo: "excluir" });
                 }}
               >
                 {aguardaRecibo ? "Tentar mesmo envio" : "Excluir"}

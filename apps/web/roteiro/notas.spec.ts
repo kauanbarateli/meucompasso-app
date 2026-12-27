@@ -115,3 +115,22 @@ test("arquiva, exclui e restaura, e nada se perde no caminho", async ({ page, ap
 
   await expect(page.getByText("Nota restaurada.")).toBeVisible();
 });
+
+test("o endereço de link volta ao campo depois de Escape e do segundo clique", async ({
+  page,
+  app,
+}) => {
+  await abrirNotas(page, app);
+  await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  const botao = barra(page).getByRole("button", { name: "Link", exact: true });
+  await botao.click();
+  const endereco = page.getByLabel("Endereço do link");
+  await endereco.pressSequentially("https://exemplo.invalid/sintetico");
+  await page.keyboard.press("Escape");
+  await expect(endereco).toHaveCount(0);
+  await botao.click();
+  await expect(endereco).toHaveValue("https://exemplo.invalid/sintetico");
+  await botao.click();
+  await botao.click();
+  await expect(endereco).toHaveValue("https://exemplo.invalid/sintetico");
+});

@@ -105,6 +105,8 @@ export function CriarGoogle({
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupadoEstado] = useState(false);
   const ocupadoRef = useRef(false);
+  /** A confirmação fechou a janela toda: nada mais a segura. */
+  const encerrada = useRef(false);
   function setOcupado(valor: boolean) {
     ocupadoRef.current = valor;
     setOcupadoEstado(valor);
@@ -114,7 +116,7 @@ export function CriarGoogle({
   const [estado, setEstado] = useState<Estado | null>(null);
   const protecao = useJanelaComRascunho({
     dialogoRef: janela,
-    ocupado: () => ocupadoRef.current,
+    ocupado: () => !encerrada.current && ocupadoRef.current,
     mudou: () => {
       const d = janela.current;
       if (!d?.open) return false;
@@ -369,7 +371,9 @@ export function CriarGoogle({
             : erro
         }
         aoFechar={() => {
-          aoFechar();
+          encerrada.current = true;
+          // Sai pelo histórico: desmontada sem voltar, a entrada dela sobra.
+          protecao.salvo();
         }}
       />
     );

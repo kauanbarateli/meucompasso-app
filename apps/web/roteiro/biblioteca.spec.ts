@@ -345,6 +345,7 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
   expect(capaNaJanela?.height).toBe(110);
   await capturar("registrar-leitura", true);
   await page.keyboard.press("Escape");
+  await registrar.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(registrar).toBeHidden();
 
   await adicionar();
@@ -536,7 +537,7 @@ test("recusa o minuto acima da duração, mantém o escrito e exclui com desfaze
   await expect(janela.getByRole("alert")).toContainText("não pode passar da duração");
   await expect(janela.getByLabel("Minuto atual")).toHaveValue("120");
   await janela.getByRole("button", { name: "Fechar" }).click();
-  await janela.getByRole("button", { name: "Descartar" }).click();
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
 
   await filmes.getByRole("button", { name: "Editar Luz de julho" }).click();
   const edicao = page.getByRole("dialog", { name: "Editar obra" });

@@ -78,6 +78,7 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await expect(janela.getByRole("button", { name: "Ver prévia" })).toBeFocused();
   await janela.getByRole("button", { name: "Ver prévia" }).click();
   await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
   const verPlano = page.getByRole("button", { name: "Ver plano" });
   await verPlano.click();
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
@@ -105,6 +106,10 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await linha.getByLabel("Observação").fill("Rascunho no plano");
   await linha.getByRole("button", { name: "Registrar depois" }).click();
   await expect(linha.getByLabel("Observação")).toHaveValue("Rascunho no plano");
+  await plano.getByRole("button", { name: "Remover plano" }).click();
+  await expect(plano.getByRole("alert")).toContainText("Descartar as alterações?");
+  await plano.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(linha.getByLabel("Observação")).toHaveValue("Rascunho no plano");
   for (const sair of [
     () => linha.getByRole("button", { name: "Cancelar", exact: true }).click(),
     async () => {
@@ -130,6 +135,7 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await expect(semana).toContainText(/1 de \d+ dias · 30 min estudados/);
   await linha.getByRole("button", { name: "Corrigir registro" }).click();
   await linha.getByLabel("Observação").fill("Correção em andamento");
+  await expect(linha.getByRole("button", { name: "Desfazer registro" })).toBeDisabled();
   await linha.getByRole("button", { name: "Corrigir registro" }).click();
   await expect(linha.getByLabel("Observação")).toHaveValue("Correção em andamento");
   await linha.getByRole("button", { name: "Cancelar", exact: true }).click();
@@ -275,8 +281,13 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await expect(linha.getByRole("alert")).toContainText("Descartar as alterações?");
   await linha.getByRole("button", { name: "Continuar editando" }).click();
   await expect(linha.getByLabel("Observação")).toHaveValue("Encerramento em andamento");
-  await linha.getByRole("button", { name: "Cancelar", exact: true }).click();
-  await linha.getByRole("button", { name: "Descartar alterações" }).click();
+  await linha.getByRole("button", { name: "Pausar", exact: true }).click();
+  await expect(linha.getByLabel("Observação")).toHaveValue("Encerramento em andamento");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByLabel("Observação")).toBeHidden();
+  await expect(linha.getByText(/mudou em outro aparelho/)).toHaveCount(0);
+  await linha.getByRole("button", { name: "Iniciar sessão" }).click();
+  await expect(linha.getByRole("button", { name: "Encerrar", exact: true })).toBeVisible();
   const agora = await page.evaluate(() => Date.now());
   await page.clock.setFixedTime(new Date(agora - 86_400_000));
   await linha.getByRole("button", { name: "Encerrar", exact: true }).click();
@@ -353,6 +364,198 @@ test("registra no dia atual mesmo quando a sessão planejada é de outra semana"
       (item: { status: string; day: string }) => item.status === "concluida" && item.day === hoje,
     ),
   ).toHaveLength(1);
+});
+
+test("confere uma criação aplicada cuja resposta se perdeu antes de aceitar a edição", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A prova usa o serviço web.");
+  await app.abrir();
+  await page.getByRole("link", { name: "Estudos", exact: true }).click();
+  await page.getByRole("button", { name: "Novo curso" }).click();
+  const proposta = page.getByRole("dialog", { name: "Novo curso" });
+  await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
+  await proposta.getByLabel("Criar caderno").uncheck();
+  await proposta.getByRole("button", { name: "Criar", exact: true }).click();
+  await page.getByRole("button", { name: "Nova matéria" }).click();
+  const materia = page.getByRole("dialog", { name: "Nova matéria" });
+  await materia.getByLabel("Nome da matéria").fill("Cor sintética");
+  await materia.getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
+  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
+  await aulas.getByLabel("Quantidade").fill("2");
+  await aulas.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByRole("button", { name: "Criar plano" }).click();
+  const janela = page.getByRole("dialog", { name: "Criar plano" });
+  const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  await janela.getByLabel("Data da prova").fill(prova);
+  await janela.getByLabel("Minutos por dia").fill("60");
+  await janela.getByRole("button", { name: "Ver prévia" }).click();
+  const previa = page.getByRole("dialog", { name: "Prévia do plano" });
+  await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
+  await page.getByRole("button", { name: "Ver plano" }).click();
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  await plano
+    .getByRole("button", { name: /^Fixar / })
+    .first()
+    .click();
+  await expect(plano.getByRole("button", { name: /^Fixar / }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
+  await linha.getByRole("button", { name: "Registrar depois" }).click();
+  await linha.getByLabel("Dia", { exact: true }).fill(dia);
+  await linha.getByLabel("Observação").fill("Texto A");
+  await app.perderProximaResposta();
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByRole("alert")).toBeVisible();
+  await linha.getByLabel("Observação").fill("Texto B");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByText(/Registro confirmado:/)).toContainText("Texto A");
+  await expect(linha.getByLabel("Observação")).toHaveValue("Texto B");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByLabel("Observação")).toBeHidden();
+  const resposta = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
+    headers: app.cabecalhos(),
+  });
+  const registros = (await resposta.json()).data.items as { state: string }[];
+  expect(registros).toHaveLength(1);
+  const [registro] = registros;
+  if (!registro) throw new Error("Registro ausente.");
+  expect(JSON.parse(registro.state).note).toBe("Texto B");
+  await plano.getByRole("button", { name: "Remover plano" }).click();
+  const remover = page.getByRole("dialog", { name: "Remover plano" });
+  await remover.getByRole("button", { name: "Remover plano", exact: true }).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
+test("ao cancelar depois da resposta perdida, mostra o registro que chegou", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A prova usa o serviço web.");
+  await app.abrir();
+  await page.getByRole("link", { name: "Estudos", exact: true }).click();
+  await page.getByRole("button", { name: "Novo curso" }).click();
+  const proposta = page.getByRole("dialog", { name: "Novo curso" });
+  await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
+  await proposta.getByLabel("Criar caderno").uncheck();
+  await proposta.getByRole("button", { name: "Criar", exact: true }).click();
+  await page.getByRole("button", { name: "Nova matéria" }).click();
+  const materia = page.getByRole("dialog", { name: "Nova matéria" });
+  await materia.getByLabel("Nome da matéria").fill("Cor sintética");
+  await materia.getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
+  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
+  await aulas.getByLabel("Quantidade").fill("2");
+  await aulas.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByRole("button", { name: "Criar plano" }).click();
+  const janela = page.getByRole("dialog", { name: "Criar plano" });
+  const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  await janela.getByLabel("Data da prova").fill(prova);
+  await janela.getByLabel("Minutos por dia").fill("60");
+  await janela.getByRole("button", { name: "Ver prévia" }).click();
+  const previa = page.getByRole("dialog", { name: "Prévia do plano" });
+  await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
+  await page.getByRole("button", { name: "Ver plano" }).click();
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  await plano
+    .getByRole("button", { name: /^Fixar / })
+    .first()
+    .click();
+  await expect(plano.getByRole("button", { name: /^Fixar / }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
+  await linha.getByRole("button", { name: "Registrar depois" }).click();
+  await linha.getByLabel("Dia", { exact: true }).fill(dia);
+  await linha.getByLabel("Observação").fill("Registro que chegou");
+  await app.perderProximaResposta();
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByRole("alert")).toBeVisible();
+  await linha.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await linha.getByRole("button", { name: "Descartar alterações" }).click();
+  await expect(linha.getByRole("button", { name: "Corrigir registro" })).toBeVisible();
+  await linha.getByRole("button", { name: "Corrigir registro" }).click();
+  await expect(linha.getByLabel("Observação")).toHaveValue("Registro que chegou");
+});
+
+test("mostra a recusa do serviço ao registrar sessão indisponível", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A prova usa o serviço web.");
+  await app.abrir();
+  await page.getByRole("link", { name: "Estudos", exact: true }).click();
+  await page.getByRole("button", { name: "Novo curso" }).click();
+  const proposta = page.getByRole("dialog", { name: "Novo curso" });
+  await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
+  await proposta.getByLabel("Criar caderno").uncheck();
+  await proposta.getByRole("button", { name: "Criar", exact: true }).click();
+  await page.getByRole("button", { name: "Nova matéria" }).click();
+  const materia = page.getByRole("dialog", { name: "Nova matéria" });
+  await materia.getByLabel("Nome da matéria").fill("Cor sintética");
+  await materia.getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
+  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
+  await aulas.getByLabel("Quantidade").fill("2");
+  await aulas.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByRole("button", { name: "Criar plano" }).click();
+  const janela = page.getByRole("dialog", { name: "Criar plano" });
+  const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  await janela.getByLabel("Data da prova").fill(prova);
+  await janela.getByLabel("Minutos por dia").fill("60");
+  await janela.getByRole("button", { name: "Ver prévia" }).click();
+  const previa = page.getByRole("dialog", { name: "Prévia do plano" });
+  await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
+  await page.getByRole("button", { name: "Ver plano" }).click();
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  await plano
+    .getByRole("button", { name: /^Fixar / })
+    .first()
+    .click();
+  await expect(plano.getByRole("button", { name: /^Fixar / }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
+  await linha.getByRole("button", { name: "Registrar depois" }).click();
+  await linha.getByLabel("Observação").fill("Texto sintético");
+  await page.route(
+    "**/api/v1/comandos",
+    (rota) => {
+      const pedido = rota.request().postDataJSON();
+      if (pedido?.command !== "registrarSessaoEstudo") return rota.fallback();
+      return rota.fulfill({
+        json: {
+          receipt: {
+            operation_id: pedido.operation_id,
+            entity_id: pedido.entity_id,
+            result: "rejected",
+            code: "registro_indisponivel",
+            message: "Esta sessão não está disponível.",
+            version: null,
+          },
+        },
+      });
+    },
+    { times: 1 },
+  );
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(linha.getByRole("alert")).toContainText("Esta sessão não está disponível.");
+  await expect(linha.getByLabel("Observação")).toHaveValue("Texto sintético");
 });
 
 for (const situacao of ["andando", "concluida"] as const) {
@@ -720,7 +923,14 @@ for (const situacao of ["pausada", "desfeita"] as const) {
       await expect(linha.getByRole("button", { name: "Salvar registro" })).toBeDisabled();
       await linha.getByRole("button", { name: "Registrar novamente" }).click();
     }
+    const envioNovo =
+      situacao === "desfeita"
+        ? page.waitForRequest(
+            (pedido) => pedido.url().includes("/api/v1/comandos") && pedido.method() === "POST",
+          )
+        : null;
     await linha.getByRole("button", { name: "Salvar registro" }).click();
+    if (envioNovo) expect((await envioNovo).postDataJSON().entity_id).not.toBe(anterior.id);
     await expect(linha.getByLabel("Observação")).toBeHidden();
     const salvas = await ler();
     const concluidas = salvas.filter((item) => JSON.parse(item.state).status === "concluida");
@@ -907,6 +1117,63 @@ test("a tarefa de estudo abre o projeto do seu curso e não oferece projeto ause
   await acao.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(acao).toBeHidden();
   await expect(alca).toBeFocused();
+  const inicio = await page.evaluate(() => new Date(Date.now() - 60_000).toISOString());
+  let sessaoLida = {
+    id: "00000000-0000-4000-8000-000000000901",
+    version: 1,
+    state: JSON.stringify({
+      course_id: cursoSem,
+      subject_id: materia,
+      lesson_id: null,
+      plan_id: "00000000-0000-4000-8000-000000000502",
+      planned_id: sessaoSem,
+      day: "2026-12-27",
+      status: "andando",
+      accumulated_ms: 0,
+      started_at: inicio,
+      minutes: null,
+      complete_lesson: false,
+      note: "",
+    }),
+  };
+  await page.route("**/api/v1/consultas/sessoesDeEstudo**", (rota) =>
+    rota.fulfill({ json: { data: { items: [sessaoLida] } } }),
+  );
+  await page.route("**/api/v1/comandos", (rota) => {
+    const pedido = rota.request().postDataJSON();
+    if (!["pausarSessaoEstudo", "encerrarSessaoEstudo"].includes(pedido?.command))
+      return rota.fallback();
+    sessaoLida = {
+      ...sessaoLida,
+      version: sessaoLida.version + 1,
+      state: pedido.changes.state.next,
+    };
+    return rota.fulfill({
+      json: {
+        receipt: {
+          operation_id: pedido.operation_id,
+          entity_id: pedido.entity_id,
+          result: "applied",
+          code: null,
+          message: null,
+          version: sessaoLida.version,
+        },
+      },
+    });
+  });
+  await alca.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await acao.getByRole("button", { name: "Encerrar", exact: true }).click();
+  await acao.getByLabel("Observação").fill("Texto durante pausa");
+  await acao.getByRole("button", { name: "Pausar", exact: true }).click();
+  await expect(acao).toBeVisible();
+  await expect(acao.getByLabel("Observação")).toHaveValue("Texto durante pausa");
+  await acao.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(acao).toBeHidden();
+  await page.unroute("**/api/v1/comandos");
+  await page.unroute("**/api/v1/consultas/sessoesDeEstudo**");
   await page.getByRole("button", { name: "Lista", exact: true }).click();
   await page.getByRole("button", { name: "Sessão com projeto", exact: true }).click();
   detalhe = page.getByRole("dialog", { name: "Tarefa de Estudos" });

@@ -2,7 +2,7 @@
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Id } from "@app/base/identificadores";
 import { type DiaCivil, diaCivilDe } from "@app/base/tempo";
-import type { Campos, Contexto, Entidade, Impedimento } from "@app/servidor/modulo";
+import type { Campos, Canal, Contexto, Entidade, Impedimento } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { type Categoria, DIAS_PARA_DESFAZER_EXCLUSAO, recusaDoPagamento } from "../dominio.ts";
 import { contasDoTitular, momento } from "./leitura.ts";
@@ -11,6 +11,69 @@ import { tabelas } from "./tabelas.ts";
 
 /** O tipo do registro, que os avisos acompanham. "conta" é a de quem usa o produto. */
 export const TIPO = "contaapagar";
+
+/**
+ * A baixa e o lançamento dela nascem juntos. Devolve o que o banco gravou, ou nada quando a conta
+ * já tinha uma baixa valendo.
+ */
+export async function registrarBaixa(
+  contexto: Contexto,
+  ids: GeradorDeIds,
+  contaId: Id,
+  baixa: {
+    paid_on: string;
+    account_id: string | null;
+    category: Categoria | null;
+    canal: Canal;
+  },
+) {
+  const banco = tabelas(contexto);
+  const { agora } = contexto;
+  const conta = await banco
+    .selectFrom("bills")
+    .select(["name", "amount_cents", "direction"])
+    .where("owner_id", "=", contexto.titular)
+    .where("id", "=", contaId)
+    .executeTakeFirstOrThrow();
+  const pagamento = await banco
+    .insertInto("bill_payments")
+    .values({
+      owner_id: contexto.titular,
+      id: ids.novo(),
+      bill_id: contaId,
+      amount_cents: conta.amount_cents,
+      paid_on: baixa.paid_on,
+      created_at: agora,
+    })
+    // A mesma baixa que chega de dois lugares grava um pagamento.
+    .onConflict((conflito) =>
+      conflito.columns(["owner_id", "bill_id"]).where("undone_at", "is", null).doNothing(),
+    )
+    .returning(["id", "version"])
+    .executeTakeFirst();
+  if (!pagamento) return undefined;
+  const lancamento = await banco
+    .insertInto("ledger_entries")
+    .values({
+      owner_id: contexto.titular,
+      id: pagamento.id,
+      // Receber é a mesma baixa, e cria uma entrada.
+      kind: conta.direction === "receber" ? "entrada" : "saida",
+      amount_cents: conta.amount_cents,
+      occurred_on: baixa.paid_on,
+      description: conta.name,
+      category: baixa.category,
+      account_id: baixa.account_id,
+      destination_id: null,
+      origin: "conta_a_pagar",
+      created_at: agora,
+      changed_at: agora,
+      changed_channel: baixa.canal,
+    })
+    .returning(["owner_id", "id", "version"])
+    .executeTakeFirstOrThrow();
+  return { pagamento, lancamento };
+}
 
 export function entidades(ids: GeradorDeIds) {
   const conta: Entidade = {
@@ -95,49 +158,12 @@ export function entidades(ids: GeradorDeIds) {
             .execute();
         }
       } else if (paid_on !== undefined) {
-        const conta = await banco
-          .selectFrom("bills")
-          .select(["name", "amount_cents", "direction"])
-          .where("owner_id", "=", contexto.titular)
-          .where("id", "=", id)
-          .executeTakeFirstOrThrow();
-        const pago = await banco
-          .insertInto("bill_payments")
-          .values({
-            owner_id: contexto.titular,
-            id: ids.novo(),
-            bill_id: id,
-            amount_cents: conta.amount_cents,
-            paid_on,
-            created_at: agora,
-          })
-          // A mesma baixa que chega de dois lugares grava um pagamento.
-          .onConflict((conflito) =>
-            conflito.columns(["owner_id", "bill_id"]).where("undone_at", "is", null).doNothing(),
-          )
-          .returning("id")
-          .executeTakeFirst();
-        if (pago) {
-          await banco
-            .insertInto("ledger_entries")
-            .values({
-              owner_id: contexto.titular,
-              id: pago.id,
-              // Receber é a mesma baixa, e cria uma entrada.
-              kind: conta.direction === "receber" ? "entrada" : "saida",
-              amount_cents: conta.amount_cents,
-              occurred_on: paid_on,
-              description: conta.name,
-              category: category ?? null,
-              account_id: account_id ?? null,
-              destination_id: null,
-              origin: "conta_a_pagar",
-              created_at: agora,
-              changed_at: agora,
-              changed_channel: canal,
-            })
-            .execute();
-        }
+        await registrarBaixa(contexto, ids, id, {
+          paid_on,
+          account_id: account_id ?? null,
+          category: category ?? null,
+          canal,
+        });
       }
       await banco
         .updateTable("bills")

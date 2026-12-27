@@ -1,6 +1,6 @@
 /** A janela de uma conta a pagar: criar, ver, editar, registrar o pagamento e excluir. */
 import { formatarCentavos, formatarReais } from "@app/base/dinheiro";
-import { useCliente, useHistoricoDoDialogo } from "@app/cliente/interface";
+import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -11,6 +11,7 @@ import {
   DialogoRodape,
   Esqueleto,
   Icone,
+  PerguntaDeDescarte,
 } from "@app/ui";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { type RepeticaoLida, respostaDaConta } from "../contrato.ts";
@@ -21,6 +22,7 @@ import {
   ROTULOS_DAS_CATEGORIAS,
   TAMANHO_DO_NOME,
 } from "../dominio.ts";
+import { useCamposDoRascunho } from "./campos-do-rascunho.ts";
 import { useEnvio } from "./envio.ts";
 import { motivoDaFalha } from "./leitura-da-tela.ts";
 import { Quantia } from "./quantia.tsx";
@@ -89,14 +91,18 @@ export function JanelaDaConta({
   const [alcance, setAlcance] = useState<Alcance>("");
   const titulo = useRef<HTMLHeadingElement>(null);
   const dialogoRef = useRef<HTMLDialogElement>(null);
+  const formulario = useRef<HTMLFormElement>(null);
+  const camposDoRascunho = useCamposDoRascunho(formulario, passo);
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
   }, []);
-  const { fechar, finalizar } = useHistoricoDoDialogo({
-    dialogoRef,
-    segurar: () => noAr.current,
-    aoFechar,
-  });
+  const { fechar, finalizar, salvo, perguntando, continuarRef, continuar, descartar } =
+    useJanelaComRascunho({
+      dialogoRef,
+      mudou: camposDoRascunho.mudou,
+      ocupado: () => noAr.current,
+      aoFechar,
+    });
 
   const preencher = useCallback((lida: Lida) => {
     setNome(lida.nome);
@@ -117,11 +123,11 @@ export function JanelaDaConta({
       const lida = respostaDaConta.parse(await porta.consultar("detalheDaConta", { id }));
       if (!lida) return setErro("Esta conta a pagar não está mais disponível.");
       setConta(lida);
-      preencher(lida);
+      if (!camposDoRascunho.mudou()) preencher(lida);
     } catch (causa) {
       setErro(motivoDaFalha(causa));
     }
-  }, [porta, id, preencher]);
+  }, [porta, id, preencher, camposDoRascunho.mudou]);
   useEffect(() => {
     void carregar();
   }, [carregar]);
@@ -210,7 +216,7 @@ export function JanelaDaConta({
     }
     if (!feito) return;
     aoMudar();
-    fechar();
+    salvo();
   }
 
   /** A fila passa logo depois: relê de novo, sem levar o aviso de desfazer. */
@@ -255,7 +261,7 @@ export function JanelaDaConta({
       },
     });
     relerDepois();
-    fechar();
+    salvo();
   }
 
   async function mudarRepeticao(
@@ -274,7 +280,7 @@ export function JanelaDaConta({
     if (!(await enviar(comando(regra.version, seen, next)))) return;
     aoMudar({ texto, comando: comando(regra.version + 1, next, seen) });
     relerDepois();
-    fechar();
+    salvo();
   }
 
   async function salvarAviso(entidade: Lida) {
@@ -284,7 +290,7 @@ export function JanelaDaConta({
       return;
     }
     aoMudar();
-    fechar();
+    salvo();
   }
 
   /** Depois de um conflito na baixa: a conta como está agora, sem mexer no que foi escolhido. */
@@ -329,7 +335,7 @@ export function JanelaDaConta({
     // A baixa que outro aparelho já havia feito não é um ato desta janela para desfazer.
     if (jaEstavaPaga) {
       aoMudar();
-      fechar();
+      salvo();
       return;
     }
     aoMudar({
@@ -341,13 +347,13 @@ export function JanelaDaConta({
         changes: { paid_on: { seen: pagaEm, next: null } },
       },
     });
-    fechar();
+    salvo();
   }
 
   async function desfazer(entidade: Lida) {
     if (!(await mudar(entidade, "desfazerPagamento", "paid_on", entidade.pagaEm, null))) return;
     aoMudar();
-    fechar();
+    salvo();
   }
 
   async function excluir(entidade: Lida) {
@@ -367,7 +373,7 @@ export function JanelaDaConta({
         changes: { deleted: { seen: true, next: false } },
       },
     });
-    fechar();
+    salvo();
   }
 
   /** Enter num campo faz o que o passo à vista faria. */
@@ -408,7 +414,13 @@ export function JanelaDaConta({
       }}
       onClose={finalizar}
     >
-      <form noValidate onSubmit={aoEnviar}>
+      <form
+        ref={formulario}
+        onChangeCapture={camposDoRascunho.registrar}
+        onInputCapture={camposDoRascunho.registrar}
+        noValidate
+        onSubmit={aoEnviar}
+      >
         <DialogoCabecalho>
           <h2 id={`${base}-titulo`} ref={titulo} tabIndex={-1}>
             {nomeDaJanela}
@@ -422,8 +434,17 @@ export function JanelaDaConta({
             <Icone nome="fechar" />
           </Botao>
         </DialogoCabecalho>
-        <DialogoCorpo>
-          {erro ? (
+        {perguntando && (
+          <DialogoCorpo>
+            <PerguntaDeDescarte
+              continuarRef={continuarRef}
+              continuar={continuar}
+              descartar={descartar}
+            />
+          </DialogoCorpo>
+        )}
+        <DialogoCorpo hidden={perguntando}>
+          {erro && !conta ? (
             <p role="alert" className="erro">
               {erro}
             </p>
@@ -638,13 +659,12 @@ export function JanelaDaConta({
             </p>
           )}
         </DialogoCorpo>
-        <DialogoRodape>
+        <DialogoRodape hidden={perguntando}>
           {id && (passo === "pagar" || passo === "excluir" || passo === "editar") ? (
             <Botao
               key="voltar"
               variante="texto"
               onClick={() => {
-                if (conta) preencher(conta);
                 setPasso("ver");
               }}
             >
@@ -692,7 +712,7 @@ export function JanelaDaConta({
                 key="pagar"
                 variante="principal"
                 onClick={() => {
-                  setPagaEm(conta.hoje);
+                  setPagaEm((atual) => atual || conta.hoje);
                   setPasso("pagar");
                 }}
               >

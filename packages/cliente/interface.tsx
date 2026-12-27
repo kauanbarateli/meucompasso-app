@@ -24,7 +24,15 @@ import {
   useSyncExternalStore,
 } from "react";
 import { FalhaDeDados, type FontesDaOperacao, type PortaDeDados } from "./dados.ts";
-import { abrirJanela, fecharJanela, type JanelaDaVez, nenhumaJanela } from "./lib/janela.ts";
+import {
+  abrirJanela,
+  aoCair,
+  entradaQueSobra,
+  fecharJanela,
+  type JanelaDaVez,
+  MARCA_DA_JANELA,
+  nenhumaJanela,
+} from "./lib/janela.ts";
 import { criarMemoriaDaConta } from "./lib/memoria-da-conta.ts";
 import { avisosDaConta, dispensarAvisoDeLote, observarLotes, versaoDeLotes } from "./lote.ts";
 
@@ -164,8 +172,6 @@ function observarVolta(ouvir: OuvinteDaVolta) {
   return () => voltas.delete(ouvir);
 }
 
-const MARCA_DA_JANELA = "__appJanela";
-
 interface EntradaDoDialogo {
   marca: string;
   estado: Record<string, unknown>;
@@ -299,7 +305,9 @@ function useFechamentoDaJanela({
     };
     const aoVoltar = (evento: PopStateEvent) => {
       const destino = history.state?.[MARCA_DA_JANELA];
-      if (destino === marca) return;
+      const passo = aoCair(destino, marca, voltaSolicitada);
+      if (passo === "volta-de-novo") history.back();
+      if (passo !== "segue") return;
       const internas = [...entradasDosDialogos]
         .filter(
           ([elemento]) => elemento !== dialogo && elemento.open && dialogo?.contains(elemento),
@@ -366,9 +374,7 @@ function useFechamentoDaJanela({
         }
         if (montagem.current !== estaMontagem) return;
         if (history.state?.[MARCA_DA_JANELA] === marca) {
-          const estadoSemJanela = { ...history.state };
-          delete estadoSemJanela[MARCA_DA_JANELA];
-          history.replaceState(estadoSemJanela, "", location.href);
+          history.replaceState(entradaQueSobra(history.state, estadoAnterior), "", location.href);
         }
         concluir();
       });

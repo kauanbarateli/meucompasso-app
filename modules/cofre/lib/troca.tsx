@@ -1,12 +1,13 @@
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useProtegerRascunho } from "@app/cliente/interface";
 import { criarOperacoesPrivadas } from "@app/cliente/privadas";
-import { Botao, Campo, Selecao } from "@app/ui";
+import { Botao, Campo, PerguntaDeDescarte, Selecao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { SituacaoDoCofre } from "../contrato.ts";
 import { recusaDaSenhaDoCofre, SENHA_MAXIMA, senhaDoCofreAceita } from "../dominio.ts";
 import { prepararAbertura, prepararTroca } from "./formato.ts";
+import { useFocoDaPergunta } from "./pergunta.ts";
 
 type SituacaoConfirmada = Exclude<SituacaoDoCofre, { state: "empty" }>;
 type Via = "senha" | "recuperacao";
@@ -40,6 +41,12 @@ export function TrocaDoCofre({
   const [segundo, setSegundo] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [incerto, setIncerto] = useState(false);
+  const [perguntando, setPerguntando] = useState(false);
+  const foco = useFocoDaPergunta(perguntando);
+  const continuarRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (perguntando) continuarRef.current?.focus();
+  }, [perguntando]);
   const [erro, setErro] = useState("");
   const [chaveVisivel, setChaveVisivel] = useState(true);
   const referencia = useRef(dados);
@@ -211,152 +218,161 @@ export function TrocaDoCofre({
   }
 
   function cancelar() {
-    if (
-      incerto &&
-      !window.confirm(
-        "A troca pode ter sido concluída. Guarde a chave nova e a anterior até confirmar qual funciona. Sair agora?",
-      )
-    )
+    if (incerto) {
+      setPerguntando(true);
       return;
+    }
     aoCancelar();
   }
 
   return (
     <>
-      {passo === "credencial" && (
-        <>
-          <h2 ref={titulo} tabIndex={-1}>
-            {via === "senha" ? "Confirme a senha do Cofre" : "Use a chave de recuperação"}
-          </h2>
-          <p>
-            {via === "senha"
-              ? "Digite a senha atual para trocá-la."
-              : "Digite a chave que você guardou para recuperar o acesso."}
-          </p>
-          <Campo
-            id="cofre-troca-credencial"
-            rotulo={via === "senha" ? "Senha atual do Cofre" : "Chave de recuperação"}
-            type="password"
-            autoComplete="off"
-            data-1p-ignore
-            data-lpignore="true"
-            data-bwignore
-            value={credencial}
-            disabled={ocupado}
-            onChange={(evento) => setCredencial(evento.target.value)}
-          />
-          <Botao carregando={ocupado} disabled={!credencial} onClick={conferirVia}>
-            Continuar
-          </Botao>
-        </>
+      {perguntando && (
+        <PerguntaDeDescarte
+          continuarRef={continuarRef}
+          titulo="A troca pode ter sido concluída. Guarde a chave nova e a anterior até confirmar qual funciona. Sair agora?"
+          rotuloContinuar="Continuar"
+          rotuloDescartar="Sair"
+          continuar={() => foco.continuar(() => setPerguntando(false))}
+          descartar={aoCancelar}
+        />
       )}
-      {passo === "senha" && (
-        <>
-          <h2 ref={titulo} tabIndex={-1}>
-            Escolha a nova senha do Cofre
-          </h2>
-          <p>
-            Use uma senha diferente da senha da conta. A senha e a chave anteriores deixam de valer
-            depois da confirmação.
-          </p>
-          <Campo
-            id="cofre-troca-nova-senha"
-            rotulo="Nova senha do Cofre"
-            type="password"
-            autoComplete="off"
-            data-1p-ignore
-            data-lpignore="true"
-            data-bwignore
-            maxLength={SENHA_MAXIMA * 2}
-            value={senha}
-            disabled={ocupado}
-            onChange={(evento) => setSenha(evento.target.value)}
-          />
-          {senha && <p>{recusaDaSenhaDoCofre(senha)}</p>}
-          <Botao carregando={ocupado} disabled={!senhaDoCofreAceita(senha)} onClick={gerar}>
-            Gerar nova chave
-          </Botao>
-        </>
-      )}
-      {passo === "guardar" && (
-        <>
-          <h2 ref={titulo} tabIndex={-1}>
-            Guarde a nova chave
-          </h2>
-          <p>
-            Anote-a e guarde-a longe deste aparelho. A chave anterior só deixa de valer depois da
-            confirmação.
-          </p>
-          <output className="cofre-chave" aria-label="Nova chave de recuperação">
-            <code>{chaveVisivel ? preparado.current?.chave : "Chave oculta"}</code>
-          </output>
-          {!chaveVisivel && (
-            <Botao variante="contorno" onClick={() => setChaveVisivel(true)}>
-              Mostrar chave
-            </Botao>
-          )}
-          <Selecao
-            rotulo="Anotei a nova chave e vou guardá-la longe deste aparelho."
-            checked={anotada}
-            onChange={(evento) => setAnotada(evento.target.checked)}
-          />
-          <Botao disabled={!anotada} onClick={() => setPasso("confirmar")}>
-            Continuar
-          </Botao>
-        </>
-      )}
-      {passo === "confirmar" && (
-        <>
-          <h2 ref={titulo} tabIndex={-1}>
-            Confirme a nova chave
-          </h2>
-          <p>Digite os dois grupos indicados da chave que guardou.</p>
-          <div className="cofre-acoes">
+      <div className="cofre-passo" hidden={perguntando} onFocusCapture={foco.aoFocar}>
+        {passo === "credencial" && (
+          <>
+            <h2 ref={titulo} tabIndex={-1}>
+              {via === "senha" ? "Confirme a senha do Cofre" : "Use a chave de recuperação"}
+            </h2>
+            <p>
+              {via === "senha"
+                ? "Digite a senha atual para trocá-la."
+                : "Digite a chave que você guardou para recuperar o acesso."}
+            </p>
             <Campo
-              id="cofre-troca-primeiro"
-              rotulo={`Grupo ${grupos.current[0] + 1}`}
-              value={primeiro}
-              maxLength={4}
-              disabled={ocupado}
+              id="cofre-troca-credencial"
+              rotulo={via === "senha" ? "Senha atual do Cofre" : "Chave de recuperação"}
+              type="password"
               autoComplete="off"
-              onChange={(evento) => setPrimeiro(evento.target.value)}
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              value={credencial}
+              disabled={ocupado}
+              onChange={(evento) => setCredencial(evento.target.value)}
             />
+            <Botao carregando={ocupado} disabled={!credencial} onClick={conferirVia}>
+              Continuar
+            </Botao>
+          </>
+        )}
+        {passo === "senha" && (
+          <>
+            <h2 ref={titulo} tabIndex={-1}>
+              Escolha a nova senha do Cofre
+            </h2>
+            <p>
+              Use uma senha diferente da senha da conta. A senha e a chave anteriores deixam de
+              valer depois da confirmação.
+            </p>
             <Campo
-              id="cofre-troca-segundo"
-              rotulo={`Grupo ${grupos.current[1] + 1}`}
-              value={segundo}
-              maxLength={4}
-              disabled={ocupado}
+              id="cofre-troca-nova-senha"
+              rotulo="Nova senha do Cofre"
+              type="password"
               autoComplete="off"
-              onChange={(evento) => setSegundo(evento.target.value)}
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              maxLength={SENHA_MAXIMA * 2}
+              value={senha}
+              disabled={ocupado}
+              onChange={(evento) => setSenha(evento.target.value)}
             />
-          </div>
-          <div className="cofre-acoes">
-            <Botao
-              variante="contorno"
-              disabled={ocupado || incerto}
-              onClick={() => setPasso("guardar")}
-            >
-              Voltar
+            {senha && <p>{recusaDaSenhaDoCofre(senha)}</p>}
+            <Botao carregando={ocupado} disabled={!senhaDoCofreAceita(senha)} onClick={gerar}>
+              Gerar nova chave
             </Botao>
-            <Botao
-              carregando={ocupado}
-              disabled={primeiro.length !== 4 || segundo.length !== 4}
-              onClick={confirmar}
-            >
-              {incerto ? "Tentar de novo" : "Confirmar troca"}
+          </>
+        )}
+        {passo === "guardar" && (
+          <>
+            <h2 ref={titulo} tabIndex={-1}>
+              Guarde a nova chave
+            </h2>
+            <p>
+              Anote-a e guarde-a longe deste aparelho. A chave anterior só deixa de valer depois da
+              confirmação.
+            </p>
+            <output className="cofre-chave" aria-label="Nova chave de recuperação">
+              <code>{chaveVisivel ? preparado.current?.chave : "Chave oculta"}</code>
+            </output>
+            {!chaveVisivel && (
+              <Botao variante="contorno" onClick={() => setChaveVisivel(true)}>
+                Mostrar chave
+              </Botao>
+            )}
+            <Selecao
+              rotulo="Anotei a nova chave e vou guardá-la longe deste aparelho."
+              checked={anotada}
+              onChange={(evento) => setAnotada(evento.target.checked)}
+            />
+            <Botao disabled={!anotada} onClick={() => setPasso("confirmar")}>
+              Continuar
             </Botao>
-          </div>
-        </>
-      )}
-      <Botao variante="texto" disabled={ocupado} onClick={cancelar}>
-        Cancelar
-      </Botao>
-      {erro && (
-        <p className="erro" role="alert">
-          {erro}
-        </p>
-      )}
+          </>
+        )}
+        {passo === "confirmar" && (
+          <>
+            <h2 ref={titulo} tabIndex={-1}>
+              Confirme a nova chave
+            </h2>
+            <p>Digite os dois grupos indicados da chave que guardou.</p>
+            <div className="cofre-acoes">
+              <Campo
+                id="cofre-troca-primeiro"
+                rotulo={`Grupo ${grupos.current[0] + 1}`}
+                value={primeiro}
+                maxLength={4}
+                disabled={ocupado}
+                autoComplete="off"
+                onChange={(evento) => setPrimeiro(evento.target.value)}
+              />
+              <Campo
+                id="cofre-troca-segundo"
+                rotulo={`Grupo ${grupos.current[1] + 1}`}
+                value={segundo}
+                maxLength={4}
+                disabled={ocupado}
+                autoComplete="off"
+                onChange={(evento) => setSegundo(evento.target.value)}
+              />
+            </div>
+            <div className="cofre-acoes">
+              <Botao
+                variante="contorno"
+                disabled={ocupado || incerto}
+                onClick={() => setPasso("guardar")}
+              >
+                Voltar
+              </Botao>
+              <Botao
+                carregando={ocupado}
+                disabled={primeiro.length !== 4 || segundo.length !== 4}
+                onClick={confirmar}
+              >
+                {incerto ? "Tentar de novo" : "Confirmar troca"}
+              </Botao>
+            </div>
+          </>
+        )}
+        <Botao variante="texto" disabled={ocupado} onClick={cancelar}>
+          Cancelar
+        </Botao>
+        {erro && (
+          <p className="erro" role="alert">
+            {erro}
+          </p>
+        )}
+      </div>
     </>
   );
 }

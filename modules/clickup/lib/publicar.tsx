@@ -2,7 +2,12 @@
 
 import { fuso, instanteDaParede } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
-import { useCliente, useJanelaAberta, useProtegerRascunho } from "@app/cliente/interface";
+import {
+  useCliente,
+  useJanelaAberta,
+  useJanelaComRascunho,
+  useMemoriaDaConta,
+} from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -12,6 +17,7 @@ import {
   DialogoCorpo,
   DialogoRodape,
   Esqueleto,
+  PerguntaDeDescarte,
   Selecao,
 } from "@app/ui";
 import { ConfirmacaoDeOperacao } from "@app/ui/confirmacao";
@@ -97,17 +103,17 @@ export function ComentarNoClickUp({
 }: {
   tarefa: { id: string; source?: { id: string; url?: string | null | undefined } | undefined };
 }) {
-  const janela = useJanelaAberta<true>();
+  const janela = useJanelaAberta<{ id: string; url: string | null | undefined }>();
   const botao = useRef<HTMLButtonElement>(null);
-  if (tarefa.source?.id !== "clickup") return null;
-  const url = tarefa.source.url;
+  if (tarefa.source?.id !== "clickup" && !janela.aberta) return null;
+  const url = tarefa.source?.url;
   return (
     <>
-      <Botao ref={botao} variante="contorno" onClick={() => janela.abrir(true)}>
+      <Botao ref={botao} variante="contorno" onClick={() => janela.abrir({ id: tarefa.id, url })}>
         Comentário e anotação
       </Botao>
-      {janela.montar((_, fechar) => (
-        <Janela tarefa={tarefa.id} url={url} botao={botao} aoFechar={fechar} />
+      {janela.montar((aberto, fechar) => (
+        <Janela tarefa={aberto.id} url={aberto.url} botao={botao} aoFechar={fechar} />
       ))}
     </>
   );
@@ -152,21 +158,36 @@ function Janela({
   const [erro, definirErro] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);
   const [listas, definirListas] = useState<z.infer<typeof destinos>["listas"] | null>(null);
-  const [lista, definirLista] = useState("");
+  const [rascunho, avisarMemoria] = useMemoriaDaConta(
+    `clickup-publicar:${tarefa ?? "criar"}`,
+    () => ({
+      texto: "",
+      titulo: "",
+      prazo: "",
+      lista: "",
+      avisar: false,
+      selecionados: [] as string[],
+      valores: {} as Record<string, string>,
+      nota: "",
+      notaOriginal: "",
+    }),
+    () => false,
+  );
+  const [lista, definirLista] = useState(rascunho.lista);
   const [config, definirConfig] = useState<Configuracao | null>(null);
-  const [texto, definirTexto] = useState("");
-  const [titulo, definirTitulo] = useState("");
-  const [prazo, definirPrazo] = useState("");
-  const [avisar, definirAvisar] = useState(false);
+  const [texto, definirTexto] = useState(rascunho.texto);
+  const [titulo, definirTitulo] = useState(rascunho.titulo);
+  const [prazo, definirPrazo] = useState(rascunho.prazo);
+  const [avisar, definirAvisar] = useState(rascunho.avisar);
   const [pessoas, definirPessoas] = useState<{
     responsaveis: string[] | null;
     acompanhantes: string[] | null;
     conta?: string | undefined;
   } | null>(null);
-  const [selecionados, definirSelecionados] = useState<string[]>([]);
-  const [valores, definirValores] = useState<Record<string, string>>({});
+  const [selecionados, definirSelecionados] = useState<string[]>(() => rascunho.selecionados);
+  const [valores, definirValores] = useState<Record<string, string>>(() => rascunho.valores);
   const [nota, definirNota] = useState<z.infer<typeof anotacao>>(null);
-  const [notaTexto, definirNotaTexto] = useState("");
+  const [notaTexto, definirNotaTexto] = useState(rascunho.nota);
   /** O texto que o serviço confirmou ter guardado nesta janela. */
   const [guardado, definirGuardado] = useState<string | null>(null);
   /** A anotação que está no serviço quando ela mudou em outro lugar. */
@@ -184,20 +205,45 @@ function Janela({
   const [aviso, definirAviso] = useState<string | null>(null);
   const [falhaDeLeitura, definirFalhaDeLeitura] = useState(false);
   const [tentativa, definirTentativa] = useState(0);
-  const [perguntar, definirPerguntar] = useState(false);
   const notaLida = useRef(false);
-  const continuar = useRef<HTMLButtonElement>(null);
-  const sujo =
-    texto.trim() !== "" ||
-    titulo.trim() !== "" ||
-    prazo !== "" ||
-    selecionados.length > 0 ||
-    Object.values(valores).some((valor) => valor !== "") ||
-    (nota !== null && notaTexto !== nota.text);
-  useProtegerRascunho(sujo && !operacao);
-  useEffect(() => {
-    if (perguntar) continuar.current?.focus();
-  }, [perguntar]);
+  const confirmando = useRef(false);
+  /** A confirmação fechou a janela toda: nada mais a segura. */
+  const encerrada = useRef(false);
+  const dadosAtuais = useRef(rascunho);
+  const limparRascunho = () => {
+    Object.assign(rascunho, {
+      texto: "",
+      titulo: "",
+      prazo: "",
+      lista: "",
+      avisar: false,
+      selecionados: [],
+      valores: {},
+      nota: "",
+      notaOriginal: "",
+    });
+    avisarMemoria();
+  };
+  const listaAnterior = useRef(rascunho.lista);
+  const protecao = useJanelaComRascunho({
+    dialogoRef: dialogo,
+    mudou: () => {
+      const atual = dadosAtuais.current;
+      return (
+        !confirmando.current &&
+        (atual.texto !== "" ||
+          atual.titulo !== "" ||
+          atual.prazo !== "" ||
+          atual.lista !== "" ||
+          atual.avisar ||
+          atual.selecionados.length > 0 ||
+          Object.values(atual.valores).some((v) => v !== "") ||
+          atual.nota !== atual.notaOriginal)
+      );
+    },
+    ocupado: () => !encerrada.current && (emCurso.current || confirmando.current),
+    aoFechar,
+  });
   const consultar = useCallback(
     (nome: string, parametros?: Record<string, string>) =>
       cliente.dados.consultar(nome, parametros, { somenteServico: true }),
@@ -242,7 +288,12 @@ function Janela({
           notaLida.current = lida !== null;
           definirNota(lida);
           if (lida) definirFuso(lida.fuso);
-          definirNotaTexto(lida?.text ?? "");
+          const editada = dadosAtuais.current.nota !== dadosAtuais.current.notaOriginal;
+          dadosAtuais.current.notaOriginal = lida?.text ?? "";
+          if (!editada) {
+            dadosAtuais.current.nota = lida?.text ?? "";
+            definirNotaTexto(dadosAtuais.current.nota);
+          }
         })
         .catch(falhaAoLer);
     } else
@@ -299,6 +350,10 @@ function Janela({
   useEffect(() => {
     void lista;
     definirConfig(null);
+    if (listaAnterior.current === lista) return;
+    listaAnterior.current = lista;
+    dadosAtuais.current.selecionados = [];
+    dadosAtuais.current.valores = {};
     definirSelecionados([]);
     definirValores({});
   }, [lista]);
@@ -349,8 +404,16 @@ function Janela({
         conteudoLido?.changes.find((mudanca) => mudanca.field === campo)?.after ?? "";
       // Nada saiu: o texto volta, sem passar por cima do que já está escrito.
       if (repor) {
-        definirTexto((atual) => atual || valorDe(tarefa ? "comentario" : "descricao"));
-        definirTitulo((atual) => atual || valorDe("titulo"));
+        definirTexto((atual) => {
+          const proximo = atual || valorDe(tarefa ? "comentario" : "descricao");
+          dadosAtuais.current.texto = proximo;
+          return proximo;
+        });
+        definirTitulo((atual) => {
+          const proximo = atual || valorDe("titulo");
+          dadosAtuais.current.titulo = proximo;
+          return proximo;
+        });
       }
       veioDoPendente.current = false;
       definirOperacaoId(null);
@@ -397,6 +460,7 @@ function Janela({
         true,
       );
       definirNota(anotacao.parse(await consultar("anotacaoClickUp", { tarefa })));
+      dadosAtuais.current.notaOriginal = enviado;
       definirGuardado(enviado);
     } catch (erro) {
       if (erro instanceof NaoAplicado && erro.recibo.result === "conflict") {
@@ -578,404 +642,454 @@ function Janela({
   }
   if (cliente.dados.conta !== contaInicial.current)
     return <p role="alert">A conta mudou. Feche esta janela e abra novamente.</p>;
-  if (operacao && operacao.status !== "canceled") {
-    const conteudo = operacao.content ?? conteudoLido;
-    const situacao = situacaoDe(operacao, {
-      ocupado,
-      fuso: fuso(fusoDaConta),
-      confirmar: () =>
-        void agir("confirmarOperacao", {
-          status: { seen: "proposed", next: "confirmed" },
-          seal: { seen: operacao.seal, next: operacao.seal },
-          expired: { seen: false, next: false },
-        }),
-      cancelar: () =>
-        void agir("cancelarOperacao", { status: { seen: "proposed", next: "canceled" } }),
-      conferirDeNovo: () => {
-        const novas = pessoasNovas(operacao);
-        if (novas) definirOlhadas(novas);
-        // O serviço relê na origem antes de a confirmação voltar a valer.
-        void agir("conferirOperacaoDeNovo", { expired: { seen: operacao.expired, next: false } });
-      },
-      encerrar: () =>
-        void agir("encerrarOperacao", { status: { seen: "manual_review", next: "done" } }),
-      repropor: () =>
-        void agir("reproporOperacao", { status: { seen: "manual_review", next: "proposed" } }),
-      corrigir: () => voltarAoFormulario(null, true),
-    });
-    return (
-      <div className="clickup-alterar">
-        <ConfirmacaoDeOperacao
-          ref={confirmacao}
-          focoAlternativoRef={botao}
-          titulo={tarefa ? "Comentário no ClickUp" : "Criar tarefa no ClickUp"}
-          servico={{ nome: "ClickUp", artigo: "o", item: tarefa ? "o comentário" : "a tarefa" }}
-          origem={conteudo ? { texto: conteudo.destination, tom: "clickup" } : undefined}
-          objeto={conteudo?.title}
-          conta={conteudo?.account}
-          destino={conteudo?.destination}
-          erro={erro}
-          mudancas={(conteudo ? mudancasDe(conteudo, fuso(fusoDaConta)) : [])
-            .filter((m) => m.campo !== "responsaveis")
-            .map((m) => {
-              const formatar = (formato: (bruto: string) => string) => formatada(m, formato);
-              if (m.campo === "rotulos")
-                return {
-                  ...formatar((bruto) => (JSON.parse(bruto) as string[]).join(", ") || "Nenhum"),
-                  campo: "Responsáveis",
-                };
-              if (m.campo === "notificar")
-                return {
-                  ...formatar((bruto) => (bruto === "true" ? "Sim" : "Não")),
-                  campo: "Avisar todos os participantes",
-                };
-              if (m.campo === "comentario") return { ...m, campo: "Comentário" };
-              if (m.campo === "titulo") return { ...m, campo: "Título" };
-              if (m.campo === "avisados")
-                return { ...formatar(resumoDosAvisados), campo: "Pessoas que podem ser avisadas" };
-              if (m.campo === "campos")
-                return {
-                  ...formatar((bruto) => resumoDosCampos(bruto, config?.campos ?? [], fusoDaConta)),
-                  campo: "Campos obrigatórios",
-                };
-              return m;
-            })}
-          consequencia={conteudo?.consequence}
-          irreversivel
-          linkConferencia={{ href: origem, texto: "Conferir no ClickUp" }}
-          situacao={comPessoasMudadas(situacao, operacao, olhadas)}
-          aoFechar={() => {
-            if (veioDoPendente.current) voltarAoFormulario(null, false);
-            else aoFechar();
-          }}
-        />
-      </div>
-    );
-  }
+  confirmando.current = Boolean(operacao && operacao.status !== "canceled");
+  const telaDeConfirmacao =
+    operacao && operacao.status !== "canceled"
+      ? (() => {
+          const conteudo = operacao.content ?? conteudoLido;
+          const situacao = situacaoDe(operacao, {
+            ocupado,
+            fuso: fuso(fusoDaConta),
+            confirmar: () =>
+              void agir("confirmarOperacao", {
+                status: { seen: "proposed", next: "confirmed" },
+                seal: { seen: operacao.seal, next: operacao.seal },
+                expired: { seen: false, next: false },
+              }),
+            cancelar: () =>
+              void agir("cancelarOperacao", { status: { seen: "proposed", next: "canceled" } }),
+            conferirDeNovo: () => {
+              const novas = pessoasNovas(operacao);
+              if (novas) definirOlhadas(novas);
+              // O serviço relê na origem antes de a confirmação voltar a valer.
+              void agir("conferirOperacaoDeNovo", {
+                expired: { seen: operacao.expired, next: false },
+              });
+            },
+            encerrar: () =>
+              void agir("encerrarOperacao", { status: { seen: "manual_review", next: "done" } }),
+            repropor: () =>
+              void agir("reproporOperacao", {
+                status: { seen: "manual_review", next: "proposed" },
+              }),
+            corrigir: () => voltarAoFormulario(null, true),
+          });
+          return (
+            <div className="clickup-alterar">
+              <ConfirmacaoDeOperacao
+                ref={confirmacao}
+                focoAlternativoRef={botao}
+                titulo={tarefa ? "Comentário no ClickUp" : "Criar tarefa no ClickUp"}
+                servico={{
+                  nome: "ClickUp",
+                  artigo: "o",
+                  item: tarefa ? "o comentário" : "a tarefa",
+                }}
+                origem={conteudo ? { texto: conteudo.destination, tom: "clickup" } : undefined}
+                objeto={conteudo?.title}
+                conta={conteudo?.account}
+                destino={conteudo?.destination}
+                erro={erro}
+                mudancas={(conteudo ? mudancasDe(conteudo, fuso(fusoDaConta)) : [])
+                  .filter((m) => m.campo !== "responsaveis")
+                  .map((m) => {
+                    const formatar = (formato: (bruto: string) => string) => formatada(m, formato);
+                    if (m.campo === "rotulos")
+                      return {
+                        ...formatar(
+                          (bruto) => (JSON.parse(bruto) as string[]).join(", ") || "Nenhum",
+                        ),
+                        campo: "Responsáveis",
+                      };
+                    if (m.campo === "notificar")
+                      return {
+                        ...formatar((bruto) => (bruto === "true" ? "Sim" : "Não")),
+                        campo: "Avisar todos os participantes",
+                      };
+                    if (m.campo === "comentario") return { ...m, campo: "Comentário" };
+                    if (m.campo === "titulo") return { ...m, campo: "Título" };
+                    if (m.campo === "avisados")
+                      return {
+                        ...formatar(resumoDosAvisados),
+                        campo: "Pessoas que podem ser avisadas",
+                      };
+                    if (m.campo === "campos")
+                      return {
+                        ...formatar((bruto) =>
+                          resumoDosCampos(bruto, config?.campos ?? [], fusoDaConta),
+                        ),
+                        campo: "Campos obrigatórios",
+                      };
+                    return m;
+                  })}
+                consequencia={conteudo?.consequence}
+                irreversivel
+                linkConferencia={{ href: origem, texto: "Conferir no ClickUp" }}
+                situacao={comPessoasMudadas(situacao, operacao, olhadas)}
+                aoFechar={() => {
+                  if (veioDoPendente.current) voltarAoFormulario(null, false);
+                  else {
+                    encerrada.current = true;
+                    limparRascunho();
+                    // Sai pelo histórico: desmontada sem voltar, a entrada sobra e o próximo
+                    // voltar fecha o detalhe da tarefa junto.
+                    protecao.salvo();
+                  }
+                }}
+              />
+            </div>
+          );
+        })()
+      : null;
   return (
-    <Dialogo
-      ref={dialogo}
-      aria-label={tarefa ? "Comentário e anotação" : "Criar no ClickUp"}
-      focoAlternativoRef={botao}
-      onCancel={(e) => {
-        if (!sujo) return;
-        e.preventDefault();
-        definirPerguntar(true);
-      }}
-      onClose={aoFechar}
-    >
-      <DialogoCabecalho>
-        <h2>{tarefa ? "Comentário e anotação" : "Criar no ClickUp"}</h2>
-      </DialogoCabecalho>
-      <DialogoCorpo>
-        {erro && <p role="alert">{erro}</p>}
-        {falhaDeLeitura && (
-          <Botao variante="contorno" onClick={tentarDeNovo}>
-            Tentar de novo
-          </Botao>
+    <>
+      <Dialogo
+        ref={dialogo}
+        inert={confirmando.current}
+        aria-label={tarefa ? "Comentário e anotação" : "Criar no ClickUp"}
+        focoAlternativoRef={botao}
+        onCancel={(e) => {
+          e.preventDefault();
+          protecao.fechar();
+        }}
+        onClose={() => {
+          limparRascunho();
+          protecao.finalizar();
+        }}
+      >
+        <DialogoCabecalho>
+          <h2>{tarefa ? "Comentário e anotação" : "Criar no ClickUp"}</h2>
+        </DialogoCabecalho>
+        {protecao.perguntando && (
+          <DialogoCorpo>
+            <PerguntaDeDescarte
+              continuarRef={protecao.continuarRef}
+              continuar={protecao.continuar}
+              descartar={protecao.descartar}
+            />
+          </DialogoCorpo>
         )}
-        {aviso && <p role="status">{aviso}</p>}
-        {pendente && (
-          <div role="status">
-            <p>
-              {tarefa
-                ? "Há um comentário pendente nesta tarefa. Resolva-o antes de publicar outro."
-                : "Há uma criação pendente nesta lista. Resolva-a antes de criar outra tarefa nela."}
-            </p>
-            <Botao
-              variante="contorno"
-              onClick={() => {
-                veioDoPendente.current = true;
-                definirAviso(null);
-                definirOperacaoId(pendente);
-              }}
-            >
-              {tarefa ? "Ver o comentário pendente" : "Ver a criação pendente"}
+        <DialogoCorpo hidden={protecao.perguntando}>
+          {erro && <p role="alert">{erro}</p>}
+          {falhaDeLeitura && (
+            <Botao variante="contorno" onClick={tentarDeNovo}>
+              Tentar de novo
             </Botao>
-          </div>
-        )}
-        {tarefa && (
-          <section>
-            <h3>Anotação particular</h3>
-            <p>Fica somente aqui; não é enviada ao ClickUp.</p>
-            {nota ? (
-              <>
-                <label htmlFor={`${id}-nota`}>Sua anotação</label>
-                <textarea
-                  id={`${id}-nota`}
-                  maxLength={50_000}
-                  value={notaTexto}
-                  onChange={(e) => definirNotaTexto(e.currentTarget.value)}
-                />
-                <Botao
-                  variante="contorno"
-                  disabled={ocupado || outra !== null}
-                  onClick={() => void salvarNota()}
-                >
-                  Guardar anotação
-                </Botao>
-                {guardado === notaTexto && <p role="status">Anotação guardada.</p>}
-                {outra && (
-                  <div>
-                    <p role="alert">
-                      A anotação mudou em outro lugar. Nada se perde até você escolher.
-                    </p>
-                    <div className="clickup-lados">
-                      <section aria-label="A que está guardada">
-                        <h4>A que está guardada</h4>
-                        <p>{outra.text || "Vazia"}</p>
-                      </section>
-                      <section aria-label="A sua">
-                        <h4>A sua</h4>
-                        <p>{notaTexto || "Vazia"}</p>
-                      </section>
+          )}
+          {aviso && <p role="status">{aviso}</p>}
+          {pendente && (
+            <div role="status">
+              <p>
+                {tarefa
+                  ? "Há um comentário pendente nesta tarefa. Resolva-o antes de publicar outro."
+                  : "Há uma criação pendente nesta lista. Resolva-a antes de criar outra tarefa nela."}
+              </p>
+              <Botao
+                variante="contorno"
+                onClick={() => {
+                  veioDoPendente.current = true;
+                  definirAviso(null);
+                  definirOperacaoId(pendente);
+                }}
+              >
+                {tarefa ? "Ver o comentário pendente" : "Ver a criação pendente"}
+              </Botao>
+            </div>
+          )}
+          {tarefa && (
+            <section>
+              <h3>Anotação particular</h3>
+              <p>Fica somente aqui; não é enviada ao ClickUp.</p>
+              {nota ? (
+                <>
+                  <label htmlFor={`${id}-nota`}>Sua anotação</label>
+                  <textarea
+                    id={`${id}-nota`}
+                    maxLength={50_000}
+                    value={notaTexto}
+                    onChange={(e) => {
+                      dadosAtuais.current.nota = e.currentTarget.value;
+                      avisarMemoria();
+                      definirNotaTexto(e.currentTarget.value);
+                    }}
+                  />
+                  <Botao
+                    variante="contorno"
+                    disabled={ocupado || outra !== null}
+                    onClick={() => void salvarNota()}
+                  >
+                    Guardar anotação
+                  </Botao>
+                  {guardado === notaTexto && <p role="status">Anotação guardada.</p>}
+                  {outra && (
+                    <div>
+                      <p role="alert">
+                        A anotação mudou em outro lugar. Nada se perde até você escolher.
+                      </p>
+                      <div className="clickup-lados">
+                        <section aria-label="A que está guardada">
+                          <h4>A que está guardada</h4>
+                          <p>{outra.text || "Vazia"}</p>
+                        </section>
+                        <section aria-label="A sua">
+                          <h4>A sua</h4>
+                          <p>{notaTexto || "Vazia"}</p>
+                        </section>
+                      </div>
+                      <Botao
+                        variante="contorno"
+                        onClick={() => {
+                          definirNota(outra);
+                          dadosAtuais.current.nota = dadosAtuais.current.notaOriginal = outra.text;
+                          definirNotaTexto(outra.text);
+                          definirGuardado(null);
+                          definirOutra(null);
+                        }}
+                      >
+                        Ficar com a guardada
+                      </Botao>
+                      <Botao
+                        variante="contorno"
+                        onClick={() => {
+                          definirNota(outra);
+                          definirOutra(null);
+                          void salvarNota(outra);
+                        }}
+                      >
+                        Guardar a minha
+                      </Botao>
                     </div>
-                    <Botao
-                      variante="contorno"
-                      onClick={() => {
-                        definirNota(outra);
-                        definirNotaTexto(outra.text);
-                        definirGuardado(null);
-                        definirOutra(null);
-                      }}
-                    >
-                      Ficar com a guardada
-                    </Botao>
-                    <Botao
-                      variante="contorno"
-                      onClick={() => {
-                        definirNota(outra);
-                        definirOutra(null);
-                        void salvarNota(outra);
-                      }}
-                    >
-                      Guardar a minha
-                    </Botao>
-                  </div>
-                )}
+                  )}
+                </>
+              ) : (
+                <Esqueleto rotulo="Buscando anotação…" />
+              )}
+            </section>
+          )}
+          {!tarefa && !listas && <Esqueleto rotulo="Buscando listas…" />}
+          {!tarefa && listas?.length === 0 && (
+            <p>Nenhuma lista disponível. Confira a conexão no ClickUp.</p>
+          )}
+          <form id={`${id}-form`} onSubmit={(e) => void revisar(e)}>
+            {tarefa ? (
+              <>
+                <h3>Comentário publicado no ClickUp</h3>
+                {pessoas?.conta && <p>Sai pela conta {pessoas.conta}.</p>}
               </>
             ) : (
-              <Esqueleto rotulo="Buscando anotação…" />
-            )}
-          </section>
-        )}
-        {!tarefa && !listas && <Esqueleto rotulo="Buscando listas…" />}
-        {!tarefa && listas?.length === 0 && (
-          <p>Nenhuma lista disponível. Confira a conexão no ClickUp.</p>
-        )}
-        <form id={`${id}-form`} onSubmit={(e) => void revisar(e)}>
-          {tarefa ? (
-            <>
-              <h3>Comentário publicado no ClickUp</h3>
-              {pessoas?.conta && <p>Sai pela conta {pessoas.conta}.</p>}
-            </>
-          ) : (
-            <>
-              <CampoEscolha
-                id={`${id}-lista`}
-                rotulo="Conta, espaço e lista"
-                value={lista}
-                onChange={(e) => definirLista(e.currentTarget.value)}
-              >
-                <option value="">Escolha a lista</option>
-                {listas?.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.conta} · {item.destino}
-                  </option>
-                ))}
-              </CampoEscolha>
-              <Campo
-                id={`${id}-titulo`}
-                rotulo="Título"
-                maxLength={200}
-                value={titulo}
-                onChange={(e) => definirTitulo(e.currentTarget.value)}
-              />
-              <Campo
-                id={`${id}-prazo`}
-                rotulo="Prazo"
-                type="date"
-                value={prazo}
-                onChange={(e) => definirPrazo(e.currentTarget.value)}
-              />
-              {config && (
-                <>
-                  <fieldset>
-                    <legend>Responsáveis</legend>
-                    {config.membros.map((m) => (
-                      <Selecao
-                        key={m.id}
-                        rotulo={m.nome}
-                        checked={selecionados.includes(m.id)}
-                        onChange={(e) =>
-                          definirSelecionados(
-                            e.currentTarget.checked
-                              ? [...selecionados, m.id]
-                              : selecionados.filter((v) => v !== m.id),
-                          )
+              <>
+                <CampoEscolha
+                  id={`${id}-lista`}
+                  rotulo="Conta, espaço e lista"
+                  value={lista}
+                  onChange={(e) => {
+                    dadosAtuais.current.lista = e.currentTarget.value;
+                    avisarMemoria();
+                    definirLista(e.currentTarget.value);
+                  }}
+                >
+                  <option value="">Escolha a lista</option>
+                  {listas?.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.conta} · {item.destino}
+                    </option>
+                  ))}
+                </CampoEscolha>
+                <Campo
+                  id={`${id}-titulo`}
+                  rotulo="Título"
+                  maxLength={200}
+                  value={titulo}
+                  onChange={(e) => {
+                    dadosAtuais.current.titulo = e.currentTarget.value;
+                    avisarMemoria();
+                    definirTitulo(e.currentTarget.value);
+                  }}
+                />
+                <Campo
+                  id={`${id}-prazo`}
+                  rotulo="Prazo"
+                  type="date"
+                  value={prazo}
+                  onChange={(e) => {
+                    dadosAtuais.current.prazo = e.currentTarget.value;
+                    avisarMemoria();
+                    definirPrazo(e.currentTarget.value);
+                  }}
+                />
+                {config && (
+                  <>
+                    <fieldset>
+                      <legend>Responsáveis</legend>
+                      {config.membros.map((m) => (
+                        <Selecao
+                          key={m.id}
+                          rotulo={m.nome}
+                          checked={selecionados.includes(m.id)}
+                          onChange={(e) =>
+                            (() => {
+                              const proximo = e.currentTarget.checked
+                                ? [...dadosAtuais.current.selecionados, m.id]
+                                : dadosAtuais.current.selecionados.filter((v) => v !== m.id);
+                              dadosAtuais.current.selecionados = proximo;
+                              avisarMemoria();
+                              definirSelecionados(proximo);
+                            })()
+                          }
+                        />
+                      ))}
+                    </fieldset>
+                    {config.campos
+                      .filter((c) => c.obrigatorio)
+                      .map((c) => {
+                        const atual = valores[c.id] ?? "";
+                        const alterar = (valor: string) => {
+                          const proximo = { ...dadosAtuais.current.valores, [c.id]: valor };
+                          dadosAtuais.current.valores = proximo;
+                          avisarMemoria();
+                          definirValores(proximo);
+                        };
+                        if (
+                          (c.tipo === "drop_down" &&
+                            (!c.opcoes.length || c.opcoes.some((o) => o.ordem === null))) ||
+                          (c.tipo === "labels" && !c.opcoes.length)
+                        )
+                          return (
+                            <p key={c.id}>
+                              A origem não informou as opções do campo obrigatório “{c.nome}”.{" "}
+                              <a href="https://app.clickup.com/" target="_blank" rel="noreferrer">
+                                Abrir no ClickUp
+                              </a>
+                            </p>
+                          );
+                        if (c.tipo === "drop_down" || c.tipo === "checkbox")
+                          return (
+                            <CampoEscolha
+                              key={c.id}
+                              id={`${id}-${c.id}`}
+                              rotulo={`${c.nome} (obrigatório)`}
+                              value={atual}
+                              onChange={(e) => alterar(e.currentTarget.value)}
+                            >
+                              <option value="">Escolha</option>
+                              {c.tipo === "checkbox" ? (
+                                <>
+                                  <option value="true">Sim</option>
+                                  <option value="false">Não</option>
+                                </>
+                              ) : (
+                                c.opcoes.map((o) => (
+                                  <option key={o.id} value={o.id}>
+                                    {o.nome}
+                                  </option>
+                                ))
+                              )}
+                            </CampoEscolha>
+                          );
+                        if (c.tipo === "labels") {
+                          const escolhidas = atual ? (JSON.parse(atual) as string[]) : [];
+                          return (
+                            <fieldset key={c.id}>
+                              <legend>{c.nome} (obrigatório)</legend>
+                              {c.opcoes.map((o) => (
+                                <Selecao
+                                  key={o.id}
+                                  rotulo={o.nome}
+                                  checked={escolhidas.includes(o.id)}
+                                  onChange={(e) =>
+                                    alterar(
+                                      JSON.stringify(
+                                        e.currentTarget.checked
+                                          ? [...escolhidas, o.id]
+                                          : escolhidas.filter((v) => v !== o.id),
+                                      ),
+                                    )
+                                  }
+                                />
+                              ))}
+                            </fieldset>
+                          );
                         }
-                      />
-                    ))}
-                  </fieldset>
-                  {config.campos
-                    .filter((c) => c.obrigatorio)
-                    .map((c) => {
-                      const atual = valores[c.id] ?? "";
-                      const alterar = (valor: string) =>
-                        definirValores({ ...valores, [c.id]: valor });
-                      if (
-                        (c.tipo === "drop_down" &&
-                          (!c.opcoes.length || c.opcoes.some((o) => o.ordem === null))) ||
-                        (c.tipo === "labels" && !c.opcoes.length)
-                      )
+                        if (
+                          ![
+                            "short_text",
+                            "text",
+                            "number",
+                            "date",
+                            "currency",
+                            "url",
+                            "email",
+                            "phone",
+                          ].includes(c.tipo)
+                        )
+                          return (
+                            <p key={c.id}>
+                              O campo obrigatório “{c.nome}” precisa ser preenchido no ClickUp.{" "}
+                              <a href="https://app.clickup.com/" target="_blank" rel="noreferrer">
+                                Abrir no ClickUp
+                              </a>
+                            </p>
+                          );
                         return (
-                          <p key={c.id}>
-                            A origem não informou as opções do campo obrigatório “{c.nome}”.{" "}
-                            <a href="https://app.clickup.com/" target="_blank" rel="noreferrer">
-                              Abrir no ClickUp
-                            </a>
-                          </p>
-                        );
-                      if (c.tipo === "drop_down" || c.tipo === "checkbox")
-                        return (
-                          <CampoEscolha
+                          <Campo
                             key={c.id}
                             id={`${id}-${c.id}`}
                             rotulo={`${c.nome} (obrigatório)`}
+                            type={
+                              c.tipo === "date"
+                                ? "date"
+                                : c.tipo === "url"
+                                  ? "url"
+                                  : c.tipo === "email"
+                                    ? "email"
+                                    : c.tipo === "phone"
+                                      ? "tel"
+                                      : "text"
+                            }
                             value={atual}
                             onChange={(e) => alterar(e.currentTarget.value)}
-                          >
-                            <option value="">Escolha</option>
-                            {c.tipo === "checkbox" ? (
-                              <>
-                                <option value="true">Sim</option>
-                                <option value="false">Não</option>
-                              </>
-                            ) : (
-                              c.opcoes.map((o) => (
-                                <option key={o.id} value={o.id}>
-                                  {o.nome}
-                                </option>
-                              ))
-                            )}
-                          </CampoEscolha>
+                          />
                         );
-                      if (c.tipo === "labels") {
-                        const escolhidas = atual ? (JSON.parse(atual) as string[]) : [];
-                        return (
-                          <fieldset key={c.id}>
-                            <legend>{c.nome} (obrigatório)</legend>
-                            {c.opcoes.map((o) => (
-                              <Selecao
-                                key={o.id}
-                                rotulo={o.nome}
-                                checked={escolhidas.includes(o.id)}
-                                onChange={(e) =>
-                                  alterar(
-                                    JSON.stringify(
-                                      e.currentTarget.checked
-                                        ? [...escolhidas, o.id]
-                                        : escolhidas.filter((v) => v !== o.id),
-                                    ),
-                                  )
-                                }
-                              />
-                            ))}
-                          </fieldset>
-                        );
-                      }
-                      if (
-                        ![
-                          "short_text",
-                          "text",
-                          "number",
-                          "date",
-                          "currency",
-                          "url",
-                          "email",
-                          "phone",
-                        ].includes(c.tipo)
-                      )
-                        return (
-                          <p key={c.id}>
-                            O campo obrigatório “{c.nome}” precisa ser preenchido no ClickUp.{" "}
-                            <a href="https://app.clickup.com/" target="_blank" rel="noreferrer">
-                              Abrir no ClickUp
-                            </a>
-                          </p>
-                        );
-                      return (
-                        <Campo
-                          key={c.id}
-                          id={`${id}-${c.id}`}
-                          rotulo={`${c.nome} (obrigatório)`}
-                          type={
-                            c.tipo === "date"
-                              ? "date"
-                              : c.tipo === "url"
-                                ? "url"
-                                : c.tipo === "email"
-                                  ? "email"
-                                  : c.tipo === "phone"
-                                    ? "tel"
-                                    : "text"
-                          }
-                          value={atual}
-                          onChange={(e) => alterar(e.currentTarget.value)}
-                        />
-                      );
-                    })}
-                </>
-              )}
-            </>
-          )}
-          <label htmlFor={`${id}-texto`}>{tarefa ? "Comentário" : "Descrição"}</label>
-          <textarea
-            id={`${id}-texto`}
-            maxLength={50_000}
-            rows={6}
-            value={texto}
-            onChange={(e) => definirTexto(e.currentTarget.value)}
-          />
-          {tarefa && (
-            <Selecao
-              rotulo="Avisar todos os participantes no ClickUp"
-              checked={avisar}
-              onChange={(e) => definirAvisar(e.currentTarget.checked)}
+                      })}
+                  </>
+                )}
+              </>
+            )}
+            <label htmlFor={`${id}-texto`}>{tarefa ? "Comentário" : "Descrição"}</label>
+            <textarea
+              id={`${id}-texto`}
+              maxLength={50_000}
+              rows={6}
+              value={texto}
+              onChange={(e) => {
+                dadosAtuais.current.texto = e.currentTarget.value;
+                avisarMemoria();
+                definirTexto(e.currentTarget.value);
+              }}
             />
-          )}
-        </form>
-      </DialogoCorpo>
-      <DialogoRodape>
-        {perguntar ? (
-          <>
-            <p role="alert">Descartar o que você escreveu?</p>
-            <Botao ref={continuar} variante="texto" onClick={() => definirPerguntar(false)}>
-              Continuar editando
-            </Botao>
-            <Botao variante="contorno" onClick={() => dialogo.current?.close()}>
-              Descartar
-            </Botao>
-          </>
-        ) : (
-          <>
-            <Botao
-              variante="texto"
-              onClick={() => (sujo ? definirPerguntar(true) : dialogo.current?.close())}
-            >
-              Voltar
-            </Botao>
-            <Botao
-              type="submit"
-              form={`${id}-form`}
-              carregando={ocupado}
-              disabled={!pendenciaPronta}
-            >
-              Revisar
-            </Botao>
-          </>
-        )}
-      </DialogoRodape>
-    </Dialogo>
+            {tarefa && (
+              <Selecao
+                rotulo="Avisar todos os participantes no ClickUp"
+                checked={avisar}
+                onChange={(e) => {
+                  dadosAtuais.current.avisar = e.currentTarget.checked;
+                  avisarMemoria();
+                  definirAvisar(e.currentTarget.checked);
+                }}
+              />
+            )}
+          </form>
+        </DialogoCorpo>
+        <DialogoRodape hidden={protecao.perguntando}>
+          <Botao variante="texto" onClick={protecao.fechar}>
+            Voltar
+          </Botao>
+          <Botao type="submit" form={`${id}-form`} carregando={ocupado} disabled={!pendenciaPronta}>
+            Revisar
+          </Botao>
+        </DialogoRodape>
+      </Dialogo>
+      {telaDeConfirmacao}
+    </>
   );
 }

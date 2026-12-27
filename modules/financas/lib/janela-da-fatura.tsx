@@ -3,7 +3,7 @@ import { formatarCentavos, formatarReais, somar } from "@app/base/dinheiro";
 import type { DiaCivil } from "@app/base/tempo";
 import { useCliente } from "@app/cliente/interface";
 import { Botao, Campo, CampoEscolha, Esqueleto } from "@app/ui";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { CartaoLido, FaturaLida, FaturasLidas } from "../contrato.ts";
 import {
   CATEGORIAS,
@@ -50,6 +50,7 @@ interface Avulso {
   valor: string;
   diminui: boolean;
   mes: string;
+  dados: FaturasLidas;
 }
 
 /** A primeira com algo a pagar; sem nenhuma, a última. */
@@ -75,18 +76,26 @@ export function JanelaDaFatura({
   const [pagamento, setPagamento] = useState<Pagamento | null>(null);
   const [avulso, setAvulso] = useState<Avulso | null>(null);
   const [conferido, setConferido] = useState(false);
+  const pagamentoGuardado = useRef<Pagamento | null>(null);
+  const avulsoGuardado = useRef<Avulso | null>(null);
 
   const faturas = lido?.faturas ?? [];
   const fatura = faturas.find((f) => f.mes === mes) ?? daVez(faturas);
   const haAPagar = faturas.some((f) => f.aberto === null || f.aberto > 0);
 
   function voltar() {
+    if (pagamento) pagamentoGuardado.current = pagamento;
+    if (avulso) avulsoGuardado.current = avulso;
     setPagamento(null);
     setAvulso(null);
     setConferido(false);
   }
 
   function comecarPagamento(dados: FaturasLidas) {
+    if (pagamentoGuardado.current) {
+      setPagamento(pagamentoGuardado.current);
+      return;
+    }
     // Sugere quitar até a fatura que está na tela.
     const ate = somar(
       dados.faturas.filter((f) => !fatura || f.mes <= fatura.mes).map((f) => f.aberto ?? 0),
@@ -104,10 +113,15 @@ export function JanelaDaFatura({
   }
 
   function comecarAvulso(dados: FaturasLidas) {
+    if (avulsoGuardado.current) {
+      setAvulso(avulsoGuardado.current);
+      return;
+    }
     const atual = faturaDaCompra(dados.hoje as DiaCivil, dados.cartao);
     setConferido(false);
     setAvulso({
       id: ids.novo(),
+      dados,
       tipo: "estorno",
       descricao: "",
       categoria: "outros",
@@ -245,8 +259,8 @@ export function JanelaDaFatura({
         if (pagamento) void pagar(fecharDaMoldura);
         else if (avulso) void lancar(fecharDaMoldura);
       }}
-      rodape={(fechar) => {
-        fecharDaMoldura = fechar;
+      rodape={(fechar, salvo) => {
+        fecharDaMoldura = salvo;
         return pagamento || avulso ? (
           <>
             <Botao key="voltar" variante="texto" onClick={voltar}>
@@ -284,11 +298,11 @@ export function JanelaDaFatura({
             centavos={centavos}
             faltas={conferido ? faltaNoPagamento : null}
           />
-        ) : avulso && lido ? (
+        ) : avulso ? (
           <PassoDoAvulso
             base={base}
             avulso={avulso}
-            dados={lido}
+            dados={avulso.dados}
             mudar={(mudanca) => setAvulso({ ...avulso, ...mudanca })}
             faltas={conferido ? faltaNoAvulso : null}
           />

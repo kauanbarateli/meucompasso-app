@@ -1,7 +1,17 @@
 /** A janela de Finanças: título, fechar, corpo e rodapé, com o voltar do navegador. */
-import { useHistoricoDoDialogo } from "@app/cliente/interface";
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape, Icone } from "@app/ui";
+import { useJanelaComRascunho } from "@app/cliente/interface";
+import {
+  Botao,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Icone,
+  PerguntaDeDescarte,
+} from "@app/ui";
 import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import { useCamposDoRascunho } from "./campos-do-rascunho.ts";
+import { Coberto } from "./quantia.tsx";
 
 export function Moldura({
   titulo,
@@ -10,6 +20,7 @@ export function Moldura({
   aoFechar,
   aoEnviar,
   rodape,
+  coberto = false,
   children,
 }: {
   titulo: string;
@@ -17,19 +28,24 @@ export function Moldura({
   noAr: RefObject<boolean>;
   aoFechar: () => void;
   aoEnviar: () => void;
-  rodape: (fechar: () => void) => ReactNode;
+  rodape: (fechar: () => void, salvo: () => void) => ReactNode;
+  coberto?: boolean;
   children: ReactNode;
 }) {
   const nome = useId();
   const dialogoRef = useRef<HTMLDialogElement>(null);
+  const formulario = useRef<HTMLFormElement>(null);
+  const campos = useCamposDoRascunho(formulario, titulo);
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
   }, []);
-  const { fechar, finalizar } = useHistoricoDoDialogo({
+  const protecao = useJanelaComRascunho({
     dialogoRef,
-    segurar: () => noAr.current,
+    mudou: campos.mudou,
+    ocupado: () => noAr.current,
     aoFechar,
   });
+  const { fechar, finalizar, salvo, perguntando, continuarRef, continuar, descartar } = protecao;
   return (
     <Dialogo
       ref={dialogoRef}
@@ -43,6 +59,9 @@ export function Moldura({
       onClose={finalizar}
     >
       <form
+        ref={formulario}
+        onChangeCapture={campos.registrar}
+        onInputCapture={campos.registrar}
         noValidate
         onSubmit={(evento: FormEvent) => {
           evento.preventDefault();
@@ -60,8 +79,22 @@ export function Moldura({
             <Icone nome="fechar" />
           </Botao>
         </DialogoCabecalho>
-        <DialogoCorpo>{children}</DialogoCorpo>
-        <DialogoRodape>{rodape(fechar)}</DialogoRodape>
+        {perguntando && (
+          <DialogoCorpo>
+            <PerguntaDeDescarte
+              continuarRef={continuarRef}
+              continuar={continuar}
+              descartar={descartar}
+            />
+          </DialogoCorpo>
+        )}
+        {coberto && !perguntando && (
+          <DialogoCorpo>
+            <Coberto />
+          </DialogoCorpo>
+        )}
+        <DialogoCorpo hidden={perguntando || coberto}>{children}</DialogoCorpo>
+        <DialogoRodape hidden={perguntando || coberto}>{rodape(fechar, salvo)}</DialogoRodape>
       </form>
     </Dialogo>
   );

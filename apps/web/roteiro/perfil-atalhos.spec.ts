@@ -28,3 +28,51 @@ test("edita o perfil e só mostra no Painel atalhos HTTPS configurados", async (
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   await expect(page.getByRole("heading", { name: /Lia/ })).toBeVisible();
 });
+
+test("protege os rascunhos do perfil e dos atalhos nas saídas", async ({ app, page }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  const abrirPerfil = page.getByRole("button", { name: "Editar perfil e foto" });
+  await abrirPerfil.click();
+  const perfil = page.getByRole("dialog", { name: "Editar perfil" });
+  await perfil.getByRole("button", { name: "Cancelar" }).click();
+  await expect(perfil).toBeHidden();
+  await abrirPerfil.click();
+  const nome = perfil.getByLabel("Nome de exibição");
+  await nome.fill("Nome sintético por salvar");
+  for (const sair of [
+    async () => {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    },
+    () => perfil.getByRole("button", { name: "Fechar", exact: true }).click(),
+    () => perfil.getByRole("button", { name: "Cancelar" }).click(),
+    () => page.evaluate(() => history.back()),
+  ]) {
+    await sair();
+    await expect(perfil.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    await perfil.getByRole("button", { name: "Continuar editando" }).click();
+    await expect(nome).toHaveValue("Nome sintético por salvar");
+  }
+  await perfil.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(perfil).toBeHidden();
+  await page.getByRole("button", { name: "Portfólio", exact: true }).click();
+  const atalho = page.getByRole("dialog", { name: "Portfólio" });
+  await atalho.getByLabel("Endereço do link").fill("https://exemplo.invalid/");
+  await page.keyboard.press("Escape");
+  await expect(atalho.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await atalho.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(atalho.getByLabel("Endereço do link")).toHaveValue("https://exemplo.invalid/");
+  await atalho.getByRole("button", { name: "Guardar link" }).click();
+  await expect(atalho).toBeHidden();
+});
+
+test("conserva o código de suporte ao voltar à seção", async ({ app, page }) => {
+  await app.abrir();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  const codigo = page.getByLabel("Código do pedido (se apareceu)");
+  await codigo.fill("codigo-sintetico");
+  await page.getByRole("link", { name: "Painel", exact: true }).click();
+  await page.getByRole("link", { name: /minha conta/i }).click();
+  await expect(codigo).toHaveValue("codigo-sintetico");
+});

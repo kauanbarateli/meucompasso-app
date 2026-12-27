@@ -1,6 +1,6 @@
 /** Filmes e séries: o bloco da Biblioteca e as janelas de cadastro, progresso e edição. */
 import type { Comando, Recibo } from "@app/cliente/dados";
-import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
+import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
   Bloco,
   Botao,
@@ -12,14 +12,17 @@ import {
   DialogoRodape,
   Icone,
   Lista,
+  PerguntaDeDescarte,
 } from "@app/ui";
 import {
   type ComponentType,
   type FormEvent,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -240,7 +243,6 @@ export function Moldura({
   fechou,
   salvou,
   titulo,
-  sujo,
   montar,
   rotuloDeSalvar,
   confirmacao,
@@ -248,7 +250,6 @@ export function Moldura({
 }: Omit<Janela, "alvo"> & {
   alvo: { acionador: HTMLButtonElement };
   titulo: string;
-  sujo: boolean;
   /** Devolve o comando ou o motivo de não haver um. */
   montar: (voltaConfirmada: boolean) => Comando | string;
   rotuloDeSalvar?: string | undefined;
@@ -259,27 +260,50 @@ export function Moldura({
   const janela = useRef<HTMLDialogElement>(null);
   const { enviar, enviando, pendente } = useEnvioDeLeitura();
   const [erro, setErro] = useState<string>();
-  const [descartar, setDescartar] = useState(false);
   const [voltar, setVoltar] = useState(false);
   const botaoDeConfirmar = useRef<HTMLButtonElement>(null);
-  useProtegerRascunho(sujo);
   useEffect(() => {
     if (janela.current && !janela.current.open) janela.current.showModal();
   }, []);
   useEffect(() => {
     if (voltar) botaoDeConfirmar.current?.focus();
   }, [voltar]);
-  const { fechar, finalizar } = useHistoricoDoDialogo({
+  // Apenas o valor inicial é capturado: a comparação lê os controles na hora da saída.
+  const valoresIniciais = useRef<Map<string, string> | null>(null);
+  const valores = useCallback(() => {
+    const controles =
+      janela.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+        "input, textarea, select",
+      ) ?? [];
+    return new Map(
+      Array.from(controles, (controle): [string, string] => [
+        controle.labels?.[0]?.textContent?.trim() ||
+          controle.getAttribute("aria-label") ||
+          controle.id,
+        controle instanceof HTMLInputElement &&
+        (controle.type === "checkbox" || controle.type === "radio")
+          ? String(controle.checked)
+          : controle.value,
+      ]),
+    );
+  }, []);
+  useLayoutEffect(() => {
+    valoresIniciais.current = valores();
+  }, [valores]);
+  const protecao = useJanelaComRascunho({
     dialogoRef: janela,
-    segurar: () => pendente.current,
-    aoImpedirVolta: () => {},
+    ocupado: () => pendente.current,
+    mudou: () => {
+      const inicial = valoresIniciais.current;
+      if (!inicial) return false;
+      const atuais = valores();
+      return (
+        atuais.size !== inicial.size || [...atuais].some(([id, valor]) => inicial.get(id) !== valor)
+      );
+    },
     aoFechar: fechou,
   });
-  const pedirFechamento = () => {
-    if (pendente.current) return;
-    if (sujo && !descartar) setDescartar(true);
-    else fechar();
-  };
+  const { fechar: pedirFechamento, finalizar } = protecao;
 
   async function mandar(comando: Comando) {
     setErro(undefined);
@@ -288,7 +312,7 @@ export function Moldura({
       if (!recibo) return;
       if (recibo.result === "applied") {
         salvou(recibo, comando);
-        fechar();
+        protecao.salvo();
       } else if (recibo.code === MOTIVOS.confirmarVolta) {
         setVoltar(true);
       } else if (recibo.result === "conflict") {
@@ -334,46 +358,39 @@ export function Moldura({
             <Icone nome="fechar" />
           </Botao>
         </DialogoCabecalho>
-        <DialogoCorpo>
-          {descartar ? <p role="alert">Descartar o que você preencheu?</p> : children(mandar)}
-          {voltar && !descartar && <p role="alert">{confirmacao}</p>}
-          {erro && !descartar && <p role="alert">{erro}</p>}
+        {protecao.perguntando && (
+          <DialogoCorpo>
+            <PerguntaDeDescarte
+              continuarRef={protecao.continuarRef}
+              continuar={protecao.continuar}
+              descartar={protecao.descartar}
+            />
+          </DialogoCorpo>
+        )}
+        <DialogoCorpo hidden={protecao.perguntando}>
+          {children(mandar)}
+          {voltar && <p role="alert">{confirmacao}</p>}
+          {erro && <p role="alert">{erro}</p>}
         </DialogoCorpo>
-        <DialogoRodape>
-          {descartar ? (
-            <>
-              <Botao variante="texto" onClick={() => setDescartar(false)}>
-                Continuar editando
-              </Botao>
-              <Botao onClick={fechar}>Descartar</Botao>
-            </>
+        <DialogoRodape hidden={protecao.perguntando}>
+          <Botao variante="texto" className="dialogo-cancelar" onClick={pedirFechamento}>
+            Cancelar
+          </Botao>
+          {voltar ? (
+            <Botao type="submit" ref={botaoDeConfirmar} variante="horizonte" carregando={enviando}>
+              Confirmar volta
+            </Botao>
           ) : (
-            <>
-              <Botao variante="texto" className="dialogo-cancelar" onClick={pedirFechamento}>
-                Cancelar
+            rotuloDeSalvar && (
+              <Botao
+                type="submit"
+                className="dialogo-salvar"
+                variante="horizonte"
+                carregando={enviando}
+              >
+                {rotuloDeSalvar}
               </Botao>
-              {voltar ? (
-                <Botao
-                  type="submit"
-                  ref={botaoDeConfirmar}
-                  variante="horizonte"
-                  carregando={enviando}
-                >
-                  Confirmar volta
-                </Botao>
-              ) : (
-                rotuloDeSalvar && (
-                  <Botao
-                    type="submit"
-                    className="dialogo-salvar"
-                    variante="horizonte"
-                    carregando={enviando}
-                  >
-                    {rotuloDeSalvar}
-                  </Botao>
-                )
-              )}
-            </>
+            )
           )}
         </DialogoRodape>
       </form>
@@ -438,7 +455,6 @@ function JanelaDeProgresso({ obra, ...janela }: Janela & { obra: ObraAssistida }
     <Moldura
       {...janela}
       titulo="Atualizar progresso"
-      sujo={temporada !== inicial.temporada || medida !== inicial.medida}
       montar={montar}
       rotuloDeSalvar="Salvar progresso"
       confirmacao={frase()}
@@ -503,7 +519,6 @@ function JanelaDeFim({ obra, ...janela }: Janela & { obra: ObraAssistida }) {
     <Moldura
       {...janela}
       titulo={`Fim da ${temporada}ª temporada`}
-      sujo={false}
       montar={cadastrar}
       rotuloDeSalvar={haProxima ? undefined : "Cadastrar próxima temporada"}
     >
@@ -651,7 +666,6 @@ function JanelaDeCadastro(janela: Janela) {
     <Moldura
       {...janela}
       titulo="Adicionar filme ou série"
-      sujo={Boolean(titulo || ano || duracao || minuto || temporadas.some(Boolean))}
       montar={montar}
       rotuloDeSalvar="Adicionar"
     >
@@ -749,18 +763,16 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
     };
   }
 
-  const lidas = mudancas();
   return (
     <Moldura
       {...janela}
       titulo={excluindo ? "Excluir obra" : "Editar obra"}
-      sujo={!excluindo && typeof lidas !== "string" && Object.keys(lidas).length > 0}
       montar={montar}
       rotuloDeSalvar={excluindo ? "Excluir obra" : "Salvar"}
     >
-      {() =>
-        excluindo ? (
-          <>
+      {() => (
+        <>
+          <div hidden={!excluindo}>
             <h3>{obra.title}</h3>
             <p>
               A obra sai da Biblioteca. O vínculo com as notas acaba, e elas continuam em Notas.
@@ -768,9 +780,8 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
             <Botao variante="contorno" onClick={() => setExcluindo(false)}>
               Manter a obra
             </Botao>
-          </>
-        ) : (
-          <>
+          </div>
+          <div hidden={excluindo}>
             <Campo
               id={`${prefixo}-titulo-obra`}
               rotulo="Título"
@@ -812,9 +823,9 @@ function JanelaDeEdicao({ obra, ...janela }: Janela & { obra: ObraEditavel }) {
             <Botao variante="texto" onClick={() => setExcluindo(true)}>
               Excluir obra
             </Botao>
-          </>
-        )
-      }
+          </div>
+        </>
+      )}
     </Moldura>
   );
 }

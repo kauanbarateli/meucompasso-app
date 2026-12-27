@@ -83,8 +83,10 @@ export function PerguntaLivre({
   aoVoltar,
   ir,
   janelaDaOrigem,
+  aoGuardar,
 }: {
   pergunta: string;
+  aoGuardar: () => void;
   aoVoltar: () => void;
   ir: Ir;
   janelaDaOrigem: JanelaDaOrigem | undefined;
@@ -105,6 +107,7 @@ export function PerguntaLivre({
       const volta = voltaDaPerguntaLivre.parse(
         await cliente.dados.consultar("perguntaLivre", { id, pergunta }, { somenteServico: true }),
       );
+      if (["gravado", "respondida", "preparando"].includes(volta.situacao)) aoGuardar();
       const naoConsultadas = volta.naoConsultadas ?? [];
       const consultadasEmParte = volta.consultadasEmParte ?? [];
       const depois = depoisDaPergunta(volta.situacao);

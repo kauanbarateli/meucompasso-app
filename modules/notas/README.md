@@ -38,3 +38,5 @@ pnpm vitest run apps/mac/tests/versao-na-nota-aberta.test.tsx   # recusa pela fi
 ```
 
 A lista permite selecionar notas, arquivá-las ou movê-las em lote e desfazer pela organização existente; exclusão mostra a quantidade antes. Texto pendente impede organizar ou excluir a nota pelo lote. A organização exige a versão inteira vista, inclusive quando a mudança concorrente é em outro campo; a tela lista a recusa sem substituir o texto. Itens guardados na fila do Mac são informados como pendentes.
+
+Enquanto a nota está aberta, fechar e reabrir o campo de link conserva o endereço em memória, sem gravá-lo na nota antes de aplicar.

@@ -118,6 +118,7 @@ export const PARAMETROS: Record<string, Record<string, RegExp>> = {
   planoNaExclusaoDoCurso: { id: ID },
   detalheDaConta: { id: ID },
   faturasDoCartao: { id: ID },
+  importacoesDeExtrato: { id: ID },
   capturaDeOrigem: { id: ID },
   capturas: { id: ID, antes: ID },
   detalheDaReserva: { id: ID },
@@ -182,6 +183,7 @@ export const OBRIGATORIOS: Record<string, readonly string[]> = {
   detalheDaTranscricao: ["id"],
   trechosDaTranscricao: ["id"],
   faturasDoCartao: ["id"],
+  importacoesDeExtrato: ["id"],
   curso: ["id"],
   previaDoPlano: ["pedido"],
   perguntaLivre: ["id", "pergunta"],
@@ -311,8 +313,17 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
     return { recusa: "mensagem_invalida" };
   }
   const escrito = JSON.stringify(pedido);
-  // Só a prévia de arquivo recebe a folga necessária para 2 MB em base64.
-  const maximo = pedido.type === "preverExtrato" ? Math.ceil(2_000_000 / 3) * 4 + 16_384 : LIMITE;
+  // Só a prévia e a importação do extrato recebem a folga necessária para 2 MB em base64.
+  const importacao =
+    pedido.type === "enviar" &&
+    objeto(pedido.operation) &&
+    pedido.operation.command === "importarExtrato";
+  const maximo =
+    pedido.type === "preverExtrato"
+      ? Math.ceil(2_000_000 / 3) * 4 + 16_384
+      : importacao
+        ? 4_000_000
+        : LIMITE;
   if (new TextEncoder().encode(escrito).length > maximo) return { recusa: "grande_demais" };
   const mensagem = JSON.parse(escrito) as Objeto;
   if (mensagem.contract !== CONTRATO) return { recusa: "contrato_desconhecido" };

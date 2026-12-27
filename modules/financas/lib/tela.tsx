@@ -21,12 +21,14 @@ import { JanelaDaFatura } from "./janela-da-fatura.tsx";
 import { JanelaDeBanco } from "./janela-de-banco.tsx";
 import { JanelaDeExtrato } from "./janela-de-extrato.tsx";
 import { JanelaDeLancamento } from "./janela-de-lancamento.tsx";
+import { JanelaDaMeta, JanelaDoAporte } from "./janela-de-meta.tsx";
+import { JanelaDeLimites } from "./janela-de-orcamento.tsx";
 import { JanelaDaCompra, JanelaDoCartao } from "./janelas-do-cartao.tsx";
 import { Lancamentos, Resumo } from "./lancamentos.tsx";
 import { motivoDaFalha, semInternet } from "./leitura-da-tela.ts";
 import { Linhas } from "./linha.tsx";
-import { Metas } from "./metas.tsx";
-import { Orcamento } from "./orcamento.tsx";
+import { type AbertaDaMeta, Metas } from "./metas.tsx";
+import { type AbertaDoOrcamento, Orcamento } from "./orcamento.tsx";
 import { Coberto, Quantia } from "./quantia.tsx";
 import { Previsao } from "./receber.tsx";
 import { mesComAno, nomeDoMes } from "./textos.ts";
@@ -164,6 +166,10 @@ export function TelaFinancas() {
   const [mes, setMes] = useState<string | null>(null);
   const { dados, erro, hoje, recarregar, cobrir } = useMes(mes);
   const janela = useJanelaAberta<Janela>();
+  const janelaDoOrcamento = useJanelaAberta<AbertaDoOrcamento>();
+  const janelaDaMeta = useJanelaAberta<AbertaDaMeta>();
+  const [orcamentoCoberto, definirOrcamentoCoberto] = useState(false);
+  const [metasCobertas, definirMetasCobertas] = useState(false);
   const abrirJanela = janela.abrir;
   const [buscado, definirBuscado] = useState<{ id: string; mes: string } | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -268,8 +274,17 @@ export function TelaFinancas() {
           <div className="financas-acompanhamento">
             <Gastos extrato={mostrar.extrato} />
             <div className="financas-planos">
-              <Orcamento mes={mostrar.mes.mes} extrato={mostrar.extrato} aoMudar={mudouOsPlanos} />
-              <Metas extrato={mostrar.extrato} aoMudar={mudouOsPlanos} />
+              <Orcamento
+                mes={mostrar.mes.mes}
+                extrato={mostrar.extrato}
+                abrirJanela={janelaDoOrcamento.abrir}
+                aoCobrir={definirOrcamentoCoberto}
+              />
+              <Metas
+                extrato={mostrar.extrato}
+                abrirJanela={janelaDaMeta.abrir}
+                aoCobrir={definirMetasCobertas}
+              />
             </div>
           </div>
           <Lancamentos
@@ -296,6 +311,37 @@ export function TelaFinancas() {
         </TelaEstado>
       ) : (
         <Esqueleto rotulo="Carregando as finanças…" />
+      )}
+      {janelaDoOrcamento.montar((aberta, fechar) => (
+        <JanelaDeLimites
+          mes={aberta.mes}
+          orcamento={aberta.orcamento}
+          copiar={aberta.copiar}
+          coberto={!mostrar || Boolean(dados?.extrato.oculto) || orcamentoCoberto}
+          acionador={aberta.acionador}
+          aoFechar={fechar}
+          aoMudar={mudouOsPlanos}
+        />
+      ))}
+      {janelaDaMeta.montar((aberta, fechar) =>
+        aberta.de === "meta" ? (
+          <JanelaDaMeta
+            meta={aberta.meta}
+            coberto={!mostrar || Boolean(dados?.extrato.oculto) || metasCobertas}
+            acionador={aberta.acionador}
+            aoFechar={fechar}
+            aoMudar={mudouOsPlanos}
+          />
+        ) : (
+          <JanelaDoAporte
+            meta={aberta.meta}
+            hoje={aberta.hoje}
+            coberto={!mostrar || Boolean(dados?.extrato.oculto) || metasCobertas}
+            acionador={aberta.acionador}
+            aoFechar={fechar}
+            aoMudar={mudouOsPlanos}
+          />
+        ),
       )}
       {janela.montar((aberta, fechar) => (
         <>

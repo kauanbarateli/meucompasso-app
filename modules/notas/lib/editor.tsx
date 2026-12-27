@@ -9,7 +9,7 @@ import { keymap } from "prosemirror-keymap";
 import type { Slice } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { type Documento, escreverDocumento, linkPermitido } from "../dominio.ts";
 import { ativos, COMANDOS, type Formato, TECLAS } from "./comandos-do-editor.ts";
 import {
@@ -50,6 +50,7 @@ export function Editor({
   rotulo,
   descritoPor,
   parado = false,
+  enderecoDoLink,
   aoMudar,
 }: {
   documento: Documento;
@@ -57,6 +58,7 @@ export function Editor({
   descritoPor?: string | undefined;
   /** O texto está à vista e não se edita. */
   parado?: boolean;
+  enderecoDoLink: RefObject<string>;
   aoMudar: (conteudo: string) => void;
 }) {
   const base = useId();
@@ -69,6 +71,8 @@ export function Editor({
   const [link, setLink] = useState<{ valor: string; erro: string | null } | null>(null);
   const campoDoLink = useRef<HTMLDivElement>(null);
 
+  // A referência pertence à nota aberta e não muda durante esta montagem.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: o editor é montado uma vez.
   useEffect(() => {
     const alvo = lugar.current;
     if (!alvo) return;
@@ -81,7 +85,7 @@ export function Editor({
           keymap({
             ...TECLAS,
             "Mod-k": () => {
-              setLink({ valor: "", erro: null });
+              setLink({ valor: enderecoDoLink.current, erro: null });
               return true;
             },
           }),
@@ -182,6 +186,7 @@ export function Editor({
       mudanca = mudanca.setSelection(TextSelection.create(mudanca.doc, from + endereco.length));
     }
     editor.dispatch(mudanca);
+    enderecoDoLink.current = "";
     fecharLink();
   }
 
@@ -191,6 +196,7 @@ export function Editor({
     if (editor && alcance) {
       editor.dispatch(editor.state.tr.removeMark(alcance.de, alcance.ate, esquema.marks.link));
     }
+    enderecoDoLink.current = "";
     fecharLink();
   }
 
@@ -223,7 +229,9 @@ export function Editor({
           aria-keyshortcuts="Meta+K"
           title="Link (⌘K)"
           onMouseDown={(evento) => evento.preventDefault()}
-          onClick={() => (link ? fecharLink() : setLink({ valor: "", erro: null }))}
+          onClick={() =>
+            link ? fecharLink() : setLink({ valor: enderecoDoLink.current, erro: null })
+          }
         >
           Link
         </Botao>
@@ -237,7 +245,10 @@ export function Editor({
             autoComplete="off"
             value={link.valor}
             erro={link.erro ?? undefined}
-            onChange={(evento) => setLink({ valor: evento.currentTarget.value, erro: null })}
+            onChange={(evento) => {
+              enderecoDoLink.current = evento.currentTarget.value;
+              setLink({ valor: enderecoDoLink.current, erro: null });
+            }}
             onKeyDown={(evento) => {
               if (evento.key === "Enter") {
                 evento.preventDefault();

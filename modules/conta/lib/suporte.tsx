@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemoriaDaConta } from "@app/cliente/interface";
 import { Bloco, Botao, Campo } from "@app/ui";
 import { useState } from "react";
 import "./suporte.css";
@@ -25,7 +26,12 @@ export function SecaoDeSuporte({
   contato?: string;
   situacao?: string;
 }) {
-  const [codigo, setCodigo] = useState("");
+  const [memoria, avisar] = useMemoriaDaConta(
+    "conta-suporte",
+    () => ({ codigo: "" }),
+    () => false,
+  );
+  const codigo = memoria.codigo;
   const [copia, setCopia] = useState<"feita" | "falhou" | null>(null);
   const mensagem = mensagemDeSuporte(codigo);
 
@@ -52,7 +58,8 @@ export function SecaoDeSuporte({
         autoComplete="off"
         spellCheck={false}
         onChange={(evento) => {
-          setCodigo(evento.currentTarget.value);
+          memoria.codigo = evento.currentTarget.value;
+          avisar();
           setCopia(null);
         }}
       />

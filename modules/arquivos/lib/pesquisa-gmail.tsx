@@ -45,8 +45,10 @@ type Mensagem = {
 /** Nada é guardado em armazenamento do navegador: o estado vive só enquanto a tela está aberta. */
 export function PesquisaGmail({
   autorizarEnvio,
+  aoCompor,
 }: {
   autorizarEnvio?: ((conexao: string) => Promise<void>) | undefined;
+  aoCompor?: ((aberta: boolean) => void) | undefined;
 }) {
   const { dados } = useCliente();
   const id = useId();
@@ -72,7 +74,11 @@ export function PesquisaGmail({
   const [disponivel, mudarDisponivel] = useState<boolean | null>(null);
   const [mensagem, mudarMensagem] = useState<Mensagem | null>(null);
   const [contaDaMensagem, mudarContaDaMensagem] = useState<string | null>(null);
-  const [composicao, mudarComposicao] = useState<null | "nova" | "responder" | "todos">(null);
+  const [composicao, definirComposicao] = useState<null | "nova" | "responder" | "todos">(null);
+  function mudarComposicao(valor: null | "nova" | "responder" | "todos") {
+    aoCompor?.(valor !== null);
+    definirComposicao(valor);
+  }
   const [erro, mudarErro] = useState<string | null>(null);
   const [ocupado, mudarOcupado] = useState(false);
   useEffect(() => {

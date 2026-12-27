@@ -11,7 +11,7 @@ import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
 import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
-import { type ComponentType, useEffect, useState } from "react";
+import { type ComponentType, useEffect, useRef, useState } from "react";
 
 import { fraseDoProgresso } from "../dominio.ts";
 import { type JanelaDeRetorno, type ProjetosLidos, useProjetos } from "./consultar.ts";
@@ -146,8 +146,11 @@ function Todos({
   permiteEstudos: boolean;
   aoCriar: (id: string, nome: string, estudos: boolean) => void;
 }) {
-  const { dados, erro, tentarDeNovo } = useProjetos();
+  const { dados: consultados, erro, tentarDeNovo } = useProjetos();
   const janelaDoNovo = useJanelaAberta<HTMLElement>();
+  const ultimo = useRef<ProjetosLidos | undefined>(undefined);
+  if (consultados) ultimo.current = consultados;
+  const dados = consultados ?? (janelaDoNovo.aberta ? ultimo.current : undefined);
   const semPermissao = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
   if (!dados) {
     if (semPermissao)

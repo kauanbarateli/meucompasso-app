@@ -685,7 +685,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "Os lotes de extrato importados e se foram revertidos.",
+          nome: "Os lotes de extrato importados, se foram revertidos e quantas linhas já eram conhecidas, tinham erro ou foram ignoradas.",
           paraQue: "Permitir conferir e reverter uma importação.",
           prazo: "Enquanto a conta existir.",
         },

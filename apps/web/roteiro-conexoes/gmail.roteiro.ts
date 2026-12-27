@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { criarConta, entrar } from "../roteiro/casca.ts";
 
+// Um pedido interceptado ainda no ar quando o teste acaba não pode derrubá-lo.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("autoriza só no primeiro uso e isola uma mensagem hostil sem rede", async ({ page }) => {
   const pedidos: string[] = [];
   page.on("request", (pedido) => {
@@ -85,6 +90,31 @@ async function abrirEscrita(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Escrever mensagem" }).click();
 }
 
+/** Vigia comandos a partir da edição: Escape não pode gravar nem propor envio. */
+function acompanharComandos(page: import("@playwright/test").Page) {
+  const comandos: string[] = [];
+  page.on("request", (pedido) => {
+    if (pedido.method() !== "POST" || new URL(pedido.url()).pathname !== "/api/v1/comandos") return;
+    const corpo = pedido.postDataJSON() as { command?: unknown };
+    comandos.push(typeof corpo.command === "string" ? corpo.command : "comando_desconhecido");
+  });
+  return comandos;
+}
+
+async function conferirNadaGravado(
+  page: import("@playwright/test").Page,
+  titular: string,
+  comandos: string[],
+) {
+  expect(comandos).toEqual([]);
+  const resposta = await page.request.get("/api/v1/consultas/rascunhosGmail", {
+    headers: { "x-app-account": titular },
+  });
+  expect(resposta.status()).toBe(200);
+  expect((await resposta.json()).data).toEqual([]);
+  expect(comandos).toEqual([]);
+}
+
 test("sonda: mensagem enviada deixa de ser rascunho", async ({ page }) => {
   await entrar(page, await criarConta());
   await page.goto("/ajustes/conexoes");
@@ -108,22 +138,24 @@ test("sonda: mensagem enviada deixa de ser rascunho", async ({ page }) => {
 });
 
 test("sonda: Esc não joga fora o texto escrito", async ({ page }) => {
-  await entrar(page, await criarConta());
-  await page.goto("/ajustes/conexoes");
-  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Google", exact: true }).click();
-  await page.getByRole("button", { name: "Conceder tudo", exact: true }).click();
+  const pessoa = await comGoogle(page);
   await abrirEscrita(page);
-  await page.getByLabel("Assunto").fill("Assunto que não pode sumir");
-  await page.getByLabel("Mensagem", { exact: true }).fill("Texto longo que não pode sumir");
+  const janela = page.getByRole("dialog", { name: "Escrever no Gmail" });
+  await expect(janela.getByText("Nenhum rascunho salvo.")).toBeVisible();
+  const comandos = acompanharComandos(page);
+  await janela.getByLabel("Assunto").fill("Assunto que não pode sumir");
+  const texto = janela.getByLabel("Mensagem", { exact: true });
+  await texto.fill("Texto longo que não pode sumir");
+  await texto.focus();
   await page.keyboard.press("Escape");
-  // Vale perguntar antes de fechar (a janela segue aberta com o texto) ou guardar como rascunho.
-  const texto = page.getByLabel("Mensagem", { exact: true });
-  if (!(await texto.isVisible())) {
-    await abrirEscrita(page);
-    await page.getByRole("button", { name: "Assunto que não pode sumir" }).click();
-  }
+  await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await expect(texto).toBeHidden();
+  await janela.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(texto).toBeVisible();
   await expect(texto).toHaveValue("Texto longo que não pode sumir");
+  await expect(texto).toBeFocused();
+  await expect(janela.getByLabel("Assunto")).toHaveValue("Assunto que não pode sumir");
+  await conferirNadaGravado(page, pessoa.titular, comandos);
 });
 
 test("salvar sem resposta repete o mesmo pedido e não duplica o rascunho", async ({ page }) => {
@@ -160,25 +192,36 @@ test("salvar sem resposta repete o mesmo pedido e não duplica o rascunho", asyn
 // Colar no fim de apps/web/roteiro-conexoes/gmail.roteiro.ts, que já tem abrirEscrita.
 // Não rodada. Em junta/mc22-04-b (0d03481fc) as três devem falhar.
 async function comGoogle(page: import("@playwright/test").Page) {
-  await entrar(page, await criarConta());
+  const pessoa = await criarConta();
+  await entrar(page, pessoa);
   await page.goto("/ajustes/conexoes");
   await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Google", exact: true }).click();
   await page.getByRole("button", { name: "Conceder tudo", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/ajustes/conexoes");
+  return pessoa;
 }
 
 test("sonda: dois Esc seguidos não somem com a janela e o texto", async ({ page }) => {
-  await comGoogle(page);
+  const pessoa = await comGoogle(page);
   await abrirEscrita(page);
-  const texto = page.getByLabel("Mensagem", { exact: true });
+  const janela = page.getByRole("dialog", { name: "Escrever no Gmail" });
+  await expect(janela.getByText("Nenhum rascunho salvo.")).toBeVisible();
+  const comandos = acompanharComandos(page);
+  const texto = janela.getByLabel("Mensagem", { exact: true });
   await texto.click();
   await page.keyboard.type("Texto que não pode sumir");
   await page.keyboard.press("Escape");
+  const pergunta = janela.getByRole("heading", { name: "Descartar alterações?" });
+  await expect(pergunta).toBeVisible();
   await page.keyboard.press("Escape");
-  // Vale a pergunta seguir aberta ou o segundo Esc desfazer a pergunta. Não vale fechar.
+  await expect(pergunta).toBeVisible();
+  await expect(texto).toBeHidden();
+  await janela.getByRole("button", { name: "Continuar editando" }).click();
   await expect(texto).toBeVisible();
   await expect(texto).toHaveValue("Texto que não pode sumir");
+  await expect(texto).toBeFocused();
+  await conferirNadaGravado(page, pessoa.titular, comandos);
 });
 
 test("sonda: rascunho que saiu em outra aba deixa salvar o texto como novo", async ({ page }) => {

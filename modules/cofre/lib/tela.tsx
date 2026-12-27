@@ -15,6 +15,7 @@ import {
   DialogoCorpo,
   DialogoRodape,
   Icone,
+  PerguntaDeDescarte,
   Selecao,
   TelaEstado,
 } from "@app/ui";
@@ -31,6 +32,7 @@ import {
 } from "../dominio.ts";
 import { type CofreAberto, CofreAbertoNaTela } from "./aberto.tsx";
 import { prepararAbertura, prepararConfiguracao } from "./formato.ts";
+import { useFocoDaPergunta } from "./pergunta.ts";
 import { RecomecoDoCofre } from "./recomeco.tsx";
 import { TrocaDoCofre } from "./troca.tsx";
 import "./cofre.css";
@@ -162,17 +164,32 @@ export function TelaDoCofre() {
   const [aberto, setAberto] = useState<CofreAberto | null>(null);
   const abertoAtual = useRef<CofreAberto | null>(null);
   const trocaIncerta = useRef(false);
-  const edicao = useRef(false);
+  const edicao = useRef<() => boolean>(() => false);
+  const [pergunta, setPergunta] = useState<"trocar" | "bloquear" | null>(null);
+  const foco = useFocoDaPergunta(pergunta !== null);
+  const continuarRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (pergunta) continuarRef.current?.focus();
+  }, [pergunta]);
+  useEffect(() => {
+    if (passo !== "aberto") setPergunta(null);
+  }, [passo]);
   const ultimaAtividade = useRef(Date.now());
   const contaAnterior = useRef(cliente.dados.conta);
   const operacao = useRef<Configuracao | null>(null);
   const trabalho = useRef<AbortController | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const canalDeBloqueio = useRef<BroadcastChannel | null>(null);
+  const sobProtecao = Boolean(aberto) || passo === "trocar" || passo === "recomecar";
+  const protecaoAtual = useRef(sobProtecao);
+  protecaoAtual.current = sobProtecao;
+  const passoAtual = useRef(passo);
+  passoAtual.current = passo;
 
   useEffect(() => {
     if (contaAnterior.current !== cliente.dados.conta) {
       contaAnterior.current = cliente.dados.conta;
+      setPergunta(null);
       setAberto(null);
       setSenha("");
       setConfigurado(false);
@@ -200,12 +217,13 @@ export function TelaDoCofre() {
           .catch(() => {});
     };
     const saiu = (evento: Event) => {
-      const perdeu = edicao.current;
+      const perdeu = edicao.current();
       const estavaAberto = abertoAtual.current !== null;
       descartar(evento.type === "pagehide");
       if (estavaAberto) canalDeBloqueio.current?.postMessage("bloquear");
       // O navegador pode congelar o documento logo depois de pagehide.
       flushSync(() => {
+        setPergunta(null);
         setSenha("");
         setAberto(null);
         setRevelada("");
@@ -231,10 +249,15 @@ export function TelaDoCofre() {
     const canal = new BroadcastChannel(`cofre-bloqueio:${cliente.dados.conta}`);
     canalDeBloqueio.current = canal;
     canal.onmessage = (evento) => {
-      if (evento.data !== "bloquear" || !abertoAtual.current) return;
-      const perdeu = edicao.current;
+      if (evento.data !== "bloquear" || !protecaoAtual.current) return;
+      const perdeu = edicao.current();
+      const incerta = trocaIncerta.current;
       interromper(false);
       if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
+      else if (incerta)
+        setAviso(
+          "O Cofre foi bloqueado. A troca pode ter sido concluída; tente primeiro a senha nova.",
+        );
     };
     return () => {
       canalDeBloqueio.current = null;
@@ -244,19 +267,22 @@ export function TelaDoCofre() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: não reinicia o relógio por uma repintura.
   useEffect(() => {
-    if (!aberto) return;
+    if (!sobProtecao) return;
     ultimaAtividade.current = Date.now();
     const verificar = () => {
       const agora = Date.now();
       if (agora < ultimaAtividade.current || agora - ultimaAtividade.current >= 300_000) {
-        const perdeu = edicao.current;
+        const perdeu = edicao.current();
         const incerta = trocaIncerta.current;
+        const trocando = passoAtual.current === "trocar";
         interromper();
         if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
         else if (incerta)
           setAviso(
             "O Cofre foi bloqueado. A troca pode ter sido concluída; tente primeiro a senha nova.",
           );
+        else if (trocando)
+          setAviso("O Cofre foi bloqueado. A senha e a chave anteriores continuam válidas.");
         return false;
       }
       return true;
@@ -277,12 +303,12 @@ export function TelaDoCofre() {
       window.removeEventListener("keydown", atividade);
       document.removeEventListener("visibilitychange", visibilidade);
     };
-  }, [aberto]);
+  }, [sobProtecao]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a falha encerra imediatamente a sessão aberta.
   useEffect(() => {
     if (recusaDefinitiva(situacao.erro) && abertoAtual.current) {
-      const perdeu = edicao.current;
+      const perdeu = edicao.current();
       interromper();
       if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
     }
@@ -312,7 +338,7 @@ export function TelaDoCofre() {
         canalDeBloqueio.current?.postMessage("bloquear");
         return;
       }
-      const perdeu = edicao.current;
+      const perdeu = edicao.current();
       interromper();
       setConfigurado(false);
       setAviso(
@@ -361,6 +387,7 @@ export function TelaDoCofre() {
   }
 
   function interromper(notificar = true) {
+    setPergunta(null);
     if (notificar && abertoAtual.current) canalDeBloqueio.current?.postMessage("bloquear");
     trabalho.current?.abort();
     trabalho.current = null;
@@ -628,7 +655,7 @@ export function TelaDoCofre() {
   }
 
   return (
-    <div className="cofre-tela" data-assistente="fechado">
+    <div className="cofre-tela" data-assistente="fechado" onFocusCapture={foco.aoFocar}>
       <header className="cofre-cabecalho">
         <div>
           <h1 tabIndex={-1}>Cofre</h1>
@@ -639,25 +666,19 @@ export function TelaDoCofre() {
             <Botao
               variante="contorno"
               onClick={() => {
-                if (
-                  edicao.current &&
-                  !window.confirm("Descartar a edição não salva para trocar a senha?")
-                )
-                  return;
-                setViaTroca("senha");
-                setPasso("trocar");
+                if (edicao.current()) setPergunta("trocar");
+                else {
+                  setViaTroca("senha");
+                  setPasso("trocar");
+                }
               }}
             >
               Trocar senha e chave
             </Botao>
             <Botao
               onClick={() => {
-                if (
-                  edicao.current &&
-                  !window.confirm("Descartar a edição que ainda não foi salva e bloquear?")
-                )
-                  return;
-                interromper();
+                if (edicao.current()) setPergunta("bloquear");
+                else interromper();
               }}
             >
               Bloquear
@@ -699,17 +720,39 @@ export function TelaDoCofre() {
           )}
         </TelaEstado>
       ) : passo === "aberto" && aberto && aberto.conta === cliente.dados.conta ? (
-        <div hidden={recusaDefinitiva(situacao.erro)}>
-          <CofreAbertoNaTela
-            aberto={aberto}
-            edicao={edicao}
-            aoAvisarCopia={setAviso}
-            reautenticar={reautenticar}
-            aoRecusarPasse={() => {
-              void situacao.revalidar();
-            }}
-          />
-        </div>
+        <>
+          {pergunta && (
+            <PerguntaDeDescarte
+              continuarRef={continuarRef}
+              titulo={
+                pergunta === "trocar"
+                  ? "Descartar a edição não salva para trocar a senha?"
+                  : "Descartar a edição que ainda não foi salva e bloquear?"
+              }
+              continuar={() => foco.continuar(() => setPergunta(null))}
+              descartar={() => {
+                const decisao = pergunta;
+                setPergunta(null);
+                if (decisao === "bloquear") interromper();
+                else {
+                  setViaTroca("senha");
+                  setPasso("trocar");
+                }
+              }}
+            />
+          )}
+          <div hidden={recusaDefinitiva(situacao.erro) || pergunta !== null}>
+            <CofreAbertoNaTela
+              aberto={aberto}
+              edicao={edicao}
+              aoAvisarCopia={setAviso}
+              reautenticar={reautenticar}
+              aoRecusarPasse={() => {
+                void situacao.revalidar();
+              }}
+            />
+          </div>
+        </>
       ) : (
         <section
           className={`cofre-cartao${passo === "bloqueado" ? " cofre-cartao--bloqueado" : ""}`}

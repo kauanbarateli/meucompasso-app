@@ -33,8 +33,10 @@ Teste: `pnpm vitest run modules/projetos apps/web/tests/projetos.banco.test.ts a
 Os cartões permitem selecionar, arquivar e excluir em lote; a exclusão pede a quantidade e preserva as tarefas. Arquivar oferece desfazer por campo. No Mac sem internet, os comandos entram na fila de Projetos pela porta já existente, na ordem do lote. Itens guardados são informados como pendentes.
 A capa é privada e pertence ao projeto: uma pendência deve ser associada antes da conferência, e só a imagem pronta pode substituir a atual. O cancelamento, a substituição e a exclusão encaminham as chaves para a fila comum; reservas abandonadas são descartadas após 24 horas. Detalhes no [ADR 0061](../../docs/adr/0061-capa-privada-de-projeto.md).
 
-As pastas da lista e do Painel abrem no lugar, uma por vez, com teclado e Escape; apresentam até duas tarefas abertas e a mesma capa 5:4 da página. A casca web fornece a transferência privada, e o recorte é compartilhado com as imagens da conta. Sem transparência, o fundo é sólido.
+As pastas da lista e do Painel abrem no lugar, uma por vez, com teclado e Escape; apresentam até duas tarefas abertas e a mesma capa 5:4 da página. A casca web fornece a transferência privada, e o recorte é compartilhado com as imagens da conta; o app de Mac ainda não a fornece, e a tela manda escolher a capa no navegador. Sem transparência, o fundo é sólido.
 
 A tarefa do ClickUp pode ser ligada pelo detalhe quando há internet, também no Mac. Enquanto estiver atribuída à pessoa, participa do progresso; após a delegação completa, fica no histórico paginado. O histórico só revela destinatários e link depois de conferir acesso à origem, e não guarda título antigo. Vínculos externos e histórico são exportados e apagados com o projeto ou a conta; não entram na cópia offline. Uma proposta incerta conserva apenas referências técnicas após a exclusão definitiva do projeto. Consulte o [ADR 0122](../../docs/adr/0122-delegacao-clickup-projeto.md).
 
 No histórico, “Trazer de volta” abre a confirmação do ClickUp quando a conexão ainda alcança a tarefa e permite alterações.
+
+As janelas de nome e de nova tarefa perguntam antes de descartar alterações; se a tarefa já foi criada, a retomada apenas repete o vínculo pendente.

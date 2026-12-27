@@ -211,6 +211,9 @@ interface Tabelas {
     changed_at: Date | string;
     changed_channel: Canal;
     reverted_at: Generated<Date | string | null>;
+    known_rows: Generated<number>;
+    error_rows: Generated<number>;
+    ignored_rows: Generated<number>;
   };
   statement_import_rows: {
     owner_id: string;

@@ -39,3 +39,20 @@ test("sem internet, Finanças e Avisos dizem isso e Finanças carrega quando ela
   await page.getByRole("button", { name: "Avisos", exact: true }).click();
   await expect(page.getByRole("dialog").getByText("Os avisos precisam de internet.")).toBeVisible();
 });
+
+test("a janela de Finanças conserva a edição ao cancelar o descarte no Mac", async ({ page }) => {
+  await page.goto("/");
+  await abrirFinancas(page);
+  await page.getByRole("button", { name: "Adicionar conta bancária" }).click();
+  const janela = page.getByRole("dialog", { name: "Adicionar conta bancária" });
+  await janela.getByLabel("Nome da conta bancária").fill("Conta sintética");
+  await page.keyboard.press("Escape");
+  await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await janela.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(janela.getByLabel("Nome da conta bancária")).toHaveValue("Conta sintética");
+  await janela.getByRole("button", { name: "Cancelar" }).click();
+  await janela.getByRole("button", { name: "Descartar alterações" }).click();
+  await expect(janela).toHaveCount(0);
+});

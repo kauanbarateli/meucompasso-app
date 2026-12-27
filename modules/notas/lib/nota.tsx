@@ -94,6 +94,7 @@ export function NotaAberta({
   const [anunciado, setAnunciado] = useState("");
   const [copiado, setCopiado] = useState("");
   const tituloRef = useRef<HTMLInputElement>(null);
+  const enderecoDoLink = useRef("");
   // O editor lê o documento ao montar; o que se digita depois é dele.
   const [partida, setPartida] = useState(() => {
     const lido = lerDocumento(rascunho.content);
@@ -286,6 +287,7 @@ export function NotaAberta({
       )}
       <Editor
         key={partida.numero}
+        enderecoDoLink={enderecoDoLink}
         documento={partida.documento}
         rotulo="Texto da nota"
         parado={conferindo}

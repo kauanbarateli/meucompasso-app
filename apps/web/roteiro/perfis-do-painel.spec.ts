@@ -73,7 +73,7 @@ test("protege alterações do perfil antes de fechar", async ({ page, app }) => 
   await janela.getByLabel("Nome do perfil").fill("Alteração ainda não salva");
   await expect(janela.getByRole("button", { name: "Novo perfil" })).toBeDisabled();
   await janela.getByRole("button", { name: "Fechar" }).click();
-  await expect(janela.getByText("Descartar as alterações deste perfil?")).toBeVisible();
+  await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
   await janela.getByRole("button", { name: "Continuar editando" }).click();
   await expect(janela.getByLabel("Nome do perfil")).toHaveValue("Alteração ainda não salva");
   await page.keyboard.press("Escape");

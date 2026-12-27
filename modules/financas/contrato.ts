@@ -15,6 +15,7 @@ import {
   VALOR_MAXIMO,
   VALOR_MINIMO,
 } from "./dominio.ts";
+import { LIMITE_DO_EXTRATO, LINHAS_DO_EXTRATO } from "./lib/extrato.ts";
 import { FREQUENCIAS } from "./lib/repeticao.ts";
 
 /** O mapa é dado pela pessoa; nada na posição das colunas é presumido pelo serviço. */
@@ -153,6 +154,38 @@ export const semEntrada = z.object({});
 export const mesPedido = z.object({ mes: mes.optional() });
 export const contaPedida = z.object({ id: z.uuid() });
 
+const linhaDoArquivo = z.number().int().min(1);
+/** O que a pessoa escolheu para uma linha da prévia; `line` é o número que a prévia deu a ela. */
+export const escolhaDoExtrato = z.discriminatedUnion("action", [
+  z.strictObject({
+    line: linhaDoArquivo,
+    action: z.literal("criar"),
+    category: categoria.optional(),
+  }),
+  z.strictObject({
+    line: linhaDoArquivo,
+    action: z.literal("vincular"),
+    target_id: z.uuid(),
+    target_version: z.number().int().min(1),
+    /** Só vale quando o vínculo registra a baixa de uma conta em aberto. */
+    category: categoria.optional(),
+  }),
+  z.strictObject({ line: linhaDoArquivo, action: z.literal("ignorar") }),
+]);
+export type EscolhaDoExtrato = z.infer<typeof escolhaDoExtrato>;
+/** O arquivo vai de novo na confirmação: o serviço refaz a prévia e não confia em valor lido fora. */
+export const extratoImportado = z.object({
+  account_id: z.uuid(),
+  format: z.enum(["csv", "ofx"]),
+  content: z
+    .string()
+    .min(1)
+    .max(Math.ceil(LIMITE_DO_EXTRATO / 3) * 4),
+  mapping: mapaDoExtrato.optional(),
+  choices: z.array(escolhaDoExtrato).max(LINHAS_DO_EXTRATO),
+});
+export const extratoRevertido = z.object({ reverted: z.literal(true) });
+
 const linha = z.object({
   id: z.string(),
   version: z.number().int(),
@@ -168,6 +201,43 @@ export type LinhaDaConta = z.infer<typeof linha>;
 const privacidade = { oculto: z.boolean(), versaoDaPreferencia: z.number().int() };
 /** Nulo: oculto. */
 const quantia = z.number().int().nullable();
+
+const total = z.number().int();
+/** Nulo: a conta bancária não existe para quem pede. */
+export const respostaDasImportacoes = z
+  .object({
+    ...privacidade,
+    /** As colunas escolhidas na última importação em CSV, para a tela não perguntar de novo. */
+    formato: mapaDoExtrato.nullable(),
+    lotes: z.array(
+      z.object({
+        id: z.string(),
+        version: z.number().int(),
+        criadoEm: z.string(),
+        revertido: z.boolean(),
+        gravados: total,
+        /** Inclui as baixas. */
+        vinculados: total,
+        baixas: total,
+        conhecidos: total,
+        erros: total,
+        ignorados: total,
+        /** Linhas cujo efeito a reversão desfez ou desvinculou. */
+        desfeitos: total,
+        /** O que ficou depois da reversão, porque a pessoa mudou ou usou. */
+        mantidos: z.array(
+          z.object({
+            linha: total,
+            dia: z.string(),
+            descricao: z.string(),
+            centavos: quantia,
+          }),
+        ),
+      }),
+    ),
+  })
+  .nullable();
+export type ImportacoesLidas = z.infer<typeof respostaDasImportacoes>;
 
 export const respostaDoMes = z.object({
   ...privacidade,

@@ -6100,7 +6100,9 @@
       "excluirItemDaFatura",
       "restaurarItemDaFatura",
       "pagarFatura",
-      "desfazerPagamentoDeFatura"
+      "desfazerPagamentoDeFatura",
+      "importarExtrato",
+      "reverterExtrato"
     ],
     "status": 200,
     "servico": {
@@ -15104,6 +15106,368 @@
     },
     "pagina": {
       "dados": null
+    }
+  },
+  {
+    "caso": "recibo extrato_invalido leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "extrato_invalido",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "extrato_invalido",
+        "message": "Confira o formato e o tamanho do extrato.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo valores_ocultos leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "valores_ocultos",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "valores_ocultos",
+        "message": "Mostre os valores para conferir e importar o extrato.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo escolha_invalida leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "escolha_invalida",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "escolha_invalida",
+        "message": "As escolhas não combinam com o arquivo. Confira a prévia de novo.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo vinculo_sem_decisao leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "vinculo_sem_decisao",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "vinculo_sem_decisao",
+        "message": "Decida o que fazer com cada provável vínculo antes de importar.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo vinculo_mudou leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "vinculo_mudou",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "vinculo_mudou",
+        "message": "O que você ia vincular mudou. Confira a prévia de novo.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo extrato_ja_importado leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "extrato_ja_importado",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "extrato_ja_importado",
+        "message": "Este extrato já foi importado. Nada foi gravado de novo.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo extrato_sem_linhas leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "extrato_sem_linhas",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "extrato_sem_linhas",
+        "message": "Não há linha para importar.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo moeda_ofx_invalida leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "moeda_ofx_invalida",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+        "result": "rejected",
+        "code": "moeda_ofx_invalida",
+        "message": "O extrato precisa estar em real brasileiro (BRL).",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "importacoesDeExtrato sai só com os campos dele",
+    "consulta": "importacoesDeExtrato",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "formato": {
+          "colunas": {
+            "dia": 0,
+            "descricao": 1,
+            "valor": 2
+          },
+          "data": "dia_mes_ano",
+          "decimal": ",",
+          "sinalPositivo": "entrada",
+          "primeiraLinha": "cabecalho",
+          "separador": ";"
+        },
+        "lotes": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+            "version": 2,
+            "criadoEm": "2026-12-27T13:00:00.000Z",
+            "revertido": true,
+            "gravados": 3,
+            "vinculados": 1,
+            "baixas": 1,
+            "conhecidos": 2,
+            "erros": 1,
+            "ignorados": 1,
+            "desfeitos": 3,
+            "mantidos": [
+              {
+                "linha": 2,
+                "dia": "2026-03-16",
+                "descricao": "Compra sintética",
+                "centavos": -300
+              }
+            ],
+            "account_id": "texto-do-servico"
+          }
+        ],
+        "owner_id": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "formato": {
+          "colunas": {
+            "dia": 0,
+            "descricao": 1,
+            "valor": 2
+          },
+          "data": "dia_mes_ano",
+          "decimal": ",",
+          "sinalPositivo": "entrada",
+          "primeiraLinha": "cabecalho",
+          "separador": ";"
+        },
+        "lotes": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b01",
+            "version": 2,
+            "criadoEm": "2026-12-27T13:00:00.000Z",
+            "revertido": true,
+            "gravados": 3,
+            "vinculados": 1,
+            "baixas": 1,
+            "conhecidos": 2,
+            "erros": 1,
+            "ignorados": 1,
+            "desfeitos": 3,
+            "mantidos": [
+              {
+                "linha": 2,
+                "dia": "2026-03-16",
+                "descricao": "Compra sintética",
+                "centavos": -300
+              }
+            ]
+          }
+        ]
+      }
     }
   }
 ]

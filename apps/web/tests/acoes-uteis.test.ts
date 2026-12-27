@@ -45,6 +45,7 @@ it("declara ações gravadas nas áreas que contam para pessoas ativas", () => {
       "editarOrcamento",
       "criarMeta",
       "registrarAporte",
+      "importarExtrato",
     ]),
   );
   for (const nome of [

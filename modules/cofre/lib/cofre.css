@@ -21,9 +21,17 @@
   color: var(--mc-texto-apoio);
 }
 
-.cofre-cartao {
+.cofre-cartao,
+.cofre-passo {
   display: grid;
   gap: var(--mc-space-16);
+}
+
+.cofre-passo[hidden] {
+  display: none;
+}
+
+.cofre-cartao {
   max-width: 592px;
   margin: calc(var(--mc-space-56) + var(--mc-space-34)) auto 0;
   padding: var(--mc-space-48) var(--mc-space-28);
@@ -51,7 +59,8 @@
   font: var(--mc-type-pagina);
 }
 
-.cofre-cartao > .botao {
+.cofre-cartao > .botao,
+.cofre-passo > .botao {
   justify-self: start;
 }
 
@@ -182,4 +191,10 @@
   .cofre-aberto {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* A pergunta oculta o conteúdo sem desmontar a edição nem parar o relógio. */
+.cofre-lista[hidden],
+.cofre-detalhe[hidden] {
+  display: none;
 }

@@ -1,26 +1,26 @@
 /** As metas de economia (MC19-02): quanto já foi separado, por registro à mão. */
 
 import { formatarReais } from "@app/base/dinheiro";
-import { useJanelaAberta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto } from "@app/ui";
+import { useLayoutEffect } from "react";
 import { type ExtratoLido, type MetaLida, respostaDasMetas } from "../contrato.ts";
 import { Barra } from "./barra.tsx";
-import type { Desfazivel } from "./janela.tsx";
-import { JanelaDaMeta, JanelaDoAporte } from "./janela-de-meta.tsx";
 import { useLeituraDaSecao } from "./leitura-da-secao.ts";
 import { Coberto } from "./quantia.tsx";
 import { dataPorExtenso } from "./textos.ts";
 
-type Aberta =
+export type AbertaDaMeta =
   | { de: "meta"; meta: MetaLida | null; acionador: HTMLElement }
   | { de: "aporte"; meta: MetaLida; hoje: string; acionador: HTMLElement };
 
 export function Metas({
   extrato,
-  aoMudar,
+  abrirJanela,
+  aoCobrir,
 }: {
   extrato: ExtratoLido;
-  aoMudar: (desfazivel?: Desfazivel) => void;
+  abrirJanela: (aberta: AbertaDaMeta) => void;
+  aoCobrir: (coberto: boolean) => void;
 }) {
   const { oculto, lido, falhou, tentar } = useLeituraDaSecao(
     "metasDaConta",
@@ -28,8 +28,8 @@ export function Metas({
     (resposta) => respostaDasMetas.parse(resposta),
     extrato,
   );
-  const janela = useJanelaAberta<Aberta>();
   const coberto = oculto || lido?.oculto === true;
+  useLayoutEffect(() => aoCobrir(coberto), [aoCobrir, coberto]);
 
   return (
     <Bloco titulo="Metas" icone="alvo" className="metas">
@@ -54,7 +54,7 @@ export function Metas({
                     variante="suave"
                     aria-label={`Registrar aporte em ${meta.nome}`}
                     onClick={(evento) =>
-                      janela.abrir({
+                      abrirJanela({
                         de: "aporte",
                         meta,
                         hoje: lido.hoje,
@@ -68,7 +68,7 @@ export function Metas({
                     variante="texto"
                     aria-label={`Editar a meta ${meta.nome}`}
                     onClick={(evento) =>
-                      janela.abrir({ de: "meta", meta, acionador: evento.currentTarget })
+                      abrirJanela({ de: "meta", meta, acionador: evento.currentTarget })
                     }
                   >
                     Editar
@@ -80,7 +80,7 @@ export function Metas({
           <Botao
             variante="suave"
             onClick={(evento) =>
-              janela.abrir({ de: "meta", meta: null, acionador: evento.currentTarget })
+              abrirJanela({ de: "meta", meta: null, acionador: evento.currentTarget })
             }
           >
             Nova meta
@@ -99,25 +99,6 @@ export function Metas({
       ) : (
         <Esqueleto rotulo="Carregando as metas…" />
       )}
-      {!coberto &&
-        janela.montar((aberta, fechar) =>
-          aberta.de === "meta" ? (
-            <JanelaDaMeta
-              meta={aberta.meta}
-              acionador={aberta.acionador}
-              aoFechar={fechar}
-              aoMudar={aoMudar}
-            />
-          ) : (
-            <JanelaDoAporte
-              meta={aberta.meta}
-              hoje={aberta.hoje}
-              acionador={aberta.acionador}
-              aoFechar={fechar}
-              aoMudar={aoMudar}
-            />
-          ),
-        )}
     </Bloco>
   );
 }

@@ -176,6 +176,7 @@ public enum Ponte {
         "eventosDoGoogle": ["conexao"],
         "fotoDoParticipante": ["conexao", "evento", "indice"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
+        "importacoesDeExtrato": ["id"],
         "transcricaoDaOcorrencia": ["calendario", "ocorrencia"],
         "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "resumoDaReuniao": ["id"],
         "sugestoesDaReuniao": ["id"], "origemDaReuniao": ["id"],
@@ -237,6 +238,7 @@ public enum Ponte {
         "contasDoMes": ["mes": formatoDeMes],
         "detalheDaConta": ["id": formatoDeIdentificador],
         "faturasDoCartao": ["id": formatoDeIdentificador],
+        "importacoesDeExtrato": ["id": formatoDeIdentificador],
         "capturaDeOrigem": ["id": formatoDeIdentificador],
         "capturas": ["id": formatoDeIdentificador, "antes": formatoDeIdentificador],
         "detalheDaReserva": ["id": formatoDeIdentificador],
@@ -344,12 +346,21 @@ public enum Ponte {
         return ["contract": contrato, "ok": true, "access": acesso]
     }
 
+    /// Só a prévia e a importação do extrato levam um arquivo, e têm folga para 2 MB em base64.
+    private static func limiteDoPedido(_ pedido: [String: Any]) -> Int {
+        switch pedido["type"] as? String {
+        case "preverExtrato": 2_683_052
+        case "enviar" where (pedido["operation"] as? [String: Any])?["command"] as? String == "importarExtrato":
+            4_000_000
+        default: limite
+        }
+    }
+
     private static func conferir(_ corpo: Any) throws -> PedidoDaPonte {
         guard let pedido = corpo as? [String: Any], cabe(pedido, niveis: profundidade),
             let bytes = tamanho(pedido)
         else { throw RecusaDaPonte.mensagemInvalida }
-        let limiteDoPedido = pedido["type"] as? String == "preverExtrato" ? 2_683_052 : limite
-        guard bytes <= limiteDoPedido else { throw RecusaDaPonte.grandeDemais }
+        guard bytes <= limiteDoPedido(pedido) else { throw RecusaDaPonte.grandeDemais }
         guard pedido["contract"] as? String == contrato else { throw RecusaDaPonte.contratoDesconhecido }
         if let tipo = pedido["type"] as? String, PedidoDoDrive.tipos.contains(tipo) {
             return .drive(try PedidoDoDrive.ler(tipo, pedido))

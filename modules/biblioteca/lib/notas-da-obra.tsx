@@ -136,7 +136,6 @@ export function JanelaDeNotas({
     <Moldura
       {...janela}
       titulo={`Notas de ${obra.titulo}`}
-      sujo={Boolean(nota || Object.values(escrito).some(Boolean))}
       montar={montar}
       rotuloDeSalvar={livres.length ? "Ligar nota" : undefined}
     >

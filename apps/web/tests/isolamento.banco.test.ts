@@ -401,6 +401,8 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       // Cursos e a escolha do último são isolados entre A e B no caso abaixo.
       "curso",
       "encerramentoDeTranscricao",
+      // O lote do extrato é isolado em extrato-importacao.banco.test.ts, com duas pessoas.
+      "lote_extrato",
       // A escolha por área se prova em escolhas-de-modulo.banco.test.ts, com duas pessoas.
       "modulo",
       // A ordem da tarefa externa se prova em clickup-integracao.banco.test.ts, com duas pessoas.

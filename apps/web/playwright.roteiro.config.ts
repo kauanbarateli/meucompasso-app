@@ -14,6 +14,7 @@ const TELA = { width: 1440, height: 900 };
 const CHROMIUM_EM_PORTUGUES = { launchOptions: { args: ["--lang=pt-BR"] } };
 const provaDaGuardaLocal = "**/diagnostico.spec.ts";
 const janelasDoDrive = "**/drive-janelas.spec.ts";
+const rascunhoDeFinancas = "**/financas-rascunho.spec.ts";
 const ignorar = (...outros: string[]) => outros;
 
 /**
@@ -54,7 +55,7 @@ export default defineConfig<OpcoesDoRoteiro>({
     },
     {
       name: "memoria",
-      testIgnore: ignorar(provaDaGuardaLocal),
+      testIgnore: ignorar(provaDaGuardaLocal, rascunhoDeFinancas),
       use: { ...CHROMIUM_EM_PORTUGUES, baseURL: MEMORIA, casca: "memoria" },
     },
     // O WebKit também confere a sessão, o Painel e as janelas na casca web.
@@ -66,6 +67,7 @@ export default defineConfig<OpcoesDoRoteiro>({
         provaDaGuardaLocal,
         "aparencia.spec.ts",
         "agenda.spec.ts",
+        "estudos.spec.ts",
         "reserva.spec.ts",
         "ajustes-ia.spec.ts",
         "cadastro.spec.ts",
@@ -74,6 +76,7 @@ export default defineConfig<OpcoesDoRoteiro>({
         "cobertura.spec.ts",
         "politica.spec.ts",
         "historico-de-janela.spec.ts",
+        rascunhoDeFinancas,
         "painel.spec.ts",
         "tela-estreita.spec.ts",
         "tarefas*.spec.ts",
@@ -83,7 +86,7 @@ export default defineConfig<OpcoesDoRoteiro>({
     // O motor do Safari, que é o da casca do Mac, trata foco e diálogo do seu jeito.
     {
       name: "safari",
-      testIgnore: ignorar(provaDaGuardaLocal),
+      testIgnore: ignorar(provaDaGuardaLocal, rascunhoDeFinancas),
       use: { ...devices["Desktop Safari"], viewport: TELA, baseURL: MEMORIA, casca: "memoria" },
     },
   ],

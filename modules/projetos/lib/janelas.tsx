@@ -1,5 +1,5 @@
 /** As janelas de Projetos: nome, exclusão, ligar uma tarefa e criar uma tarefa no projeto. */
-import { useCliente, useHistoricoDoDialogo } from "@app/cliente/interface";
+import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
   Botao,
   Campo,
@@ -9,6 +9,7 @@ import {
   DialogoCorpo,
   DialogoRodape,
   Icone,
+  PerguntaDeDescarte,
 } from "@app/ui";
 import {
   type FormEvent,
@@ -32,6 +33,7 @@ export function Moldura({
   aoEnviar,
   rodape,
   children,
+  mudou = () => false,
 }: {
   titulo: string;
   acionador: HTMLElement;
@@ -40,17 +42,20 @@ export function Moldura({
   aoEnviar: (fechar: () => void) => void;
   rodape: (fechar: () => void) => ReactNode;
   children: ReactNode;
+  mudou?: (dialogo: HTMLDialogElement | null) => boolean;
 }) {
   const nome = useId();
   const dialogoRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
   }, []);
-  const { fechar, finalizar } = useHistoricoDoDialogo({
+  const janela = useJanelaComRascunho({
     dialogoRef,
-    segurar: () => noAr.current,
+    mudou: () => mudou(dialogoRef.current),
+    ocupado: () => noAr.current,
     aoFechar,
   });
+  const { fechar, finalizar } = janela;
   return (
     <Dialogo
       ref={dialogoRef}
@@ -67,7 +72,7 @@ export function Moldura({
         noValidate
         onSubmit={(evento: FormEvent) => {
           evento.preventDefault();
-          aoEnviar(fechar);
+          aoEnviar(janela.salvo);
         }}
       >
         <DialogoCabecalho>
@@ -81,8 +86,17 @@ export function Moldura({
             <Icone nome="fechar" />
           </Botao>
         </DialogoCabecalho>
-        <DialogoCorpo>{children}</DialogoCorpo>
-        <DialogoRodape>{rodape(fechar)}</DialogoRodape>
+        {janela.perguntando && (
+          <DialogoCorpo>
+            <PerguntaDeDescarte
+              continuarRef={janela.continuarRef}
+              continuar={janela.continuar}
+              descartar={janela.descartar}
+            />
+          </DialogoCorpo>
+        )}
+        <DialogoCorpo hidden={janela.perguntando}>{children}</DialogoCorpo>
+        <DialogoRodape hidden={janela.perguntando}>{rodape(fechar)}</DialogoRodape>
       </form>
     </Dialogo>
   );
@@ -173,6 +187,13 @@ export function JanelaDoNome({
   return (
     <Moldura
       titulo={atual ? "Renomear projeto" : "Novo projeto"}
+      mudou={(dialogo) =>
+        (dialogo?.querySelector<HTMLInputElement>('input[id$="-nome"]')?.value ?? nome) !==
+          (atual?.nome ?? "") ||
+        Boolean(
+          dialogo?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked ?? estudos,
+        )
+      }
       acionador={acionador}
       noAr={noAr}
       aoFechar={() => {
@@ -331,13 +352,14 @@ export function JanelaDeNovaTarefa({
   const [conferido, setConferido] = useState(false);
   // Criada e ainda fora do projeto: salvar de novo só liga.
   const [criada, setCriada] = useState(false);
+  const criadaAgora = useRef(false);
   const { enviar, enviando, falha, noAr } = useEnvio();
   const falta = titulo.trim() ? undefined : "Diga o que precisa ser feito.";
 
   async function salvar(fechar: () => void) {
     setConferido(true);
     if (falta) return;
-    if (!criada) {
+    if (!criadaAgora.current) {
       const feita = await enviar({
         command: "criarTarefa",
         entity_id: novoId,
@@ -349,6 +371,7 @@ export function JanelaDeNovaTarefa({
         },
       });
       if (!feita) return;
+      criadaAgora.current = true;
       setCriada(true);
     }
     const ligada = await enviar({
@@ -364,6 +387,11 @@ export function JanelaDeNovaTarefa({
   return (
     <Moldura
       titulo="Nova tarefa"
+      mudou={(dialogo) =>
+        (dialogo?.querySelector<HTMLInputElement>('input[id$="-titulo"]')?.value ?? titulo) !==
+          "" ||
+        (dialogo?.querySelector<HTMLInputElement>('input[id$="-prazo"]')?.value ?? prazo) !== ""
+      }
       acionador={acionador}
       noAr={noAr}
       aoFechar={aoFechar}

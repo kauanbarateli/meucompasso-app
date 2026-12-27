@@ -655,7 +655,7 @@ function JanelaDeConexao({
             </>
           ) : (
             <>
-              {google && (
+              {(google || item.servico === "clickup") && (
                 <Botao variante="texto" disabled={ocupado} onClick={fechar}>
                   Voltar
                 </Botao>

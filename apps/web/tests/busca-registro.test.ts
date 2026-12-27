@@ -32,18 +32,10 @@ it("o Cofre não se registra, nem outro módulo registra um registro dele", () =
   }
 });
 
+// `lancamento` e `fala_reuniao` têm busca própria: não ganham trabalho na fila (MC20).
 it("a busca acompanha só o que os módulos declaram", () => {
   const busca = (MODULOS as readonly ModuloNoServidor[]).find(({ id }) => id === "busca");
-  expect(busca?.acompanha).toEqual([
-    "tarefa",
-    "nota",
-    "projeto",
-    "obra",
-    "curso",
-    "itemDoDrive",
-    "fala_reuniao",
-    "lancamento",
-  ]);
+  expect(busca?.acompanha).toEqual(["tarefa", "nota", "projeto", "obra", "curso", "itemDoDrive"]);
 });
 
 it("as áreas pesquisáveis existentes declaram as fontes e Cofre e ClickUp ficam fora", () => {
@@ -72,6 +64,7 @@ it("declara para cada tipo novo a fonte ou o motivo de ficar fora", () => {
     ["estudos", "plano_de_estudos"],
     ["estudos", "sessao_de_estudos"],
     ["financas", "extrato_ofx"],
+    ["financas", "lote_extrato"],
     ["conexoes", "arquivo_google"],
   ]) {
     const busca = modulos.find((item) => item.id === modulo)?.busca;

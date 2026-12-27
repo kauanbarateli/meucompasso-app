@@ -29,6 +29,8 @@ export const LIMITES = {
   limpezaACadaDias: 1,
   /** A partir das 7h UTC, por quantos minutos a limpeza do dia pode começar. */
   limpezaJanelaMinutos: 30,
+  /** Registros que um comando pode mudar depois de gravar o seu (ADR 0138). */
+  efeitosPorComando: 10_000,
   /** Linhas por comando, cada um na própria transação, na limpeza das tabelas de identidade. */
   loteDaLimpeza: 1_000,
 } as const;
