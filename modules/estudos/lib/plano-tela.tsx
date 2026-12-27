@@ -1,0 +1,806 @@
+"use client";
+
+/** O plano de estudos de uma matéria: criar, conferir a prévia, ver, fixar, replanejar e remover. */
+import { type DiaCivil, diaCivil, type Fuso } from "@app/base/tempo";
+import {
+  type Comando,
+  criarOperacao,
+  FalhaDeDados,
+  type Operacao,
+  type Recibo,
+} from "@app/cliente/dados";
+import { useCliente, useConsulta, useDiaDeHoje, useJanelaAberta } from "@app/cliente/interface";
+import { Botao, Dialogo } from "@app/ui";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { inicioDaSemana, resumoDaSemana } from "../dominio.ts";
+import type { TipoDeSessao } from "./distribuicao.ts";
+import { type AulaDoPlano, fraseDoQueFalta, mudancasDaPrevia, tituloDaSessao } from "./plano.ts";
+import { type PlanoGuardado, planoGuardado } from "./plano-contrato.ts";
+import { estadoDaSessao } from "./sessao-contrato.ts";
+import { JanelaDaSessao, SessaoDoPlano } from "./sessao-tela.tsx";
+import "./plano.css";
+
+export interface MateriaComPlano {
+  id: string;
+  name: string;
+  subject: string;
+  exam_on: string | null;
+  lessons: readonly AulaDoPlano[];
+}
+
+interface Horario {
+  date: string;
+  start: number;
+  minutes: number;
+}
+interface SessaoNaTela extends Horario {
+  kind: TipoDeSessao;
+  lesson_id: string | null;
+  part: number;
+  parts: number;
+}
+type Previa =
+  | { status: "prova_passada" | "prova_distante" }
+  | {
+      status: "calculada";
+      sessions: (SessaoNaTela & { title: string })[];
+      missing: number;
+      leftovers: { title: string; minutes: number }[];
+      minutes_that_fit: number | null;
+      changes: {
+        session_id: string;
+        title: string;
+        before: Horario;
+        after: Horario | null;
+        moved: boolean;
+      }[];
+      added: number;
+    };
+type Calculada = Extract<Previa, { status: "calculada" }>;
+type Detalhe = { version: number; sessions: (SessaoNaTela & { id: string; fixed: boolean })[] };
+type Linha = { id: string; version: number; state: string };
+interface Janela {
+  prova: string;
+  minutos: string;
+  dias: number[];
+  de: string;
+  ate: string;
+  tiradas: string[];
+}
+
+const SEM_INTERNET = "Criar e replanejar o plano pedem internet.";
+const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const dia = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const nomeDoDia = (data: string) => dia.format(new Date(`${data}T00:00:00Z`));
+const relogio = (minuto: number) =>
+  `${String(Math.floor(minuto / 60)).padStart(2, "0")}:${String(minuto % 60).padStart(2, "0")}`;
+const minutoDe = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+const quando = ({ date, start }: Horario) => `${nomeDoDia(date)}, ${relogio(start)}`;
+const comoRegra = ({ date, start, minutes, kind, lesson_id }: SessaoNaTela) => ({
+  data: date as DiaCivil,
+  inicio: start,
+  minutos: minutes,
+  tipo: kind,
+  aulaId: lesson_id,
+});
+
+function porSemana<T extends { date: string }>(sessoes: readonly T[]) {
+  const semanas = new Map<string, T[]>();
+  for (const sessao of sessoes) {
+    const semana = inicioDaSemana(diaCivil(sessao.date));
+    semanas.set(semana, [...(semanas.get(semana) ?? []), sessao]);
+  }
+  return [...semanas];
+}
+
+function Caixa({
+  titulo,
+  fechar,
+  children,
+}: {
+  titulo: string;
+  fechar: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <Dialogo ref={ref} aria-label={titulo} className="plano-janela" onClose={fechar}>
+      <header>
+        <h2>{titulo}</h2>
+        <Botao variante="texto" onClick={fechar}>
+          Fechar
+        </Botao>
+      </header>
+      {children}
+    </Dialogo>
+  );
+}
+
+/** A mesma operação fica preparada enquanto uma resposta perdida puder ser reenviada. */
+function useEnvioDoPlano() {
+  const cliente = useCliente();
+  const anterior = useRef<{ chave: string; operacao: Operacao } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  async function enviar(comando: Comando): Promise<Recibo | null> {
+    if (ocupado) return null;
+    const chave = JSON.stringify(comando);
+    const operacao =
+      anterior.current?.chave === chave
+        ? anterior.current.operacao
+        : criarOperacao(comando, cliente);
+    anterior.current = { chave, operacao };
+    setOcupado(true);
+    setErro(null);
+    try {
+      const recibo = await cliente.dados.enviar(operacao);
+      anterior.current = null;
+      if (recibo.result !== "applied")
+        setErro(recibo.message ?? "Isto mudou em outro aparelho. Confira e tente novamente.");
+      return recibo;
+    } catch (falha) {
+      setErro(
+        falha instanceof FalhaDeDados && falha.codigo !== "sem_resposta"
+          ? falha.message
+          : SEM_INTERNET,
+      );
+      return null;
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return { enviar, ocupado, erro, setErro };
+}
+
+function CamposDaJanela({
+  janela,
+  mudar,
+  materia,
+}: {
+  janela: Janela;
+  mudar: (janela: Janela) => void;
+  materia: MateriaComPlano;
+}) {
+  const alternar = <T,>(lista: T[], item: T) =>
+    lista.includes(item) ? lista.filter((outro) => outro !== item) : [...lista, item];
+  const abertas = materia.lessons.filter((aula) => !aula.completed);
+  return (
+    <>
+      <p>Matéria: {materia.name}</p>
+      <label>
+        Data da prova
+        <input
+          type="date"
+          required
+          value={janela.prova}
+          onChange={(e) => mudar({ ...janela, prova: e.currentTarget.value })}
+        />
+      </label>
+      <label>
+        Minutos por dia
+        <input
+          type="number"
+          required
+          min={10}
+          max={1440}
+          value={janela.minutos}
+          onChange={(e) => mudar({ ...janela, minutos: e.currentTarget.value })}
+        />
+      </label>
+      <fieldset>
+        <legend>Dias da semana</legend>
+        {DIAS.map((nome, numero) => (
+          <label key={nome}>
+            <input
+              type="checkbox"
+              checked={janela.dias.includes(numero)}
+              onChange={() => mudar({ ...janela, dias: alternar(janela.dias, numero) })}
+            />
+            {nome}
+          </label>
+        ))}
+      </fieldset>
+      <div className="plano-faixa">
+        <label>
+          Das
+          <input
+            type="time"
+            required
+            value={janela.de}
+            onChange={(e) => mudar({ ...janela, de: e.currentTarget.value })}
+          />
+        </label>
+        <label>
+          Às
+          <input
+            type="time"
+            required
+            value={janela.ate}
+            onChange={(e) => mudar({ ...janela, ate: e.currentTarget.value })}
+          />
+        </label>
+      </div>
+      {abertas.length > 0 && (
+        <fieldset className="plano-conteudo">
+          <legend>Aulas no plano</legend>
+          {abertas.map((aula) => (
+            <label key={aula.id}>
+              <input
+                type="checkbox"
+                checked={!janela.tiradas.includes(aula.id)}
+                onChange={() => mudar({ ...janela, tiradas: alternar(janela.tiradas, aula.id) })}
+              />
+              {aula.name} ({aula.minutes} min)
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </>
+  );
+}
+
+function Semanas<T extends SessaoNaTela>({
+  sessoes,
+  titulo,
+  acao,
+  resumo,
+}: {
+  sessoes: readonly T[];
+  titulo: (sessao: T) => string;
+  acao?: (sessao: T) => ReactNode;
+  resumo?: (semana: string, sessoes: readonly T[]) => ReactNode;
+}) {
+  return porSemana(sessoes).map(([semana, daSemana]) => (
+    <section key={semana}>
+      <h3>Semana de {nomeDoDia(semana)}</h3>
+      {resumo?.(semana, daSemana)}
+      <ul>
+        {daSemana.map((sessao) => (
+          <li key={`${sessao.date} ${sessao.start}`} data-dia={sessao.date}>
+            <span>{quando(sessao)}</span>
+            <span>{sessao.minutes} min</span>
+            <span>{titulo(sessao)}</span>
+            {acao?.(sessao)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
+}
+
+interface NaExclusao {
+  plans: number;
+  leaving: number;
+  staying: Horario[];
+}
+const NAO_VOLTA = "Desfazer a exclusão do curso não traz o plano de estudos de volta.";
+
+/** Na confirmação de excluir o curso: o que sai da agenda e o que fica. */
+export function AvisoDoPlanoNaExclusao({ cursoId }: { cursoId: string }) {
+  const cliente = useCliente();
+  const [lido, setLido] = useState<NaExclusao | "falhou" | null>(null);
+  useEffect(() => {
+    let vale = true;
+    setLido(null);
+    cliente.dados
+      .consultar("planoNaExclusaoDoCurso", { id: cursoId }, { somenteServico: true })
+      .then((resposta) => vale && setLido(resposta as NaExclusao))
+      .catch(() => vale && setLido("falhou"));
+    return () => {
+      vale = false;
+    };
+  }, [cliente, cursoId]);
+  if (!lido) return <p role="status">Conferindo o plano de estudos…</p>;
+  if (lido === "falhou")
+    return (
+      <p>
+        Sem internet não dá para contar. Saem da agenda as sessões de estudo futuras que não estão
+        fixadas. {NAO_VOLTA}
+      </p>
+    );
+  const { plans, leaving, staying } = lido;
+  if (!plans) return null;
+  return (
+    <>
+      {leaving > 0 && (
+        <p>
+          {leaving === 1 ? "1 sessão futura sai" : `${leaving} sessões futuras saem`} da agenda.
+        </p>
+      )}
+      {staying.length > 0 && (
+        <p>
+          {staying.length === 1
+            ? "1 sessão fixada fica na agenda"
+            : `${staying.length} sessões fixadas ficam na agenda`}
+          : {staying.map(quando).join("; ")}.
+        </p>
+      )}
+      <p>{NAO_VOLTA}</p>
+    </>
+  );
+}
+
+export function PlanoDaMateria({
+  cursoId,
+  cursoNome,
+  materia,
+  fuso,
+}: {
+  cursoId: string;
+  cursoNome: string;
+  materia: MateriaComPlano;
+  fuso: Fuso | null;
+}) {
+  const cliente = useCliente();
+  const hoje = useDiaDeHoje(fuso);
+  const planos = useConsulta<{ items: Linha[] }>("planos", { mudaComDia: false });
+  const registros = useConsulta<{ items: Linha[] }>("sessoesDeEstudo", { mudaComDia: false });
+  useEffect(() => {
+    const reler = () => void registros.revalidar();
+    window.addEventListener("sessao-de-estudo-atualizada", reler);
+    return () => window.removeEventListener("sessao-de-estudo-atualizada", reler);
+  }, [registros.revalidar]);
+  const atual = (planos.dados?.items ?? [])
+    .map((linha) => {
+      const lido = planoGuardado.safeParse(JSON.parse(linha.state));
+      return lido.success ? { ...linha, plano: lido.data } : null;
+    })
+    .find((item) => item?.plano.subject_id === materia.id);
+  const caixa = useJanelaAberta<"janela" | "previa" | "ver" | "remover">();
+  const janelaDaSessao = useJanelaAberta<{
+    acionador: HTMLElement;
+    sessao: Detalhe["sessions"][number];
+    plano: string;
+  }>();
+  const [janela, setJanela] = useState<Janela>(() => janelaInicial(materia, null));
+  const [replanejando, setReplanejando] = useState(false);
+  const [previa, setPrevia] = useState<{ lida: Calculada; plano: string; ids: string[] } | null>(
+    null,
+  );
+  const [mudou, setMudou] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
+  const [calculando, setCalculando] = useState(false);
+  const { enviar, ocupado, erro, setErro } = useEnvioDoPlano();
+  const nomes = new Map(materia.lessons.map((aula) => [aula.id, aula.name]));
+
+  function fechar() {
+    caixa.fechar();
+    setPrevia(null);
+    setMudou(null);
+    setAviso(null);
+    setErro(null);
+  }
+  function abrirJanela(replanejar: boolean) {
+    fechar();
+    setReplanejando(replanejar);
+    setJanela(janelaInicial(materia, replanejar ? (atual?.plano ?? null) : null));
+    caixa.abrir("janela");
+  }
+  const dados = (usada: Janela) => ({
+    course_id: cursoId,
+    subject_id: materia.id,
+    exam_on: usada.prova,
+    minutes_per_day: Number(usada.minutos),
+    weekdays: usada.dias,
+    from: minutoDe(usada.de),
+    to: minutoDe(usada.ate),
+    removed: usada.tiradas,
+  });
+
+  async function verPrevia(usada: Janela) {
+    setAviso(null);
+    setErro(null);
+    setMudou(null);
+    if (hoje && usada.prova <= hoje) {
+      setAviso("A prova é hoje ou já passou. Escolha uma data à frente para montar o plano.");
+      return null;
+    }
+    if (!usada.dias.length) {
+      setAviso("Escolha ao menos um dia da semana.");
+      return null;
+    }
+    if (minutoDe(usada.ate) - minutoDe(usada.de) < 10) {
+      setAviso("O horário do dia precisa caber uma sessão de 10 minutos.");
+      return null;
+    }
+    setCalculando(true);
+    try {
+      const lida = (await cliente.dados.consultar(
+        "previaDoPlano",
+        {
+          pedido: JSON.stringify({
+            ...dados(usada),
+            plan_id: replanejando ? (atual?.id ?? null) : null,
+          }),
+        },
+        { somenteServico: true },
+      )) as Previa | null;
+      if (!lida) setAviso("Esta matéria não está disponível.");
+      else if (lida.status !== "calculada")
+        setAviso(
+          lida.status === "prova_passada"
+            ? "A prova é hoje ou já passou. Escolha uma data à frente para montar o plano."
+            : "Escolha uma prova em até um ano.",
+        );
+      else {
+        // Os identificadores nascem com a prévia: aceitar de novo repete o mesmo conjunto.
+        setPrevia({
+          lida,
+          plano: replanejando && atual ? atual.id : cliente.ids.novo(),
+          ids: lida.sessions.map(() => cliente.ids.novo()),
+        });
+        // Refazer a prévia já aberta não a troca por outra janela.
+        if (caixa.aberta !== "previa") caixa.abrir("previa");
+        return lida;
+      }
+    } catch {
+      setAviso(SEM_INTERNET);
+    } finally {
+      setCalculando(false);
+    }
+    return null;
+  }
+
+  async function aceitar() {
+    if (!previa) return;
+    const sessions = previa.lida.sessions.map(({ title: _, ...sessao }, indice) => ({
+      id: previa.ids[indice],
+      ...sessao,
+    }));
+    const state = JSON.stringify({ ...dados(janela), sessions });
+    const recibo = await enviar(
+      replanejando && atual
+        ? {
+            command: "replanejarPlano",
+            entity_id: atual.id,
+            observed_version: atual.version,
+            changes: { state: { seen: atual.state, next: state } },
+          }
+        : {
+            command: "aceitarPlano",
+            entity_id: previa.plano,
+            observed_version: null,
+            changes: { state: { next: state } },
+          },
+    );
+    if (recibo?.result === "applied") {
+      await planos.revalidar();
+      fechar();
+      return;
+    }
+    if (recibo?.code !== "agenda_mudou") return;
+    const nova = await verPrevia(janela);
+    if (!nova) return;
+    const { sairam, entraram } = mudancasDaPrevia(
+      previa.lida.sessions.map(comoRegra),
+      nova.sessions.map(comoRegra),
+    );
+    const lista = (sessoes: typeof sairam) =>
+      sessoes.map(({ data, inicio }) => quando({ date: data, start: inicio, minutes: 0 }));
+    setMudou(
+      `A agenda mudou desde a prévia. Saiu: ${lista(sairam).join("; ") || "nada"}. Entrou: ${lista(entraram).join("; ") || "nada"}.`,
+    );
+  }
+
+  async function ver() {
+    if (!atual) return;
+    fechar();
+    setDetalhe(null);
+    caixa.abrir("ver");
+    try {
+      setDetalhe((await cliente.dados.consultar("planoDeEstudos", { id: atual.id })) as Detalhe);
+    } catch {
+      setAviso("Não foi possível abrir o plano. Confira a internet e tente de novo.");
+    }
+  }
+
+  async function fixar(sessao: Detalhe["sessions"][number]) {
+    if (!atual || !detalhe) return;
+    const recibo = await enviar({
+      command: "fixarSessao",
+      entity_id: atual.id,
+      observed_version: detalhe.version,
+      changes: {
+        session_id: { seen: sessao.id, next: sessao.id },
+        fixed: { seen: sessao.fixed, next: !sessao.fixed },
+      },
+    });
+    if (recibo?.result !== "applied") return;
+    setDetalhe({
+      version: recibo.version ?? detalhe.version + 1,
+      sessions: detalhe.sessions.map((outra) =>
+        outra.id === sessao.id ? { ...outra, fixed: !sessao.fixed } : outra,
+      ),
+    });
+    await planos.revalidar();
+  }
+
+  async function remover() {
+    if (!atual) return;
+    const recibo = await enviar({
+      command: "excluirPlano",
+      entity_id: atual.id,
+      observed_version: atual.version,
+      changes: { deleted: { seen: false, next: true } },
+    });
+    if (recibo?.result !== "applied") return;
+    await planos.revalidar();
+    fechar();
+  }
+
+  const titulo = (sessao: SessaoNaTela) =>
+    tituloDaSessao(
+      { ...comoRegra(sessao), parte: sessao.part, partes: sessao.parts },
+      materia.name,
+      nomes,
+    );
+  const falhas = (aviso ?? erro) && <p role="alert">{aviso ?? erro}</p>;
+
+  return (
+    <div className="plano">
+      {atual ? (
+        <>
+          <Botao variante="contorno" onClick={() => void ver()}>
+            Ver plano
+          </Botao>
+          <Botao variante="contorno" onClick={() => abrirJanela(true)}>
+            Replanejar
+          </Botao>
+        </>
+      ) : (
+        <Botao variante="contorno" onClick={() => abrirJanela(false)} disabled={!planos.dados}>
+          Criar plano
+        </Botao>
+      )}
+
+      {caixa.montar((aberta) => (
+        <>
+          {aberta === "janela" && (
+            <Caixa titulo={replanejando ? "Replanejar" : "Criar plano"} fechar={fechar}>
+              <form
+                onSubmit={(e: FormEvent) => {
+                  e.preventDefault();
+                  void verPrevia(janela);
+                }}
+              >
+                <CamposDaJanela janela={janela} mudar={setJanela} materia={materia} />
+                {falhas}
+                <div className="plano-acoes">
+                  <Botao type="submit" carregando={calculando}>
+                    Ver prévia
+                  </Botao>
+                </div>
+              </form>
+            </Caixa>
+          )}
+
+          {aberta === "previa" && previa && (
+            <Caixa titulo="Prévia do plano" fechar={fechar}>
+              {mudou && <p role="alert">{mudou}</p>}
+              {previa.lida.missing > 0 && (
+                <div className="plano-falta">
+                  <p role="status">{fraseDoQueFalta(previa.lida.missing)}</p>
+                  <ul>
+                    <li>
+                      Aumentar o tempo por dia.{" "}
+                      {previa.lida.minutes_that_fit ? (
+                        <Botao
+                          variante="texto"
+                          onClick={() => {
+                            const maior = {
+                              ...janela,
+                              minutos: String(previa.lida.minutes_that_fit),
+                            };
+                            setJanela(maior);
+                            void verPrevia(maior);
+                          }}
+                        >
+                          Usar {previa.lida.minutes_that_fit} minutos por dia
+                        </Botao>
+                      ) : (
+                        "Com este horário e estes dias, nenhum tempo por dia resolve."
+                      )}
+                    </li>
+                    <li>
+                      Tirar conteúdo.{" "}
+                      <Botao variante="texto" onClick={() => caixa.abrir("janela")}>
+                        Escolher aulas
+                      </Botao>
+                    </li>
+                    <li>Aceitar incompleto. Fica de fora:</li>
+                  </ul>
+                  <ul>
+                    {previa.lida.leftovers.map((sobra, indice) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: a lista não muda de ordem.
+                      <li key={indice}>
+                        {sobra.title}: {sobra.minutes} min
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {replanejando && (
+                <section>
+                  <h3>O que muda</h3>
+                  {previa.lida.changes.length === 0 && previa.lida.added === 0 && <p>Nada muda.</p>}
+                  <ul>
+                    {previa.lida.changes.map((troca) => (
+                      <li key={troca.session_id}>
+                        {troca.title}: de {quando(troca.before)}{" "}
+                        {troca.after ? `para ${quando(troca.after)}` : "sai da agenda"}
+                        {troca.moved && " (você tinha movido esta sessão)"}
+                      </li>
+                    ))}
+                  </ul>
+                  {previa.lida.added > 0 && <p>Sessões a mais: {previa.lida.added}.</p>}
+                </section>
+              )}
+              <Semanas
+                sessoes={previa.lida.sessions}
+                titulo={(sessao: Calculada["sessions"][number]) => sessao.title}
+              />
+              {falhas}
+              <div className="plano-acoes">
+                <Botao variante="contorno" onClick={() => caixa.abrir("janela")}>
+                  Voltar
+                </Botao>
+                <Botao
+                  onClick={() => void aceitar()}
+                  carregando={ocupado || calculando}
+                  disabled={!previa.lida.sessions.length && !replanejando}
+                >
+                  {previa.lida.missing > 0 ? "Aceitar incompleto" : "Adicionar à Agenda"}
+                </Botao>
+              </div>
+            </Caixa>
+          )}
+
+          {aberta === "ver" && (
+            <Caixa titulo={`Plano de ${materia.name}`} fechar={fechar}>
+              {!detalhe && !aviso && <p role="status">Abrindo o plano…</p>}
+              {detalhe && detalhe.sessions.length === 0 && <p>Nenhuma sessão na agenda.</p>}
+              {detalhe && (
+                <Semanas
+                  sessoes={detalhe.sessions}
+                  titulo={titulo}
+                  resumo={(semana, sessoes) => {
+                    const feitas = (registros.dados?.items ?? []).flatMap((linha) => {
+                      try {
+                        const lido = estadoDaSessao.parse(JSON.parse(linha.state));
+                        return (lido.plan_id === atual?.id ||
+                          (lido.plan_id === null &&
+                            lido.course_id === cursoId &&
+                            lido.subject_id === materia.id)) &&
+                          lido.minutes !== null
+                          ? [
+                              {
+                                id: linha.id,
+                                dia: diaCivil(lido.day),
+                                minutos: lido.minutes,
+                                desfeita: lido.status !== "concluida",
+                              },
+                            ]
+                          : [];
+                      } catch {
+                        return [];
+                      }
+                    });
+                    const resumo = resumoDaSemana(feitas, diaCivil(semana));
+                    const alvo = new Set(sessoes.map((sessao) => sessao.date)).size;
+                    return (
+                      <p>
+                        {resumo.dias} de {alvo} dias · {resumo.minutos} min estudados
+                      </p>
+                    );
+                  }}
+                  acao={(sessao: Detalhe["sessions"][number]) => (
+                    <>
+                      <SessaoDoPlano
+                        curso={cursoId}
+                        materia={materia.id}
+                        plano={atual?.id ?? ""}
+                        planejada={sessao}
+                        fuso={fuso}
+                        abrirResumo={(acionador) =>
+                          janelaDaSessao.abrir({ acionador, sessao, plano: atual?.id ?? "" })
+                        }
+                      />
+                      <Botao
+                        variante="texto"
+                        aria-pressed={sessao.fixed}
+                        aria-label={`Fixar ${titulo(sessao)}, ${quando(sessao)}`}
+                        disabled={ocupado}
+                        onClick={() => void fixar(sessao)}
+                      >
+                        {sessao.fixed ? "Fixada" : "Fixar"}
+                      </Botao>
+                    </>
+                  )}
+                />
+              )}
+              {falhas}
+              <div className="plano-acoes">
+                <Botao variante="contorno" onClick={() => caixa.abrir("remover")}>
+                  Remover plano
+                </Botao>
+              </div>
+            </Caixa>
+          )}
+
+          {aberta === "remover" && (
+            <Caixa titulo="Remover plano" fechar={fechar}>
+              <p>
+                As sessões que ainda não aconteceram saem da agenda. As que já passaram e as de
+                aulas concluídas ficam.
+              </p>
+              {falhas}
+              <div className="plano-acoes">
+                <Botao variante="contorno" onClick={fechar}>
+                  Cancelar
+                </Botao>
+                <Botao carregando={ocupado} onClick={() => void remover()}>
+                  Remover plano
+                </Botao>
+              </div>
+            </Caixa>
+          )}
+        </>
+      ))}
+      {janelaDaSessao.montar(({ acionador, sessao, plano }, fecharSessao) => (
+        <JanelaDaSessao
+          titulo={titulo(sessao)}
+          curso={cursoNome}
+          descricao={materia.subject}
+          revisao={sessao.kind !== "aula"}
+          minutos={sessao.minutes}
+          acionador={acionador}
+          fechar={fecharSessao}
+        >
+          {(aoAlterar, pedirFechamento, aoOcupar, concluir) => (
+            <SessaoDoPlano
+              curso={cursoId}
+              materia={materia.id}
+              plano={plano}
+              planejada={sessao}
+              fuso={fuso}
+              modoJanela
+              aoFechar={concluir}
+              aoAlterarRascunho={aoAlterar}
+              aoAlterarOcupacao={aoOcupar}
+              aoPedirFechamento={pedirFechamento}
+            />
+          )}
+        </JanelaDaSessao>
+      ))}
+    </div>
+  );
+}
+
+function janelaInicial(materia: MateriaComPlano, plano: PlanoGuardado | null): Janela {
+  if (plano)
+    return {
+      prova: plano.exam_on,
+      minutos: String(plano.minutes_per_day),
+      dias: plano.weekdays,
+      de: relogio(plano.from),
+      ate: relogio(plano.to % 1440),
+      tiradas: plano.removed,
+    };
+  return {
+    prova: materia.exam_on ?? "",
+    minutos: "60",
+    dias: [1, 2, 3, 4, 5],
+    de: "08:00",
+    ate: "22:00",
+    tiradas: [],
+  };
+}
