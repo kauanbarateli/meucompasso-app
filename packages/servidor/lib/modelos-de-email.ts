@@ -1,0 +1,40 @@
+/**
+ * O assunto e o texto de cada mensagem. O nome do produto vem de `produto.json`; o link e o
+ * código entram à parte, e nunca no assunto.
+ */
+import { lerProduto } from "@app/base/produto";
+
+export type TipoDeEmail = "confirmacao" | "recuperacao" | "senha_trocada" | "email_trocado";
+
+const MODELOS: Record<TipoDeEmail, (nome: string) => { assunto: string; texto: string }> = {
+  confirmacao: (nome) => ({
+    assunto: `Confirme seu e-mail no ${nome}`,
+    texto:
+      "Abra o link ou digite o código no aparelho em que sua conta está aberta. O código vale por uma hora.",
+  }),
+  recuperacao: (nome) => ({
+    assunto: `Recupere a senha da sua conta no ${nome}`,
+    texto:
+      "Use o link em até uma hora. Se você não pediu a recuperação, pode ignorar esta mensagem.",
+  }),
+  email_trocado: (nome) => ({
+    assunto: `O e-mail da sua conta no ${nome} mudou`,
+    texto:
+      "O endereço da sua conta foi alterado. Se você não reconhece esta alteração, procure atendimento.",
+  }),
+  senha_trocada: (nome) => ({
+    assunto: `A senha da sua conta no ${nome} foi trocada`,
+    texto:
+      "Outras sessões foram encerradas. Se você não reconhece esta troca, peça uma recuperação.",
+  }),
+};
+
+/** Sem quebra de linha: o nome vem de um arquivo, e assunto e remetente viram cabeçalho. */
+export const emUmaLinha = (texto: string) => texto.replace(/[\r\n\u2028\u2029]+/g, " ").trim();
+
+export const nomeDoRemetente = () => emUmaLinha(lerProduto().nome);
+
+export function modeloDeEmail(tipo: TipoDeEmail) {
+  const { assunto, texto } = MODELOS[tipo](nomeDoRemetente());
+  return { assunto: emUmaLinha(assunto), texto };
+}
