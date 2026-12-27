@@ -1,0 +1,187 @@
+.captura-botao,
+.captura-flutuante {
+  min-height: 40px;
+  border-radius: var(--mc-radius-10);
+  gap: var(--mc-space-8);
+}
+
+/* Fica acima do conteúdo, no canto, onde a tela não tem o botão no cabeçalho. */
+.captura-flutuante {
+  position: fixed;
+  right: var(--mc-space-16);
+  bottom: calc(var(--mc-space-16) + env(safe-area-inset-bottom));
+  z-index: 20;
+  box-shadow: 0 0 0 var(--mc-stroke-1) var(--mc-superficie-linha);
+}
+
+/* Com o botão no canto, o fim da página passa por cima dele, e da área segura onde ele sobe. */
+body:has(.captura-flutuante) main {
+  padding-bottom: calc(var(--mc-size-40) + 2 * var(--mc-space-16) + env(safe-area-inset-bottom));
+}
+
+/* Menu aberto passa do fim do conteúdo: o espaço cresce até caber o maior, de seis opções. */
+body:has(.captura-flutuante) main:has(details[open]) {
+  padding-bottom: calc(
+    6 *
+    var(--mc-size-44) +
+    var(--mc-size-40) +
+    2 *
+    var(--mc-space-16) +
+    env(safe-area-inset-bottom)
+  );
+}
+
+.captura-aviso {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--mc-space-16) + 56px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 2 * var(--mc-space-16)));
+  z-index: 30;
+  flex-wrap: wrap;
+}
+
+.captura-contagem {
+  margin-inline-start: var(--mc-space-8);
+  font-variant-numeric: tabular-nums;
+}
+
+.dialogo.captura-janela {
+  width: min(484px, calc(100vw - 2 * var(--mc-space-16)));
+}
+
+.captura-campo {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+
+.captura-campo label,
+.captura-campos legend {
+  font: var(--mc-type-linha-forte);
+}
+
+.captura-campo textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: var(--mc-space-12);
+  font: var(--mc-type-corpo);
+  color: var(--mc-texto-principal);
+  background: var(--mc-superficie-botao);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+}
+
+.captura-erro {
+  margin: 0;
+  color: var(--mc-estado-erro);
+  font: var(--mc-type-corpo);
+}
+
+.captura-destino {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+  margin-block-start: var(--mc-space-12);
+}
+
+.captura-campos {
+  display: grid;
+  gap: var(--mc-space-12);
+  margin: var(--mc-space-12) 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.capturas-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+}
+
+.capturas ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mc-space-12);
+}
+
+.capturas li {
+  padding: var(--mc-space-16);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  min-width: 0;
+}
+
+/* O texto da pessoa aparece como ela escreveu, sem vazar da caixa. */
+.captura-destinos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mc-space-2);
+}
+
+.captura-destinos li + li {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding-top: var(--mc-space-2);
+}
+
+.captura-destinos button {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr) 17px;
+  align-items: center;
+  gap: var(--mc-space-12);
+  width: 100%;
+  min-height: 54px;
+  padding: var(--mc-space-12);
+  border: 0;
+  border-radius: var(--mc-radius-8);
+  background: transparent;
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha-forte);
+  text-align: start;
+  cursor: pointer;
+}
+
+.captura-texto {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12lh;
+  overflow-y: auto;
+}
+
+.captura-quando {
+  display: block;
+  margin-block-start: var(--mc-space-4);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
+.captura-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  margin-block-start: var(--mc-space-12);
+}
+
+.captura-origem blockquote {
+  margin-inline: 0;
+  padding-inline-start: var(--mc-space-12);
+  border-left: var(--mc-stroke-2) solid var(--mc-superficie-linha);
+}
+
+.captura-destinos button:hover {
+  background: var(--mc-superficie-botao);
+}
+
+.captura-campo textarea:focus-visible,
+.captura-destinos button:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
