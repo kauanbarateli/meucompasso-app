@@ -1,50 +1,50 @@
-provas/foco-tipos-email (9bd66a5043cdfd597f6b7bb02403ca85192a7ea2): VERMELHO
+provas/foco-tipos-email (405e8887e57dd423936ccf59b0765c93e8cfc6a4): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 19 s
+tipos: failure, 16 s
   $ tsc -b
-  packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
-  packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
-  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
-  apps/mac/pacote/casca.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  apps/web/roteiro/google-ajustes.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
-      503 503 │           {cliente && (
-      504 504 │             <ProvedorDoCliente {...cliente}>
-      505     │ - ············<EnviosDoMac><Telas·{...registro}·/></EnviosDoMac>
-          505 │ + ············<EnviosDoMac>
-          506 │ + ··············<Telas·{...registro}·/>
-          507 │ + ············</EnviosDoMac>
-      506 508 │             </ProvedorDoCliente>
-      507 509 │           )}
-  apps/web/roteiro/drive-mac-retomada.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+       78  78 │   }
+       79  79 │
+       80     │ - for·(const·[tema,·esquema]·of·[["claro",·"light"],·["grafite",·"dark"]]·as·const)·{
+           80 │ + for·(const·[tema,·esquema]·of·[
+           81 │ + ··["claro",·"light"],
+           82 │ + ··["grafite",·"dark"],
+           83 │ + ]·as·const)·{
+       81  84 │     test.describe(tema, () => {
+       82  85 │       test.use({ colorScheme: esquema, reducedMotion: "reduce" });
+  apps/web/roteiro/tarefas.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
-      13 13 │       ({ ITEM, SELECOES, ENVIOS }) => {
-      14 14 │         type Pedido = { type: string; name?: string; transfer_id?: string; selection_id?: string };
-      15    │ - ······const·canal·=·(window·as·unknown·as·{
-      16    │ - ········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
-      17    │ - ······}).webkit.messageHandlers.ponte;
-         15 │ + ······const·canal·=·(
-         16 │ + ········window·as·unknown·as·{
-         17 │ + ··········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
-         18 │ + ········}
-         19 │ + ······).webkit.messageHandlers.ponte;
-      18 20 │         const original = canal.postMessage.bind(canal);
-      19 21 │         const vistos: Pedido[] = [];
-      ····· │
-      25 27 │             return ok({
-      26 28 │               items: registrado
-      27    │ - ··············?·[{·id:·ITEM,·parent_id:·null,·name:·"Primeiro.pdf",·kind:·"file",·version:·1,·origin:·"upload",
-      28    │ - ··················media_type:·null,·status:·"pending",·modified_at:·"2026-12-26T15:00:00.000Z",
-      29    │ - ··················trash_id:·null,·deleted_at:·null,·expires_at:·null·}]
-         29 │ + ··············?·[
-         30 │ + ··················{
-         31 │ + ····················id:·ITEM,
-         32 │ + ····················parent_id:·null,
-         33 │ + ····················name:·"Primeiro.pdf",
-         34 │ + ····················kind:·"file",
-         35 │ + ····················version:·1,
-         36 │ + ····················origin:·"upload",
-         37 │ + ····················media_type:·null,
-         38 │ + ····················status:·"pending",
-         39 │ + ····················modified_at:·"2026-12-26T15:00:00.000Z",
+       85  85 │     await page.reload();
+       86  86 │     await expect(filtro).toHaveValue("cancelled");
+       87     │ -
+       88  87 │   });
+       89  88 │
+  apps/web/telas/criar-conta.tsx:18:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+    × Sort these imports.
+      16 │ import { type FormEvent, useEffect, useRef, useState } from "react";
+      17 │ import "./entrada.css";
+    > 18 │ import fusos from "./fusos.json";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    > 19 │ import { CascaDaEntrada } from "./entrada.tsx";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      20 │
+      21 │ const marcaAceite = { "data-protecao-aceite": "" };
+    i Safe fix: Organize imports and exports (Biome)
+       16  16 │   import { type FormEvent, useEffect, useRef, useState } from "react";
+       17  17 │   import "./entrada.css";
+       18     │ - import·fusos·from·"./fusos.json";
+       19     │ - import·{·CascaDaEntrada·}·from·"./entrada.tsx";
+           18 │ + import·{·CascaDaEntrada·}·from·"./entrada.tsx";
+           19 │ + import·fusos·from·"./fusos.json";
+       20  20 │
+       21  21 │   const marcaAceite = { "data-protecao-aceite": "" };
+  Checked 888 files in 621ms. No fixes applied.
+  Found 3 errors.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  Fronteiras: nenhuma violação.
