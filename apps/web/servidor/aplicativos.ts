@@ -7,6 +7,7 @@ export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
   { nome: "captura.ler", texto: "Ver as suas capturas" },
   { nome: "captura.escrever", texto: "Capturar ideias e decidir o destino delas" },
   { nome: "conta.ler", texto: "Ver os dados da sua conta" },
+  { nome: "conta.escrever", texto: "Alterar as preferências de aparência" },
   { nome: "tarefas.ler", texto: "Ver as suas tarefas" },
   { nome: "tarefas.escrever", texto: "Criar e alterar as suas tarefas" },
   { nome: "agenda.ler", texto: "Ver os seus compromissos na Agenda" },

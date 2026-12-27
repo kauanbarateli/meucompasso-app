@@ -1,7 +1,7 @@
 /** Capturar, fechar, converter e desfazer, como a pessoa faz. Roda na casca Next. */
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { expect, test } from "./casca.ts";
+import { type Casca, expect, test } from "./casca.ts";
 
 test.beforeEach(({ casca }) => {
   test.skip(casca !== "next", "A captura grava no serviço.");
@@ -11,13 +11,19 @@ const janela = (page: Page) => page.getByRole("dialog", { name: "Capturar" });
 const campo = (page: Page) => janela(page).getByLabel("O que você quer guardar?");
 const aviso = (page: Page) => page.locator(".captura-aviso");
 
+/** O atalho e os botões só respondem com a tela ligada: a marca do vigia é o sinal. */
+async function abrir(page: Page, app: Casca) {
+  await app.abrir();
+  await expect(page.locator("html[data-vigia]")).toBeAttached();
+}
+
 async function abrirPendentes(page: Page) {
   await page.getByRole("button", { name: /^Pendentes/ }).click();
   await expect(page).toHaveURL(ENDERECOS.capturas);
 }
 
 test("abre, recebe o foco e salva só pelo teclado", async ({ page, app }) => {
-  await app.abrir();
+  await abrir(page, app);
 
   await page.keyboard.press("Alt+Shift+KeyC");
   await expect(campo(page)).toBeFocused();
@@ -30,7 +36,7 @@ test("abre, recebe o foco e salva só pelo teclado", async ({ page, app }) => {
 });
 
 test("fechar com texto pergunta, e o foco volta a quem abriu", async ({ page, app }) => {
-  await app.abrir();
+  await abrir(page, app);
   const botao = page.getByRole("button", { name: "Capturar" });
   await botao.click();
   await campo(page).fill("Ideia que não pode sumir");
@@ -42,6 +48,9 @@ test("fechar com texto pergunta, e o foco volta a quem abriu", async ({ page, ap
   await page.keyboard.press("Escape");
   await expect(campo(page)).toBeFocused();
   await expect(campo(page)).toHaveValue("Ideia que não pode sumir");
+  expect(await campo(page).evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(
+    "Ideia que não pode sumir".length,
+  );
 
   await janela(page).getByRole("button", { name: "Fechar" }).click();
   await janela(page).getByRole("button", { name: "Descartar" }).click();
@@ -51,7 +60,7 @@ test("fechar com texto pergunta, e o foco volta a quem abriu", async ({ page, ap
 });
 
 test("com destino, vira tarefa que diz de onde veio", async ({ page, app }) => {
-  await app.abrir();
+  await abrir(page, app);
   await page.getByRole("button", { name: "Capturar" }).click();
   await campo(page).fill("Enviar o relatório sintético");
   await janela(page).getByRole("button", { name: "Escolher destino" }).click();
@@ -67,7 +76,7 @@ test("com destino, vira tarefa que diz de onde veio", async ({ page, app }) => {
 });
 
 test("desfazer no aviso devolve a captura às pendentes", async ({ page, app }) => {
-  await app.abrir();
+  await abrir(page, app);
   await page.getByRole("button", { name: "Capturar" }).click();
   await campo(page).fill("Marcar consulta sintética");
   await janela(page).getByRole("button", { name: "Escolher destino" }).click();
@@ -83,7 +92,7 @@ test("desfazer no aviso devolve a captura às pendentes", async ({ page, app }) 
 });
 
 test("perder a resposta e salvar de novo não duplica", async ({ page, app }) => {
-  await app.abrir();
+  await abrir(page, app);
   await page.getByRole("button", { name: "Capturar" }).click();
   await campo(page).fill("Resposta perdida sintética");
   await app.perderProximaResposta();
@@ -96,7 +105,7 @@ test("perder a resposta e salvar de novo não duplica", async ({ page, app }) =>
 });
 
 test("na página, converte em livro, arquiva e exclui com volta", async ({ page, app }) => {
-  await app.abrir();
+  await abrir(page, app);
   for (const texto of ["Livro sintético", "Guardar para depois", "Apagar por engano"]) {
     await page.getByRole("button", { name: "Capturar" }).click();
     await campo(page).fill(texto);

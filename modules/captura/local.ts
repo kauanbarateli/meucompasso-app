@@ -125,7 +125,7 @@ function editadasSemRegistro({ registros, pendencias }: Visao): CapturaNoAparelh
 export function capturasDoMotor(visao: Visao): CapturaNoAparelho[] {
   const { registros, pendencias } = visao;
   return registros
-    .flatMap(({ entity_id, type, fields }) => {
+    .flatMap(({ entity_id, type, fields }): CapturaNoAparelho[] => {
       if (type !== "captura" || typeof fields.text !== "string") return [];
       const dela = pendencias.filter((pendencia) => pendencia.entityId === entity_id);
       // A versão do recibo, quando há; antes dele, cada operação soma uma.
