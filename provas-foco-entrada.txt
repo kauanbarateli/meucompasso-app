@@ -1,0 +1,19 @@
+provas/foco-entrada (f5ebfd492526e6327e71118043337db4c4a64030): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 172 s, 268 passaram, 0 falharam, 1 pulados
+  medida 26x {"evento":"aceite","documento":"privacidade","versao":1,"contagem":1}
+  medida 26x {"evento":"aceite","documento":"termos","versao":1,"contagem":1}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-233e-794b-a14c-2d7cb512414c","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-24ee-7871-abd2-f4a5cf6bee0d","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-2501-7e2e-99bb-286dce2454ef","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-276d-7197-bfb6-f6f03dd97453","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-2818-7c47-8380-71bd2dae9e32","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-2ed5-73b4-9518-5df68fe6b9ae","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-3154-7f73-b05f-52ba9514e97f","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-33ea-7473-a397-bd628e6114e2","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-360b-7705-a04f-6188b12b9067","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-38d7-7528-aeaf-89a0945dba63","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-3bc5-7fdc-a028-6b904020d135","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-3da5-7669-81e0-a8041d8623ec","falha":{"tipo":"Error","sqlstate":null}}
+  medida 1x {"evento":"fila","nome":null,"canal":"trabalho","codigo":"indisponivel","duracao_ms":0,"request_id":"01a2b54e-3f5c-7792-8d90-25cd2e00dc16","falha":{"tipo":"Error","sqlstate":null}}
