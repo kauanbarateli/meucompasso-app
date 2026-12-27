@@ -1,0 +1,4 @@
+provas/foco-delegar-c (840909a2e9152f3587946877f9fc945b37983244): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 56 s, 287 passaram, 0 falharam, 0 pulados
