@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { injetarEstilo } from "../roteiro/estilo.ts";
 import { auditarPagina } from "./auditoria";
 
 for (const tema of ["claro", "grafite"] as const) {
@@ -177,9 +178,7 @@ for (const tema of ["claro", "grafite"] as const) {
     });
 
     test("prazo permanece legível sem field-sizing", async ({ page }) => {
-      await page.addStyleTag({
-        content: ".campo--linha select { field-sizing: fixed !important; }",
-      });
+      await injetarEstilo(page, ".campo--linha select { field-sizing: fixed !important; }");
       await page.getByRole("button", { name: "Criar tarefa" }).first().click();
       const janela = page.getByRole("dialog", { name: "Nova tarefa" });
       const escolha = janela.getByRole("combobox", { name: "Prazo", exact: true });

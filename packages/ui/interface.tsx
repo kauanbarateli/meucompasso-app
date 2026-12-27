@@ -57,12 +57,44 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 declare module "react" {
   interface CSSProperties {
     [propriedade: `--${string}`]: string | number | undefined;
   }
+}
+
+const semInscricao = () => () => {};
+
+/** O HTML mantém desativado o envio até a hidratação. */
+export function useHidratado() {
+  return useSyncExternalStore(
+    semInscricao,
+    () => true,
+    () => false,
+  );
+}
+
+/** Adota uma vez o valor que o navegador conservou antes da hidratação. */
+export function useAdotarCampo<T extends HTMLInputElement | HTMLSelectElement>(
+  campo: RefObject<T | null>,
+  adotar: (valor: T extends HTMLInputElement ? string | boolean : string) => void,
+) {
+  const atual = useRef(adotar);
+  atual.current = adotar;
+  const adotado = useRef(false);
+  useLayoutEffect(() => {
+    const elemento = campo.current;
+    if (adotado.current || !elemento) return;
+    adotado.current = true;
+    const valor =
+      elemento instanceof HTMLInputElement && elemento.type === "checkbox"
+        ? elemento.checked
+        : elemento.value;
+    atual.current(valor as T extends HTMLInputElement ? string | boolean : string);
+  }, [campo]);
 }
 
 const icones = {
@@ -393,6 +425,19 @@ export function Dialogo({
   const ultimoAcionador = useRef<HTMLElement | null>(null);
   const acabouDeAbrir = useRef(true);
   useImperativeHandle(ref, () => dialogo.current as HTMLDialogElement, []);
+  useLayoutEffect(() => {
+    const elemento = dialogo.current;
+    if (!elemento) return;
+    // O foco da abertura vem dentro de showModal(). Quando a página está coberta ele não vem, e
+    // o primeiro foco depois disso é escolha da pessoa: desviá-lo faria o texto dela se perder.
+    const observador = new MutationObserver(() => {
+      if (!elemento.open || !acabouDeAbrir.current) return;
+      acabouDeAbrir.current = false;
+      origem.current = ultimoAcionador.current;
+    });
+    observador.observe(elemento, { attributeFilter: ["open"] });
+    return () => observador.disconnect();
+  }, []);
   useEffect(() => {
     const registrar = (evento: Event) => {
       if (dialogo.current?.open || !(evento.target instanceof Element)) return;

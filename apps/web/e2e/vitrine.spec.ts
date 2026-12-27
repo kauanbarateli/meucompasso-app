@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { injetarEstilo } from "../roteiro/estilo.ts";
 import { auditarPagina } from "./auditoria";
 
 test("navega pelo diálogo com teclado e comunica o erro", async ({ page }) => {
@@ -590,18 +591,18 @@ test("registra capturas antes e depois do contraste", async ({ page }) => {
       path: `${raiz}/${test.info().project.name}-${tema}-depois.png`,
       fullPage: true,
     });
-    const anterior = await page.addStyleTag({
-      content:
-        tema === "claro"
-          ? '[data-mc-theme="claro"] { --mc-controle-contorno: #B7C0CC; --mc-controle-caixa: #94A1B2; --mc-texto-discreto: #616C7C; }'
-          : '[data-mc-theme="grafite"] { --mc-controle-contorno: #727882; }',
-    });
+    const anterior = await injetarEstilo(
+      page,
+      tema === "claro"
+        ? '[data-mc-theme="claro"] { --mc-controle-contorno: #B7C0CC; --mc-controle-caixa: #94A1B2; --mc-texto-discreto: #616C7C; }'
+        : '[data-mc-theme="grafite"] { --mc-controle-contorno: #727882; }',
+    );
     await conferirFoto();
     await page.screenshot({
       path: `${raiz}/${test.info().project.name}-${tema}-antes.png`,
       fullPage: true,
     });
-    await anterior.evaluate((el) => el.parentNode?.removeChild(el));
+    await anterior();
     await page.getByRole("button", { name: "Criar tarefa" }).first().click();
     await expect(page.getByRole("dialog", { name: "Nova tarefa" })).toBeVisible();
     await conferirFoto();

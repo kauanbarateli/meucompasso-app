@@ -27,6 +27,7 @@ export default defineConfig<OpcoesDoRoteiro>({
   projects: [
     {
       name: "next",
+      testIgnore: "**/cor2-quadro.spec.ts",
       // A comparação visual deve existir mesmo se uma prova de janela reprovar.
       ...(capturasDoDrive && { teardown: "drive-janelas-chromium" }),
       use: { ...CHROMIUM_EM_PORTUGUES, baseURL: NEXT, casca: "next" },
@@ -69,6 +70,7 @@ export default defineConfig<OpcoesDoRoteiro>({
         "senha.spec.ts",
         "sessao-rascunho.spec.ts",
         "cobertura.spec.ts",
+        "politica.spec.ts",
         "historico-de-janela.spec.ts",
         "painel.spec.ts",
         "tela-estreita.spec.ts",

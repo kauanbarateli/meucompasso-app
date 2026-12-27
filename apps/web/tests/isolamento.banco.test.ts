@@ -43,7 +43,12 @@ const ENTIDADES = [
     proprios: [
       {
         comando: "moverTarefa",
-        changes: { board_move: { seen: null, next: { column: "done", before_id: null } } },
+        changes: {
+          board_move: {
+            seen: null,
+            next: { source_column: "open", column: "done", before_id: null },
+          },
+        },
       },
       { comando: "iniciarTarefa", changes: { status: { seen: "open", next: "in_progress" } } },
       { comando: "pausarTarefa", changes: { status: { seen: "in_progress", next: "paused" } } },
@@ -174,6 +179,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   const registradas = new Set(comandos().map((comando) => comando.entidade.tipo));
   expect([...registradas].sort()).toEqual(
     [
+      "calendarioDoGoogle",
       "conexao",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
@@ -439,7 +445,12 @@ describe("toda tabela com dado de pessoa", () => {
     const movimento = await a.comando("moverTarefa", {
       entity_id: tarefa,
       observed_version: 1,
-      changes: { board_move: { seen: null, next: { column: "done", before_id: null } } },
+      changes: {
+        board_move: {
+          seen: null,
+          next: { source_column: "open", column: "done", before_id: null },
+        },
+      },
     });
     expect(movimento.corpo.receipt.result).toBe("applied");
     await contexto(a, ({ banco }) =>
@@ -490,9 +501,13 @@ describe("toda tabela com dado de pessoa", () => {
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
           changed_at, changed_channel)
-        VALUES (${a.titular}, ${conexao}, 'x', 'x', 'x', now(), now(), 'web')`.execute(banco);
+        VALUES (${a.titular}, ${conexao}, 'google', 'x', 'x', now(), now(), 'web')`.execute(banco);
       await sql`INSERT INTO connection_permissions (owner_id, connection_id, permission)
-        VALUES (${a.titular}, ${conexao}, 'x')`.execute(banco);
+        VALUES (${a.titular}, ${conexao}, 'consultar_calendarios')`.execute(banco);
+      await sql`INSERT INTO google_calendars (owner_id, id, connection_id, external_id, name, changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${conexao}, 'agenda-sintetica', 'Agenda sintética', now(), 'web')`.execute(
+        banco,
+      );
       await sql`INSERT INTO connection_requests (owner_id, id, service, state_hash, session_hash,
           created_at, expires_at)
         VALUES (${a.titular}, ${ambiente.novoId()}, 'x', ${Buffer.alloc(32, 1)},

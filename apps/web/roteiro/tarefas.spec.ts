@@ -23,7 +23,40 @@ test("o filtro de situação fica no endereço", async ({ page, app }) => {
   await expect(page).toHaveURL(/situacao=cancelled/);
 });
 
-test("o filtro só aceita escolha quando pode guardá-la no endereço", async ({
+test("o filtro escolhido antes de hidratar é aplicado", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A retenção de scripts é da casca Next.");
+  await app.abrir();
+  await page.locator(`a[href="${ENDERECOS.tarefas}"]`).first().click();
+  const consultas: string[] = [];
+  page.on("request", (pedido) => {
+    if (pedido.url().includes("/api/v1/consultas/listaDeTarefas")) consultas.push(pedido.url());
+  });
+  const liberar = Promise.withResolvers<void>();
+  let retidos = 0;
+  await page.route("**/_next/static/chunks/**", async (rota) => {
+    if (rota.request().resourceType() === "script") {
+      retidos++;
+      await liberar.promise;
+    }
+    await rota.continue();
+  });
+  try {
+    await page.reload({ waitUntil: "commit" });
+    await expect.poll(() => retidos).toBeGreaterThan(0);
+    const filtro = page.getByLabel("Situação");
+    await expect(filtro).toBeEnabled();
+    await filtro.selectOption("cancelled");
+  } finally {
+    liberar.resolve();
+  }
+  await expect(page.getByLabel("Situação")).toHaveValue("cancelled");
+  await expect(page).toHaveURL(/situacao=cancelled/);
+  await expect
+    .poll(() => consultas.some((url) => new URL(url).searchParams.get("status") === "cancelled"))
+    .toBe(true);
+});
+
+test("o filtro conserva a escolha feita antes da página ficar viva", async ({
   page,
   app,
   casca,
@@ -42,15 +75,16 @@ test("o filtro só aceita escolha quando pode guardá-la no endereço", async ({
   try {
     await page.goto(ENDERECOS.tarefas, { waitUntil: "commit" });
     await expect(filtro).toBeVisible();
-    await expect(filtro).toBeDisabled();
+    await expect(filtro).toBeEnabled();
+    await filtro.selectOption("cancelled");
   } finally {
     liberar();
     await page.unrouteAll({ behavior: "wait" });
   }
-  await filtro.selectOption("cancelled");
   await expect(page).toHaveURL(/situacao=cancelled/);
   await page.reload();
   await expect(filtro).toHaveValue("cancelled");
+
 });
 
 test("a tarefa criada pela lista aparece sem recarregar a página", async ({ page, app }) => {

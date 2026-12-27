@@ -70,6 +70,15 @@ const PROJECOES = [
     complementares: ["permissions", "service_name", "permission_names"],
   },
   {
+    modulo: "conexoes",
+    tipo: "calendarios",
+    tabela: "public.google_calendars",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      external_id: "Identificador da origem que pode correlacionar contas externas.",
+    },
+  },
+  {
     modulo: "tarefas",
     tipo: "tarefas",
     tabela: "public.tasks",
@@ -303,6 +312,23 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   `,
     [pessoa.titular, outra.titular, conexaoA, conexaoB],
   );
+  const calendarioA = ambiente.novoId();
+  const calendarioB = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO google_calendars
+      (owner_id, id, connection_id, external_id, name, visible, changed_at, changed_channel)
+     VALUES ($1,$3,$5,'calendario-externo-a','Calendário sintético de A',true,$7,'web'),
+            ($2,$4,$6,'calendario-externo-b','Calendário sintético de B',false,$7,'web')`,
+    [
+      pessoa.titular,
+      outra.titular,
+      calendarioA,
+      calendarioB,
+      conexaoA,
+      conexaoB,
+      instanteDaConclusao,
+    ],
+  );
   const segredoDeTeste = "credencial de conexão sintética A";
   await ambiente.comoAdmin(
     `
@@ -442,8 +468,21 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   expect(dados.filter(({ modulo, tipo }) => modulo === "tarefas" && tipo === "posicoes")).toEqual([
     expect.objectContaining({ registro: { task_id: tarefa, order: 1 } }),
   ]);
-  expect(dados.filter(({ modulo, tipo }) => modulo === "assistente" && tipo === "permissoes")).toEqual([
+  expect(
+    dados.filter(({ modulo, tipo }) => modulo === "assistente" && tipo === "permissoes"),
+  ).toEqual([
     expect.objectContaining({ registro: expect.objectContaining({ policy: "sintetica-a" }) }),
+  ]);
+  expect(
+    dados.filter(({ modulo, tipo }) => modulo === "conexoes" && tipo === "calendarios"),
+  ).toEqual([
+    expect.objectContaining({
+      registro: expect.objectContaining({
+        id: calendarioA,
+        name: "Calendário sintético de A",
+        visible: true,
+      }),
+    }),
   ]);
   const conexoes = dados.filter(({ tipo }) => tipo === "conexoes");
   expect(conexoes).toEqual([
@@ -470,6 +509,10 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   expect(textoDaCopia).not.toContain("<dd>ver-a</dd>");
   expect(textoDaCopia).toContain("O identificador interno da conta no serviço conectado.");
   for (const ausente of [
+    "Calendário sintético de B",
+    "calendario-externo-a",
+    "calendario-externo-b",
+    calendarioB,
     "Compromisso sintético de B",
     "Tarefa sintética de B",
     "sintetica-b",
@@ -579,6 +622,10 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     ],
   ] as const;
   const excluidas = [
+    {
+      motivo: "Segredo de recuperação de acesso, válido por uma hora.",
+      tabelas: ["identity.password_recovery"],
+    },
     {
       motivo: "Credenciais, tokens e material de autenticação ou assinatura.",
       tabelas: [

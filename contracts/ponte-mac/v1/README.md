@@ -22,6 +22,8 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `cancelarEntrada` | nenhum | `access` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
 
+O pedido de `moverTarefa` leva `board_move.next.source_column`, `column` e `before_id`, como em `pedido.mover.exemplo.json`. A origem informa se a pessoa só alterou a ordem.
+
 O app não manda nada sem pedido. Link externo não é mensagem: a política de navegação o entrega ao navegador do sistema.
 
 ## Tema da janela
