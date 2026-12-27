@@ -1,0 +1,6 @@
+provas/foco-tela-311 (67dac8928a0fffc30c450955921134dac1e9609b): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 148 s, 6 passaram, 4 falharam, 20 pulados
+  2x [next] financas-rascunho.spec.ts › as demais janelas com escrita mantêm o rascunho ⇒ linha 66: Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Compra no cartão', exact: true }) resolved to 2 elements: 1) <button type="button" class="botao botao--texto ">Compra no cartão</button> aka locator('details').getByRole('button', { name: 'Compra no cartão' })
+  2x [next] financas-rascunho.spec.ts › voltar da edição da conta preserva os campos escritos ⇒ linha 216: Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('button', { name: /Conta sintética/ }).first() 214 | .getByRole("button", { name: /Conta sintética/ }) 215 | .first() > 216 | .click(); | ^ 217 | janela = page.get
