@@ -1,0 +1,32 @@
+provas/foco-matriz-479 (c238a88175e26e8c694c631b6aca735c42d3a33f): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 163 s, 152 passaram, 0 falharam, 0 pulados
+  medida 2x {"medida":"mc30-02","modulo":"conta","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"tarefas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"clickup","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"projetos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"habitos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"estudos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"financas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"agenda","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"avisos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"biblioteca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"captura","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"notas","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"arquivos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"reunioes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"exportacao","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"operacoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"conexoes","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"cofre","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"assistente","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"painel","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"busca","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"modulos","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":[]}
+  medida 2x {"medida":"mc30-02","modulo":"servico","tabelas_sem_massa":["public.account_erasures"],"consultas_sem_massa":[],"rotas_sem_prova":["/.well-known/oauth-authorization-server/oauth","/.well-known/oauth-protected-resource","/.well-known/oauth-protected-resource/api/mcp","/api","/api/[...caminho]","/api/aceite","/api/cancelar-avisos","/api/comecar-outra-conta","/api/conexoes/[servico]/autorizar","/api/conexoes/[servico]/retorno","/api/conexoes/google/seletor/autorizar","/api/conexoes/google/seletor/retorno","/api/conferir-recuperacao","/api/confirmar-email","/api/conta","/api/entrar","/api/exclusao","/api/mcp","/api/nova-senha","/api/operacao","/api/operacao/diagnostico","/api/operacao/vivo","/api/recuperar-senha","/api/reenviar-confirmacao","/api/sair","/api/saude","/api/saude/banco","/api/trabalhos","/api/trocar-email","/api/trocar-senha","/api/v1/arquivos/[...caminho]","/api/v1/comandos","/api/v1/consultas/[nome]","/api/v1/exportacao/[[...parte]]","/api/v1/extratos/previa","/api/v1/lote-de-consultas","/api/v1/privadas/[nome]","/api/v1/rascunhos/chave","/api/v1/sync/recebimento"]}
+  medida 2x {"medida":"mc30-02","modulo":"servico","tabelas_sem_massa":[],"consultas_sem_massa":[],"rotas_sem_prova":["/api/v1/timbro/[...caminho]","/api/webhooks/clickup/[canal]","/oauth/[...caminho]"]}
+  medida 2x {"medida":"mc30-02-matriz","matriz":"consultas","total":97,"com_controle_positivo":87,"com_tentativa_alheia":97,"sem_controle_e_sem_tentativa":0}
+  medida 2x {"medida":"mc30-02-matriz","matriz":"consultas de fora e pelo corpo","total":16,"com_controle_positivo":5,"com_tentativa_alheia":16,"sem_controle_e_sem_tentativa":0}
+  medida 2x {"medida":"mc30-02-controle","tipo":"consultas-corpo","aprovados":5}
+  medida 2x {"medida":"mc30-02-matriz","matriz":"comandos","total":203,"com_controle_positivo":99,"com_tentativa_alheia":203,"sem_controle_e_sem_tentativa":0}
