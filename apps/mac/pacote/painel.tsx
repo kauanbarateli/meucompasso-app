@@ -4,6 +4,7 @@ import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
+import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
@@ -37,6 +38,7 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
       },
     },
   },
+  blocoDeHabitos,
   blocoDoDriveNoMac,
   blocoDeLeituraAtual,
   blocoDaAgenda,
@@ -113,6 +115,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     Contador: ContadorDeTarefas,
   },
   telaDaAgenda,
+  {
+    id: "habitos",
+    titulo: "Hábitos",
+    endereco: "/habitos",
+    icone: "alvo",
+    Tela: TelaHabitos,
+  },
   {
     id: "biblioteca",
     titulo: "Biblioteca",

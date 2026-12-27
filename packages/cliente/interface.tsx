@@ -29,6 +29,8 @@ export interface Cliente extends FontesDaOperacao {
   segurarJanelas?: boolean | (() => boolean);
   /** A casca compartilha o mesmo registro com a porta que trata o aceite. */
   registroDeJanelas?: RegistroDeJanelas;
+  /** A casca incrementa quando o aceite é confirmado sem desmontar a tela. */
+  aceitesConfirmados?: number;
   dados: PortaDeDados;
   navegacao: PortaDeNavegacao;
   /** Abre a entrada ao perder a sessão em uma consulta, quando a tela pode sair. */

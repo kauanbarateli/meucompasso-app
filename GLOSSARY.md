@@ -52,6 +52,19 @@ Tarefa retirada da lista e das contagens. Durante 30 dias, pode ser restaurada c
 Tarefa em aberto cujo prazo é anterior ao dia de hoje da pessoa.
 _Evitar_: vencida
 
+**Hábito**:
+Algo que a pessoa quer repetir, com um nome e uma meta de vezes por semana. Não se exclui: pode ser pausado e arquivado.
+
+**Marca**:
+O registro de que um hábito foi feito num dia. Há no máximo uma por hábito e dia.
+_Evitar_: check-in
+
+**Semana pausada**:
+Semana com algum dia parado e meta por cumprir. Não é falha nem sucesso.
+
+**Sequência**:
+Quantas semanas seguidas o hábito cumpriu a meta, sem contar as pausadas.
+
 ## Tempo
 
 **Dia civil**:

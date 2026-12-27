@@ -1796,5 +1796,30 @@
       "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     },
     "recusa": "campo_invalido"
+  },
+  {
+    "caso": "detalhe do hábito com o identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDoHabito",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31"
+      }
+    }
+  },
+  {
+    "caso": "detalhe do hábito com parâmetro fora da lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDoHabito",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a31",
+        "nome": "x"
+      }
+    }
   }
 ]

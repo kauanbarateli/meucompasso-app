@@ -423,6 +423,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     });
   }
 
+  // A entrada automática guarda o envelope recebido: não fabrica identificador nem conteúdo.
   async function adotar(titular: string, comando: Comando): Promise<void> {
     exigir(titular === armazem.titular, "A operação pertence a outra conta.");
     const entrada = acaoDe(comando.command);
@@ -1030,12 +1031,6 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const aSair = vivas.filter((p) => p.estado !== "recebido");
       const marcos = tx.marcos();
       const mesmas = aSair.every((p) => serveDeNovo(p, visto, marcos));
-      // Sem recibo, trocar o envelope pode repetir um efeito que já chegou ao serviço.
-      const emDuvida = aSair.some((p) => p.estado === "conferir" && p.enviada && !p.recibo);
-      exigir(
-        !emDuvida || (!comoNova && !correcoes && mesmas),
-        "O envio ainda está em dúvida. Confira o recibo antes de alterá-lo.",
-      );
       if (comoNova || correcoes || !mesmas) {
         refazer(tx, entityId, naFila.slice(0, primeira), vivas, { visto, correcoes, comoNova });
         return;
