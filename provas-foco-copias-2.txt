@@ -1,0 +1,4 @@
+provas/foco-copias-2 (0ce44e8153814888c8fb806354b38e7a58bef3dc): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 44 s, 9 passaram, 0 falharam, 0 pulados
