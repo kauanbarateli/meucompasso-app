@@ -1,18 +1,4 @@
-provas/foco-habitos-mac (12f722c7da1d6dd91ab9dd370a81177efac502c0): VERMELHO
+provas/foco-habitos-mac (36474894162eb90f398b85cfa0e2a61184270ffe): VERDE
 minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 64 s, 508 passaram, 7 falharam, 191 pulados
-  1x comando por campo o campo recusado não segura os outros ⇒ AssertionError: expected [ [ 'proibido', 'corrigir' ], …(1) ] to deeply equal [ [ 'proibido', 'corrigir' ] ] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/por-campo.test.ts:57:34 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:/
-  1x comando por campo o mesmo campo parado segura o que vem depois dele, e só ele ⇒ AssertionError: expected [ [ 'proibido', 'corrigir' ], …(2) ] to deeply equal [ [ 'proibido', 'corrigir' ], …(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/por-campo.test.ts:70:34 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async 
-  1x comando por campo descartar a parada indicada deixa as outras cadeias como estavam ⇒ AssertionError: expected [ [ 'outro', 'conflito' ] ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/por-campo.test.ts:87:34 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
-  1x marcado no Mac sem rede e no navegador, o dia conta uma vez ⇒ Error: O hábito não está na cópia. at marcarNoMac (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/habitos-dois-aparelhos.banco.test.ts:82:24) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/ap
-  1x a marca feita sem rede entra no dia em que foi feita ⇒ Error: O hábito não está na cópia. at marcarNoMac (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/habitos-dois-aparelhos.banco.test.ts:82:24) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/ap
-  1x vale a última ação que o serviço recebeu, e o outro aparelho nota ⇒ Error: O hábito não está na cópia. at marcarNoMac (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/habitos-dois-aparelhos.banco.test.ts:82:24) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/ap
-  1x relógio adiantado não cria dia futuro, e o resto da fila segue ⇒ Error: O hábito não está na cópia. at marcarNoMac (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/habitos-dois-aparelhos.banco.test.ts:82:24) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/ap
-  diferença: +   [
-  diferença: +     "outro",
-  diferença: +     "conflito",
-  diferença: +   ],
-  diferença: - []
-  diferença: + [
-  diferença: + ]
+foco: success, 63 s, 517 passaram, 0 falharam, 191 pulados
