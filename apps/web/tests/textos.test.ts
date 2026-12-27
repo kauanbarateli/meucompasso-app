@@ -1,0 +1,106 @@
+/**
+ * Os textos de privacidade e de termos: versão publicada não muda, e a versão de agora fala de
+ * tudo o que o inventário e a lista de fornecedores declaram.
+ */
+
+import { createHash } from "node:crypto";
+import { PRAZOS_CUMPRIDOS } from "@app/servidor/inventario";
+import { describe, expect, it } from "vitest";
+import { dadoDoInventario, fraseDoFornecedor, TEXTOS, versaoAtual } from "../legal/textos.ts";
+import { FORNECEDORES } from "../servidor/fornecedores.ts";
+import { INVENTARIO } from "../servidor/inventario.ts";
+
+/**
+ * O resumo de cada versão que deixou de ser rascunho. Rascunho se reescreve à vontade. Linha que já está em `main` ou `construcao` não se
+ * reescreve: texto novo é versão nova, com uma linha nova aqui.
+ */
+const PUBLICADAS: Record<string, string> = {};
+
+const resumo = (versao: unknown) =>
+  createHash("sha256").update(JSON.stringify(versao)).digest("hex");
+
+/** O resumo congela quando o texto deixa de ser rascunho. */
+const congeladas = (textos: typeof TEXTOS) =>
+  Object.fromEntries(
+    Object.values(textos).flatMap((versoes) =>
+      versoes
+        .filter((versao) => !versao.rascunho)
+        .map((versao) => [`${versao.documento}/${versao.numero}`, resumo(versao)]),
+    ),
+  );
+
+it("nenhuma versão publicada foi editada, sumiu ou entrou sem registro", () => {
+  expect(congeladas(TEXTOS)).toEqual(PUBLICADAS);
+});
+
+it("o rascunho não é cobrado, e a versão revisada é", () => {
+  const revisada = { ...versaoAtual("termos"), rascunho: false };
+  const textos = { privacidade: TEXTOS.privacidade, termos: [revisada] };
+  expect(congeladas(textos)).toEqual({ "termos/1": resumo(revisada) });
+});
+
+it.each(Object.entries(TEXTOS))("%s tem versões numeradas em ordem, com data", (_, versoes) => {
+  expect(versoes.map((versao) => versao.numero)).toEqual(versoes.map((_v, i) => i + 1));
+  for (const versao of versoes) expect(versao.data).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+});
+
+describe("a política de agora", () => {
+  const { secoes } = versaoAtual("privacidade");
+  const itens = secoes.flatMap((secao) => secao.itens ?? []);
+  const completa = secoes.at(-1);
+  const corpo = secoes.slice(0, -1).flatMap((secao) => secao.dados ?? []);
+  const doInventario = INVENTARIO.flatMap((d) => ("guarda" in d ? [dadoDoInventario(d)] : []));
+
+  it("termina na lista completa, com cada dado do inventário: o que é, para quê e até quando", () => {
+    expect(completa?.titulo).toBe("Lista completa");
+    for (const dado of doInventario) expect(completa?.dados).toContainEqual(dado);
+  });
+
+  it("não sobra entrada: a lista completa é o inventário, sem repetir", () => {
+    expect(completa?.dados).toHaveLength(doInventario.length);
+  });
+
+  it("resume no corpo: menos entradas que a lista, e no máximo três sobre aplicativo ligado", () => {
+    expect(corpo.length).toBeLessThan(doInventario.length);
+    const ligados = secoes.find((secao) => secao.titulo.includes("outro aplicativo"));
+    expect(ligados?.dados?.length).toBeLessThanOrEqual(3);
+  });
+
+  it("promete o prazo que a limpeza cumpre, e não o que ela usa de corte", () => {
+    // Corte de 90 dias, um de folga, a passagem diária e a janela em que ela pode começar.
+    expect(PRAZOS_CUMPRIDOS).toEqual({
+      diagnostico: 33,
+      recibos: 93,
+      diario: 93,
+      concluidos: 33,
+      comFalha: 93,
+      vencidos: 3,
+      propostas: 33,
+      historico: 93,
+    });
+    const texto = JSON.stringify(versaoAtual("privacidade"));
+    for (const dias of Object.values(PRAZOS_CUMPRIDOS)) expect(texto).toContain(`${dias} dias`);
+    // O único número redondo que fica é o da sessão, que não é da limpeza.
+    expect(texto.replaceAll("30 dias sem uso", "")).not.toMatch(/(?<!\d)(30|90|91|31|92|32) dias/);
+    expect(texto).not.toMatch(/um dia ou mais/i);
+  });
+
+  it("diz o que guarda das ações em outros serviços, sem prometer que algum está ligado", () => {
+    const sobre = secoes.find((secao) => secao.titulo === "Ações em outros serviços");
+    const texto = JSON.stringify(sobre);
+
+    expect(texto).toContain("Hoje nenhum serviço está ligado");
+    expect(texto).toContain(`${PRAZOS_CUMPRIDOS.propostas} dias`);
+    expect(texto).toContain(`${PRAZOS_CUMPRIDOS.historico} dias`);
+    // O que fica sem prazo é dito como é.
+    expect(texto).toContain("até você resolver");
+  });
+
+  it("nomeia todo fornecedor, com papel, país e o que recebe, e nada além deles", () => {
+    expect(itens).toEqual(FORNECEDORES.map(fraseDoFornecedor));
+  });
+});
+
+it("o nome do produto não está escrito no texto: vem de produto.json", () => {
+  expect(JSON.stringify(TEXTOS)).not.toMatch(/compasso/i);
+});
