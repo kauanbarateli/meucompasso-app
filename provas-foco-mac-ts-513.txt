@@ -1,0 +1,4 @@
+provas/foco-mac-ts-513 (b313730bd740bc26d136250383d125010ba63c6a): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 71 s, 711 passaram, 0 falharam, 179 pulados
