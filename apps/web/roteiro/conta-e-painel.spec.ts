@@ -36,7 +36,7 @@ test("cadastro leva ao primeiro acesso com menu e depois ao perfil real", async 
   await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
   await page.getByRole("link", { name: /Minha conta/ }).click();
   await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByText("São Paulo (GMT−3)")).toBeVisible();
+  await expect(page.getByText("São Paulo (UTC−3)")).toBeVisible();
 });
 
 test("sem resposta da conta, mostra saudação e acesso genéricos", async ({ page, casca }) => {
@@ -366,4 +366,12 @@ test("o link retira o segredo do endereço e espera confirmação explícita", a
   await page.getByRole("button", { name: "Confirmar e-mail" }).click();
   await expect(page.getByRole("status")).toHaveText("E-mail confirmado.");
   expect(chamadas).toBe(1);
+});
+
+test("conta separada com troca pendente oferece o código e reenvio", async ({ page, casca }) => {
+  test.skip(casca !== "memoria", "O estado separado é sintético na casca em memória.");
+  await page.goto("/?fuso=UTC&contaSeparada=1");
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await expect(aviso.getByLabel("Código de confirmação")).toBeVisible();
+  await expect(aviso.getByRole("button", { name: "Reenviar código" })).toBeVisible();
 });

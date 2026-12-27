@@ -118,6 +118,25 @@ const DE_AUTORIZACAO: ReadonlyArray<{
                           WHERE t."authorizationCodeId" = g.code_hash)
         LIMIT ${linhas})`,
   },
+  {
+    tabela: "identity.email_outbox",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_outbox WHERE id IN (
+        SELECT id FROM identity.email_outbox WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_sent",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_sent WHERE id IN (
+        SELECT id FROM identity.email_sent WHERE sent_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_suppression",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_suppression WHERE address_hash IN (
+        SELECT address_hash FROM identity.email_suppression
+        WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
 ];
 
 /**

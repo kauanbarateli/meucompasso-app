@@ -543,7 +543,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
     }
   }
 
-  const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO);
+  const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO, fontes.segredo);
   const disputa = disputaDeEndereco(fontes.conexoes, fontes.segredo, VALIDADE_DA_SESSAO);
   const portas: Identidade = {
     confirmacaoDeEmail: confirmacaoDeEmail(fontes.conexoes, fontes.segredo),
@@ -773,11 +773,11 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         quemPede = `<p>Nome informado pelo cliente: ${escapar(informado.client_name ?? informado.client_id)}. Esse nome não comprova sua identidade.</p>`;
       }
       const conta = escapar(sessao.user.name);
-      const email = escapar(
-        sessao.user.email === `${sessao.user.id}@separada.invalid`
-          ? "Endereço não informado"
-          : sessao.user.email,
+      const separada = await fontes.conexoes.query(
+        "SELECT 1 FROM identity.separated_access WHERE user_id = $1",
+        [sessao.user.id],
       );
+      const email = escapar(separada.rowCount ? "Endereço não informado" : sessao.user.email);
       const acessoPersistente = (parametros.get("scope") ?? "")
         .split(" ")
         .includes("offline_access")

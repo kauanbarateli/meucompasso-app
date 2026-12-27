@@ -3,6 +3,7 @@ import { cadastroPorDisputa } from "@app/conta/contrato";
 import { aceitar, validarSenhaDaConta } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
 import { textosAtuais } from "../legal/textos.ts";
+import { cadastroAberto } from "./cadastro.ts";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
@@ -18,6 +19,11 @@ const recusa = () =>
 export async function comecarOutraConta(pedido: Request) {
   const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
   if (antigo) return antigo;
+  if (!cadastroAberto())
+    return responder(404, {
+      error: { code: "nao_encontrado", message: "Registro não encontrado." },
+    });
+  const inicio = performance.now();
   try {
     const servico = montagem();
     if (pedido.headers.get("origin") !== servico.origem || !temCorpoJson(pedido)) return recusa();
@@ -43,8 +49,20 @@ export async function comecarOutraConta(pedido: Request) {
     headers.append("set-cookie", resultado.cookie);
     return responder(200, { data: { conta } }, headers);
   } catch {
+    console.error(
+      JSON.stringify({
+        evento: "disputa",
+        codigo: "indisponivel",
+        duracao_ms: Math.round(performance.now() - inicio),
+        contagem: 1,
+      }),
+    );
     return responder(503, {
-      error: { code: "indisponivel", message: "Não foi possível concluir agora. Tente novamente." },
+      error: {
+        code: "indisponivel",
+        message:
+          "Não foi possível concluir. Tente entrar com o endereço e a senha que escolheu; se não conseguir, tente o cadastro com os mesmos dados.",
+      },
     });
   }
 }

@@ -3,7 +3,7 @@ import type { Instante } from "@app/base/tempo";
 import type { Pool, PoolClient } from "pg";
 import { enderecosDaConta, travarEnderecos } from "./travas-de-email.ts";
 
-type Link = { token: string; codigo: string; email: string };
+type Link = { token: string; codigo: string; email: string; tipo: "confirmacao" | "troca" };
 type Pendente = {
   token_hash: string;
   code_hash: string;
@@ -62,14 +62,15 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
         if ((!pendente.rows[0] && pessoa.confirmado) || destino.endsWith("@separada.invalid"))
           return null;
         const endereco = resumo("endereco", destino.toLowerCase());
+        const tipo = pendente.rows[0] ? "troca" : "confirmacao";
         const limite = await cliente.query<{ quantidade: string }>(
-          "SELECT count(*) AS quantidade FROM identity.email_delivery_rate WHERE address_hash = $1 AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
-          [endereco, agora],
+          "SELECT count(*) AS quantidade FROM identity.email_delivery_rate WHERE address_hash = $1 AND kind = $3 AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
+          [endereco, agora, tipo],
         );
         if (Number(limite.rows[0]?.quantidade ?? 0) >= 3) return null;
         await cliente.query(
-          "INSERT INTO identity.email_delivery_rate (address_hash, created_at) VALUES ($1, greatest($2::timestamptz, clock_timestamp()))",
-          [endereco, agora],
+          "INSERT INTO identity.email_delivery_rate (address_hash, created_at, kind) VALUES ($1, greatest($2::timestamptz, clock_timestamp()), $3)",
+          [endereco, agora, tipo],
         );
         const token = randomBytes(32).toString("base64url");
         const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -83,7 +84,7 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
             agora,
           ],
         );
-        return { token, codigo, email: destino };
+        return { token, codigo, email: destino, tipo };
       });
     },
     async confirmar(
@@ -112,8 +113,20 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
           if (
             pessoa.email !== inicial.email ||
             (pendente.rows[0]?.address ?? null) !== inicial.pendente
-          )
-            return false;
+          ) {
+            if (!("token" in prova) || !pessoa.confirmado || pendente.rows[0]) return false;
+            const anterior = await cliente.query<{ address_hash: string }>(
+              "SELECT address_hash FROM identity.email_confirmation WHERE owner_id = $1 AND token_hash = $2 AND consumed_at IS NOT NULL AND expires_at > greatest($3::timestamptz, clock_timestamp())",
+              [titular, resumo("token", prova.token), agora],
+            );
+            return Boolean(
+              anterior.rows[0] &&
+                igual(
+                  anterior.rows[0].address_hash,
+                  resumo("endereco", pessoa.email.toLowerCase()),
+                ),
+            );
+          }
           const destino = pendente.rows[0]?.address ?? pessoa.email;
           const porToken = "token" in prova;
           const links = await cliente.query<Pendente>(

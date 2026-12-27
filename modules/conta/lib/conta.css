@@ -72,6 +72,77 @@
   overflow-wrap: anywhere;
 }
 
+/* A linha inteira troca o fuso, com a seta à direita. */
+.conta-fuso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-12);
+  width: 100%;
+  min-height: var(--mc-size-44);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.conta-fuso-nome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.conta-fuso .icone {
+  flex: none;
+  color: var(--mc-texto-apoio);
+}
+.conta-fuso:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.conta-fuso-opcoes {
+  display: grid;
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: var(--mc-space-12) 0;
+  padding: var(--mc-space-4);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+}
+.conta-fuso-opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-8);
+  min-height: var(--mc-size-44);
+}
+.conta-fuso-previa dl {
+  margin: 0;
+}
+.conta-fuso-previa dt {
+  margin-top: var(--mc-space-8);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-metadado);
+}
+.conta-fuso-previa dd {
+  margin: var(--mc-space-4) 0 0;
+}
+
+.conta-sugestao-de-fuso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+  margin-block: var(--mc-space-12);
+  padding: var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-18);
+  background: var(--mc-superficie-painel);
+}
+.conta-sugestao-de-fuso p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
 @media (max-width: 719px) {
   .conta-rodape {
     min-width: var(--mc-size-44);
