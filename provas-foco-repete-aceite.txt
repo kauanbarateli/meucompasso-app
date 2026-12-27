@@ -1,0 +1,4 @@
+provas/foco-repete-aceite (765a2f032fd4ad15bbd9d0998b3025dfe96c3801): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 220 s, 20 passaram, 0 falharam, 0 pulados
