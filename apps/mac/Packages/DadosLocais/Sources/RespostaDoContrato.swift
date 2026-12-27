@@ -1,0 +1,331 @@
+import Foundation
+
+/// O que passa do serviço para a página (`contracts/ponte-mac/v1`). De um erro, só o código de
+/// uma lista conhecida, com a frase daqui: nenhum texto do serviço. De um sucesso, só os campos
+/// do contrato, cada um no formato dele; o que vier a mais fica.
+enum RespostaDoContrato {
+    static let frases = [
+        "invalido": "Confira os campos e tente de novo.",
+        "envio_vencido": "O prazo para enviar venceu. Tente de novo.",
+        "versao_preterida": "O arquivo mudou. Tente de novo.",
+        "limite_excedido": "O arquivo passou do limite de tamanho.",
+        "imagem_grande": "A imagem é grande demais.",
+        "em_andamento": "A conferência está em andamento. Tente de novo.",
+        "envio_cancelado": "Este envio foi cancelado.",
+        "limite_envios": "Você já tem 20 envios abertos. Conclua um deles ou espere vencer.",
+        "sem_resposta": "Sem resposta. Confira a conexão e tente de novo.",
+        "sem_sessao": "Entre de novo para continuar.",
+        "sem_permissao": "Este acesso não permite essa ação.",
+        "aceite_pendente": "Há um texto novo para aceitar.",
+        "conta_suspensa": "A conta está suspensa.",
+        "conta_excluida": "A conta foi excluída.",
+        "nao_encontrado": "Registro não encontrado.",
+        "conflito_de_recibo": "Esta operação já foi enviada com outro conteúdo.",
+        "operacao_anterior_desconhecida": "Envie antes a alteração anterior e tente de novo.",
+        "app_desatualizado": "Atualize o app para continuar.",
+        "indisponivel": "Não foi possível concluir agora. Tente de novo.",
+    ]
+
+    /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
+    private static let frasesDoRecibo = [
+        "sem_permissao": "Este acesso não permite essa ação.",
+        "cofre_ja_existe": "O Cofre já foi configurado.",
+        "cofre_repetido": "Abra a configuração novamente para gerar outra chave.",
+        "cofre_desatualizado": "A configuração mudou. Abra o Cofre novamente.",
+        "dia_sem_marca": "Este dia não recebe marca.",
+        "nome_repetido": "Já existe um item com este nome na pasta.",
+        "pasta_cheia": "A pasta está cheia.",
+        "destino_invalido": "O destino escolhido não está disponível.",
+        "ciclo": "Escolha uma pasta fora deste item.",
+        "profundidade": "O destino está fundo demais.",
+        "envio_invalido": "Não foi possível registrar o envio.",
+        "na_lixeira": "Este item já está na lixeira.",
+        "invalido": "Confira os campos e tente de novo.",
+        "nao_encontrado": "Registro não encontrado.",
+        "versao_antiga": "Isto mudou em outro lugar. Confira e tente de novo.",
+        "fonte_indisponivel": "Esta fonte está indisponível.",
+        "politica_desatualizada": "As informações sobre o uso mudaram. Atualize os Ajustes para conferir.",
+        "fonte_existente": "Esta fonte já está nos Ajustes. Atualize a tela.",
+        "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
+        "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
+        "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
+        "pagina_acima_do_total": "A página não pode passar do total do livro.",
+        "situacao_invalida": "Essa mudança de situação não está disponível.",
+    ]
+
+    indirect enum Formato: Sendable {
+        case texto
+        /// De zero para cima.
+        case inteiro
+        case numero(ClosedRange<Double>)
+        /// De um para cima: versão e número de mudança.
+        case positivo
+        case logico
+        case nulo
+        case verdadeiro
+        case alternativas([Formato])
+        /// Texto, número, sim ou não, ou nada: o valor atual de um campo em conflito.
+        case simples
+        case como(String)
+        case um([String])
+        case nulavel(Formato)
+        case lista(Formato, quantidade: Int? = nil)
+        case objeto([String: Formato], opcionais: [String: Formato] = [:])
+
+        /// Nulo: fora do formato, e a resposta inteira não passa.
+        func ler(_ valor: Any) -> Any? {
+            switch self {
+            case .texto: return valor as? String
+            case .inteiro: return Self.inteiro(valor, aPartirDe: 0)
+            case .numero(let limites):
+                guard !Self.ehSimOuNao(valor), let numero = valor as? NSNumber,
+                    limites.contains(numero.doubleValue)
+                else { return nil }
+                return numero
+            case .positivo: return Self.inteiro(valor, aPartirDe: 1)
+            case .logico: return Self.ehSimOuNao(valor) ? valor : nil
+            case .nulo: return valor is NSNull ? valor : nil
+            case .verdadeiro:
+                return Self.ehSimOuNao(valor) && (valor as? Bool) == true ? valor : nil
+            case .simples: return valor is String || valor is NSNumber || valor is NSNull ? valor : nil
+            case .como(let expressao):
+                return (valor as? String).flatMap { texto in
+                    texto.range(of: "\\A(?:\(expressao))\\z", options: .regularExpression) != nil ? texto : nil
+                }
+            case .um(let opcoes): return (valor as? String).flatMap { opcoes.contains($0) ? $0 : nil }
+            case .nulavel(let formato): return valor is NSNull ? valor : formato.ler(valor)
+            case .lista(let formato, let quantidade):
+                guard let itens = valor as? [Any], quantidade == nil || itens.count == quantidade
+                else { return nil }
+                let lidos = itens.compactMap(formato.ler)
+                return lidos.count == itens.count ? lidos : nil
+            case .alternativas(let formatos):
+                for formato in formatos {
+                    if let lido = formato.ler(valor) { return lido }
+                }
+                return nil
+            case .objeto(let campos, let opcionais):
+                guard let objeto = valor as? [String: Any] else { return nil }
+                var lido: [String: Any] = [:]
+                for (nome, formato) in campos {
+                    guard let valor = objeto[nome].flatMap(formato.ler) else { return nil }
+                    lido[nome] = valor
+                }
+                for (nome, formato) in opcionais where objeto[nome] != nil {
+                    guard let valor = objeto[nome].flatMap(formato.ler) else { return nil }
+                    lido[nome] = valor
+                }
+                return lido
+            }
+        }
+
+        private static func inteiro(_ valor: Any, aPartirDe minimo: Int) -> Int? {
+            ehSimOuNao(valor) ? nil : (valor as? Int).flatMap { $0 >= minimo ? $0 : nil }
+        }
+
+        /// Sim ou não chega como `NSNumber` também: o tipo é o que separa.
+        private static func ehSimOuNao(_ valor: Any) -> Bool {
+            (valor as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false
+        }
+    }
+
+    private static let identificador = Formato.como(
+        "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    private static let dia = Formato.como(#"\d{4}-\d{2}-\d{2}"#)
+    private static let instante = Formato.como(
+        #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})"#)
+    private static let fuso = Formato.como("[A-Za-z0-9_+/-]{1,64}")
+
+    private static let camposDaTarefa: [String: Formato] = [
+        "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
+        "due_on": .nulavel(dia), "status": .um(TarefaEmCopia.situacoesConhecidas),
+    ]
+    /// A conclusão falta no detalhe de quem não concluiu.
+    private static let tarefa = Formato.objeto(
+        camposDaTarefa, opcionais: ["due_time": .nulavel(hora), "completed_at": .nulavel(instante)])
+    /// Só a lista leva a posição: é por ela que o Quadro guarda a ordem dos cartões.
+    private static let tarefaDaLista = Formato.objeto(
+        camposDaTarefa,
+        opcionais: [
+            "due_time": .nulavel(hora), "completed_at": .nulavel(instante),
+            "position": .nulavel(.como("[0-9a-f]{32}")),
+        ])
+    private static let tarefaDeHoje = Formato.objeto(
+        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 },
+        opcionais: ["due_time": .nulavel(hora)])
+
+    private static let hora = Formato.como("([01][0-9]|2[0-3]):[0-5][0-9]")
+    private static let baseDoHorario = ["date": dia, "time_zone": fuso]
+    private static let horarioComHora = Formato.objeto(
+        baseDoHorario.merging(["time": hora, "duration_minutes": .positivo]) { $1 })
+    private static let diaInteiro = Formato.objeto(
+        baseDoHorario.merging(["time": .nulo, "duration_minutes": .nulo]) { $1 })
+    private static let horario = Formato.alternativas([horarioComHora, diaInteiro])
+    private static let regra = Formato.nulavel(.alternativas([
+        .objeto(["frequency": .um(["daily", "monthly"]), "until": .nulavel(dia)]),
+        .objeto(["frequency": .um(["weekly"]), "until": .nulavel(dia), "weekdays": .lista(.inteiro)]),
+    ]))
+    private static let categoria = Formato.um(["meetings", "work", "study", "personal"])
+    private static let camposDoCompromisso = ["title": Formato.texto, "category": categoria, "schedule": horario]
+    private static let textosDoCompromisso = ["location": Formato.texto, "description": Formato.texto]
+    private static let compromisso = Formato.objeto(camposDoCompromisso, opcionais: textosDoCompromisso)
+    private static let substituto = Formato.nulavel(compromisso)
+    private static let quando = Formato.objeto(["schedule": horario, "recurrence": regra])
+    private static let intervalo = ["starts_at": instante, "ends_at": instante]
+    private static let ocorrencia = Formato.alternativas([
+        .objeto(intervalo.merging(["busy": .verdadeiro]) { $1 }),
+        .objeto(
+            intervalo.merging([
+                "event_id": identificador, "original_date": dia, "title": .texto,
+                "category": categoria, "schedule": horario, "has_description": .logico,
+            ]) { $1 }, opcionais: ["task_id": identificador, "location": .texto]),
+    ])
+    private static let resumoDaAgenda = [
+        "starts_on": dia, "ends_before": dia, "today": dia, "time_zone": fuso,
+        "occurrences": Formato.lista(ocorrencia),
+    ]
+
+    private static let progressoDaLeitura = Formato.objeto([
+        "pagina": .nulavel(.inteiro), "percentual": .nulavel(.numero(0...100)),
+        "minutos": .inteiro, "lido": .logico,
+    ])
+    private static let livro = Formato.objeto([
+        "id": identificador, "version": .positivo, "title": .texto, "author": .nulavel(.texto),
+        "edition": .nulavel(.texto), "page_count": .nulavel(.positivo), "progresso": progressoDaLeitura,
+    ])
+    private static let diaDaSemanaDeLeitura = Formato.objeto([
+        "dia": dia, "minutos": .inteiro, "temRegistro": .logico,
+    ])
+    private static let semanaDeLeitura = Formato.objeto([
+        "hoje": dia, "inicio": dia, "fim": dia, "minutos": .inteiro,
+        "diasDeLeitura": .inteiro, "dias": .lista(diaDaSemanaDeLeitura, quantidade: 7),
+        "ultimaSessao": .nulavel(.positivo),
+    ])
+    private static let registroDeLeitura = Formato.objeto([
+        "id": identificador, "version": .positivo, "read_on": dia,
+        "page": .nulavel(.inteiro), "minutes": .nulavel(.positivo),
+    ])
+
+    private static let iconeDoHabito = Formato.um(["target", "steps", "book", "graduation", "sprout", "flame"])
+    private static let habito = Formato.objeto([
+        "id": identificador, "version": .positivo, "nome": .texto, "icone": iconeDoHabito, "inicio": dia,
+        "metas": .lista(.objeto(["desde": dia, "vezes": .positivo])),
+        "paradas": .lista(.objeto(["motivo": .um(["pausa", "arquivo"]), "de": dia, "ate": .nulavel(dia)])),
+        "marcas": .lista(dia),
+    ])
+    private static let politicaDaIa = Formato.como(#"[\s\S]{1,120}"#)
+    private static let fonteDaIa = Formato.objeto([
+        "source": .alternativas([
+            .objeto(["module": .um(["tarefas", "biblioteca", "arquivos"])]),
+            .objeto(["connection_id": identificador]),
+        ]),
+        "label": .texto, "data": .texto, "authorized": .logico, "available": .logico,
+        "permission": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "enabled": .logico, "policy": politicaDaIa,
+        ])),
+    ])
+
+    /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
+    static let consultas: [String: Formato] = [
+        "conexoesDeTranscricao": .objeto([
+            "devices": .lista(.objeto([
+                "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
+                "last_contact_at": instante, "last_received_at": .nulavel(instante),
+            ])),
+        ]),
+        "situacaoDoCofre": .alternativas([
+            .objeto(["state": .um(["empty"])]),
+            .objeto([
+                "state": .um(["unconfirmed", "confirmed"]), "vault_id": identificador,
+                "format": .inteiro, "password_salt": .texto, "revision": .positivo,
+                "generation": .positivo, "kdf": .objeto([
+                    "algorithm": .texto, "version": .inteiro, "memory_kib": .inteiro,
+                    "iterations": .inteiro, "parallelism": .inteiro, "salt_bytes": .inteiro,
+                ]),
+            ]),
+        ]),
+        "drive": .objeto([
+            "items": .lista(.objeto([
+                "id": identificador, "parent_id": .nulavel(identificador), "name": .texto,
+                "kind": .um(["folder", "file"]), "version": .positivo, "origin": .nulavel(.um(["upload", "timbro"])),
+                "media_type": .nulavel(.um(["application/pdf", "image/jpeg", "image/png", "application/json"])),
+                "status": .um(["ready", "pending"]), "modified_at": instante,
+                "trash_id": .nulavel(identificador), "deleted_at": .nulavel(instante), "expires_at": .nulavel(instante),
+            ])),
+            "total_bytes": .inteiro, "trash_bytes": .inteiro,
+        ], opcionais: ["uploads_available": .logico]),
+        "rotinaDeHabitos": .objeto(["hoje": dia, "fuso": fuso, "habitos": .lista(habito)]),
+        "listaDeHabitos": .objeto([
+            "habitos": .lista(.objeto([
+                "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            ]))
+        ]),
+        "detalheDoHabito": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            "weekly_target": .inteiro, "paused": .logico, "archived": .logico,
+        ])),
+        "tarefasDeHoje": .objeto([
+            "hoje": dia, "fuso": fuso, "tarefas": .lista(tarefaDeHoje), "abertas": .inteiro,
+            "concluidas": .inteiro,
+        ]),
+        "detalheDaTarefa": .nulavel(tarefa),
+        "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
+        "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
+        "fusoDaConta": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "fuso": fuso, "reconhecido": .logico,
+            "recusados": .lista(fuso),
+        ])),
+        "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
+        "agendaDoPainel": .objeto(resumoDaAgenda),
+        "detalheDoEvento": .objeto([
+            "version": .positivo, "exceptions_version": .inteiro,
+            "definition": .objeto(
+                camposDoCompromisso.merging([
+                    "recurrence": regra,
+                    "exceptions": .lista(.objeto(["original_date": dia, "replacement": substituto])),
+                ]) { $1 }, opcionais: textosDoCompromisso),
+        ]),
+        "detalheDaReserva": .alternativas([
+            .objeto(["version": .positivo, "task_id": identificador, "title": .texto, "schedule": horarioComHora]),
+            .objeto(intervalo.merging(["busy": .verdadeiro]) { $1 }),
+        ]),
+        "reservasDaTarefa": .objeto([
+            "time_zone": fuso, "limited": .logico,
+            "occurrences": .lista(.objeto(intervalo.merging(["event_id": identificador]) { $1 })),
+        ]),
+        "leituraAtual": .objeto(["livro": .nulavel(livro), "fuso": fuso]),
+        "resumoDaBiblioteca": .objeto([
+            "livros": .lista(livro), "leituraAtual": .nulavel(identificador), "semana": semanaDeLeitura,
+        ]),
+        "historicoDeLeitura": .nulavel(.objeto(["registros": .lista(registroDeLeitura), "mais": .logico])),
+        "ajustesDeIa": .objeto([
+            "status": .um(["indisponivel", "sem_teto", "teto_atingido", "disponivel"]),
+            "policy": .nulavel(politicaDaIa), "provider": .nulavel(.texto), "retention": .nulavel(.texto),
+            "renews_at": .nulavel(instante), "timezone": fuso, "sources": .lista(fonteDaIa),
+        ]),
+    ]
+
+    private static let recibo = Formato.objeto([
+        "contract": .um(["sync/v1"]), "operation_id": identificador, "entity_id": identificador,
+        "result": .um(["applied", "conflict", "rejected"]),
+        "code": .nulavel(.um(Array(frasesDoRecibo.keys))),
+        // Lido só para exigir o formato: quem escreve a frase é `lerRecibo`.
+        "message": .nulavel(.texto),
+        "version": .nulavel(.positivo), "change_number": .nulavel(.positivo), "recorded_at": instante,
+        "conflicts": .lista(
+            .objeto(
+                ["field": .como("[a-z][a-z0-9_]{0,63}")],
+                opcionais: ["current": .alternativas([.simples, horario, quando, .objeto(["replacement": substituto])])])),
+        "last_change": .nulavel(
+            .objeto([
+                "channel": .um(["web", "mac", "timbro", "assistente", "agente", "trabalho"]), "at": instante,
+            ])),
+    ])
+
+    static func lerRecibo(_ valor: Any) -> Any? {
+        guard var lido = recibo.ler(valor) as? [String: Any] else { return nil }
+        let frase = (lido["code"] as? String).flatMap { frasesDoRecibo[$0] }
+        lido["message"] = frase ?? NSNull()
+        return lido
+    }
+}

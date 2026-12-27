@@ -1,0 +1,36 @@
+/** Os dados pessoais das tabelas da conta, para a política de privacidade. */
+import type { DeclaracaoDeTabela } from "@app/servidor/modulo";
+
+export const inventario: readonly DeclaracaoDeTabela[] = [
+  {
+    tabela: "public.accounts",
+    colunas: {
+      owner_id: "identificacao",
+      version: "tecnico",
+      timezone: "texto",
+      declined_timezones: "texto",
+      created_at: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda:
+      "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
+    para: "Saber que dia é hoje para você.",
+    prazo: "Enquanto a conta existir.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
+    tabela: "public.policy_acceptances",
+    colunas: {
+      owner_id: "identificacao",
+      document: "tecnico",
+      text_version: "tecnico",
+      version: "tecnico",
+      accepted_at: "tecnico",
+    },
+    guarda: "Que versão de cada texto você aceitou, e quando.",
+    para: "Provar o que foi aceito e pedir de novo quando o texto mudar.",
+    prazo: "Enquanto a conta existir.",
+    recebe: ["hospedagem", "banco"],
+  },
+];
