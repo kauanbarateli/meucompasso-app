@@ -1,0 +1,13 @@
+provas/foco-leva-7 (e5c6837d12eda4237e93f9222884be871897dc68): VERMELHO
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 431 s, 746 passaram, 4 falharam, 37 pulados
+  1x cada página e seção registrada tem uma tela coberta pelo diagnóstico ⇒ AssertionError: Sem diagnóstico: /ajustes/dispositivos, /ajustes/aparencia: expected [ '/ajustes/dispositivos', …(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/marcadores-do-diagnostico.test.ts:36:65 at file:///home/runner/work/meucompasso-app/meucompass
+  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.draft_keys: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:734:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  1x mantém a preferência até a exclusão definitiva e exporta a ordem como número ⇒ TypeError: (0 , __vite_ssr_import_4__.tarefasDaCopia) is not a function at /home/runner/work/meucompasso-app/meucompasso-app/modules/tarefas/tests/quadro.banco.test.ts:118:33 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-
+  1x exporta a excluída, apaga na exclusão da conta e permite restauração repetida ⇒ TypeError: (0 , __vite_ssr_import_2__.tarefasDaCopia) is not a function at /home/runner/work/meucompasso-app/meucompasso-app/modules/tarefas/tests/servidor-extra-mc06-01.banco.test.ts:55:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wo
+  diferença: - []
+  diferença: + [
+  diferença: +   "/ajustes/dispositivos",
+  diferença: +   "/ajustes/aparencia",
+  diferença: + ]
