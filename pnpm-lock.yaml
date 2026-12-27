@@ -231,6 +231,9 @@ importers:
 
   apps/mac:
     dependencies:
+      '@app/assistente':
+        specifier: workspace:*
+        version: link:../../modules/assistente
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
@@ -381,6 +384,9 @@ importers:
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
+      '@app/cliente':
+        specifier: workspace:*
+        version: link:../../packages/cliente
       '@app/conectores':
         specifier: workspace:*
         version: link:../../packages/conectores
@@ -390,12 +396,22 @@ importers:
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor
+      '@app/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       kysely:
         specifier: 0.29.10
         version: 0.29.10
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
 
   modules/biblioteca:
     dependencies:

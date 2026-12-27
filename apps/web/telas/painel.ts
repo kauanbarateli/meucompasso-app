@@ -1,5 +1,6 @@
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
+import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
@@ -57,7 +58,18 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     precisaDeInternet: true,
     Secao: ConexoesWeb,
   },
+  {
+    id: "inteligencia-artificial",
+    modulo: "assistente",
+    titulo: "Inteligência artificial",
+    icone: "permissao",
+    endereco: "/ajustes/inteligencia-artificial",
+    lugar: { coluna: "larga", ordem: 6 },
+    precisaDeInternet: true,
+    Secao: AjustesDeIa,
+  },
 ];
+
 export const TELAS: readonly TelaRegistrada[] = [
   { id: "painel", titulo: "Painel", endereco: ENDERECOS.painel, icone: "painel", Tela: TelaPainel },
   {

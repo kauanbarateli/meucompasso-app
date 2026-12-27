@@ -10,6 +10,8 @@ import { montarListaDeTarefas, montarTarefasDeHoje, type TarefaDoDia } from "@ap
 
 import { consultaBiblioteca, type EstadoDaBiblioteca, enviarBiblioteca } from "./biblioteca.ts";
 
+import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./dados-ia.ts";
+
 interface Estado {
   biblioteca?: EstadoDaBiblioteca;
   fuso: Fuso;
@@ -55,6 +57,9 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], recibos: {} };
   estado.biblioteca ??= { livros: [], registros: [] };
   const biblioteca = estado.biblioteca;
+  const cenarioDaIa = sessionStorage.getItem("ajustes_ia_de_prova");
+  const ajustesDeIa = ajustesDeIaDeProva(Boolean(cenarioDaIa));
+  if (cenarioDaIa === "teto_atingido") ajustesDeIa.status = cenarioDaIa;
   const guardar = () => sessionStorage.setItem(CHAVE, JSON.stringify(estado));
   guardar();
   const hoje = () => diaCivilDe(relogio.agora(), estado.fuso);
@@ -154,6 +159,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "ajustesDeIa") {
+        if (cenarioDaIa === "sem_permissao")
+          throw new FalhaDeDados("sem_permissao", "Sem permissão.");
+        return structuredClone(ajustesDeIa);
+      }
       if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
       if (nome === "exemploOutra") return { pronto: true };
       if (nome === "exemploExpiracao") {
@@ -219,7 +229,9 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       if (!feito) {
         const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
-        const version = leitura ? null : aplicar(operacao);
+        const version = leitura
+          ? null
+          : (comandoDaIaDeProva(ajustesDeIa, operacao) ?? aplicar(operacao));
         feito = {
           conteudo,
           recibo: leitura ?? {
