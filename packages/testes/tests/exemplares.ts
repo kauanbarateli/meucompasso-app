@@ -386,8 +386,8 @@ export async function semearExemplares(sql: Executar, titular: string) {
        SELECT owner_id, gen_random_uuid(), id, 'calendario-da-copia', 'Calendário sintético',
               true, now(), 'web'
          FROM connections WHERE owner_id = $1 AND service = 'google'`,
-    `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
-       SELECT owner_id, gen_random_uuid(), id, 'evento-da-copia', 'Evento sintético', '2026-03-16', '2026-03-17', now()
+    `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at, attendees_verified)
+       SELECT owner_id, gen_random_uuid(), id, 'evento-da-copia', 'Evento sintético', '2026-03-16', '2026-03-17', now(), true
          FROM google_calendars WHERE owner_id = $1`,
     `INSERT INTO agenda_google_preferences (owner_id,version,own_visible,hidden_connections,categories,changed_at,changed_channel)
        SELECT owner_id, 2, true, ARRAY[id], '{"convite-sintetico":"work"}'::jsonb, now(), 'web' FROM connections WHERE owner_id = $1 LIMIT 1`,
@@ -395,9 +395,9 @@ export async function semearExemplares(sql: Executar, titular: string) {
        SELECT owner_id, id, gen_random_uuid(), 1, true, now(), 'pagina-sintetica', '[{"title":"Evento temporário"}]'::jsonb, now()
          FROM google_calendars WHERE owner_id = $1`,
     `INSERT INTO connection_requests
-       (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
+       (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at, finalidade)
        SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),
-              decode(repeat('34', 32), 'hex'), now(), now() + interval '10 minutes'
+              decode(repeat('34', 32), 'hex'), now(), now() + interval '10 minutes', 'fotos'
          FROM connections WHERE owner_id = $1`,
     `INSERT INTO connection_request_starts (owner_id, id, session_hash, created_at)
        SELECT owner_id, gen_random_uuid(), decode(repeat('34', 32), 'hex'), now()
