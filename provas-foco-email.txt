@@ -1,8 +1,4 @@
-provas/foco-email (469b63009fb3746f1fbfcf01fbc7724e6f957844): VERMELHO
+provas/foco-email (1a0988a92c7302fbacd0f59dca074d3b538917ad): VERDE
 minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 285 s, 374 passaram, 4 falharam, 3 pulados
-  1x [next] conta-e-painel.spec.ts › recuperação substitui o fragmento antes de iniciar outra conta ⇒ linha 425: Error: expect(locator).toHaveText(expected) failed Locator: getByRole('alert') Expected: "Link sintético recusado." Error: strict mode violation: getByRole('alert') resolved to 2 elements: 1) <p role="alert">Link sintético recusado.</p> aka getByText('Link sintético recusado.') 2) <div ro
-  1x [next] conta-e-painel.spec.ts › falha após iniciar outra conta orienta a entrar com a senha escolhida ⇒ linha 454: Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "entrar com o endereço e a senha que escolheu" Error: strict mode violation: getByRole('alert') resolved to 2 elements: 1) <p role="alert">Não foi possível concluir. Tente entrar com o en
-  1x o e-mail falho da recuperação tem diagnóstico sem o link ⇒ Error: Recuperação sintética não chegou ao envio. at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/senha.banco.test.ts:463:13 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2
-  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.appearance: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:680:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+foco: success, 293 s, 380 passaram, 0 falharam, 3 pulados
