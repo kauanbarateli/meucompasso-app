@@ -1,0 +1,1 @@
+{"testes": ["infra/publicacao/tests/pendencia.banco.test.ts", "infra/publicacao/tests/ensaio.test.ts", "infra/publicacao/tests/migracoes.test.ts", "infra/publicacao/tests/publicar.banco.test.ts", "apps/web/tests/privadas.banco.test.ts", "apps/web/tests/inventario.banco.test.ts"]}
