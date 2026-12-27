@@ -1,4 +1,4 @@
-provas/foco-envio-email (d42024bdc0df791b838f942b5ab9fd6fa11bd724): VERDE
-minutos: 5
+provas/foco-envio-email (b4d97276026589dddbce20e46c64d306759c981f): VERDE
+minutos: 4
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 247 s, 223 passaram, 0 falharam, 1 pulados
+foco: success, 183 s, 388 passaram, 0 falharam, 1 pulados
