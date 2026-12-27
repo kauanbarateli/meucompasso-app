@@ -1,0 +1,6 @@
+provas/so-mac-casca-leva-21 (68a99d44053871d276e01b2517479ee17be4952f): VERMELHO
+minutos: 3
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 170 s, 82 passaram, 2 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/financas-e-avisos.spec.ts › Finanças e a Central de avisos abrem pela ponte ⇒ Error: expect(locator).toBeVisible() failed Locator: getByText('Nenhum lançamento neste mês.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByText('Nenhum lançamento neste mês.') with timeout 5000ms - waiting for getByText('Nenhum lançamento neste
+  [mac-casca] ../../mac/roteiro/financas-e-avisos.spec.ts › sem internet, Finanças e Avisos dizem isso e Finanças carrega quando ela volta ⇒ Error: expect(locator).toBeVisible() failed Locator: getByText('Finanças precisa de internet.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByText('Finanças precisa de internet.') with timeout 5000ms - waiting for getByText('Finanças precisa de i
