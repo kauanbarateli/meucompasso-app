@@ -328,7 +328,7 @@ for (const resposta of ["entregue", "falha"] as const) {
     await page.exposeBinding("medirRecargaDaFolha", (_, evento: string) => eventos.push(evento));
     await page.addInitScript(() => {
       const medir = (
-        window as Window & {
+        window as unknown as {
           medirRecargaDaFolha(evento: string): Promise<void>;
         }
       ).medirRecargaDaFolha;
