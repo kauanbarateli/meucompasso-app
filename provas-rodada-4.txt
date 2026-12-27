@@ -1,0 +1,14 @@
+provas/rodada-4 (2e69c2cdfeaeb18212e40124d8a2b5e3c189cb2e): VERMELHO
+minutos: 40
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 25 s
+roteiro-1de4: success, 335 s (preparo 49 s), 196 passaram, 0 falharam, 60 pulados
+roteiro-2de4: success, 405 s (preparo 56 s), 192 passaram, 0 falharam, 151 pulados
+roteiro-3de4: failure, 625 s (preparo 73 s), 233 passaram, 2 falharam, 96 pulados
+  [next] agenda.spec.ts › cria um evento pelo teclado, move o horário e reconhece sua categoria sem cor ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Mover evento' }).getByLabel('Horário', { exact: true }) Expected: "08:45" Timeout: 5000ms Error: element(s) not found Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Mover evento' }).getByLabel('H
+  [next-safari] cadastro.spec.ts › primeiro acesso: escrever antes de a tela saber do envio antigo › sem resposta à pergunta, salvar espera um limite e reaproveita o envio ⇒ Error: expect(page).toHaveURL(expected) failed Expected: "http://localhost:23320/" Received: "http://localhost:23320/primeiro-acesso" Timeout: 12000ms Call log: - Expect "toHaveURL" with timeout 12000ms 28 × locator resolved to <html lang="pt-BR" data-vigia="">…</html> - unexpected value "http://loc
+roteiro-4de4: failure, 436 s (preparo 62 s), 290 passaram, 1 falharam, 167 pulados
+  [next-safari] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Descrição sintética" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descr
+testes-1de2: success, 155 s (preparo 21 s), 1349 passaram, 0 falharam, 80 pulados
+testes-2de2: success, 157 s (preparo 21 s), 1237 passaram, 0 falharam, 98 pulados
+tipos: success, 23 s
