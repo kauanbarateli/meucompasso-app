@@ -1,0 +1,12 @@
+provas/foco-resumo-195 (156666e205bcdbdc0c52b9a9ccb6bacf56a22672): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 53 s, 118 passaram, 1 falharam, 0 pulados
+  1x o aceite dos textos apagar uma linha não leva outras junto onde a pessoa pode apagar ⇒ AssertionError: expected [ { pai: 'drive_transcripts', …(1) } ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cadastro.banco.test.ts:602:7 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucomp
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "filha": "meeting_search_entries",
+  diferença: +     "pai": "drive_transcripts",
+  diferença: +   },
+  diferença: + ]
