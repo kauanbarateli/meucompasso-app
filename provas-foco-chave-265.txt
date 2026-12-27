@@ -1,0 +1,4 @@
+provas/foco-chave-265 (babe5c99b2a7b76942870fde837f1957055c3317): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 179 s, 52 passaram, 0 falharam, 41 pulados
