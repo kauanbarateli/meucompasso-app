@@ -1,0 +1,243 @@
+import { identificador } from "@app/base/identificadores";
+import { diaCivilDe, type Fuso } from "@app/base/tempo";
+import {
+  FalhaDeDados,
+  FalhaGuardadaNaFila,
+  type FontesDaOperacao,
+  type PortaDeDados,
+} from "@app/cliente/dados";
+import type { CanalDaPonte, FalhaDaPonte, PortaDeDadosDoMac } from "@app/cliente/mac";
+import type { Visao } from "@app/sync/motor";
+import type { Comando } from "@app/sync/protocolo";
+import { prazoDaEscolha } from "@app/tarefas/dominio";
+import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "@app/tarefas/interface";
+import {
+  detalheDaTarefa,
+  leituraDasTarefasDoMotor,
+  listaDeTarefas,
+  tarefasDeHoje,
+} from "@app/tarefas/local";
+import { criarSincronizacaoDoMac } from "./sincronizacao.ts";
+
+const CONSULTAS_LOCAIS = new Set(["tarefasDeHoje", "listaDeTarefas", "detalheDaTarefa"]);
+const ESTADOS_QUE_SEGURAM = new Set(["conflito", "corrigir", "atencao", "conferir", "defeito"]);
+
+function primeirasParadas(visao: Visao) {
+  const primeiras = new Map<string, Visao["pendencias"][number]>();
+  for (const pendencia of visao.pendencias) {
+    if (ESTADOS_QUE_SEGURAM.has(pendencia.estado) && !primeiras.has(pendencia.entityId)) {
+      primeiras.set(pendencia.entityId, pendencia);
+    }
+  }
+  return primeiras;
+}
+
+export function ligarTarefasAoMotor(
+  canal: CanalDaPonte,
+  base: PortaDeDadosDoMac,
+  fontes: FontesDaOperacao,
+  aceitaDadosLocais: () => boolean,
+  semRede: () => boolean,
+  falhaQueCobre: () => FalhaDaPonte | null,
+) {
+  const ouvintes = new Set<() => void>();
+  let estados = new Map<string, EstadoDaTarefaNoMac>();
+  let dasUltimasTarefas = "";
+  let temAlteracaoLocal = false;
+  let encerrada = false;
+  const motor = criarSincronizacaoDoMac(canal, base, fontes, () => void atualizar(), falhaQueCobre);
+
+  async function atualizar() {
+    try {
+      const visao = await motor.visao();
+      if (encerrada) return;
+      const agora = JSON.stringify(visao);
+      if (agora === dasUltimasTarefas) return;
+      dasUltimasTarefas = agora;
+      temAlteracaoLocal = visao.registros.some((linha) => linha.situacao !== "em_dia");
+      const primeiras = primeirasParadas(visao);
+      estados = new Map(
+        visao.registros.map((linha) => {
+          const anterior = estados.get(linha.entity_id)?.situacao;
+          // O motor pode ler de volta a operação confirmada antes de pintar o recibo.
+          const recebidoNestaJanela =
+            linha.situacao === "em_dia" && anterior !== undefined && anterior !== "em_dia";
+          const situacao = recebidoNestaJanela ? "recebido" : linha.situacao;
+          // O conflito da operação que veio depois não tira a saída da que segura a fila.
+          const primeira = primeiras.get(linha.entity_id);
+          const acao =
+            primeira?.estado === "conferir" ||
+            (primeira?.estado === "corrigir" && primeira.command === "criarTarefa")
+              ? { tipo: primeira.estado, operacao: primeira.operationId }
+              : null;
+          return [linha.entity_id, { situacao, acao, motivo: primeira?.recibo?.message ?? null }];
+        }),
+      );
+      for (const ouvir of ouvintes) ouvir();
+    } catch {
+      // A leitura da tela apresenta a falha se o armazém não tiver aberto.
+    }
+  }
+
+  // A primeira consulta espera conhecer a fila persistida antes de escolher o serviço.
+  const primeiraLeitura = atualizar();
+
+  async function lerLocal(nome: string, parametros?: Record<string, string>) {
+    if (!aceitaDadosLocais() || !CONSULTAS_LOCAIS.has(nome) || parametros?.status === "deleted")
+      return;
+    const visao = await motor.visao();
+    const leitura = leituraDasTarefasDoMotor(visao);
+    if (!visao.registros.length && !(await motor.temLeituraConferida())) return;
+    if (!aceitaDadosLocais()) return;
+    if (nome === "tarefasDeHoje") {
+      return tarefasDeHoje(leitura, { agora: fontes.relogio.agora(), fuso: motor.fuso() });
+    }
+    if (nome === "listaDeTarefas") {
+      return listaDeTarefas(leitura, parametros as Parameters<typeof listaDeTarefas>[1]);
+    }
+    if (parametros?.id) return detalheDaTarefa(leitura, { id: identificador(parametros.id) });
+    return null;
+  }
+
+  async function lerSeDisponivel(nome: string, parametros?: Record<string, string>) {
+    const leitura = await lerLocal(nome, parametros).catch(() => undefined);
+    if (aceitaDadosLocais()) return leitura;
+  }
+
+  const dados: PortaDeDados = {
+    conta: base.conta,
+    async consultar(nome, parametros, opcoes) {
+      if (opcoes?.somenteServico) return base.consultar(nome, parametros, opcoes);
+      await primeiraLeitura;
+      if (aceitaDadosLocais() && (semRede() || temAlteracaoLocal)) {
+        const local = await lerSeDisponivel(nome, parametros);
+        if (local !== undefined) return local;
+      }
+      try {
+        const resposta = await base.consultar(nome, parametros);
+        if (semRede()) return (await lerSeDisponivel(nome, parametros)) ?? resposta;
+        return resposta;
+      } catch (erro) {
+        if (semRede()) {
+          const local = await lerSeDisponivel(nome, parametros);
+          if (local !== undefined) return local;
+        }
+        throw erro;
+      }
+    },
+    async enviar(operacao) {
+      try {
+        const recibo = await base.enviar(operacao);
+        if (recibo.result === "applied") void motor.retomar();
+        return recibo;
+      } catch (erro) {
+        if (
+          encerrada ||
+          !aceitaDadosLocais() ||
+          !(erro instanceof FalhaDeDados) ||
+          !["indisponivel", "sem_internet", "sem_resposta"].includes(erro.codigo) ||
+          !["criarTarefa", "concluirTarefa", "reabrirTarefa"].includes(operacao.command)
+        )
+          throw erro;
+        await motor.adotar(base.conta, operacao as Comando);
+        await atualizar();
+        if (encerrada || !aceitaDadosLocais()) throw erro;
+        throw new FalhaGuardadaNaFila(operacao.entity_id);
+      }
+    },
+  };
+
+  const escrita: EscritaDeTarefasNoPainel = {
+    async salvar({ title, description, escolha }, zona: Fuso, corrigida, manterPrazo) {
+      const due_on =
+        corrigida && manterPrazo
+          ? corrigida.due_on
+          : prazoDaEscolha(escolha, diaCivilDe(fontes.relogio.agora(), zona));
+      const changes = { title, description, due_on };
+      let id: string;
+      if (corrigida) {
+        const pendencia = primeirasParadas(await motor.visao()).get(corrigida.id);
+        if (pendencia?.estado !== "corrigir" || pendencia.command !== "criarTarefa")
+          throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de corrigir.");
+        id = corrigida.id;
+        await motor.resolver(id, {
+          tipo: "enviar",
+          operacao: pendencia.operationId,
+          visto: pendencia.atual,
+          correcoes: changes,
+        });
+        void motor.retomar();
+      } else {
+        const criada = await motor.registrar({ command: "criarTarefa", changes });
+        id = criada.entityId;
+      }
+      await atualizar();
+      const leitura = leituraDasTarefasDoMotor(await motor.visao());
+      const tarefa = await leitura.procurar(identificador(id));
+      if (!tarefa)
+        throw new FalhaDeDados("falha_local", "Não foi possível abrir a tarefa neste Mac.");
+      return tarefa;
+    },
+    async concluir(tarefa, concluida) {
+      const vista = (await motor.visao()).registros.find((linha) => linha.entity_id === tarefa.id);
+      if (!vista) throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de alterar.");
+      await motor.registrar({
+        command: concluida ? "concluirTarefa" : "reabrirTarefa",
+        entityId: tarefa.id,
+        visto: { ...vista, fields: { ...vista.fields, status: tarefa.status } },
+        changes: { status: concluida ? "done" : "open" },
+      });
+      await atualizar();
+    },
+    async confirmarReenvio(id, operacao) {
+      const pendencia = primeirasParadas(await motor.visao()).get(id);
+      if (
+        !aceitaDadosLocais() ||
+        pendencia?.estado !== "conferir" ||
+        pendencia.operationId !== operacao
+      )
+        throw new FalhaDeDados("copia_mudou", "Não foi possível confirmar.");
+      await motor.resolver(id, { tipo: "enviar", operacao, visto: pendencia.atual });
+      await atualizar();
+      void motor.retomar();
+    },
+    estado(id) {
+      return estados.get(id);
+    },
+    observar(ouvir) {
+      ouvintes.add(ouvir);
+      return () => {
+        ouvintes.delete(ouvir);
+      };
+    },
+  };
+
+  function mudarFoco() {
+    motor.segundoPlano(document.hidden || !document.hasFocus());
+  }
+  function retomar() {
+    mudarFoco();
+    if (aceitaDadosLocais()) void motor.retomar();
+  }
+  mudarFoco();
+  window.addEventListener("focus", retomar);
+  window.addEventListener("online", retomar);
+  window.addEventListener("blur", mudarFoco);
+  document.addEventListener("visibilitychange", mudarFoco);
+  return {
+    dados,
+    escrita,
+    retomar,
+    /** Uma rodada agora, para quem está saindo da conta. */
+    enviarAgora: () => motor.retomar().then(atualizar),
+    encerrar() {
+      encerrada = true;
+      ouvintes.clear();
+      window.removeEventListener("focus", retomar);
+      window.removeEventListener("online", retomar);
+      window.removeEventListener("blur", mudarFoco);
+      document.removeEventListener("visibilitychange", mudarFoco);
+      motor.encerrar();
+    },
+  };
+}
