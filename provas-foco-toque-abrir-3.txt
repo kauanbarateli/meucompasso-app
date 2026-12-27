@@ -1,0 +1,4 @@
+provas/foco-toque-abrir-3 (15ea77d858ea1b7f9783562faaedbf62a7d55f54): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 160 s, 20 passaram, 0 falharam, 0 pulados
