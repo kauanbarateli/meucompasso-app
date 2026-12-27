@@ -13,8 +13,9 @@ export default async function Pagina() {
   if (pagina.situacao === "sem_sessao") return <PaginaPublica />;
   if (pagina.situacao === "aceite_pendente") redirect("/aceite");
   if (pagina.situacao === "indisponivel") return <PainelIndisponivel />;
+  const numero = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <PaginaComConta>
+    <PaginaComConta numero={numero}>
       <PainelWeb
         conta={pagina.conta}
         agora={pagina.agora}

@@ -36,6 +36,10 @@ final class ChaveiroTests: XCTestCase {
     func testGuardaLeTrocaEApaga() throws {
         let chaveiro = Chaveiro(servico: servico)
         XCTAssertNil(try chaveiro.ler("acesso"))
+        XCTAssertTrue(try chaveiro.nomes().isEmpty)
+        let outro = Chaveiro(servico: servico + ".outro")
+        try outro.guardar(Data("outro-sintetico".utf8), em: "outro")
+        defer { try? outro.apagar("outro") }
 
         try chaveiro.guardar(Data("primeiro-sintetico".utf8), em: "acesso")
         try chaveiro.guardar(Data("segundo-sintetico".utf8), em: "acesso")
@@ -45,5 +49,6 @@ final class ChaveiroTests: XCTestCase {
         try chaveiro.apagar("acesso")
         XCTAssertNil(try chaveiro.ler("acesso"))
         XCTAssertNoThrow(try chaveiro.apagar("acesso"))
+        XCTAssertTrue(try chaveiro.nomes().isEmpty)
     }
 }

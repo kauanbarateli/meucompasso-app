@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { movimentoDaTarefa } from "../contrato.ts";
 import {
   COLUNAS_DO_QUADRO,
+  colunaDoQuadro,
   ordenarColunaDoQuadro,
   planejarOrdemNoQuadro,
   situacaoDoMovimento,
@@ -31,19 +32,22 @@ export const moverTarefa: ComandoComImpedimento = {
       return atual && { ...atual, campos: { board_move: null } };
     },
     async atualizar(contexto, id, alteracao) {
-      const { column, before_id } = (alteracao.campos as z.infer<typeof movimentoDaTarefa>)
-        .board_move;
+      const { source_column, column, before_id } = (
+        alteracao.campos as z.infer<typeof movimentoDaTarefa>
+      ).board_move;
       const lidas = await tarefasComPosicao(contexto)
         .clearSelect()
         .select(["tasks.id", "tasks.status", "task_positions.position"])
         .execute();
       const linhas = lidas.map((linha) => ({ ...linha, id: linha.id as Id }));
       const atual = linhas.find((linha) => linha.id === id);
-      const situacao = atual && situacaoDoMovimento(atual.status, column);
+      const situacao =
+        atual &&
+        (source_column === column ? atual.status : situacaoDoMovimento(atual.status, column));
       if (!atual || !situacao) throw new Error("Tarefa indisponível durante o movimento.");
 
       const posicoes = planejarOrdemNoQuadro(linhas, id, {
-        coluna: column,
+        coluna: source_column === column ? (colunaDoQuadro(atual.status) ?? column) : column,
         antesDe: before_id as Id | null,
       });
       await tabelas(contexto)

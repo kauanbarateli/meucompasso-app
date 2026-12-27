@@ -1,7 +1,7 @@
 "use client";
 
 /** A entrada mínima. Não há quadro no Figma: só componentes do pacote. */
-import { Bloco, Botao, Campo, CampoSenha } from "@app/ui";
+import { Bloco, Botao, Campo, CampoSenha, useHidratado } from "@app/ui";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import "./entrada.css";
 import { RodapeLegal } from "./rodape-legal.tsx";
@@ -45,6 +45,7 @@ export function Entrada({
   /** Resolve quando a sessão existe. A mensagem do erro vai para a pessoa. */
   entrar(dados: { email: string; senha: string }): Promise<void>;
 }) {
+  const hidratado = useHidratado();
   const campoSenha = useRef<HTMLInputElement>(null);
   const emAndamento = useRef(false);
   const [enviando, setEnviando] = useState(false);
@@ -100,7 +101,7 @@ export function Entrada({
               {falha}
             </span>
           )}
-          <Botao type="submit" variante="horizonte" carregando={enviando}>
+          <Botao type="submit" variante="horizonte" carregando={enviando} disabled={!hidratado}>
             Entrar
           </Botao>
         </form>

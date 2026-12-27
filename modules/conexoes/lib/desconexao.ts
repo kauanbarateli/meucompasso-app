@@ -3,6 +3,7 @@ import type { Canal, Comando, Contexto, DadosDaConta } from "@app/servidor/modul
 import { desconexao } from "../contrato.ts";
 import { passar } from "../dominio.ts";
 import { apagarPedido, bloquearIdentidadeDosPedidos } from "./autorizacao.ts";
+import { apagarCalendariosDoGoogle, GOOGLE } from "./calendarios-google.ts";
 import { acabouPrazoDaExclusao, encerrarRevogacao, garantirRevogacao, RENOVAR } from "./ciclo.ts";
 import { carregarContas } from "./consulta.ts";
 import { em, travarTrabalhos } from "./fila.ts";
@@ -58,6 +59,7 @@ async function desligar(
     retry_count: 0,
     ...inicioDaExclusao,
   });
+  if (conexao.servico === GOOGLE) await apagarCalendariosDoGoogle(contexto, id);
   await fontes.provedores
     .get(conexao.servico)
     ?.apagarConteudo?.(contexto, { conexao: id, permissoes: null });
@@ -144,7 +146,14 @@ export function dadosDasConexoes(fontes: FontesDoModulo): DadosDaConta {
   return {
     async exportar(contexto) {
       const { conexoes, permissoes } = await carregarContas(contexto);
+      const calendarios = await contexto.banco
+        .selectFrom("google_calendars")
+        .select(["id", "connection_id", "name", "visible"])
+        .where("owner_id", "=", contexto.titular)
+        .orderBy("id")
+        .execute();
       return {
+        ...(calendarios.length > 0 && { calendarios }),
         conexoes: conexoes.map(
           ({ id, servico, rotulo, situacao, motivo, conectadaEm, atualizadaEm }) => ({
             id,
