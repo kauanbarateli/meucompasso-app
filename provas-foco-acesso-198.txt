@@ -1,0 +1,32 @@
+provas/foco-acesso-198 (db961557ffc3c9920348cd6625ee30a2c506cf79): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 59 s, 85 passaram, 13 falharam, 0 pulados
+  1x cadastra o que a pessoa prometeu, com a marca da regra, e não o que é de outra ⇒ AssertionError: expected [] to deeply equal [ 'Envio a proposta amanhã', …(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/regras-pessoais.banco.test.ts:271:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  1x a mesma sugestão processada duas vezes cria uma tarefa ⇒ AssertionError: expected [] to deeply equal [ 'Envio a proposta amanhã', …(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/regras-pessoais.banco.test.ts:289:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  1x desfazer tira só o que a regra criou e a pessoa não alterou ⇒ Error: Falta a tarefa. at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/regras-pessoais.banco.test.ts:309:23 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5
+  1x desfazer um item deixa o outro ⇒ Error: Falta o item. at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/regras-pessoais.banco.test.ts:332:20 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1
+  1x três execuções desfeitas na semana pausam a regra e explicam ⇒ Error: Falta a execução. at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/regras-pessoais.banco.test.ts:346:26 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest
+  1x desligar vale para a procura que a regra já tinha pedido ⇒ ReferenceError: anotarNoDiario is not defined at procurarPorRegra (/home/runner/work/meucompasso-app/meucompasso-app/modules/reunioes/lib/sugestoes.ts:516:3) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.analisar (/home/runner/work/meucompasso-app/meu
+  1x passar do limite do dia não cria o item e avisa ⇒ AssertionError: expected [] to have a length of 20 but got +0 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:186
+  1x B não vê, não desliga e não desfaz a regra de A ⇒ Error: Falta a execução. at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/regras-pessoais.banco.test.ts:447:33 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest
+  1x a regra e o histórico saem na cópia e somem com a exclusão da conta ⇒ AssertionError: expected [] to have a length of 1 but got +0 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1864
+  1x a cópia eliminada da lixeira do Drive não retorna num reenvio antigo ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro.banco.test.ts:486:5 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_mo
+  1x o resumo e as sugestões saem junto com a reunião, e a tarefa aceita fica ⇒ AssertionError: expected 'rejected' to be 'applied' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro.banco.test.ts:1440:39 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  1x transcrição de conta nova conta nos bytes e gravações, mas o reenvio não cobra outra vez ⇒ TypeError: headers.set is not a function at Object.tratar (/home/runner/work/meucompasso-app/meucompasso-app/modules/reunioes/servidor.ts:875:43) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/t
+  1x revisão na conta nova substitui os bytes antigos e conta como nova gravação ⇒ TypeError: headers.set is not a function at Object.tratar (/home/runner/work/meucompasso-app/meucompasso-app/modules/reunioes/servidor.ts:875:43) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/t
+  diferença: - [
+  diferença: -   "Envio a proposta amanhã",
+  diferença: -   "Mando o relatório sexta-feira",
+  diferença: - ]
+  diferença: + []
+  diferença: - 20
+  diferença: + 0
+  diferença: - 1
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "id": "019cf6f2-4b00-7697-894f-fcc9c31d9864",
+  diferença: +   },
+  diferença: +     "id": "019cf6f2-4b00-77b7-aabb-ddc5dac5846d",
+  diferença: + ]
