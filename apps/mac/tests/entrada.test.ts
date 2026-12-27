@@ -301,6 +301,85 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     await app.ate(comTexto("Nenhuma tarefa para hoje."));
   });
 
+  it("o aviso que fica na janela abre o aceite por cima dela, e o rascunho não se perde", async () => {
+    await escreverNaJanela("Rascunho antes do texto novo");
+    await app.js(`document.documentElement.dataset.mesmaPagina = "sim"; return true;`);
+    const aceite = `document.querySelector(".casca-aceite")`;
+    const link = `[...document.querySelectorAll("dialog a")].find((a) => a.textContent === "Ler e aceitar os textos")`;
+    const noAceite = (nome: string) =>
+      app.js(`
+        [...document.querySelectorAll(".casca-aceite button")].find((b) => b.textContent.trim() === ${JSON.stringify(nome)}).click();
+        return true;
+      `);
+    const intacto = async () => {
+      await app.ate(`!${aceite}`);
+      expect(await mesmaPagina(), "o documento não foi trocado").toBe(true);
+      expect(await app.js<string>(`return ${campoDaTarefa}.value;`)).toBe(
+        "Rascunho antes do texto novo",
+      );
+    };
+
+    servico.estado.aceitesPendentes.add(CONTA_A);
+    await app.js(clicar("Salvar tarefa"));
+    await app.ate(aceite);
+    servico.estado.aceitesPendentes.delete(CONTA_A);
+    await noAceite("Já aceitei");
+    await app.ate(`!${aceite}`);
+    await app.ate(link);
+
+    await app.js(`${link}.click(); return true;`);
+    await app.ate(aceite);
+    expect(await mesmaPagina()).toBe(true);
+    await fotografar("aceite-por-cima-da-janela");
+    await noAceite("Cancelar");
+    await intacto();
+
+    await app.js(`${link}.click(); return true;`);
+    await app.ate(aceite);
+    await app.js(`history.back(); return true;`);
+    await intacto();
+
+    // Pedido de janela nova, como o do menu de contexto. O de fora é o controle: ele chega ao
+    // Swift, que o entrega ao navegador; o do pacote não pode carregar por cima deste documento.
+    const emJanelaNova = (endereco: string) =>
+      app.js(`
+        const a = document.createElement("a");
+        a.href = ${JSON.stringify(endereco)};
+        a.target = "_blank";
+        document.querySelector("dialog").append(a);
+        a.click();
+        a.remove();
+        return true;
+      `);
+    await emJanelaNova("https://exemplo.invalid/controle");
+    await pausa(500);
+    expect((await app.estado()).abertosFora.at(-1)).toBe("https://exemplo.invalid/controle");
+    await emJanelaNova("pacote://app/tarefas");
+    await pausa(1_500);
+    await intacto();
+
+    // Sem data, para a lista de hoje dos passos seguintes continuar vazia.
+    await app.js(`
+      const prazo = document.querySelector("dialog select");
+      prazo.value = "sem_data";
+      prazo.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    `);
+    await app.js(clicar("Salvar tarefa"));
+    await app.ate(comTexto("Tarefa salva"));
+    // Uma tarefa só: o envio recusado vai de novo como estava, com a mesma operação, e o prazo
+    // mudado depois segue como edição dela.
+    const feitos = servico.estado.envios.map(
+      (envio) => JSON.parse(envio.operacao) as { command: string; entity_id: string },
+    );
+    expect(feitos.map((feito) => feito.command)).toEqual(["criarTarefa", "editarTarefa"]);
+    expect(new Set(feitos.map((feito) => feito.entity_id)).size).toBe(1);
+    // Os casos seguintes contam os envios do começo.
+    servico.estado.envios.length = 0;
+    await app.js(`document.querySelector("dialog .dialogo-fechar").click(); return true;`);
+    await app.ate(`!document.querySelector("dialog")`);
+  });
+
   it("acesso encerrado pausa; entrar de novo é a mesma instalação", async () => {
     servico.encerrar();
     await app.js(`window.dispatchEvent(new Event("focus")); return true;`);
@@ -615,7 +694,7 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     // Uma ordem para todos os valores: a resposta vem na mesma sequência.
     const procurar = (valores: string[]) =>
       app.ordem<{
-        achados: { arquivos: string[]; registros: number }[];
+        achados: { arquivos: string[]; registros?: number }[];
         lidos: number;
         entradas?: number;
       }>({ acao: "procurar", valor: valores.join("\n") });
@@ -628,6 +707,8 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
     expect(segredos.length).toBeGreaterThan(5);
     const { achados } = await procurar(segredos);
     expect(achados).toHaveLength(segredos.length);
+    // Sem a leitura do registro do sistema a prova reprova, nas duas buscas.
+    expect(controle.achados[0]?.registros, "o registro do sistema foi lido").toBeDefined();
     for (const [i, valor] of segredos.entries()) {
       expect(pagina.includes(valor), "na página").toBe(false);
       expect(comArgumentos.includes(valor), "em argumento de processo").toBe(false);

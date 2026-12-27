@@ -21,6 +21,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { textosAtuais } from "../../web/legal/textos.ts";
 
 const PASTA = process.env.ENSAIO_DO_APP ?? "";
+const ENSAIO_DO_COFRE = process.env.ENSAIO_DO_COFRE === "1";
 const RAIZ = fileURLToPath(new URL("../../../", import.meta.url));
 const lerJson = (caminho: string) => JSON.parse(readFileSync(caminho, "utf8"));
 const { arquivo } = lerJson(join(RAIZ, "apps/mac/identidade.json"));
@@ -41,6 +42,9 @@ interface Estado {
 }
 
 interface App {
+  processo: number;
+  /** Resolve quando o processo acaba. */
+  fim: Promise<void>;
   janela: number;
   ordem<T = Record<string, unknown>>(ordem: Record<string, string>): Promise<T>;
   estado(): Promise<Estado>;
@@ -117,7 +121,13 @@ async function abrir(pasta: string, { semRede = false } = {}): Promise<App> {
     ? spawn("/usr/bin/sandbox-exec", ["-p", SEM_REDE, binario(pasta)])
     : spawn(binario(pasta));
   abertos.add(processo);
-  const fim = new Promise<void>((pronto) => processo.on("exit", () => pronto()));
+  const fim = new Promise<void>((pronto) =>
+    processo.on("exit", () => {
+      // Quem já saiu não volta a sair: a limpeza esperaria por um fim que já passou.
+      abertos.delete(processo);
+      pronto();
+    }),
+  );
   const respostas: Record<string, unknown>[] = [];
   const espera: ((resposta: Record<string, unknown>) => void)[] = [];
   createInterface({ input: processo.stdout }).on("line", (linha) => {
@@ -143,6 +153,8 @@ async function abrir(pasta: string, { semRede = false } = {}): Promise<App> {
   const { janela } = (await ler()) as { janela: number };
 
   const app: App = {
+    processo: processo.pid as number,
+    fim,
     janela,
     async ordem<T>(ordem: Record<string, string>) {
       const pedido = JSON.stringify(ordem);
@@ -182,6 +194,21 @@ async function abrir(pasta: string, { semRede = false } = {}): Promise<App> {
   return app;
 }
 
+/** O pedido de encerrar que o desligamento do Mac e o Dock mandam, sem ser o sinal do processo. */
+function pedirAoSistemaParaEncerrar(app: App) {
+  const roteiro = `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${app.processo}).terminate`;
+  execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", roteiro]);
+}
+
+/** Falha se o app não sair no limite. */
+async function saiuEm(app: App, limiteMs: number) {
+  let relogio: NodeJS.Timeout | undefined;
+  const estourou = new Promise<never>((_, falhou) => {
+    relogio = setTimeout(() => falhou(new Error(`O app não saiu em ${limiteMs} ms.`)), limiteMs);
+  });
+  await Promise.race([app.fim, estourou]).finally(() => clearTimeout(relogio));
+}
+
 /** Só a janela do app, pelo número dela. */
 function capturar(app: App, nome: string) {
   execFileSync("/usr/sbin/screencapture", ["-x", "-o", `-l${app.janela}`, `${PROVAS}/${nome}.png`]);
@@ -215,7 +242,11 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     servidor = spawn(
       process.execPath,
       ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(PORTA + 1000)],
-      { cwd: join(RAIZ, "apps/web"), stdio: "ignore" },
+      {
+        cwd: join(RAIZ, "apps/web"),
+        stdio: "ignore",
+        env: { ...process.env, ...(ENSAIO_DO_COFRE && { COFRE_CONTAS_DE_TESTE: titularDoEnsaio }) },
+      },
     );
     for (let vez = 0; ; vez++) {
       if ((await fetch(`${origem}/entrar`).catch(() => null))?.ok) break;
@@ -301,6 +332,29 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     }
   }
 
+  it.skipIf(!ENSAIO_DO_COFRE)("configura o Cofre pela sessão de ensaio do pacote", async () => {
+    const app = await abrir(instalada);
+    await app.ate("document.querySelector('a[href=\"/cofre\"]')");
+    await app.js("document.querySelector('a[href=\"/cofre\"]').click();");
+    await app.ate(comTexto("Cofre bloqueado"));
+    expect((await app.estado()).url).toBe("pacote://app/cofre");
+    await app.js(clicar("Configurar Cofre"));
+    await app.ate(comTexto("Crie a senha do Cofre"));
+    await app.js(`
+      const input = document.getElementById("cofre-senha-propria");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Senha sintética do ensaio nativo ☆");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      document.querySelector(".cofre-tela input[type=checkbox]").click();
+    `);
+    await app.js(clicar("Gerar chave"));
+    await app.ate('document.querySelector(".cofre-chave")?.textContent.length === 44');
+    capturar(app, "cofre-chave-sintetica");
+    await app.js(clicar("Interromper configuração"));
+    await app.ate(comTexto("Retomar configuração"));
+    expect(await app.js('return !document.querySelector(".cofre-chave");')).toBe(true);
+    await app.fechar();
+  });
+
   it("mostra o Painel do pacote e grava uma tarefa pela ponte", async () => {
     const app = await abrir(instalada);
     await app.ate(comTexto("Nenhuma tarefa para hoje."));
@@ -358,7 +412,9 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.menu("Painel");
     await app.ate(comTexto("Tarefas de hoje"));
     expect((await app.estado()).url).toBe("pacote://app/");
-    await app.fechar();
+    // Sem texto por salvar, encerrar não pergunta nada.
+    await app.menu(`Encerrar ${NOME}`);
+    await app.fim;
   });
 
   it("cria, conclui e reabre sem rede e repete uma única vez após KILL e resposta perdida", async () => {
@@ -565,7 +621,21 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     });
 
     rede.controle.cortar = false;
+    // Com o texto na janela, ⌘R pergunta antes: continuar fica no mesmo documento, com o texto.
+    const pergunta = `document.querySelector(".casca-descarte")`;
+    await app.js(`window.marcaDoEnsaio = true;`);
     await app.menu("Recarregar");
+    await app.ate(pergunta);
+    await app.js(clicar("Continuar editando"));
+    await app.ate(`!${pergunta}`);
+    expect(
+      await app.js(
+        `return [window.marcaDoEnsaio, document.querySelector("dialog[open] input").value];`,
+      ),
+    ).toEqual([true, TITULO]);
+    await app.menu("Recarregar");
+    await app.ate(pergunta);
+    await app.js(clicar("Descartar"));
     await app.ate(comTexto("Tarefa salva"));
     capturar(app, "retomada");
     await app.js(clicar("Voltar ao painel"));
@@ -576,6 +646,79 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       await app.js(`return document.body.innerText.split(${JSON.stringify(TITULO)}).length - 1;`),
     ).toBe(1);
     await app.fechar();
+  });
+
+  it("sem texto por salvar, o sinal e o pedido do sistema encerram na hora", async () => {
+    for (const encerrar of [
+      (app: App) => process.kill(app.processo, "SIGTERM"),
+      pedirAoSistemaParaEncerrar,
+    ]) {
+      const app = await abrir(instalada);
+      await app.ate(comTexto("Tarefa do ensaio"));
+      encerrar(app);
+      await saiuEm(app, 3_000);
+    }
+  });
+
+  it("com texto por salvar, Ir > Painel e Encerrar perguntam antes", async () => {
+    const app = await abrir(instalada);
+    await app.ate(comTexto("Tarefa do ensaio"));
+    const pergunta = `document.querySelector(".casca-descarte")`;
+    const campo = `document.querySelector("dialog[open] input")`;
+    const escrever = async () => {
+      await app.js(`document.querySelector('button[aria-label="Adicionar tarefa"]').click();`);
+      await app.ate(campo);
+      await app.js(`
+        const campo = ${campo};
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, "Ainda por salvar");
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+      `);
+    };
+    await escrever();
+    for (const pedir of [
+      () => app.menu("Painel"),
+      () => app.menu(`Encerrar ${NOME}`),
+      async () => pedirAoSistemaParaEncerrar(app),
+    ]) {
+      await pedir();
+      await app.ate(pergunta);
+      await app.js(clicar("Continuar editando"));
+      await app.ate(`!${pergunta}`);
+      expect(await app.js(`return ${campo}.value;`)).toBe("Ainda por salvar");
+    }
+    await app.menu("Painel");
+    await app.ate(pergunta);
+    await app.js(clicar("Descartar"));
+    await app.ate(`!${campo} && ${comTexto("Tarefa do ensaio")}`);
+
+    await escrever();
+    await app.menu(`Encerrar ${NOME}`);
+    await app.ate(pergunta);
+    // O clique sai depois da resposta desta ordem: o app acaba em seguida.
+    await app.js(`setTimeout(() => { ${clicar("Descartar")} }, 100);`);
+    await app.fim;
+  });
+
+  it("com a página travada, ⌘R recarrega e o pedido do sistema encerra assim mesmo", async () => {
+    const app = await abrir(instalada);
+    await app.ate(comTexto("Tarefa do ensaio"));
+    // O laço tem fim: um conserto que falhe não deixa um processo preso para sempre.
+    const travar = async () => {
+      await app.js(`
+        window.marcaDoEnsaio = true;
+        setTimeout(() => { const fim = Date.now() + 30_000; while (Date.now() < fim); }, 100);
+      `);
+      await pausa(500);
+    };
+    await travar();
+    await app.menu("Recarregar");
+    // A casca espera 2 segundos pela resposta antes de trocar a janela web.
+    await pausa(3_000);
+    await app.ate(`!window.marcaDoEnsaio && ${comTexto("Tarefa do ensaio")}`);
+    // Travada de novo, o pedido do sistema encerra no prazo da casca, de 2 segundos.
+    await travar();
+    pedirAoSistemaParaEncerrar(app);
+    await saiuEm(app, 5_000);
   });
 
   it("manda o link externo ao navegador do sistema, sem mudar a janela", async () => {

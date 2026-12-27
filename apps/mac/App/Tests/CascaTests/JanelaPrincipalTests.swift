@@ -5,6 +5,27 @@ import XCTest
 
 @MainActor
 final class JanelaPrincipalTests: XCTestCase {
+    // Os membros só existem na compilação de ensaio: `swift test -Xswiftc -DENSAIO`.
+    #if ENSAIO
+        func testDizerSeEstaAtivaDeForaDaLinhaPrincipalNaoDerruba() {
+            let conteudo = NSView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820))
+            let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: conteudo, autosave: nil)
+            // Sem ir à tela ela não é a ativa; com o interruptor do ensaio, diz que é.
+            for ligado in [false, true] {
+                janela.comoAtivaNoEnsaio = ligado
+                let respondeu = expectation(description: "respondeu fora da linha principal")
+                Thread.detachNewThread {
+                    XCTAssertFalse(Thread.isMainThread)
+                    // Pelo Objective-C, como o WebKit pergunta.
+                    XCTAssertEqual(janela.value(forKey: "isKeyWindow") as? Bool, ligado)
+                    XCTAssertEqual(janela.value(forKey: "isMainWindow") as? Bool, ligado)
+                    respondeu.fulfill()
+                }
+                wait(for: [respondeu], timeout: 5)
+            }
+        }
+    #endif
+
     func testJanelaComecaComMinimoENavegacaoNativa() {
         let conteudo = NSView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820))
         let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: conteudo, autosave: nil)

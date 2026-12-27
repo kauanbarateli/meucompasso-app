@@ -147,9 +147,11 @@ function Acoes({
         <Icone nome="acoes" tamanho={16} />
       </summary>
       <div className="drive-acoes-opcoes">
-        <Botao variante="texto" onClick={() => escolher(abrir)}>
-          Abrir
-        </Botao>
+        {item.origin !== "timbro" && (
+          <Botao variante="texto" onClick={() => escolher(abrir)}>
+            Abrir
+          </Botao>
+        )}
         <Botao variante="texto" onClick={() => abrirAcao("mover")}>
           Mover
         </Botao>
@@ -870,19 +872,43 @@ function DriveOnline({
                     {prontos.map((item) => (
                       <tr key={item.id}>
                         <th scope="row">
-                          <Botao
-                            variante="texto"
-                            className="drive-nome"
-                            onClick={() => void abrir(item)}
-                          >
-                            <span className="drive-tipo-icone" data-cor={cor(item.id)}>
-                              <Icone nome="arquivo" tamanho={19} />
+                          {item.origin === "timbro" ? (
+                            <span className="drive-nome">
+                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
+                                <Icone nome="arquivo" tamanho={19} />
+                              </span>
+                              <span>
+                                {item.name}
+                                <span className="drive-leitura-pendente">
+                                  Leitura ainda não disponível
+                                </span>
+                              </span>
                             </span>
-                            {item.name}
-                          </Botao>
+                          ) : (
+                            <Botao
+                              variante="texto"
+                              className="drive-nome"
+                              onClick={() => void abrir(item)}
+                            >
+                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
+                                <Icone nome="arquivo" tamanho={19} />
+                              </span>
+                              {item.name}
+                            </Botao>
+                          )}
                         </th>
-                        <td>{TIPOS[item.media_type ?? ""] ?? "Arquivo"}</td>
-                        <td>{item.origin === "upload" ? "Enviado por você" : item.origin}</td>
+                        <td>
+                          {item.origin === "timbro"
+                            ? "Transcrição"
+                            : (TIPOS[item.media_type ?? ""] ?? "Arquivo")}
+                        </td>
+                        <td>
+                          {item.origin === "timbro"
+                            ? "Timbro"
+                            : item.origin === "upload"
+                              ? "Enviado por você"
+                              : item.origin}
+                        </td>
                         <td>
                           <time dateTime={new Date(item.modified_at).toISOString()}>
                             {data.format(new Date(item.modified_at))}
