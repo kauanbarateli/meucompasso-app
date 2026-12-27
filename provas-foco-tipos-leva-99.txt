@@ -1,0 +1,22 @@
+provas/foco-tipos-leva-99 (340cb493042c0327367f04b15122eab2e9a8d500): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  packages/servidor/tests/fila-de-email.banco.test.ts(783,1): error TS2578: Unused '@ts-expect-error' directive.
+  packages/servidor/tests/fila-de-email.banco.test.ts(785,20): error TS2554: Expected 3 arguments, but got 2.
+  packages/servidor/tests/fila-de-email.banco.test.ts(783,1): error TS2578: Unused '@ts-expect-error' directive.
+  packages/servidor/tests/fila-de-email.banco.test.ts(785,20): error TS2554: Expected 3 arguments, but got 2.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1739 files in 1474ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
