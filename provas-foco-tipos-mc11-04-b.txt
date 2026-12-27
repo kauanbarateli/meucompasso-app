@@ -1,0 +1,50 @@
+provas/foco-tipos-mc11-04-b (60d6f7a2ed87e88103f13dbe72999cdb855e350f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 32 s
+  $ tsc -b
+  modules/agenda/lib/alterar-google.tsx(130,14): error TS2339: Property 'calendar_is_owner' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_in
+  modules/agenda/lib/alterar-google.tsx(130,38): error TS2339: Property 'organizer_self' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incom
+  modules/agenda/lib/alterar-google.tsx(130,58): error TS2339: Property 'guests_can_modify' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_in
+  modules/agenda/lib/alterar-google.tsx(132,52): error TS2339: Property 'organizer_self' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incom
+  modules/agenda/lib/alterar-google.tsx(155,35): error TS2339: Property 'recurring' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomplete
+  modules/agenda/lib/alterar-google.tsx(290,25): error TS2339: Property 'write_granted' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomp
+  modules/agenda/lib/alterar-google.tsx(593,17): error TS2339: Property 'recurring' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomplete
+  modules/agenda/lib/alterar-google.tsx(606,26): error TS2339: Property 'write_granted' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomp
+  modules/agenda/lib/alterar-google.tsx(621,20): error TS2339: Property 'write_granted' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomp
+  modules/agenda/lib/detalhe-externo.tsx(286,26): error TS2339: Property 'calendar_is_owner' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_i
+  modules/agenda/lib/detalhe-externo.tsx(286,55): error TS2339: Property 'organizer_self' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_inco
+  modules/agenda/lib/detalhe-externo.tsx(286,80): error TS2339: Property 'guests_can_modify' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_i
+  modules/conexoes/lib/calendarios-google.ts(302,9): error TS2322: Type '{ id: string; nome: string; propria?: boolean | undefined; }[] | null' is not assignable to type 'CalendarioDoGoogle[] | null'.
+    Type '{ id: string; nome: string; propria?: boolean | undefined; }[]' is not assignable to type 'CalendarioDoGoogle[]'.
+      Type '{ id: string; nome: string; propria?: boolean | undefined; }' is not assignable to type 'CalendarioDoGoogle' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+        Types of property 'propria' are incompatible.
+          Type 'boolean | undefined' is not assignable to type 'boolean'.
+            Type 'undefined' is not assignable to type 'boolean'.
+  modules/conexoes/lib/eventos-google.ts(506,33): error TS2379: Argument of type '{ id: string; cancelado: boolean; versao?: string | null | undefined; organiza?: boolean | undefined; convidadosPodemMudar?: boolean | undefined; titulo: string | null; inicio: { dia: string | null; instante: string | nu
+    Types of property 'versao' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | null'.
+        Type 'undefined' is not assignable to type 'string | null'.
+  apps/web/tests/conexoes/agenda-escrita.banco.test.ts(69,67): error TS2345: Argument of type 'Id | null' is not assignable to parameter of type 'Id | undefined'.
+    Type 'null' is not assignable to type 'Id | undefined'.
+  modules/agenda/lib/alterar-google.tsx(130,14): error TS2339: Property 'calendar_is_owner' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_in
+  modules/agenda/lib/alterar-google.tsx(130,38): error TS2339: Property 'organizer_self' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incom
+  modules/agenda/lib/alterar-google.tsx(130,58): error TS2339: Property 'guests_can_modify' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_in
+  modules/agenda/lib/alterar-google.tsx(132,52): error TS2339: Property 'organizer_self' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incom
+  modules/agenda/lib/alterar-google.tsx(155,35): error TS2339: Property 'recurring' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomplete
+  modules/agenda/lib/alterar-google.tsx(290,25): error TS2339: Property 'write_granted' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomp
+  modules/agenda/lib/alterar-google.tsx(593,17): error TS2339: Property 'recurring' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomplete
+  modules/agenda/lib/alterar-google.tsx(606,26): error TS2339: Property 'write_granted' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomp
+  modules/agenda/lib/alterar-google.tsx(621,20): error TS2339: Property 'write_granted' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_incomp
+  modules/agenda/lib/detalhe-externo.tsx(286,26): error TS2339: Property 'calendar_is_owner' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_i
+  modules/agenda/lib/detalhe-externo.tsx(286,55): error TS2339: Property 'organizer_self' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_inco
+  modules/agenda/lib/detalhe-externo.tsx(286,80): error TS2339: Property 'guests_can_modify' does not exist on type '{ connection_id: string; connection_label: string; event_id: string; title: string | null; location: string | null; meeting_url: string | null; self_response: string | null; attendees_i
+  modules/conexoes/lib/calendarios-google.ts(302,9): error TS2322: Type '{ id: string; nome: string; propria?: boolean | undefined; }[] | null' is not assignable to type 'CalendarioDoGoogle[] | null'.
+    Type '{ id: string; nome: string; propria?: boolean | undefined; }[]' is not assignable to type 'CalendarioDoGoogle[]'.
+      Type '{ id: string; nome: string; propria?: boolean | undefined; }' is not assignable to type 'CalendarioDoGoogle' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+        Types of property 'propria' are incompatible.
+          Type 'boolean | undefined' is not assignable to type 'boolean'.
+            Type 'undefined' is not assignable to type 'boolean'.
+  modules/conexoes/lib/eventos-google.ts(506,33): error TS2379: Argument of type '{ id: string; cancelado: boolean; versao?: string | null | undefined; organiza?: boolean | undefined; convidadosPodemMudar?: boolean | undefined; titulo: string | null; inicio: { dia: string | null; instante: string | nu
+    Types of property 'versao' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | null'.
