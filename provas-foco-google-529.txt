@@ -1,0 +1,4 @@
+provas/foco-google-529 (94084175190666ed665d6dcce98c016026d31c1c): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 182 s, 1119 passaram, 0 falharam, 182 pulados
