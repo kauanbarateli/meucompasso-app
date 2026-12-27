@@ -1,0 +1,4 @@
+provas/so-mac-swift-sair-pendente (3ae21f19c3af4f5bb612ba6bbc09df8e06e95226): VERDE
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: success, 188 s, 246 passaram, 0 falharam, 1 pulados
