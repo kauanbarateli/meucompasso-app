@@ -1,50 +1,50 @@
-provas/foco-tipos-recebimento (9efb2a919d9ddb1dc724f1e859b9acc6510b2647): VERMELHO
+provas/foco-tipos-recebimento (c26dfdabfa2b5530785e36ded8b11e1eae218ef3): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 16 s
+tipos: failure, 24 s
   $ tsc -b
   $ biome check --error-on-warnings .
-  modules/reunioes/lib/pedido.ts:19:22 lint/complexity/noUselessEscapeInRegex  FIXABLE  ━━━━━━━━━━━━━━
-    i The character doesn't need to be escaped.
-      17 │ function conferirEstrutura(texto: string) {
-      18 │   const niveis: Nivel[] = [];
-    > 19 │   const sinais = /[{}\[\]",:]/g;
-         │                      ^^
-      20 │   let chave = "";
-      21 │   for (let sinal = sinais.exec(texto); sinal !== null; sinal = sinais.exec(texto)) {
-    i The character should only be escaped if it is outside a character class or under the `v` flag.
-    i Safe fix: Unescape the character.
-      19 │ ··const·sinais·=·/[{}\[\]",:]/g;
-         │                      -
-  apps/web/roteiro/drive-capturas.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  contracts/timbro/v1/openapi.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
-      757 757 │   }
-      758 758 │
-      759     │ - test("transcrição·no·Drive·indica·origem·e·leitura·indisponível",·async·({·app,·browserName,·casca,·page·})·=>·{
-          759 │ + test("transcrição·no·Drive·indica·origem·e·leitura·indisponível",·async·({
-          760 │ + ··app,
-          761 │ + ··browserName,
-          762 │ + ··casca,
-          763 │ + ··page,
-          764 │ + })·=>·{
-      760 765 │     const capturar = casca === "next" && browserName === "chromium";
-      761 766 │     const combinacoes = capturar
+       30  30 │               "type": "object",
+       31  31 │               "additionalProperties": false,
+       32     │ - ············"required":·[
+       33     │ - ··············"sessionId",
+       34     │ - ··············"noticeVersion",
+       35     │ - ··············"mode"
+       36     │ - ············],
+           32 │ + ············"required":·["sessionId",·"noticeVersion",·"mode"],
+       37  33 │               "properties": {
+       38  34 │                 "sessionId": {
       ······· │
-      770 775 │     const dados = { ...dadosDoDrive(), items: [transcricao] };
-      771 776 │     if (casca === "memoria") {
-      772     │ - ····await·page.evaluate((drive)·=>·{·window.memoria.drive·=·drive;·},·dados);
-          777 │ + ····await·page.evaluate((drive)·=>·{
-          778 │ + ······window.memoria.drive·=·drive;
-          779 │ + ····},·dados);
-      773 780 │     } else {
-      774     │ - ····await·page.route("**/api/v1/consultas/drive",·(rota)·=>·rota.fulfill({·json:·{·data:·dados·}·}));
-          781 │ + ····await·page.route("**/api/v1/consultas/drive",·(rota)·=>
-          782 │ + ······rota.fulfill({·json:·{·data:·dados·}·}),
-          783 │ + ····);
-      775 784 │     }
-      776 785 │     await page.getByRole("link", { name: "Drive", exact: true }).click();
-  apps/web/roteiro/memoria/dados.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Formatter would have printed the following content:
-      193 193 │         if (leitura !== undefined) return leitura;
-      194 194 │         if (nome === "drive") {
-      195     │ - ········return·controle.drive·??·{·items:·[],·total_bytes:·0,·trash_bytes:·0,·uploads_available:·false·};
+       97  93 │           "type": "object",
+       98  94 │           "additionalProperties": false,
+       99     │ - ········"required":·[
+      100     │ - ··········"sessionId",
+      101     │ - ··········"publicationId",
+      102     │ - ··········"documentId",
+      103     │ - ··········"revision",
+      104     │ - ··········"status"
+      105     │ - ········],
+           95 │ + ········"required":·["sessionId",·"publicationId",·"documentId",·"revision",·"status"],
+      106  96 │           "properties": {
+      107  97 │             "sessionId": {
+      ······· │
+      125 115 │             },
+      126 116 │             "status": {
+      127     │ - ············"enum":·[
+      128     │ - ··············"received",
+      129     │ - ··············"searchable"
+      130     │ - ············]
+          117 │ + ············"enum":·["received",·"searchable"]
+      131 118 │             }
+      132 119 │           }
+      ······· │
+      135 122 │           "type": "object",
+      136 123 │           "additionalProperties": false,
+      137     │ - ········"required":·[
+      138     │ - ··········"publicationId",
+      139     │ - ··········"status"
+      140     │ - ········],
+          124 │ + ········"required":·["publicationId",·"status"],
+      141 125 │           "properties": {
