@@ -39,7 +39,12 @@ const ENTIDADES = [
     proprios: [
       {
         comando: "moverTarefa",
-        changes: { board_move: { seen: null, next: { column: "done", before_id: null } } },
+        changes: {
+          board_move: {
+            seen: null,
+            next: { source_column: "open", column: "done", before_id: null },
+          },
+        },
       },
       { comando: "iniciarTarefa", changes: { status: { seen: "open", next: "in_progress" } } },
       { comando: "pausarTarefa", changes: { status: { seen: "in_progress", next: "paused" } } },
@@ -435,7 +440,12 @@ describe("toda tabela com dado de pessoa", () => {
     const movimento = await a.comando("moverTarefa", {
       entity_id: tarefa,
       observed_version: 1,
-      changes: { board_move: { seen: null, next: { column: "done", before_id: null } } },
+      changes: {
+        board_move: {
+          seen: null,
+          next: { source_column: "open", column: "done", before_id: null },
+        },
+      },
     });
     expect(movimento.corpo.receipt.result).toBe("applied");
     await contexto(a, ({ banco }) =>

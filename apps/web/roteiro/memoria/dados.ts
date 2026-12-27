@@ -297,8 +297,9 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     if (command === "moverTarefa") {
       const movimento = movimentoDaTarefa.safeParse(novos);
       if (!movimento.success) return null;
-      const { column, before_id } = movimento.data.board_move;
-      const status = situacaoDoMovimento(atual.status, column);
+      const { source_column, column, before_id } = movimento.data.board_move;
+      const status =
+        source_column === column ? atual.status : situacaoDoMovimento(atual.status, column);
       if (!status) return null;
       const chaves = new Map(
         planejarOrdemNoQuadro(estado.tarefas, atual.id, {
