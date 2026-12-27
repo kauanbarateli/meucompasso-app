@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/rascunho.banco.test.ts", "packages/cliente/tests/rascunho.test.ts"], "roteiros": ["rascunhos-recuperacao.spec.ts", "rascunhos-saida.spec.ts"], "projetos": ["next"], "vezes": 1}
