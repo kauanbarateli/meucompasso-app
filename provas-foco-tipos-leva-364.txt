@@ -1,0 +1,4 @@
+provas/foco-tipos-leva-364 (9b19efcfcf58ac0084362d7823607d27fc612f91): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 26 s
