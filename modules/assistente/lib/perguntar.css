@@ -137,3 +137,32 @@ body:has(.assistente-flutuante):has(.captura-flutuante) main {
   place-items: center;
   transform: rotate(-6deg);
 }
+
+/* A regra comum de formulário em janela empilha e dá a altura de uma janela: aqui é uma linha. */
+.assistente-janela .assistente-livre {
+  flex-direction: row;
+  min-height: 0;
+}
+
+.assistente-janela > .dialogo-corpo {
+  padding-bottom: var(--mc-space-24);
+}
+
+.assistente-janela .assistente-sugestoes button {
+  padding-block: var(--mc-space-8);
+}
+
+.assistente-janela a {
+  color: var(--mc-acao-horizonte);
+  overflow-wrap: anywhere;
+}
+
+/* As fontes da resposta (26-2564): uma linha cada, sem marcador. */
+.assistente-janela .assistente-fontes {
+  display: grid;
+  gap: var(--mc-space-2);
+  padding-inline-start: 0;
+  list-style: none;
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}

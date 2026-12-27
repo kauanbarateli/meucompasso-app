@@ -1,5 +1,5 @@
 /** O que a lista, a página e o bloco do Painel mostram do mesmo jeito. */
-import { Botao, Icone } from "@app/ui";
+import { BarraDeProgresso, Botao, Icone } from "@app/ui";
 import type { useSelecaoMultipla } from "@app/ui/selecao-multipla";
 import { type KeyboardEvent, useRef } from "react";
 import { corDoProjeto, fraseDasCanceladas, fraseDoProgresso, type Progresso } from "../dominio.ts";
@@ -12,7 +12,7 @@ export function Avanco({ progresso }: { progresso: Progresso }) {
   if (progresso.porcentagem === null) return null;
   return (
     <span className="projetos-avanco">
-      <progress value={progresso.concluidas} max={progresso.contam} aria-hidden="true" />
+      <BarraDeProgresso valor={progresso.concluidas} total={progresso.contam} aria-hidden="true" />
       <strong>{progresso.porcentagem}%</strong>
     </span>
   );

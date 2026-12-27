@@ -1,4 +1,4 @@
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
+import { Botao, Campo, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
 import { type CoordenadasDoRecorte, RecorteDeImagem } from "@app/ui/recorte-de-imagem";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { CapaNoMac } from "./capa-no-mac.tsx";
@@ -194,9 +194,9 @@ export function JanelaDaCapa({
           />
         ) : (
           <>
-            <label htmlFor="projeto-capa-arquivo">Escolher imagem JPEG ou PNG</label>
-            <input
+            <Campo
               id="projeto-capa-arquivo"
+              rotulo="Escolher imagem JPEG ou PNG"
               type="file"
               accept="image/jpeg,image/png"
               onChange={(evento) => void escolher(evento)}

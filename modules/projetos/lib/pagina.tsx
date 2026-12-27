@@ -197,6 +197,11 @@ function Aberto({
             <Botao variante="texto" onClick={abrir("excluir")}>
               Excluir
             </Botao>
+            {proporCurso && !projeto.arquivado && projeto.progresso.base !== "aulas" && (
+              <Botao variante="suave" onClick={() => proporCurso(projeto.id, projeto.nome)}>
+                Adicionar curso
+              </Botao>
+            )}
           </div>
           {arquivo.falha && (
             <p role="alert" className="erro">
@@ -234,12 +239,6 @@ function Aberto({
           )}
         </Bloco>
       </div>
-
-      {proporCurso && !projeto.arquivado && projeto.progresso.base !== "aulas" && (
-        <Botao variante="contorno" onClick={() => proporCurso(projeto.id, projeto.nome)}>
-          Adicionar curso
-        </Botao>
-      )}
 
       {lido.indisponiveis?.includes("clickup") && <p role="status">ClickUp indisponível</p>}
       <HistoricoDeDelegacoes key={projeto.id} projeto={projeto.id} Retorno={Retorno} />

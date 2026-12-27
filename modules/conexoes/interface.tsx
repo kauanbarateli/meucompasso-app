@@ -385,7 +385,7 @@ function JanelaDeConexao({
   return (
     <Dialogo
       ref={dialogo}
-      className={google ? "conexoes-dialogo-google" : undefined}
+      className="conexoes-dialogo"
       aria-labelledby={tituloId}
       acionador={acionador}
       focoInicialRef={botaoFechar}
@@ -429,7 +429,7 @@ function JanelaDeConexao({
           ) : (
             <>
               <p>{item.rotulo}</p>
-              <p>
+              <p className="conexoes-situacao">
                 <Icone nome={SITUACOES[item.situacao][1]} tamanho={16} />{" "}
                 {SITUACOES[item.situacao][0]}
               </p>
@@ -440,7 +440,8 @@ function JanelaDeConexao({
                 </p>
               )}
               <p>{ultima(item.atualizadaEm, fuso)}</p>
-              <Lista>
+              <h3 className="conexoes-subtitulo">Permissões da conexão</h3>
+              <Lista className="conexoes-permissoes">
                 {item.permissoes.map((permissao) => (
                   <li key={permissao.id}>
                     {permissao.nome}:{" "}
@@ -469,23 +470,27 @@ function JanelaDeConexao({
               )}
               {google &&
                 item.permissoes.some((permissao) => permissao.id === "consultar_fotos") && (
-                  <section aria-label="Autorização de fotos">
+                  <section className="conexoes-grupo" aria-label="Autorização de fotos">
                     <p>
                       As fotos vêm dos contatos e do diretório desta conta e aparecem apenas nos
                       eventos desta conta. Você pode desligar quando quiser.
                     </p>
-                    <Selecao
-                      superficie="janela"
-                      role="switch"
-                      rotulo="Fotos dos participantes"
-                      checked={fotosAtivas}
-                      disabled={ocupado || (!fotosAtivas && !autorizar)}
-                      onChange={(evento) => {
-                        if (evento.currentTarget.checked) confirmarFotos(true);
-                        else void desligarFotos(item);
-                      }}
-                    />
-                    <span>{fotosAtivas ? "Ligado" : "Desligado"}</span>
+                    <div className="conexoes-interruptor">
+                      <Selecao
+                        superficie="janela"
+                        role="switch"
+                        rotulo="Fotos dos participantes"
+                        checked={fotosAtivas}
+                        disabled={ocupado || (!fotosAtivas && !autorizar)}
+                        onChange={(evento) => {
+                          if (evento.currentTarget.checked) confirmarFotos(true);
+                          else void desligarFotos(item);
+                        }}
+                      />
+                      <span className="conexoes-situacao">
+                        {fotosAtivas ? "Ligado" : "Desligado"}
+                      </span>
+                    </div>
                     {!fotosAtivas && !autorizar && (
                       <p>Para autorizar fotos, abra as conexões no navegador.</p>
                     )}
@@ -517,7 +522,7 @@ function JanelaDeConexao({
                       <p>Pesquisa no Gmail: permissão restrita indisponível nesta configuração.</p>
                     );
                   return (
-                    <div>
+                    <div className="conexoes-grupo">
                       <p>
                         O Gmail usa uma permissão restrita, concedida para esta conta. As mensagens
                         não são guardadas.
@@ -550,7 +555,7 @@ function JanelaDeConexao({
                   const servico = servicos.find((s) => s.servico === "google");
                   if (!permissao) return null;
                   return (
-                    <div>
+                    <div className="conexoes-grupo">
                       <p>
                         O envio do Gmail precisa de autorização própria e está disponível somente no
                         simulador.
@@ -572,7 +577,7 @@ function JanelaDeConexao({
                   );
                 })()}
               {podeDesligarAgenda && (
-                <div>
+                <div className="conexoes-grupo">
                   <p>
                     Ao desligar a Agenda, a cópia daqui é apagada. Para voltar a usá-la, desconecte
                     a conta e conecte-a de novo. O Google ainda lista a permissão; para retirá-la,
@@ -588,7 +593,7 @@ function JanelaDeConexao({
                 </div>
               )}
               {podeDesligarDrive && (
-                <div>
+                <div className="conexoes-grupo">
                   <p>
                     Ao desligar o Google Drive, os arquivos escolhidos deixam de ser consultados e a
                     Agenda continua como está. O Google ainda lista a permissão; para retirá-la,

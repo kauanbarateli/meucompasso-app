@@ -7,6 +7,7 @@ import { Botao, CampoEscolha, Esqueleto, Lista, Selecao } from "@app/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { respostaCatalogo } from "./contrato.ts";
 import "./lib/busca.css";
+import "./lib/conexao.css";
 
 export {
   AlterarNoClickUp,
@@ -37,12 +38,15 @@ export function ConteudoClickUp({
   const [catalogo, definirCatalogo] = useState<Catalogo | null>(null);
   const [falha, definirFalha] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);
+  const [pedindoEspacos, definirPedindoEspacos] = useState(false);
+  const leituras = useRef({ pedida: 0, mostrada: 0 });
   const pendentes = useRef(new Map<string, Operacao>());
   const titulo = useId();
   const permitida =
     conexao.permissoes.some((p) => p.id === "consultar_tarefas" && p.concedida) &&
     ["conectado", "conectado_em_parte", "atualizacao_atrasada"].includes(conexao.situacao);
   const ler = useCallback(async () => {
+    const leitura = ++leituras.current.pedida;
     try {
       const dados = respostaCatalogo.parse(
         await cliente.dados.consultar(
@@ -51,10 +55,14 @@ export function ConteudoClickUp({
           { somenteServico: true },
         ),
       );
+      // A resposta de uma leitura antiga não passa por cima de outra mais nova já na tela.
+      if (leitura < leituras.current.mostrada) return;
+      leituras.current.mostrada = leitura;
       definirCatalogo(dados);
       definirFalha(null);
       void revalidarConexao?.();
     } catch {
+      if (leitura < leituras.current.mostrada) return;
       definirFalha("Não foi possível carregar os espaços. Tente de novo.");
     }
   }, [cliente.dados, conexao.id, revalidarConexao]);
@@ -88,8 +96,10 @@ export function ConteudoClickUp({
       definirOcupado(false);
     }
   }
-  function descobrir() {
-    return executar(() =>
+  async function descobrir() {
+    if (ocupado) return;
+    definirPedindoEspacos(true);
+    await executar(() =>
       enviar("descoberta", () =>
         criarOperacao(
           {
@@ -102,6 +112,7 @@ export function ConteudoClickUp({
         ),
       ),
     );
+    definirPedindoEspacos(false);
   }
   function escolher(item: Item, selected: boolean) {
     return executar(() =>
@@ -165,8 +176,10 @@ export function ConteudoClickUp({
   const algumaLista =
     catalogo?.itens.some((item) => item.kind === "list" && item.selected) ?? false;
   const carregando = Boolean(catalogo?.descobrindo || catalogo?.cargas.length);
+  // Vale desde o clique: até a resposta, a lista na tela ainda é a de antes.
+  const buscandoEspacos = pedindoEspacos || Boolean(catalogo?.descobrindo);
   return (
-    <section className="conexoes-calendarios" aria-labelledby={titulo}>
+    <section className="conexoes-calendarios clickup-conexao" aria-labelledby={titulo}>
       <h3 id={titulo}>Espaços e listas</h3>
       <p>Escolha onde buscar suas tarefas. A tarefa original fica no ClickUp.</p>
       {falha && <p role="alert">{falha}</p>}
@@ -185,14 +198,12 @@ export function ConteudoClickUp({
           {catalogo.semResposta && !catalogo.esperando && (
             <p role="status">O ClickUp não respondeu. Tenta de novo sozinho.</p>
           )}
-          {catalogo.descobrindo && !catalogo.esperando && !catalogo.semResposta && (
+          {buscandoEspacos && !catalogo.esperando && !catalogo.semResposta && (
             <p role="status">Buscando espaços e listas…</p>
           )}
-          {!workspaces.length && !catalogo.descobrindo && (
-            <p>Nenhum espaço carregado nesta conexão.</p>
-          )}
+          {!workspaces.length && !buscandoEspacos && <p>Nenhum espaço carregado nesta conexão.</p>}
           {workspaces.map((workspace) => (
-            <div key={workspace.id}>
+            <div key={workspace.id} className="clickup-espaco">
               <h4>{workspace.name}</h4>
               <Lista>
                 {catalogo.itens
@@ -200,7 +211,7 @@ export function ConteudoClickUp({
                     (item) => item.kind === "space" && item.workspace_id === workspace.external_id,
                   )
                   .map((espaco) => (
-                    <li key={espaco.id}>
+                    <li key={espaco.id} className="clickup-espaco">
                       <Selecao
                         rotulo={espaco.name}
                         superficie="janela"
@@ -271,21 +282,23 @@ export function ConteudoClickUp({
                 ))}
             </div>
           ))}
-          <Botao
-            variante="contorno"
-            disabled={ocupado || carregando}
-            onClick={() => void descobrir()}
-          >
-            Atualizar espaços
-          </Botao>
-          <Botao
-            disabled={ocupado || carregando || !algumaLista}
-            onClick={() => void carregar(workspaces)}
-          >
-            {workspaces.some((item) => item.loaded_at)
-              ? "Atualizar agora"
-              : "Trazer minhas tarefas"}
-          </Botao>
+          <div className="clickup-acoes">
+            <Botao
+              variante="contorno"
+              disabled={ocupado || carregando}
+              onClick={() => void descobrir()}
+            >
+              Atualizar espaços
+            </Botao>
+            <Botao
+              disabled={ocupado || carregando || !algumaLista}
+              onClick={() => void carregar(workspaces)}
+            >
+              {workspaces.some((item) => item.loaded_at)
+                ? "Atualizar agora"
+                : "Trazer minhas tarefas"}
+            </Botao>
+          </div>
         </>
       )}
       {falha && (

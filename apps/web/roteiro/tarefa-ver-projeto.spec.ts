@@ -25,6 +25,7 @@ async function preparar(
   app: Casca,
   casca: "next" | "memoria",
   estado: "ligado" | "ausente" | "sem_permissao" = "ligado",
+  desativarProjetos = false,
 ) {
   if (casca === "next") {
     await page.route("**/api/v1/consultas/projetoDaTarefa*", (rota) =>
@@ -44,6 +45,17 @@ async function preparar(
     );
   }
   await app.abrir();
+  if (desativarProjetos) {
+    const resposta = await page.request.get("/api/v1/consultas/escolhasDeModulos", {
+      headers: app.cabecalhos(),
+    });
+    expect(resposta.ok()).toBe(true);
+    const corpo = await resposta.json();
+    for (const area of corpo.data.modulos) if (area.modulo === "projetos") area.desativado = true;
+    await page.route("**/api/v1/consultas/escolhasDeModulos*", (rota) =>
+      rota.fulfill({ json: corpo }),
+    );
+  }
   if (casca === "memoria") {
     await page.evaluate(
       ({ projetoLido, vinculoLido, estadoDaProva }) => {
@@ -60,7 +72,8 @@ async function preparar(
     );
   }
   await app.tarefaDeOntem(TITULO);
-  await page.goto("/tarefas");
+  // A navegação da casca preserva os dados sintéticos mantidos em memória.
+  await page.locator('a[href="/tarefas"]').first().click();
   await page.getByRole("button", { name: TITULO, exact: true }).click();
   const tarefa = page.getByRole("dialog", { name: "Detalhes da tarefa" });
   await expect(tarefa).toBeVisible();
@@ -109,17 +122,12 @@ for (const estado of ["ausente", "sem_permissao"] as const) {
 
 test("com Projetos desativado não oferece o botão", async ({ page, app, casca }) => {
   test.skip(casca !== "next", "a escolha de módulos é simulada na resposta do serviço web");
-  await page.route("**/api/v1/consultas/escolhasDeModulos*", async (rota) => {
-    const resposta = await rota.fetch();
-    const corpo = await resposta.json();
-    for (const area of corpo.data.modulos) if (area.modulo === "projetos") area.desativado = true;
-    await rota.fulfill({ response: resposta, json: corpo });
-  });
-  const tarefa = await preparar(page, app, casca);
+  const tarefa = await preparar(page, app, casca, "ligado", true);
   await tarefa.getByRole("button", { name: "Concluir", exact: true }).click();
   await expect(tarefa.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
   await expect(tarefa.getByRole("button", { name: "Ver projeto" })).toHaveCount(0);
   await expect(tarefa.getByText("Não foi possível ler o projeto.")).toHaveCount(0);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("o projeto respeita o rascunho antes de sair da tarefa", async ({ page, app, casca }) => {

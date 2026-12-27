@@ -8,8 +8,8 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-/** Uma conta nova com o ClickUp ligado, parada no detalhe da tarefa que veio dele. */
-async function abrirTarefaDoClickUp(page: Page) {
+/** Uma conta nova com o ClickUp recém-ligado, com a janela da conexão aberta. */
+async function abrirJanelaDoClickUp(page: Page) {
   await entrar(page, await criarConta());
   await page.goto("/ajustes/conexoes");
   await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
@@ -20,7 +20,12 @@ async function abrirTarefaDoClickUp(page: Page) {
   const linha = page.getByRole("button", { name: /ClickUp · Conta 1/ });
   await expect(linha).toBeFocused();
   await linha.press("Enter");
-  const detalhe = page.getByRole("dialog", { name: "ClickUp" });
+  return { linha, detalhe: page.getByRole("dialog", { name: "ClickUp" }) };
+}
+
+/** Uma conta nova com o ClickUp ligado, parada no detalhe da tarefa que veio dele. */
+async function abrirTarefaDoClickUp(page: Page) {
+  const { linha, detalhe } = await abrirJanelaDoClickUp(page);
   await detalhe.getByRole("button", { name: "Atualizar espaços" }).click();
   const espaco = detalhe.getByRole("checkbox", { name: "Espaço de exemplo" });
   await expect(espaco).toBeVisible();
@@ -412,4 +417,36 @@ test("confirmar e fechar a alteração não leva o detalhe no descarte seguinte"
   await alteracao.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(alteracao).toBeHidden();
   await expect(abrir).toBeFocused();
+});
+
+test("a leitura que chega atrasada não apaga os espaços da tela", async ({ page }) => {
+  test.skip(process.env.CAPTURAS === "1", "Não há o que capturar.");
+  test.setTimeout(120_000);
+  let soltar = () => {};
+  const solta = new Promise<void>((pronta) => {
+    soltar = pronta;
+  });
+  let pedidas = 0;
+  let entregue: Promise<void> | undefined;
+  // A janela lê duas vezes ao abrir no servidor de desenvolvimento: a primeira resposta, ainda sem
+  // espaços, fica guardada e só chega depois de os espaços aparecerem.
+  await page.route("**/api/v1/consultas/catalogoClickUp*", (rota) => {
+    if (++pedidas !== 1) return rota.continue();
+    entregue = (async () => {
+      const resposta = await rota.fetch();
+      await solta;
+      await rota.fulfill({ response: resposta });
+    })();
+    return entregue;
+  });
+  const { detalhe } = await abrirJanelaDoClickUp(page);
+  await detalhe.getByRole("button", { name: "Atualizar espaços" }).click();
+  const espaco = detalhe.getByRole("checkbox", { name: "Espaço de exemplo" });
+  await expect(espaco).toBeVisible();
+
+  soltar();
+  await entregue;
+  // Não há o que esperar aparecer: o que se prova é que nada some depois de ela chegar.
+  await page.waitForTimeout(500);
+  await expect(espaco).toBeVisible();
 });

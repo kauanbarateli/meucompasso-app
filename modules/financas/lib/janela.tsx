@@ -452,47 +452,51 @@ export function JanelaDaConta({
             <Esqueleto rotulo="Carregando a conta a pagar…" />
           ) : passo === "editar" ? (
             <div className="financas-campos">
-              <Campo
-                id={`${base}-nome`}
-                rotulo={receber ? "Nome do valor" : "Nome da conta"}
-                maxLength={TAMANHO_DO_NOME}
-                autoComplete="off"
-                value={nome}
-                erro={conferido ? faltas.nome : undefined}
-                onChange={(evento) => setNome(evento.currentTarget.value)}
-              />
-              {conta?.pagaEm ? (
-                <p>Para mudar o valor, desfaça o pagamento, corrija e pague de novo.</p>
-              ) : escondido ? (
-                <p>Mostre os valores para mudar o valor.</p>
-              ) : (
+              <div className="financas-cadastro-nome">
                 <Campo
-                  id={`${base}-valor`}
-                  rotulo="Valor em R$"
-                  inputMode="decimal"
+                  id={`${base}-nome`}
+                  rotulo={receber ? "Nome do valor" : "Nome da conta"}
+                  maxLength={TAMANHO_DO_NOME}
                   autoComplete="off"
-                  value={valor}
-                  erro={conferido ? faltas.valor : undefined}
-                  onChange={(evento) => setValor(evento.currentTarget.value)}
+                  value={nome}
+                  erro={conferido ? faltas.nome : undefined}
+                  onChange={(evento) => setNome(evento.currentTarget.value)}
                 />
-              )}
-              <Campo
-                id={`${base}-vencimento`}
-                rotulo={receber ? "Previsto para" : "Vencimento"}
-                type="date"
-                value={vencimento}
-                erro={conferido ? faltas.vencimento : undefined}
-                onChange={(evento) => setVencimento(evento.currentTarget.value)}
-              />
-              {!receber && (
+                {conta?.pagaEm ? (
+                  <p>Para mudar o valor, desfaça o pagamento, corrija e pague de novo.</p>
+                ) : escondido ? (
+                  <p>Mostre os valores para mudar o valor.</p>
+                ) : (
+                  <Campo
+                    id={`${base}-valor`}
+                    rotulo="Valor em R$"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={valor}
+                    erro={conferido ? faltas.valor : undefined}
+                    onChange={(evento) => setValor(evento.currentTarget.value)}
+                  />
+                )}
+              </div>
+              <div className="financas-cadastro-data">
                 <Campo
-                  id={`${base}-hora`}
-                  rotulo="Horário do aviso"
-                  type="time"
-                  value={hora}
-                  onChange={(evento) => setHora(evento.currentTarget.value)}
+                  id={`${base}-vencimento`}
+                  rotulo={receber ? "Previsto para" : "Vencimento"}
+                  type="date"
+                  value={vencimento}
+                  erro={conferido ? faltas.vencimento : undefined}
+                  onChange={(evento) => setVencimento(evento.currentTarget.value)}
                 />
-              )}
+                {!receber && (
+                  <Campo
+                    id={`${base}-hora`}
+                    rotulo="Horário do aviso"
+                    type="time"
+                    value={hora}
+                    onChange={(evento) => setHora(evento.currentTarget.value)}
+                  />
+                )}
+              </div>
               {!conta && (
                 <CamposDeRepetir
                   base={base}

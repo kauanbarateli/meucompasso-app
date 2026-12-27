@@ -582,6 +582,40 @@ export function criarClickupNoServidor(
               esperando: false,
               semResposta: false,
             };
+          // O andamento vem antes do que o trabalho grava. Cada leitura vê o banco de um instante, e o
+          // trabalho pode terminar no meio: nesta ordem sobra "em andamento", e a tela pergunta de
+          // novo. Na outra saía a lista antiga sem nada em andamento, e ela parava ali.
+          const descoberta = await contexto.banco
+            .selectFrom("clickup_discoveries")
+            .select("id")
+            .where("owner_id", "=", contexto.titular)
+            .where("connection_id", "=", conexao)
+            .executeTakeFirst();
+          const esperas = await contexto.banco
+            .selectFrom("jobs")
+            .select(["attempts", "error_type"])
+            .where("owner_id", "=", contexto.titular)
+            .where("connection_id", "=", conexao)
+            .where("kind", "=", "clickup")
+            // A conferência marcada para depois não é o ClickUp pedindo para esperar.
+            .where("entity_type", "in", [CARREGAR, DESCOBRIR])
+            .where("status", "=", "pending")
+            .where("run_at", ">", contexto.agora)
+            .execute();
+          const cargas = await contexto.banco
+            .selectFrom("clickup_loads as l")
+            .leftJoin("clickup_load_items as i", (j) =>
+              j
+                .onRef("i.owner_id", "=", "l.owner_id")
+                .onRef("i.connection_id", "=", "l.connection_id")
+                .onRef("i.workspace_id", "=", "l.workspace_id"),
+            )
+            .select(["l.workspace_id", "l.next_page"])
+            .select((e) => e.fn.count("i.external_id").as("quantidade"))
+            .where("l.owner_id", "=", contexto.titular)
+            .where("l.connection_id", "=", conexao)
+            .groupBy(["l.workspace_id", "l.next_page"])
+            .execute();
           const itens = await contexto.banco
             .selectFrom("clickup_catalog")
             .select([
@@ -600,20 +634,6 @@ export function criarClickupNoServidor(
             .orderBy("kind")
             .orderBy("name")
             .execute();
-          const cargas = await contexto.banco
-            .selectFrom("clickup_loads as l")
-            .leftJoin("clickup_load_items as i", (j) =>
-              j
-                .onRef("i.owner_id", "=", "l.owner_id")
-                .onRef("i.connection_id", "=", "l.connection_id")
-                .onRef("i.workspace_id", "=", "l.workspace_id"),
-            )
-            .select(["l.workspace_id", "l.next_page"])
-            .select((e) => e.fn.count("i.external_id").as("quantidade"))
-            .where("l.owner_id", "=", contexto.titular)
-            .where("l.connection_id", "=", conexao)
-            .groupBy(["l.workspace_id", "l.next_page"])
-            .execute();
           const situacoes = await contexto.banco
             .selectFrom("clickup_status_groups")
             .select(["id", "workspace_id", "original_status", "local_group", "version"])
@@ -627,23 +647,6 @@ export function criarClickupNoServidor(
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", conexao)
             .executeTakeFirst();
-          const descoberta = await contexto.banco
-            .selectFrom("clickup_discoveries")
-            .select("id")
-            .where("owner_id", "=", contexto.titular)
-            .where("connection_id", "=", conexao)
-            .executeTakeFirst();
-          const esperas = await contexto.banco
-            .selectFrom("jobs")
-            .select(["attempts", "error_type"])
-            .where("owner_id", "=", contexto.titular)
-            .where("connection_id", "=", conexao)
-            .where("kind", "=", "clickup")
-            // A conferência marcada para depois não é o ClickUp pedindo para esperar.
-            .where("entity_type", "in", [CARREGAR, DESCOBRIR])
-            .where("status", "=", "pending")
-            .where("run_at", ">", contexto.agora)
-            .execute();
           return {
             itens,
             situacoes,

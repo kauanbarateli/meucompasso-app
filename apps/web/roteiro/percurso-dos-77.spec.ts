@@ -8,6 +8,8 @@ import { QUADROS, type QuadroDoPercurso } from "./percurso-dos-quadros.ts";
 import {
   chegarIntegracao,
   conectarSimuladores,
+  conferirAparelho,
+  conferirTitulares,
   parearEPublicar,
   prepararBuscaEReuniao,
   prepararCofre,
@@ -808,7 +810,13 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
       const motivo = motivoDaFalha(erro);
       preparacoes.set(nome, motivo);
       falha(`preparação · ${nome}`, erro);
-      for (const resposta of respostasDaPreparacao.slice(-3)) {
+      const relevantes = respostasDaPreparacao.filter((resposta) =>
+        /\/api\/v1\/consultas\/(conexoesDeTranscricao|drive)(?:\?|$)/.test(resposta.url()),
+      );
+      for (const resposta of new Set([
+        ...relevantes.slice(-2),
+        ...respostasDaPreparacao.slice(-3),
+      ])) {
         try {
           await test.step(
             `Diagnóstico HTTP ${nome}`,
@@ -871,9 +879,17 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   const projeto = await prepararDados(page, preparar);
   await preparar("conexões", () => conectarSimuladores(page));
   let documento: string | undefined;
+  let tokenDoTimbro: string | undefined;
   await preparar("pareamento e transcrição", async () => {
-    documento = await parearEPublicar(page);
+    const publicacao = await parearEPublicar(page);
+    documento = publicacao.documentId;
+    tokenDoTimbro = publicacao.token;
   });
+  await preparar("comparação dos titulares", async () => {
+    if (!tokenDoTimbro) throw new Error("Acesso do Timbro não preparado.");
+    await conferirTitulares(page, tokenDoTimbro);
+  });
+  await preparar("aparelho em Ajustes", () => conferirAparelho(page));
   await preparar("reunião e busca", () => prepararBuscaEReuniao(page));
   await preparar("Cofre", () => prepararCofre(page));
 

@@ -1,7 +1,7 @@
 /** O arquivo fica só na memória desta janela e viaja no corpo da leitura ao serviço. */
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, Campo, CampoEscolha } from "@app/ui";
+import { Botao, Campo, CampoEscolha, Selecao } from "@app/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   type ContaBancariaLida,
@@ -511,20 +511,18 @@ export function JanelaDeExtrato({
                     <option value="entrada">Entrada</option>
                     <option value="saida">Saída</option>
                   </CampoEscolha>
-                  <label>
-                    <input
-                      disabled={enviando || resolvendo || carregando}
-                      id={`${base}-cabecalho`}
-                      type="checkbox"
-                      checked={cabecalho}
-                      onChange={(e) => {
-                        mapaAlterado.current = true;
-                        setCabecalho(e.target.checked);
-                        invalidar();
-                      }}
-                    />{" "}
-                    A primeira linha tem nomes de colunas
-                  </label>
+                  <Selecao
+                    rotulo="A primeira linha tem nomes de colunas"
+                    superficie="janela"
+                    disabled={enviando || resolvendo || carregando}
+                    id={`${base}-cabecalho`}
+                    checked={cabecalho}
+                    onChange={(e) => {
+                      mapaAlterado.current = true;
+                      setCabecalho(e.target.checked);
+                      invalidar();
+                    }}
+                  />
                 </fieldset>
               )}
               <Botao
@@ -561,7 +559,7 @@ export function JanelaDeExtrato({
               </p>
             )}
             {pendentes > 0 && (
-              <div>
+              <div className="financas-extrato-pendentes">
                 <p role="status">
                   {pendentes === 1 ? "Falta 1 escolha" : `Faltam ${pendentes} escolhas`} de vínculo.
                 </p>
@@ -582,7 +580,7 @@ export function JanelaDeExtrato({
                       </span>
                     ) : (
                       <>
-                        <span>
+                        <span className="financas-extrato-descricao">
                           <strong>{linha.descricao}</strong>
                           <br />
                           {linha.dia.split("-").reverse().join("/")} ·{" "}
@@ -592,11 +590,11 @@ export function JanelaDeExtrato({
                               ? "Possível vínculo para conferir"
                               : "Novo lançamento"}
                         </span>
-                        <span>
+                        <span className="financas-extrato-valor">
                           <Quantia valor={linha.centavos} sinal />
                         </span>
                         {linha.situacao !== "conhecida" && (
-                          <div>
+                          <div className="financas-extrato-escolhas">
                             <CampoEscolha
                               disabled={enviando || resolvendo || carregando}
                               id={`${base}-escolha-${linha.linha}`}

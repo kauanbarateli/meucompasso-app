@@ -246,7 +246,7 @@ export function PesquisaGmail({
     ) : null;
   if (!aberta)
     return (
-      <Botao variante="contorno" onClick={() => void abrirPesquisa()}>
+      <Botao variante="contorno" className="drive-gmail" onClick={() => void abrirPesquisa()}>
         Pesquisar no Gmail
       </Botao>
     );

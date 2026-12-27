@@ -1,6 +1,11 @@
 /** Preparação de dados reais sintéticos usando só serviços locais e simuladores. */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { instante } from "@app/base/tempo";
+import { criarBanco } from "@app/servidor/banco";
+import { criarIdentidade } from "@app/servidor/identidade";
+import { exigirBancoLocal } from "@app/testes/banco-local";
 import { type APIResponse, type Page, request } from "@playwright/test";
+import { OPCOES_DOS_CLIENTES } from "../servidor/aplicativos.ts";
 import { expect } from "./casca.ts";
 import { corpoSintetico } from "./percurso-rodar.ts";
 
@@ -94,6 +99,7 @@ export async function parearEPublicar(page: Page) {
   if (!codigo) throw new Error("O pareamento não devolveu o código.");
   const timbro = await request.newContext({ baseURL: origem });
   let documentId: string | undefined;
+  let token: string | undefined;
   try {
     const troca = await timbro.post("/oauth/oauth2/token", {
       timeout: 10_000,
@@ -109,7 +115,7 @@ export async function parearEPublicar(page: Page) {
       },
     });
     await conferirResposta(troca, 200, "trocar código");
-    const token = ((await troca.json()) as { access_token?: string }).access_token;
+    token = ((await troca.json()) as { access_token?: string }).access_token;
     if (!token) throw new Error("O pareamento não concedeu acesso ao simulador.");
     const sessionId = randomUUID();
     const publicationId = randomUUID();
@@ -161,9 +167,65 @@ export async function parearEPublicar(page: Page) {
   } finally {
     await timbro.dispose();
   }
+  if (!documentId || !token) throw new Error("Publicação sintética incompleta.");
+  return { documentId, token };
+}
+
+/** Compara as identidades reconhecidas pelo serviço sem registrar titulares ou credenciais. */
+export async function conferirTitulares(page: Page, token: string) {
+  const endereco = process.env.BANCO_SERVICO_URL;
+  const segredo = process.env.SESSAO_SEGREDO;
+  const origem = process.env.APP_ORIGEM;
+  if (!endereco || !segredo || !origem)
+    throw new Error("Configuração local de identidade ausente.");
+  exigirBancoLocal(endereco);
+  const banco = criarBanco({ connectionString: endereco });
+  try {
+    const identidade = criarIdentidade({
+      conexoes: banco.conexoes,
+      segredo,
+      origem,
+      ...OPCOES_DOS_CLIENTES,
+    });
+    const cookies = await page.context().cookies(origem);
+    const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+    const agora = instante(new Date().toISOString());
+    const web = await identidade.sessaoDe(new Request(origem, { headers: { cookie } }), agora, {
+      renovar: false,
+    });
+    const timbro = await identidade.sessaoDe(
+      new Request(origem, { headers: { authorization: `Bearer ${token}` } }),
+      agora,
+      { renovar: false },
+    );
+    if (!web || !timbro)
+      throw new Error(`Sessões reconhecidas: página=${Boolean(web)}, Timbro=${Boolean(timbro)}.`);
+    const iguais = web.titular === timbro.titular;
+    console.info(`preparação · titulares do cookie e Timbro coincidem: ${iguais}`);
+    if (!iguais) throw new Error("O cookie e o Timbro pertencem a contas diferentes.");
+    const [pedidoDaPagina] = await Promise.all([
+      page.waitForRequest(
+        (pedido) =>
+          new URL(pedido.url()).pathname.startsWith("/api/") &&
+          Boolean(pedido.headers()["x-app-account"]),
+        { timeout: 10_000 },
+      ),
+      page.goto("/ajustes/dispositivos"),
+    ]);
+    const paginaNaMesmaConta = pedidoDaPagina.headers()["x-app-account"] === web.titular;
+    console.info(
+      `preparação · titular enviado pela página coincide com o cookie: ${paginaNaMesmaConta}`,
+    );
+    if (!paginaNaMesmaConta) throw new Error("A página envia outra conta que não a do cookie.");
+  } finally {
+    await banco.fechar();
+  }
+}
+
+/** A leitura do aparelho é independente da publicação já concluída. */
+export async function conferirAparelho(page: Page) {
   await page.goto("/ajustes/dispositivos");
   await expect(page.getByText("Aparelho sintético do percurso")).toBeVisible();
-  return documentId;
 }
 
 /** Configura o Cofre de teste pela interface e guarda um item sintético. */

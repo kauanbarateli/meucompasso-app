@@ -8,6 +8,11 @@
   color: var(--mc-texto-principal);
 }
 
+/* Fechada, a pesquisa é uma ação como as do cabeçalho, sem ocupar a linha. */
+.drive > .drive-gmail {
+  justify-self: start;
+}
+
 .drive h1 {
   margin: 0;
   font: var(--mc-type-pagina);

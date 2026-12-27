@@ -1,6 +1,8 @@
 /* Medidas dos quadros "Projetos" (20-126), "Aurora" (20-541), "Criar projeto" (21-6778) e do Painel. */
 .projetos {
-  max-width: 1156px;
+  max-width: calc(1156px + var(--mc-space-34) + var(--mc-space-34));
+  min-inline-size: 0;
+  padding: var(--mc-space-22) var(--mc-space-34) var(--mc-space-24);
 }
 .projetos-cabecalho {
   display: flex;
@@ -272,7 +274,8 @@ button.projetos-cartao {
 .projetos-janela.dialogo {
   width: min(484px, calc(100vw - var(--mc-space-32)));
 }
-.projetos-janela .campo + .campo {
+.projetos-janela .campo + .campo,
+.projetos-janela .campo + .selecao {
   margin-top: var(--mc-space-12);
 }
 
@@ -357,6 +360,11 @@ button.projetos-cartao {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (width < 900px) {
+  .projetos {
+    padding-inline: var(--mc-space-16);
+  }
+}
 @media (max-width: 767px) {
   .projetos-cartoes {
     grid-template-columns: minmax(0, 1fr);
@@ -431,6 +439,7 @@ button.projetos-cartao {
   padding: var(--mc-space-16);
   border-radius: 0 0 var(--mc-radius-18) var(--mc-radius-18);
   background: var(--mc-vidro-centro);
+  backdrop-filter: blur(var(--mc-desfoque-dialogo));
 }
 .projetos-pasta:focus-within .projetos-pasta-frente,
 .projetos-pasta[data-aberta] .projetos-pasta-frente {
@@ -438,7 +447,6 @@ button.projetos-cartao {
 }
 .projetos-pasta-frente > span {
   color: var(--mc-texto-principal);
-  background: var(--mc-superficie-painel);
 }
 .projetos-pasta-frente .projetos-cartao-nome {
   overflow-wrap: anywhere;

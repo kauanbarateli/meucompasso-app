@@ -10,6 +10,7 @@ import {
   DialogoRodape,
   Icone,
   PerguntaDeDescarte,
+  Selecao,
 } from "@app/ui";
 import {
   type FormEvent,
@@ -213,14 +214,12 @@ export function JanelaDoNome({
         onChange={(evento) => setNome(evento.currentTarget.value)}
       />
       {permiteEstudos && !atual && (
-        <label>
-          <input
-            type="checkbox"
-            checked={estudos}
-            onChange={(evento) => setEstudos(evento.currentTarget.checked)}
-          />{" "}
-          É de estudos
-        </label>
+        <Selecao
+          rotulo="É de estudos"
+          superficie="janela"
+          checked={estudos}
+          onChange={(evento) => setEstudos(evento.currentTarget.checked)}
+        />
       )}
       <Falha texto={falha} />
     </Moldura>

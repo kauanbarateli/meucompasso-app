@@ -407,6 +407,18 @@ export function CampoEscolha({
   );
 }
 
+/** Barra nativa compartilhada, com a mesma semântica para valores e estados visíveis. */
+export function BarraDeProgresso({
+  valor,
+  total,
+  className = "",
+  ...props
+}: Omit<ComponentProps<"progress">, "value" | "max"> & { valor: number; total: number }) {
+  return (
+    <progress className={`barra-progresso ${className}`} value={valor} max={total} {...props} />
+  );
+}
+
 export function Selecao({
   rotulo,
   parcial,

@@ -2,7 +2,7 @@
 
 import { criarOperacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, Lista } from "@app/ui";
+import { Botao, Campo, Lista } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { respostaDeNavegacaoGoogle } from "../contrato.ts";
 
@@ -149,19 +149,20 @@ export function NavegacaoGoogle({
       )}
       {!unidades && (
         <form
+          className="conexoes-drive-acoes"
           onSubmit={(evento) => {
             evento.preventDefault();
             buscar(texto.trim());
             escolherPagina("");
           }}
         >
-          <label htmlFor="drive-google-amplo-busca">Buscar por nome</label>{" "}
-          <input
+          <Campo
             id="drive-google-amplo-busca"
+            rotulo="Buscar por nome"
             value={texto}
             onChange={(evento) => digitar(evento.target.value)}
             maxLength={200}
-          />{" "}
+          />
           <Botao type="submit">Buscar</Botao>
         </form>
       )}
@@ -169,7 +170,7 @@ export function NavegacaoGoogle({
       {erro && <p role="alert">Não foi possível carregar esta parte do Google Drive.</p>}
       {lidos && !lidos.arquivos.length && !lidos.unidades.length && <p>Nenhum item encontrado.</p>}
       {lidos && (
-        <Lista>
+        <Lista className="conexoes-drive-arquivos">
           {lidos.unidades.map((item) => (
             <li key={item.id}>
               <Botao

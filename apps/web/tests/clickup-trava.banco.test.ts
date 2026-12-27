@@ -1,4 +1,4 @@
-/** Desligar o ClickUp no meio da gravação de uma página: sem impasse, e a cópia sai inteira. */
+/** O trabalho da fila cruzando com um pedido da pessoa: desligar no meio, e ler o catálogo no meio. */
 import { setTimeout as pausar } from "node:timers/promises";
 import type { Id } from "@app/base/identificadores";
 import { criarClickupNoServidor, origemDeTarefasClickUp } from "@app/clickup/servidor";
@@ -71,8 +71,8 @@ afterAll(() => ambiente?.fechar());
 
 const executarFila = () => criarExecutor({ ...ambiente.fontes, modulos: [clickup] }).executar();
 
-/** Uma pessoa com o ClickUp ligado, a lista escolhida e a carga na fila. */
-async function cargaNaFila() {
+/** Uma pessoa com o ClickUp ligado e nada ainda descoberto. */
+async function pessoaComClickUp() {
   const p = await ambiente.pessoa();
   await aceitar(ambiente.banco, p.titular, { privacidade: 1, termos: 1 });
   const conexao = ambiente.novoId() as Id;
@@ -123,6 +123,12 @@ async function cargaNaFila() {
       })
       .execute();
   });
+  return { p, conexao };
+}
+
+/** A mesma pessoa, com a lista escolhida e a carga na fila. */
+async function cargaNaFila() {
+  const { p, conexao } = await pessoaComClickUp();
   await p.comando("descobrirClickUp", { changes: { connection_id: { next: conexao } } });
   await executarFila();
   const catalogo = await p.consulta("catalogoClickUp", { conexao });
@@ -167,6 +173,57 @@ function segurarCancelamento(titular: string) {
   } as typeof original;
   return { chegou, soltar: () => soltar(), restaurar };
 }
+
+/** A leitura do catálogo, com a resposta dos itens segurada enquanto a fila faz o trabalho. */
+async function consultarEnquantoAFilaRoda(p: Awaited<ReturnType<Ambiente["pessoa"]>>, conexao: Id) {
+  let chegar = () => {};
+  let soltar = () => {};
+  const chegou = new Promise<void>((pronto) => {
+    chegar = pronto;
+  });
+  const solto = new Promise<void>((pronto) => {
+    soltar = pronto;
+  });
+  const original = pg.Client.prototype.query;
+  pg.Client.prototype.query = function (this: pg.Client, ...argumentos: unknown[]) {
+    const consulta = argumentos[0] as string | { text: string };
+    const texto = typeof consulta === "string" ? consulta : consulta.text;
+    const resposta = (original as (...a: unknown[]) => unknown).apply(this, argumentos);
+    if (!texto.includes('"loaded_at"') || !texto.includes('from "clickup_catalog"'))
+      return resposta;
+    pg.Client.prototype.query = original;
+    return (resposta as Promise<unknown>).then(async (linhas) => {
+      chegar();
+      await solto;
+      return linhas;
+    });
+  } as typeof original;
+  try {
+    const resposta = p.consulta("catalogoClickUp", { conexao });
+    await chegou;
+    await executarFila();
+    soltar();
+    return (await resposta).corpo.data;
+  } finally {
+    pg.Client.prototype.query = original;
+    soltar();
+  }
+}
+
+it("a descoberta que termina no meio da leitura não vira lista vazia e parada", async () => {
+  const { p, conexao } = await pessoaComClickUp();
+  await p.comando("descobrirClickUp", { changes: { connection_id: { next: conexao } } });
+  const catalogo = await consultarEnquantoAFilaRoda(p, conexao);
+  // Sem itens e sem busca em andamento, a janela não pergunta de novo.
+  expect(catalogo.descobrindo || catalogo.itens.length > 0).toBe(true);
+});
+
+it("a carga que termina no meio da leitura não deixa a tela parada no estado antigo", async () => {
+  const { p, conexao } = await cargaNaFila();
+  const catalogo = await consultarEnquantoAFilaRoda(p, conexao);
+  const workspace = catalogo.itens.find((item: { kind: string }) => item.kind === "workspace");
+  expect(catalogo.cargas.length > 0 || Boolean(workspace.loaded_at)).toBe(true);
+});
 
 it("desligar durante a gravação de uma página não dá impasse, e nenhuma tarefa sobra", async () => {
   const { p, conexao } = await cargaNaFila();

@@ -464,6 +464,25 @@ body {
   letter-spacing: var(--mc-type-explicacao-tracking);
 }
 
+/* A barra nativa conserva sua semântica e recebe as cores do sistema. */
+.barra-progresso {
+  appearance: none;
+  height: var(--mc-altura-progresso);
+  border: 0;
+  border-radius: var(--mc-radius-4);
+  overflow: hidden;
+  background: var(--mc-superficie-trilha);
+}
+.barra-progresso::-webkit-progress-bar {
+  background: var(--mc-superficie-trilha);
+}
+.barra-progresso::-webkit-progress-value {
+  background: var(--mc-acao-horizonte);
+}
+.barra-progresso::-moz-progress-bar {
+  background: var(--mc-acao-horizonte);
+}
+
 .selecao {
   color: var(--mc-texto-principal);
   font: var(--mc-type-paragrafo);

@@ -5,9 +5,10 @@ import {
   type ProtecaoDeFechamento,
   useHistoricoDoDialogo,
 } from "@app/cliente/interface";
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape } from "@app/ui";
+import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape, Icone } from "@app/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { Tarefa } from "../dominio.ts";
+import "./detalhe-origem.css";
 
 /** A origem fornece o conteúdo de leitura; o que se altera nela a casca encaixa em `acoes`. */
 export function DetalheDeOrigem({
@@ -58,6 +59,7 @@ export function DetalheDeOrigem({
   return (
     <Dialogo
       ref={dialogo}
+      className="tarefas-origem"
       aria-label={`Tarefa de ${origem?.name ?? "origem externa"}`}
       onCancel={(evento) => {
         evento.preventDefault();
@@ -69,15 +71,18 @@ export function DetalheDeOrigem({
         <h2>{tarefa.title}</h2>
       </DialogoCabecalho>
       <DialogoCorpo>
-        <p>{[origem?.name, origem?.space, origem?.list].filter(Boolean).join(" / ")}</p>
-        <p>Situação: {origem?.original_status}</p>
+        <p className="tarefas-origem-caminho" data-origem={origem?.name}>
+          <Icone nome="vinculo" tamanho={17} />
+          {[origem?.name, origem?.space, origem?.list].filter(Boolean).join(" / ")}
+        </p>
+        <p className="tarefas-origem-dado">Situação: {origem?.original_status}</p>
         {origem?.pending && (
           <p role="status">Delegação pendente: aguardando confirmação do ClickUp.</p>
         )}
-        <p>Prazo: {tarefa.due_on ?? "Sem data"}</p>
+        <p className="tarefas-origem-dado">Prazo: {tarefa.due_on ?? "Sem data"}</p>
         <p>A situação é definida na origem.</p>
         {link && (
-          <a href={link} target="_blank" rel="noopener noreferrer">
+          <a className="tarefas-origem-link" href={link} target="_blank" rel="noopener noreferrer">
             Abrir no {origem?.name}
           </a>
         )}

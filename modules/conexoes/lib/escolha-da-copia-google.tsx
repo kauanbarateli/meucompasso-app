@@ -1,6 +1,6 @@
 "use client";
 
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape } from "@app/ui";
+import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape, Selecao } from "@app/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 export type FormatoDaCopiaGoogle = "pdf" | "editavel" | "original";
@@ -46,6 +46,7 @@ export function EscolhaDaCopiaGoogle({
   const proibido = escolha && !escolha.podeBaixar;
   return (
     <Dialogo
+      className="conexoes-dialogo"
       ref={dialogo}
       aria-label="Guardar arquivo do Google Drive"
       acionador={acionador}
@@ -66,7 +67,7 @@ export function EscolhaDaCopiaGoogle({
             <>
               {destinos}
               {escolha.documentoGoogle && (
-                <fieldset>
+                <fieldset className="conexoes-formato">
                   <legend>Formato da cópia</legend>
                   <label htmlFor={`${id}-pdf`}>
                     <input
@@ -95,15 +96,13 @@ export function EscolhaDaCopiaGoogle({
                 sua área pessoal. Quando não conseguimos verificar a conta, este mesmo cuidado é
                 necessário.
               </p>
-              <label htmlFor={`${id}-confirmacao`}>
-                <input
-                  id={`${id}-confirmacao`}
-                  type="checkbox"
-                  checked={confirmou}
-                  onChange={(evento) => confirmar(evento.currentTarget.checked)}
-                />{" "}
-                Confirmo que posso guardar uma cópia na minha área pessoal.
-              </label>
+              <Selecao
+                id={`${id}-confirmacao`}
+                superficie="janela"
+                rotulo="Confirmo que posso guardar uma cópia na minha área pessoal."
+                checked={confirmou}
+                onChange={(evento) => confirmar(evento.currentTarget.checked)}
+              />
             </>
           ))}
         {situacao.tipo === "enviando" && <p role="status">Solicitando a cópia…</p>}

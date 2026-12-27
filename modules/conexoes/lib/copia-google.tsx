@@ -2,7 +2,7 @@
 
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Botao, Lista } from "@app/ui";
+import { Botao, CampoEscolha, Lista } from "@app/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
@@ -449,9 +449,10 @@ function PedidoDeCopia({
         )
       }
       destinos={
-        <label>
-          Salvar na pasta {!pastasCarregadas && <span role="status">Carregando pastas… </span>}
-          <select
+        <>
+          <CampoEscolha
+            id="conexoes-copia-destino"
+            rotulo="Salvar na pasta"
             value={destino}
             onChange={(evento) => escolherDestino(evento.currentTarget.value)}
           >
@@ -471,8 +472,9 @@ function PedidoDeCopia({
                   {caminhoDaPasta(item, pastas)}
                 </option>
               ))}
-          </select>
-        </label>
+          </CampoEscolha>
+          {!pastasCarregadas && <p role="status">Carregando pastas…</p>}
+        </>
       }
     />
   );

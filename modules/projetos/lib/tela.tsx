@@ -7,7 +7,7 @@ import {
   useRevalidar,
 } from "@app/cliente/interface";
 import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
-import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import { Bloco, Botao, Esqueleto, Icone, Selecao, TelaEstado } from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
 import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
@@ -441,9 +441,9 @@ function Lidos({
           <ul className="projetos-cartoes">
             {ativos.map((projeto) => (
               <li key={projeto.id}>
-                <input
-                  type="checkbox"
-                  aria-label={`Selecionar ${projeto.nome}`}
+                <Selecao
+                  somenteCaixa
+                  rotulo={`Selecionar ${projeto.nome}`}
                   checked={selecao.escolhidos.has(projeto.id)}
                   onChange={() => {}}
                   onKeyDown={(evento) => selecao.teclado(evento, projeto.id)}

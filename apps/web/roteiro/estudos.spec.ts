@@ -1,4 +1,94 @@
-import { expect, fixarHoraDasConsultas, ouvirAvisosDeSaida, test } from "./casca.ts";
+import type { Page } from "@playwright/test";
+import { type Casca, expect, fixarHoraDasConsultas, ouvirAvisosDeSaida, test } from "./casca.ts";
+
+/** Prepara pelo serviço o curso que não é objeto da prova de tela. */
+async function prepararCurso(page: Page, app: Casca) {
+  await app.abrir();
+  const curso = crypto.randomUUID();
+  const materia = crypto.randomUUID();
+  const state = JSON.stringify({
+    name: "Curso do plano sintético",
+    project_id: null,
+    notebook_id: null,
+    subjects: [
+      {
+        id: materia,
+        name: "Cor sintética",
+        subject: "",
+        status: "a_comecar",
+        icon: "book",
+        exam_name: null,
+        exam_on: null,
+        lessons: ["Aula 1", "Aula 2"].map((name) => ({
+          id: crypto.randomUUID(),
+          name,
+          minutes: 30,
+          completed: false,
+        })),
+      },
+    ],
+  });
+  const resposta = await page.request.post("/api/v1/comandos", {
+    headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
+    data: {
+      contract: "sync/v1",
+      created_at: new Date().toISOString(),
+      operation_id: crypto.randomUUID(),
+      entity_id: curso,
+      command: "aceitarCurso",
+      observed_version: null,
+      after: null,
+      changes: { state: { next: state }, notebook_name: { next: null } },
+    },
+  });
+  expect(await resposta.json()).toMatchObject({ receipt: { result: "applied" } });
+  return { curso, materia };
+}
+
+/** Aceita uma prévia real sem percorrer o formulário, para as provas da sessão. */
+async function prepararPlano(page: Page, app: Casca) {
+  const { curso, materia } = await prepararCurso(page, app);
+  const janela = {
+    course_id: curso,
+    subject_id: materia,
+    exam_on: new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10),
+    minutes_per_day: 60,
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    from: 480,
+    to: 1320,
+    removed: [],
+  };
+  const resposta = await page.request.post("/api/v1/consultas/previaDoPlano", {
+    headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
+    data: { pedido: JSON.stringify({ ...janela, plan_id: null }) },
+  });
+  const previa = (await resposta.json()).data as {
+    status: string;
+    sessions: Record<string, unknown>[];
+  };
+  expect(previa.status).toBe("calculada");
+  const sessions = previa.sessions.map(({ title: _, ...sessao }) => ({
+    id: crypto.randomUUID(),
+    ...sessao,
+  }));
+  expect(sessions.length).toBeGreaterThan(0);
+  const aceite = await page.request.post("/api/v1/comandos", {
+    headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
+    data: {
+      contract: "sync/v1",
+      created_at: new Date().toISOString(),
+      operation_id: crypto.randomUUID(),
+      entity_id: crypto.randomUUID(),
+      command: "aceitarPlano",
+      observed_version: null,
+      after: null,
+      changes: { state: { next: JSON.stringify({ ...janela, sessions }) } },
+    },
+  });
+  expect(await aceite.json()).toMatchObject({ receipt: { result: "applied" } });
+  await page.goto("/estudos");
+  await page.getByRole("button", { name: "Ver plano" }).click();
+}
 
 test("cria curso, matérias e aulas e mostra a base por aulas", async ({ page, app }) => {
   await app.abrir();
@@ -63,27 +153,10 @@ test("propõe curso e caderno depois de criar um projeto de estudos", async ({
   await expect(page.getByText("Sem aulas", { exact: true })).toBeVisible();
 });
 
-test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
-  page,
-  app,
-  casca,
-}) => {
+test("cria o plano e confere a prévia e os blocos", async ({ page, app, casca }) => {
   test.skip(casca !== "next", "A prévia é calculada no serviço.");
-  await app.abrir();
-  await page.getByRole("link", { name: "Estudos", exact: true }).click();
-  await page.getByRole("button", { name: "Novo curso" }).click();
-  const proposta = page.getByRole("dialog", { name: "Novo curso" });
-  await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
-  await proposta.getByLabel("Criar caderno").uncheck();
-  await proposta.getByRole("button", { name: "Criar", exact: true }).click();
-  await page.getByRole("button", { name: "Nova matéria" }).click();
-  const materia = page.getByRole("dialog", { name: "Nova matéria" });
-  await materia.getByLabel("Nome da matéria").fill("Cor sintética");
-  await materia.getByRole("button", { name: "Salvar" }).click();
-  await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
-  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
-  await aulas.getByLabel("Quantidade").fill("2");
-  await aulas.getByRole("button", { name: "Adicionar" }).click();
+  await prepararCurso(page, app);
+  await page.goto("/estudos");
   const criarPlano = page.getByRole("button", { name: "Criar plano" });
   await criarPlano.click();
   const janela = page.getByRole("dialog", { name: "Criar plano" });
@@ -113,6 +186,15 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await expect(janelaDaProxima).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(janelaDaProxima).toBeHidden();
+});
+
+test("fixa a sessão e devolve o foco no plano", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  await page
+    .getByRole("dialog", { name: "Plano de Cor sintética" })
+    .getByRole("button", { name: "Fechar", exact: true })
+    .click();
   const verPlano = page.getByRole("button", { name: "Ver plano" });
   await verPlano.click();
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
@@ -133,6 +215,12 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
     "aria-pressed",
     "true",
   );
+});
+
+test("protege o rascunho e registra no plano", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
   const linha = plano.locator("li[data-dia]").first();
   const dia = await linha.getAttribute("data-dia");
   if (!dia) throw new Error("Sessão sem dia.");
@@ -167,6 +255,21 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await linha.getByRole("button", { name: "Salvar registro" }).click();
   const semana = linha.locator("xpath=../..");
   await expect(semana).toContainText(/1 de \d+ dias · 30 min estudados/);
+});
+
+test("corrige e desfaz registro no plano", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
+  await linha.getByRole("button", { name: "Registrar depois" }).click();
+  await linha.getByLabel("Dia", { exact: true }).fill(dia);
+  await linha.getByLabel("Minutos").fill("30");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  const semana = linha.locator("xpath=../..");
+  await expect(semana).toContainText(/1 de \d+ dias · 30 min estudados/);
   await linha.getByRole("button", { name: "Corrigir registro" }).click();
   await linha.getByLabel("Observação").fill("Correção em andamento");
   await expect(linha.getByRole("button", { name: "Desfazer registro" })).toBeDisabled();
@@ -182,6 +285,13 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await expect(semana).toContainText(/1 de \d+ dias · 15 min estudados/);
   await linha.getByRole("button", { name: "Desfazer registro" }).click();
   await expect(semana).toContainText(/0 de \d+ dias · 0 min estudados/);
+});
+
+test("protege a janela da sessão nas saídas", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  const linha = plano.locator("li[data-dia]").first();
   await page.setViewportSize({ width: 320, height: 900 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   const abrirSessao = linha.getByRole("button", { name: "Ver sessão" });
@@ -213,6 +323,17 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await abrirSessao.click();
   await expect(sessao).toContainText("Curso do plano sintético");
   expect((await sessao.boundingBox())?.width).toBeLessThanOrEqual(320);
+});
+
+test("protege a anotação da sessão nas saídas", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
+  await linha.getByRole("button", { name: "Ver sessão" }).click();
+  const sessao = page.locator("dialog.estudos-janela-sessao");
   await sessao.getByRole("button", { name: "Ajustar registro" }).click();
   await sessao.getByLabel("Observação").fill("Anotação sintética");
   await sessao.getByLabel("Dia", { exact: true }).fill(dia);
@@ -238,6 +359,23 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await page.evaluate(() => window.location.assign("/tarefas"));
   await expect.poll(() => avisosDeSaida).toEqual(["beforeunload"]);
   await expect(sessao.getByLabel("Observação")).toHaveValue("Anotação sintética");
+});
+
+test("não grava duas vezes ao cobrir a janela durante o envio", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
+  await page.setViewportSize({ width: 320, height: 900 });
+  const abrirSessao = linha.getByRole("button", { name: "Ver sessão" });
+  await abrirSessao.click();
+  const sessao = page.locator("dialog.estudos-janela-sessao");
+  await sessao.getByRole("button", { name: "Ajustar registro" }).click();
+  await sessao.getByLabel("Observação").fill("Anotação sintética");
+  await sessao.getByLabel("Dia", { exact: true }).fill(dia);
+  const semana = linha.locator("xpath=../..");
   let registrosEnviados = 0;
   page.on("request", (pedido) => {
     if (
@@ -287,6 +425,22 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await expect(sessao).toBeHidden();
   await expect(abrirSessao).toBeFocused();
   await expect(semana).toContainText(/1 de \d+ dias · 30 min estudados/);
+});
+
+test("corrige, desfaz e registra de novo pela janela", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
+  await linha.getByRole("button", { name: "Registrar depois" }).click();
+  await linha.getByLabel("Dia", { exact: true }).fill(dia);
+  await linha.getByLabel("Minutos").fill("30");
+  await linha.getByRole("button", { name: "Salvar registro" }).click();
+  const semana = linha.locator("xpath=../..");
+  await expect(semana).toContainText(/1 de \d+ dias · 30 min estudados/);
+  const abrirSessao = linha.getByRole("button", { name: "Ver sessão" });
   await abrirSessao.click();
   const correcao = page.locator("dialog.estudos-janela-sessao");
   await correcao.getByRole("button", { name: "Corrigir registro" }).click();
@@ -306,6 +460,15 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await expect(desfazer).toBeHidden();
   await linha.getByRole("button", { name: "Desfazer registro" }).click();
   await expect(semana).toContainText(/0 de \d+ dias · 0 min estudados/);
+});
+
+test("preserva o formulário ao pausar e encerrar a sessão", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
   await linha.getByRole("button", { name: "Iniciar sessão" }).click();
   await linha.getByRole("button", { name: "Encerrar", exact: true }).click();
   await linha.getByLabel("Observação").fill("Encerramento em andamento");
@@ -320,6 +483,15 @@ test("cria o plano até a prova, mostra a prévia e fixa uma sessão", async ({
   await linha.getByRole("button", { name: "Salvar registro" }).click();
   await expect(linha.getByLabel("Observação")).toBeHidden();
   await expect(linha.getByText(/mudou em outro aparelho/)).toHaveCount(0);
+});
+
+test("preserva o formulário quando o relógio está incorreto", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prévia é calculada no serviço.");
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
   await linha.getByRole("button", { name: "Iniciar sessão" }).click();
   await expect(linha.getByRole("button", { name: "Encerrar", exact: true })).toBeVisible();
   const agora = await page.evaluate(() => Date.now());
@@ -342,30 +514,7 @@ test("registra no dia atual mesmo quando a sessão planejada é de outra semana"
 }) => {
   test.skip(casca !== "next", "A prévia é calculada no serviço.");
   await fixarHoraDasConsultas(page.context());
-  await app.abrir();
-  await page.getByRole("link", { name: "Estudos", exact: true }).click();
-  await page.getByRole("button", { name: "Novo curso" }).click();
-  const proposta = page.getByRole("dialog", { name: "Novo curso" });
-  await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
-  await proposta.getByLabel("Criar caderno").uncheck();
-  await proposta.getByRole("button", { name: "Criar", exact: true }).click();
-  await page.getByRole("button", { name: "Nova matéria" }).click();
-  const materia = page.getByRole("dialog", { name: "Nova matéria" });
-  await materia.getByLabel("Nome da matéria").fill("Cor sintética");
-  await materia.getByRole("button", { name: "Salvar" }).click();
-  await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
-  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
-  await aulas.getByLabel("Quantidade").fill("2");
-  await aulas.getByRole("button", { name: "Adicionar" }).click();
-  await page.getByRole("button", { name: "Criar plano" }).click();
-  const janela = page.getByRole("dialog", { name: "Criar plano" });
-  const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-  await janela.getByLabel("Data da prova").fill(prova);
-  await janela.getByLabel("Minutos por dia").fill("60");
-  await janela.getByRole("button", { name: "Ver prévia" }).click();
-  const previa = page.getByRole("dialog", { name: "Prévia do plano" });
-  await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
-  await page.getByRole("button", { name: "Ver plano" }).click();
+  await prepararPlano(page, app);
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
   await plano
     .getByRole("button", { name: /^Fixar / })
@@ -406,30 +555,7 @@ test("confere uma criação aplicada cuja resposta se perdeu antes de aceitar a 
   casca,
 }) => {
   test.skip(casca !== "next", "A prova usa o serviço web.");
-  await app.abrir();
-  await page.getByRole("link", { name: "Estudos", exact: true }).click();
-  await page.getByRole("button", { name: "Novo curso" }).click();
-  const proposta = page.getByRole("dialog", { name: "Novo curso" });
-  await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
-  await proposta.getByLabel("Criar caderno").uncheck();
-  await proposta.getByRole("button", { name: "Criar", exact: true }).click();
-  await page.getByRole("button", { name: "Nova matéria" }).click();
-  const materia = page.getByRole("dialog", { name: "Nova matéria" });
-  await materia.getByLabel("Nome da matéria").fill("Cor sintética");
-  await materia.getByRole("button", { name: "Salvar" }).click();
-  await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
-  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
-  await aulas.getByLabel("Quantidade").fill("2");
-  await aulas.getByRole("button", { name: "Adicionar" }).click();
-  await page.getByRole("button", { name: "Criar plano" }).click();
-  const janela = page.getByRole("dialog", { name: "Criar plano" });
-  const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-  await janela.getByLabel("Data da prova").fill(prova);
-  await janela.getByLabel("Minutos por dia").fill("60");
-  await janela.getByRole("button", { name: "Ver prévia" }).click();
-  const previa = page.getByRole("dialog", { name: "Prévia do plano" });
-  await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
-  await page.getByRole("button", { name: "Ver plano" }).click();
+  await prepararPlano(page, app);
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
   await plano
     .getByRole("button", { name: /^Fixar / })
@@ -474,30 +600,7 @@ test("ao cancelar depois da resposta perdida, mostra o registro que chegou", asy
   casca,
 }) => {
   test.skip(casca !== "next", "A prova usa o serviço web.");
-  await app.abrir();
-  await page.getByRole("link", { name: "Estudos", exact: true }).click();
-  await page.getByRole("button", { name: "Novo curso" }).click();
-  const proposta = page.getByRole("dialog", { name: "Novo curso" });
-  await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
-  await proposta.getByLabel("Criar caderno").uncheck();
-  await proposta.getByRole("button", { name: "Criar", exact: true }).click();
-  await page.getByRole("button", { name: "Nova matéria" }).click();
-  const materia = page.getByRole("dialog", { name: "Nova matéria" });
-  await materia.getByLabel("Nome da matéria").fill("Cor sintética");
-  await materia.getByRole("button", { name: "Salvar" }).click();
-  await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
-  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
-  await aulas.getByLabel("Quantidade").fill("2");
-  await aulas.getByRole("button", { name: "Adicionar" }).click();
-  await page.getByRole("button", { name: "Criar plano" }).click();
-  const janela = page.getByRole("dialog", { name: "Criar plano" });
-  const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-  await janela.getByLabel("Data da prova").fill(prova);
-  await janela.getByLabel("Minutos por dia").fill("60");
-  await janela.getByRole("button", { name: "Ver prévia" }).click();
-  const previa = page.getByRole("dialog", { name: "Prévia do plano" });
-  await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
-  await page.getByRole("button", { name: "Ver plano" }).click();
+  await prepararPlano(page, app);
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
   await plano
     .getByRole("button", { name: /^Fixar / })
@@ -529,30 +632,7 @@ test("mostra a recusa do serviço ao registrar sessão indisponível", async ({
   casca,
 }) => {
   test.skip(casca !== "next", "A prova usa o serviço web.");
-  await app.abrir();
-  await page.getByRole("link", { name: "Estudos", exact: true }).click();
-  await page.getByRole("button", { name: "Novo curso" }).click();
-  const proposta = page.getByRole("dialog", { name: "Novo curso" });
-  await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
-  await proposta.getByLabel("Criar caderno").uncheck();
-  await proposta.getByRole("button", { name: "Criar", exact: true }).click();
-  await page.getByRole("button", { name: "Nova matéria" }).click();
-  const materia = page.getByRole("dialog", { name: "Nova matéria" });
-  await materia.getByLabel("Nome da matéria").fill("Cor sintética");
-  await materia.getByRole("button", { name: "Salvar" }).click();
-  await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
-  const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
-  await aulas.getByLabel("Quantidade").fill("2");
-  await aulas.getByRole("button", { name: "Adicionar" }).click();
-  await page.getByRole("button", { name: "Criar plano" }).click();
-  const janela = page.getByRole("dialog", { name: "Criar plano" });
-  const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-  await janela.getByLabel("Data da prova").fill(prova);
-  await janela.getByLabel("Minutos por dia").fill("60");
-  await janela.getByRole("button", { name: "Ver prévia" }).click();
-  const previa = page.getByRole("dialog", { name: "Prévia do plano" });
-  await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
-  await page.getByRole("button", { name: "Ver plano" }).click();
+  await prepararPlano(page, app);
   const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
   await plano
     .getByRole("button", { name: /^Fixar / })
@@ -592,6 +672,79 @@ test("mostra a recusa do serviço ao registrar sessão indisponível", async ({
   await expect(linha.getByLabel("Observação")).toHaveValue("Texto sintético");
 });
 
+/** Cada prova de concorrência recebe uma sessão independente, criada pela interface. */
+async function prepararConflito(
+  page: Page,
+  app: Casca,
+  situacao: "andando" | "concluida" | "pausada" | "desfeita",
+) {
+  await prepararPlano(page, app);
+  const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
+  await plano
+    .getByRole("button", { name: /^Fixar / })
+    .first()
+    .click();
+  await expect(plano.getByRole("button", { name: /^Fixar / }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const linha = plano.locator("li[data-dia]").first();
+  const dia = await linha.getAttribute("data-dia");
+  if (!dia) throw new Error("Sessão sem dia.");
+  if (situacao === "andando" || situacao === "pausada") {
+    await linha.getByRole("button", { name: "Iniciar sessão" }).click();
+    await expect(linha.getByRole("button", { name: "Encerrar", exact: true })).toBeVisible();
+  } else {
+    await linha.getByRole("button", { name: "Registrar depois" }).click();
+    await linha.getByLabel("Dia", { exact: true }).fill(dia);
+    if (situacao === "desfeita") {
+      await linha.getByLabel("Minutos").fill("25");
+      await linha.getByLabel("Observação").fill("Registro do outro aparelho");
+    }
+    await linha.getByRole("button", { name: "Salvar registro" }).click();
+    await expect(linha.getByRole("button", { name: "Corrigir registro" })).toBeVisible();
+  }
+  const ler = async () => {
+    const resposta = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
+      headers: app.cabecalhos(),
+    });
+    expect(resposta.ok()).toBe(true);
+    return (await resposta.json()).data.items as { id: string; version: number; state: string }[];
+  };
+  const [anterior] = await ler();
+  if (!anterior) throw new Error("Sessão ausente na consulta.");
+  return { linha, anterior, ler };
+}
+
+/** A alteração concorrente é uma operação real e a tela precisa receber a nova leitura. */
+async function alterarEmOutroAparelho(
+  page: Page,
+  app: Casca,
+  anterior: { id: string; version: number; state: string },
+  command: string,
+  remoto: object,
+) {
+  const alteracao = await page.request.post("/api/v1/comandos", {
+    headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
+    data: {
+      contract: "sync/v1",
+      created_at: new Date().toISOString(),
+      operation_id: crypto.randomUUID(),
+      entity_id: anterior.id,
+      command,
+      observed_version: anterior.version,
+      after: null,
+      changes: { state: { seen: anterior.state, next: JSON.stringify(remoto) } },
+    },
+  });
+  expect(await alteracao.json()).toMatchObject({ receipt: { result: "applied" } });
+  const leitura = page.waitForResponse((resposta) =>
+    resposta.url().includes("/api/v1/consultas/sessoesDeEstudo"),
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("sessao-de-estudo-atualizada")));
+  await leitura;
+}
+
 for (const situacao of ["andando", "concluida"] as const) {
   test(`preserva o rascunho quando outro aparelho muda a sessão ${situacao}`, async ({
     page,
@@ -599,60 +752,7 @@ for (const situacao of ["andando", "concluida"] as const) {
     casca,
   }) => {
     test.skip(casca !== "next", "A prova usa o serviço web.");
-    await app.abrir();
-    await page.getByRole("link", { name: "Estudos", exact: true }).click();
-    await page.getByRole("button", { name: "Novo curso" }).click();
-    const proposta = page.getByRole("dialog", { name: "Novo curso" });
-    await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
-    await proposta.getByLabel("Criar caderno").uncheck();
-    await proposta.getByRole("button", { name: "Criar", exact: true }).click();
-    await page.getByRole("button", { name: "Nova matéria" }).click();
-    const materia = page.getByRole("dialog", { name: "Nova matéria" });
-    await materia.getByLabel("Nome da matéria").fill("Cor sintética");
-    await materia.getByRole("button", { name: "Salvar" }).click();
-    await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
-    const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
-    await aulas.getByLabel("Quantidade").fill("2");
-    await aulas.getByRole("button", { name: "Adicionar" }).click();
-    await page.getByRole("button", { name: "Criar plano" }).click();
-    const janela = page.getByRole("dialog", { name: "Criar plano" });
-    const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-    await janela.getByLabel("Data da prova").fill(prova);
-    await janela.getByLabel("Minutos por dia").fill("60");
-    await janela.getByRole("button", { name: "Ver prévia" }).click();
-    const previa = page.getByRole("dialog", { name: "Prévia do plano" });
-    await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
-    await page.getByRole("button", { name: "Ver plano" }).click();
-    const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
-    await plano
-      .getByRole("button", { name: /^Fixar / })
-      .first()
-      .click();
-    await expect(plano.getByRole("button", { name: /^Fixar / }).first()).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    const linha = plano.locator("li[data-dia]").first();
-    const dia = await linha.getAttribute("data-dia");
-    if (!dia) throw new Error("Sessão sem dia.");
-    if (situacao === "andando") {
-      await linha.getByRole("button", { name: "Iniciar sessão" }).click();
-      await expect(linha.getByRole("button", { name: "Encerrar", exact: true })).toBeVisible();
-    } else {
-      await linha.getByRole("button", { name: "Registrar depois" }).click();
-      await linha.getByLabel("Dia", { exact: true }).fill(dia);
-      await linha.getByRole("button", { name: "Salvar registro" }).click();
-      await expect(linha.getByRole("button", { name: "Corrigir registro" })).toBeVisible();
-    }
-    const ler = async () => {
-      const resposta = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
-        headers: app.cabecalhos(),
-      });
-      expect(resposta.ok()).toBe(true);
-      return (await resposta.json()).data.items as { id: string; version: number; state: string }[];
-    };
-    const [anterior] = await ler();
-    if (!anterior) throw new Error("Sessão ausente na consulta.");
+    const { linha, anterior, ler } = await prepararConflito(page, app, situacao);
     await linha.getByRole("button", { name: "Ver sessão" }).click();
     const sessao = page.locator("dialog.estudos-janela-sessao");
     await expect(
@@ -671,25 +771,13 @@ for (const situacao of ["andando", "concluida"] as const) {
       minutes: 25,
       note: "Registro do outro aparelho",
     };
-    const alteracao = await page.request.post("/api/v1/comandos", {
-      headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
-      data: {
-        contract: "sync/v1",
-        created_at: new Date().toISOString(),
-        operation_id: crypto.randomUUID(),
-        entity_id: anterior.id,
-        command: situacao === "andando" ? "encerrarSessaoEstudo" : "corrigirSessaoEstudo",
-        observed_version: anterior.version,
-        after: null,
-        changes: { state: { seen: anterior.state, next: JSON.stringify(remoto) } },
-      },
-    });
-    expect(await alteracao.json()).toMatchObject({ receipt: { result: "applied" } });
-    const leitura = page.waitForResponse((resposta) =>
-      resposta.url().includes("/api/v1/consultas/sessoesDeEstudo"),
+    await alterarEmOutroAparelho(
+      page,
+      app,
+      anterior,
+      situacao === "andando" ? "encerrarSessaoEstudo" : "corrigirSessaoEstudo",
+      remoto,
     );
-    await page.evaluate(() => window.dispatchEvent(new Event("sessao-de-estudo-atualizada")));
-    await leitura;
     const envio = page.waitForRequest(
       (pedido) => pedido.url().includes("/api/v1/comandos") && pedido.method() === "POST",
     );
@@ -728,60 +816,7 @@ for (const situacao of ["andando", "concluida"] as const) {
     casca,
   }) => {
     test.skip(casca !== "next", "A prova usa o serviço web.");
-    await app.abrir();
-    await page.getByRole("link", { name: "Estudos", exact: true }).click();
-    await page.getByRole("button", { name: "Novo curso" }).click();
-    const proposta = page.getByRole("dialog", { name: "Novo curso" });
-    await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
-    await proposta.getByLabel("Criar caderno").uncheck();
-    await proposta.getByRole("button", { name: "Criar", exact: true }).click();
-    await page.getByRole("button", { name: "Nova matéria" }).click();
-    const materia = page.getByRole("dialog", { name: "Nova matéria" });
-    await materia.getByLabel("Nome da matéria").fill("Cor sintética");
-    await materia.getByRole("button", { name: "Salvar" }).click();
-    await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
-    const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
-    await aulas.getByLabel("Quantidade").fill("2");
-    await aulas.getByRole("button", { name: "Adicionar" }).click();
-    await page.getByRole("button", { name: "Criar plano" }).click();
-    const janela = page.getByRole("dialog", { name: "Criar plano" });
-    const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-    await janela.getByLabel("Data da prova").fill(prova);
-    await janela.getByLabel("Minutos por dia").fill("60");
-    await janela.getByRole("button", { name: "Ver prévia" }).click();
-    const previa = page.getByRole("dialog", { name: "Prévia do plano" });
-    await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
-    await page.getByRole("button", { name: "Ver plano" }).click();
-    const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
-    await plano
-      .getByRole("button", { name: /^Fixar / })
-      .first()
-      .click();
-    await expect(plano.getByRole("button", { name: /^Fixar / }).first()).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    const linha = plano.locator("li[data-dia]").first();
-    const dia = await linha.getAttribute("data-dia");
-    if (!dia) throw new Error("Sessão sem dia.");
-    if (situacao === "andando") {
-      await linha.getByRole("button", { name: "Iniciar sessão" }).click();
-      await expect(linha.getByRole("button", { name: "Encerrar", exact: true })).toBeVisible();
-    } else {
-      await linha.getByRole("button", { name: "Registrar depois" }).click();
-      await linha.getByLabel("Dia", { exact: true }).fill(dia);
-      await linha.getByRole("button", { name: "Salvar registro" }).click();
-      await expect(linha.getByRole("button", { name: "Corrigir registro" })).toBeVisible();
-    }
-    const ler = async () => {
-      const resposta = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
-        headers: app.cabecalhos(),
-      });
-      expect(resposta.ok()).toBe(true);
-      return (await resposta.json()).data.items as { id: string; version: number; state: string }[];
-    };
-    const [anterior] = await ler();
-    if (!anterior) throw new Error("Sessão ausente na consulta.");
+    const { linha, anterior, ler } = await prepararConflito(page, app, situacao);
     await linha
       .getByRole("button", {
         name: situacao === "andando" ? "Encerrar" : "Corrigir registro",
@@ -796,25 +831,13 @@ for (const situacao of ["andando", "concluida"] as const) {
       minutes: 25,
       note: "Registro do outro aparelho",
     };
-    const alteracao = await page.request.post("/api/v1/comandos", {
-      headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
-      data: {
-        contract: "sync/v1",
-        created_at: new Date().toISOString(),
-        operation_id: crypto.randomUUID(),
-        entity_id: anterior.id,
-        command: situacao === "andando" ? "encerrarSessaoEstudo" : "corrigirSessaoEstudo",
-        observed_version: anterior.version,
-        after: null,
-        changes: { state: { seen: anterior.state, next: JSON.stringify(remoto) } },
-      },
-    });
-    expect(await alteracao.json()).toMatchObject({ receipt: { result: "applied" } });
-    const leitura = page.waitForResponse((resposta) =>
-      resposta.url().includes("/api/v1/consultas/sessoesDeEstudo"),
+    await alterarEmOutroAparelho(
+      page,
+      app,
+      anterior,
+      situacao === "andando" ? "encerrarSessaoEstudo" : "corrigirSessaoEstudo",
+      remoto,
     );
-    await page.evaluate(() => window.dispatchEvent(new Event("sessao-de-estudo-atualizada")));
-    await leitura;
     const envio = page.waitForRequest(
       (pedido) => pedido.url().includes("/api/v1/comandos") && pedido.method() === "POST",
     );
@@ -851,62 +874,7 @@ for (const situacao of ["pausada", "desfeita"] as const) {
     casca,
   }) => {
     test.skip(casca !== "next", "A prova usa o serviço web.");
-    await app.abrir();
-    await page.getByRole("link", { name: "Estudos", exact: true }).click();
-    await page.getByRole("button", { name: "Novo curso" }).click();
-    const proposta = page.getByRole("dialog", { name: "Novo curso" });
-    await proposta.getByLabel("Nome do curso").fill("Curso do plano sintético");
-    await proposta.getByLabel("Criar caderno").uncheck();
-    await proposta.getByRole("button", { name: "Criar", exact: true }).click();
-    await page.getByRole("button", { name: "Nova matéria" }).click();
-    const materia = page.getByRole("dialog", { name: "Nova matéria" });
-    await materia.getByLabel("Nome da matéria").fill("Cor sintética");
-    await materia.getByRole("button", { name: "Salvar" }).click();
-    await page.getByRole("button", { name: "Adicionar aulas a Cor sintética" }).click();
-    const aulas = page.getByRole("dialog", { name: "Adicionar aulas" });
-    await aulas.getByLabel("Quantidade").fill("2");
-    await aulas.getByRole("button", { name: "Adicionar" }).click();
-    await page.getByRole("button", { name: "Criar plano" }).click();
-    const janela = page.getByRole("dialog", { name: "Criar plano" });
-    const prova = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-    await janela.getByLabel("Data da prova").fill(prova);
-    await janela.getByLabel("Minutos por dia").fill("60");
-    await janela.getByRole("button", { name: "Ver prévia" }).click();
-    const previa = page.getByRole("dialog", { name: "Prévia do plano" });
-    await previa.getByRole("button", { name: "Adicionar à Agenda" }).click();
-    await page.getByRole("button", { name: "Ver plano" }).click();
-    const plano = page.getByRole("dialog", { name: "Plano de Cor sintética" });
-    await plano
-      .getByRole("button", { name: /^Fixar / })
-      .first()
-      .click();
-    await expect(plano.getByRole("button", { name: /^Fixar / }).first()).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    const linha = plano.locator("li[data-dia]").first();
-    const dia = await linha.getAttribute("data-dia");
-    if (!dia) throw new Error("Sessão sem dia.");
-    if (situacao === "pausada") {
-      await linha.getByRole("button", { name: "Iniciar sessão" }).click();
-      await expect(linha.getByRole("button", { name: "Encerrar", exact: true })).toBeVisible();
-    } else {
-      await linha.getByRole("button", { name: "Registrar depois" }).click();
-      await linha.getByLabel("Dia", { exact: true }).fill(dia);
-      await linha.getByLabel("Minutos").fill("25");
-      await linha.getByLabel("Observação").fill("Registro do outro aparelho");
-      await linha.getByRole("button", { name: "Salvar registro" }).click();
-      await expect(linha.getByRole("button", { name: "Corrigir registro" })).toBeVisible();
-    }
-    const ler = async () => {
-      const resposta = await page.request.get("/api/v1/consultas/sessoesDeEstudo", {
-        headers: app.cabecalhos(),
-      });
-      expect(resposta.ok()).toBe(true);
-      return (await resposta.json()).data.items as { id: string; version: number; state: string }[];
-    };
-    const [anterior] = await ler();
-    if (!anterior) throw new Error("Sessão ausente na consulta.");
+    const { linha, anterior, ler } = await prepararConflito(page, app, situacao);
     await linha
       .getByRole("button", {
         name: situacao === "pausada" ? "Encerrar" : "Corrigir registro",
@@ -922,25 +890,13 @@ for (const situacao of ["pausada", "desfeita"] as const) {
       minutes: situacao === "pausada" ? null : 25,
       note: "Registro do outro aparelho",
     };
-    const alteracao = await page.request.post("/api/v1/comandos", {
-      headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
-      data: {
-        contract: "sync/v1",
-        created_at: new Date().toISOString(),
-        operation_id: crypto.randomUUID(),
-        entity_id: anterior.id,
-        command: situacao === "pausada" ? "pausarSessaoEstudo" : "desfazerSessaoEstudo",
-        observed_version: anterior.version,
-        after: null,
-        changes: { state: { seen: anterior.state, next: JSON.stringify(remoto) } },
-      },
-    });
-    expect(await alteracao.json()).toMatchObject({ receipt: { result: "applied" } });
-    const leitura = page.waitForResponse((resposta) =>
-      resposta.url().includes("/api/v1/consultas/sessoesDeEstudo"),
+    await alterarEmOutroAparelho(
+      page,
+      app,
+      anterior,
+      situacao === "pausada" ? "pausarSessaoEstudo" : "desfazerSessaoEstudo",
+      remoto,
     );
-    await page.evaluate(() => window.dispatchEvent(new Event("sessao-de-estudo-atualizada")));
-    await leitura;
     const envio = page.waitForRequest(
       (pedido) => pedido.url().includes("/api/v1/comandos") && pedido.method() === "POST",
     );
@@ -975,12 +931,8 @@ for (const situacao of ["pausada", "desfeita"] as const) {
   });
 }
 
-test("a tarefa de estudo abre o projeto do seu curso e não oferece projeto ausente", async ({
-  page,
-  app,
-  casca,
-}) => {
-  test.skip(casca !== "next", "A prova controla as respostas do serviço web.");
+/** Prepara as duas tarefas e o projeto para provas independentes do detalhe e do quadro. */
+async function prepararTarefasDeEstudo(page: Page, app: Casca) {
   await app.abrir();
   await page.getByRole("link", { name: "Projetos", exact: true }).click();
   await page.getByRole("button", { name: "Novo projeto" }).click();
@@ -1104,8 +1056,14 @@ test("a tarefa de estudo abre o projeto do seu curso e não oferece projeto ause
     }),
   );
   await page.goto("/tarefas");
+  return { projeto, nomeProjeto, cursoSem, materia, sessaoSem };
+}
+
+test("o detalhe sem projeto protege o rascunho", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prova controla as respostas do serviço web.");
+  await prepararTarefasDeEstudo(page, app);
   await page.getByRole("button", { name: "Sessão sem projeto", exact: true }).click();
-  let detalhe = page.getByRole("dialog", { name: "Tarefa de Estudos" });
+  const detalhe = page.getByRole("dialog", { name: "Tarefa de Estudos" });
   await expect(detalhe.locator(".sessao-de-estudo")).toBeVisible();
   await expect(detalhe.getByText("Carregando projeto…")).toHaveCount(0);
   await expect(detalhe.locator("footer").getByRole("button", { name: "Ver projeto" })).toHaveCount(
@@ -1125,6 +1083,11 @@ test("a tarefa de estudo abre o projeto do seu curso e não oferece projeto ause
   await detalhe.locator("footer").getByRole("button", { name: "Voltar" }).click();
   await detalhe.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(detalhe).toBeHidden();
+});
+
+test("a ação da tarefa protege o rascunho nas saídas", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prova controla as respostas do serviço web.");
+  await prepararTarefasDeEstudo(page, app);
   await page.getByRole("button", { name: "Quadro", exact: true }).click();
   const alca = page.getByRole("button", { name: "Mover Sessão sem projeto" });
   await alca.focus();
@@ -1151,6 +1114,14 @@ test("a tarefa de estudo abre o projeto do seu curso e não oferece projeto ause
   await acao.getByRole("button", { name: "Descartar alterações" }).click();
   await expect(acao).toBeHidden();
   await expect(alca).toBeFocused();
+});
+
+test("a ação da tarefa conserva o texto ao pausar", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prova controla as respostas do serviço web.");
+  const { cursoSem, materia, sessaoSem } = await prepararTarefasDeEstudo(page, app);
+  await page.getByRole("button", { name: "Quadro", exact: true }).click();
+  const alca = page.getByRole("button", { name: "Mover Sessão sem projeto" });
+  const acao = page.getByRole("dialog", { name: "Sessão de estudo" });
   const inicio = await page.evaluate(() => new Date(Date.now() - 60_000).toISOString());
   let sessaoLida = {
     id: "00000000-0000-4000-8000-000000000901",
@@ -1208,9 +1179,13 @@ test("a tarefa de estudo abre o projeto do seu curso e não oferece projeto ause
   await expect(acao).toBeHidden();
   await page.unroute("**/api/v1/comandos");
   await page.unroute("**/api/v1/consultas/sessoesDeEstudo**");
-  await page.getByRole("button", { name: "Lista", exact: true }).click();
+});
+
+test("a tarefa abre o projeto do curso", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A prova controla as respostas do serviço web.");
+  const { projeto, nomeProjeto } = await prepararTarefasDeEstudo(page, app);
   await page.getByRole("button", { name: "Sessão com projeto", exact: true }).click();
-  detalhe = page.getByRole("dialog", { name: "Tarefa de Estudos" });
+  const detalhe = page.getByRole("dialog", { name: "Tarefa de Estudos" });
   await detalhe.locator("footer").getByRole("button", { name: "Ver projeto" }).click();
   await expect(detalhe).toBeHidden();
   await expect(page).toHaveURL(`/projetos?projeto=${projeto}`);

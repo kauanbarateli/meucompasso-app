@@ -88,14 +88,15 @@ export function Gastos({ extrato }: { extrato: ExtratoLido }) {
         <fieldset className="gastos-periodo">
           <legend className="leitor">Período</legend>
           {PERIODOS.map((opcao) => (
-            <button
+            <Botao
               key={opcao}
+              variante="texto"
               type="button"
               aria-pressed={periodo === opcao}
               onClick={() => setPeriodo(opcao)}
             >
               {ROTULOS[opcao]}
-            </button>
+            </Botao>
           ))}
         </fieldset>
       }
