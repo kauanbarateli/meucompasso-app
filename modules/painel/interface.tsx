@@ -1,0 +1,577 @@
+"use client";
+
+import type { Fuso, Instante } from "@app/base/tempo";
+/** O Painel recebe seus pontos de extensão de quem monta o aplicativo. */
+import {
+  ProvedorDeConsultasDoBloco,
+  useCliente,
+  useRegistrarConsultaDoBloco,
+} from "@app/cliente/interface";
+import { Botao, Icone, type LinkNavegacao, MenuLateral, type NomeIcone, TelaEstado } from "@app/ui";
+import {
+  Component,
+  type ComponentType,
+  createContext,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
+import { montarCabecalho } from "./dominio.ts";
+import foto from "./lib/ceu.webp";
+import "./lib/painel.css";
+
+export function CabecalhoDoPainel({
+  pessoa,
+  agora,
+  erro,
+}: {
+  pessoa: { nome: string; fuso: Fuso } | null;
+  agora: Instante;
+  erro: boolean;
+}) {
+  const cabecalho = pessoa ? montarCabecalho({ agora, ...pessoa }) : null;
+  return (
+    <header className="painel-cabecalho" aria-busy={!pessoa && !erro}>
+      <img className="painel-foto" src={typeof foto === "string" ? foto : foto.src} alt="" />
+      <h1 tabIndex={-1}>
+        <span>{cabecalho?.saudacao ?? "Olá."}</span>
+      </h1>
+      {cabecalho && (
+        <p>
+          <span>{cabecalho.data}</span>
+        </p>
+      )}
+      {!cabecalho && !erro && <div aria-hidden="true" className="painel-cabecalho-espera" />}
+    </header>
+  );
+}
+
+export type ReferenciaDaLeitura = { origem: "servico" | "copia"; hora: Instante };
+
+export interface BlocoDoPainel {
+  id: string;
+  titulo: string;
+  Bloco: ComponentType;
+  lugar: { coluna: "larga" | "estreita"; ordem: number };
+  acompanhamento: {
+    consulta: string;
+    useLeitura: () => {
+      disponivel: boolean;
+      fuso: Fuso | null;
+      demorado: boolean;
+      atualizadoEm: number | null;
+      /** Quando a casca informa a origem, o horário do cache deixa de valer como referência. */
+      referencia?: ReferenciaDaLeitura | null;
+      tentarDeNovo: () => void;
+    };
+  };
+}
+
+export interface TelaRegistrada {
+  id: string;
+  titulo: string;
+  endereco: string;
+  icone: NomeIcone;
+  Tela: ComponentType;
+  Contador?: ComponentType;
+}
+
+export interface SecaoDeAjustes {
+  id: string;
+  modulo: string;
+  titulo: string;
+  icone: NomeIcone;
+  endereco: `/ajustes/${string}`;
+  lugar: { coluna: "estreita" | "larga"; ordem: number };
+  precisaDeInternet: boolean;
+  Secao: ComponentType;
+}
+
+class FronteiraDoBloco extends Component<
+  { titulo: string; reler: () => Promise<void>; children: ReactNode },
+  { falhou: boolean; tentando: boolean }
+> {
+  override state = { falhou: false, tentando: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  private tentar = async () => {
+    this.setState({ tentando: true });
+    await this.props.reler();
+    this.setState({ falhou: false, tentando: false });
+  };
+  override render() {
+    if (!this.state.falhou) return this.props.children;
+    return (
+      <TelaEstado
+        titulo={this.props.titulo}
+        descricao="Não foi possível mostrar este bloco."
+        icone="erro"
+      >
+        <Botao
+          variante="contorno"
+          carregando={this.state.tentando}
+          onClick={() => void this.tentar()}
+        >
+          Tentar novamente
+        </Botao>
+      </TelaEstado>
+    );
+  }
+}
+
+function Ajustes({
+  secoes,
+  semInternet,
+}: {
+  secoes: readonly SecaoDeAjustes[];
+  semInternet: boolean;
+}) {
+  const colunas = (["estreita", "larga"] as const).map((coluna) =>
+    secoes
+      .filter(({ lugar }) => lugar.coluna === coluna)
+      .sort((a, b) => a.lugar.ordem - b.lugar.ordem),
+  );
+
+  return (
+    <div className="ajustes">
+      <h1 tabIndex={-1}>Ajustes</h1>
+      <p>Conta e preferências</p>
+      <div className="ajustes-grade">
+        {colunas.map((secoesDaColuna) => {
+          const coluna = secoesDaColuna[0]?.lugar.coluna;
+          return (
+            coluna && (
+              <div key={coluna} className="ajustes-coluna">
+                {secoesDaColuna.map(({ id, titulo, precisaDeInternet, Secao }) => (
+                  <div key={id} id={`ajustes-${id}`}>
+                    {semInternet && precisaDeInternet ? (
+                      <TelaEstado
+                        titulo={titulo}
+                        descricao="Esta seção precisa de internet."
+                        icone="offline"
+                      />
+                    ) : (
+                      <ProvedorDeConsultasDoBloco>
+                        {(reler) => (
+                          <FronteiraDoBloco titulo={titulo} reler={reler}>
+                            <Secao />
+                          </FronteiraDoBloco>
+                        )}
+                      </ProvedorDeConsultasDoBloco>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+class FronteiraDaTela extends Component<
+  { titulo: string; voltar: () => void; children: ReactNode },
+  { falhou: boolean }
+> {
+  override state = { falhou: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  override render() {
+    if (!this.state.falhou) return this.props.children;
+    return (
+      <div className="painel">
+        <h1 tabIndex={-1}>{this.props.titulo}</h1>
+        <TelaEstado
+          titulo="Tela indisponível"
+          descricao="Não foi possível abrir esta tela."
+          icone="erro"
+        >
+          <Botao variante="contorno" onClick={this.props.voltar}>
+            Voltar ao painel
+          </Botao>
+        </TelaEstado>
+      </div>
+    );
+  }
+}
+
+class FronteiraDoContador extends Component<{ children: ReactNode }, { falhou: boolean }> {
+  override state = { falhou: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  override render() {
+    return this.state.falhou ? null : this.props.children;
+  }
+}
+
+class FronteiraDaParte extends Component<
+  { children: ReactNode; reserva: ReactNode },
+  { falhou: boolean }
+> {
+  override state = { falhou: false };
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+  override render() {
+    return this.state.falhou ? this.props.reserva : this.props.children;
+  }
+}
+
+const ContextoDoMenu = createContext<{
+  telas: readonly TelaRegistrada[];
+  navegar: (evento: MouseEvent<HTMLAnchorElement>, destino: string) => void;
+} | null>(null);
+
+const LinkDoMenu: LinkNavegacao = ({ destino, children, onClick, ...props }) => {
+  const contexto = useContext(ContextoDoMenu);
+  if (!contexto) throw new Error("Falta o contexto do menu.");
+  const Contador = contexto.telas.find((tela) => tela.endereco === destino)?.Contador;
+  return (
+    <a
+      href={destino}
+      {...props}
+      onClick={(evento) => {
+        contexto.navegar(evento, destino);
+        onClick?.();
+      }}
+    >
+      {children}
+      {Contador && (
+        <FronteiraDoContador>
+          <Contador />
+        </FronteiraDoContador>
+      )}
+    </a>
+  );
+};
+
+function ComAcompanhamento({
+  bloco,
+  acompanhamento,
+}: {
+  bloco: ComponentType;
+  acompanhamento: BlocoDoPainel["acompanhamento"];
+}) {
+  useRegistrarConsultaDoBloco(acompanhamento.consulta);
+  const leitura = acompanhamento.useLeitura();
+  const { relogio } = useCliente();
+  const { referencia, atualizadoEm } = leitura;
+  let horaDosDados: number | null = null;
+  if (referencia) horaDosDados = Date.parse(referencia.hora);
+  else if (referencia === undefined && atualizadoEm) {
+    horaDosDados = Date.parse(relogio.agora()) - (Date.now() - atualizadoEm);
+  }
+  const atualizacao =
+    leitura.disponivel && leitura.fuso && horaDosDados !== null
+      ? new Intl.DateTimeFormat("pt-BR", {
+          timeZone: leitura.fuso,
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(horaDosDados)
+      : null;
+  const rotulo = referencia?.origem === "copia" ? "Dados de" : "Atualizado às";
+  const Bloco = bloco;
+  return (
+    <div className="bloco-registrado">
+      <Bloco />
+      {leitura.demorado && (
+        <div role="status">
+          Ainda carregando.{" "}
+          <Botao variante="texto" onClick={leitura.tentarDeNovo}>
+            Tentar novamente
+          </Botao>
+        </div>
+      )}
+      {atualizacao && (
+        <p className="bloco-atualizacao">
+          {rotulo} {atualizacao}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Confere também registros vindos de JavaScript, antes de montar qualquer bloco. */
+function validarBloco(registro: BlocoDoPainel) {
+  if (
+    !registro.acompanhamento ||
+    typeof registro.acompanhamento.consulta !== "string" ||
+    !registro.acompanhamento.consulta.trim() ||
+    typeof registro.acompanhamento.useLeitura !== "function"
+  )
+    throw new Error(`O bloco ${registro.id} precisa de acompanhamento e consulta.`);
+  const lugar = registro.lugar;
+  if (
+    !lugar ||
+    (lugar.coluna !== "larga" && lugar.coluna !== "estreita") ||
+    !Number.isSafeInteger(lugar.ordem) ||
+    lugar.ordem < 1
+  )
+    throw new Error(`O bloco ${registro.id} precisa de lugar com coluna e ordem positiva.`);
+}
+
+/** Aplica o acompanhamento e a fronteira a qualquer bloco registrado. */
+export function BlocoRegistrado({ registro }: { registro: BlocoDoPainel }) {
+  validarBloco(registro);
+  const { titulo, Bloco, acompanhamento } = registro;
+  return (
+    <ProvedorDeConsultasDoBloco>
+      {(reler) => (
+        <FronteiraDoBloco titulo={titulo} reler={reler}>
+          <ComAcompanhamento bloco={Bloco} acompanhamento={acompanhamento} />
+        </FronteiraDoBloco>
+      )}
+    </ProvedorDeConsultasDoBloco>
+  );
+}
+
+export function Painel({ blocos }: { blocos: readonly BlocoDoPainel[] }) {
+  const lugares = new Set<string>();
+  for (const bloco of blocos) {
+    validarBloco(bloco);
+    const chave = `${bloco.lugar.coluna}:${bloco.lugar.ordem}`;
+    if (lugares.has(chave)) throw new Error(`Dois blocos ocupam o mesmo lugar: ${chave}.`);
+    lugares.add(chave);
+  }
+  const larga = blocos
+    .filter((bloco) => bloco.lugar.coluna === "larga")
+    .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
+  const estreita = blocos
+    .filter((bloco) => bloco.lugar.coluna === "estreita")
+    .sort((a, b) => a.lugar.ordem - b.lugar.ordem);
+  const classe =
+    larga.length && estreita.length
+      ? "painel-blocos--duas"
+      : estreita.length
+        ? "painel-blocos--estreita"
+        : "";
+  return (
+    <div className="painel">
+      <div className={`painel-blocos ${classe}`}>
+        {[larga, estreita]
+          .filter((coluna) => coluna.length > 0)
+          .map((coluna) => (
+            <div className="painel-coluna" key={coluna[0]?.lugar.coluna}>
+              {coluna.map((registro) => (
+                <div
+                  key={registro.id}
+                  style={{
+                    "--ordem-do-bloco": registro.lugar.ordem,
+                    "--coluna-do-bloco": registro.lugar.coluna === "estreita" ? 1 : 0,
+                  }}
+                >
+                  <BlocoRegistrado registro={registro} />
+                </div>
+              ))}
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Rola só o `nav`, de uma vez, até o item caber inteiro, com o anel de foco. Onde o menu não
+ * rola de lado, nada se move.
+ */
+function mostrarNoMenu(nav: HTMLElement, item: Element) {
+  const atual = nav.querySelector('a[aria-current="page"]');
+  const estilo = getComputedStyle(nav);
+  const vao = Number.parseFloat(estilo.columnGap) || 0;
+  const folga = Number.parseFloat(estilo.paddingLeft) || 0;
+  const caixa = nav.getBoundingClientRect();
+  const { left, width } = item.getBoundingClientRect();
+  let inicio = left;
+  let min = caixa.left + folga;
+  let max = caixa.right - folga;
+  if (item === atual) {
+    // O item da tela atual é preso nas bordas: o lugar dele na fila se acha pelo vizinho.
+    const antes = item.previousElementSibling?.getBoundingClientRect();
+    const depois = item.nextElementSibling?.getBoundingClientRect();
+    if (antes) inicio = antes.right + vao;
+    else if (depois) inicio = depois.left - vao - width;
+  } else if (atual) {
+    // Os outros param antes do item preso, quando os dois cabem juntos.
+    const ocupado = atual.getBoundingClientRect().width + vao;
+    if (width + ocupado <= max - min) {
+      if (atual.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING) min += ocupado;
+      else max -= ocupado;
+    }
+  }
+  if (inicio < min) nav.scrollLeft -= min - inicio;
+  else if (inicio + width > max) nav.scrollLeft += inicio + width - max;
+}
+
+export function Estrutura({
+  telas,
+  nome,
+  marca,
+  Rodape,
+  secoes,
+  navegacao,
+  primeiroAcesso,
+  semInternet = false,
+}: {
+  telas: readonly TelaRegistrada[];
+  nome: string;
+  marca?: ReactNode;
+  Rodape: ComponentType<{
+    endereco: string;
+    ativo: boolean;
+    aoAbrir: (evento: MouseEvent<HTMLAnchorElement>) => void;
+  }>;
+  secoes: readonly SecaoDeAjustes[];
+  navegacao: { endereco: string; irPara(destino: string): void };
+  primeiroAcesso?: ReactNode;
+  semInternet?: boolean;
+}) {
+  const { endereco } = navegacao;
+  const conteudo = useRef<HTMLElement>(null);
+  const idDaSecao = secoes.find((secao) => secao.endereco === endereco)?.id;
+  const raiz = useRef<HTMLDivElement>(null);
+  const anterior = useRef(endereco);
+  useEffect(() => {
+    if (idDaSecao) {
+      const secao = document.getElementById(`ajustes-${idDaSecao}`);
+      const alvo = secao?.querySelector<HTMLElement>("h2, h3") ?? secao;
+      if (alvo) {
+        alvo.tabIndex = -1;
+        alvo.focus();
+      }
+    } else if (anterior.current !== endereco) {
+      conteudo.current?.querySelector("h1")?.focus();
+    }
+    anterior.current = endereco;
+  }, [endereco, idDaSecao]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a cada tela, o item atual é outro.
+  useEffect(() => {
+    const nav = raiz.current?.querySelector<HTMLElement>(".menu nav");
+    if (!nav) return;
+    const emVista = () => {
+      const item = nav.querySelector("a:focus") ?? nav.querySelector('a[aria-current="page"]');
+      if (item) mostrarNoMenu(nav, item);
+    };
+    nav.addEventListener("focusin", emVista);
+    // Avisa ao começar e quando um item muda de largura, como na chegada do contador.
+    const larguras = new ResizeObserver(emVista);
+    for (const alvo of [nav, ...nav.querySelectorAll("a")]) larguras.observe(alvo);
+    return () => {
+      nav.removeEventListener("focusin", emVista);
+      larguras.disconnect();
+    };
+  }, [endereco]);
+  const atual = telas.find((tela) => tela.endereco === endereco);
+  const ajustes = endereco === "/ajustes" || idDaSecao !== undefined;
+  const tituloDaAba =
+    endereco === "/primeiro-acesso"
+      ? "Primeiro acesso"
+      : ajustes
+        ? "Ajustes"
+        : (atual?.titulo ?? "Página não encontrada");
+  useEffect(() => {
+    const titulo = `${tituloDaAba} — ${nome}`;
+    const atualizar = () => {
+      if (document.title !== titulo) document.title = titulo;
+    };
+    atualizar();
+    // A casca web pode terminar de inserir metadados depois da primeira pintura.
+    const observador = new MutationObserver(atualizar);
+    observador.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observador.disconnect();
+  }, [tituloDaAba, nome]);
+  function navegar(evento: MouseEvent<HTMLAnchorElement>, destino: string) {
+    if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey)
+      return;
+    evento.preventDefault();
+    if (destino === endereco) return;
+    navegacao.irPara(destino);
+  }
+  return (
+    <div className="estrutura" ref={raiz}>
+      <a className="pular-conteudo" href="#conteudo">
+        Pular para o conteúdo
+      </a>
+      <ContextoDoMenu.Provider value={{ telas, navegar }}>
+        <FronteiraDaParte
+          reserva={
+            <nav aria-label="Navegação principal">
+              {telas.map((tela) => (
+                <a
+                  key={tela.id}
+                  href={tela.endereco}
+                  onClick={(evento) => navegar(evento, tela.endereco)}
+                >
+                  {tela.titulo}
+                </a>
+              ))}
+              <a href="/ajustes" onClick={(evento) => navegar(evento, "/ajustes")}>
+                Minha conta
+              </a>
+            </nav>
+          }
+        >
+          <MenuLateral
+            titulo={nome}
+            marca={marca}
+            rotuloNavegacao="Navegação principal"
+            navegacao={LinkDoMenu}
+            itens={telas.map((tela) => ({
+              href: tela.endereco,
+              rotulo: tela.titulo,
+              icone: tela.icone,
+              atual:
+                tela.endereco === endereco ||
+                (endereco === "/primeiro-acesso" && tela.id === "painel"),
+            }))}
+            conta={
+              <FronteiraDaParte
+                reserva={
+                  <a
+                    className="conta-rodape"
+                    href="/ajustes"
+                    onClick={(evento) => navegar(evento, "/ajustes")}
+                  >
+                    Minha conta
+                  </a>
+                }
+              >
+                <Rodape
+                  endereco="/ajustes"
+                  ativo={ajustes}
+                  aoAbrir={(evento) => navegar(evento, "/ajustes")}
+                />
+              </FronteiraDaParte>
+            }
+          />
+        </FronteiraDaParte>
+      </ContextoDoMenu.Provider>
+      <main id="conteudo" className="conteudo" ref={conteudo}>
+        <div className="aviso-estreito" role="status">
+          <Icone nome="aviso" tamanho={20} />
+          <span>Esta janela é estreita. Você pode continuar.</span>
+        </div>
+        {endereco === "/primeiro-acesso" && primeiroAcesso ? (
+          primeiroAcesso
+        ) : ajustes ? (
+          <Ajustes secoes={secoes} semInternet={semInternet} />
+        ) : atual ? (
+          <FronteiraDaTela
+            key={atual.id}
+            titulo={atual.titulo}
+            voltar={() => navegacao.irPara("/")}
+          >
+            <atual.Tela />
+          </FronteiraDaTela>
+        ) : (
+          <h1 tabIndex={-1}>Página não encontrada</h1>
+        )}
+      </main>
+    </div>
+  );
+}

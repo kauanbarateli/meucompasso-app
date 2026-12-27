@@ -1,0 +1,1800 @@
+[
+  {
+    "caso": "texto no lugar do objeto",
+    "recusa": "mensagem_invalida",
+    "pedido": "consultar"
+  },
+  {
+    "caso": "lista no lugar do objeto",
+    "recusa": "mensagem_invalida",
+    "pedido": [
+      {
+        "contract": "ponte-mac/v1",
+        "type": "consultar",
+        "name": "tarefasDeHoje"
+      }
+    ]
+  },
+  {
+    "caso": "nulo",
+    "recusa": "mensagem_invalida",
+    "pedido": null
+  },
+  {
+    "caso": "sem contrato",
+    "recusa": "contrato_desconhecido",
+    "pedido": {
+      "type": "consultar",
+      "name": "tarefasDeHoje"
+    }
+  },
+  {
+    "caso": "contrato de outra versão",
+    "recusa": "contrato_desconhecido",
+    "pedido": {
+      "contract": "ponte-mac/v2",
+      "type": "consultar",
+      "name": "tarefasDeHoje"
+    }
+  },
+  {
+    "caso": "sem tipo",
+    "recusa": "tipo_desconhecido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "name": "tarefasDeHoje"
+    }
+  },
+  {
+    "caso": "tipo fora da lista",
+    "recusa": "tipo_desconhecido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "apagarTudo",
+      "name": "tarefasDeHoje"
+    }
+  },
+  {
+    "caso": "tipo que não é texto",
+    "recusa": "tipo_desconhecido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": 1,
+      "name": "tarefasDeHoje"
+    }
+  },
+  {
+    "caso": "campo a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "tarefasDeHoje",
+      "extra": "x"
+    }
+  },
+  {
+    "caso": "consulta sem nome",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar"
+    }
+  },
+  {
+    "caso": "nome que é número",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": 7
+    }
+  },
+  {
+    "caso": "nome com barra",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "../comandos"
+    }
+  },
+  {
+    "caso": "nome com quebra de linha no fim",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "tarefasDeHoje\n"
+    }
+  },
+  {
+    "caso": "nome comprido",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "caso": "envio sem operação",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar"
+    }
+  },
+  {
+    "caso": "operação que é texto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": "criarTarefa"
+    }
+  },
+  {
+    "caso": "operação com titular",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z",
+        "owner_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "operação sem identificador",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "operação sem o campo after",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "contrato de envio errado",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v2",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "comando com espaço",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criar tarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "identificador em maiúsculas",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198F5C2-7A10-7C3E-9B1A-2F4C6D8E0A12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "versão vista como texto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": "1",
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "versão vista como sim ou não",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": true,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "versão vista fracionada",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": 1.5,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "versão vista zero",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": 0,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "after que não é identificador",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": "ontem",
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "mudanças em lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": [],
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "mudança sem o valor novo",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "seen": "a"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "mudança com campo a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "a",
+            "old": "b"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "nome de campo inválido",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "Title": {
+            "next": "a"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "mudanças demais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "c0": {
+            "next": 0
+          },
+          "c1": {
+            "next": 1
+          },
+          "c2": {
+            "next": 2
+          },
+          "c3": {
+            "next": 3
+          },
+          "c4": {
+            "next": 4
+          },
+          "c5": {
+            "next": 5
+          },
+          "c6": {
+            "next": 6
+          },
+          "c7": {
+            "next": 7
+          },
+          "c8": {
+            "next": 8
+          },
+          "c9": {
+            "next": 9
+          },
+          "c10": {
+            "next": 10
+          },
+          "c11": {
+            "next": 11
+          },
+          "c12": {
+            "next": 12
+          },
+          "c13": {
+            "next": 13
+          },
+          "c14": {
+            "next": 14
+          },
+          "c15": {
+            "next": 15
+          },
+          "c16": {
+            "next": 16
+          },
+          "c17": {
+            "next": 17
+          },
+          "c18": {
+            "next": 18
+          },
+          "c19": {
+            "next": 19
+          },
+          "c20": {
+            "next": 20
+          },
+          "c21": {
+            "next": 21
+          },
+          "c22": {
+            "next": 22
+          },
+          "c23": {
+            "next": 23
+          },
+          "c24": {
+            "next": 24
+          },
+          "c25": {
+            "next": 25
+          },
+          "c26": {
+            "next": 26
+          },
+          "c27": {
+            "next": 27
+          },
+          "c28": {
+            "next": 28
+          },
+          "c29": {
+            "next": 29
+          },
+          "c30": {
+            "next": 30
+          },
+          "c31": {
+            "next": 31
+          },
+          "c32": {
+            "next": 32
+          },
+          "c33": {
+            "next": 33
+          },
+          "c34": {
+            "next": 34
+          },
+          "c35": {
+            "next": 35
+          },
+          "c36": {
+            "next": 36
+          },
+          "c37": {
+            "next": 37
+          },
+          "c38": {
+            "next": 38
+          },
+          "c39": {
+            "next": 39
+          },
+          "c40": {
+            "next": 40
+          },
+          "c41": {
+            "next": 41
+          },
+          "c42": {
+            "next": 42
+          },
+          "c43": {
+            "next": 43
+          },
+          "c44": {
+            "next": 44
+          },
+          "c45": {
+            "next": 45
+          },
+          "c46": {
+            "next": 46
+          },
+          "c47": {
+            "next": 47
+          },
+          "c48": {
+            "next": 48
+          },
+          "c49": {
+            "next": 49
+          },
+          "c50": {
+            "next": 50
+          },
+          "c51": {
+            "next": 51
+          },
+          "c52": {
+            "next": 52
+          },
+          "c53": {
+            "next": 53
+          },
+          "c54": {
+            "next": 54
+          },
+          "c55": {
+            "next": 55
+          },
+          "c56": {
+            "next": 56
+          },
+          "c57": {
+            "next": 57
+          },
+          "c58": {
+            "next": 58
+          },
+          "c59": {
+            "next": 59
+          },
+          "c60": {
+            "next": 60
+          },
+          "c61": {
+            "next": 61
+          },
+          "c62": {
+            "next": 62
+          },
+          "c63": {
+            "next": 63
+          },
+          "c64": {
+            "next": 64
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "instante sem fuso",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11"
+      }
+    }
+  },
+  {
+    "caso": "instante com quebra de linha no fim",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": "Enviar a proposta"
+          },
+          "description": {
+            "next": ""
+          },
+          "due_on": {
+            "next": "2026-03-16"
+          }
+        },
+        "created_at": "2026-03-16T14:02:11Z\n"
+      }
+    }
+  },
+  {
+    "caso": "valor fundo demais",
+    "recusa": "mensagem_invalida",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": ""
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    },
+    "profundidade": 200
+  },
+  {
+    "caso": "exatamente no limite",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": ""
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    },
+    "bytes": 1048576
+  },
+  {
+    "caso": "um byte acima do limite",
+    "recusa": "grande_demais",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "title": {
+            "next": ""
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    },
+    "bytes": 1048577
+  },
+  {
+    "caso": "operação com 64 mudanças",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "criarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": null,
+        "after": null,
+        "changes": {
+          "c0": {
+            "next": 0
+          },
+          "c1": {
+            "next": 1
+          },
+          "c2": {
+            "next": 2
+          },
+          "c3": {
+            "next": 3
+          },
+          "c4": {
+            "next": 4
+          },
+          "c5": {
+            "next": 5
+          },
+          "c6": {
+            "next": 6
+          },
+          "c7": {
+            "next": 7
+          },
+          "c8": {
+            "next": 8
+          },
+          "c9": {
+            "next": 9
+          },
+          "c10": {
+            "next": 10
+          },
+          "c11": {
+            "next": 11
+          },
+          "c12": {
+            "next": 12
+          },
+          "c13": {
+            "next": 13
+          },
+          "c14": {
+            "next": 14
+          },
+          "c15": {
+            "next": 15
+          },
+          "c16": {
+            "next": 16
+          },
+          "c17": {
+            "next": 17
+          },
+          "c18": {
+            "next": 18
+          },
+          "c19": {
+            "next": 19
+          },
+          "c20": {
+            "next": 20
+          },
+          "c21": {
+            "next": 21
+          },
+          "c22": {
+            "next": 22
+          },
+          "c23": {
+            "next": 23
+          },
+          "c24": {
+            "next": 24
+          },
+          "c25": {
+            "next": 25
+          },
+          "c26": {
+            "next": 26
+          },
+          "c27": {
+            "next": 27
+          },
+          "c28": {
+            "next": 28
+          },
+          "c29": {
+            "next": 29
+          },
+          "c30": {
+            "next": 30
+          },
+          "c31": {
+            "next": 31
+          },
+          "c32": {
+            "next": 32
+          },
+          "c33": {
+            "next": 33
+          },
+          "c34": {
+            "next": 34
+          },
+          "c35": {
+            "next": 35
+          },
+          "c36": {
+            "next": 36
+          },
+          "c37": {
+            "next": 37
+          },
+          "c38": {
+            "next": 38
+          },
+          "c39": {
+            "next": 39
+          },
+          "c40": {
+            "next": 40
+          },
+          "c41": {
+            "next": 41
+          },
+          "c42": {
+            "next": 42
+          },
+          "c43": {
+            "next": 43
+          },
+          "c44": {
+            "next": 44
+          },
+          "c45": {
+            "next": 45
+          },
+          "c46": {
+            "next": 46
+          },
+          "c47": {
+            "next": 47
+          },
+          "c48": {
+            "next": 48
+          },
+          "c49": {
+            "next": 49
+          },
+          "c50": {
+            "next": 50
+          },
+          "c51": {
+            "next": 51
+          },
+          "c52": {
+            "next": 52
+          },
+          "c53": {
+            "next": 53
+          },
+          "c54": {
+            "next": 54
+          },
+          "c55": {
+            "next": 55
+          },
+          "c56": {
+            "next": 56
+          },
+          "c57": {
+            "next": 57
+          },
+          "c58": {
+            "next": 58
+          },
+          "c59": {
+            "next": 59
+          },
+          "c60": {
+            "next": 60
+          },
+          "c61": {
+            "next": 61
+          },
+          "c62": {
+            "next": 62
+          },
+          "c63": {
+            "next": 63
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "valor visto nulo",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "enviar",
+      "operation": {
+        "contract": "sync/v1",
+        "command": "editarTarefa",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a11",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "observed_version": 3,
+        "after": null,
+        "changes": {
+          "due_on": {
+            "seen": null,
+            "next": null
+          }
+        },
+        "created_at": "2026-03-16T14:02:11.000Z"
+      }
+    }
+  },
+  {
+    "caso": "pergunta pela conta",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conta"
+    }
+  },
+  {
+    "caso": "detalhe com o identificador",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+      }
+    }
+  },
+  {
+    "caso": "lista com um filtro de situação não reconhecido",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "listaDeTarefas",
+      "params": {
+        "status": "qualquer"
+      }
+    }
+  },
+  {
+    "caso": "a lista não leva o dono da tarefa pelo filtro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "listaDeTarefas",
+      "params": {
+        "status": "open",
+        "owner_id": "outra-pessoa"
+      }
+    }
+  },
+  {
+    "caso": "histórico com página de registros",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "offset": "20"
+      }
+    }
+  },
+  {
+    "caso": "histórico com registro específico",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "registro": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "histórico sem identificador do livro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "offset": "0"
+      }
+    }
+  },
+  {
+    "caso": "histórico com posição negativa",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "offset": "-1"
+      }
+    }
+  },
+  {
+    "caso": "histórico com identificador de outra conta no filtro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "owner_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "histórico com quebra de linha na posição",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "historicoDeLeitura",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "offset": "20\n"
+      }
+    }
+  },
+  {
+    "caso": "detalhe sem parâmetros",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa"
+    }
+  },
+  {
+    "caso": "a página diz a conta ao perguntar por ela",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conta",
+      "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+    }
+  },
+  {
+    "caso": "pergunta pela conta com nome de consulta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "conta",
+      "name": "minhaConta"
+    }
+  },
+  {
+    "caso": "a página diz a conta na consulta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "tarefasDeHoje",
+      "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+    }
+  },
+  {
+    "caso": "a conta como parâmetro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+      }
+    }
+  },
+  {
+    "caso": "parâmetro fora da lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "titulo": "x"
+      }
+    }
+  },
+  {
+    "caso": "parâmetro herdado do objeto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "constructor": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+      }
+    }
+  },
+  {
+    "caso": "parâmetros em consulta que não tem lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "tarefasDeHoje",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+      }
+    }
+  },
+  {
+    "caso": "consulta com nome de propriedade do objeto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "constructor",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+      }
+    }
+  },
+  {
+    "caso": "parâmetros vazios",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {}
+    }
+  },
+  {
+    "caso": "parâmetros em lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": ["0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"]
+    }
+  },
+  {
+    "caso": "parâmetros nulos",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": null
+    }
+  },
+  {
+    "caso": "identificador que é número",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "id": 7
+      }
+    }
+  },
+  {
+    "caso": "identificador em maiúsculas no parâmetro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "id": "0198F5C2-7A10-7C3E-9B1A-2F4C6D8E0A12"
+      }
+    }
+  },
+  {
+    "caso": "identificador comprido demais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a120"
+      }
+    }
+  },
+  {
+    "caso": "identificador com quebra de linha no fim",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12\n"
+      }
+    }
+  },
+  {
+    "caso": "identificador com outro parâmetro dentro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaTarefa",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12&conta=1"
+      }
+    }
+  },
+  {
+    "caso": "pergunta pelo acesso",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "acesso"
+    }
+  },
+  {
+    "caso": "pede para entrar",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "entrar"
+    }
+  },
+  {
+    "caso": "cancela a entrada",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "cancelarEntrada"
+    }
+  },
+  {
+    "caso": "pede o aceite",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirAceite"
+    }
+  },
+  {
+    "caso": "a página diz a conta ao pedir a entrada",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "entrar",
+      "account": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14"
+    }
+  },
+  {
+    "caso": "a página escolhe o endereço da entrada",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "entrar",
+      "url": "https://exemplo.invalid/entrar"
+    }
+  },
+  {
+    "caso": "a página escolhe o endereço do aceite",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirAceite",
+      "url": "https://exemplo.invalid/aceite"
+    }
+  },
+  {
+    "caso": "a página manda um token",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "acesso",
+      "token": "token_sintetico"
+    }
+  },
+  {
+    "caso": "a página manda uma senha",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "entrar",
+      "password": "sintetica"
+    }
+  },
+  {
+    "caso": "cancelar com nome de consulta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "cancelarEntrada",
+      "name": "tarefasDeHoje"
+    }
+  },
+  {
+    "caso": "situação da cópia não aceita titular",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "situacao",
+      "account": "conta-b"
+    }
+  },
+  {
+    "caso": "página da cópia só avança com o identificador da leitura",
+    "recusa": "campo_invalido",
+    "pedido": { "contract": "ponte-mac/v1", "type": "copia", "action": "ler", "pagina": 1 }
+  },
+  {
+    "caso": "motor abre o armazém",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": null,
+      "revisao": null
+    }
+  },
+  {
+    "caso": "motor não escolhe conta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": null,
+      "revisao": null,
+      "account": "conta-sintetica"
+    }
+  },
+  {
+    "caso": "motor não continua página sem revisão",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": "marcos",
+      "revisao": null
+    }
+  },
+  {
+    "caso": "motor grava uma transação",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorGravar",
+      "revisao": "01990000-0000-7000-8000-000000000011",
+      "mudancas": [
+        {
+          "tipo": "publicar_carga"
+        }
+      ]
+    }
+  },
+  {
+    "caso": "motor não grava identificador fora da tabela",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorGravar",
+      "revisao": "01990000-0000-7000-8000-000000000011",
+      "mudancas": [
+        {
+          "tipo": "gravar",
+          "id": "conta.teste",
+          "valor": {}
+        }
+      ]
+    }
+  },
+  {
+    "caso": "motor recebe uma página do serviço",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorReceber",
+      "recebimento": {
+        "contract": "sync/v1",
+        "request_id": "01990000-0000-7000-8000-000000000011",
+        "cursor": null
+      }
+    }
+  },
+  {
+    "caso": "Agenda com data de outro formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "28/12/2026"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com data seguida de quebra de linha",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "2026-12-28\n"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com semana e parâmetro a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "2026-12-28",
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+      }
+    }
+  },
+  {
+    "caso": "Agenda no Painel com parâmetro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "agendaDoPainel",
+      "params": {
+        "date": "2026-12-28"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de evento",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDoEvento",
+      "params": {
+        "id": "evento"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de reserva",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaReserva",
+      "params": {
+        "id": "reserva"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de tarefa",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "reservasDaTarefa",
+      "params": {
+        "id": "tarefa"
+      }
+    }
+  },
+  {
+    "caso": "Drive escolherArquivos",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": true
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive iniciarEnvio",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "outro.pdf"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive iniciarEnvio retry",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "novo.pdf"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive estadoDaTransferencia",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "estadoDaTransferencia",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive cancelarTransferencia",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "cancelarTransferencia",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive abrirArquivo",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirArquivo",
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive gesto declarado pela pagina",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": true,
+      "gesture": true
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive nome com caminho",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "d/p.pdf"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive identificador junto com url",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirArquivo",
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "url": "https://example.invalid"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive pasta ausente",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive modo numerico",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": 1
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive identificadores de duas modalidades",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "outro.pdf",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": "campo_invalido"
+  }
+]
