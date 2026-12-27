@@ -1,0 +1,4 @@
+provas/foco-buscar-lenta (6db1f087b9ca7af3ef491ce99f428483af7293a0): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 268 s, 96 passaram, 0 falharam, 78 pulados
