@@ -7,6 +7,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `api.ts` | `criarApi`: recebe `Request` e devolve `Response` em `/api/v1/comandos` e `/api/v1/consultas/{nome}` |
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
+| `exportacao.ts` | pedido, montagem em segundo plano, entrega e remoção da cópia da conta |
 | `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
 | `rascunho.ts` | entrega à sessão web a chave que abre o rascunho cifrado |
 | `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
@@ -38,6 +39,7 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 - **Campos de outro módulo.** Uma leitura pode usar `Contexto.temCapacidade` para esconder um campo de outro módulo. A própria operação continua exigindo a capacidade com que foi registrada.
 - **Número fora da faixa não entra.** `1e999` é recusado na leitura do pedido, sem recibo.
 - **Diagnóstico sem conteúdo.** Tipo, nome registrado, canal, código, duração, contagem e identificador do pedido; de erro interno, a classe e o código do banco, nunca a mensagem.
+- **Confirmação de senha.** Para impedir que um cookie roubado baste para uma ação sensível, `confirmarSenha` confere a senha da própria sessão web no pedido da ação. A porta devolve só o resultado, usa o mesmo limite e a mesma normalização do cadastro, e distingue recusa da senha, sessão ausente, token e falha do serviço. O limite de tentativas será compartilhado com a entrada no MC03-04.
 - **A senha em claro pode ficar na memória.** Ameaça: quem lê a memória do processo a encontra depois de o cadastro terminar. Motivo: o derivado é calculado antes da transação, para nenhuma conexão ficar presa, e chega à biblioteca pelo contexto assíncrono (`identidade.ts`). Uma conexão aberta durante o próprio cadastro herda esse contexto, e a senha fica enquanto ela viver. Limite: nenhum caminho a leva a outro pedido, porque quem espera resposta dessa conexão lê o próprio contexto, e o derivado só é entregue para a mesma senha.
 
 ## A fila
@@ -148,8 +150,31 @@ Medição isolada no macOS arm64 com PNGs sintéticos de 50 milhões de pixels e
 
 A regra pura confere apenas os campos validados enviados. Para uma decisão que depende do banco, o comando pode declarar `impedimento`: recebe o contexto transacional, o identificador e os campos validados (vazios na exclusão), e devolve código e mensagem ou nulo. Ele roda antes de gravar, depois da validação e da conferência de conflito. A recusa guarda recibo, sem registrar mudança nem consumir identificador. Veja o [ADR 0035](../../docs/adr/0035-validacao-contra-registros.md).
 
+## Baixar os dados
+
+A porta `exportacao.ts` monta o trabalho da fila, usa a guarda privada e serve as partes pela API da sessão. A gravação do pedido e do primeiro trabalho acontece na mesma transação. A restrição por titular reúne pedidos simultâneos na mesma cópia.
+
+O plano fixa os tipos a exportar antes de o trabalho começar. Cada tipo paginado tem contagem independente e um retrato somente leitura. Um módulo legado é lido inteiro enquanto ainda usa a porta antiga. A etapa interrompida recomeça e as anteriores confirmadas são reaproveitadas. A contagem divergente impede a publicação. Partes numeradas em TAR incluem JSON, arquivos guardados, a lista de exclusões e o índice offline `inicio.html`. A porta do módulo fornece os rótulos da leitura e a ordem dos registros. Datas e horas usam o fuso do retrato. O HTML é dividido em páginas por tipo. O relógio da fila registra o mesmo vencimento para todas as partes, sete dias depois que a cópia fica pronta.
+
+**Ameaça.** Outra conta pode ter descoberto o identificador do pacote ou a pessoa pode abrir um texto escrito para ser interpretado como código. A rota confere a sessão e o titular antes de ler a guarda. A versão HTML escapa os campos e tem política de conteúdo restrita. Os endereços apagam o acesso no vencimento mesmo se a guarda ainda não respondeu à limpeza.
+
+**Limite.** O retrato é por tipo. A memória da leitura paginada é limitada pela página e por um registro. O simulador guarda os arquivos em memória e não serve para medir o consumo nas integrações reais. A guarda real precisa das credenciais distintas de leitura e remoção. Uma queda antes da publicação deixa chaves privadas de tentativas anteriores para remoção posterior. O executor repete a remoção da chave exata quando o primeiro resultado é incerto.
+
+**Cofre.** O arquivo geral nunca inclui dados decifrados do Cofre. A confirmação da senha da conta abre o pedido da cópia e não autoriza o desbloqueio próprio do Cofre. Um módulo com esse requisito declara `dadosDaConta.soNoAplicativo`: mantém o inventário e a exclusão da conta, e fica fora do plano da cópia. A guarda comum de arquivos é enumerada à parte, por isso a montagem recusa finalidades dessa guarda em módulos marcados. O Cofre deve manter seus bytes fora da guarda comum.
+
+Tarefas declara a parte paginada pela própria porta de servidor. A parte inclui `created_at`, `changed_at`, `changed_channel` e `completed_at`, além de `deleted_at` para as tarefas excluídas há menos de 30 dias. Tarefas, Conta e Aceites deixam de fora a chave interna do titular, pois a cópia já pertence a uma única conta. Conta e Aceites também omitem a versão interna usada para controlar concorrência. A conferência do TAR compara os campos entregues com o inventário e registra o motivo de cada exclusão.
+
+**Limpeza e recuperação.** Perder todas as tentativas de montagem ou ficar sem um trabalho vivo libera um novo pedido. A limpeza diária procura referências restantes de pedidos vencidos e falhos. Reagenda a remoção exata com espera de um, dois, quatro e até sete dias entre as recuperações definitivas. Uma posse vencida pode voltar à fila enquanto houver tentativa. O prazo de quiescência da chave continua valendo antes de removê-la.
+
+**Arquivos.** Um retrato de metadados no Postgres fixa versões, ordem e contagem. Cada trabalho processa até quatro arquivos e até 50 MB de bytes originais por padrão, preservando o cursor só ao confirmar o lote. Uma queda repete o lote incompleto. Antes de buscar os bytes, uma leitura atual, no papel do titular, confere se a versão ainda existe. Se saiu, confirma só a contagem junto do cursor e informa o total no LEIA-ME. Se a versão continua no banco, bytes ausentes sem remoção confirmada da guarda impedem a publicação. A organização do Drive liga pelo identificador do objeto às versões atuais do retrato de arquivos. O vínculo continua válido depois de renomear e, se a versão sair durante a montagem, a página de destino indica a exclusão.
+
+**Temporários.** Cada passo varre as pastas na entrada e na saída, mesmo quando a montagem falha. A pasta registra o processo que a criou para remover sobras assim que ele sair. Pastas recentes de processos vivos ficam protegidas. Depois de um dia, a limpeza também remove pastas antigas sem número de processo, ou cujo número voltou a ser usado. O limite não inclui cabeçalhos, metadados e fragmentos de HTML. Para os atalhos do Drive, a montagem lê o plano paginado no papel do titular e guarda apenas os identificadores dos arquivos com versão atual num índice temporário em disco. Cada página consulta esse índice, que é removido com a pasta do passo.
+
+**Aplicativos e aceite.** A cópia inclui os aplicativos autorizados da própria conta, as capacidades aprovadas e a data do último aceite da autorização. A função do banco só devolve essa projeção. A sessão web do titular continua exigida durante um aceite pendente, com confirmação de senha no pedido. A exceção pertence à rota da cópia.
+
+Provas com PostgreSQL local e dados sintéticos em `packages/servidor/tests/exportacao.banco.test.ts` e `packages/servidor/tests/retrato.banco.test.ts`.
 ## Chave para rascunho de navegador
 
-A rota de chave só aceita sessão web própria, origem do serviço e a conta da tela. Na mesma transação da pessoa, confere o aceite e lê ou cria uma chave aleatória de 32 bytes; a resposta não entra em cache nem em diagnóstico. O texto nunca chega ao serviço. A tabela tem política por titular e sai em cascata com a conta; a exportação informa se existe, sem incluir o segredo.
+A rota só aceita sessão web própria, origem do serviço e conta da tela. O navegador recebe um número aleatório em cookie HttpOnly, Secure e SameSite=Lax; o banco guarda só seu resumo. Cada conta e navegador tem escolha e chave próprias, com prazo de 30 dias; a escolha nasce desligada. A sessão é travada e o aceite conferido antes da entrega na transação da pessoa. A resposta não entra em cache nem em diagnóstico. O texto nunca chega ao serviço, e a chave fica fora da exportação. A tabela tem política por titular e sai com a conta.
 
-**Ameaça:** outra conta, aplicação conectada ou uma aba cuja sessão foi trocada obter a chave. **Motivo:** sessão própria, conta da tela, aceite e política por linha. **Limites:** quem opera o banco pode ler a chave, e código executado na página com sessão pode acessá-la. A emissão ainda não está ligada à interface nem à opção de autorizar o navegador.
+**Ameaça:** outra conta, aplicativo conectado ou aba com sessão trocada obter a chave. **Motivo:** sessão própria travada, conta da tela, aceite e política por linha. **Limites:** quem opera o banco pode ler as chaves; código que roda na página autenticada também pode recebê-las. A rotação na saída e na troca de senha, a limpeza dos vencidos e a interface ainda precisam ser ligadas e provadas.

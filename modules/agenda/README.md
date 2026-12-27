@@ -30,3 +30,5 @@ O Mac monta os mesmos registros de `@app/agenda/interface` no menu, no Painel e 
 Uma criação de evento sem recibo fica em memória enquanto o cliente da conta está montado. Fechar a janela relê a semana, e reabrir recupera o rascunho e o pedido original para confirmar o envio.
 
 Enquanto o cliente da conta está montado, a Agenda reaproveita o envelope de uma reserva sem recibo, mesmo se a janela fechar. Ao abrir de novo depois de recarregar, a janela consulta os horários já gravados e pede confirmação antes de reservar outro.
+
+A cópia da conta inclui compromissos e reservas no retrato da Agenda. **Ameaça:** uma leitura sem filtro pode revelar compromissos de outra conta. **Motivo:** a projeção filtra o titular e usa a política por linha. **Limite:** a exportação legada materializa os registros da Agenda antes de montar as páginas; ela não garante o mesmo instante que os outros tipos.

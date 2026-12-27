@@ -22,13 +22,16 @@ it("leva os aparelhos da própria conta, com nome, versão e último contato", a
   await registrar(ana.titular, "Mac de Ana", "a".repeat(43));
   await registrar(beto.titular, "Mac de Beto", "b".repeat(43));
 
-  const dados = (await ambiente.banco.comoPessoa(ana.titular, (banco) =>
-    contaNoServidor.dadosDaConta.exportar({ banco, titular: ana.titular } as never),
-  )) as { aparelhos: Record<string, unknown>[] };
-
-  expect(dados.aparelhos).toEqual([
+  const parte = contaNoServidor.dadosDaConta.partesAdicionais?.find(
+    ({ tipo }) => tipo === "aparelhos",
+  );
+  if (!parte) throw new Error("A conta precisa exportar os aparelhos.");
+  const aparelhos = await ambiente.banco.comoPessoa(ana.titular, (banco) =>
+    parte.ler({ banco, titular: ana.titular } as never, null, 1),
+  );
+  expect(aparelhos.depois).toBeNull();
+  expect(aparelhos.linhas).toEqual([
     expect.objectContaining({
-      id: "a".repeat(43),
       name: "Mac de Ana",
       app_version: "0.1.0",
       last_contact_at: expect.any(Date),

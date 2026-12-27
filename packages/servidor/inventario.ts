@@ -39,11 +39,18 @@ const colunas = (grupos: Partial<Record<NaturezaDaColuna, string>>) =>
 export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   {
     tabela: "public.draft_keys",
-    colunas: { owner_id: "identificacao", version: "tecnico", key_bytes: "tecnico" },
+    colunas: {
+      owner_id: "identificacao",
+      browser_hash: "tecnico",
+      version: "tecnico",
+      key_bytes: "tecnico",
+      trusted: "tecnico",
+      expires_at: "tecnico",
+    },
     guarda:
-      "Uma chave da sua conta para abrir rascunhos que você autorizou neste navegador; o texto fica no navegador.",
+      "Um resumo do número aleatório do navegador, a escolha e a chave para os rascunhos autorizados; o texto fica no navegador.",
     para: "Permitir que você retome o rascunho no navegador autorizado.",
-    prazo: COM_A_CONTA,
+    prazo: "A escolha e a chave vencem após 30 dias; a linha sai com a conta ou pode ser renovada.",
     recebe: RECEBE,
   },
   {
@@ -233,6 +240,11 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     tabela: "identity.answered_consent",
     colunas: colunas({ tecnico: "request_hash expires_at" }),
     semDadoPessoal: "Marca que um pedido de autorização já foi respondido.",
+  },
+  {
+    tabela: "sync_meta.journal_epoch",
+    colunas: colunas({ tecnico: "singleton epoch" }),
+    semDadoPessoal: "Um identificador do histórico do diário, comum a todas as contas.",
   },
   {
     tabela: "public.change_counters",

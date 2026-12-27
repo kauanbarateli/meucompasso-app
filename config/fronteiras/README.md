@@ -17,5 +17,6 @@ Recusa o atalho que a arquitetura proíbe e diz qual regra foi quebrada. Porta �
 - Relação nova entre módulos é uma linha em `mapa-de-modulos.json` e um ADR.
 - Exceção só entra com comentário que explica e cita o ticket.
 - A regra do Cofre entra junto com o módulo do Cofre.
+- `cofre-isolado` restringe os imports do Cofre às cascas, proíbe dependências dele com outros módulos e recusa os registros de busca, Painel, avisos, trabalho, vínculos e assistente. Outros módulos não acompanham mudanças do Cofre, e referências identificáveis às tabelas ficam nele e na migração própria. A revisão cobre nomes calculados em tempo de execução.
 
 Testar: `pnpm vitest run config/fronteiras`.

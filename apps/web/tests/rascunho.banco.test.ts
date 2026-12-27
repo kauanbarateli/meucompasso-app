@@ -20,10 +20,25 @@ beforeAll(async () => {
 });
 afterAll(() => ambiente?.fechar());
 
-function pedir(pessoa: Pessoa, alteracoes: Record<string, string> = {}) {
+const navegador1 = "a".repeat(43);
+const navegador2 = "b".repeat(43);
+
+function pedir(
+  pessoa: Pessoa,
+  alteracoes: Record<string, string> = {},
+  navegador = navegador1,
+  autorizar = true,
+) {
   return new Request(`${ORIGEM}${caminho}`, {
     method: "POST",
-    headers: { ...pessoa.cabecalhos, origin: ORIGEM, ...alteracoes },
+    headers: {
+      ...pessoa.cabecalhos,
+      cookie: `${pessoa.cookie}; __Host-draft_browser=${navegador}`,
+      origin: ORIGEM,
+      "content-type": "application/json",
+      ...alteracoes,
+    },
+    body: JSON.stringify({ autorizar }),
   });
 }
 function api() {
@@ -31,7 +46,7 @@ function api() {
 }
 
 describe("chave de rascunhos da sessão", () => {
-  it("entrega sempre a mesma chave à mesma conta, outra chave à outra e nunca usa cache", async () => {
+  it("entrega sempre a mesma chave ao navegador autorizado, outra à outra conta e nunca usa cache", async () => {
     const primeira = await api().tratar(pedir(a));
     const outra = await api().tratar(pedir(b));
     const repetida = await api().tratar(pedir(a));
@@ -47,12 +62,62 @@ describe("chave de rascunhos da sessão", () => {
     expect(diagnosticos).not.toContain(a.titular);
     expect(diagnosticos).not.toContain(b.titular);
     expect((await repetida.json()).data.chave).toBe(chaveA);
+    expect((await api().tratar(pedir(b, {}, navegador1, false))).status).toBe(200);
     const invisiveis = await ambiente.banco.comoPessoa(b.titular, (banco) =>
       sql<{
         n: string;
       }>`SELECT count(*)::text AS n FROM draft_keys WHERE owner_id = ${a.titular}`.execute(banco),
     );
     expect(invisiveis.rows[0]?.n).toBe("0");
+  });
+
+  it("a escolha nasce desligada para cada conta no mesmo navegador", async () => {
+    const pessoa = await ambiente.pessoa();
+    await aceitar(ambiente.banco, pessoa.titular, textos);
+    const resposta = await api().tratar(pedir(pessoa, {}, navegador1, false));
+    expect(resposta.status).toBe(200);
+    expect(await resposta.json()).toEqual({ data: { autorizado: false } });
+    const linhas = await ambiente.comoAdmin<{ n: string }>(
+      "SELECT count(*)::text AS n FROM draft_keys WHERE owner_id = $1",
+      [pessoa.titular],
+    );
+    expect(linhas[0]?.n).toBe("0");
+  });
+
+  it("dois navegadores da mesma conta têm chaves e escolhas independentes", async () => {
+    const pessoa = await ambiente.pessoa();
+    await aceitar(ambiente.banco, pessoa.titular, textos);
+    const primeira = await api().tratar(pedir(pessoa, {}, navegador1));
+    const antes = await api().tratar(pedir(pessoa, {}, navegador2, false));
+    expect(await antes.json()).toEqual({ data: { autorizado: false } });
+    const segunda = await api().tratar(pedir(pessoa, {}, navegador2));
+    const chave1 = (await primeira.json()).data.chave as string;
+    const chave2 = (await segunda.json()).data.chave as string;
+    expect(chave1).not.toBe(chave2);
+    const linhas = await ambiente.comoAdmin<{ browser_hash: string }>(
+      "SELECT browser_hash FROM draft_keys WHERE owner_id = $1",
+      [pessoa.titular],
+    );
+    expect(linhas).toHaveLength(2);
+    expect(JSON.stringify(linhas)).not.toContain(navegador1);
+    expect(JSON.stringify(linhas)).not.toContain(navegador2);
+  });
+
+  it("gera cookie de navegador sem identificar a conta", async () => {
+    const pedido = new Request(`${ORIGEM}${caminho}`, {
+      method: "POST",
+      headers: { ...a.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+      body: JSON.stringify({ autorizar: false }),
+    });
+    const resposta = await api().tratar(pedido);
+    expect(await resposta.json()).toEqual({ data: { autorizado: false } });
+    const cookie = resposta.headers
+      .getSetCookie()
+      .find((valor) => valor.startsWith("__Host-draft_browser="));
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/Secure/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
+    expect(cookie).not.toContain(a.titular);
   });
 
   it("duas requisições simultâneas da mesma conta recebem uma única chave", async () => {
@@ -99,13 +164,13 @@ describe("chave de rascunhos da sessão", () => {
     expect(linhas[0]?.n).toBe("0");
   });
 
-  it("a exportação informa a existência sem incluir a chave", async () => {
+  it("a exportação não inclui a chave técnica", async () => {
     const resposta = await api().tratar(pedir(a));
     const chave = (await resposta.json()).data.chave as string;
     const dados = await ambiente.banco.comoPessoa(a.titular, (banco) =>
       CONTA.dadosDaConta.exportar({ banco, titular: a.titular } as never),
     );
-    expect(dados).toMatchObject({ rascunhos_configurados: true });
+    expect(dados).not.toHaveProperty("rascunhos_configurados");
     expect(JSON.stringify(dados)).not.toContain(chave);
   });
 

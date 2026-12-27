@@ -20,7 +20,9 @@ final class DriveNoMacTests: XCTestCase {
         let drive = try XCTUnwrap(DriveNoMac(cliente: cliente, origem: "https://storage.exemplo.invalid",
             bucket: "privado", raiz: raiz))
         defer { drive.encerrar() }
-        let cota = try CotaDoDrive(pasta: PastaTemporariaDoDrive(raiz: raiz)) { _ in 2_000_000_000 }
+        let cota = try CotaDoDrive(pasta: PastaTemporariaDoDrive(raiz: raiz.appendingPathComponent("cota"))) { _ in
+            2_000_000_000
+        }
         var arquivos: [URL] = []
         for _ in 0..<4 {
             let reserva = try cota.reservar(bytes: 50_000_000, paraCopiar: false)

@@ -159,7 +159,7 @@ describe("operações reservadas ao aplicativo", () => {
   it("grava com recibo, repete sem duplicar e isola as contas liberadas", async () => {
     const api = montar();
     const dados = async (pessoa: Pessoa) =>
-      (await api.tratar(consulta(consultaPrivada, pessoa))).json();
+      (await api.tratar(consulta(consultaPrivada, pessoa))).json() as Promise<{ data: unknown }>;
     const antesDeA = (await dados(a)).data;
     const segredo = "marcador-sintetico";
     const envelope = b.envelope(comandoPrivado, novaAnotacao("só da conta B", segredo));
