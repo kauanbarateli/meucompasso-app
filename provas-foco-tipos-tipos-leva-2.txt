@@ -1,0 +1,50 @@
+provas/foco-tipos-tipos-leva-2 (a5fe6a72e3ec7a985bec5f5956735f8349bef6d3): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 26 s
+  $ tsc -b
+  modules/tarefas/interface.tsx(269,10): error TS2375: Type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante | null; }' 
+    Types of property 'due_time' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | null'.
+        Type 'undefined' is not assignable to type 'string | null'.
+  modules/tarefas/interface.tsx(269,70): error TS2375: Type 'TarefaDoDia | { version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: Id; due_on: DiaCivil | null; completed_at: Instante | null; }' i
+    Type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante | null; }' is not assignable to type 'TarefaDoDia' with 'exact
+      Types of property 'due_time' are incompatible.
+        Type 'string | null | undefined' is not assignable to type 'string | null'.
+          Type 'undefined' is not assignable to type 'string | null'.
+  modules/tarefas/interface.tsx(364,39): error TS2379: Argument of type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante
+    Types of property 'due_time' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | null'.
+        Type 'undefined' is not assignable to type 'string | null'.
+  modules/tarefas/interface.tsx(367,58): error TS2379: Argument of type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante
+    Types of property 'due_time' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | null'.
+        Type 'undefined' is not assignable to type 'string | null'.
+  modules/tarefas/interface.tsx(269,10): error TS2375: Type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante | null; }' 
+    Types of property 'due_time' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | null'.
+        Type 'undefined' is not assignable to type 'string | null'.
+  modules/tarefas/interface.tsx(269,70): error TS2375: Type 'TarefaDoDia | { version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: Id; due_on: DiaCivil | null; completed_at: Instante | null; }' i
+    Type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante | null; }' is not assignable to type 'TarefaDoDia' with 'exact
+      Types of property 'due_time' are incompatible.
+        Type 'string | null | undefined' is not assignable to type 'string | null'.
+          Type 'undefined' is not assignable to type 'string | null'.
+  modules/tarefas/interface.tsx(364,39): error TS2379: Argument of type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante
+    Types of property 'due_time' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | null'.
+        Type 'undefined' is not assignable to type 'string | null'.
+  modules/tarefas/interface.tsx(367,58): error TS2379: Argument of type '{ version: number; title: string; description: string; due_time?: string | null | undefined; status: "cancelled" | "done" | "in_progress" | "open" | "paused"; id: TarefaDoDia["id"]; due_on: DiaCivil | null; completed_at: Instante
+    Types of property 'due_time' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string | null'.
+        Type 'undefined' is not assignable to type 'string | null'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1190 files in 1207ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
