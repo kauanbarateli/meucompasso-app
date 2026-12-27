@@ -1,0 +1,19 @@
+provas/foco-baixar-escala (ab2b1c45b851a9375fff548e353789ba6003fc93): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 25 s, 0 passaram, 0 falharam, 0 pulados
+  1x (não abriu) exportacao-escala.banco.test.ts ⇒ Cannot find package '@app/conta/servidor' imported from /home/runner/work/meucompasso-app/meucompasso-app/modules/arquivos/tests/exportacao-escala.banco.test.ts
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  ⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+  FAIL banco modules/arquivos/tests/exportacao-escala.banco.test.ts [ modules/arquivos/tests/exportacao-escala.banco.test.ts ]
+  Error: Cannot find package '@app/conta/servidor' imported from /home/runner/work/meucompasso-app/meucompasso-app/modules/arquivos/tests/exportacao-escala.banco.test.ts
+  ❯ modules/arquivos/tests/exportacao-escala.banco.test.ts:3:1
+  1| import { createHash } from "node:crypto";
+  2| import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenam…
+  3| import { contaNoServidor } from "@app/conta/servidor";
+  | ^
+  Test Files 1 failed (1)
+  Tests no tests
+  Start at 02:24:17
+  Duration 12.16s (worker 54%, environment 46%)
+  JSON report written to /home/runner/work/_temp/vitest-1.json
