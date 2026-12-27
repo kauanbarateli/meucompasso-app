@@ -1,0 +1,31 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    // As imagens importadas: o Next pede estes tipos por next-env.d.ts, que ele gera e o Git
+    // ignora. Aqui eles valem também em um clone sem nada compilado.
+    "types": ["node", "next/image-types/global"],
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "esModuleInterop": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/web.tsbuildinfo",
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ]
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    ".next-uso/types/**/*.ts",
+    ".next-uso/dev/types/**/*.ts",
+    ".next-uso-b/types/**/*.ts",
+    ".next-uso-b/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}
