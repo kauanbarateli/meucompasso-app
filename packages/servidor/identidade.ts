@@ -29,6 +29,8 @@ import {
 import { APLICATIVOS, aplicativo, type CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
 import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/entrada-com-senha.ts";
+import { navegadorDoCookie, resumoDoNavegador } from "./lib/navegador-rascunho.ts";
+import { trocarChaveDoNavegador } from "./lib/rascunhos-sessao.ts";
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
 import type { Canal, Transacao } from "./modulo.ts";
 
@@ -919,6 +921,39 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       throw new RecusaDaConfirmacaoDeSenha(sessaoAusente ? "sem_sessao" : "indisponivel");
     },
     async sair(pedido) {
+      const acesso = await login.api.getSession({
+        headers: pedido.headers,
+        query: { disableRefresh: true },
+      });
+      if (acesso) {
+        const conexao = await fontes.conexoes.connect();
+        try {
+          await conexao.query("BEGIN");
+          const viva = await conexao.query(
+            'SELECT 1 FROM identity."session" WHERE id = $1 AND "userId" = $2 AND "expiresAt" > clock_timestamp() FOR UPDATE',
+            [acesso.session.id, acesso.user.id],
+          );
+          if (viva.rowCount) {
+            const navegador = navegadorDoCookie(pedido.headers.get("cookie"));
+            await trocarChaveDoNavegador(
+              conexao,
+              acesso.user.id,
+              navegador ? resumoDoNavegador(navegador) : null,
+            );
+            await conexao.query('DELETE FROM identity."session" WHERE id = $1 AND "userId" = $2', [
+              acesso.session.id,
+              acesso.user.id,
+            ]);
+          }
+          await conexao.query("COMMIT");
+        } catch (erro) {
+          await conexao.query("ROLLBACK");
+          throw erro;
+        } finally {
+          conexao.release();
+        }
+      }
+      // A biblioteca emite a remoção do cookie; a sessão e a chave já mudaram juntas.
       const resposta = await login.api.signOut({ headers: pedido.headers, asResponse: true });
       if (!resposta.ok) throw new Error("Não foi possível sair.");
       return resposta.headers.getSetCookie();

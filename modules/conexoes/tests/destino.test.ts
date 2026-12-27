@@ -51,6 +51,8 @@ it("as únicas trocas e renovações passam pelo destino normal ou pela compensa
     new Set([
       "autorizacao.ts:concluir",
       "ciclo.ts:aplicarRenovacao",
+      // A recusada antes da hora volta à mesma conexão, marcada para renovar.
+      "ciclo.ts:renovarCredencialRecusada",
       "revogacoes.ts:compensarCredencial",
     ]),
   );

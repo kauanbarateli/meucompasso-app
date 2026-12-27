@@ -145,7 +145,13 @@ describe("criar conta", () => {
 
       const repetido = await pedir(dados);
 
-      expect([repetido.status, repetido.cookies.length]).toEqual([200, 1]);
+      expect([repetido.status, repetido.cookies.length]).toEqual([200, 2]);
+      expect(
+        repetido.cookies.filter((cookie) => cookie.includes("better-auth.session_token=")),
+      ).toHaveLength(1);
+      expect(
+        repetido.cookies.filter((cookie) => cookie.startsWith("__Host-draft_browser=")),
+      ).toHaveLength(1);
       expect(await oQueFicou()).toEqual([{ usuarios: 1, credenciais: 1, sessoes: 1 }]);
       expect(await doEmail(dados.email)).toEqual([
         expect.objectContaining({ timezone: "America/Manaus" }),
@@ -160,7 +166,13 @@ describe("criar conta", () => {
 
     expect(segunda.status).toBe(200);
     expect(segunda.corpo.data).toEqual(primeira.corpo.data);
-    expect(segunda.cookies).toHaveLength(1);
+    expect(segunda.cookies).toHaveLength(2);
+    expect(
+      segunda.cookies.filter((cookie) => cookie.includes("better-auth.session_token=")),
+    ).toHaveLength(1);
+    expect(
+      segunda.cookies.filter((cookie) => cookie.startsWith("__Host-draft_browser=")),
+    ).toHaveLength(1);
     expect(await doEmail(dados.email)).toEqual([
       expect.objectContaining({ name: "Clara Sintética", timezone: "America/Manaus" }),
     ]);
@@ -287,7 +299,12 @@ describe("criar conta", () => {
       }),
     );
 
-    expect([resposta.status, resposta.headers.getSetCookie().length]).toEqual([200, 1]);
+    const cookies = resposta.headers.getSetCookie();
+    expect([resposta.status, cookies.length]).toEqual([200, 2]);
+    expect(cookies.filter((cookie) => cookie.includes("better-auth.session_token="))).toHaveLength(
+      1,
+    );
+    expect(cookies.filter((cookie) => cookie.startsWith("__Host-draft_browser="))).toHaveLength(1);
   });
 
   it("recusa o e-mail como senha", async () => {

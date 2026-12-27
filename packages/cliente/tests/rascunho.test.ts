@@ -1,6 +1,8 @@
 import { webcrypto } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  avancarGeracaoDeRascunhos,
+  capturarGeracaoDeRascunhos,
   confirmarNavegadorAutorizado,
   criarDepositoDeRascunhos,
   limparRascunhosDoNavegador,
@@ -328,6 +330,145 @@ describe("depósito de rascunhos", () => {
       }),
     ).toBeNull();
     expect(memoria.valores.size).toBe(0);
+  });
+
+  it("entrada invalida abas antigas sem apagar rascunho recuperável", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const cifra = webcrypto as unknown as Crypto;
+    const chave = await gerarChave();
+    const antiga = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      agora,
+    });
+    await antiga.gravar(rascunho);
+    const anterior = await capturarGeracaoDeRascunhos({
+      armazenamento: memoria,
+      trava: coordenacao,
+    });
+    const nova = await avancarGeracaoDeRascunhos({
+      armazenamento: memoria,
+      trava: coordenacao,
+      cifra,
+    });
+    expect(nova).not.toBe(anterior);
+    expect(await antiga.gravar(rascunho)).toBe(false);
+    const reaberta = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      geracaoEsperada: nova as string,
+      agora,
+    });
+    expect(await reaberta.ler("nova-tarefa", null)).toEqual(rascunho);
+  });
+
+  it("uma resposta tardia de saída não apaga dados da nova sessão", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const cifra = webcrypto as unknown as Crypto;
+    const chave = await gerarChave();
+    const antiga = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      agora,
+    });
+    await antiga.gravar(rascunho);
+    const anterior = await capturarGeracaoDeRascunhos({
+      armazenamento: memoria,
+      trava: coordenacao,
+    });
+    const nova = await avancarGeracaoDeRascunhos({
+      armazenamento: memoria,
+      trava: coordenacao,
+      cifra,
+    });
+    expect(
+      await limparRascunhosDoNavegador({
+        armazenamento: memoria,
+        trava: coordenacao,
+        cifra,
+        geracaoEsperada: anterior,
+      }),
+    ).toBe(false);
+    const reaberta = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      geracaoEsperada: nova as string,
+      agora,
+    });
+    expect(await reaberta.ler("nova-tarefa", null)).toEqual(rascunho);
+  });
+
+  it("limpa conteúdo que a chave atual não abre, sem apagar o que ela abre", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const cifra = webcrypto as unknown as Crypto;
+    const chaveA = await gerarChave();
+    const chaveB = await gerarChave();
+    const a = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: chaveA,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      agora,
+    });
+    await a.gravar(rascunho);
+    expect(await a.limparIlegivel()).toBe(true);
+    expect(await a.ler("nova-tarefa", null)).toEqual(rascunho);
+    const b = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: chaveB,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      agora,
+    });
+    expect(await b.limparIlegivel()).toBe(true);
+    expect(memoria.valores.has("rascunhos")).toBe(false);
+  });
+
+  it("uma limpeza tardia de conteúdo ilegível não apaga dados da sessão seguinte", async () => {
+    const memoria = armazenamento();
+    const coordenacao = criarTrava();
+    const cifra = webcrypto as unknown as Crypto;
+    const chaveA = await gerarChave();
+    const chaveB = await gerarChave();
+    const antiga = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: chaveA,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      agora,
+    });
+    await antiga.gravar(rascunho);
+    await antiga.apagar();
+    const nova = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave: chaveB,
+      autorizado: true,
+      cifra,
+      trava: coordenacao,
+      agora,
+    });
+    const deB = { ...rascunho, titulo: "Rascunho sintético novo" };
+    await nova.gravar(deB);
+    expect(await antiga.limparIlegivel()).toBe(false);
+    expect(await nova.ler("nova-tarefa", null)).toEqual(deB);
   });
 
   it("não retoma um rascunho depois de 30 dias", async () => {

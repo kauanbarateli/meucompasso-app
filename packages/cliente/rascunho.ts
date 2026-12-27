@@ -104,8 +104,19 @@ export async function confirmarNavegadorAutorizado({
   });
 }
 
-/** Na troca confirmada de conta, revoga todas as abas e remove o conteúdo cifrado. */
-export async function limparRascunhosDoNavegador({
+/** Um pedido de saída leva a geração vista antes da rede, sem identificar a conta. */
+export async function capturarGeracaoDeRascunhos({
+  armazenamento,
+  trava,
+}: {
+  armazenamento: Armazenamento;
+  trava: TravaDeRascunhos;
+}): Promise<string | null> {
+  return trava.request(CHAVE, async () => armazenamento.getItem(GERACAO));
+}
+
+/** Uma entrada invalida abas anteriores, conservando o conteúdo que ainda pode ser retomado. */
+export async function avancarGeracaoDeRascunhos({
   armazenamento,
   trava,
   cifra,
@@ -113,10 +124,38 @@ export async function limparRascunhosDoNavegador({
   armazenamento: Armazenamento;
   trava: TravaDeRascunhos;
   cifra: Crypto;
-}): Promise<void> {
-  await trava.request(CHAVE, async () => {
+}): Promise<string | null> {
+  return trava.request(CHAVE, async () => {
     if (
-      armazenamento.getItem(GERACAO) !== null ||
+      armazenamento.getItem(GERACAO) === null &&
+      armazenamento.getItem(CHAVE) === null &&
+      armazenamento.getItem(AUTORIZACAO) === null
+    )
+      return null;
+    const nova = base64(cifra.getRandomValues(new Uint8Array(16)));
+    armazenamento.setItem(GERACAO, nova);
+    return nova;
+  });
+}
+
+/** Na troca confirmada de conta, revoga todas as abas e remove o conteúdo cifrado. */
+export async function limparRascunhosDoNavegador({
+  armazenamento,
+  trava,
+  cifra,
+  geracaoEsperada,
+}: {
+  armazenamento: Armazenamento;
+  trava: TravaDeRascunhos;
+  cifra: Crypto;
+  /** Quando informada, não apaga o que uma sessão posterior já assumiu. */
+  geracaoEsperada?: string | null;
+}): Promise<boolean> {
+  return trava.request(CHAVE, async () => {
+    const atual = armazenamento.getItem(GERACAO);
+    if (geracaoEsperada !== undefined && atual !== geracaoEsperada) return false;
+    if (
+      atual !== null ||
       armazenamento.getItem(CHAVE) !== null ||
       armazenamento.getItem(AUTORIZACAO) !== null
     ) {
@@ -124,6 +163,7 @@ export async function limparRascunhosDoNavegador({
       armazenamento.removeItem(CHAVE);
       armazenamento.removeItem(AUTORIZACAO);
     }
+    return true;
   });
 }
 

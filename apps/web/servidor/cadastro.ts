@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { cadastro } from "@app/conta/contrato";
 import { cadastrar } from "@app/conta/servidor";
 import { recusarPorVersao } from "@app/servidor/api";
+import { cookieDeRascunhoNaEntrada } from "@app/servidor/rascunho";
 import { pendenciasDePublicacao, TEXTOS, textosAtuais } from "../legal/textos.ts";
 import { lerCorpo } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
@@ -118,6 +119,8 @@ export async function criarContaPelaRota(pedido: Request): Promise<Response> {
     }
     const cabecalhos = new Headers();
     for (const cookie of resultado.cookies) cabecalhos.append("set-cookie", cookie);
+    const cookieDoNavegador = cookieDeRascunhoNaEntrada(pedido);
+    if (cookieDoNavegador) cabecalhos.append("set-cookie", cookieDoNavegador);
     return responder(200, { data: { conta: resultado.conta } }, cabecalhos);
   } catch (erro) {
     registrar("indisponivel", erro);

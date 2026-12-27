@@ -11,6 +11,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
 | `rascunho.ts` | entrega à sessão web a chave que abre o rascunho cifrado |
 | `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
+| `email.ts` | `criarCorreio`: a fila de envio dos e-mails da conta, cifrada, com repetição, limite por endereço, supressão e contagem do dia; `modeloDeEmail` ([ADR 0063](../../docs/adr/0063-fila-de-email.md)) |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
@@ -150,6 +151,11 @@ Medição isolada no macOS arm64 com PNGs sintéticos de 50 milhões de pixels e
 
 A regra pura confere apenas os campos validados enviados. Para uma decisão que depende do banco, o comando pode declarar `impedimento`: recebe o contexto transacional, o identificador e os campos validados (vazios na exclusão), e devolve código e mensagem ou nulo. Ele roda antes de gravar, depois da validação e da conferência de conflito. A recusa guarda recibo, sem registrar mudança nem consumir identificador. Veja o [ADR 0035](../../docs/adr/0035-validacao-contra-registros.md).
 
+## Chave para rascunho de navegador
+
+A rota só aceita sessão web própria, origem do serviço e conta da tela. O navegador recebe um número aleatório em cookie HttpOnly, Secure e SameSite=Lax; o banco guarda só seu resumo. Cada conta e navegador tem escolha e chave próprias, com prazo de 30 dias; a escolha nasce desligada. A sessão é travada e o aceite conferido antes da entrega na transação da pessoa. A resposta não entra em cache nem em diagnóstico. O texto nunca chega ao serviço, e a chave fica fora da exportação. A tabela tem política por titular e sai com a conta.
+
+**Ameaça:** outra conta, aplicativo conectado ou aba com sessão trocada obter a chave. **Motivo:** sessão própria travada, conta da tela, aceite e política por linha. **Limites:** quem opera o banco pode ler as chaves; código que roda na página autenticada também pode recebê-las. A saída troca a chave do navegador na mesma transação que encerra a sessão; a troca ou recuperação de senha troca as chaves de todos. Sem o cookie do navegador, a saída encerra a sessão sem alterar as chaves dos outros navegadores; a chave sem referência fica até vencer e ser limpa. O executor apaga as linhas vencidas com um dia de folga e só lê o prazo. A interface ainda precisa ser ligada; rotação, limpeza e reversão de falha ainda não foram provadas.
 ## Baixar os dados
 
 A porta `exportacao.ts` monta o trabalho da fila, usa a guarda privada e serve as partes pela API da sessão. A gravação do pedido e do primeiro trabalho acontece na mesma transação. A restrição por titular reúne pedidos simultâneos na mesma cópia.
@@ -173,8 +179,3 @@ Tarefas declara a parte paginada pela própria porta de servidor. A parte inclui
 **Aplicativos e aceite.** A cópia inclui os aplicativos autorizados da própria conta, as capacidades aprovadas e a data do último aceite da autorização. A função do banco só devolve essa projeção. A sessão web do titular continua exigida durante um aceite pendente, com confirmação de senha no pedido. A exceção pertence à rota da cópia.
 
 Provas com PostgreSQL local e dados sintéticos em `packages/servidor/tests/exportacao.banco.test.ts` e `packages/servidor/tests/retrato.banco.test.ts`.
-## Chave para rascunho de navegador
-
-A rota só aceita sessão web própria, origem do serviço e conta da tela. O navegador recebe um número aleatório em cookie HttpOnly, Secure e SameSite=Lax; o banco guarda só seu resumo. Cada conta e navegador tem escolha e chave próprias, com prazo de 30 dias; a escolha nasce desligada. A sessão é travada e o aceite conferido antes da entrega na transação da pessoa. A resposta não entra em cache nem em diagnóstico. O texto nunca chega ao serviço, e a chave fica fora da exportação. A tabela tem política por titular e sai com a conta.
-
-**Ameaça:** outra conta, aplicativo conectado ou aba com sessão trocada obter a chave. **Motivo:** sessão própria travada, conta da tela, aceite e política por linha. **Limites:** quem opera o banco pode ler as chaves; código que roda na página autenticada também pode recebê-las. A rotação na saída e na troca de senha, a limpeza dos vencidos e a interface ainda precisam ser ligadas e provadas.

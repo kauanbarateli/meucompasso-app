@@ -12,6 +12,13 @@ import {
 } from "./lib/navegador-rascunho.ts";
 import { codigoPorVersao } from "./lib/versao.ts";
 
+/** Na entrada, dá ao navegador um número que não depende de conta. */
+export function cookieDeRascunhoNaEntrada(pedido: Request): string | null {
+  return navegadorDoCookie(pedido.headers.get("cookie"))
+    ? null
+    : cookieDoNavegador(novoNavegador());
+}
+
 async function escolha(pedido: Request): Promise<{ autorizar: boolean; desativar: boolean }> {
   const partes: Uint8Array[] = [];
   let tamanho = 0;
