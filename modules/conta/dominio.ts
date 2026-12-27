@@ -13,6 +13,12 @@ export interface MinhaConta {
   nome: string;
   email: string;
   fuso: Fuso;
+  aparencia: {
+    theme: "sistema" | "claro" | "grafite";
+    transparency: boolean;
+    reduce_motion: boolean;
+    version: number;
+  };
 }
 
 /** O máximo é o da biblioteca de login, e ela o conta como o JavaScript. */
