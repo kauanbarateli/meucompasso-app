@@ -1,0 +1,1 @@
+{"testes": ["modules/painel/tests", "apps/web/tests/lugares-do-painel.test.ts", "apps/mac/tests/lugares-do-painel.test.ts"]}
