@@ -1,0 +1,74 @@
+provas/carga-completa-2 (d1575cf0fccae295163e7f1a6202e5b4fe9e6d97): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+carga: failure, 138 s
+  carga completa MC30-02: NÃO PASSOU
+  ambiente: {"modo":"prova curta","commit":"d1575cf0fcca","node":"v26.13.0","nucleos":4,"memoria_gb":17}
+  volume: {"pessoas":7,"contas_extensas":4,"extensa":{"tarefas":300,"lancamentos":500},"pequena":{"tarefas":20,"lancamentos":30},"compromissos":3,"gravacoes_confirmadas":254,"pedidos":1351,"resposta_mb":7,"pico_de_conexoes":33}
+  preparo: {"cadastro_s":1,"conexoes_s":0.7,"volume_s":1.3,"indice_da_busca_s":0.5,"copia_inicial_extensa":"301 mudanças em 23 ms"}
+  chamadas sem resposta: {"google":21,"clickup":4}
+  fora · agenda: criar compromisso · n=22 p50=12 p95=16 max=20 falhas=0
+  fora · agenda: no Painel · n=44 p50=11 p95=18 max=33 falhas=0
+  fora · agenda: semana · n=44 p50=13 p95=18 max=36 falhas=0
+  fora · agendador: uma passagem · n=3 p50=20283 p95=20284 max=20284 falhas=0
+  fora · busca: no produto · n=4 p50=19 p95=19 max=19 falhas=0
+  fora · externo: ClickUp por identificador · n=3 p50=8013 p95=8014 max=8014 falhas=1
+  fora · externo: ClickUp por título · n=4 p50=9 p95=10 max=10 falhas=0
+  fora · finanças: criar conta a pagar · n=21 p50=13 p95=21 max=26 falhas=0
+  fora · finanças: lançar · n=22 p50=14 p95=36 max=47 falhas=0
+  fora · finanças: pagar conta · n=21 p50=15 p95=19 max=58 falhas=0
+  fora · finanças: ver o mês · n=43 p50=20 p95=27 max=50 falhas=0
+  fora · hábitos: criar · n=21 p50=18 p95=21 max=22 falhas=0
+  fora · hábitos: rotina · n=43 p50=11 p95=15 max=16 falhas=0
+  fora · mac: enviar · n=43 p50=17 p95=23 max=24 falhas=0
+  fora · mac: receber o que mudou · n=43 p50=11 p95=15 max=17 falhas=0
+  fora · mac: reenviar · n=43 p50=10 p95=16 max=21 falhas=0
+  fora · notas: criar · n=22 p50=17 p95=27 max=31 falhas=0
+  fora · notas: lista · n=43 p50=10 p95=13 max=14 falhas=0
+  fora · painel: primeiro bloco · n=44 p50=28 p95=38 max=45 falhas=0
+  fora · reabrir: 25 painéis juntos · n=7 p50=156 p95=219 max=219 falhas=0
+  fora · tarefas: criar · n=44 p50=12 p95=17 max=25 falhas=0
+  fora · tarefas: lista · n=44 p50=17 p95=26 max=28 falhas=0
+  no_ar · agenda: criar compromisso · n=7 p50=15 p95=21 max=21 falhas=0
+  no_ar · agenda: no Painel · n=13 p50=12 p95=27 max=27 falhas=0
+  no_ar · agenda: semana · n=13 p50=15 p95=30 max=30 falhas=0
+  no_ar · agendador: uma passagem · n=4 p50=289 p95=331 max=331 falhas=0
+  no_ar · busca: no produto · n=13 p50=21 p95=90 max=90 falhas=0
+  no_ar · externo: ClickUp por identificador · n=13 p50=15 p95=40 max=40 falhas=0
+  no_ar · externo: ClickUp por título · n=13 p50=11 p95=56 max=56 falhas=0
+  no_ar · finanças: criar conta a pagar · n=6 p50=19 p95=93 max=93 falhas=0
+  no_ar · finanças: lançar · n=6 p50=18 p95=21 max=21 falhas=0
+  no_ar · finanças: pagar conta · n=6 p50=19 p95=56 max=56 falhas=0
+  no_ar · finanças: ver o mês · n=12 p50=25 p95=32 max=32 falhas=0
+  no_ar · hábitos: criar · n=7 p50=18 p95=24 max=24 falhas=0
+  no_ar · hábitos: rotina · n=14 p50=12 p95=41 max=41 falhas=0
+  no_ar · mac: enviar · n=12 p50=20 p95=64 max=64 falhas=0
+  no_ar · mac: receber o que mudou · n=12 p50=13 p95=22 max=22 falhas=0
+  no_ar · mac: reenviar · n=12 p50=11 p95=49 max=49 falhas=0
+  no_ar · notas: criar · n=7 p50=22 p95=40 max=40 falhas=0
+  no_ar · notas: lista · n=14 p50=10 p95=38 max=38 falhas=0
+  no_ar · painel: primeiro bloco · n=14 p50=37 p95=647 max=647 falhas=0
+  no_ar · tarefas: criar · n=14 p50=14 p95=55 max=55 falhas=0
+  no_ar · tarefas: lista · n=14 p50=23 p95=161 max=161 falhas=0
+  problema: 1 pedidos falharam
+  falha: fora · externo: ClickUp por identificador: The operation was aborted due to timeout
+  serviço: {"evento":"consulta","nome":"detalheDaTarefa","canal":"web","codigo":"ok","duracao_ms":10,"request_id":"01a2b8bb-9a8d-796c-874d-8bf7443aa8f2","modulo":"tarefas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDaTarefa","canal":"web","codigo":"ok","duracao_ms":9,"request_id":"01a2b8bb-9a9e-7386-940e-35bfda561fd1","modulo":"tarefas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDaTarefa","canal":"web","codigo":"ok","duracao_ms":17,"request_id":"01a2b8bb-9a97-75c4-86b2-cb444274200b","modulo":"tarefas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDoHabito","canal":"web","codigo":"ok","duracao_ms":26,"request_id":"01a2b8bb-9a92-7c88-a184-e71f2305bb44","modulo":"habitos","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDaTarefa","canal":"web","codigo":"ok","duracao_ms":14,"request_id":"01a2b8bb-9ab0-73e0-9707-84a0bb059515","modulo":"tarefas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"nota","canal":"web","codigo":"ok","duracao_ms":12,"request_id":"01a2b8bb-9ab4-74a2-a2d2-7f8c39552f91","modulo":"notas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDaTarefa","canal":"web","codigo":"ok","duracao_ms":40,"request_id":"01a2b8bb-9ac5-78ea-be81-1e6a73a77567","modulo":"tarefas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDoHabito","canal":"web","codigo":"ok","duracao_ms":36,"request_id":"01a2b8bb-9aca-7232-90f3-e15dcf2df7e7","modulo":"habitos","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"nota","canal":"web","codigo":"ok","duracao_ms":7,"request_id":"01a2b8bb-9af3-75a4-8d39-8d81b5d760f9","modulo":"notas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDaTarefa","canal":"web","codigo":"ok","duracao_ms":10,"request_id":"01a2b8bb-9af1-78ff-b74f-274a4a8331a1","modulo":"tarefas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDoHabito","canal":"web","codigo":"ok","duracao_ms":7,"request_id":"01a2b8bb-9aff-7858-9225-c81942e889b8","modulo":"habitos","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"nota","canal":"web","codigo":"ok","duracao_ms":5,"request_id":"01a2b8bb-9b09-72af-9782-43899e419745","modulo":"notas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDoHabito","canal":"web","codigo":"ok","duracao_ms":7,"request_id":"01a2b8bb-9b10-7ea4-a130-20cb7fa8e39e","modulo":"habitos","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"nota","canal":"web","codigo":"ok","duracao_ms":6,"request_id":"01a2b8bb-9b19-7cad-b39d-599bf0377003","modulo":"notas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDoHabito","canal":"web","codigo":"ok","duracao_ms":9,"request_id":"01a2b8bb-9b22-7510-ab3b-01204040d0c5","modulo":"habitos","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"nota","canal":"web","codigo":"ok","duracao_ms":5,"request_id":"01a2b8bb-9b2d-7b29-9d57-d194e50f2c78","modulo":"notas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDoHabito","canal":"web","codigo":"ok","duracao_ms":7,"request_id":"01a2b8bb-9b34-7dd5-843a-7503343040a5","modulo":"habitos","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"nota","canal":"web","codigo":"ok","duracao_ms":6,"request_id":"01a2b8bb-9b3d-797a-b9c2-e4468b9309ac","modulo":"notas","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"detalheDoHabito","canal":"web","codigo":"ok","duracao_ms":7,"request_id":"01a2b8bb-9b45-79be-9436-0b8abe2dcda0","modulo":"habitos","arquivo":"api.ts","versao":"local"}
+  serviço: {"evento":"consulta","nome":"nota","canal":"web","codigo":"ok","duracao_ms":5,"request_id":"01a2b8bb-9b4d-7303-83d2-dbb53875e80e","modulo":"notas","arquivo":"api.ts","versao":"local"}
