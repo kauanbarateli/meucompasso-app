@@ -1,0 +1,4 @@
+provas/foco-google-telas-519 (ec9fef6237e188c57c2eb092d1aa91d8b17832b5): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 251 s, 46 passaram, 0 falharam, 80 pulados
