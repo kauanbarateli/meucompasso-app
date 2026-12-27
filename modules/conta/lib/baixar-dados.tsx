@@ -46,8 +46,6 @@ export function BaixarMeusDados({
   const senha = useRef<HTMLInputElement>(null);
   const retorno = useRef<HTMLDivElement>(null);
   const enviandoAgora = useRef(false);
-  const pedidoConcluido = useRef(false);
-  const botaoPedir = useRef<HTMLButtonElement>(null);
 
   const atualizar = useCallback(async () => {
     lendoAgora.current?.abort();
@@ -107,7 +105,6 @@ export function BaixarMeusDados({
       const pacote = await porta.pedir(digitada);
       setEstado(pacote);
       setFalha(undefined);
-      pedidoConcluido.current = true;
       dialogo.current?.close();
     } catch (erro) {
       setFalhaDoPedido(mensagemDe(erro, "Não foi possível pedir a cópia."));
@@ -185,7 +182,7 @@ export function BaixarMeusDados({
           </>
         )}
         {podePedir && (
-          <Botao ref={botaoPedir} type="button" onClick={() => dialogo.current?.showModal()}>
+          <Botao type="button" onClick={() => dialogo.current?.showModal()}>
             Pedir uma cópia
           </Botao>
         )}
@@ -209,19 +206,6 @@ export function BaixarMeusDados({
         onClose={() => {
           if (senha.current) senha.current.value = "";
           setFalhaDoPedido(undefined);
-          if (!pedidoConcluido.current) return;
-          pedidoConcluido.current = false;
-          // O Safari pode restaurar o botão antes de React retirar o pedido concluído.
-          requestAnimationFrame(() => {
-            const foco = document.activeElement;
-            if (
-              !foco ||
-              foco === document.body ||
-              foco === botaoPedir.current ||
-              dialogo.current?.contains(foco)
-            )
-              retorno.current?.focus();
-          });
         }}
       >
         <DialogoCabecalho>

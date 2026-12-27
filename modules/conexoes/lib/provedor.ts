@@ -4,7 +4,7 @@ import type { Id } from "@app/base/identificadores";
 import { type Instante, instante } from "@app/base/tempo";
 import type { Autorizador } from "@app/conectores/autorizacao";
 import type { CalendarioDoGoogle } from "@app/conectores/google/calendarios";
-import type { EventoDoGoogle, PontoDoEvento } from "@app/conectores/google/eventos";
+import type { PaginaDeEventos, PontoDoEvento } from "@app/conectores/google/eventos";
 import type { Segredos } from "@app/servidor/segredos";
 import { z } from "zod";
 import type { iconeDeServico } from "../contrato.ts";
@@ -27,10 +27,9 @@ export interface Provedor {
     calendario: string,
     cursor: string | null,
     desde: string,
+    pagina: string | null,
     sinal: AbortSignal,
-  ): Promise<
-    { situacao: "cursor_vencido" } | { situacao: "lida"; eventos: EventoDoGoogle[]; cursor: string }
-  >;
+  ): Promise<PaginaDeEventos>;
   proximaOcorrencia?(
     acesso: string,
     calendario: string,

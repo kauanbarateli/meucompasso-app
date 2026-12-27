@@ -45,12 +45,6 @@ import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./dados-ia.ts";
 import { aplicarAoHabito, type HabitoEmMemoria } from "./habitos.ts";
 
 interface Estado {
-  aparencia?: {
-    theme: "sistema" | "claro" | "grafite";
-    transparency: boolean;
-    reduce_motion: boolean;
-    version: number;
-  };
   biblioteca?: EstadoDaBiblioteca;
   fuso: Fuso;
   tarefas: TarefaDoDia[];
@@ -108,7 +102,6 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const estado: Estado = guardado
     ? JSON.parse(guardado)
     : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], habitos: [], recibos: {} };
-  estado.aparencia ??= { theme: "sistema", transparency: true, reduce_motion: false, version: 1 };
   estado.habitos ??= [];
   estado.biblioteca ??= { livros: [], registros: [] };
   const biblioteca = estado.biblioteca;
@@ -215,29 +208,6 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     const novos = Object.fromEntries(
       Object.entries(changes).map(([campo, { next }]) => [campo, next]),
     );
-    if (command === "mudarAparencia") {
-      const atual = estado.aparencia;
-      if (!atual || entity_id !== porta.conta || observed_version !== atual.version) return null;
-      for (const [campo, valor] of Object.entries(changes)) {
-        if (!(campo in atual) || atual[campo as keyof typeof atual] !== valor.seen) return null;
-      }
-      const tema = novos.theme ?? atual.theme;
-      const transparencia = novos.transparency ?? atual.transparency;
-      const movimento = novos.reduce_motion ?? atual.reduce_motion;
-      if (
-        (tema !== "sistema" && tema !== "claro" && tema !== "grafite") ||
-        typeof transparencia !== "boolean" ||
-        typeof movimento !== "boolean"
-      )
-        return null;
-      estado.aparencia = {
-        theme: tema,
-        transparency: transparencia,
-        reduce_motion: movimento,
-        version: atual.version + 1,
-      };
-      return estado.aparencia.version;
-    }
     if (command === "criarEvento") {
       const lido = novoEvento.safeParse(novos);
       if (!lido.success || estado.eventos?.some(({ id }) => id === entity_id)) return null;
@@ -388,7 +358,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   }
 
   const porta: PortaDeDados = {
-    conta: "01990000-0000-7000-8000-000000000001",
+    conta: "memoria",
     async consultar(nome, parametros) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
@@ -414,13 +384,6 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         throw new FalhaDeDados(controle.falhaDaBiblioteca, "Falha sintética da Biblioteca.");
       }
       if (controle.derrubarConsultas) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
-      if (nome === "minhaConta")
-        return {
-          nome: "Clara Sintética",
-          email: "clara@exemplo.invalid",
-          fuso: estado.fuso,
-          aparencia: structuredClone(estado.aparencia),
-        };
       if (nome === "detalheDaTarefa") {
         const tarefa = estado.tarefas.find(({ id }) => id === parametros?.id);
         if (tarefa && !tarefa.deleted_at) return structuredClone(tarefa);

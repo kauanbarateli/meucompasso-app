@@ -320,8 +320,9 @@ function JanelaDeConexao({
               {podeDesligarAgenda && (
                 <div>
                   <p>
-                    Ao desligar a Agenda, a cópia daqui é apagada. O Google ainda lista a permissão;
-                    para retirá-la, desconecte a conta e conecte de novo com menos serviços.
+                    Ao desligar a Agenda, a cópia daqui é apagada. Para voltar a usá-la, desconecte
+                    a conta e conecte-a de novo. O Google ainda lista a permissão; para retirá-la,
+                    desconecte a conta e conecte de novo com menos serviços.
                   </p>
                   <Botao
                     variante="contorno"
@@ -335,6 +336,7 @@ function JanelaDeConexao({
               {mostraAgenda && (
                 <CalendariosVisiveis
                   conexao={item.id}
+                  fuso={fuso}
                   atualizadaEm={item.atualizadaEm}
                   falhaDaOrigem={item.situacao === "atualizacao_atrasada"}
                 />

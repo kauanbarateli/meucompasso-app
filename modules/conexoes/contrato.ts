@@ -87,6 +87,8 @@ export const respostaCalendariosDoGoogle = z.array(
     nome: z.string(),
     visible: z.boolean(),
     version: z.number().int().positive(),
+    carregando: z.boolean().optional(),
+    atrasadaDesde: z.iso.datetime().nullable().optional(),
   }),
 );
 

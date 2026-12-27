@@ -437,7 +437,6 @@ it("consulta séries com COUNT e conserva exceção movida e resultados incertos
     { external_id: "exato", next_retention_check: "2026-03-16" },
     { external_id: "falha", next_retention_check: null },
     { external_id: "movida", next_retention_check: null },
-    { external_id: "movida-para-fora", next_retention_check: null },
   ]);
   expect(consultasDeInstancias).not.toContain("until");
   expect(consultasDeInstancias).toEqual(

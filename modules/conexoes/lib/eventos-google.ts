@@ -81,9 +81,11 @@ const resposta = z.discriminatedUnion("situacao", [
         recorrencia: z.array(z.string()),
       }),
     ),
-    cursor: z.string().min(1),
-    completa: z.boolean(),
+    cursor: z.string().min(1).nullable(),
+    proxima: z.string().min(1).nullable(),
+    fusoCalendario: z.string().optional(),
   }),
+  z.object({ situacao: z.literal("cursor_vencido") }),
   z.object({ situacao: z.literal("credencial_rejeitada") }),
 ]);
 type Resposta = z.infer<typeof resposta> | null;
@@ -92,6 +94,16 @@ export type EventosPreparados = {
   conexao: Id;
   geracao: number;
   cursorAnterior: string | null;
+  carga: {
+    generation: string;
+    page_token: string;
+    base_cursor: string | null;
+    full_reload: boolean;
+    since_at: Date;
+    connection_generation: number;
+    seen_tokens: string[];
+  } | null;
+  desde: string;
   resposta: Resposta;
 };
 
@@ -117,7 +129,13 @@ export async function prepararEventos(
     if (geracao === null) return null;
     const credencial = await lerCredencial(fontes.segredos, contexto, conexao);
     if (!credencial) return null;
+    const carga = await sql<
+      EventosPreparados["carga"]
+    >`SELECT generation, page_token, base_cursor, full_reload, since_at, connection_generation, seen_tokens FROM google_event_loads WHERE owner_id = ${contexto.titular}::uuid AND calendar_id = ${id}::uuid`.execute(
+      contexto.banco,
+    );
     return {
+      carga: carga.rows[0] ?? null,
       conexao,
       geracao,
       externo: calendario.external_id as string,
@@ -136,12 +154,26 @@ export async function prepararEventos(
     fontes,
     async (sinal) => {
       try {
-        let rodada = await listar(alvo.acesso, alvo.externo, alvo.cursor, alvo.desde, sinal);
-        const completa = !alvo.cursor || rodada.situacao === "cursor_vencido";
-        if (rodada.situacao === "cursor_vencido")
-          rodada = await listar(alvo.acesso, alvo.externo, null, alvo.desde, sinal);
-        if (rodada.situacao !== "lida") throw new Error();
-        return { ...rodada, completa };
+        const carga =
+          alvo.carga?.connection_generation === alvo.geracao &&
+          alvo.carga.base_cursor === alvo.cursor
+            ? alvo.carga
+            : null;
+        const rodada = await listar(
+          alvo.acesso,
+          alvo.externo,
+          carga?.full_reload ? null : alvo.cursor,
+          carga ? carga.since_at.toISOString() : alvo.desde,
+          carga?.page_token || null,
+          sinal,
+        );
+        if (
+          rodada.situacao === "lida" &&
+          rodada.proxima &&
+          (rodada.proxima === carga?.page_token || carga?.seen_tokens.includes(rodada.proxima))
+        )
+          throw new Error();
+        return rodada;
       } catch (erro) {
         if (erro instanceof CredencialRejeitadaPeloGoogle)
           return { situacao: "credencial_rejeitada" };
@@ -155,14 +187,30 @@ export async function prepararEventos(
     conexao: alvo.conexao,
     geracao: alvo.geracao,
     cursorAnterior: alvo.cursor,
+    carga: alvo.carga,
+    desde: alvo.desde,
     resposta: resultado,
   };
 }
 
-function valoresDoEvento(evento: EventoDoGoogle) {
+class FusoNaoReconhecido extends Error {}
+
+function valoresDoEvento(evento: EventoDoGoogle, fusoCalendario?: string) {
   const conferir = (p: EventoDoGoogle["inicio"]) => {
     if (!p) return { dia: null, instante: null, fuso: null };
-    const zona = p.fuso ? fuso(p.fuso) : null;
+    let zona = null;
+    if (p.fuso) {
+      try {
+        zona = fuso(p.fuso);
+      } catch {
+        try {
+          if (!fusoCalendario) throw new FusoNaoReconhecido();
+          zona = fuso(fusoCalendario);
+        } catch {
+          throw new FusoNaoReconhecido();
+        }
+      }
+    }
     let momento = null;
     if (p.instante) {
       if (/(?:Z|[+-]\d{2}:\d{2})$/.test(p.instante)) momento = instante(p.instante);
@@ -225,7 +273,7 @@ export async function gravarEventos(
     .executeTakeFirst();
   if (!calendario?.visible || calendario.sync_cursor !== preparada.cursorAnterior) return;
   const resultado = preparada.resposta;
-  if (resultado?.situacao !== "lida") {
+  if (!resultado || resultado.situacao === "credencial_rejeitada") {
     const tentativas = Math.min(Number(calendario.sync_failures) + 1, ESPERAS.length);
     await banco
       .updateTable("google_calendars")
@@ -244,73 +292,144 @@ export async function gravarEventos(
     if (resultado?.situacao === "credencial_rejeitada") return "renovar" as const;
     return;
   }
-  if (resultado.completa) {
-    const presentes = resultado.eventos.map((evento) => evento.id);
-    await banco
-      .deleteFrom("google_events")
-      .where("owner_id", "=", titular)
-      .where("calendar_id", "=", id)
-      .where(sql<boolean>`external_id <> ALL(${presentes}::text[])`)
-      .execute();
+  const cargaAtual = await sql<
+    NonNullable<EventosPreparados["carga"]>
+  >`SELECT generation, page_token, base_cursor, full_reload, since_at, connection_generation, seen_tokens FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid FOR UPDATE`.execute(
+    banco,
+  );
+  const existente = cargaAtual.rows[0] ?? null;
+  if (
+    (existente?.generation ?? null) !== (preparada.carga?.generation ?? null) ||
+    (existente?.page_token ?? null) !== (preparada.carga?.page_token ?? null)
+  )
+    return;
+  const valida =
+    existente &&
+    existente.connection_generation === preparada.geracao &&
+    existente.base_cursor === preparada.cursorAnterior
+      ? existente
+      : null;
+  if (existente && !valida)
+    await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid`.execute(
+      banco,
+    );
+  if (resultado.situacao === "cursor_vencido") {
+    await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid`.execute(
+      banco,
+    );
+    await sql`INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, base_cursor, full_reload, since_at, page_token, started_at)
+      VALUES (${titular}::uuid, ${id}::uuid, ${fontes.ids.novo()}::uuid, ${preparada.geracao}, ${preparada.cursorAnterior}, true, ${preparada.desde}::timestamptz, '', ${agora}::timestamptz)`.execute(
+      banco,
+    );
+    await agendar(contexto, {
+      id: fontes.ids.novo(),
+      modulo: "conexoes",
+      tipo: SINCRONIZAR_EVENTOS,
+      entidade: id,
+      conta: id,
+      para: agora,
+    });
+    return;
   }
+  const geracao = valida?.generation ?? fontes.ids.novo();
+  const completa = valida?.full_reload ?? !preparada.cursorAnterior;
+  const registros: object[] = [];
+  let fusosIgnorados = 0;
   for (const evento of resultado.eventos) {
     if (evento.cancelado && (!evento.serie || !evento.inicioOriginal)) {
-      await banco
-        .deleteFrom("google_events")
-        .where("owner_id", "=", titular)
-        .where("calendar_id", "=", id)
-        .where("external_id", "=", evento.id)
-        .execute();
+      registros.push({ external_id: evento.id, remover: true });
       continue;
     }
-    const valores = valoresDoEvento(evento);
+    let valores: ReturnType<typeof valoresDoEvento>;
+    try {
+      valores = valoresDoEvento(evento, resultado.fusoCalendario);
+    } catch (erro) {
+      if (!(erro instanceof FusoNaoReconhecido)) throw erro;
+      fusosIgnorados += 1;
+      continue;
+    }
     const corte = inicioDaJanela(agora);
-    const final = evento.fim ?? evento.inicioOriginal ?? evento.inicio;
-    const antesDoCorte = (ponto: EventoDoGoogle["inicio"]) => {
-      if (!ponto) return false;
-      if (ponto.dia) return ponto.dia < corte.slice(0, 10);
-      if (ponto.instante) {
-        const normalizado = /(?:Z|[+-]\d{2}:\d{2})$/.test(ponto.instante)
-          ? instante(ponto.instante)
-          : ponto.fuso
-            ? instanteDaParede(ponto.instante, fuso(ponto.fuso))
-            : null;
-        if (!normalizado) return false;
-        return Date.parse(normalizado) < Date.parse(corte);
-      }
-      return false;
-    };
-    // A exceção pode ter saído da janela mas ainda suprimir uma ocorrência original nela.
-    const saiuDaJanela =
+    const limite =
+      valores.end_day ??
+      valores.end_at ??
+      valores.start_day ??
+      valores.start_at ??
+      evento.inicioOriginal?.dia ??
+      evento.inicioOriginal?.instante ??
+      null;
+    const remover =
       evento.recorrencia.length === 0 &&
-      antesDoCorte(final) &&
-      (!evento.serie || !evento.inicioOriginal || antesDoCorte(evento.inicioOriginal));
-    if (saiuDaJanela) {
-      await banco
-        .deleteFrom("google_events")
-        .where("owner_id", "=", titular)
-        .where("calendar_id", "=", id)
-        .where("external_id", "=", evento.id)
-        .execute();
-      continue;
-    }
-    await banco
-      .insertInto("google_events")
-      .values({
-        owner_id: titular,
-        id: fontes.ids.novo(),
-        calendar_id: id,
-        external_id: evento.id,
-        ...valores,
-        changed_at: agora,
-      })
-      .onConflict((c) =>
-        c
-          .columns(["owner_id", "calendar_id", "external_id"])
-          .doUpdateSet({ ...valores, changed_at: agora, version: sql`google_events.version + 1` }),
-      )
-      .execute();
+      limite !== null &&
+      (limite.length === 10 ? limite < corte.slice(0, 10) : Date.parse(limite) < Date.parse(corte));
+    registros.push({ external_id: evento.id, id: fontes.ids.novo(), remover, ...valores });
   }
+  if (fusosIgnorados)
+    fontes.registrar({
+      evento: "conexao",
+      nome: GOOGLE,
+      codigo: "evento_fuso_nao_reconhecido",
+      duracao_ms: 0,
+      contagem: fusosIgnorados,
+    });
+  const pagina = JSON.stringify(registros);
+  if (!valida) {
+    await sql`INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, base_cursor, full_reload, since_at, page_token, payload, started_at)
+      VALUES (${titular}::uuid, ${id}::uuid, ${geracao}::uuid, ${preparada.geracao}, ${preparada.cursorAnterior}, ${completa}, ${preparada.desde}::timestamptz, ${resultado.proxima ?? ""}, ${pagina}::jsonb, ${agora}::timestamptz)`.execute(
+      banco,
+    );
+  } else {
+    await sql`UPDATE google_event_loads SET payload = payload || ${pagina}::jsonb, seen_tokens = array_append(seen_tokens, page_token), page_token = ${resultado.proxima ?? ""}
+      WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid`.execute(
+      banco,
+    );
+  }
+  if (resultado.proxima) {
+    await banco
+      .updateTable("google_calendars")
+      .set({ sync_failures: 0 })
+      .where("owner_id", "=", titular)
+      .where("id", "=", id)
+      .execute();
+    await agendar(contexto, {
+      id: fontes.ids.novo(),
+      modulo: "conexoes",
+      tipo: SINCRONIZAR_EVENTOS,
+      entidade: id,
+      conta: id,
+      para: agora,
+    });
+    return;
+  }
+  if (!resultado.cursor) throw new Error("Cursor ausente.");
+  // Uma única operação por lote preserva os IDs já publicados e troca a geração na transação.
+  await sql`WITH linhas AS (
+      SELECT DISTINCT ON (v->>'external_id') v FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
+      WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
+      ORDER BY v->>'external_id', ordem DESC
+    )
+    DELETE FROM google_events e WHERE e.owner_id=${titular}::uuid AND e.calendar_id=${id}::uuid
+      AND (EXISTS (SELECT 1 FROM linhas WHERE v->>'external_id'=e.external_id AND (v->>'remover')::boolean)
+        OR (${completa} AND NOT EXISTS (SELECT 1 FROM linhas WHERE v->>'external_id'=e.external_id)))`.execute(
+    banco,
+  );
+  await sql`WITH linhas AS (
+      SELECT DISTINCT ON (v->>'external_id') v FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
+      WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
+      ORDER BY v->>'external_id', ordem DESC
+    )
+    INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,cancelled,start_day,start_at,start_zone,end_day,end_at,end_zone,series_id,original_start,recurrence,changed_at)
+    SELECT ${titular}::uuid, (v->>'id')::uuid, ${id}::uuid, v->>'external_id', v->>'title', (v->>'cancelled')::boolean,
+      (v->>'start_day')::date, (v->>'start_at')::timestamptz, v->>'start_zone', (v->>'end_day')::date, (v->>'end_at')::timestamptz, v->>'end_zone', v->>'series_id',
+      (v->>'original_start')::jsonb, ARRAY(SELECT jsonb_array_elements_text(v->'recurrence')), ${agora}::timestamptz
+    FROM linhas WHERE NOT (v->>'remover')::boolean
+    ON CONFLICT (owner_id,calendar_id,external_id) DO UPDATE SET title=excluded.title, cancelled=excluded.cancelled,
+      start_day=excluded.start_day, start_at=excluded.start_at, start_zone=excluded.start_zone,
+      end_day=excluded.end_day, end_at=excluded.end_at, end_zone=excluded.end_zone, series_id=excluded.series_id,
+      original_start=excluded.original_start, recurrence=excluded.recurrence, next_retention_check=NULL,
+      changed_at=excluded.changed_at, version=google_events.version+1`.execute(banco);
+  await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid`.execute(
+    banco,
+  );
   await banco
     .updateTable("google_calendars")
     .set({ sync_cursor: resultado.cursor, synced_at: agora, sync_failures: 0 })
@@ -342,14 +461,14 @@ export async function limparEventosVencidos(contexto: Contexto) {
     .deleteFrom("google_events")
     .where("owner_id", "=", contexto.titular)
     .where(sql<boolean>`cardinality(recurrence) = 0`)
-    .where(sql<boolean>`(
-      coalesce(end_at, start_at, (original_start->>'date_time')::timestamptz) < ${corte}::timestamptz
-      OR coalesce(end_day, start_day, (original_start->>'date')::date) < ${corte.slice(0, 10)}::date
-    )`)
-    .where(sql<boolean>`(
-      series_id IS NULL OR original_start IS NULL OR
-      (original_start->>'date_time' IS NOT NULL AND (original_start->>'date_time')::timestamptz < ${corte}::timestamptz) OR
-      (original_start->>'date' IS NOT NULL AND (original_start->>'date')::date < ${corte.slice(0, 10)}::date)
-    )`)
+    .where(sql<boolean>`CASE
+      WHEN end_day IS NOT NULL THEN end_day < ${corte.slice(0, 10)}::date
+      WHEN end_at IS NOT NULL THEN end_at < ${corte}::timestamptz
+      WHEN start_day IS NOT NULL THEN start_day < ${corte.slice(0, 10)}::date
+      WHEN start_at IS NOT NULL THEN start_at < ${corte}::timestamptz
+      WHEN original_start->>'date' IS NOT NULL THEN (original_start->>'date')::date < ${corte.slice(0, 10)}::date
+      WHEN original_start->>'date_time' IS NOT NULL THEN (original_start->>'date_time')::timestamptz < ${corte}::timestamptz
+      ELSE false
+    END`)
     .execute();
 }

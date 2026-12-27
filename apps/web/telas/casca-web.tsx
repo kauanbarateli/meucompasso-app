@@ -12,14 +12,12 @@ import {
   ProvedorDoCliente,
   type RegistroDeJanelas,
 } from "@app/cliente/interface";
-import { ProvedorDeFotoDoPerfil } from "@app/conta/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { CadastroRecusado, CriarConta, type DadosDoCadastro } from "./criar-conta.tsx";
 import { Entrada } from "./entrada.tsx";
 import { EstruturaDaCasca } from "./estrutura.tsx";
-import { criarFotosDoPerfil } from "./foto-perfil.ts";
 import { ContextoDoPerfilWeb } from "./perfil-web.tsx";
 import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
 import { observarRetomada } from "./retomada-da-pagina.ts";
@@ -157,16 +155,13 @@ function ComConta({
 }: DaPintura & { children: ReactNode }) {
   // Fica a conta com que a tela nasceu, mesmo que outra entre depois.
   const [cliente] = useState(() => criarCliente(conta, agora, enderecoInicial));
-  const [fotos] = useState(() => criarFotosDoPerfil(conta, () => cliente.ids.novo()));
   useEffect(() => observarCobertura(() => cliente.registroDeJanelas?.notificar()), [cliente]);
   return (
     <ProvedorDoCliente
       {...cliente}
       iniciais={{ tarefasDeHoje, minhaConta, fusoDaConta, situacaoDoCofre: cofre }}
     >
-      <ProvedorDeFotoDoPerfil porta={fotos}>
-        <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
-      </ProvedorDeFotoDoPerfil>
+      <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
       <VigiaDaSessao conta={conta} dados={cliente.dados} />
     </ProvedorDoCliente>
   );

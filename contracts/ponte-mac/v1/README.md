@@ -110,5 +110,3 @@ contagem de bytes e a confirmação sem dados. O cancelamento após registro pas
 recibo e envia o item para a lixeira. Abertura e cancelamento devolvem `data: null`.
 Mensagens de falha são fixas para cada código conhecido. A página nunca recebe caminho,
 URL de armazenamento, credencial nem bytes do arquivo.
-
-O canal `temaDaJanela` também aceita um objeto com `theme` (`sistema`, `claro` ou `grafite`), `transparency` e `reduce_motion` (booleanos). O app valida os três campos e guarda somente essas escolhas para a primeira pintura; mensagens no formato anterior continuam aceitas.

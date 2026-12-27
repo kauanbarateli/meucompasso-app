@@ -32,12 +32,6 @@ export default {
             "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
         },
         {
-          nome: "Seu perfil, foto e atalhos pessoais",
-          paraQue: "Mostrar seu nome e sua foto e abrir os atalhos que você escolheu.",
-          prazo:
-            "Enquanto a conta existir. Fotos anteriores ficam disponíveis para desfazer até a exclusão da conta.",
-        },
-        {
           nome: "Sua senha",
           paraQue:
             "Conferir a senha quando você entra. Guardamos só um código, do qual não se volta à senha.",
@@ -148,9 +142,7 @@ export default {
     },
     {
       titulo: "Cookie",
-      paragrafos: [
-        "Usamos cookie para manter você conectado. Outro guarda apenas tema, transparência e movimento neste navegador, por até um ano, inclusive após sair, para aplicar a aparência ao abrir. Ele não identifica sua conta. Não há cookie de propaganda.",
-      ],
+      paragrafos: ["Usamos cookie para manter você conectado. Não há cookie de propaganda."],
     },
     {
       titulo: "Quem recebe os seus dados",
@@ -222,18 +214,8 @@ export default {
           prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
         },
         {
-          nome: "O nome de exibição, a referência à foto e os atalhos pessoais.",
-          paraQue: "Mostrar seu perfil e os atalhos que você escolheu.",
-          prazo: "Enquanto a conta existir.",
-        },
-        {
           nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
-          prazo: "Enquanto a conta existir.",
-        },
-        {
-          nome: "As escolhas de tema, transparência e movimento.",
-          paraQue: "Aplicar a aparência escolhida nos aparelhos.",
           prazo: "Enquanto a conta existir.",
         },
         {
@@ -481,6 +463,11 @@ export default {
           nome: "A data, as fontes, a quantidade e o custo do uso da inteligência artificial.",
           paraQue: "Conferir o uso de cada fonte e respeitar o teto mensal.",
           prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "Páginas temporárias dos eventos Google enquanto uma atualização está em andamento.",
+          paraQue: "Retomar a atualização sem mostrar uma agenda incompleta.",
+          prazo: "Até concluir ou reiniciar a atualização, desligar a Agenda ou excluir a conta.",
         },
         {
           nome: "Os eventos dos calendários Google escolhidos, datas, fusos, séries e cancelamentos.",

@@ -1,6 +1,6 @@
 # Interface
 
-Componentes e tokens compartilhados pelas cascas web e local. A porta é `@app/ui`; os estilos entram por `@app/ui/estilos.css`. Os componentes recebem dados, ações e a porta de navegação de quem os monta, sem depender do Next.js. Cor, fonte e fundo de base também funcionam fora da vitrine. O tema usa `data-mc-theme` no HTML; sem escolha, acompanha o sistema. A abertura sem lampejo depende do armazenamento de preferência e ainda não foi medida. Os atributos `data-mc-sem-transparencia` e `data-mc-reduzir-movimento` preparam a aplicação da escolha; a redução do sistema continua valendo.
+Componentes e tokens compartilhados pelas cascas web e local. A porta é `@app/ui`; os estilos entram por `@app/ui/estilos.css`. Os componentes recebem dados, ações e a porta de navegação de quem os monta, sem depender do Next.js. Cor, fonte e fundo de base também funcionam fora da vitrine. O tema usa `data-mc-theme` no HTML; sem escolha, acompanha o sistema. A abertura sem lampejo depende do futuro armazenamento de preferência e ainda não foi medida.
 
 Os tokens, a fonte DM Sans e as licenças foram adaptados de Horizonte 05, `Tokens.json`, `Horizonte.css` e `Licencas.txt`. Lucide usa a versão exata declarada no pacote; os avisos das dependências estão em `LICENCAS.txt`.
 

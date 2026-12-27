@@ -154,7 +154,6 @@ export function criarGoogleSimulado({
       let cursor: string;
       if (pagina) {
         const guardada = paginas.get(pagina);
-        paginas.delete(pagina);
         if (!guardada || guardada.identidade !== identidade || guardada.calendario !== calendario)
           return new Response(null, { status: 400 });
         ({ dados: atual, restante: restantes, cursor } = guardada);

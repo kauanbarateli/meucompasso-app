@@ -29,6 +29,8 @@ async function registrarLeitura(fontes: FontesDoModulo, contexto: Contexto, cone
     .where("owner_id", "=", titular)
     .where("connection_id", "=", conexao)
     .where("visible", "=", true)
+    // Falha da origem já tem espera própria; abrir a tela não a antecipa.
+    .where("sync_failures", "=", 0)
     .where((e) => e.or([e("synced_at", "is", null), e("synced_at", "<", em(agora, -15 * 60_000))]))
     .execute();
   for (const calendario of atrasados) {

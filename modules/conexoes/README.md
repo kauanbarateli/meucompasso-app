@@ -32,3 +32,5 @@ No pacote do Mac, a seção de Ajustes orienta a abrir o navegador para conectar
 No navegador, rode `pnpm --filter @app/web conexoes:testar` pela fila. `FN07_MATRIZ=1` roda Chromium e WebKit no claro e no Grafite. As capturas vão para `test-results/capturas-fn-07`. O consentimento de teste depende da configuração sintética `CONEXOES_CHAVES` e não faz chamadas externas.
 
 O roteiro da Agenda Google fica em `apps/web/roteiro-conexoes/google.spec.ts`. Ele grava as capturas em `test-results/capturas-mc09-01`.
+
+A sincronização de eventos recebe uma página por trabalho e guarda a geração em área transitória isolada por titular. A cópia publicada e o cursor só mudam quando a última página chega; desligar a Agenda apaga também a carga transitória.

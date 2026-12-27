@@ -50,8 +50,6 @@ export interface Ponto {
   /** Registros de exclusão que já existiam: se algum sumir, o destino perdeu informação. */
   exclusions: string[];
   files: VersaoDeArquivo[];
-  /** Chaves opacas sem conteúdo no ponto publicado no acervo. */
-  files_missing?: string[];
 }
 
 const PASTA = "pontos/";

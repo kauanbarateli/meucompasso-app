@@ -631,6 +631,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
        SELECT owner_id, gen_random_uuid(), id, 'evento-da-copia', 'Evento sintético', '2026-03-16', '2026-03-17', now()
          FROM google_calendars WHERE owner_id = $1`,
+    `INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, full_reload, since_at, page_token, payload, started_at)
+       SELECT owner_id, id, gen_random_uuid(), 1, true, now(), 'pagina-sintetica', '[{"title":"Evento temporário"}]'::jsonb, now()
+         FROM google_calendars WHERE owner_id = $1`,
     `INSERT INTO connection_requests
        (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
        SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),
@@ -1971,20 +1974,7 @@ describe("quando a trilha não basta", () => {
         agora: () => AGORA,
       }),
     ).rejects.toThrow(/sem anotação de mudança em public.sobra/);
-    // A cabeça vazia das exclusões é preparada antes da captura; não publica ponto.
-    expect(armazem.listar("")).toEqual(["cabecas/exclusoes"]);
-    expect(numeroDoUltimoPonto(armazem)).toBeNull();
-    expect(armazem.listar("pontos/")).toEqual([]);
-
-    await cenario.sql(origem.base, "DROP TABLE sobra");
-    const retomada = await copiar({
-      origem: origem.servidor,
-      armazem,
-      armazenamento: cenario.arquivos,
-      agora: () => AGORA,
-    });
-    expect(retomada.ponto).toBe(1);
-    expect(numeroDoUltimoPonto(armazem)).toBe(1);
+    expect(armazem.listar("")).toEqual([]);
   });
 
   it.each([

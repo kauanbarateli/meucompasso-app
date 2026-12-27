@@ -158,7 +158,6 @@ const ENTIDADES = [
 ] as const;
 
 const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
-const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -204,7 +203,6 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   const registradas = new Set(comandos().map((comando) => comando.entidade.tipo));
   expect([...registradas].sort()).toEqual(
     [
-      "aparencia",
       "calendarioDoGoogle",
       "cofre",
       "conexao",
@@ -213,41 +211,8 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
-      ...ENTIDADES_DA_CONTA,
     ].sort(),
   );
-});
-
-it("B não altera a aparência de A nem obtém seu recibo", async () => {
-  const mudanca = a.envelope("mudarAparencia", {
-    entity_id: a.titular,
-    observed_version: 1,
-    changes: { theme: { seen: "sistema", next: "grafite" } },
-  });
-  expect((await a.enviar(mudanca)).corpo.receipt.result).toBe("applied");
-  const antes = await linhasDe("appearance", a.titular);
-  for (const id of [a.titular, ambiente.novoId()]) {
-    const resposta = await b.comando("mudarAparencia", {
-      entity_id: id,
-      observed_version: 2,
-      changes: { theme: { seen: "grafite", next: "claro" } },
-    });
-    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
-  }
-  expect(await linhasDe("appearance", a.titular)).toEqual(antes);
-  expect((await b.consulta("minhaConta")).corpo.data.aparencia.theme).toBe("sistema");
-});
-
-it("B não lê nem altera o perfil de A", async () => {
-  const antes = await linhasDe("account_profiles", a.titular);
-  const resposta = await b.comando("editarPerfil", {
-    entity_id: a.titular,
-    observed_version: 1,
-    changes: { name: { seen: "Pessoa Sintética", next: "Nome da outra conta" } },
-  });
-  expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
-  expect(await linhasDe("account_profiles", a.titular)).toEqual(antes);
-  expect((await b.consulta("perfilDaConta")).corpo.data.id).toBe(b.titular);
 });
 
 it("B não desconecta a conta conectada de A pelo registro da montagem", async () => {
@@ -618,6 +583,10 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${ambiente.novoId()}, ${calendarioGoogle}, 'evento-sintetico', 'Evento sintético', '2026-03-16', '2026-03-17', now())`.execute(
         banco,
       );
+      await sql`INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, full_reload, since_at, page_token, payload, started_at)
+        VALUES (${a.titular}, ${calendarioGoogle}, ${ambiente.novoId()}, 1, true, now(), 'pagina-sintetica', '[{"title":"Evento temporário"}]'::jsonb, now())`.execute(
+        banco,
+      );
       await sql`INSERT INTO connection_requests (owner_id, id, service, state_hash, session_hash,
           created_at, expires_at)
         VALUES (${a.titular}, ${ambiente.novoId()}, 'x', ${Buffer.alloc(32, 1)},
@@ -660,14 +629,6 @@ describe("toda tabela com dado de pessoa", () => {
         banco,
       );
     });
-    const contaAntes = await a.consulta("minhaConta");
-    const aparencia = contaAntes.corpo.data.aparencia;
-    const escolha = await a.comando("mudarAparencia", {
-      entity_id: a.titular,
-      observed_version: aparencia.version,
-      changes: { transparency: { seen: aparencia.transparency, next: !aparencia.transparency } },
-    });
-    expect(escolha.corpo.receipt.result).toBe("applied");
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
       expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);

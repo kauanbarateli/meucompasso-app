@@ -5,19 +5,17 @@
  * banco nenhum. A instalação de verdade tem um ensaio próprio, `instalacao-real.test.ts`.
  */
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
+  chmodSync,
   copyFileSync,
   cpSync,
   existsSync,
-  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -79,39 +77,17 @@ export const ler = (arquivo: string) =>
 
 export const chamadas = () => ler(join(pasta, "chamadas"));
 
-// No macOS, a primeira execução de um arquivo recém-escrito custa cerca de 150 ms, porque o sistema
-// o examina, e as seguintes, menos de 10 ms. Por isso há um arquivo por conteúdo, ligado na pasta de
-// cada caso: nenhum conteúdo leva o caminho dela, e ninguém escreve por cima de um comando ligado.
-const GUARDADOS = join(tmpdir(), "instalacao-executaveis");
-
-export function executavel(caminho: string, conteudo: string) {
-  const guardado = join(GUARDADOS, createHash("sha256").update(conteudo).digest("hex"));
-  if (!existsSync(guardado)) {
-    mkdirSync(GUARDADOS, { recursive: true });
-    const provisorio = `${guardado}.${randomUUID()}`;
-    writeFileSync(provisorio, conteudo, { mode: 0o755 });
-    renameSync(provisorio, guardado);
-  }
-  rmSync(caminho, { force: true });
-  linkSync(guardado, caminho);
-}
-
-/** A pasta do caso, dita por quem está em `bin`, a partir do próprio caminho. */
-const NA_PASTA = `P="\${0%/bin/*}"`;
-
 export function deMentira(caminho: string, nome: string, saida = 0) {
-  executavel(caminho, `#!/bin/sh\n${NA_PASTA}\necho "${nome} $*" >>"$P/chamadas"\nexit ${saida}\n`);
+  writeFileSync(caminho, `#!/bin/sh\necho "${nome} $*" >>"${pasta}/chamadas"\nexit ${saida}\n`);
+  chmodSync(caminho, 0o755);
 }
-
-// O app só roda pelos scripts, chamados com `ambiente()`, que diz a pasta do caso.
-const APP_DE_MENTIRA = '#!/bin/sh\necho "app $*" >>"$PASTA_DO_CASO/chamadas"\nexit 0\n';
 
 export function criarApp(valor: string, onde = app) {
   mkdirSync(join(onde, "Contents/MacOS"), { recursive: true });
   mkdirSync(join(onde, "Contents/Resources"), { recursive: true });
   writeFileSync(join(onde, "Contents/Info.plist"), plist({ CFBundleIdentifier: IDENTIFICADOR }));
   writeFileSync(join(onde, "Contents/Resources/recibo"), valor);
-  executavel(join(onde, `Contents/MacOS/${ARQUIVO}`), APP_DE_MENTIRA);
+  deMentira(join(onde, `Contents/MacOS/${ARQUIVO}`), "app");
 }
 
 export function criarRecibo(campos: Record<string, string> = {}) {
@@ -140,7 +116,6 @@ export const ambiente = (mais: Record<string, string> = {}) => ({
   ...process.env,
   HOME: join(pasta, "casa"),
   PATH: `${join(pasta, "bin")}:${process.env.PATH}`,
-  PASTA_DO_CASO: pasta,
   DESTINO: destino,
   DADOS: dados,
   ...mais,
@@ -152,20 +127,6 @@ export const rodar = (nome: string, mais: Record<string, string> = {}, ...argume
     timeout: 30_000,
     env: ambiente(mais),
   });
-
-// Nas fronteiras, um script encerrado no meio desfaz o que fazia e sai como se nada fosse: a lista
-// de pontos ficaria menor, e o caso passaria provando menos. O prazo é folgado, e estourá-lo falha.
-const PRAZO_DA_PASSAGEM = 120_000;
-
-function rodarInteiro(nome: string, mais: Record<string, string> = {}, prazo = PRAZO_DA_PASSAGEM) {
-  const saida = spawnSync("/bin/bash", [script(nome)], {
-    encoding: "utf8",
-    timeout: prazo,
-    env: ambiente(mais),
-  });
-  if (saida.error) throw new Error(`${nome} foi encerrado pelo prazo de ${prazo} ms.`);
-  return saida;
-}
 
 /** Como os ensaios apagam: sem terminal para responder, e dizendo isso. */
 export const apagarTudo = (mais: Record<string, string> = {}) =>
@@ -213,13 +174,13 @@ export const vivo = (filho: ChildProcess) =>
  */
 export function instalacaoDeMentira() {
   const bin = join(pasta, "bin");
-  const escrever = (nome: string, corpo: string) =>
-    executavel(
+  const escrever = (nome: string, corpo: string) => {
+    writeFileSync(
       join(bin, nome),
-      `#!/bin/sh\n${NA_PASTA}\necho "${nome} $*" >>"$P/chamadas"\n${corpo}\n`,
+      `#!/bin/sh\nP="${pasta}"\necho "${nome} $*" >>"$P/chamadas"\n${corpo}\n`,
     );
-  // O app que a montagem de mentira liga dentro de cada pacote que ela escreve.
-  executavel(join(pasta, "app-de-mentira"), APP_DE_MENTIRA);
+    chmodSync(join(bin, nome), 0o755);
+  };
   // O banco de mentira é um arquivo, com o esquema numa linha e uma tarefa por linha. Cada versão
   // compilada leva o esquema que o repositório tinha: ela serve um banco do mesmo esquema, e um
   // mais novo enquanto o arquivo `quebra` não existir.
@@ -345,7 +306,8 @@ esac`,
     "bash",
     `while [ $# -gt 0 ]; do case "$1" in --conta) c=$2;; --recibo) v=$2;; --destino) d=$2;; --identificador) i=$2;; esac; shift; done
 mkdir -p "$d/${ARQUIVO}.app/Contents/Resources" "$d/${ARQUIVO}.app/Contents/MacOS"
-ln -f "$P/app-de-mentira" "$d/${ARQUIVO}.app/Contents/MacOS/${ARQUIVO}"
+printf '#!/bin/sh\\necho "app $*" >>"%s/chamadas"\\n' "$P" >"$d/${ARQUIVO}.app/Contents/MacOS/${ARQUIVO}"
+chmod +x "$d/${ARQUIVO}.app/Contents/MacOS/${ARQUIVO}"
 cp "$P/montagens" "$d/${ARQUIVO}.app/Contents/Resources/montagem"
 cp "$c" "$d/${ARQUIVO}.app/Contents/Resources/ensaio.json"
 printf '%s' "$v" >"$d/${ARQUIVO}.app/Contents/Resources/recibo"
@@ -355,26 +317,13 @@ printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CF
 
 export const provocar = (nome: string, conteudo = "") => writeFileSync(join(pasta, nome), conteudo);
 
-/**
- * Só no teste, o laço com que o encerrar do comum.sh espera dez segundos pelo TERM passa a dar
- * um décimo das voltas. O prazo de verdade tem o seu caso, que cronometra o remover.sh.
- * Devolve como voltar ao de verdade.
- */
-export function encurtarEsperaDoEncerrar() {
-  const seq = join(pasta, "bin/seq");
-  executavel(
-    seq,
-    '#!/bin/sh\n[ "$1 $2" = "1 170" ] && exec /usr/bin/seq 1 17\nexec /usr/bin/seq "$@"\n',
-  );
-  return () => rmSync(seq);
-}
-
 /** A troca do app falha, com o resto já feito. */
 export function falharNaTroca() {
-  executavel(
+  writeFileSync(
     join(pasta, "bin/mv"),
     '#!/bin/sh\ncase "$1" in */.*.novo) echo "falha provocada" >&2; exit 1;; esac\nexec /bin/mv "$@"\n',
   );
+  chmodSync(join(pasta, "bin/mv"), 0o755);
 }
 
 export const semPortas = { PORTA: "3991", PORTA_DO_BANCO: "3992" };
@@ -457,9 +406,9 @@ export function identificadorInstalado(onde: { destino: string; dados: string })
 
 /** O Docker perdeu o contêiner, e o volume, com as tarefas, ficou. */
 export function soOVolume() {
-  executavel(
+  writeFileSync(
     join(pasta, "bin/node"),
-    `#!/bin/sh\n${NA_PASTA}\necho "node $*" >>"$P/chamadas"\ncase "$*" in *situacao) echo "só o volume";; esac\n`,
+    `#!/bin/sh\necho "node $*" >>"${pasta}/chamadas"\ncase "$*" in *situacao) echo "só o volume";; esac\n`,
   );
   criarApp("valor-certo");
   criarRecibo();
@@ -505,22 +454,12 @@ export const bancoDoServico = () =>
     .trim()
     .split("|")[2];
 
-// O sinal 0 só pergunta se o número existe, sem abrir processo. A lista de serviços já ligados
-// cresce a cada corte, e um `ps` por linha custava mais que o próprio corte.
-function existe(pid: number) {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-}
-
-/** Os serviços de mentira que estão rodando agora: o número existe e o início é o que se anotou. */
+/** Os serviços de mentira que estão rodando agora. */
 export const vivos = () =>
   ler(join(pasta, "inicios")).flatMap((linha) => {
     const corte = linha.indexOf(" ");
     const pid = linha.slice(0, corte);
-    return existe(Number(pid)) && inicioDe(pid) === linha.slice(corte + 1) ? [pid] : [];
+    return noAr(pid) && inicioDe(pid) === linha.slice(corte + 1) ? [pid] : [];
   });
 
 /**
@@ -552,10 +491,11 @@ export function quatroVersoes() {
 
 /** O script morre sem aviso bem na hora de pôr o app novo no lugar. */
 export function cortarNaTroca() {
-  executavel(
+  writeFileSync(
     join(pasta, "bin/mv"),
     '#!/bin/sh\ncase "$1" in */.*.novo) kill -9 $PPID ;; esac\nexec /bin/mv "$@"\n',
   );
+  chmodSync(join(pasta, "bin/mv"), 0o755);
 }
 
 type Sinal = "TERM" | "KILL";
@@ -569,7 +509,7 @@ export interface Ponto {
  * O gancho DEBUG que o shell roda antes de cada comando do instalar.sh, de dentro e de fora das
  * funções, a partir da marca: a parada do serviço, na ida, ou o começo da arrumação, na volta.
  */
-function comGancho(marca: string, porta: string, antes: string, corpo: string, prazo?: number) {
+function comGancho(marca: string, porta: string, antes: string, corpo: string) {
   const gancho = join(pasta, "gancho.sh");
   writeFileSync(
     gancho,
@@ -585,7 +525,7 @@ trap 'if [ "$BASH_SUBSHELL" = 0 ]; then
 fi' DEBUG
 `,
   );
-  return rodarInteiro("instalar.sh", { ...semPortas, PORTA: porta, BASH_ENV: gancho }, prazo);
+  return rodar("instalar.sh", { ...semPortas, PORTA: porta, BASH_ENV: gancho });
 }
 
 /**
@@ -593,7 +533,7 @@ fi' DEBUG
  * deixaria para trás. É o disco, o banco e os serviços no ar e, no TERM, também o que a arrumação
  * lê das variáveis do shell. Entre dois pontos anotados, cortar é o mesmo teste. Ninguém escolhe.
  */
-export function pontosDeCorte(sinal: Sinal, marca: string, porta: string, prazo?: number): Ponto[] {
+export function pontosDeCorte(sinal: Sinal, marca: string, porta: string): Ponto[] {
   const variaveis =
     sinal === "TERM"
       ? 'echo "$' +
@@ -631,7 +571,6 @@ corte_estado() {
       corte_ultimo="$corte_agora"
       printf "%s\\t%s\\n" "$(grep -cxF -- "$corte_linha" "${pasta}/ditos")" "$corte_linha" >>"${pasta}/pontos"
     fi`,
-    prazo,
   );
   return ler(join(pasta, "pontos")).map((linha) => {
     const corte = linha.indexOf("\t");
@@ -663,83 +602,77 @@ export function seguirATela(saida: { stdout: string; stderr: string }) {
   const tela = `${saida.stdout}${saida.stderr}`;
   if (tela.includes("voltou ao ar")) return;
   if (!tela.includes("instalar.sh")) {
-    const aberto = rodarInteiro("abrir.sh");
+    const aberto = rodar("abrir.sh");
     if (aberto.status === 0) return;
     expect(aberto.stderr).toContain("instalar.sh");
   }
-  const terminado = rodarInteiro("instalar.sh", { PORTA_DO_BANCO: "3992" });
+  const terminado = rodar("instalar.sh", { PORTA_DO_BANCO: "3992" });
   if (terminado.status !== 0) expect(terminado.stderr).toContain("voltou ao ar");
 }
 
 const PROVA_DA_NOVA = 'passo "conferir a versão nova" conferir_em_prova "$nova"';
 
-/**
- * Os cenários da troca do app: o sinal, a marca do instalar.sh de onde começa a contar e em
- * quantas fatias os cortes se dividem. Cada fatia tem o seu arquivo, em `troca/`, para rodarem ao
- * mesmo tempo; o número segue o peso do cenário, e a retomada roda uma instalação a mais por corte.
- */
-export const CENARIOS = {
-  "TERM na ida": ["TERM", "parar o serviço anterior", 4],
-  "KILL na ida": ["KILL", "parar o serviço anterior", 3],
-  "TERM na volta": ["TERM", "INT TERM HUP PIPE", 3],
-  "KILL na volta": ["KILL", "INT TERM HUP PIPE", 3],
-  "TERM na retomada": ["TERM", "exigir_destino_sem_link", 6],
-  "KILL na retomada": ["KILL", "exigir_destino_sem_link", 6],
-  "TERM na volta da retomada": ["TERM", "INT TERM HUP PIPE", 4],
-  "KILL na volta da retomada": ["KILL", "INT TERM HUP PIPE", 4],
-} as const;
-
-export function fronteiraDaTroca(cenario: keyof typeof CENARIOS, fatia: number) {
-  const [sinal, marca, fatias] = CENARIOS[cenario];
-  const sentido = cenario.slice(cenario.indexOf(" ") + 1);
-  const nome = `${sinal} em qualquer comando ${sentido}, fatia ${fatia} de ${fatias}`;
-  it(`${nome}: o que a tela manda rodar deixa as quatro versões iguais`, {
-    timeout: 300_000,
-  }, () => {
-    instalada();
-    comTarefas();
-    // A anterior não funciona no banco migrado: na volta, a cópia é restaurada.
-    provocar("quebra");
-    /** Uma atualização nova, sempre com migração pendente e porta diferente da de agora. */
-    const preparar = () => {
-      migracaoNova();
-      const outra = () => (noRecibo("porta") === "3991" ? "3995" : "3991");
-      if (sentido.includes("retomada")) {
-        // Uma atualização cortada depois de migrar: é a execução seguinte que se corta.
-        const depois = { vez: 1, comando: PROVA_DA_NOVA };
-        expect(interromper("KILL", depois, "parar o serviço anterior", outra()).interrompeu).toBe(
-          true,
-        );
+// Cada arquivo de fronteiras leva uma parte, para rodarem ao mesmo tempo.
+export const PARTES = 4;
+export function fronteirasDaTroca(parte: number) {
+  it.each([
+    ["TERM", "na ida", "parar o serviço anterior"],
+    ["KILL", "na ida", "parar o serviço anterior"],
+    ["TERM", "na volta", "INT TERM HUP PIPE"],
+    ["KILL", "na volta", "INT TERM HUP PIPE"],
+    ["TERM", "na retomada", "exigir_destino_sem_link"],
+    ["KILL", "na retomada", "exigir_destino_sem_link"],
+    ["TERM", "na volta da retomada", "INT TERM HUP PIPE"],
+    ["KILL", "na volta da retomada", "INT TERM HUP PIPE"],
+  ] as const)(
+    `%s em qualquer comando %s, parte ${parte} de 4: o que a tela manda rodar deixa as quatro versões iguais`,
+    { timeout: 300_000 },
+    (sinal, sentido, marca) => {
+      instalada();
+      comTarefas();
+      // A anterior não funciona no banco migrado: na volta, a cópia é restaurada.
+      provocar("quebra");
+      /** Uma atualização nova, sempre com migração pendente e porta diferente da de agora. */
+      const preparar = () => {
+        migracaoNova();
+        const outra = () => (noRecibo("porta") === "3991" ? "3995" : "3991");
+        if (sentido.includes("retomada")) {
+          // Uma atualização cortada depois de migrar: é a execução seguinte que se corta.
+          const depois = { vez: 1, comando: PROVA_DA_NOVA };
+          expect(interromper("KILL", depois, "parar o serviço anterior", outra()).interrompeu).toBe(
+            true,
+          );
+        }
+        if (sentido.includes("volta")) provocar("nova-nao-entra");
+        return outra();
+      };
+      const pontos = pontosDeCorte(sinal, marca, preparar());
+      quatroVersoes();
+      let cortes = 0;
+      for (const ponto of pontos.filter((_, indice) => indice % PARTES === parte - 1)) {
+        const porta = preparar();
+        const { saida, interrompeu } = interromper(sinal, ponto, marca, porta);
+        // Quem roda o que a tela mandou já tem a versão corrigida.
+        rmSync(join(pasta, "nova-nao-entra"), { force: true });
+        if (!interrompeu) continue;
+        cortes += 1;
+        try {
+          seguirATela(saida);
+          quatroVersoes();
+        } catch (erro) {
+          const onde = `antes de "${ponto.comando}", vez ${ponto.vez}`;
+          throw new Error(`${onde}: ${saida.stderr}\n${(erro as Error).message}`);
+        }
       }
-      if (sentido.includes("volta")) provocar("nova-nao-entra");
-      return outra();
-    };
-    const pontos = pontosDeCorte(sinal, marca, preparar());
-    quatroVersoes();
-    let cortes = 0;
-    for (const ponto of pontos.filter((_, indice) => indice % fatias === fatia - 1)) {
-      const porta = preparar();
-      const { saida, interrompeu } = interromper(sinal, ponto, marca, porta);
-      // Quem roda o que a tela mandou já tem a versão corrigida.
-      rmSync(join(pasta, "nova-nao-entra"), { force: true });
-      if (!interrompeu) continue;
-      cortes += 1;
-      try {
-        seguirATela(saida);
-        quatroVersoes();
-      } catch (erro) {
-        const onde = `antes de "${ponto.comando}", vez ${ponto.vez}`;
-        throw new Error(`${onde}: ${saida.stderr}\n${(erro as Error).message}`);
-      }
-    }
-    appendFileSync(
-      join(tmpdir(), "fronteiras-da-troca.log"),
-      `${cenario} ${fatia}/${fatias}: ${pontos.length} pontos, ${cortes} cortes\n`,
-    );
-    // A marca armou e a passagem seguiu até o fim.
-    expect(pontos.length).toBeGreaterThan(15);
-    expect(cortes).toBeGreaterThan(3);
-  });
+      appendFileSync(
+        join(tmpdir(), "fronteiras-da-troca.log"),
+        `${sinal} ${sentido} ${parte}: ${pontos.length} pontos, ${cortes} cortes\n`,
+      );
+      // A marca armou e a passagem seguiu até o fim.
+      expect(pontos.length).toBeGreaterThan(15);
+      expect(cortes).toBeGreaterThan(3);
+    },
+  );
 }
 
 /** O remover.sh num terminal de verdade, respondendo o que a pessoa digitaria. */
@@ -775,7 +708,7 @@ export const inicioDe = (pid: string) =>
 export function encerrarOsDeMentira(onde: string) {
   for (const linha of ler(join(onde, "inicios"))) {
     const pid = linha.slice(0, linha.indexOf(" "));
-    if (existe(Number(pid)) && inicioDe(pid) === linha.slice(linha.indexOf(" ") + 1)) {
+    if (inicioDe(pid) === linha.slice(linha.indexOf(" ") + 1)) {
       try {
         process.kill(Number(pid), "SIGKILL");
       } catch {
@@ -809,3 +742,5 @@ function cadaCasoComSuaPasta() {
     rmSync(pasta, { recursive: true, force: true });
   });
 }
+
+// Em quatro partes, para cada uma rodar em menos de dois minutos: juntas, todas as fronteiras.

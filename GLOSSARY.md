@@ -160,8 +160,3 @@ O espaço privado da conta para guardar arquivos em pastas e consultar o espaço
 
 **Lixeira**:
 Os arquivos e pastas excluídos que a conta ainda pode restaurar. Seus bytes continuam no uso do Drive enquanto estiverem guardados.
-
-## Perfil
-
-**Atalho pessoal**:
-Um endereço HTTPS que a pessoa configura para abrir fora do aplicativo a partir do rodapé do Painel.

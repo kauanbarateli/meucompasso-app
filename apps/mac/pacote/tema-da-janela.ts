@@ -12,37 +12,14 @@ export function criarAvisoDeTema(canal: CanalDeTema) {
   };
 }
 
-type PreferenciaDaJanela = { theme: TemaDaJanela; transparency: boolean; reduce_motion: boolean };
-type CanalDeAparencia = { postMessage: (preferencia: PreferenciaDaJanela) => void };
-
-export function criarAvisoDeAparencia(canal: CanalDeAparencia) {
-  let ultima = "";
-  return (raiz: HTMLElement) => {
-    const atributo = raiz.dataset.mcTheme;
-    const escolha: PreferenciaDaJanela = {
-      theme: atributo === "claro" || atributo === "grafite" ? atributo : "sistema",
-      transparency: !raiz.hasAttribute("data-mc-sem-transparencia"),
-      reduce_motion: raiz.hasAttribute("data-mc-reduzir-movimento"),
-    };
-    const atual = JSON.stringify(escolha);
-    if (atual !== ultima) {
-      canal.postMessage(escolha);
-      ultima = atual;
-    }
-  };
-}
-
 const { webkit } = globalThis as typeof globalThis & {
-  webkit?: { messageHandlers?: { temaDaJanela?: CanalDeAparencia } };
+  webkit?: { messageHandlers?: { temaDaJanela?: CanalDeTema } };
 };
 const canal = webkit?.messageHandlers?.temaDaJanela;
 if (canal) {
   const raiz = document.documentElement;
-  const avisar = criarAvisoDeAparencia(canal);
-  const ler = () => avisar(raiz);
-  new MutationObserver(ler).observe(raiz, {
-    attributes: true,
-    attributeFilter: ["data-mc-theme", "data-mc-sem-transparencia", "data-mc-reduzir-movimento"],
-  });
+  const avisar = criarAvisoDeTema(canal);
+  const ler = () => avisar(raiz.dataset.mcTheme);
+  new MutationObserver(ler).observe(raiz, { attributes: true, attributeFilter: ["data-mc-theme"] });
   ler();
 }

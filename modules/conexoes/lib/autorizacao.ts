@@ -421,6 +421,10 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
           .select("id")
           .where("owner_id", "=", titular)
           .where("connection_id", "=", id);
+        await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id IN
+          (SELECT id FROM google_calendars WHERE owner_id=${titular}::uuid AND connection_id=${id}::uuid)`.execute(
+          banco,
+        );
         await banco
           .deleteFrom("google_events")
           .where("owner_id", "=", titular)

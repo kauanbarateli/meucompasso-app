@@ -39,7 +39,7 @@ function irPara(destino: LugarDoDrive) {
   window.dispatchEvent(new Event(MUDANCA));
 }
 
-export function origemDosBytes(endereco: string): URL {
+function origemDosBytes(endereco: string): URL {
   const url = new URL(endereco);
   const locais = ["localhost", "127.0.0.1", "[::1]"];
   const simulado =
@@ -57,7 +57,7 @@ export function origemDosBytes(endereco: string): URL {
   return url;
 }
 
-export function criarPorta(conta: string): PortaDeArquivos {
+function criarPorta(conta: string): PortaDeArquivos {
   async function pedir<T>(caminho: string, corpo?: unknown, sinal?: AbortSignal): Promise<T> {
     const prazo = AbortSignal.timeout(caminho === "finalizar" ? 120_000 : 15_000);
     const resposta = await fetch(`/api/v1/arquivos/${caminho}`, {

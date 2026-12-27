@@ -1,16 +1,6 @@
-import { comCookieDeAparencia } from "../../../../../servidor/aparencia.ts";
 import { api } from "../../../../../servidor/montagem.ts";
 
-async function tratar(pedido: Request) {
-  const resposta = await api().tratar(pedido);
-  const nome = new URL(pedido.url).pathname.split("/").at(-1);
-  if (nome !== "minhaConta" || !resposta.ok) return resposta;
-  const corpo = await resposta
-    .clone()
-    .json()
-    .catch(() => null);
-  return comCookieDeAparencia(resposta, corpo?.data?.aparencia, pedido);
-}
+const tratar = (pedido: Request) => api().tratar(pedido);
 
 export {
   tratar as GET,

@@ -10,7 +10,7 @@ import {
 } from "@app/conectores/google/calendarios";
 import {
   ESCOPO_DE_EVENTOS_GOOGLE,
-  listarEventosDoGoogle,
+  listarPaginaDeEventosDoGoogle,
   proximaOcorrenciaDoGoogle,
 } from "@app/conectores/google/eventos";
 import type { Canal, Comando, Consulta, Contexto, Ler } from "@app/servidor/modulo";
@@ -60,8 +60,16 @@ export function provedorDoGoogle(
     aceitaSomenteIdentidade: true,
     autorizador,
     listarCalendarios: (acesso, sinal) => listarCalendariosDoGoogle({ acesso, sinal, transportar }),
-    listarEventos: (acesso, calendario, cursor, desde, sinal) =>
-      listarEventosDoGoogle({ acesso, calendario, cursor, desde, sinal, transportar }),
+    listarEventos: (acesso, calendario, cursor, desde, pagina, sinal) =>
+      listarPaginaDeEventosDoGoogle({
+        acesso,
+        calendario,
+        cursor,
+        desde,
+        pagina,
+        sinal,
+        transportar,
+      }),
     proximaOcorrencia: (acesso, calendario, serie, desde, sinal) =>
       proximaOcorrenciaDoGoogle({ acesso, calendario, serie, desde, sinal, transportar }),
   };
@@ -224,6 +232,10 @@ export function apagarCalendariosDoGoogle({ banco, titular }: NaConta, conexao: 
 /** As escolhas duram até a desconexão ou até o calendário sair da lista do Google. */
 export async function apagarNomesDeCalendariosDoGoogle(contexto: NaConta, conexao: Id) {
   const { banco, titular } = contexto;
+  await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id IN
+    (SELECT id FROM google_calendars WHERE owner_id=${titular}::uuid AND connection_id=${conexao}::uuid)`.execute(
+    banco,
+  );
   await banco
     .deleteFrom("google_events")
     .where("owner_id", "=", titular)
@@ -266,14 +278,31 @@ export const consultaDeCalendariosDoGoogle: Consulta<Entrada, Calendarios> = {
     const { banco, titular } = contexto;
     const linhas = await banco
       .selectFrom("google_calendars")
-      .select(["id", "name as nome", "visible", "version"])
+      .select([
+        "id",
+        "name as nome",
+        "visible",
+        "version",
+        "synced_at",
+        "sync_failures",
+        "changed_at",
+      ])
       .where("owner_id", "=", titular)
       .where("connection_id", "=", conexao)
       .where("name", "is not", null)
       .orderBy("name")
       .orderBy("id")
       .execute();
-    return respostaCalendariosDoGoogle.parse(linhas);
+    return respostaCalendariosDoGoogle.parse(
+      linhas.map(({ synced_at, sync_failures, changed_at, ...linha }) => ({
+        ...linha,
+        carregando: linha.visible && synced_at === null && Number(sync_failures) === 0,
+        atrasadaDesde:
+          linha.visible && Number(sync_failures) > 0
+            ? ((synced_at ?? changed_at) as Date).toISOString()
+            : null,
+      })),
+    );
   },
   montar: (lista) => lista,
 };
@@ -344,6 +373,9 @@ export const comandoDeEscolhaDeCalendarioDoGoogle = (fontes: FontesDoModulo): Co
           .where("connection_id", "=", id)
           .where("status", "in", ["pending", "running"])
           .execute();
+        await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid`.execute(
+          banco,
+        );
         await banco
           .deleteFrom("google_events")
           .where("owner_id", "=", titular)

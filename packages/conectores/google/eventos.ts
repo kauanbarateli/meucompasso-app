@@ -61,11 +61,23 @@ function evento(valor: unknown): EventoDoGoogle {
   };
 }
 
-export async function listarEventosDoGoogle({
+export type PaginaDeEventos =
+  | { situacao: "cursor_vencido" }
+  | {
+      situacao: "lida";
+      eventos: EventoDoGoogle[];
+      proxima: string | null;
+      cursor: string | null;
+      fusoCalendario?: string;
+    };
+
+/** Uma página por chamada permite retomar uma carga sem recomeçar as anteriores. */
+export async function listarPaginaDeEventosDoGoogle({
   acesso,
   calendario,
   cursor,
   desde,
+  pagina,
   sinal,
   transportar,
 }: {
@@ -73,58 +85,92 @@ export async function listarEventosDoGoogle({
   calendario: string;
   cursor: string | null;
   desde: string;
+  pagina: string | null;
   sinal: AbortSignal;
   transportar: (pedido: Request) => Promise<Response>;
-}): Promise<
-  { situacao: "cursor_vencido" } | { situacao: "lida"; eventos: EventoDoGoogle[]; cursor: string }
-> {
+}): Promise<PaginaDeEventos> {
   try {
-    const eventos: EventoDoGoogle[] = [];
-    const visitadas = new Set<string>();
-    let pagina: string | null = null;
-    do {
-      sinal.throwIfAborted();
-      const url = new URL(
-        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendario)}/events`,
-      );
-      url.searchParams.set("singleEvents", "false");
-      url.searchParams.set("showDeleted", "true");
-      if (cursor) url.searchParams.set("syncToken", cursor);
-      else url.searchParams.set("timeMin", desde);
-      if (pagina) {
-        if (visitadas.has(pagina)) throw new Error();
-        visitadas.add(pagina);
-        url.searchParams.set("pageToken", pagina);
-      }
-      const resposta = await transportar(
-        new Request(url, {
-          headers: { authorization: `Bearer ${acesso}` },
-          redirect: "error",
-          signal: sinal,
-        }),
-      );
-      if (resposta.status === 401) throw new CredencialRejeitadaPeloGoogle();
-      if (resposta.status === 410 && cursor) return { situacao: "cursor_vencido" };
-      if (!resposta.ok) throw new Error();
-      const dados = objeto(await resposta.json());
-      if (!Array.isArray(dados.items)) throw new Error();
-      eventos.push(...dados.items.map(evento));
-      if (
-        dados.nextPageToken !== undefined &&
-        (typeof dados.nextPageToken !== "string" || !dados.nextPageToken)
-      )
-        throw new Error();
-      pagina = typeof dados.nextPageToken === "string" ? dados.nextPageToken : null;
-      if (!pagina) {
-        if (typeof dados.nextSyncToken !== "string" || !dados.nextSyncToken) throw new Error();
-        return { situacao: "lida", eventos, cursor: dados.nextSyncToken };
-      }
-    } while (pagina);
-    throw new Error();
+    sinal.throwIfAborted();
+    const url = new URL(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendario)}/events`,
+    );
+    url.searchParams.set("singleEvents", "false");
+    url.searchParams.set("showDeleted", "true");
+    if (cursor) url.searchParams.set("syncToken", cursor);
+    else url.searchParams.set("timeMin", desde);
+    if (pagina) url.searchParams.set("pageToken", pagina);
+    const resposta = await transportar(
+      new Request(url, {
+        headers: { authorization: `Bearer ${acesso}` },
+        redirect: "error",
+        signal: sinal,
+      }),
+    );
+    if (resposta.status === 401) throw new CredencialRejeitadaPeloGoogle();
+    if (resposta.status === 410 && cursor) return { situacao: "cursor_vencido" };
+    if (!resposta.ok) throw new Error();
+    const dados = objeto(await resposta.json());
+    if (!Array.isArray(dados.items)) throw new Error();
+    if (
+      dados.nextPageToken !== undefined &&
+      (typeof dados.nextPageToken !== "string" || !dados.nextPageToken)
+    )
+      throw new Error();
+    const proxima = typeof dados.nextPageToken === "string" ? dados.nextPageToken : null;
+    const seguinte =
+      typeof dados.nextSyncToken === "string" && dados.nextSyncToken ? dados.nextSyncToken : null;
+    if (!proxima && !seguinte) throw new Error();
+    return {
+      situacao: "lida",
+      eventos: dados.items.map(evento),
+      proxima,
+      cursor: seguinte,
+      ...(typeof dados.timeZone === "string" && dados.timeZone
+        ? { fusoCalendario: dados.timeZone }
+        : {}),
+    };
   } catch (erro) {
     if (erro instanceof CredencialRejeitadaPeloGoogle) throw erro;
     throw new Error("Não foi possível consultar os eventos do Google.");
   }
+}
+
+/** Compatibilidade para consumidores que precisam de uma rodada completa. */
+export async function listarEventosDoGoogle(opcoes: {
+  acesso: string;
+  calendario: string;
+  cursor: string | null;
+  desde: string;
+  sinal: AbortSignal;
+  transportar: (pedido: Request) => Promise<Response>;
+}): Promise<
+  | { situacao: "cursor_vencido" }
+  | { situacao: "lida"; eventos: EventoDoGoogle[]; cursor: string; fusoCalendario?: string }
+> {
+  const eventos: EventoDoGoogle[] = [];
+  const visitadas = new Set<string>();
+  let pagina: string | null = null;
+  let zona: string | undefined;
+  do {
+    if (pagina) {
+      if (visitadas.has(pagina))
+        throw new Error("Não foi possível consultar os eventos do Google.");
+      visitadas.add(pagina);
+    }
+    const lida = await listarPaginaDeEventosDoGoogle({ ...opcoes, pagina });
+    if (lida.situacao === "cursor_vencido") return lida;
+    eventos.push(...lida.eventos);
+    zona = lida.fusoCalendario ?? zona;
+    pagina = lida.proxima;
+    if (!pagina && lida.cursor)
+      return {
+        situacao: "lida",
+        eventos,
+        cursor: lida.cursor,
+        ...(zona && { fusoCalendario: zona }),
+      };
+  } while (pagina);
+  throw new Error("Não foi possível consultar os eventos do Google.");
 }
 
 /** Só a primeira ocorrência cujo fim está depois do limite; falha nunca significa ausência. */

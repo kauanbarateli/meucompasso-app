@@ -118,6 +118,26 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     recebe: ["hospedagem", "banco"],
   },
   {
+    tabela: "public.google_event_loads",
+    colunas: {
+      owner_id: "identificacao",
+      calendar_id: "tecnico",
+      generation: "tecnico",
+      connection_generation: "tecnico",
+      base_cursor: "tecnico",
+      full_reload: "tecnico",
+      since_at: "tecnico",
+      page_token: "tecnico",
+      seen_tokens: "tecnico",
+      payload: "texto",
+      started_at: "tecnico",
+    },
+    guarda: "Páginas temporárias dos eventos Google enquanto uma atualização está em andamento.",
+    para: "Retomar a atualização sem mostrar uma agenda incompleta.",
+    prazo: "Até concluir ou reiniciar a atualização, desligar a Agenda ou excluir a conta.",
+    recebe: ["hospedagem", "banco"],
+  },
+  {
     tabela: "public.google_events",
     colunas: {
       owner_id: "identificacao",
