@@ -53,6 +53,7 @@ it("cada pessoa recebe o próprio nome, e-mail e fuso", async () => {
     emailConfirmado: false,
     trocaEmailPendente: false,
     fuso: "America/Manaus",
+    aparencia: { theme: "sistema", transparency: true, reduce_motion: false, version: 1 },
   });
   expect((await b.consulta("minhaConta")).corpo.data).toEqual({
     nome: "Bruno Sintético",
@@ -60,6 +61,7 @@ it("cada pessoa recebe o próprio nome, e-mail e fuso", async () => {
     emailConfirmado: false,
     trocaEmailPendente: false,
     fuso: "Europe/Lisbon",
+    aparencia: { theme: "sistema", transparency: true, reduce_motion: false, version: 1 },
   });
 });
 

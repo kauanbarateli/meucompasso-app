@@ -171,7 +171,9 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       ...PROJECOES.filter(
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
+      "public.appearance",
       "public.connection_permissions",
+      "public.account_profiles",
       "public.habits",
       "public.habit_goals",
       "public.habit_marks",
@@ -204,6 +206,28 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
       expect(Object.keys(registro).sort(), tabela).toEqual(esperadas.sort());
     }
   }
+
+  // O perfil separa o nome e a foto dos três atalhos ordenados na cópia.
+  const inventarioDoPerfil = INVENTARIO.find(({ tabela }) => tabela === "public.account_profiles");
+  expect(Object.keys(inventarioDoPerfil?.colunas ?? {}).sort()).toEqual(
+    [
+      "owner_id",
+      "version",
+      "display_name",
+      "photo_id",
+      "links",
+      "changed_at",
+      "changed_channel",
+    ].sort(),
+  );
+  const perfil = dados.filter((entrada) => entrada.modulo === "conta" && entrada.tipo === "perfil");
+  expect(perfil).toHaveLength(1);
+  expect(Object.keys(perfil[0]?.registro ?? {}).sort()).toEqual(["name", "photo_id"]);
+  const atalhos = dados.filter(
+    (entrada) => entrada.modulo === "conta" && entrada.tipo === "atalhos",
+  );
+  expect(atalhos).toHaveLength(3);
+  for (const { registro } of atalhos) expect(Object.keys(registro).sort()).toEqual(["type", "url"]);
 
   // A permissão sai agrupada pela conexão; owner, connection_id e version são vínculos e controle.
   const permissoes = INVENTARIO.find(({ tabela }) => tabela === "public.connection_permissions");
@@ -624,6 +648,18 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
       "Vínculo, verificação e datas técnicas do acesso.",
     ],
     [
+      "identity.pending_email_change",
+      "address requested_at",
+      "owner_id",
+      "A cópia mostra o endereço pendente e quando foi solicitado; o vínculo interno fica no serviço.",
+    ],
+    [
+      "identity.separated_access",
+      "separated_at expires_at expired_at",
+      "user_id",
+      "A cópia mostra a separação e seus prazos; o vínculo interno fica no serviço.",
+    ],
+    [
       "identity.oauthClient",
       "name",
       "id clientId clientSecret clientDiscoveryId disabled skipConsent enableEndSession subjectType scopes clientCredentialsScopes createdAt updatedAt uri icon tos policy softwareId softwareVersion softwareStatement redirectUris postLogoutRedirectUris backchannelLogoutUri backchannelLogoutSessionRequired tokenEndpointAuthMethod applicationType jwks jwksUri grantTypes responseTypes requirePKCE dpopBoundAccessTokens referenceId metadata userId contacts",
@@ -670,12 +706,17 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
   const excluidas = [
     {
       motivo: "Segredo de recuperação de acesso, válido por uma hora.",
-      tabelas: ["identity.password_recovery"],
+      tabelas: [
+        "identity.password_recovery",
+        "identity.email_confirmation",
+        "identity.unconfirmed_recovery",
+      ],
     },
     {
       motivo:
         "Envio dos e-mails da conta: a mensagem com o link ainda por sair, resumos do endereço e a contagem sem pessoa.",
       tabelas: [
+        "identity.email_delivery_rate",
         "identity.email_outbox",
         "identity.email_sent",
         "identity.email_suppression",

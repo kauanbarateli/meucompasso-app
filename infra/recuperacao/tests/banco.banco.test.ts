@@ -547,6 +547,19 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
        SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_confirmation
+       (owner_id, token_hash, code_hash, address_hash, created_at, expires_at)
+       SELECT owner_id, repeat('c', 43), repeat('d', 43), repeat('e', 43), now(), now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_delivery_rate (address_hash, kind, created_at)
+       VALUES (repeat('e', 43), 'confirmacao', now())`,
+    `INSERT INTO identity.pending_email_change (owner_id, address, requested_at)
+       SELECT owner_id, 'novo@sintetico.invalid', now() FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.separated_access (user_id, separated_at, expires_at)
+       SELECT owner_id, now(), now() + interval '30 days' FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.unconfirmed_recovery (token_hash, owner_id, address_hash, expires_at)
+       SELECT repeat('u', 43), owner_id, repeat('e', 43), now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO identity.email_outbox
          (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)
        SELECT gen_random_uuid(), owner_id, 'recuperacao', repeat('e', 43), decode('00', 'hex'),
@@ -1968,7 +1981,20 @@ describe("quando a trilha não basta", () => {
         agora: () => AGORA,
       }),
     ).rejects.toThrow(/sem anotação de mudança em public.sobra/);
-    expect(armazem.listar("")).toEqual([]);
+    // A cabeça vazia das exclusões é preparada antes da captura; não publica ponto.
+    expect(armazem.listar("")).toEqual(["cabecas/exclusoes"]);
+    expect(numeroDoUltimoPonto(armazem)).toBeNull();
+    expect(armazem.listar("pontos/")).toEqual([]);
+
+    await cenario.sql(origem.base, "DROP TABLE sobra");
+    const retomada = await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    expect(retomada.ponto).toBe(1);
+    expect(numeroDoUltimoPonto(armazem)).toBe(1);
   });
 
   it.each([

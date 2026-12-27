@@ -28,6 +28,7 @@ enum RespostaDoContrato {
 
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
+        "foto_indisponivel": "Esta foto ainda não está pronta.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "cofre_ja_existe": "O Cofre já foi configurado.",
         "cofre_repetido": "Abra a configuração novamente para gerar outra chave.",
@@ -264,7 +265,17 @@ enum RespostaDoContrato {
         ]),
         "detalheDaTarefa": .nulavel(tarefa),
         "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
-        "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .nulavel(.texto), "emailConfirmado": .logico, "trocaEmailPendente": .logico, "fuso": fuso])),
+        "minhaConta": .nulavel(.objeto([
+            "nome": .texto, "email": .nulavel(.texto), "emailConfirmado": .logico, "trocaEmailPendente": .logico, "fuso": fuso,
+            "aparencia": .objeto(["theme": .um(["sistema", "claro", "grafite"]),
+                                  "transparency": .logico, "reduce_motion": .logico, "version": .positivo]),
+        ])),
+        "perfilDaConta": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "name": .texto, "email": .nulavel(.texto), "fuso": fuso,
+            "photo_id": .nulavel(identificador),
+            "links": .lista(.objeto(["type": .um(["portfolio", "linkedin", "instagram"]),
+                "url": .nulavel(.como(#"https://[^\s]{1,2040}"#))]), quantidade: 3),
+        ])),
         "fusoDaConta": .nulavel(.objeto([
             "id": identificador, "version": .positivo, "fuso": fuso, "reconhecido": .logico,
             "recusados": .lista(fuso),

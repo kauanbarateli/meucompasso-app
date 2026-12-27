@@ -33,7 +33,8 @@ CREATE OR REPLACE FUNCTION current_owner_profile()
 CREATE FUNCTION identity.unconfirmed_recovery_owner(address text)
   RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT u.id FROM identity."user" u JOIN public.accounts a ON a.owner_id = u.id
-    WHERE u.email = address AND NOT u."emailVerified" AND u.email NOT LIKE '%@separada.invalid'
+    WHERE u.email = address AND NOT u."emailVerified"
+      AND NOT EXISTS (SELECT 1 FROM identity.separated_access s WHERE s.user_id = u.id)
   $$;
 REVOKE EXECUTE ON FUNCTION identity.unconfirmed_recovery_owner(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION identity.unconfirmed_recovery_owner(text) TO app_service;

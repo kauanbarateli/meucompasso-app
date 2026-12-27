@@ -35,3 +35,11 @@ describe("modelos de e-mail", () => {
     expect(nomeDoRemetente()).not.toContain("Outro");
   });
 });
+
+it("as mensagens de prova orientam a ignorar pedidos não feitos e a proteger o código", () => {
+  for (const tipo of ["confirmacao", "troca"] as const) {
+    expect(modeloDeEmail(tipo).texto).toContain("Não compartilhe o código com ninguém");
+    expect(modeloDeEmail(tipo).texto).toContain("ignore esta mensagem");
+  }
+  expect(modeloDeEmail("disputa").texto).toContain("ignore esta mensagem");
+});
