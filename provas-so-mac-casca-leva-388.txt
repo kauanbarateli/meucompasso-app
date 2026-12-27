@@ -1,0 +1,5 @@
+provas/so-mac-casca-leva-388 (8236b6ebf1d346d45b2dcda53a6005e7ec7eaa9a): VERMELHO
+minutos: 4
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 192 s, 120 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/financas-e-avisos.spec.ts › sem internet, Finanças e Avisos dizem isso e Finanças carrega quando ela volta ⇒ Error: expect(locator).toBeVisible() failed Locator: getByRole('dialog').getByText('Os avisos precisam de internet.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('dialog').getByText('Os avisos precisam de internet.') with timeout 5000ms - 
