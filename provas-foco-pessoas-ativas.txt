@@ -1,10 +1,11 @@
-provas/foco-pessoas-ativas (fe76dc10832e31918cfb8cd68e7fb972d6b93ef9): VERMELHO
-minutos: 3
+provas/foco-pessoas-ativas (5804c8f8ff4e92ee59ef80d74acd0f50df90407f): VERMELHO
+minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 156 s, 145 passaram, 2 falharam, 0 pulados
-  1x agendamento da hospedagem parado e com a fila vazia por uma hora, só a reserva consulta, três vezes ⇒ AssertionError: expected [ Array(3) ] to deeply equal [ Array(3) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/trabalhos.banco.test.ts:128:21 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@type
-  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: activity_private.action_series: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:693:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meu
-  diferença: -     "conexoes": 1,
-  diferença: -     "consultas": 11,
-  diferença: +     "conexoes": 2,
-  diferença: +     "consultas": 14,
+foco: failure, 251 s, 144 passaram, 3 falharam, 0 pulados
+  1x reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro e o fuso da conta ⇒ AssertionError: expected [ 'ajustesDeIa', …(17) ] to deeply equal [ 'ajustesDeIa', …(14) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:20:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6
+  1x o app de Mac não pede acesso a módulo que não tem tela nele ⇒ AssertionError: expected [ 'assistente.ler', …(13) ] to deeply equal [ 'assistente.ler', …(12) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:40:76 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+nod
+  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ error: there is no parameter $1 at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async sql (/home/runner/work/meucompasso-app/meucompasso-app/infra/
+  diferença: +   "editarPerfil",
+  diferença: +   "mudarAparencia",
+  diferença: +   "perfilDaConta",
+  diferença: +   "conta.escrever",
