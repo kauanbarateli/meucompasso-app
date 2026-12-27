@@ -1,0 +1,20 @@
+provas/foco-gmail-envio-a (d901ab38c7104577c98540d91fd04d6fffae992d): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 45 s, 96 passaram, 5 falharam, 0 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x confirma a revisão exata e confere resposta perdida sem segunda chamada ⇒ AssertionError: expected 'done' to be 'uncertain' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/gmail-envio.banco.test.ts:117:92 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-ap
+  1x toda tabela com dado de pessoa só o executor da fila atravessa contas, e só nestas tabelas e colunas ⇒ AssertionError: expected [ { presa: false } ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1524:54 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meuco
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: personal_rule_items sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:2278:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  1x a recusa de enviar preserva a leitura da mesma conta ⇒ AssertionError: expected [ { …(3) }, …(4) ] to deeply equal ArrayContaining{…} at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/gmail.banco.test.ts:120:66 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuc
+  diferença: - []
+  diferença: + [
+  diferença: +   "arquivos: falta exemplo do código de recibo envio_em_andamento em respostas-do-servico.json",
+  diferença: +   "arquivos: falta exemplo do código de recibo rascunho_indisponivel em respostas-do-servico.json",
+  diferença: + ]
+  diferença: +   {
+  diferença: +     "presa": false,
+  diferença: +   },
+  diferença: -     "desligada": false,
+  diferença: -     "id": "consultar_gmail",
+  diferença: +     "id": "consultar_calendarios",
