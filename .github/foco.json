@@ -1,0 +1,1 @@
+{"roteiros": ["cobertura.spec.ts"], "projetos": ["next", "next-safari"], "casos": "", "vezes": 1, "testes": ["apps/web/tests/cobertura.test.tsx"]}
