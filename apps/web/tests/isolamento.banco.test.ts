@@ -503,6 +503,11 @@ describe("toda tabela com dado de pessoa", () => {
         banco,
       );
     });
+    await contexto(a, ({ banco }) =>
+      sql`INSERT INTO draft_keys (owner_id, key_bytes) VALUES (${a.titular}, ${Buffer.alloc(32, 1)})`.execute(
+        banco,
+      ),
+    );
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
       expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);

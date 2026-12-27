@@ -8,6 +8,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `arquivos.ts` | API de arquivos e consultas internas para exportação, exclusão e limpeza futura; a enumeração da exclusão não autoriza apagar bytes |
 | `modulo.ts` | o que um módulo entrega: entidade, comandos, consultas, tipos acompanhados, trabalho, excluídos a apagar, exportar e excluir; `agendar` e `EsperarAntes` |
 | `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
+| `rascunho.ts` | entrega à sessão web a chave que abre o rascunho cifrado |
 | `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
@@ -146,3 +147,9 @@ Medição isolada no macOS arm64 com PNGs sintéticos de 50 milhões de pixels e
 ### Validação contra o que está gravado
 
 A regra pura confere apenas os campos validados enviados. Para uma decisão que depende do banco, o comando pode declarar `impedimento`: recebe o contexto transacional, o identificador e os campos validados (vazios na exclusão), e devolve código e mensagem ou nulo. Ele roda antes de gravar, depois da validação e da conferência de conflito. A recusa guarda recibo, sem registrar mudança nem consumir identificador. Veja o [ADR 0035](../../docs/adr/0035-validacao-contra-registros.md).
+
+## Chave para rascunho de navegador
+
+A rota de chave só aceita sessão web própria, origem do serviço e a conta da tela. Na mesma transação da pessoa, confere o aceite e lê ou cria uma chave aleatória de 32 bytes; a resposta não entra em cache nem em diagnóstico. O texto nunca chega ao serviço. A tabela tem política por titular e sai em cascata com a conta; a exportação informa se existe, sem incluir o segredo.
+
+**Ameaça:** outra conta, aplicação conectada ou uma aba cuja sessão foi trocada obter a chave. **Motivo:** sessão própria, conta da tela, aceite e política por linha. **Limites:** quem opera o banco pode ler a chave, e código executado na página com sessão pode acessá-la. A emissão ainda não está ligada à interface nem à opção de autorizar o navegador.

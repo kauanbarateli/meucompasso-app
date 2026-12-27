@@ -71,6 +71,13 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
+          nome: "Chave para seus rascunhos no navegador",
+          paraQue:
+            "Permitir que você retome o que escreveu no navegador que autorizou. O texto do rascunho fica no navegador, cifrado.",
+          prazo:
+            "A chave fica no serviço enquanto a conta existir. Os rascunhos expiram após 30 dias.",
+        },
+        {
           nome: "Que você entrou",
           paraQue: "Manter você conectado. Não guardamos o endereço de rede nem o navegador.",
           prazo:

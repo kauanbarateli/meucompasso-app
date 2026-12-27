@@ -12,6 +12,7 @@ O aplicativo do navegador, em Next.js. Ele monta telas e serviços; regra de pro
 | `legal/` | os textos em versões. Rascunho se reescreve (dado pessoal novo só acrescenta a linha dele na v1); revisada, não se edita: crie a seguinte e registre o resumo em `tests/textos.test.ts` |
 | `servidor/inventario.ts`, `servidor/fornecedores.ts` | o inventário de dados e quem os recebe |
 | `app/aceite`, `app/api/aceite`, `app/api/sair` | o novo aceite e o cadastro que parou no meio: ver o que falta, aceitar e sair. Os formulários funcionam sem JavaScript; com ele, sair limpa a aba e avisa as outras (`telas/saida.tsx`) |
+| `app/api/v1/rascunhos/chave` | `POST`: entrega à sessão web a chave do rascunho, sem cache |
 | `app/api/conta` | `POST`: cria a conta e abre a sessão. Só com o cadastro aberto e a origem de `APP_ORIGEM` |
 | `app/recuperar-senha`, `app/nova-senha` | pedido público de recuperação e definição da nova senha |
 | `app/api/recuperar-senha`, `app/api/conferir-recuperacao`, `app/api/nova-senha`, `app/api/trocar-senha` | solicitação, conferência e ações de senha por `POST`, com origem conferida |

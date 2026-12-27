@@ -12,6 +12,7 @@
     "./trabalhos": "./trabalhos.ts",
     "./arquivos": "./arquivos.ts",
     "./segredos": "./segredos.ts",
+    "./rascunho": "./rascunho.ts",
     "./marca-da-sessao": "./marca-da-sessao.ts"
   },
   "dependencies": {
