@@ -1,0 +1,15 @@
+provas/foco-leva-23 (cfa8bd16e97fc5260c70049dd49f2e9f5bab5851): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 139 s, 1295 passaram, 2 falharam, 192 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(4) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro e o fuso da conta ⇒ AssertionError: expected [ 'adiarAviso', 'ajustesDeIa', …(49) ] to deeply equal [ 'adiarAviso', 'ajustesDeIa', …(49) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:20:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  diferença: - []
+  diferença: + [
+  diferença: +   "financas.gastosDoPeriodo: falta formato em RespostaDoContrato.swift",
+  diferença: +   "financas.gastosDoPeriodo: falta exemplo de dados em respostas-do-servico.json",
+  diferença: +   "financas.gastosDoDia: falta formato em RespostaDoContrato.swift",
+  diferença: +   "financas.gastosDoDia: falta exemplo de dados em respostas-do-servico.json",
+  diferença: + ]
+  diferença: +   "fusoDaConta",
+  diferença: -   "fusoDaConta",
