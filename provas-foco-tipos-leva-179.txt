@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-179 (bf14a20a7cc83bd20de14bbfcd621ba042d12b58): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 26 s
+  $ tsc -b
+  apps/web/servidor/rotas-de-conexao.ts(153,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/rotas-de-conexao.ts(181,47): error TS2554: Expected 1 arguments, but got 2.
+  modules/conexoes/interface.tsx(595,48): error TS2339: Property 'servico' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'servico' does not exist on type '"desligar_drive"'.
+  modules/conexoes/interface.tsx(611,72): error TS2339: Property 'nome' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'nome' does not exist on type '"desligar_drive"'.
+  modules/estudos/lib/plano-tela.tsx(415,11): error TS2322: Type 'Previa' is not assignable to type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: number; 
+    Type '{ status: "prova_distante" | "prova_passada"; }' is missing the following properties from type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: num
+  modules/estudos/lib/plano-tela.tsx(417,21): error TS2339: Property 'sessions' does not exist on type 'Previa'.
+    Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
+  modules/estudos/lib/plano-tela.tsx(462,12): error TS2339: Property 'sessions' does not exist on type 'Previa'.
+    Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
+  modules/projetos/lib/montagem.ts(197,24): error TS2339: Property 'orientacao' does not exist on type '{ indisponivel: "excluido" | "sem_acesso" | "sem_internet"; }'.
+  modules/reunioes/servidor.ts(97,45): error TS2304: Cannot find name 'TRABALHO_DAS_SUGESTOES'.
+  apps/web/servidor/rotas-de-conexao.ts(153,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/rotas-de-conexao.ts(181,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/tests/plano-estudos.banco.test.ts(81,8): error TS2339: Property 'map' does not exist on type 'Map<Id, { data: DiaCivil; inicio: number; minutos: number; }>'.
+  apps/web/tests/plano-estudos.banco.test.ts(81,15): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  apps/web/tests/sonda-mc03-04.banco.test.ts(69,38): error TS2741: Property 'aceite' is missing in type '{ api: Api; receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null; apiDeExportacao: ReturnType<typeof criarApiDeExportacao>; fontes: FontesDaApi & { armazenamento?: Armazename
+  modules/conexoes/interface.tsx(595,48): error TS2339: Property 'servico' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'servico' does not exist on type '"desligar_drive"'.
+  modules/conexoes/interface.tsx(611,72): error TS2339: Property 'nome' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'nome' does not exist on type '"desligar_drive"'.
+  modules/estudos/lib/plano-tela.tsx(415,11): error TS2322: Type 'Previa' is not assignable to type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: number; 
+    Type '{ status: "prova_distante" | "prova_passada"; }' is missing the following properties from type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: num
+  modules/estudos/lib/plano-tela.tsx(417,21): error TS2339: Property 'sessions' does not exist on type 'Previa'.
+    Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
+  modules/estudos/lib/plano-tela.tsx(462,12): error TS2339: Property 'sessions' does not exist on type 'Previa'.
+    Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
+  modules/projetos/lib/montagem.ts(197,24): error TS2339: Property 'orientacao' does not exist on type '{ indisponivel: "excluido" | "sem_acesso" | "sem_internet"; }'.
+  modules/reunioes/servidor.ts(97,45): error TS2304: Cannot find name 'TRABALHO_DAS_SUGESTOES'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2039 files in 1426ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
