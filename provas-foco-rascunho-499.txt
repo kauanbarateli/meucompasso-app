@@ -1,0 +1,4 @@
+provas/foco-rascunho-499 (5d3c5e297cfa51328a7f2951ff9355f44ddc4567): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 153 s, 15 passaram, 0 falharam, 0 pulados
