@@ -1,0 +1,4 @@
+provas/foco-extrato-496-1 (50867b09d4031c918295f2a7ce1eb6defca6879d): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 153 s, 20 passaram, 0 falharam, 0 pulados
