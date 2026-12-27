@@ -1,6 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Pedido de recebimento",
+  "x-copia": {
+    "entity_type": "tarefa",
+    "read_query": "listaDeTarefas",
+    "storage_view": "sync_task_records"
+  },
   "type": "object",
   "additionalProperties": false,
   "required": ["contract", "request_id", "cursor"],

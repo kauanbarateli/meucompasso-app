@@ -48,6 +48,8 @@ export function CabecalhoDoPainel({
   );
 }
 
+export type ReferenciaDaLeitura = { origem: "servico" | "copia"; hora: Instante };
+
 export interface BlocoDoPainel {
   id: string;
   titulo: string;
@@ -60,6 +62,8 @@ export interface BlocoDoPainel {
       fuso: Fuso | null;
       demorado: boolean;
       atualizadoEm: number | null;
+      /** Quando a casca informa a origem, o horário do cache deixa de valer como referência. */
+      referencia?: ReferenciaDaLeitura | null;
       tentarDeNovo: () => void;
     };
   };
@@ -257,14 +261,21 @@ function ComAcompanhamento({
   useRegistrarConsultaDoBloco(acompanhamento.consulta);
   const leitura = acompanhamento.useLeitura();
   const { relogio } = useCliente();
+  const { referencia, atualizadoEm } = leitura;
+  let horaDosDados: number | null = null;
+  if (referencia) horaDosDados = Date.parse(referencia.hora);
+  else if (referencia === undefined && atualizadoEm) {
+    horaDosDados = Date.parse(relogio.agora()) - (Date.now() - atualizadoEm);
+  }
   const atualizacao =
-    leitura.disponivel && leitura.atualizadoEm && leitura.fuso
+    leitura.disponivel && leitura.fuso && horaDosDados !== null
       ? new Intl.DateTimeFormat("pt-BR", {
           timeZone: leitura.fuso,
           hour: "2-digit",
           minute: "2-digit",
-        }).format(new Date(Date.parse(relogio.agora()) - (Date.now() - leitura.atualizadoEm)))
+        }).format(horaDosDados)
       : null;
+  const rotulo = referencia?.origem === "copia" ? "Dados de" : "Atualizado às";
   const Bloco = bloco;
   return (
     <div className="bloco-registrado">
@@ -277,7 +288,11 @@ function ComAcompanhamento({
           </Botao>
         </div>
       )}
-      {atualizacao && <p className="bloco-atualizacao">Atualizado às {atualizacao}</p>}
+      {atualizacao && (
+        <p className="bloco-atualizacao">
+          {rotulo} {atualizacao}
+        </p>
+      )}
     </div>
   );
 }

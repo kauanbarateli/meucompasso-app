@@ -1,1 +1,1 @@
-{"testes": ["modules/conta/tests/aparencia.test.ts"]}
+{"testes": ["modules/conta/tests/aparencia.banco.test.ts"]}
