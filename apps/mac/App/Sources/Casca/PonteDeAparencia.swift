@@ -18,6 +18,12 @@ final class PonteDeAparencia: NSObject, WKScriptMessageHandler {
     func preparar(_ pagina: WKWebView) {
         atual?.configuration.userContentController.removeScriptMessageHandler(forName: Self.canal)
         atual = pagina
+        aparencia.aoPedirTransparencia = { [weak pagina] ligada in
+            let valor = ligada ? "true" : "false"
+            pagina?.evaluateJavaScript(
+                "window.dispatchEvent(new CustomEvent('app:transparencia-da-janela',{detail:\(valor)}))",
+                completionHandler: nil)
+        }
         let guardada = Self.preferenciaSalva()
         aparencia.seguirPreferencias(tema: guardada.tema, transparencia: guardada.transparencia,
                                      reduzirMovimento: guardada.movimento)
