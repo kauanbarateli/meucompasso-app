@@ -1,1 +1,1 @@
-{"roteiros": ["conta-e-painel.spec.ts"], "projetos": ["next"], "casos": "informa o risco", "vezes": 1, "testes": ["apps/web/tests/minha-conta.banco.test.ts"]}
+{"testes": ["packages/servidor/tests/confirmacao-email.banco.test.ts", "packages/servidor/tests/limpeza-identidade.banco.test.ts"]}

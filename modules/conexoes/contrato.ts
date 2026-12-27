@@ -68,3 +68,14 @@ export const respostaContas = z.object({
   conectando: z.array(servico),
 });
 export type Contas = z.infer<typeof respostaContas>;
+
+export const pedidoDeCalendariosDoGoogle = z.object({ conexao: z.uuid().toLowerCase() });
+export const escolhaDeCalendarioDoGoogle = z.object({ visible: z.boolean() });
+export const respostaCalendariosDoGoogle = z.array(
+  z.object({
+    id: z.uuid(),
+    nome: z.string(),
+    visible: z.boolean(),
+    version: z.number().int().positive(),
+  }),
+);

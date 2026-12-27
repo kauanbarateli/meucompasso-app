@@ -138,3 +138,21 @@ it("cada conta recebe somente o estado de confirmação do próprio endereço", 
     ]);
   }
 });
+
+it("não expõe o endereço interno de uma conta separada", async () => {
+  await ambiente.comoAdmin('UPDATE identity."user" SET email = id::text || $2 WHERE id = $1', [
+    a.titular,
+    "@separada.invalid",
+  ]);
+  try {
+    const resposta = await a.consulta("minhaConta");
+    expect(resposta.corpo.data.email).toBeNull();
+    expect(JSON.stringify(resposta.corpo)).not.toContain("@separada.invalid");
+    expect((await b.consulta("minhaConta")).corpo.data.email).toBe(emailDeB);
+  } finally {
+    await ambiente.comoAdmin('UPDATE identity."user" SET email = $2 WHERE id = $1', [
+      a.titular,
+      emailDeA,
+    ]);
+  }
+});

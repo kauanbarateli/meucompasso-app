@@ -5,7 +5,7 @@ import { semEntrada } from "../contrato.ts";
 import type { MinhaConta } from "../dominio.ts";
 
 interface Linhas {
-  perfil: { name: string; email: string } | undefined;
+  perfil: { name: string; email: string | null } | undefined;
   confirmado: boolean;
   fuso: MinhaConta["fuso"];
 }

@@ -497,10 +497,15 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   for (const sql of [
     `INSERT INTO connections
        (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
-       VALUES ($1, gen_random_uuid(), 'agenda-simulada', 'conta-da-copia',
+       VALUES ($1, gen_random_uuid(), 'google', 'conta-da-copia',
                'Conta sintética para a cópia', now(), now(), 'web')`,
     `INSERT INTO connection_permissions (owner_id, connection_id, permission)
-       SELECT owner_id, id, 'ver' FROM connections WHERE owner_id = $1`,
+       SELECT owner_id, id, 'consultar_calendarios' FROM connections WHERE owner_id = $1`,
+    `INSERT INTO google_calendars
+       (owner_id, id, connection_id, external_id, name, visible, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, 'calendario-da-copia', 'Calendário sintético',
+              true, now(), 'web'
+         FROM connections WHERE owner_id = $1 AND service = 'google'`,
     `INSERT INTO connection_requests
        (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
        SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),

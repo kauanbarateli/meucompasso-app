@@ -502,7 +502,9 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
         </div>
         {cliente && (
           <ProvedorDoCliente {...cliente}>
-            <EnviosDoMac><Telas {...registro} /></EnviosDoMac>
+            <EnviosDoMac>
+              <Telas {...registro} />
+            </EnviosDoMac>
           </ProvedorDoCliente>
         )}
       </div>

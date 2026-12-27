@@ -8,16 +8,26 @@ import type { Segredos } from "@app/servidor/segredos";
 import { sql } from "kysely";
 import { LIMITES, type Resultado } from "../contrato.ts";
 import { passar, permissoesConcedidas } from "../dominio.ts";
+import {
+  apagarNomesDeCalendariosDoGoogle,
+  CONSULTAR_CALENDARIOS,
+  GOOGLE,
+  substituirListaDoGoogle,
+  temContaGoogle,
+} from "./calendarios-google.ts";
 import { comValidade, garantirRevogacao, planejarRenovacao } from "./ciclo.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { Fontes, FontesDoModulo } from "./fontes.ts";
 import { gravarConexao, lerConexao, type NaConta, permissoesDe, travarContas } from "./linhas.ts";
 import { type Credencial, chamar, credencialGuardada, respostaDaTroca } from "./provedor.ts";
 import {
+  anotarRevogacaoIncerta,
   compensarCredencial,
+  descartarConcessaoSemIdentidade,
   destinarCredencial,
   exclusaoDesde,
   temRevogacaoEmCurso,
+  travarConcessoesGoogle,
 } from "./revogacoes.ts";
 
 export interface Pedido {
@@ -112,6 +122,7 @@ export async function iniciar(
     if (!conta) return false;
     const contexto = { banco, titular, fuso: conta.fuso, agora: fontes.relogio.agora() };
     await travarContas(contexto);
+    if (servico === GOOGLE) await travarConcessoesGoogle(contexto);
     if (await exclusaoDesde(contexto)) return false;
     if (reconectar) {
       const conexao = await lerConexao(contexto, reconectar);
@@ -120,6 +131,8 @@ export async function iniciar(
         await garantirRevogacao(fontes, contexto, reconectar);
         return false;
       }
+    } else if (servico === GOOGLE && (await temContaGoogle(contexto))) {
+      return false;
     }
     await limparPedidos(fontes, contexto);
 
@@ -231,14 +244,35 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
   if (!troca) return desistir("indisponivel");
   if (troca.situacao === "recusado") return desistir("recusado");
 
-  const identidade = { servico, identidade: troca.identidade.id };
   const credencialDaTroca = comValidade(troca, fontes.relogio.agora(), troca.validadeSegundos);
+  if (troca.situacao === "identidade_indisponivel") {
+    try {
+      const encerrada = await na(async (contexto) => {
+        await descartarConcessaoSemIdentidade(
+          fontes,
+          contexto,
+          provedor,
+          credencialDaTroca,
+          pedido.id,
+        );
+        await apagarPedido(fontes.segredos, contexto, pedido.id);
+        return true;
+      });
+      if (!encerrada) anotarRevogacaoIncerta(fontes, servico);
+    } catch {
+      anotarRevogacaoIncerta(fontes, servico);
+    }
+    return fim("indisponivel", pedido.alvo);
+  }
+
+  const identidade = { servico, identidade: troca.identidade.id };
   let decisao: Decisao;
   try {
     const sessaoVale = await retorno.sessaoAindaVale();
     const decidida = await na(async (contexto) => {
       const { banco, agora } = contexto;
       await travarContas(contexto);
+      if (servico === GOOGLE) await travarConcessoesGoogle(contexto);
 
       let impedimento: "sem_sessao" | "aceite_pendente" | null = sessaoVale ? null : "sem_sessao";
       if (!impedimento) {
@@ -284,7 +318,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         if (alvo.identidade !== identidade.identidade) return revogar("outra_identidade");
       }
       const { concedidas, faltando } = permissoesConcedidas(provedor.permissoes, troca.escopos);
-      if (!concedidas.length) return revogar("sem_permissoes");
+      if (!concedidas.length && !provedor.aceitaSomenteIdentidade) return revogar("sem_permissoes");
 
       const existente = await banco
         .selectFrom("connections")
@@ -315,6 +349,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
           retry_count: 0,
         });
       } else {
+        if (servico === GOOGLE && (await temContaGoogle(contexto))) return revogar("descartado");
         if (await temRevogacaoEmCurso(contexto, identidade)) return revogar("revogacao_em_curso");
         id = fontes.ids.novo();
         await banco
@@ -337,13 +372,28 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         .where("owner_id", "=", titular)
         .where("connection_id", "=", id)
         .execute();
-      await banco
-        .insertInto("connection_permissions")
-        .values(
-          concedidas.map((permission) => ({ owner_id: titular, connection_id: id, permission })),
-        )
-        .execute();
+      if (concedidas.length) {
+        await banco
+          .insertInto("connection_permissions")
+          .values(
+            concedidas.map((permission) => ({ owner_id: titular, connection_id: id, permission })),
+          )
+          .execute();
+      }
       const perdidas = antes.filter((permissao) => !concedidas.includes(permissao));
+      if (servico === GOOGLE && perdidas.includes(CONSULTAR_CALENDARIOS))
+        await apagarNomesDeCalendariosDoGoogle(contexto, id);
+      if (
+        servico === GOOGLE &&
+        antes.includes(CONSULTAR_CALENDARIOS) !== concedidas.includes(CONSULTAR_CALENDARIOS)
+      ) {
+        await banco
+          .updateTable("connections")
+          .set({ updated_at: null })
+          .where("owner_id", "=", titular)
+          .where("id", "=", id)
+          .execute();
+      }
       if (perdidas.length) {
         await provedor.apagarConteudo?.(contexto, { conexao: id, permissoes: perdidas });
       }
@@ -359,6 +409,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         anterior,
       });
       await planejarRenovacao(fontes, contexto, id, credencial);
+      if (servico === GOOGLE) await substituirListaDoGoogle(fontes, contexto, id);
 
       return {
         resultado: faltando.length ? "conectado_em_parte" : "conectado",

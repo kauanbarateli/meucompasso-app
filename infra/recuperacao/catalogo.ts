@@ -16,4 +16,5 @@ export const ACESSOS_DESCARTADOS_NA_RESTAURACAO: readonly string[] = [
   "identity.session",
   "identity.verification",
   "identity.password_recovery",
+  "identity.email_confirmation",
 ];
