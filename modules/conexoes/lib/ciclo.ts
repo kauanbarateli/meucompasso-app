@@ -408,16 +408,9 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
         const acao = await gravarEventos(fontes, contexto, id, preparado);
         if (acao === "renovar") {
           const credencial = await lerCredencial(fontes.segredos, contexto, preparado.conexao);
-          if (credencial) {
-            const imediata = { ...credencial, renovarEm: contexto.agora };
-            await fontes.segredos.guardar(
-              contexto.banco,
-              contexto.titular,
-              preparado.conexao,
-              imediata,
-            );
-            await planejarRenovacao(fontes, contexto, preparado.conexao, imediata);
-          }
+          const conexao = await lerConexao(contexto, preparado.conexao, "escrita");
+          if (credencial && conexao && aceitaResultado(conexao, preparado.geracao))
+            await renovarCredencialRecusada(fontes, contexto, conexao, credencial);
         }
         return;
       }
