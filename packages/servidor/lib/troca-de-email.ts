@@ -9,7 +9,7 @@ export function trocaDeEmail(pool: Pool, segredo: string) {
     email: string,
     senha: string,
     agora: Instante,
-  ): Promise<boolean> => {
+  ): Promise<"ok" | "senha_incorreta" | "mudou"> => {
     const leitura = await pool.query<{ id: string; password: string }>(
       `SELECT id, password FROM identity.account WHERE "userId" = $1 AND "providerId" = 'credential' AND password IS NOT NULL`,
       [titular],
@@ -19,14 +19,22 @@ export function trocaDeEmail(pool: Pool, segredo: string) {
       !credencial ||
       !(await verifyPassword({ hash: credencial.password, password: senha.normalize("NFKC") }))
     )
-      return false;
+      return "senha_incorreta";
     const inicial = await enderecosDaConta(pool, titular);
-    if (!inicial) return false;
+    if (!inicial) return "mudou";
     const novo = email.trim().toLowerCase();
     const cliente = await pool.connect();
     try {
       await cliente.query("BEGIN");
       await travarEnderecos(cliente, segredo, [inicial.email, inicial.pendente, novo]);
+      const atual = await cliente.query(
+        "SELECT 1 FROM identity.account WHERE id = $1 AND password = $2 FOR UPDATE",
+        [credencial.id, credencial.password],
+      );
+      if (!atual.rowCount) {
+        await cliente.query("ROLLBACK");
+        return "mudou";
+      }
       const usuario = await cliente.query<{ email: string }>(
         'SELECT email FROM identity."user" WHERE id = $1 FOR UPDATE',
         [titular],
@@ -41,15 +49,7 @@ export function trocaDeEmail(pool: Pool, segredo: string) {
         (pendente.rows[0]?.address ?? null) !== inicial.pendente
       ) {
         await cliente.query("ROLLBACK");
-        return false;
-      }
-      const atual = await cliente.query(
-        "SELECT 1 FROM identity.account WHERE id = $1 AND password = $2 FOR UPDATE",
-        [credencial.id, credencial.password],
-      );
-      if (!atual.rowCount) {
-        await cliente.query("ROLLBACK");
-        return false;
+        return "mudou";
       }
       await cliente.query("DELETE FROM identity.email_confirmation WHERE owner_id = $1", [titular]);
       await cliente.query("DELETE FROM identity.password_recovery WHERE owner_id = $1", [titular]);
@@ -58,7 +58,7 @@ export function trocaDeEmail(pool: Pool, segredo: string) {
         [titular, novo, agora],
       );
       await cliente.query("COMMIT");
-      return true;
+      return "ok";
     } catch (erro) {
       await cliente.query("ROLLBACK");
       throw erro;

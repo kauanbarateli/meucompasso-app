@@ -62,14 +62,15 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
         if ((!pendente.rows[0] && pessoa.confirmado) || destino.endsWith("@separada.invalid"))
           return null;
         const endereco = resumo("endereco", destino.toLowerCase());
+        const tipo = pendente.rows[0] ? "troca" : "confirmacao";
         const limite = await cliente.query<{ quantidade: string }>(
-          "SELECT count(*) AS quantidade FROM identity.email_delivery_rate WHERE address_hash = $1 AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
-          [endereco, agora],
+          "SELECT count(*) AS quantidade FROM identity.email_delivery_rate WHERE address_hash = $1 AND kind = $3 AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
+          [endereco, agora, tipo],
         );
         if (Number(limite.rows[0]?.quantidade ?? 0) >= 3) return null;
         await cliente.query(
-          "INSERT INTO identity.email_delivery_rate (address_hash, created_at) VALUES ($1, greatest($2::timestamptz, clock_timestamp()))",
-          [endereco, agora],
+          "INSERT INTO identity.email_delivery_rate (address_hash, created_at, kind) VALUES ($1, greatest($2::timestamptz, clock_timestamp()), $3)",
+          [endereco, agora, tipo],
         );
         const token = randomBytes(32).toString("base64url");
         const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");

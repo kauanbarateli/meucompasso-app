@@ -390,3 +390,40 @@ it("confirmação, reenvio, troca e recuperação concorrentes não entram em im
     ]),
   ).resolves.toHaveLength(4);
 });
+
+it("cotas de confirmação e disputa não bloqueiam uma à outra", async () => {
+  const pessoa = await criarContaSintetica();
+  const servico = montagem();
+  const agora = servico.relogio.agora();
+  for (let n = 0; n < 3; n++)
+    await servico.identidade.confirmacaoDeEmail.emitir(pessoa.titular, agora);
+  expect(await servico.identidade.disputa.emitir(pessoa.email, agora)).not.toBeNull();
+  const outra = await criarContaSintetica();
+  for (let n = 0; n < 3; n++)
+    expect(await servico.identidade.disputa.emitir(outra.email, agora)).not.toBeNull();
+  expect(await servico.identidade.confirmacaoDeEmail.emitir(outra.titular, agora)).not.toBeNull();
+  const respostas = await Promise.all(
+    Array.from({ length: 4 }, () => enviar(reenviar, {}, outra.cookie, outra.titular)),
+  );
+  expect(respostas.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+});
+
+it("recusa endereço reservado no cadastro e na troca", async () => {
+  const pessoa = await criarContaSintetica();
+  const reservado = `${crypto.randomUUID()}@separada.invalid`;
+  const cadastro = await enviar(cadastrar, {
+    nome: "Pessoa sintética",
+    email: reservado,
+    senha: "trilha-sintetica-original",
+    fuso: "UTC",
+    aceite: { privacidade: 1, termos: 1 },
+  });
+  expect(cadastro.status).toBe(400);
+  const troca = await enviar(
+    trocar,
+    { email: reservado, senhaAtual: "trilha-sintetica-original" },
+    pessoa.cookie,
+    pessoa.titular,
+  );
+  expect(troca.status).toBe(400);
+});

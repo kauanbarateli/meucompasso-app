@@ -47,7 +47,7 @@ export function disputaDeEndereco(pool: Pool, segredo: string, validadeDaSessao:
         if (!usuario.rows[0] || usuario.rows[0].confirmado || usuario.rows[0].email !== normalizado)
           return null;
         const limite = await cliente.query<{ total: string }>(
-          "SELECT count(*) AS total FROM identity.email_delivery_rate WHERE address_hash = $1 AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
+          "SELECT count(*) AS total FROM identity.email_delivery_rate WHERE address_hash = $1 AND kind = 'disputa' AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
           [hash, agora],
         );
         if (Number(limite.rows[0]?.total ?? 0) >= 3) return null;
@@ -57,7 +57,7 @@ export function disputaDeEndereco(pool: Pool, segredo: string, validadeDaSessao:
         );
         if (!inserido.rowCount) return null;
         await cliente.query(
-          "INSERT INTO identity.email_delivery_rate (address_hash, created_at) VALUES ($1, greatest($2::timestamptz, clock_timestamp()))",
+          "INSERT INTO identity.email_delivery_rate (address_hash, created_at, kind) VALUES ($1, greatest($2::timestamptz, clock_timestamp()), 'disputa')",
           [hash, agora],
         );
         return token;
@@ -80,6 +80,7 @@ export function disputaDeEndereco(pool: Pool, segredo: string, validadeDaSessao:
       if (motivo) return { situacao: "senha_recusada", motivo };
       const derivado = await hashPassword(dados.senha.normalize("NFKC"));
       const titular = randomUUID();
+      const enderecoInterno = `${randomBytes(32).toString("hex")}@separada.invalid`;
       const tokenDaSessao = randomBytes(32).toString("base64url");
       const cookie = await emitirCookie(tokenDaSessao);
       try {
@@ -98,8 +99,8 @@ export function disputaDeEndereco(pool: Pool, segredo: string, validadeDaSessao:
           );
           if (!usado.rowCount) return { situacao: "link_invalido" };
           await cliente.query(
-            'UPDATE identity."user" SET email = id::text || \'@separada.invalid\', "emailVerified" = false, "updatedAt" = $2 WHERE id = $1',
-            [pedido.owner_id, dados.agora],
+            'UPDATE identity."user" SET email = $3, "emailVerified" = false, "updatedAt" = $2 WHERE id = $1',
+            [pedido.owner_id, dados.agora, enderecoInterno],
           );
           await cliente.query(
             "INSERT INTO identity.separated_access (user_id, separated_at, expires_at) VALUES ($1, greatest($2::timestamptz, clock_timestamp()), greatest($2::timestamptz, clock_timestamp()) + interval '30 days')",

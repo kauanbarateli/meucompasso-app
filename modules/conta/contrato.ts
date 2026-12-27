@@ -5,7 +5,11 @@ import { z } from "zod";
 export const LIMITES = { nome: 100, email: 254, senhaLida: 1024 } as const;
 
 export const RECUPERACAO_SEGUNDOS = 60 * 60;
-const emailDaConta = z.string().trim().pipe(z.email().max(LIMITES.email));
+const emailDaConta = z
+  .string()
+  .trim()
+  .pipe(z.email().max(LIMITES.email))
+  .refine((email) => !email.toLowerCase().endsWith("@separada.invalid"));
 const senhaDigitada = z
   .string()
   .max(LIMITES.senhaLida)

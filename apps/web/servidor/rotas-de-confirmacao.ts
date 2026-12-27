@@ -73,9 +73,13 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
         dados.data.senhaAtual,
         servico.relogio.agora(),
       );
-      if (!aceita)
+      if (aceita === "senha_incorreta")
         return responder(403, {
           error: { code: "senha_atual_incorreta", message: "A senha atual está incorreta." },
+        });
+      if (aceita === "mudou")
+        return responder(409, {
+          error: { code: "conflito", message: "Os dados mudaram. Tente novamente." },
         });
       const entregar = () => enviarConfirmacao(servico, conta).catch(() => false);
       if (process.env.NODE_ENV === "test") setImmediate(() => void entregar());
@@ -86,12 +90,8 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
       return responder(200, { data: { ok: true } });
     }
     if (tipo === "reenviar") {
-      const enviado = await enviarConfirmacao(servico, conta);
-      return enviado
-        ? responder(200, { data: { ok: true } })
-        : responder(429, {
-            error: { code: "limite", message: "Aguarde antes de pedir outro código." },
-          });
+      await enviarConfirmacao(servico, conta);
+      return responder(200, { data: { ok: true } });
     }
     const prova = confirmarEmail.safeParse(corpo);
     if (!prova.success) return recusa();

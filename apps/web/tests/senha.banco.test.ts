@@ -1,10 +1,12 @@
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { POST as conferir } from "../app/api/conferir-recuperacao/route.ts";
+import { POST as confirmarEmail } from "../app/api/confirmar-email/route.ts";
 import { POST as cadastrar } from "../app/api/conta/route.ts";
 import { POST as entrar } from "../app/api/entrar/route.ts";
 import { POST as redefinir } from "../app/api/nova-senha/route.ts";
 import { POST as recuperar } from "../app/api/recuperar-senha/route.ts";
+import { POST as trocarEmail } from "../app/api/trocar-email/route.ts";
 import { POST as trocar } from "../app/api/trocar-senha/route.ts";
 import { GET as oauthGet, POST as oauthPost } from "../app/oauth/[...caminho]/route.ts";
 import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
@@ -439,4 +441,38 @@ it("rejeita um corpo acima de 8 KB mesmo quando o campo extra seria ignorado", a
 
   expect(resposta.status).toBe(400);
   expect(await caixa(email)).toEqual([]);
+});
+
+it("link de senha para endereço anterior não vale após confirmar o novo", async () => {
+  const pessoa = await conta();
+  const novo = emailNovo();
+  expect(
+    (
+      await enviar(
+        trocarEmail,
+        "trocar-email",
+        { email: novo, senhaAtual: SENHA },
+        pessoa.cabecalhos,
+      )
+    ).status,
+  ).toBe(200);
+  const caixaNova: { link: string } = { link: "" };
+  await expect
+    .poll(async () => {
+      const achada = montagem()
+        .caixaDeEmail?.retirar(novo)
+        .find((m) => m.tipo === "confirmacao");
+      if (achada?.tipo === "confirmacao") caixaNova.link = achada.link;
+      return Boolean(caixaNova.link);
+    })
+    .toBe(true);
+  const antigo = await obterLink(pessoa.email);
+  const tokenNovo = new URL(caixaNova.link).hash.slice(1);
+  expect(
+    (await enviar(confirmarEmail, "confirmar-email", { token: tokenNovo }, pessoa.cabecalhos))
+      .status,
+  ).toBe(200);
+  expect((await definir(antigo)).status).toBe(410);
+  expect((await logar(novo, SENHA)).status).toBe(200);
+  expect((await logar(novo, NOVA)).status).toBe(401);
 });

@@ -75,7 +75,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   },
   {
     tabela: "identity.email_delivery_rate",
-    colunas: colunas({ identificacao: "address_hash", tecnico: "id created_at" }),
+    colunas: colunas({ identificacao: "address_hash", tecnico: "id kind created_at" }),
     guarda: "Resumo do endereço e horário dos pedidos de mensagem.",
     para: "Limitar envios repetidos ao mesmo endereço.",
     prazo: "Até a limpeza dos registros vencidos.",
@@ -119,7 +119,7 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
   {
     tabela: "identity.password_recovery",
     colunas: colunas({
-      identificacao: "owner_id token_hash",
+      identificacao: "owner_id token_hash address_hash",
       tecnico: "expires_at",
     }),
     guarda: "O resumo do link de recuperação, a conta e o prazo.",
