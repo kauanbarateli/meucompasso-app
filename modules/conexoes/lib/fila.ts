@@ -43,5 +43,20 @@ export async function temTrabalhoVivo(contexto: Contexto, id: Id, tipo: string) 
 
 /** O executor trava o trabalho antes da conexão. Comandos seguem a mesma ordem. */
 export async function travarTrabalhos(contexto: Contexto, id: Id) {
-  await trabalhosVivos(contexto, id).select("id").orderBy("id").forUpdate().execute();
+  const { banco, titular } = contexto;
+  const calendarios = banco
+    .selectFrom("google_calendars")
+    .select("id")
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", id);
+  await banco
+    .selectFrom("jobs")
+    .select("id")
+    .where("owner_id", "=", titular)
+    .where("kind", "=", "conexoes")
+    .where("status", "in", ["pending", "running"])
+    .where((e) => e.or([e("connection_id", "=", id), e("connection_id", "in", calendarios)]))
+    .orderBy("id")
+    .forUpdate()
+    .execute();
 }

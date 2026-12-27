@@ -40,6 +40,12 @@ export function ConexoesWeb() {
     if (resposta.status === 401)
       throw new FalhaDeDados("sem_sessao", "Entre de novo para continuar.");
     const corpo = await resposta.json().catch(() => null);
+    if (resposta.status === 409 && corpo?.error?.code === "limite_de_contas") {
+      throw new FalhaDeDados(
+        "limite_de_contas",
+        "Você já tem três contas Google conectadas ou em autorização. Desconecte uma para adicionar outra.",
+      );
+    }
     const endereco: unknown = corpo?.data?.endereco;
     if (!resposta.ok || typeof endereco !== "string" || !URL.canParse(endereco)) {
       throw new FalhaDeDados("indisponivel", FALHA_AO_ABRIR);

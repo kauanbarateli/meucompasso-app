@@ -6,6 +6,7 @@
     "./contrato": "./contrato.ts",
     "./dominio": "./dominio.ts",
     "./interface": "./interface.tsx",
+    "./local": "./local.ts",
     "./servidor": "./servidor.ts"
   },
   "dependencies": {
@@ -18,6 +19,7 @@
   },
   "devDependencies": {
     "@app/conta": "workspace:*",
+    "@app/sync": "workspace:*",
     "@app/testes": "workspace:*",
     "@types/react": "19.3.4"
   },

@@ -11,6 +11,7 @@
   --mc-cor-8996a7: #8996a7;
   --mc-cor-828fa0: #828fa0;
   --mc-cor-5f6a7a: #5f6a7a;
+  --mc-cor-adbed7: #adbed7;
   --mc-cor-747a84: #747a84;
   --mc-n-3: 3px;
   --mc-size-61: var(--mc-n-61);
@@ -338,6 +339,7 @@
   --mc-superficie-painel: var(--mc-cor-ffffff);
   --mc-superficie-linha: var(--mc-cor-e8e9ea);
   --mc-acao-horizonte: var(--mc-cor-345688);
+  --mc-grafico-anterior: var(--mc-cor-adbed7);
   --mc-acao-grafite: var(--mc-cor-233247);
   --mc-acao-suave: var(--mc-cor-e9eff8);
   --mc-estado-confirmado: var(--mc-cor-23715d);
@@ -380,6 +382,7 @@
   --mc-superficie-painel: var(--mc-cor-222326);
   --mc-superficie-linha: var(--mc-cor-393a3d);
   --mc-acao-horizonte: var(--mc-cor-d3d6de);
+  --mc-grafico-anterior: var(--mc-cor-5f6a7a);
   --mc-acao-grafite: var(--mc-cor-f0f1f2);
   --mc-acao-suave: var(--mc-cor-373a40);
   --mc-estado-confirmado: var(--mc-cor-dbe9e2);
@@ -423,6 +426,7 @@
     --mc-superficie-painel: var(--mc-cor-222326);
     --mc-superficie-linha: var(--mc-cor-393a3d);
     --mc-acao-horizonte: var(--mc-cor-d3d6de);
+    --mc-grafico-anterior: var(--mc-cor-5f6a7a);
     --mc-acao-grafite: var(--mc-cor-f0f1f2);
     --mc-acao-suave: var(--mc-cor-373a40);
     --mc-estado-confirmado: var(--mc-cor-dbe9e2);

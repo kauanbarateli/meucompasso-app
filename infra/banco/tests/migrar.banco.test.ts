@@ -70,3 +70,25 @@ describe("migração com data anterior à de uma já aplicada", () => {
     }
   });
 });
+
+it("o grupo da cópia lê apenas as tabelas de diagnóstico sem poder alterá-las", async () => {
+  const { rows } = await conexao.query(`
+    SELECT c.relname AS tabela,
+      has_schema_privilege('app_backup_diagnostico', n.oid, 'USAGE') AS uso,
+      has_table_privilege('app_backup_diagnostico', c.oid, 'SELECT') AS leitura,
+      has_table_privilege('app_backup_diagnostico', c.oid, 'INSERT') AS grava,
+      has_table_privilege('app_person', c.oid, 'SELECT') AS pessoa_le
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'operation_diagnostics' AND c.relkind = 'r'
+    ORDER BY c.relname
+  `);
+  expect(rows).toEqual(
+    ["alerts", "episodes", "events", "usage_totals"].map((tabela) => ({
+      tabela,
+      uso: true,
+      leitura: true,
+      grava: false,
+      pessoa_le: false,
+    })),
+  );
+});

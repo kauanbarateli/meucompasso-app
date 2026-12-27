@@ -904,10 +904,7 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     await expect(caixa(page, "Pagar o condomínio")).toHaveCount(0);
   });
 
-  test("na virada relê Tarefas e Agenda uma vez; antes dela não consulta", async ({
-    page,
-    app,
-  }) => {
+  test("na virada relê cada bloco uma vez; antes dela não consulta", async ({ page, app }) => {
     await page.clock.install({ time: new Date("2026-03-17T02:40:00Z") });
     await app.abrir("America/Sao_Paulo");
     await criar(page);
@@ -916,6 +913,7 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     // Cada bloco lê uma vez, ao abrir e na virada.
     await expect(page.getByText("Nenhum hábito ainda.")).toBeVisible();
     await expect(page.getByRole("list", { name: "Dias da semana" })).toBeVisible();
+    await expect(page.getByText("Nenhuma conta a pagar.")).toBeVisible();
     const antes = await consultas(page);
 
     await page.clock.runFor("15:00");
@@ -928,6 +926,10 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
       tarefasDeHoje: (antes.tarefasDeHoje ?? 0) + 1,
       rotinaDeHabitos: (antes.rotinaDeHabitos ?? 0) + 1,
       agendaDoPainel: (antes.agendaDoPainel ?? 0) + 1,
+      tarefasDoSeuDia: (antes.tarefasDoSeuDia ?? 0) + 1,
+      agendaDoSeuDia: (antes.agendaDoSeuDia ?? 0) + 1,
+      // "Vence hoje" muda com o dia. O sino não entra: ele segue a hora do próximo aviso.
+      contasDoPainel: (antes.contasDoPainel ?? 0) + 1,
     });
   });
 

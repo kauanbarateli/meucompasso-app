@@ -17,6 +17,7 @@
             "nao_encontrado",
             "sem_permissao",
             "modulo_desativado",
+            "modulo_desligado",
             "app_desatualizado",
             "limite",
             "indisponivel",

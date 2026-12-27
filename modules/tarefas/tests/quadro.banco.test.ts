@@ -4,7 +4,7 @@ import type { Ambiente, Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { type ColunaDoQuadro, ordenarColunaDoQuadro, type Tarefa } from "../dominio.ts";
 import { tarefasNoServidor } from "../servidor.ts";
-import { abrirTarefas, criar } from "./apoio.ts";
+import { abrirTarefas, criar, tarefasDaCopia } from "./apoio.ts";
 
 let ambiente: Ambiente;
 let pessoa: Pessoa;
@@ -115,8 +115,8 @@ it("mantém a preferência até a exclusão definitiva e exporta a ordem como n�
     return limpeza.apagarAnteriores(contexto, depoisDaExclusao);
   });
   expect(await posicoes()).toEqual([]);
-  const depoisDaLimpeza = await executar(tarefasNoServidor.dadosDaConta.exportar);
-  expect(depoisDaLimpeza).toMatchObject({ tarefas: [{ id: antiga }] });
+  const depoisDaLimpeza = await tarefasDaCopia(ambiente, pessoa);
+  expect(depoisDaLimpeza).toMatchObject([{ id: antiga }]);
 
   expect((await mover(pessoa, antiga, "open")).corpo.receipt.result).toBe("applied");
   expect(await posicoes()).toEqual([{ task_id: antiga }]);

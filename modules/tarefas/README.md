@@ -1,6 +1,6 @@
 # `@app/tarefas`
 
-Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A Lista, o Quadro e a folha de detalhe abrem pela rota Tarefas. Com uma cópia conferida, o Painel do Mac cria, conclui e reabre tarefas sem internet. O Painel e a Lista mostram o estado do envio por tarefa.
+Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A Lista, o Quadro e a folha de detalhe abrem pela rota Tarefas. Com uma cópia conferida, o Painel do Mac cria, conclui e reabre tarefas sem internet. O Painel e a Lista mostram o estado do envio por tarefa. Uma correção feita enquanto a criação está sem resposta fica na fila após o envio original.
 
 | Porta | Promete |
 |---|---|
@@ -10,6 +10,8 @@ Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titu
 | `interface.tsx` | `ListaDeTarefas`, com visão, filtro e folha de edição no endereço, e `TarefasDeHoje`, o bloco do Painel, com a janela "Nova tarefa"; `PrimeiraTarefa`, o formulário do primeiro acesso; `ProvedorDeTarefas` e `ContadorDeTarefas`, a leitura e a vontade compartilhadas com o menu; `blocoDeTarefasDeHoje`, o registro com acompanhamento da leitura |
 
 Capacidades: `tarefas.ler` e `tarefas.escrever`.
+
+`interface.tsx` entrega as duas telas do que a fila do Mac deixa para a pessoa, `ResolverConflito` e `RascunhoRecuperado`, com os tipos de `@app/cliente/envio`: quem lê a fila é a casca. Nenhum lado vem marcado, e nada se descarta antes da escolha.
 
 - `acoesExtras` registra ações na folha na ordem recebida. Cada ação recebe só identificador e título.
 - `lerTitulosDeTarefas` lê até 500 títulos de tarefas visíveis do titular, incluindo concluídas.
@@ -69,3 +71,5 @@ Na amostra local do Chromium a 1440 px, com 2.000 tarefas sintéticas no Postgre
 A cópia inclui a ordem escolhida no Quadro, sem expor as chaves internas de ordenação. **Ameaça:** omitir posições perde a organização; consultar sem titular expõe a de outra conta. **Motivo:** a exportação usa a leitura filtrada e a política por linha. **Limite:** a ordem e as tarefas são tipos com retratos separados e podem refletir instantes diferentes; a leitura da ordem materializa as tarefas do titular.
 
 A redistribuição de posições fora do diário de mudanças fica para MC06-03.
+
+A consulta tarefasDoSeuDia retorna até seis tarefas abertas com prazo pela mesma regra, no serviço e na cópia local.

@@ -50,12 +50,16 @@ it("cada pessoa recebe o próprio nome, e-mail e fuso", async () => {
   expect((await a.consulta("minhaConta")).corpo.data).toEqual({
     nome: "Ana Sintética",
     email: emailDeA,
+    emailConfirmado: false,
+    trocaEmailPendente: false,
     fuso: "America/Manaus",
     aparencia: { theme: "sistema", transparency: true, reduce_motion: false, version: 1 },
   });
   expect((await b.consulta("minhaConta")).corpo.data).toEqual({
     nome: "Bruno Sintético",
     email: emailDeB,
+    emailConfirmado: false,
+    trocaEmailPendente: false,
     fuso: "Europe/Lisbon",
     aparencia: { theme: "sistema", transparency: true, reduce_motion: false, version: 1 },
   });
@@ -123,4 +127,43 @@ it("nome e e-mail não vão para o diagnóstico", async () => {
   expect(registrado).toContain("minhaConta");
   expect(registrado).not.toContain(emailDeA);
   expect(registrado).not.toContain("Ana Sintética");
+});
+
+it("cada conta recebe somente o estado de confirmação do próprio endereço", async () => {
+  await ambiente.comoAdmin('UPDATE identity."user" SET "emailVerified" = true WHERE id = $1', [
+    a.titular,
+  ]);
+  try {
+    expect((await a.consulta("minhaConta")).corpo.data.emailConfirmado).toBe(true);
+    expect((await b.consulta("minhaConta")).corpo.data.emailConfirmado).toBe(false);
+  } finally {
+    await ambiente.comoAdmin('UPDATE identity."user" SET "emailVerified" = false WHERE id = $1', [
+      a.titular,
+    ]);
+  }
+});
+
+it("não expõe o endereço interno de uma conta separada", async () => {
+  await ambiente.comoAdmin('UPDATE identity."user" SET email = $2 WHERE id = $1', [
+    a.titular,
+    "aleatorio-sintetico@separada.invalid",
+  ]);
+  await ambiente.comoAdmin(
+    "INSERT INTO identity.separated_access (user_id, separated_at, expires_at) VALUES ($1, now(), now() + interval '30 days')",
+    [a.titular],
+  );
+  try {
+    const resposta = await a.consulta("minhaConta");
+    expect(resposta.corpo.data.email).toBeNull();
+    expect(JSON.stringify(resposta.corpo)).not.toContain("@separada.invalid");
+    expect((await b.consulta("minhaConta")).corpo.data.email).toBe(emailDeB);
+  } finally {
+    await ambiente.comoAdmin("DELETE FROM identity.separated_access WHERE user_id = $1", [
+      a.titular,
+    ]);
+    await ambiente.comoAdmin('UPDATE identity."user" SET email = $2 WHERE id = $1', [
+      a.titular,
+      emailDeA,
+    ]);
+  }
 });

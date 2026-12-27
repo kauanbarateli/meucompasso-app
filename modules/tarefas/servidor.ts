@@ -28,6 +28,7 @@ import {
   type LinhasDeHoje,
   montarListaDeTarefas,
   montarTarefasDeHoje,
+  montarTarefasDoSeuDia,
   recusaDaTarefa,
   SITUACOES,
   type Situacao,
@@ -46,6 +47,7 @@ const LER = "tarefas.ler";
 
 const criarTarefa: Comando = {
   operacao: "criar",
+  acaoUtil: true,
   entidade: tarefa,
   capacidade: ESCREVER,
   campos: novaTarefa,
@@ -54,6 +56,7 @@ const criarTarefa: Comando = {
 
 const editarTarefa: Comando = {
   operacao: "editar",
+  acaoUtil: true,
   entidade: tarefa,
   capacidade: ESCREVER,
   campos: edicaoDeTarefa,
@@ -85,8 +88,14 @@ function mudancaDeSituacao(
 const iniciarTarefa = mudancaDeSituacao("iniciar", "in_progress", inicioDeTarefa);
 const pausarTarefa = mudancaDeSituacao("pausar", "paused", pausaDeTarefa);
 const cancelarTarefa = mudancaDeSituacao("cancelar", "cancelled", cancelamentoDeTarefa);
-const concluirTarefa = mudancaDeSituacao("concluir", "done", conclusaoDeTarefa);
-const reabrirTarefa = mudancaDeSituacao("reabrir", "open", reaberturaDeTarefa);
+const concluirTarefa = {
+  ...mudancaDeSituacao("concluir", "done", conclusaoDeTarefa),
+  acaoUtil: true as const,
+};
+const reabrirTarefa = {
+  ...mudancaDeSituacao("reabrir", "open", reaberturaDeTarefa),
+  acaoUtil: true as const,
+};
 const restaurarTarefa: Comando = {
   operacao: "editar",
   entidade: tarefaParaRestaurar,
@@ -139,6 +148,34 @@ const tarefasDeHoje: Consulta<object, LinhasDeHoje> = {
     return { hoje, fuso: contexto.fuso, tarefas };
   },
   montar: montarTarefasDeHoje,
+};
+
+const tarefasDoSeuDia: Consulta<
+  object,
+  { agora: Contexto["agora"]; fuso: Contexto["fuso"]; tarefas: TarefaDoDia[] }
+> = {
+  capacidade: LER,
+  entrada: semEntrada,
+  async carregar(contexto) {
+    const linhas = await tarefasDoTitular(contexto)
+      .select("completed_at")
+      .where("due_on", "is not", null)
+      .where("status", "in", ["open", "in_progress", "paused"])
+      .execute();
+    return {
+      agora: contexto.agora,
+      fuso: contexto.fuso,
+      tarefas: linhas.map((linha) => ({
+        ...linha,
+        completed_at: linha.completed_at && instante(new Date(linha.completed_at).toISOString()),
+      })) as TarefaDoDia[],
+    };
+  },
+  montar: ({ tarefas, agora, fuso }) => ({
+    hoje: diaCivilDe(agora, fuso),
+    fuso,
+    tarefas: montarTarefasDoSeuDia(tarefas, agora, fuso),
+  }),
 };
 
 const detalheDaTarefa: Consulta<{ id: string }, Tarefa | undefined> = {
@@ -242,6 +279,26 @@ export async function lerTitulosDeTarefas(
   return new Map(linhas.map(({ id, title }) => [id as Id, title]));
 }
 
+/** Identificadores de tarefas abertas do titular, para reservas em Seu dia. */
+export async function lerTarefasAbertas(
+  contexto: Contexto,
+  ids: readonly Id[],
+): Promise<ReadonlySet<Id>> {
+  const abertas = new Set<Id>();
+  for (let inicio = 0; inicio < ids.length; inicio += 500) {
+    const lote = ids.slice(inicio, inicio + 500);
+    if (!lote.length) continue;
+    const linhas = await tarefasDoTitular(contexto)
+      .clearSelect()
+      .select("id")
+      .where("id", "in", [...lote])
+      .where("status", "in", ["open", "in_progress", "paused"])
+      .execute();
+    for (const linha of linhas) abertas.add(linha.id as Id);
+  }
+  return abertas;
+}
+
 export const tarefasNoServidor = definirServidor({
   id: "tarefas",
   inventario,
@@ -258,7 +315,7 @@ export const tarefasNoServidor = definirServidor({
     restaurarTarefa,
     moverTarefa,
   },
-  consultas: { listaDeTarefas, detalheDaTarefa, tarefasDeHoje },
+  consultas: { listaDeTarefas, detalheDaTarefa, tarefasDeHoje, tarefasDoSeuDia },
   excluidos: {
     prazoEmDias: PRAZO_DAS_EXCLUIDAS,
     async apagarAnteriores(contexto, limite) {

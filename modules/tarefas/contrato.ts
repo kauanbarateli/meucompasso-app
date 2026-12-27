@@ -95,3 +95,16 @@ export const respostaTarefasDeHoje = z.object({
   abertas: z.number().int().nonnegative(),
   concluidas: z.number().int().nonnegative(),
 });
+
+/** Leitura limitada de tarefas abertas com prazo para Seu dia. */
+export const respostaTarefasDoSeuDia = z.object({
+  hoje: diaLido,
+  fuso: fusoLido,
+  tarefas: z
+    .array(
+      respostaTarefasDeHoje.shape.tarefas.element
+        .omit({ atrasada: true })
+        .extend({ due_time: hora }),
+    )
+    .max(6),
+});

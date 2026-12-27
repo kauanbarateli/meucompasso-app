@@ -7,6 +7,7 @@ import {
 } from "@app/conta/contrato";
 import { mudarSenha, solicitarRecuperacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
+import { comPrazoDaCopia } from "@app/servidor/banco";
 import { modeloDeEmail } from "@app/servidor/email";
 import { temCookieDeSessao } from "@app/servidor/identidade";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
@@ -26,7 +27,11 @@ const expirou = () => recusar(410, "link_invalido", linkInvalido);
 function rota(
   tipo: string,
   tratar: Tratar,
-  { emFalha, privada }: { emFalha?: () => Response; privada?: boolean } = {},
+  {
+    emFalha,
+    privada,
+    protegeCopia,
+  }: { emFalha?: () => Response; privada?: boolean; protegeCopia?: boolean } = {},
 ) {
   return async (pedido: Request) => {
     const antigo = recusarPorVersao(pedido, VERSOES_MINIMAS);
@@ -39,7 +44,9 @@ function rota(
       if (privada) await conferirConta(pedido, servico);
       if (!temCorpoJson(pedido)) return invalido();
       const corpo = await lerCorpo(pedido);
-      const resposta = await tratar(pedido, corpo, servico);
+      const resposta = protegeCopia
+        ? await comPrazoDaCopia(servico.banco, () => tratar(pedido, corpo, servico))
+        : await tratar(pedido, corpo, servico);
       if (resposta.ok) {
         console.log(
           JSON.stringify({
@@ -83,7 +90,7 @@ export const recuperar = rota(
   async (
     _pedido,
     corpo,
-    { identidade, entregarRecuperacao, depoisDaResposta, origem, relogio },
+    { identidade, entregarRecuperacao, depoisDaResposta, origem, relogio, banco },
   ) => {
     const entrada = pedirRecuperacao.safeParse(corpo);
     if (!entrada.success) return invalido();
@@ -95,8 +102,21 @@ export const recuperar = rota(
         const enviar = (para: string, link: string) => {
           mensagem = { tipo: "recuperacao", para, link, ...modeloDeEmail("recuperacao") };
         };
-        await solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email);
-        return mensagem;
+        await comPrazoDaCopia(banco, () =>
+          solicitarRecuperacao({ identidade, origem, agora, enviar }, entrada.data.email),
+        );
+        if (mensagem) return mensagem;
+        const email = entrada.data.email.trim().toLowerCase();
+        const token = await identidade.disputa.emitir(email, agora);
+        if (!token) return undefined;
+        const link = new URL("/recuperar-conta", origem);
+        link.hash = token;
+        return {
+          tipo: "disputa" as const,
+          para: email,
+          link: link.href,
+          ...modeloDeEmail("disputa"),
+        };
       };
       depoisDaResposta(() => entregarRecuperacao(preparar));
     }
@@ -155,6 +175,7 @@ export const redefinir = rota(
       ),
     );
   },
+  { protegeCopia: true },
 );
 
 export const trocar = rota(
@@ -173,5 +194,5 @@ export const trocar = rota(
       ),
     );
   },
-  { privada: true },
+  { privada: true, protegeCopia: true },
 );

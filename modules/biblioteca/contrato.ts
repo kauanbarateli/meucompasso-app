@@ -1,5 +1,6 @@
 import { diaCivil, fuso } from "@app/base/tempo";
 import { z } from "zod";
+import { recusaDoRegistro } from "./dominio.ts";
 
 export const LIMITES = {
   titulo: 200,
@@ -38,6 +39,33 @@ export const novoLivro = z.strictObject({
   page_count: medida,
   initial_page: pagina,
 });
+
+const recusasDoLivroNovo: Record<string, string> = {
+  title: `Use um título de até ${LIMITES.titulo} caracteres.`,
+  author: `Use até ${LIMITES.autor} caracteres no autor.`,
+  edition: `Use até ${LIMITES.edicao} caracteres na edição.`,
+  page_count: "O total de páginas precisa ser de 1 em diante.",
+  initial_page: "Confira a página em que você está.",
+};
+
+/** O que o serviço recusaria num livro novo, para a tela dizer antes de enviar. */
+export function recusaDoNovoLivro(
+  campos: Readonly<Record<string, string | number | null>>,
+): { nome: string; mensagem: string } | null {
+  const lido = novoLivro.safeParse(campos);
+  if (!lido.success) {
+    const nome = String(lido.error.issues[0]?.path[0] ?? "title");
+    return { nome, mensagem: recusasDoLivroNovo[nome] ?? "Confira os dados do livro." };
+  }
+  const { initial_page, page_count } = lido.data;
+  const mensagem = recusaDoRegistro({
+    pagina: initial_page,
+    total: page_count,
+    paginaAnterior: null,
+    confirmouVolta: false,
+  });
+  return mensagem ? { nome: "initial_page", mensagem } : null;
+}
 
 export const novoRegistroDeLeitura = z
   .strictObject({

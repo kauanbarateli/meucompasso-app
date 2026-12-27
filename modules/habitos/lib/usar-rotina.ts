@@ -5,7 +5,14 @@ import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useDiaDeHoje, useMemoriaDaConta } from "@app/cliente/interface";
 import { useEffect, useRef } from "react";
 import { campoDoDia, respostaRotina } from "../contrato.ts";
-import { type LinhasDaRotina, montarRotina } from "../dominio.ts";
+import {
+  type DiaConfirmado,
+  type LinhasDaRotina,
+  montarRotina,
+  mudadosEmOutroLugar,
+} from "../dominio.ts";
+import { useHabitosNoMac } from "./escrita-no-mac.tsx";
+import { nomeDoDia } from "./textos.ts";
 
 export const CONSULTA = "rotinaDeHabitos";
 
@@ -42,6 +49,10 @@ function semPendencias() {
     /** Operações sem resposta. Pedido o mesmo, ela sai de novo, e o serviço devolve o recibo. */
     semRecibo: new Map<string, Operacao>(),
     recusa: null as string | null,
+    /** O que este aparelho gravou em cada dia, para notar quando outro mudar. */
+    confirmados: new Map<string, DiaConfirmado>(),
+    /** Os dias que mudaram em outro lugar, até a pessoa dizer que viu. */
+    mudancas: new Map<string, string>(),
   };
 }
 
@@ -49,6 +60,9 @@ const comMarca = (marcas: readonly DiaCivil[], dia: DiaCivil, marcado: boolean) 
   ...marcas.filter((outro) => outro !== dia),
   ...(marcado ? [dia] : []),
 ];
+
+/** Na chave da pendência, o que está parado na fila do Mac. */
+const NA_FILA = "fila:";
 
 /** Uma marca sem confirmação cujo dia a tela não mostra como botão. */
 export interface Pendencia {
@@ -59,6 +73,8 @@ export interface Pendencia {
   arquivado: boolean;
   /** Falso quando o serviço recusaria de novo: o dia está parado. */
   podeTentar: boolean;
+  /** Por que parou, quando o serviço já respondeu. */
+  motivo?: string;
 }
 
 /** `soHoje`: a tela em que só o dia de hoje tem botão, como o Painel. */
@@ -67,13 +83,14 @@ export function useRotina({ soHoje = false } = {}) {
   const { dados, erro, demorado, atualizadoEm, tentarDeNovo, ler, alterar, revalidar } =
     useConsulta<LinhasDaRotina>(CONSULTA, { validar });
   const diaDoRelogio = useDiaDeHoje(dados?.fuso ?? null);
+  const { escrita, estado: noMac } = useHabitosNoMac();
 
   const [pendencias, publicar] = useMemoriaDaConta(
     "habitos",
     semPendencias,
     ({ queridos }) => queridos.size > 0,
   );
-  const { queridos, emAndamento, semRecibo, recusa } = pendencias;
+  const { queridos, emAndamento, semRecibo, recusa, confirmados, mudancas } = pendencias;
   const pendentes = queridos;
   const recusar = (mensagem: string | null) => {
     pendencias.recusa = mensagem;
@@ -187,6 +204,7 @@ export function useRotina({ soHoje = false } = {}) {
           }
           if (oUltimo) queridos.delete(chave);
           const versao = recibo.version;
+          confirmados.set(chave, { id: habito.id, dia: querido.dia, marcado: pedido, versao });
           alterar((atual) => ({
             ...atual,
             habitos: atual.habitos.map((outro) =>
@@ -214,9 +232,38 @@ export function useRotina({ soHoje = false } = {}) {
     }
   }
 
+  /** No Mac a marca entra na fila, que a guarda e a envia, com ou sem internet. */
+  async function marcarNaFila(id: string, dia: DiaCivil, marcado: boolean) {
+    try {
+      if (!(await escrita?.marcar(id, dia, marcado))) return false;
+      alterar((atual) => ({
+        ...atual,
+        habitos: atual.habitos.map((outro) =>
+          outro.id === id ? { ...outro, marcas: comMarca(outro.marcas, dia, marcado) } : outro,
+        ),
+      }));
+    } catch {
+      recusar(`Não foi possível ${marcado ? "marcar" : "desmarcar"}. Tente de novo.`);
+    }
+    await revalidar();
+    return true;
+  }
+
   function marcar(id: string, dia: DiaCivil, marcado: boolean) {
     const chave = `${id}:${dia}`;
     pendencias.recusa = null;
+    // A escolha nova substitui a confirmada: a diferença daqui em diante não veio de fora.
+    confirmados.delete(chave);
+    mudancas.delete(chave);
+    if (!escrita) return enviarPeloServico(id, dia, marcado);
+    publicar();
+    void marcarNaFila(id, dia, marcado).then((naFila) => {
+      if (!naFila) enviarPeloServico(id, dia, marcado);
+    });
+  }
+
+  function enviarPeloServico(id: string, dia: DiaCivil, marcado: boolean) {
+    const chave = `${id}:${dia}`;
     const aviso = queridos.get(chave)?.aviso ?? null;
     queridos.set(chave, { id, dia, marcado, parado: false, aviso });
     publicar();
@@ -244,6 +291,32 @@ export function useRotina({ soHoje = false } = {}) {
     conferir.current(dados);
     retomar.current();
   }, [dados]);
+
+  // A fila andou ou a cópia mudou: a tela lê de novo.
+  const revisao = noMac?.revisao;
+  useEffect(() => {
+    if (revisao !== undefined) void revalidar();
+  }, [revisao, revalidar]);
+
+  const notar = useRef((_lidas: LinhasDaRotina) => {});
+  notar.current = (lidas) => {
+    for (const confirmado of escrita?.recolherConfirmados() ?? []) {
+      confirmados.set(`${confirmado.id}:${confirmado.dia}`, confirmado);
+    }
+    const mudados = mudadosEmOutroLugar(confirmados.values(), lidas.habitos).filter(
+      ({ id, dia }) => !queridos.has(`${id}:${dia}`),
+    );
+    for (const { id, dia } of mudados) {
+      const nome = lidas.habitos.find((outro) => outro.id === id)?.nome;
+      confirmados.delete(`${id}:${dia}`);
+      mudancas.set(`${id}:${dia}`, `Em ${nome}, ${nomeDoDia(dia)} mudou em outro lugar.`);
+    }
+    if (mudados.length > 0) publicar();
+  };
+  // A cada desenho: o recibo chega sem a leitura mudar, e sem achar nada isto não publica.
+  useEffect(() => {
+    if (dados) notar.current(dados);
+  });
 
   // A tela mostra a vontade por cima do que está gravado; a memória só recebe o confirmado.
   const rotina =
@@ -284,21 +357,51 @@ export function useRotina({ soHoje = false } = {}) {
     ];
   });
 
+  // O que parou na fila aparece sempre: a tela mostra o que o serviço tem, e isto diz o resto.
+  const paradasNaFila = (noMac?.presas ?? []).map(
+    ({ operacao, id, dia, marcado, motivo, podeTentar }): Pendencia => ({
+      chave: `${NA_FILA}${operacao}`,
+      nome: dados?.habitos.find((outro) => outro.id === id)?.nome ?? "um hábito",
+      dia,
+      marcado,
+      arquivado: arquivado(id),
+      podeTentar,
+      motivo,
+    }),
+  );
+
+  async function resolverNaFila(chave: string, escolha: "tentar" | "descartar") {
+    try {
+      await escrita?.[escolha](chave.slice(NA_FILA.length));
+    } catch {
+      recusar("A marca mudou. Confira de novo.");
+    }
+    await revalidar();
+  }
+
   function tentar(chave: string) {
+    if (chave.startsWith(NA_FILA)) return void resolverNaFila(chave, "tentar");
     const querido = queridos.get(chave);
     if (querido) marcar(querido.id, querido.dia, querido.marcado);
   }
 
   /** A pessoa desiste: a pendência some e a tela fica com o que o serviço tem. */
   function descartar(chave: string) {
+    if (chave.startsWith(NA_FILA)) return void resolverNaFila(chave, "descartar");
     queridos.delete(chave);
     semRecibo.delete(chave);
     publicar();
     void revalidar();
   }
 
+  function entendi() {
+    mudancas.clear();
+    publicar();
+  }
+
   return {
-    pendencias: { itens: semBotao, tentar, descartar },
+    pendencias: { itens: [...paradasNaFila, ...semBotao], tentar, descartar },
+    mudancas: { textos: [...mudancas.values()], entendi },
     rotina,
     erro,
     semPermissao: erro instanceof FalhaDeDados && erro.codigo === "sem_permissao",

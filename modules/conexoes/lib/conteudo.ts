@@ -25,6 +25,8 @@ export async function geracaoDoConteudo(
     .where("c.id", "=", conexao)
     .where("c.status", "=", "active")
     .where("p.permission", "=", permissao)
+    .where("p.disabled_at", "is", null)
+    .where("p.granted", "=", true)
     .executeTakeFirst();
   return (linha?.generation as number | undefined) ?? null;
 }
@@ -35,15 +37,22 @@ export async function comAcessoDoConector(
   ler: Ler,
   alvo: AlvoDoConteudo,
   chamar: (acesso: string, geracao: number) => Promise<void>,
+  /** Lança quando a operação desligou o serviço (ADR 0076). A credencial nem é usada. */
+  exigirConector?: (servico: string) => Promise<void>,
 ): Promise<boolean> {
   const reservado = await ler(async (contexto) => {
     const geracao = await geracaoDoConteudo(contexto, alvo);
     if (geracao === null) return null;
+    const servico = (await lerConexao(contexto, alvo.conexao))?.servico;
+    if (!servico) return null;
     const credencial = await lerCredencial(segredos, contexto, alvo.conexao);
     const conferida = await geracaoDoConteudo(contexto, alvo);
-    return credencial && conferida === geracao ? { acesso: credencial.acesso, geracao } : null;
+    return credencial && conferida === geracao
+      ? { acesso: credencial.acesso, geracao, servico }
+      : null;
   });
   if (!reservado) return false;
+  await exigirConector?.(reservado.servico);
   try {
     await chamar(reservado.acesso, reservado.geracao);
   } catch {

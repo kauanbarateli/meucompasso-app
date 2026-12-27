@@ -3,16 +3,17 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, inject, it } from "vitest";
-import { resumo } from "../../../docs/provas/OP-06/acervo-simulado.ts";
-import { abrirCopia, publicarCopia } from "../../../docs/provas/OP-06/copia-simulada.ts";
-import { copiarParaAcervo } from "../../../docs/provas/OP-06/rodada-simulada.ts";
+import { resumo } from "../acervo.ts";
 import { criarArmazem } from "../armazem.ts";
+import { executarCopia } from "../comando.ts";
 import { copiar } from "../copia.ts";
 import { lerExclusoes, reaplicar, registrarExclusao } from "../exclusoes.ts";
 import { lerPonto } from "../ponto.ts";
+import { abrirCopia, publicarCopia } from "../publicacao.ts";
 import { restaurar } from "../restauracao.ts";
+import { copiarParaAcervo } from "../rodada.ts";
 import { criarArmazenamentoSimulado } from "../simulado.ts";
-import { enviarArquivo, pdf, titulares } from "../sinteticos.ts";
+import { enviarArquivo, NOVA_TAREFA, pdf, titulares } from "../sinteticos.ts";
 import { type Cenario, criarCenario } from "./apoio.ts";
 
 let cenario: Cenario;
@@ -263,6 +264,54 @@ it("reabre o preparo vazio, publica na primeira rodada e refaz a completa após 
     expect(await cenario.sql(base, "SELECT id FROM stored_objects")).toEqual([
       { id: entrada.objeto },
     ]);
+  } finally {
+    await rm(pasta, { recursive: true, force: true });
+  }
+}, 45_000);
+
+it("conserva a trilha na origem quando a publicação independente falha", async () => {
+  const pasta = await mkdtemp(join(tmpdir(), "copia-falha-envio-"));
+  try {
+    const preparo = join(pasta, "preparo");
+    const cifra = randomBytes(32);
+    const armazem = criarArmazem({ pasta: preparo, chave: cifra });
+    const acervo = criarArmazenamentoSimulado();
+    const drive = criarArmazenamentoSimulado();
+    const origem = await cenario.origem();
+    const agora = () => new Date("2026-12-26T12:00:00.000Z");
+    const dados = () => ({
+      agora,
+      origem: origem.servidor,
+      armazenamento: drive,
+      oficina: cenario.servidor(cenario.baseNova()),
+    });
+    const inicial = await copiar({ ...dados(), armazem });
+    const op = { acervo, pasta: preparo, cifra, origem: inicial.origem, agora };
+    await publicarCopia(op);
+    await cenario.sql(origem.base, NOVA_TAREFA, ["Mudança sintética"]);
+    const falho = {
+      ...acervo,
+      async gravar(entrada: Parameters<typeof acervo.gravar>[0]) {
+        if (entrada.chave.includes("-p-")) throw new Error("Falha sintética no acervo.");
+        return acervo.gravar(entrada);
+      },
+    };
+    await expect(copiarParaAcervo({ ...op, acervo: falho }, dados())).rejects.toThrow(
+      /Falha sintética/,
+    );
+    const antes = await cenario.sql<{ quantidade: string }>(
+      origem.base,
+      "SELECT count(*) AS quantidade FROM recovery.changes",
+    );
+    expect(Number(antes[0]?.quantidade)).toBeGreaterThan(0);
+    expect(await executarCopia({ operacao: op, captura: dados() })).toBe("executada");
+    const retomada = await abrirCopia({ ...op, pasta: join(pasta, "retomada") });
+    expect(retomada.ponto.number).toBeGreaterThan(0);
+    const depois = await cenario.sql<{ quantidade: string }>(
+      origem.base,
+      "SELECT count(*) AS quantidade FROM recovery.changes",
+    );
+    expect(Number(depois[0]?.quantidade)).toBe(0);
   } finally {
     await rm(pasta, { recursive: true, force: true });
   }

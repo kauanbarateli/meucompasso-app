@@ -5,12 +5,24 @@ import { enderecoDoAtalho, regiaoConhecida, tiposDeAtalho } from "./dominio.ts";
 export const LIMITES = { nome: 100, email: 254, senhaLida: 1024 } as const;
 
 export const RECUPERACAO_SEGUNDOS = 60 * 60;
-const emailDaConta = z.string().trim().pipe(z.email().max(LIMITES.email));
+const emailDaConta = z
+  .string()
+  .trim()
+  .pipe(z.email().max(LIMITES.email))
+  .refine((email) => !email.toLowerCase().endsWith("@separada.invalid"));
 const senhaDigitada = z
   .string()
   .max(LIMITES.senhaLida)
   .refine((senha) => !senha.includes("\u0000"));
 const tokenDeRecuperacao = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const trocarEmail = z.strictObject({
+  email: emailDaConta,
+  senhaAtual: senhaDigitada.min(1),
+});
+export const confirmarEmail = z.union([
+  z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
+  z.strictObject({ codigo: z.string().regex(/^\d{6}$/) }),
+]);
 export const pedirRecuperacao = z.object({ email: emailDaConta });
 export const conferirRecuperacao = z.object({ token: tokenDeRecuperacao });
 export const novaSenha = conferirRecuperacao.extend({ senha: senhaDigitada });
@@ -39,6 +51,9 @@ export const cadastro = z.object({
 });
 
 export type Cadastro = z.infer<typeof cadastro>;
+export const cadastroPorDisputa = cadastro
+  .omit({ email: true })
+  .extend({ token: tokenDeRecuperacao });
 
 /** Só entra região que o sistema conhece, gravada como ele a escreve. */
 const regiao = z
@@ -69,7 +84,9 @@ export const respostaMinhaConta = z.object({
   nome: z
     .string()
     .refine((nome) => nome.trim().length > 0 && semNulo(nome) && [...nome].length <= LIMITES.nome),
-  email: z.email().max(LIMITES.email),
+  email: z.email().max(LIMITES.email).nullable(),
+  emailConfirmado: z.boolean(),
+  trocaEmailPendente: z.boolean(),
   fuso: z.string().min(1),
   aparencia: z.object({
     theme: z.enum(["sistema", "claro", "grafite"]),
@@ -135,7 +152,7 @@ export const respostaDoPerfil = z.strictObject({
   id: z.uuid(),
   version: z.number().int().positive(),
   name: nomeDoPerfil,
-  email: z.email().max(LIMITES.email),
+  email: z.email().max(LIMITES.email).nullable(),
   fuso: z.string().min(1),
   photo_id: z.uuid().nullable(),
   links: atalhosDoPerfil,

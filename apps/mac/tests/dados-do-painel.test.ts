@@ -69,6 +69,19 @@ describe("dados do Painel do Mac", () => {
     });
   });
 
+  it("abre Seu dia com a cópia local e não inventa Agenda sem rede", async () => {
+    const { canal } = simular();
+    const dados = await abrirDadosDoMac({ canal: canalComCopia(canal, agora) });
+    await expect(dados.consultar("tarefasDoSeuDia")).resolves.toMatchObject({ tarefas: [tarefa] });
+    await expect(dados.consultar("agendaDoSeuDia")).rejects.toMatchObject({
+      codigo: "sem_internet",
+    });
+    // As demais consultas preservam a convenção antiga da ponte.
+    await expect(dados.consultar("semanaDaAgenda")).rejects.toMatchObject({
+      codigo: "sem_resposta",
+    });
+  });
+
   it("não sinaliza uma resposta local como confirmação do serviço", async () => {
     const { canal } = simular();
     const avisos: Array<string | null> = [];

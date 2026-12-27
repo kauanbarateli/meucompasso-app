@@ -8,6 +8,7 @@ import {
   type Instante,
   somarDias,
 } from "@app/base/tempo";
+import { selecionarPrioridadesDoDia } from "@app/painel/dominio";
 
 export const SITUACOES = ["open", "in_progress", "paused", "done", "cancelled"] as const;
 export type Situacao = (typeof SITUACOES)[number];
@@ -219,4 +220,35 @@ export function planejarOrdemNoQuadro(
   ordem.splice(indice, 0, movida);
   const passo = LIMITE_DA_POSICAO / BigInt(ordem.length + 1);
   return ordem.map((id, i) => ({ id, position: escreverPosicao(BigInt(i + 1) * passo) }));
+}
+
+/** Seleção comum para a consulta do serviço e a cópia local. */
+export function montarTarefasDoSeuDia(
+  tarefas: readonly TarefaDoDia[],
+  agora: Instante,
+  fuso: Fuso,
+) {
+  const itens = tarefas.flatMap((tarefa) => {
+    if (
+      !tarefa.due_on ||
+      tarefa.deleted_at ||
+      tarefa.status === "done" ||
+      tarefa.status === "cancelled"
+    )
+      return [];
+    return [
+      {
+        id: tarefa.id,
+        registro: `tarefa:${tarefa.id}`,
+        titulo: tarefa.title,
+        dia: tarefa.due_on,
+        hora: tarefa.due_time ?? null,
+        tarefa,
+      },
+    ];
+  });
+  return selecionarPrioridadesDoDia(itens, agora, fuso, 6).map(({ tarefa }) => ({
+    ...tarefa,
+    due_time: tarefa.due_time ?? null,
+  }));
 }

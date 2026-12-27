@@ -22,6 +22,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -165,6 +166,106 @@ export function RodapeDaConta({
       </span>
       <Icone nome="ajustes" tamanho={18} className="conta-ajustes" />
     </a>
+  );
+}
+
+export function AvisoDeEmailPendente({
+  somenteNavegador = false,
+}: {
+  somenteNavegador?: boolean;
+} = {}) {
+  const { dados, tentarDeNovo } = useMinhaConta();
+  const { dados: porta } = useCliente();
+  const id = useId();
+  const [dispensado, dispensar] = useState(false);
+  const [ocupado, ocupar] = useState(false);
+  const [mensagem, setMensagem] = useState("");
+  const [erro, setErro] = useState("");
+  if (!dados || (dados.emailConfirmado && !dados.trocaEmailPendente) || dispensado) return null;
+
+  async function enviar(caminho: string, corpo: object) {
+    if (ocupado) return;
+    ocupar(true);
+    setMensagem("");
+    setErro("");
+    try {
+      const resposta = await fetch(caminho, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-app-account": porta.conta },
+        body: JSON.stringify(corpo),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!resposta.ok) {
+        const resultado = (await resposta.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        setErro(resultado?.error?.message ?? "Não foi possível concluir. Tente de novo.");
+      } else if (caminho === "/api/confirmar-email") {
+        setMensagem("E-mail confirmado.");
+        tentarDeNovo();
+      } else setMensagem("Se houver um envio disponível, o código chegará em alguns minutos.");
+    } catch {
+      setErro("Sem resposta. Confira a conexão e tente de novo.");
+    } finally {
+      ocupar(false);
+    }
+  }
+
+  function confirmar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const codigo = String(new FormData(evento.currentTarget).get("codigo") ?? "");
+    void enviar("/api/confirmar-email", { codigo });
+  }
+  return (
+    <section className="conta-email-pendente" aria-label="E-mail não confirmado">
+      <p>
+        {dados.trocaEmailPendente ? (
+          <strong>Confirme seu novo endereço de e-mail.</strong>
+        ) : dados.email === null ? (
+          <strong>Este endereço passou para outra pessoa. Informe outro e-mail.</strong>
+        ) : (
+          <>
+            <strong>Confirme seu e-mail.</strong> Se você esquecer a senha antes de confirmar, pode
+            perder o acesso à conta.
+          </>
+        )}
+      </p>
+      {somenteNavegador ? (
+        <p>Confirme pelo navegador.</p>
+      ) : (
+        (dados.email !== null || dados.trocaEmailPendente) && (
+          <>
+            <form onSubmit={confirmar}>
+              <Campo
+                id={id}
+                name="codigo"
+                rotulo="Código de confirmação"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+              />
+              <Botao type="submit" variante="contorno" carregando={ocupado}>
+                Confirmar e-mail
+              </Botao>
+            </form>
+            <Botao
+              variante="texto"
+              disabled={ocupado}
+              onClick={() => void enviar("/api/reenviar-confirmacao", {})}
+            >
+              Reenviar código
+            </Botao>
+          </>
+        )
+      )}
+      {mensagem && <p role="status">{mensagem}</p>}
+      {erro && <p role="alert">{erro}</p>}
+      <Botao variante="texto" onClick={() => dispensar(true)}>
+        Dispensar aviso
+      </Botao>
+    </section>
   );
 }
 
@@ -535,7 +636,11 @@ function DialogoDoAtalho({
   );
 }
 
-export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: ReactNode }) {
+export function MeuPerfil({
+  children,
+  Previa,
+  somenteNavegador = false,
+}: PreviaDoFuso & { children?: ReactNode; somenteNavegador?: boolean }) {
   const perfil = usePerfilDaConta();
   const salvar = useEdicaoDoPerfil();
   const [acionador, definirAcionador] = useState<HTMLElement | null>(null);
@@ -623,7 +728,7 @@ export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: Reac
           <dl className="conta-perfil-dados">
             <div>
               <dt>E-mail</dt>
-              <dd>{dados.email}</dd>
+              <dd>{dados.email ?? "Endereço não informado"}</dd>
             </div>
             <div>
               <dt>Idioma</dt>
@@ -695,6 +800,7 @@ export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: Reac
       ) : (
         <Esqueleto rotulo="Carregando perfil…" />
       )}
+      <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
       {dados && <SugestaoDeFuso Previa={Previa} />}
       {children}
     </Bloco>
@@ -841,6 +947,7 @@ export function AjustesDeAparencia() {
   );
 }
 export { type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
+export { mensagemDeSuporte, SecaoDeSuporte } from "./lib/suporte.tsx";
 
 /** O menu nativo pede a mesma gravação dos Ajustes, mesmo em outra tela. */
 export function GerenteDaTransparenciaDoMac() {

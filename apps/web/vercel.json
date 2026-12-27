@@ -5,7 +5,7 @@
   },
   "schedules": {
     "trabalhos": {
-      "schedule": "*/30 * * * *",
+      "schedule": "* * * * *",
       "path": "/api/trabalhos",
       "requestMethod": "POST"
     }

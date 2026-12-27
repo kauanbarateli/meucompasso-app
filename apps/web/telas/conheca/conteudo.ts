@@ -17,8 +17,8 @@ export const recursos: Recursos = {
   cadastro: null,
   privacidade: "/privacidade",
   termos: "/termos",
-  suporte: null,
-  situacao: null,
+  suporte: "/contato",
+  situacao: "/situacao",
   download: null,
 };
 

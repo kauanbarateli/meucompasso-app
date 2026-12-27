@@ -23,9 +23,14 @@ const projecao = parteDaContaPorId(
         "changed_channel",
         sql<string[]>`ARRAY(
         SELECT p.permission FROM connection_permissions p
-        WHERE p.owner_id = connections.owner_id AND p.connection_id = connections.id
+        WHERE p.owner_id = connections.owner_id AND p.connection_id = connections.id AND p.granted
         ORDER BY p.permission
       )`.as("permissions"),
+        sql<string[]>`ARRAY(
+        SELECT p.permission FROM connection_permissions p
+        WHERE p.owner_id = connections.owner_id AND p.connection_id = connections.id AND p.disabled_at IS NOT NULL
+        ORDER BY p.permission
+      )`.as("disabled_permissions"),
       ])
       .where("owner_id", "=", titular),
   "id",
@@ -34,7 +39,7 @@ const projecao = parteDaContaPorId(
     leitura: {
       titulo: "Contas e conexões",
       arquivo: "conexoes",
-      omitir: ["service", "permissions"],
+      omitir: ["service", "permissions", "disabled_permissions"],
       campos: {
         service_name: { rotulo: "Serviço" },
         label: { rotulo: "Conta conectada" },
@@ -53,6 +58,7 @@ const projecao = parteDaContaPorId(
           valores: { expired: "Expirada", refused: "Recusada", revoked: "Revogada" },
         },
         permission_names: { rotulo: "Permissões concedidas" },
+        disabled_permission_names: { rotulo: "Serviços desligados no aplicativo" },
         connected_at: { rotulo: "Conectada em", formato: "instante" },
         needs_since: { rotulo: "Precisa reconectar desde", formato: "instante" },
         updated_at: { rotulo: "Atualizada em", formato: "instante" },
@@ -90,6 +96,11 @@ export function conexoesNaCopia(provedores: ReadonlyMap<string, Provedor>): Part
             ...linha,
             service_name: provedor?.nome ?? "Serviço sem descrição",
             permission_names: linha.permissions.map(
+              (id) =>
+                provedor?.permissoes.find((permissao) => permissao.id === id)?.nome ??
+                "Permissão sem descrição",
+            ),
+            disabled_permission_names: linha.disabled_permissions.map(
               (id) =>
                 provedor?.permissoes.find((permissao) => permissao.id === id)?.nome ??
                 "Permissão sem descrição",
@@ -138,6 +149,66 @@ export const calendariosNaCopia = parteDaContaPorId(
             trabalho: "Trabalho em segundo plano",
           },
         },
+      },
+    },
+  },
+);
+
+export const eventosGoogleNaCopia = parteDaContaPorId(
+  "eventos_google",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("google_events")
+      .select([
+        "id",
+        "calendar_id",
+        "external_id",
+        "title",
+        "ical_uid",
+        "attendees",
+        "attendees_incomplete",
+        "self_response",
+        "location",
+        "meeting_url",
+        "cancelled",
+        sql<string | null>`start_day::text`.as("start_day"),
+        "start_at",
+        "start_zone",
+        sql<string | null>`end_day::text`.as("end_day"),
+        "end_at",
+        "end_zone",
+        "series_id",
+        "original_start",
+        "recurrence",
+        "changed_at",
+      ])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    leitura: {
+      titulo: "Eventos dos calendários conectados",
+      arquivo: "eventos-google",
+      campos: {
+        calendar_id: { rotulo: "Calendário" },
+        external_id: { rotulo: "Identificador na origem" },
+        title: { rotulo: "Título" },
+        ical_uid: { rotulo: "Identificador comum do convite" },
+        attendees: { rotulo: "Participantes" },
+        attendees_incomplete: { rotulo: "Lista de participantes incompleta" },
+        self_response: { rotulo: "Sua resposta" },
+        location: { rotulo: "Local" },
+        meeting_url: { rotulo: "Link da reunião" },
+        cancelled: { rotulo: "Cancelado" },
+        start_day: { rotulo: "Dia inicial", formato: "dia" },
+        start_at: { rotulo: "Início", formato: "instante" },
+        start_zone: { rotulo: "Fuso inicial" },
+        end_day: { rotulo: "Dia final", formato: "dia" },
+        end_at: { rotulo: "Fim", formato: "instante" },
+        end_zone: { rotulo: "Fuso final" },
+        series_id: { rotulo: "Série na origem" },
+        original_start: { rotulo: "Início original" },
+        recurrence: { rotulo: "Regras de repetição" },
+        changed_at: { rotulo: "Atualizado em", formato: "instante" },
       },
     },
   },

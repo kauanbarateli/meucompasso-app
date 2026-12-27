@@ -3,7 +3,14 @@ import { lerProduto } from "@app/base/produto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { modeloDeEmail, nomeDoRemetente, type TipoDeEmail } from "../lib/modelos-de-email.ts";
 
-const TIPOS: TipoDeEmail[] = ["confirmacao", "recuperacao", "senha_trocada", "email_trocado"];
+const TIPOS: TipoDeEmail[] = [
+  "confirmacao",
+  "troca",
+  "recuperacao",
+  "disputa",
+  "senha_trocada",
+  "email_trocado",
+];
 
 afterEach(() => {
   vi.resetModules();
@@ -27,4 +34,12 @@ describe("modelos de e-mail", () => {
     expect(outro.nomeDoRemetente()).toBe("Outro Bcc: x");
     expect(nomeDoRemetente()).not.toContain("Outro");
   });
+});
+
+it("as mensagens de prova orientam a ignorar pedidos não feitos e a proteger o código", () => {
+  for (const tipo of ["confirmacao", "troca"] as const) {
+    expect(modeloDeEmail(tipo).texto).toContain("Não compartilhe o código com ninguém");
+    expect(modeloDeEmail(tipo).texto).toContain("ignore esta mensagem");
+  }
+  expect(modeloDeEmail("disputa").texto).toContain("ignore esta mensagem");
 });

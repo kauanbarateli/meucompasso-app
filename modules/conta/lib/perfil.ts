@@ -7,7 +7,7 @@ interface LinhaDoPerfil {
   owner_id: string;
   version: number;
   name: string;
-  email: string;
+  email: string | null;
   fuso: string;
   photo_id: string | null;
   links: unknown;

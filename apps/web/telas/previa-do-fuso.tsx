@@ -1,6 +1,7 @@
 "use client";
 
 /** Na prévia de troca de fuso, os prazos com hora: o relógio deles não muda. */
+import { PreviaDosAvisos } from "@app/avisos/interface";
 import { useConsulta } from "@app/cliente/interface";
 
 interface Lidas {
@@ -21,5 +22,15 @@ export function PrazosNaPrevia() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** O que a troca de fuso mostra: os prazos, que não mudam, e os avisos, que mudam de hora. */
+export function PreviaNaTroca(troca: { novo: string; atual: string }) {
+  return (
+    <>
+      <PrazosNaPrevia />
+      <PreviaDosAvisos {...troca} />
+    </>
   );
 }

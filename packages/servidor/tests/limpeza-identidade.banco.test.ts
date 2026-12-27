@@ -348,6 +348,9 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
     },
     { nome: "identity.oauthRefreshToken", codigo: "ok", contagem: 1 },
     { nome: "identity.answered_consent", codigo: "ok", contagem: 0 },
+    { nome: "identity.email_confirmation", codigo: "ok", contagem: 0 },
+    { nome: "identity.email_delivery_rate", codigo: "ok", contagem: 0 },
+    { nome: "identity.unconfirmed_recovery", codigo: "ok", contagem: 0 },
     { nome: "identity.password_recovery", codigo: "ok", contagem: 0 },
     { nome: "identity.session", codigo: "ok", contagem: 0 },
     { nome: "identity.verification", codigo: "ok", contagem: 1 },
@@ -355,6 +358,7 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
     { nome: "identity.email_outbox", codigo: "ok", contagem: 0 },
     { nome: "identity.email_sent", codigo: "ok", contagem: 0 },
     { nome: "identity.email_suppression", codigo: "ok", contagem: 0 },
+    { nome: "identity.separated_access.vencidas", codigo: "ok", contagem: 0 },
     { nome: "identity.user", codigo: "ok", contagem: 0 },
     { nome: "identity.oauthRefreshToken.copia", codigo: "ok", contagem: 0 },
   ]);
@@ -446,4 +450,25 @@ it("o executor apaga sessões vencidas depois da folga e conserva as que ainda v
   expect(new Set(presentes.map(({ titular }) => titular))).toEqual(
     new Set([naFolga.titular, viva.titular]),
   );
+});
+
+it("marca apenas o prazo vencido de conta separada e conserva as contas", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.separated_access (user_id, separated_at, expires_at)
+     VALUES ($1, now() - interval '31 days', now() - interval '1 day'),
+            ($2, now(), now() + interval '30 days')`,
+    [c.a.titular, c.b.titular],
+  );
+  await limpar();
+  const marcas = await ambiente.comoAdmin<{ user_id: string; vencida: boolean }>(
+    "SELECT user_id, expired_at IS NOT NULL AS vencida FROM identity.separated_access WHERE user_id = ANY($1::uuid[]) ORDER BY user_id",
+    [[c.a.titular, c.b.titular]],
+  );
+  expect(marcas.find((marca) => marca.user_id === c.a.titular)?.vencida).toBe(true);
+  expect(marcas.find((marca) => marca.user_id === c.b.titular)?.vencida).toBe(false);
+  const contas = await ambiente.comoAdmin(
+    "SELECT owner_id FROM accounts WHERE owner_id = ANY($1::uuid[])",
+    [[c.a.titular, c.b.titular]],
+  );
+  expect(contas).toHaveLength(2);
 });

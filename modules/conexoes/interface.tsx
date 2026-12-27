@@ -49,6 +49,7 @@ const MOTIVOS = {
 const AVISOS = {
   conectado: { texto: "Serviço conectado.", tipo: "sucesso" },
   conectado_em_parte: { texto: "Serviço conectado com parte das permissões.", tipo: "sucesso" },
+  ja_conectado: { texto: "Esta conta já está conectada. Abra-a para gerenciar.", tipo: "atencao" },
   recusado: { texto: "Você voltou sem autorizar o serviço.", tipo: "atencao" },
   sem_permissoes: { texto: "O serviço voltou sem permissões concedidas.", tipo: "atencao" },
   outra_identidade: { texto: "Escolha a mesma conta do serviço para reconectar.", tipo: "atencao" },
@@ -83,7 +84,7 @@ interface Propriedades {
   fuso: Fuso;
 }
 
-type Andamento = Servico | "desconexao";
+type Andamento = Servico | "desconexao" | "desligar_agenda";
 
 type Abertura = { numero: number; item: Item | null; acionador: HTMLElement };
 
@@ -117,7 +118,8 @@ function JanelaDeConexao({
   const operacao = useRef<ReturnType<typeof criarOperacao> | null>(null);
   const emAndamento = useRef(false);
   const ocupado = andamento !== null;
-  const autorizando = andamento === "desconexao" ? null : andamento;
+  const autorizando =
+    andamento === "desconexao" || andamento === "desligar_agenda" ? null : andamento;
   const dialogo = useRef<HTMLDialogElement>(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
   const tituloId = useId();
@@ -129,9 +131,20 @@ function JanelaDeConexao({
   const google = item?.servico === "google";
   const temAgenda =
     google &&
-    item.permissoes.some(({ id, concedida }) => id === "consultar_calendarios" && concedida);
+    item.permissoes.some(
+      ({ id, concedida, desligada }) => id === "consultar_calendarios" && concedida && !desligada,
+    );
+  const podeDesligarAgenda =
+    google &&
+    item.permissoes.some(
+      ({ id, concedida, desligada }) =>
+        (id === "consultar_calendarios" || id === "consultar_eventos") && concedida && !desligada,
+    );
   const mostraAgenda =
-    temAgenda && (item.situacao === "conectado" || item.situacao === "atualizacao_atrasada");
+    temAgenda &&
+    (item.situacao === "conectado" ||
+      item.situacao === "conectado_em_parte" ||
+      item.situacao === "atualizacao_atrasada");
   const podeReconectar = Boolean(
     item && autorizar && servicos.some((servico) => servico.servico === item.servico),
   );
@@ -155,6 +168,33 @@ function JanelaDeConexao({
         erro instanceof FalhaDeDados
           ? erro.message
           : "Não foi possível abrir o serviço. Tente de novo.",
+      );
+    } finally {
+      marcarAndamento(null);
+    }
+  }
+
+  async function desligarAgenda(conexao: Item) {
+    if (emAndamento.current) return;
+    marcarAndamento("desligar_agenda");
+    registrarFalha(null);
+    try {
+      const operacao = criarOperacao(
+        {
+          command: "desligarAgendaDoGoogle",
+          entity_id: conexao.id,
+          observed_version: conexao.version,
+          changes: { agenda_enabled: { seen: true, next: false } },
+        },
+        cliente,
+      );
+      const recibo = await cliente.dados.enviar(operacao);
+      if (recibo.result !== "applied")
+        registrarFalha(recibo.message ?? "Não foi possível desligar a Agenda.");
+      await revalidar();
+    } catch (erro) {
+      registrarFalha(
+        erro instanceof FalhaDeDados ? erro.message : "Não foi possível desligar a Agenda.",
       );
     } finally {
       marcarAndamento(null);
@@ -258,16 +298,45 @@ function JanelaDeConexao({
               <Lista>
                 {item.permissoes.map((permissao) => (
                   <li key={permissao.id}>
-                    {permissao.nome}: {permissao.concedida ? "Sim" : "Não"}
+                    {permissao.nome}:{" "}
+                    {permissao.desligada
+                      ? "Desligada no aplicativo"
+                      : permissao.concedida
+                        ? "Sim"
+                        : "Não"}
                   </li>
                 ))}
               </Lista>
               {google && item.situacao === "conectado_em_parte" && (
-                <p>Falta permitir a consulta da agenda.</p>
+                <p>
+                  {item.permissoes.some(
+                    ({ id, concedida, desligada }) =>
+                      id === "consultar_calendarios" && !concedida && !desligada,
+                  )
+                    ? "Falta permitir a consulta da agenda."
+                    : "Falta permitir a consulta dos eventos."}
+                </p>
+              )}
+              {podeDesligarAgenda && (
+                <div>
+                  <p>
+                    Ao desligar a Agenda, a cópia daqui é apagada. Para voltar a usá-la, desconecte
+                    a conta e conecte-a de novo. O Google ainda lista a permissão; para retirá-la,
+                    desconecte a conta e conecte de novo com menos serviços.
+                  </p>
+                  <Botao
+                    variante="contorno"
+                    disabled={ocupado}
+                    onClick={() => void desligarAgenda(item)}
+                  >
+                    Desligar Agenda
+                  </Botao>
+                </div>
               )}
               {mostraAgenda && (
                 <CalendariosVisiveis
                   conexao={item.id}
+                  fuso={fuso}
                   atualizadaEm={item.atualizadaEm}
                   falhaDaOrigem={item.situacao === "atualizacao_atrasada"}
                 />
@@ -343,7 +412,12 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
   const desconectando = dados?.conexoes.some(({ situacao }) => situacao === "desconectando");
   const buscandoCalendarios = dados?.conexoes.some(
     (conexao) =>
-      conexao.servico === "google" && conexao.situacao === "conectado" && !conexao.atualizadaEm,
+      conexao.servico === "google" &&
+      (conexao.situacao === "conectado" || conexao.situacao === "conectado_em_parte") &&
+      conexao.permissoes.some(
+        ({ id, concedida, desligada }) => id === "consultar_calendarios" && concedida && !desligada,
+      ) &&
+      !conexao.atualizadaEm,
   );
   const [janela, abrir] = useState<Abertura | null>(null);
   const proximoNumero = useRef(0);
@@ -400,9 +474,7 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
     avisar([{ id: 2, texto: "Desconexão solicitada.", tipo: "sucesso" }]);
   }
 
-  const servicosParaConectar = dados?.servicos.filter(
-    ({ servico }) => servico !== "google" || !dados.conexoes.some((c) => c.servico === servico),
-  );
+  const servicosParaConectar = dados?.servicos;
   const podeConectar = Boolean(autorizar && servicosParaConectar?.length);
   const temLinhas = Boolean(dados && (dados.conexoes.length || dados.conectando.length));
   const proibida =

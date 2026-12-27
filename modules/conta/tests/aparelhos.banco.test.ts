@@ -39,3 +39,16 @@ it("leva os aparelhos da própria conta, com nome, versão e último contato", a
     }),
   ]);
 });
+
+it("exporta apenas o estado de endereço da própria conta", async () => {
+  const [ana, beto] = [await ambiente.pessoa(), await ambiente.pessoa()];
+  await ambiente.comoAdmin(
+    "INSERT INTO identity.pending_email_change (owner_id, address, requested_at) VALUES ($1, $2, now()), ($3, $4, now())",
+    [ana.titular, "novo-a@exemplo.invalid", beto.titular, "novo-b@exemplo.invalid"],
+  );
+  const dados = await ambiente.banco.comoPessoa(ana.titular, (banco) =>
+    contaNoServidor.dadosDaConta.exportar({ banco, titular: ana.titular } as never),
+  );
+  expect(JSON.stringify(dados)).toContain("novo-a@exemplo.invalid");
+  expect(JSON.stringify(dados)).not.toContain("novo-b@exemplo.invalid");
+});

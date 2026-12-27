@@ -4,6 +4,7 @@
  */
 import { LIMITES } from "@app/conta/contrato";
 import { recusarPorVersao } from "@app/servidor/api";
+import { cookieDeRascunhoNaEntrada } from "@app/servidor/rascunho";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
 
 const RECUSA = "E-mail ou senha incorretos.";
@@ -44,6 +45,8 @@ export async function entrar(pedido: Request): Promise<Response> {
   if (!sessao) return recusar(401, "sem_sessao");
   const cabecalhos = new Headers();
   for (const cookie of sessao.cookies) cabecalhos.append("set-cookie", cookie);
+  const cookieDoNavegador = cookieDeRascunhoNaEntrada(pedido);
+  if (cookieDoNavegador) cabecalhos.append("set-cookie", cookieDoNavegador);
   // Quem não é o navegador, como o app de Mac, não tem a primeira pintura para saber a conta.
   return responder(200, { data: { ok: true, conta: sessao.titular } }, cabecalhos);
 }

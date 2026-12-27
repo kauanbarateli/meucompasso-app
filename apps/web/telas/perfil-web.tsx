@@ -1,10 +1,10 @@
 "use client";
 
-import { MeuPerfil } from "@app/conta/interface";
-import { Botao, CampoSenha } from "@app/ui";
+import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
+import { Botao, Campo, CampoSenha } from "@app/ui";
 import { createContext, type FormEvent, useContext, useState } from "react";
 import { pedirSobreSenha } from "./pedido-de-senha.ts";
-import { PrazosNaPrevia } from "./previa-do-fuso.tsx";
+import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 import { FormularioDeSair } from "./saida.tsx";
 import "./entrada.css";
 
@@ -16,6 +16,34 @@ export function MeuPerfilWeb() {
   const [enviando, enviar] = useState(false);
   const [falha, falhar] = useState<string>();
   const [trocada, concluir] = useState(false);
+  const [trocandoEmail, enviarEmail] = useState(false);
+  const [falhaEmail, setFalhaEmail] = useState("");
+  const [emailSolicitado, setEmailSolicitado] = useState(false);
+  const { tentarDeNovo } = useMinhaConta();
+
+  async function trocarEndereco(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (!conta || trocandoEmail) return;
+    const formulario = evento.currentTarget;
+    const campos = new FormData(formulario);
+    enviarEmail(true);
+    setFalhaEmail("");
+    setEmailSolicitado(false);
+    const resposta = await pedirSobreSenha(
+      "/api/trocar-email",
+      {
+        email: String(campos.get("email")),
+        senhaAtual: String(campos.get("senhaAtual")),
+      },
+      conta,
+    );
+    enviarEmail(false);
+    if (resposta.ok) {
+      formulario.reset();
+      setEmailSolicitado(true);
+      tentarDeNovo();
+    } else setFalhaEmail(resposta.mensagem);
+  }
 
   async function trocar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -40,10 +68,10 @@ export function MeuPerfilWeb() {
     } else falhar(resposta.mensagem);
   }
 
-  if (!conta) return <MeuPerfil Previa={PrazosNaPrevia} />;
+  if (!conta) return <MeuPerfil Previa={PreviaNaTroca} />;
 
   return (
-    <MeuPerfil Previa={PrazosNaPrevia}>
+    <MeuPerfil Previa={PreviaNaTroca}>
       <div className="conta-acoes-do-perfil">
         <form method="post" className="entrada-formulario" onSubmit={trocar}>
           <CampoSenha
@@ -73,6 +101,23 @@ export function MeuPerfilWeb() {
           <p className="entrada-dica">Seus outros aparelhos vão pedir para entrar de novo.</p>
           <Botao type="submit" variante="horizonte" carregando={enviando}>
             Trocar a senha
+          </Botao>
+        </form>
+        <form method="post" className="entrada-formulario" onSubmit={trocarEndereco}>
+          <Campo id="novo-email" name="email" rotulo="Novo e-mail" type="email" required />
+          <CampoSenha
+            id="senha-para-email"
+            name="senhaAtual"
+            rotulo="Senha atual para trocar e-mail"
+            autoComplete="current-password"
+            required
+          />
+          {falhaEmail && <span role="alert">{falhaEmail}</span>}
+          {emailSolicitado && (
+            <span role="status">Se possível, enviaremos um código ao endereço informado.</span>
+          )}
+          <Botao type="submit" variante="contorno" carregando={trocandoEmail}>
+            Trocar e-mail
           </Botao>
         </form>
         <FormularioDeSair conta={conta} />

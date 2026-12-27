@@ -1,11 +1,12 @@
 import { instante } from "@app/base/tempo";
-import { criarBanco } from "@app/servidor/banco";
+import { type Banco, comPrazoDaCopia, criarBanco } from "@app/servidor/banco";
 import { criarIdentidade, type Identidade } from "@app/servidor/identidade";
 import { antesDoAceite } from "../../../servidor/aceite.ts";
-import { CAPACIDADES_DOS_APLICATIVOS } from "../../../servidor/aplicativos.ts";
+import { OPCOES_DOS_CLIENTES } from "../../../servidor/aplicativos.ts";
 import { CAMINHOS_DA_AUTORIZACAO } from "../../../servidor/oauth.ts";
 
 let identidade: Identidade | undefined;
+let bancoDaIdentidade: Banco | undefined;
 function obterIdentidade() {
   if (!identidade) {
     const banco = criarBanco({ connectionString: process.env.BANCO_SERVICO_URL });
@@ -13,17 +14,18 @@ function obterIdentidade() {
     const origem = process.env.APP_ORIGEM;
     if (!segredo || !origem || !process.env.BANCO_SERVICO_URL)
       throw new Error("Falta configuração de identidade.");
+    bancoDaIdentidade = banco;
     identidade = criarIdentidade({
       conexoes: banco.conexoes,
       segredo,
       origem,
-      capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
+      ...OPCOES_DOS_CLIENTES,
     });
   }
   return identidade;
 }
 
-function tratar(pedido: Request) {
+async function tratarSemProtecao(pedido: Request) {
   const caminho = new URL(pedido.url).pathname;
   if (!(CAMINHOS_DA_AUTORIZACAO as readonly string[]).includes(caminho)) {
     return Promise.resolve(new Response(null, { status: 404 }));
@@ -57,6 +59,32 @@ function tratar(pedido: Request) {
       });
   }
   return obterIdentidade().tratarAutorizacao(pedido, instante(new Date().toISOString()));
+}
+
+async function tratar(pedido: Request) {
+  const caminho = new URL(pedido.url).pathname;
+  let protege =
+    (caminho === "/oauth/aceite" && pedido.method === "POST") ||
+    (caminho === "/oauth/oauth2/authorize" && pedido.method === "GET");
+  if (caminho === "/oauth/oauth2/token" && pedido.method === "POST") {
+    try {
+      const tipo = pedido.headers.get("content-type") ?? "";
+      const corpo = /^application\/json\b/i.test(tipo)
+        ? ((await pedido.clone().json()) as { grant_type?: unknown })
+        : Object.fromEntries(await pedido.clone().formData());
+      protege = corpo.grant_type === "authorization_code";
+    } catch {
+      // O tratamento normal recusa o corpo inválido sem gravar.
+    }
+  }
+  if (!protege) return tratarSemProtecao(pedido);
+  obterIdentidade();
+  if (!bancoDaIdentidade) throw new Error("Banco da identidade indisponível.");
+  try {
+    return await comPrazoDaCopia(bancoDaIdentidade, () => tratarSemProtecao(pedido));
+  } catch {
+    return Response.json({ error: "temporarily_unavailable" }, { status: 503 });
+  }
 }
 
 export const GET = tratar;

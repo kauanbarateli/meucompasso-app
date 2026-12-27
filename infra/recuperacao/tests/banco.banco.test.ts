@@ -81,6 +81,18 @@ describe("cópia completa", () => {
   it("volta igual em uma base isolada, e as contas entram com a mesma senha", async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();
+    const [titular] = await titulares(origem.servidor);
+    if (!titular) throw new Error("Conta sintética ausente.");
+    await cenario.sql(
+      origem.base,
+      "INSERT INTO activity_private.useful_activity(owner_id, day, series) VALUES ($1, '2026-03-16', repeat('a', 64))",
+      [titular],
+    );
+    await cenario.sql(
+      origem.base,
+      "INSERT INTO activity_private.test_accounts(owner_id) VALUES ($1)",
+      [titular],
+    );
 
     const copia = await copiar({
       origem: origem.servidor,
@@ -96,6 +108,20 @@ describe("cópia completa", () => {
       agora: () => DEPOIS(10),
     });
 
+    expect(
+      await cenario.sql(
+        alvo,
+        "SELECT day::text FROM activity_private.useful_activity WHERE owner_id = $1",
+        [titular],
+      ),
+    ).toEqual([{ day: "2026-03-16" }]);
+    expect(
+      await cenario.sql(
+        alvo,
+        "SELECT owner_id FROM activity_private.test_accounts WHERE owner_id = $1",
+        [titular],
+      ),
+    ).toEqual([{ owner_id: titular }]);
     expect(copia.tipo).toBe("completa");
     expect(volta.ponto).toBe(copia.ponto);
     expect(volta.idadeMinutos).toBe(10);
@@ -126,9 +152,10 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
     await admin.query(`CREATE ROLE ${papel} LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS`);
     criouPapel = true;
     await admin.query(`
-      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
-      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery, activity_private TO ${papel};
+      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery, activity_private TO ${papel};
       GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT app_backup_diagnostico TO ${papel};
       GRANT USAGE ON SCHEMA sync_meta TO ${papel};
       GRANT SELECT ON sync_meta.journal_epoch TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
@@ -174,14 +201,37 @@ it.each(["antes da cópia", "durante a leitura"] as const)(
         login: true,
         bypass_rls: true,
         create_role: false,
-        member_of: [],
+        member_of: [{ role: "app_backup_diagnostico", inherit: true, set: true }],
       });
       const leitor = await servidor.conectar();
       try {
-        const { rows } = await leitor.query(`SELECT rolname, rolsuper, rolcreaterole, rolcreatedb
+        const { rows } = await leitor.query(`SELECT rolname, rolsuper, rolcreaterole, rolcreatedb,
+          has_schema_privilege(current_user, 'operation_diagnostics', 'USAGE') AS usa_diagnostico,
+          has_table_privilege(current_user, 'operation_diagnostics.alerts', 'SELECT') AS le_alertas,
+          has_table_privilege(current_user, 'operation_diagnostics.alerts', 'INSERT') AS grava_alertas
         FROM pg_roles WHERE rolname = current_user`);
         expect(rows).toEqual([
-          { rolname: papel, rolsuper: false, rolcreaterole: false, rolcreatedb: false },
+          {
+            rolname: papel,
+            rolsuper: false,
+            rolcreaterole: false,
+            rolcreatedb: false,
+            usa_diagnostico: true,
+            le_alertas: true,
+            grava_alertas: false,
+          },
+        ]);
+        const grupo =
+          await admin.query(`SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls
+          FROM pg_roles WHERE rolname = 'app_backup_diagnostico'`);
+        expect(grupo.rows).toEqual([
+          {
+            rolcanlogin: false,
+            rolsuper: false,
+            rolcreaterole: false,
+            rolcreatedb: false,
+            rolbypassrls: false,
+          },
         ]);
       } finally {
         await leitor.end();
@@ -534,6 +584,20 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
 
   // As tabelas que a API desse ensaio não aciona ainda precisam de um exemplar.
   for (const sql of [
+    `INSERT INTO draft_keys (owner_id, browser_hash, key_bytes, trusted, expires_at)
+       SELECT owner_id, repeat('a', 43), decode(repeat('ab', 32), 'hex'), true, now() + interval '1 day'
+       FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO activity_private.action_series (series, commands)
+       VALUES (repeat('a', 64), ARRAY['criarTarefa'])`,
+    `INSERT INTO activity_private.active_people_daily (series, day, active_people)
+       VALUES (repeat('a', 64), (now() AT TIME ZONE 'UTC')::date, 1)`,
+    `INSERT INTO operation_diagnostics.events (request_id, event, code, observed_at, server_error, record)
+       VALUES (gen_random_uuid(), 'consulta', 'indisponivel', now(), true, '{}'::jsonb)`,
+    `UPDATE operation_diagnostics.episodes SET active = true WHERE code = 'erros_do_servidor'`,
+    `INSERT INTO operation_diagnostics.alerts (code, count, observed_at)
+       VALUES ('erros_do_servidor', 5, now())`,
+    `INSERT INTO operation_diagnostics.usage_totals (day, event, name, module, channel, code, count, duration_ms)
+       VALUES (current_date, 'consulta', 'listaSintetica', 'sintetico', 'web', 'ok', 1, 10)`,
     `INSERT INTO identity.jwks ("publicKey", "privateKey", "createdAt")
        VALUES ('chave pública sintética', 'chave privada sintética', now())`,
     `INSERT INTO identity."oauthResource" (identifier, name)
@@ -547,6 +611,19 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
        SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_confirmation
+       (owner_id, token_hash, code_hash, address_hash, created_at, expires_at)
+       SELECT owner_id, repeat('c', 43), repeat('d', 43), repeat('e', 43), now(), now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.email_delivery_rate (address_hash, kind, created_at)
+       VALUES (repeat('e', 43), 'confirmacao', now())`,
+    `INSERT INTO identity.pending_email_change (owner_id, address, requested_at)
+       SELECT owner_id, 'novo@sintetico.invalid', now() FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.separated_access (user_id, separated_at, expires_at)
+       SELECT owner_id, now(), now() + interval '30 days' FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO identity.unconfirmed_recovery (token_hash, owner_id, address_hash, expires_at)
+       SELECT repeat('u', 43), owner_id, repeat('e', 43), now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO identity.email_outbox
          (id, owner_id, kind, address_hash, sealed, next_attempt_at, expires_at)
        SELECT gen_random_uuid(), owner_id, 'recuperacao', repeat('e', 43), decode('00', 'hex'),
@@ -556,6 +633,10 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO identity.email_suppression (address_hash, reason, expires_at)
        VALUES (repeat('s', 43), 'devolvido', now() + interval '1 day')`,
     `INSERT INTO identity.email_count (day, outcome, total) VALUES ('2026-03-16', 'enviado', 1)`,
+    `INSERT INTO operation_switches.changes (kind, target, enabled, note, changed_by)
+       VALUES ('module', 'agenda', true, 'ensaio sintetico', 'responsavel')`,
+    `INSERT INTO operation_switches.overdue_alerts (change_id, alerted_at)
+       SELECT id, now() FROM operation_switches.changes LIMIT 1`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.
@@ -596,6 +677,54 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT owner_id, id, '2026-03-18', now() FROM habits`,
     `INSERT INTO habit_pauses (owner_id, habit_id, reason, starts_on)
        SELECT owner_id, id, 'pause', '2026-03-19' FROM habits`,
+    `INSERT INTO captures
+         (owner_id, id, version, content, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, 'Captura sintética', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO notebooks
+         (owner_id, id, version, name, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, 'Caderno sintético', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO notes
+         (owner_id, id, version, notebook_id, title, content, first_line, created_at, changed_at,
+          changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, id, 'Nota sintética', '{"version":1,"blocks":[]}', '',
+              now(), now(), 'web'
+         FROM notebooks LIMIT 1`,
+    `INSERT INTO notices (owner_id, id, item_type, item_id, mark, due_at, created_at, changed_at,
+         changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'tarefa', gen_random_uuid(), '2026-03-18T09:00|na_hora',
+              '2026-03-18T12:00:00Z', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO notice_choices (owner_id, item_id, item_type, lead, chosen_at, changed_channel)
+       SELECT owner_id, item_id, item_type, 'na_hora', now(), 'web' FROM notices`,
+    `INSERT INTO notice_types (owner_id, id, item_type, enabled, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'tarefa', TRUE, now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO bills (owner_id, id, name, amount_cents, due_on, created_at, changed_at,
+         changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Energia sintética', 14800, '2026-03-18', now(), now(),
+              'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO bill_series (owner_id, id, name, amount_cents, direction, frequency, starts_on,
+         month_day, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Internet sintética', 11990, 'pagar', 'mensal',
+              '2026-03-18', 18, now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO bill_payments (owner_id, id, bill_id, amount_cents, paid_on, created_at)
+       SELECT owner_id, gen_random_uuid(), id, amount_cents, '2026-03-17', now() FROM bills`,
+    `INSERT INTO bank_accounts (owner_id, id, name, kind, initial_cents, created_at, changed_at,
+         changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Corrente sintética', 'corrente', 100000, now(), now(),
+              'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO ledger_entries (owner_id, id, kind, amount_cents, occurred_on, description,
+         account_id, origin, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'saida', 5000, '2026-03-17', 'Almoço sintético', id,
+              'manual', now(), now(), 'web'
+         FROM bank_accounts`,
+    `INSERT INTO money_preferences (owner_id, version, hidden, changed_at, changed_channel)
+       SELECT owner_id, 2, TRUE, now(), 'web' FROM accounts ORDER BY owner_id LIMIT 1`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
        WHERE name = (SELECT min(name) FROM migrations.applied)`,
   ]) {
@@ -616,6 +745,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     [a, Buffer.alloc(16), envelope, Buffer.alloc(32)],
   );
   for (const sql of [
+    `INSERT INTO activity_private.useful_activity (owner_id, day, series)
+       VALUES ($1, (now() AT TIME ZONE 'UTC')::date, repeat('a', 64))`,
+    `INSERT INTO activity_private.test_accounts (owner_id) VALUES ($1)`,
     `INSERT INTO vault_retired_ids (owner_id, vault_id) VALUES ($1, gen_random_uuid())`,
     `INSERT INTO connections
        (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
@@ -628,6 +760,12 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT owner_id, gen_random_uuid(), id, 'calendario-da-copia', 'Calendário sintético',
               true, now(), 'web'
          FROM connections WHERE owner_id = $1 AND service = 'google'`,
+    `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
+       SELECT owner_id, gen_random_uuid(), id, 'evento-da-copia', 'Evento sintético', '2026-03-16', '2026-03-17', now()
+         FROM google_calendars WHERE owner_id = $1`,
+    `INSERT INTO google_event_loads (owner_id, calendar_id, generation, connection_generation, full_reload, since_at, page_token, payload, started_at)
+       SELECT owner_id, id, gen_random_uuid(), 1, true, now(), 'pagina-sintetica', '[{"title":"Evento temporário"}]'::jsonb, now()
+         FROM google_calendars WHERE owner_id = $1`,
     `INSERT INTO connection_requests
        (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
        SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),
@@ -646,6 +784,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM connection_requests WHERE owner_id = $1`,
     `INSERT INTO connection_account_deletions (owner_id, started_at)
        SELECT owner_id, now() FROM accounts WHERE owner_id <> $1 LIMIT 1`,
+    `INSERT INTO appearance
+       (owner_id, theme, transparency, reduce_motion, version, changed_at, changed_channel)
+     VALUES ($1, 'grafite', false, true, 2, now(), 'web')`,
   ]) {
     await cenario.sql(origem.base, sql, [a]);
   }
@@ -1177,6 +1318,42 @@ it("restaura um ponto anterior à tabela de links de senha", async () => {
 });
 
 describe("exclusões e revogações posteriores à cópia", () => {
+  it("preserva os recibos até projetar a atividade na exclusão reaplicada", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [titular] = await titulares(origem.servidor);
+    if (!titular) throw new Error("Conta sintética ausente.");
+    await cenario.sql(
+      origem.base,
+      "UPDATE operation_receipts SET activity_day = (now() AT TIME ZONE 'UTC')::date, activity_series = repeat('a', 64), recorded_at = now() WHERE owner_id = $1 AND result = 'applied'",
+      [titular],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    await registrarExclusao(armazem, { kind: "account", owner_id: titular }, DEPOIS(5));
+    const base = await restaurarEmBaseNova(armazem, 20);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT 1 FROM activity_private.useful_activity WHERE owner_id = $1",
+        [titular],
+      ),
+    ).toEqual([]);
+    expect(
+      await cenario.sql(base, "SELECT 1 FROM operation_receipts WHERE owner_id = $1", [titular]),
+    ).toEqual([]);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT deleted_active FROM activity_private.active_people_daily WHERE series = repeat('a', 64) AND deleted_active > 0",
+      ),
+    ).toEqual([{ deleted_active: 1 }]);
+  });
+
   it("não reaparecem, mesmo com o banco perdido", async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();

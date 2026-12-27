@@ -137,5 +137,21 @@ export async function aceitarPelaRota(pedido: Request): Promise<Response> {
 export async function sairPelaRota(pedido: Request): Promise<Response> {
   const entrada = await entradaDoFormulario(pedido);
   if (entrada instanceof Response) return entrada;
-  return para("/", await montagem().identidade.sair(pedido));
+  try {
+    return para("/", await montagem().identidade.sair(pedido));
+  } catch {
+    // A mesma falha precisa ser legível também quando o formulário funciona sem JavaScript.
+    return new Response(
+      '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Não foi possível sair</title><main><h1>Não foi possível sair.</h1><p>Tente de novo.</p><a href="/">Voltar ao aplicativo</a></main></html>',
+      {
+        status: 503,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+          "x-content-type-options": "nosniff",
+        },
+      },
+    );
+  }
 }

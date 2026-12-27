@@ -213,6 +213,9 @@ const resumoDaSemana = z.object({
 export const respostaAgendaDoPainel = resumoDaSemana.extend({
   occurrences: z.array(horarioLido).max(3),
 });
+export const respostaAgendaDoSeuDia = resumoDaSemana.extend({
+  occurrences: z.array(horarioLido).max(6),
+});
 export const respostaSemanaDaAgenda = resumoDaSemana.extend({
   occurrences: z.array(horarioLido),
   limited: z.boolean(),

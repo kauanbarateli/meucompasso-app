@@ -11,13 +11,28 @@ public final class Casca: NSObject {
     /// Troca quando a conta muda: quem precisa da janela web a pede aqui a cada vez.
     public private(set) var webView: WKWebView
     var drive: DriveNoMac?
+    /// Trocado no teste; sem isso, quem conta é o Drive.
+    var enviosDoDrive: (@MainActor () -> Int)?
     private let pacote: Pacote
-    private let dados: WKWebsiteDataStore
+    let dados: WKWebsiteDataStore
     /// A conta da última página que a perguntou.
-    private var conta: String?
+    var conta: String?
     private let servico: any Servico
-    private let copia: (any CopiaNaCasca)?
-    private let entrada: any PortaDeEntrada
+    let copia: (any CopiaNaCasca)?
+    let entrada: any PortaDeEntrada
+    /// Onde fica anotada a saída começada. Sem ela, uma queda no meio não é retomada.
+    var marcaDaSaida: SaidaEmAndamento?
+    /// Enquanto uma saída está em andamento, nenhuma página é carregada nem muda nada.
+    var terminandoSaida = false
+    /// A limpeza falhou: verdadeiro tenta de novo, falso encerra o app.
+    var avisarSaidaIncompleta: @MainActor (NSWindow?) async -> Bool = ConfirmacaoDaCopia.saidaIncompleta
+    /// "Sair da conta…" não pôde acontecer, e a pessoa precisa saber por quê.
+    var avisarSemSaida: @MainActor (SemSaida, NSWindow?) async -> Void = ConfirmacaoDaCopia.semSaida
+    /// Saiu, e o serviço não confirmou o encerramento deste aparelho.
+    var avisarAparelhoNaLista: @MainActor (NSWindow?) async -> Void = ConfirmacaoDaCopia.aparelhoNaLista
+    var encerrarOApp: @MainActor () -> Void = { NSApp.terminate(nil) }
+    /// Quem confirma a saída quando a página não mostra a tela dela.
+    var confirmarSaida: @MainActor (Int?, NSWindow?) async -> Bool = ConfirmacaoDaCopia.sair
     /// A tela de aceite do serviço. Nulo sem serviço.
     private let aceite: URL?
     private let abrirExterno: @MainActor (URL) -> Void
@@ -62,7 +77,7 @@ public final class Casca: NSObject {
 
     /// A conta mudou: a página e o histórico dela saem junto com a janela web que os guardava.
     /// Esconder não bastaria, porque o que sobrasse poderia ser gravado na conta nova.
-    private func descartarAPagina(indoPara destino: URL? = nil) {
+    func descartarAPagina(indoPara destino: URL? = nil) {
         // O que a página antiga ainda ia decidir não chega mais.
         encerrarEspera(.fica)
         drive?.invalidar()
@@ -83,7 +98,7 @@ public final class Casca: NSObject {
     }
 
     /// Quanto uma página tem para dizer se segura um pedido de ser largada.
-    private static let prazoDaPagina: TimeInterval = 2
+    static let prazoDaPagina: TimeInterval = 2
 
     /// O que a página fez de um pedido para ser largada.
     public enum Largada: Sendable {
@@ -140,10 +155,11 @@ public final class Casca: NSObject {
     }
 
     public func recarregar() {
+        guard !terminandoSaida else { return }
         guard webView.url != nil else { return abrir() }
         let pedida = webView
         pedirParaLargar { [weak self] como in
-            guard let self, self.webView === pedida else { return }
+            guard let self, self.webView === pedida, !self.terminandoSaida else { return }
             switch como {
             case .livre: pedida.reload()
             // Uma página presa não atende nem a recarga: a janela web é trocada.
@@ -155,21 +171,25 @@ public final class Casca: NSObject {
 
     /// O `abrir` pedido pela pessoa num menu.
     public func irPara(_ caminho: String = "") {
+        guard !terminandoSaida else { return }
         pedirParaLargar { [weak self] como in
+            guard let self, !self.terminandoSaida else { return }
             switch como {
-            case .livre: self?.abrir(caminho)
-            case .travada: self?.descartarAPagina(indoPara: URL(string: Identidade.inicio + caminho))
+            case .livre: self.abrir(caminho)
+            case .travada: self.descartarAPagina(indoPara: URL(string: Identidade.inicio + caminho))
             case .fica: break
             }
         }
     }
 
     public func abrir(_ caminho: String = "") {
-        guard let url = URL(string: Identidade.inicio + caminho) else { return }
+        guard !terminandoSaida, let url = URL(string: Identidade.inicio + caminho) else { return }
         webView.load(URLRequest(url: url))
     }
 
     private func decidir(_ url: URL, _ tipo: TipoDeNavegacao, quadroPrincipal: Bool) -> Bool {
+        // Também a página não navega sozinha no meio da saída.
+        guard !terminandoSaida else { return false }
         switch PoliticaDeNavegacao.decidir(url, tipo: tipo, quadroPrincipal: quadroPrincipal) {
         case .permitir: return true
         case .abrirNoNavegador: abrirExterno(url)
@@ -198,6 +218,8 @@ extension Casca: WKScriptMessageHandlerWithReply {
     private func atender(_ corpo: Any, de quemPediu: WKWebView?) async -> (Any?, String?) {
         switch Ponte.ler(corpo) {
         case .failure(let recusa): return recusar(recusa)
+        case .success(let pedido) where recusaDuranteASaida(pedido) != nil:
+            return (recusaDuranteASaida(pedido).map { responder($0) }, nil)
         case .success(.consultar(let nome, let parametros)):
             return (responder(await servico.consultar(nome, parametros: parametros, tela: tela)), nil)
         case .success(.conta):
@@ -213,6 +235,12 @@ extension Casca: WKScriptMessageHandlerWithReply {
                 return (Ponte.resposta(.falha(codigo: "indisponivel", mensagem: "Os arquivos ainda não estão disponíveis.")), nil)
             }
             return (responder(await drive.responder(pedido, tela: tela, janela: webView.window)), nil)
+        case .success(.saida(let pedido)):
+            guard quemPediu === webView else { return recusar(.origemRecusada) }
+            return (responder(await atenderASaida(pedido)), nil)
+        case .success(.diagnostico(let aviso)):
+            await servico.diagnosticar(aviso, tela: tela)
+            return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.enviar(let operacao)):
             return (responder(await servico.enviar(operacao, tela: tela)), nil)
         case .success(.acesso):
@@ -238,13 +266,23 @@ extension Casca: WKScriptMessageHandlerWithReply {
     }
 
     /// Com outra conta, a janela antiga é invalidada antes de qualquer resposta sair.
-    private func seguir(_ atual: String, de quemPediu: WKWebView?) {
+    func seguir(_ atual: String, de quemPediu: WKWebView?) {
         // A resposta atrasada de uma janela já trocada não diz mais de quem é a tela.
         guard quemPediu === webView else { return }
         let anterior = conta
         conta = atual
         if anterior != atual { copia?.contaMudou(de: anterior, para: atual) }
         if let anterior, anterior != atual { descartarAPagina() }
+    }
+
+    func registrarFalhaDaSaida() {
+        registro.error("saída da conta falhou")
+    }
+
+    /// Falha dupla: a saída não aconteceu e a anotação dela também não saiu. A próxima abertura
+    /// conta de novo antes de apagar qualquer coisa.
+    func registrarSaidaQueFicouAnotada() {
+        registro.fault("a saída não aconteceu e a anotação dela ficou para a próxima abertura")
     }
 
     private func responder(_ resposta: RespostaDoServico) -> [String: Any] {

@@ -385,21 +385,17 @@ it("a fila publica a lista inicial e traz calendários novos na renovação", as
   expect(transportar).toHaveBeenCalledTimes(chamadas);
 });
 
-it("só reserva uma vaga Google para o titular quando dois retornos trazem contas diferentes", async () => {
+it("autoriza duas contas Google distintas em pedidos abertos ao mesmo tempo", async () => {
   const pessoa = await bancada.pessoa();
   const primeiraAutorizacao = await bancada.abrir(pessoa, GOOGLE);
   const segundaAutorizacao = await bancada.abrir(pessoa, GOOGLE);
   const primeiroRetorno = google.decidir(primeiraAutorizacao, { conta: conta("primeiro-sub") });
   const segundoRetorno = google.decidir(segundaAutorizacao, { conta: conta("segundo-sub") });
-
-  const { conexao } = await bancada.concluir(pessoa, GOOGLE, primeiroRetorno);
-  expect(conexao).not.toBeNull();
-  expect(await bancada.concluir(pessoa, GOOGLE, segundoRetorno)).toMatchObject({
-    resultado: "descartado",
-    conexao: null,
-  });
-  expect((await bancada.contas(pessoa)).conexoes).toMatchObject([{ id: conexao }]);
-  expect((await bancada.iniciarNaApi(pessoa, GOOGLE)).status).toBe(404);
+  const primeira = await bancada.concluir(pessoa, GOOGLE, primeiroRetorno);
+  const segunda = await bancada.concluir(pessoa, GOOGLE, segundoRetorno);
+  expect(primeira.resultado).toBe("conectado");
+  expect(segunda.resultado).toBe("conectado");
+  expect((await bancada.contas(pessoa)).conexoes).toHaveLength(2);
 });
 
 it("mostra os calendários mesmo quando um deles não tem nome", async () => {

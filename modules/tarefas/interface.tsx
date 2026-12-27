@@ -1,7 +1,7 @@
 "use client";
 
 /** O bloco "Tarefas de hoje" do Painel e o formulário da primeira tarefa. */
-import type { Fuso } from "@app/base/tempo";
+import { diaCivil, type Fuso, instante, fuso as lerFuso } from "@app/base/tempo";
 import {
   criarOperacao,
   FalhaDeDados,
@@ -20,10 +20,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { respostaTarefasDeHoje } from "./contrato.ts";
+import { respostaTarefasDeHoje, respostaTarefasDoSeuDia } from "./contrato.ts";
 import {
   type TarefasDeHoje as Hoje,
   montarTarefasDeHoje,
+  montarTarefasDoSeuDia,
   type Situacao,
   type Tarefa,
   type TarefaDoDia,
@@ -36,6 +37,7 @@ import type { PedidoDaTarefa } from "./lib/salvamento.ts";
 import "./lib/tarefas.css";
 
 export type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
+export { RascunhoRecuperado, ResolverConflito } from "./lib/conflito-de-sincronizacao.tsx";
 export { PrimeiraTarefa } from "./lib/primeira-tarefa.tsx";
 /** Para quem sai da conta: os identificadores de envio guardados neste navegador. */
 export { terminarEnvio as esquecerEnvios } from "./lib/retomada.ts";
@@ -195,13 +197,35 @@ function useEstadoDeTarefas(
       segurarEntrada: janela !== null,
       validar: validarTarefasDeHoje,
     });
+  const prioridades = useConsulta("tarefasDoSeuDia", {
+    validar(valor) {
+      const resposta = respostaTarefasDoSeuDia.safeParse(valor);
+      if (!resposta.success)
+        throw new FalhaDeDados("formato_invalido", "Não foi possível ler as tarefas.");
+      return {
+        ...resposta.data,
+        hoje: diaCivil(resposta.data.hoje),
+        fuso: lerFuso(resposta.data.fuso),
+        tarefas: resposta.data.tarefas.map((tarefa) => ({
+          ...tarefa,
+          id: tarefa.id as TarefaDoDia["id"],
+          due_on: tarefa.due_on ? diaCivil(tarefa.due_on) : null,
+          completed_at: tarefa.completed_at ? instante(tarefa.completed_at) : null,
+        })),
+      };
+    },
+  });
+  const guardadasDoSeuDia = useRef(new Map<string, TarefaDoDia>());
   useEffect(() => {
     if (!escrita) return;
-    const parar = escrita.observar(() => void revalidar());
+    const parar = escrita.observar(() => {
+      void revalidar();
+      void prioridades.revalidar();
+    });
     // A fila pode terminar a primeira leitura antes de o Painel começar a observá-la.
     void revalidar();
     return parar;
-  }, [escrita, revalidar]);
+  }, [escrita, revalidar, prioridades.revalidar]);
   useEffect(() => {
     if (!observarRetomada) {
       void revalidar();
@@ -240,6 +264,15 @@ function useEstadoDeTarefas(
 
   /** Pela mesma regra do serviço: contagem, ordem e quem sai do bloco. */
   function mostrar(tarefa: TarefaDoDia) {
+    prioridades.alterar((atual) => ({
+      ...atual,
+      tarefas: montarTarefasDoSeuDia(
+        [...atual.tarefas.filter((outra) => outra.id !== tarefa.id), tarefa],
+        relogio.agora(),
+        atual.fuso,
+      ),
+    }));
+    guardadasDoSeuDia.current.set(tarefa.id, tarefa);
     alterar(({ hoje, fuso, tarefas }) =>
       montarTarefasDeHoje({
         hoje,
@@ -318,13 +351,18 @@ function useEstadoDeTarefas(
       emAndamento.current.delete(id);
       querer(id, null);
       await revalidar();
+      await prioridades.revalidar();
     }
   }
 
   function concluir(id: string, concluida: boolean) {
     if (somenteLeitura && !escrita) return;
-    const gravada = ler()?.tarefas.find((tarefa) => tarefa.id === id);
+    const gravada =
+      ler()?.tarefas.find((tarefa) => tarefa.id === id) ??
+      prioridades.ler()?.tarefas.find((tarefa) => tarefa.id === id) ??
+      guardadasDoSeuDia.current.get(id);
     if (!gravada) return;
+    guardadasDoSeuDia.current.set(id, gravada);
     setFalha(null);
     querer(id, concluida ? "done" : "open");
     if (!emAndamento.current.has(id)) void enviarVontade(gravada);
@@ -350,6 +388,8 @@ function useEstadoDeTarefas(
     tentarDeNovo,
     demorado,
     atualizadoEm,
+    prioridades,
+    queridas,
     revalidar,
     janela,
     setJanela,
@@ -402,6 +442,47 @@ export function useTarefasDeHoje() {
   const estado = useContext(ContextoDeTarefas);
   if (!estado) throw new Error("Falta o ProvedorDeTarefas.");
   return estado;
+}
+
+export function useItensDeTarefasDoSeuDia() {
+  const { prioridades, queridas, concluir, somenteLeitura, escrita, falha } = useTarefasDeHoje();
+  const { navegacao } = useCliente();
+  const semPermissao =
+    prioridades.erro instanceof FalhaDeDados && prioridades.erro.codigo === "sem_permissao";
+  const itens = (semPermissao ? [] : (prioridades.dados?.tarefas ?? [])).flatMap((tarefa) => {
+    if (!tarefa.due_on || (queridas.get(tarefa.id) ?? tarefa.status) === "done") return [];
+    return [
+      {
+        id: tarefa.id,
+        registro: `tarefa:${tarefa.id}`,
+        titulo: tarefa.title,
+        dia: tarefa.due_on,
+        hora: tarefa.due_time ?? null,
+        origem: "Tarefas",
+        selecionar: () => {
+          navegacao.irPara("/tarefas");
+          const endereco = new URL(location.href);
+          endereco.searchParams.set("tarefa", tarefa.id);
+          history.replaceState(history.state, "", endereco);
+        },
+        ...(!(somenteLeitura && !escrita) && {
+          concluir: (valor: boolean) => concluir(tarefa.id, valor),
+        }),
+      },
+    ];
+  });
+  return {
+    id: "tarefas",
+    fuso: prioridades.dados?.fuso ?? null,
+    mensagem:
+      prioridades.erro instanceof FalhaDeDados && prioridades.erro.codigo === "sem_permissao"
+        ? "Você não tem acesso às tarefas."
+        : "Não foi possível atualizar as tarefas.",
+    itens,
+    erro: prioridades.erro || falha,
+    carregando: !prioridades.dados && !prioridades.erro,
+    tentarDeNovo: prioridades.tentarDeNovo,
+  };
 }
 
 export function ContadorDeTarefas() {

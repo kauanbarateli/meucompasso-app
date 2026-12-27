@@ -20,7 +20,7 @@ O alvo é um **nome** (`recuperacao-ensaio`, com sufixo opcional). O Docker prec
 |---|---|
 | `copia.ts` | `copiar`: completa ou trecho, conforme o que o destino tem. `consolidar`: o ponto do dia, montado no destino sem ler a origem |
 | `idade.ts` | lê a idade e a contagem de mudanças ainda não copiadas, sem suas chaves |
-| `politica.ts` | calcula alerta, incidente, pausa e prazo da reserva com relógio recebido por parâmetro |
+| `@app/base/politica-da-copia` | calcula alerta, incidente, pausa e prazo da reserva com relógio recebido por parâmetro |
 | `restauracao.ts` | `restaurar`: uma base nova e os arquivos a partir de um ponto, com as exclusões reaplicadas e os acessos derrubados. Recusa cópia velha ou incompleta |
 | `exclusoes.ts` | `registrarExclusao`: anota fora do banco o que foi apagado ou revogado, só identificadores |
 | `arquivos.ts` | que versões entram no ponto, levá-las ao destino, repor no armazenamento e contar o que não casa |
@@ -61,7 +61,7 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 - **Todo candidato é montado e conferido em uma base descartável do destino.** A completa usa o resumo do mesmo retrato do dump. O trecho usa as linhas e sequências já recolhidas, sem nova leitura na origem. Um trecho que falha leva a uma completa na mesma rodada. Se a completa falhar, a origem conserva a trilha e o último ponto publicado continua valendo, sujeito ao aviso de atraso.
 - A oficina usa o Postgres local, com acesso restrito à administração. O dono com marca da origem identifica a base desde a criação. A limpeza remove a base mesmo quando a rodada falha. A rodada seguinte recolhe só as sobras da própria rotina. O WAL pode conservar dados decifrados após a remoção. A oficina tem a mesma proteção do banco principal em servidor dedicado. O disco em produção deve ser cifrado (OP-11).
 - A rotina confere a oficina antes de ler a origem. Quando um trecho falha e a completa resolve, o diagnóstico informa o tipo e o código da falha do trecho.
-- **A origem só esquece depois de o destino publicar o ponto.** Uma cópia interrompida pode ser repetida e reaproveita os objetos válidos já gravados.
+- **A origem só esquece depois de o destino publicar o ponto.** Na rodada para o acervo independente, a confirmação na origem espera também a publicação completa no acervo; falha no transporte conserva a trilha para repetição. Uma cópia interrompida pode ser repetida e reaproveita os objetos válidos já gravados.
 - Mudança de esquema, volta no tempo da origem ou tabela esvaziada fazem outra completa. A mudança do gatilho ou da função no catálogo exige pedir uma completa. Captura ausente ou fora do modo sempre ativo impede a cópia.
 - A restauração recusa a cabeceira se faltar o manifesto anunciado ou se houver um manifesto mais novo guardado. A pessoa escolhe o ponto pelo número. O consolidado também recusa quando há um manifesto posterior à cabeceira. Na próxima cópia, a origem ainda tem as mudanças que não confirmou e pede uma completa se a marca não continuar a cabeceira.
 - A base é sempre nova. O serviço (`app_service`) só conecta após reaplicar exclusões, conferir os arquivos repostos e invalidar os acessos. Se parar antes disso, recomece em outra base com o mesmo ponto. O armazenamento reaproveita os objetos íntegros da tentativa anterior e preserva os que já existiam.
@@ -77,9 +77,13 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 
 - A captura (`captura.sql`) é aplicada pelo ensaio e pelos testes. **No serviço ela precisa virar migração**, e tabela nova passa a chamar `recovery.install()`.
 - Ao recriar o papel da cópia, mantenha-o sem superusuário e conceda `BYPASSRLS`, leitura de todas as contas e acesso de leitura e confirmação à trilha. O registro restrito vale nas sessões administrativas que tratam o conteúdo decifrado da oficina e do destino.
-- Se o papel da cópia recebe acesso por esquema, aplique as concessões abaixo depois da migração 1070 e antes da primeira cópia com esse esquema. Defina a variável `papel_da_copia` do `psql` com o nome do papel de cópia já provisionado. `BYPASSRLS` continua necessário para a leitura de todas as contas.
+- Se o papel da cópia recebe acesso por esquema, aplique as concessões abaixo depois da migração 202612271050 e antes da primeira cópia com esses esquemas. Defina a variável `papel_da_copia` do `psql` com o nome do papel de cópia já provisionado. `BYPASSRLS` continua necessário para a leitura de todas as contas.
 
   ```sql
+  GRANT USAGE ON SCHEMA sync_meta, activity_private TO :"papel_da_copia";
+  GRANT SELECT ON ALL TABLES IN SCHEMA activity_private TO :"papel_da_copia";
+  -- Leitura do diagnóstico (ADR 0064) e do registro dos interruptores (ADR 0076).
+  GRANT app_backup_diagnostico TO :"papel_da_copia";
   GRANT USAGE ON SCHEMA sync_meta TO :"papel_da_copia";
   GRANT SELECT ON sync_meta.journal_epoch TO :"papel_da_copia";
   ```
@@ -103,3 +107,7 @@ O [planejamento de expurgo](../../docs/provas/OP-06/guarda-simulada.ts) mantém 
 `pnpm vitest run infra/recuperacao` (precisa do Docker no ar). Os testes usam bases do contêiner da suíte como origem, oficina e destino.
 
 `node infra/recuperacao/medir.ts` repete a comparação das duas formas de trilha.
+
+## Executor externo
+
+`node infra/recuperacao/comando.ts <módulo-de-configuração>` executa uma rodada e termina. O módulo exporta `configurar()` com as portas `operacao` e `captura` de `ConfiguracaoDaRodada` em `comando.ts`; a chave e as credenciais pertencem somente a esse processo. A trava de sessão impede rodadas simultâneas enquanto a conexão que a detém permanece ativa. O comando usa a mesma publicação e confirmação no acervo das provas de recuperação. O adaptador de armazenamento real, o módulo de configuração e o agendador precisam ser providos e verificados antes da abertura pública; não há destino de produção configurado aqui.

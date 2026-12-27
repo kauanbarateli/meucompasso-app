@@ -74,7 +74,11 @@ describe("papéis do banco", () => {
     "recusa atender com a conexão de %s, que ignora as políticas",
     async (usuario) => {
       const banco = criarBanco(ambiente.configuracao(usuario));
-      const api = criarApi({ ...ambiente.fontes, banco });
+      const api = criarApi({
+        ...ambiente.fontes,
+        banco,
+        registrarFalhaDePapel: ambiente.fontes.registrar,
+      });
       const antes = ambiente.diagnosticos.length;
       try {
         const resposta = await api.tratar(
@@ -90,7 +94,10 @@ describe("papéis do banco", () => {
         );
 
         expect(resposta.status).toBe(503);
-        expect(ambiente.diagnosticos[antes]?.falha?.tipo).toBe("PapelRecusado");
+        expect(ambiente.diagnosticos[antes]).toMatchObject({
+          codigo: "indisponivel",
+          falha: { tipo: "PapelRecusado", sqlstate: null },
+        });
         expect(
           await ambiente.comoAdmin("SELECT 1 FROM test_notes WHERE owner_id = $1", [a.titular]),
         ).toEqual([]);

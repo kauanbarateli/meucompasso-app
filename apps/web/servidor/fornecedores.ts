@@ -51,10 +51,10 @@ export const FORNECEDORES: readonly Fornecedor[] = [
   {
     id: "google",
     nome: "Google",
-    papel: "Autorizar e consultar a lista de calendários",
+    papel: "Autorizar e consultar calendários e seus eventos",
     pais: "Ainda será definido na publicação",
     dados:
-      "Os dados da autorização e os códigos de acesso usados para consultar a lista de calendários, renovar ou encerrar o acesso.",
+      "Os dados da autorização e os códigos de acesso usados para consultar calendários e eventos, renovar ou encerrar o acesso.",
     situacao: "previsto",
     conectores: ["google"],
     enderecos: [],
