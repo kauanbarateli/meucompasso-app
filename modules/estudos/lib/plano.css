@@ -59,3 +59,47 @@
   border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
   padding: var(--mc-space-8) 0;
 }
+
+.plano-janela h2 {
+  margin: 0;
+  font: var(--mc-type-janela);
+  letter-spacing: var(--mc-type-janela-tracking);
+}
+.plano-janela > header {
+  margin-bottom: var(--mc-space-24);
+}
+.plano-janela .campo {
+  min-width: 0;
+}
+.plano-faixa > .campo {
+  flex: 1 1 calc(var(--mc-size-44) * 4);
+}
+.plano-janela fieldset legend {
+  width: 100%;
+  margin-bottom: var(--mc-space-8);
+  font: var(--mc-type-acao);
+}
+.plano-janela fieldset .selecao {
+  gap: var(--mc-space-8);
+}
+.plano-janela .plano-acoes {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding-top: var(--mc-space-20);
+}
+.plano-rotulo {
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+.plano-materia {
+  min-height: var(--mc-size-44);
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  padding: var(--mc-space-8) var(--mc-space-14);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}

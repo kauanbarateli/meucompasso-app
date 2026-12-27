@@ -280,19 +280,6 @@ button.conexoes-linha:hover {
   letter-spacing: var(--mc-type-acao-tracking);
 }
 
-.conexoes-formato label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mc-space-8);
-  min-height: var(--mc-size-40);
-}
-
-.conexoes-formato input {
-  width: var(--mc-size-20);
-  height: var(--mc-size-20);
-  accent-color: var(--mc-acao-horizonte);
-}
-
 .conexoes-calendarios {
   display: grid;
   gap: var(--mc-space-16);

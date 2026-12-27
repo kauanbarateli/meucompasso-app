@@ -14,8 +14,17 @@ import {
   useHistoricoDoDialogo,
   useProtegerRascunho,
 } from "@app/cliente/interface";
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape, Icone } from "@app/ui";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Botao,
+  Campo,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Icone,
+  Selecao,
+} from "@app/ui";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { encerrarCronometro, pausarCronometro, retomarCronometro } from "../dominio.ts";
 import { PerguntaDeDescarte, useDescarteDeSessao } from "./descarte-de-sessao.tsx";
 import { type EstadoDaSessao, estadoDaSessao } from "./sessao-contrato.ts";
@@ -53,6 +62,7 @@ export function SessaoDoPlano({
   aoRegistrado?: (() => void) | undefined;
 }) {
   const cliente = useCliente();
+  const idCampos = useId();
   const registros = useConsulta<{ items: Linha[] }>("sessoesDeEstudo", { mudaComDia: false });
   const [aberta, setAberta] = useState<"encerrar" | "registrar" | "corrigir" | null>(
     modoJanela ? "registrar" : null,
@@ -783,62 +793,60 @@ export function SessaoDoPlano({
                 ? "Corrigir sessão"
                 : "Registrar sessão"}
           </legend>
-          <label>
-            Dia{" "}
-            <input
-              type="date"
-              disabled={enviando}
-              value={dia}
-              onChange={(evento) => {
-                diaTocado.current = true;
-                avisarRascunho({ dia: evento.currentTarget.value });
-                setDia(evento.currentTarget.value);
-              }}
-            />
-          </label>
-          <label>
-            Minutos{" "}
-            <input
-              type="number"
-              disabled={enviando}
-              min="0"
-              max="10000000"
-              value={minutos}
-              onChange={(evento) => {
-                minutosTocados.current = true;
-                avisarRascunho({ minutos: evento.currentTarget.value });
-                setMinutos(evento.currentTarget.value);
-                setConfirmar(false);
-              }}
-            />
-          </label>
-          <label>
-            Observação{" "}
-            <textarea
-              maxLength={10000}
-              disabled={enviando}
-              value={observacao}
-              onChange={(evento) => {
-                observacaoTocada.current = true;
-                avisarRascunho({ observacao: evento.currentTarget.value });
-                setObservacao(evento.currentTarget.value);
-              }}
-            />
-          </label>
-          {planejada.lesson_id && (
-            <label>
-              <input
-                type="checkbox"
+          <Campo
+            id={`${idCampos}-dia`}
+            rotulo="Dia"
+            type="date"
+            disabled={enviando}
+            value={dia}
+            onChange={(evento) => {
+              diaTocado.current = true;
+              avisarRascunho({ dia: evento.currentTarget.value });
+              setDia(evento.currentTarget.value);
+            }}
+          />
+          <Campo
+            id={`${idCampos}-minutos`}
+            rotulo="Minutos"
+            type="number"
+            disabled={enviando}
+            min="0"
+            max="10000000"
+            value={minutos}
+            onChange={(evento) => {
+              minutosTocados.current = true;
+              avisarRascunho({ minutos: evento.currentTarget.value });
+              setMinutos(evento.currentTarget.value);
+              setConfirmar(false);
+            }}
+          />
+          <div className="campo">
+            <label htmlFor={`${idCampos}-observacao`}>Observação</label>
+            <div className="campo-controle">
+              <textarea
+                id={`${idCampos}-observacao`}
+                maxLength={10000}
                 disabled={enviando}
-                checked={concluirAula}
+                value={observacao}
                 onChange={(evento) => {
-                  aulaTocada.current = true;
-                  avisarRascunho({ concluirAula: evento.currentTarget.checked });
-                  setConcluirAula(evento.currentTarget.checked);
+                  observacaoTocada.current = true;
+                  avisarRascunho({ observacao: evento.currentTarget.value });
+                  setObservacao(evento.currentTarget.value);
                 }}
-              />{" "}
-              Marcar aula como concluída
-            </label>
+              />
+            </div>
+          </div>
+          {planejada.lesson_id && (
+            <Selecao
+              rotulo="Marcar aula como concluída"
+              disabled={enviando}
+              checked={concluirAula}
+              onChange={(evento) => {
+                aulaTocada.current = true;
+                avisarRascunho({ concluirAula: evento.currentTarget.checked });
+                setConcluirAula(evento.currentTarget.checked);
+              }}
+            />
           )}
           {confirmar && (
             <p role="alert">Mais de quatro horas. Confira os minutos e confirme para registrar.</p>
@@ -894,9 +902,9 @@ export function SessaoDoPlano({
           {registros.erro instanceof FalhaDeDados && registros.erro.codigo === "sem_permissao"
             ? "Você não tem permissão para ver a sessão."
             : "Não foi possível carregar a sessão. Confira a conexão."}{" "}
-          <button type="button" onClick={registros.tentarDeNovo}>
+          <Botao variante="texto" onClick={registros.tentarDeNovo}>
             Tentar novamente
-          </button>
+          </Botao>
         </p>
       )}
       {erro && <p role="alert">{erro}</p>}

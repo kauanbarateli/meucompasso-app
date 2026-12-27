@@ -120,10 +120,13 @@ export function RecomecoDoCofre({
         </p>
         <p>Os demais dados da conta continuam como estão.</p>
         <Campo
+          spellCheck={false}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
           id="cofre-recomeco-senha"
           rotulo="Senha da conta"
           type="password"
-          autoComplete="off"
           data-1p-ignore
           data-lpignore="true"
           data-bwignore

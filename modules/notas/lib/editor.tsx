@@ -211,7 +211,7 @@ export function Editor({
         {BOTOES.map(({ formato, nome, teclas, atalho }) => (
           <Botao
             key={formato}
-            variante="texto"
+            variante="suave"
             aria-pressed={marcados.has(formato)}
             aria-keyshortcuts={atalho}
             title={`${nome} (${teclas})`}
@@ -223,7 +223,7 @@ export function Editor({
           </Botao>
         ))}
         <Botao
-          variante="texto"
+          variante="suave"
           aria-expanded={pedindoLink}
           aria-pressed={marcados.has("link")}
           aria-keyshortcuts="Meta+K"

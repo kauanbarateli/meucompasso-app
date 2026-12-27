@@ -9,11 +9,20 @@ import {
   useRevalidar,
 } from "@app/cliente/interface";
 import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
-import { avisoSemServico, Botao, Esqueleto, Icone, type NomeIcone, TelaEstado } from "@app/ui";
+import {
+  avisoSemServico,
+  Botao,
+  CampoEscolha,
+  Esqueleto,
+  Icone,
+  type NomeIcone,
+  Selecao,
+  TelaEstado,
+} from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
 import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { type NotaNaLista, respostaCadernos, respostaNota, respostaNotas } from "../contrato.ts";
 import { escreverDocumento, lerDocumento, primeiraLinha } from "../dominio.ts";
 import { excluirNota, restaurarNota, useComando } from "./comandos.ts";
@@ -60,6 +69,7 @@ export function TelaNotas({
   extras?: readonly ExtraDaNota[];
 }) {
   const { dados: porta, ids, relogio } = useCliente();
+  const destinoId = useId();
   const revalidar = useRevalidar();
   const cadernos = useConsulta("cadernos", {
     mudaComDia: false,
@@ -486,20 +496,24 @@ export function TelaNotas({
   }
 
   if (!cadernos.dados || !todas.dados) {
-    return cadernos.erro || todas.erro ? (
-      <TelaEstado titulo="Notas" descricao="Não foi possível carregar as notas." icone="erro">
-        <Botao
-          variante="contorno"
-          onClick={() => {
-            cadernos.tentarDeNovo();
-            todas.tentarDeNovo();
-          }}
-        >
-          Tentar de novo
-        </Botao>
-      </TelaEstado>
-    ) : (
-      <Esqueleto rotulo="Carregando notas" />
+    return (
+      <div className="notas">
+        {cadernos.erro || todas.erro ? (
+          <TelaEstado titulo="Notas" descricao="Não foi possível carregar as notas." icone="erro">
+            <Botao
+              variante="contorno"
+              onClick={() => {
+                cadernos.tentarDeNovo();
+                todas.tentarDeNovo();
+              }}
+            >
+              Tentar de novo
+            </Botao>
+          </TelaEstado>
+        ) : (
+          <Esqueleto rotulo="Carregando notas" />
+        )}
+      </div>
     );
   }
 
@@ -531,9 +545,9 @@ export function TelaNotas({
   ) => (
     <li key={id}>
       {doFiltro.some((nota) => nota.id === id) && (
-        <input
-          type="checkbox"
-          aria-label={`Selecionar ${titulo}`}
+        <Selecao
+          somenteCaixa
+          rotulo={`Selecionar ${titulo}`}
           checked={selecao.escolhidos.has(id)}
           onChange={() => {}}
           onKeyDown={(evento) => selecao.teclado(evento, id)}
@@ -616,21 +630,20 @@ export function TelaNotas({
           >
             Excluir selecionadas
           </Botao>
-          <label>
-            Destino{" "}
-            <select
-              value={destinoDoLote}
-              onChange={(evento) => setDestinoDoLote(evento.currentTarget.value)}
-            >
-              <option value="">Escolha o destino</option>
-              <option value="quick">Notas rápidas</option>
-              {lista.map((caderno) => (
-                <option key={caderno.id} value={caderno.id}>
-                  {caderno.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CampoEscolha
+            id={destinoId}
+            rotulo="Destino"
+            value={destinoDoLote}
+            onChange={(evento) => setDestinoDoLote(evento.currentTarget.value)}
+          >
+            <option value="">Escolha o destino</option>
+            <option value="quick">Notas rápidas</option>
+            {lista.map((caderno) => (
+              <option key={caderno.id} value={caderno.id}>
+                {caderno.name}
+              </option>
+            ))}
+          </CampoEscolha>
           <Botao
             disabled={loteEmCurso || !destinoDoLote}
             onClick={() =>

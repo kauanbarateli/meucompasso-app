@@ -6,7 +6,7 @@
  */
 import { criarOperacao, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { avisoSemServico, Botao } from "@app/ui";
+import { avisoSemServico, Botao, CampoEscolha } from "@app/ui";
 import { useId, useRef, useState } from "react";
 
 interface Ligacao {
@@ -139,17 +139,19 @@ export function HabitoDoCurso({ curso }: { curso: string }) {
             Ao concluir uma sessão deste curso, o dia é marcado no hábito que você escolher. Sessões
             anteriores não contam, e você pode parar quando quiser.
           </p>
-          <label>
-            Hábito{" "}
-            <select value={escolha} onChange={(evento) => setEscolha(evento.currentTarget.value)}>
-              <option value="">Escolha um hábito</option>
-              {opcoes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.nome}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CampoEscolha
+            id={`${idDoTitulo}-habito`}
+            rotulo="Hábito"
+            value={escolha}
+            onChange={(evento) => setEscolha(evento.currentTarget.value)}
+          >
+            <option value="">Escolha um hábito</option>
+            {opcoes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nome}
+              </option>
+            ))}
+          </CampoEscolha>
           <Botao type="submit" variante="contorno" disabled={!escolha || enviando}>
             Contar neste hábito
           </Botao>

@@ -374,7 +374,8 @@ body {
 }
 
 .campo input,
-.campo select {
+.campo select,
+.campo--texto-longo textarea {
   width: 100%;
   height: var(--mc-size-44);
   padding: 0 var(--mc-space-14);
@@ -384,6 +385,27 @@ body {
   color: var(--mc-texto-principal);
   font: var(--mc-type-linha);
   letter-spacing: var(--mc-type-linha-tracking);
+}
+
+/* O mesmo controle do campo, com espaço para texto em várias linhas. */
+.campo--area textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--mc-size-44);
+  padding: var(--mc-space-10) var(--mc-space-12);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+  resize: vertical;
+}
+
+.campo--area textarea:disabled {
+  background: var(--mc-superficie-botao);
+  color: var(--mc-texto-discreto);
+  cursor: not-allowed;
 }
 
 .campo--linha {
@@ -446,7 +468,8 @@ body {
   opacity: 1;
 }
 
-.campo :is(input, select)[aria-invalid="true"] {
+.campo :is(input, select)[aria-invalid="true"],
+.campo--texto-longo textarea[aria-invalid="true"] {
   border-color: var(--mc-estado-erro);
 }
 
@@ -522,6 +545,10 @@ body {
   background: var(--mc-superficie-painel);
 }
 
+.selecao--radio input {
+  border-radius: var(--mc-radius-10);
+}
+
 .selecao--janela input:where(:not(:checked):not(:indeterminate)) {
   border-color: var(--mc-controle-caixa-janela);
   box-shadow: var(--mc-shadow-caixa-janela);
@@ -562,6 +589,18 @@ body {
 .selecao input:checked + .selecao-marca .selecao-check,
 .selecao input:indeterminate + .selecao-marca .selecao-menos {
   display: block;
+}
+
+.selecao--radio input:checked + .selecao-marca::after {
+  content: "";
+  position: absolute;
+  inset: var(--mc-space-6);
+  border-radius: var(--mc-radius-4);
+  background: var(--mc-superficie-painel);
+}
+
+.selecao--radio input:checked:disabled + .selecao-marca::after {
+  background: var(--mc-texto-discreto);
 }
 
 .lista {

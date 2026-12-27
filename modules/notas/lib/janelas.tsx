@@ -1,6 +1,7 @@
 /** "Nova nota rápida" e as janelas dos cadernos. */
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
 import {
+  AreaDeTexto,
   Botao,
   Campo,
   CampoEscolha,
@@ -179,28 +180,19 @@ export function JanelaDeNotaRapida({
         aoFechar();
       }}
     >
-      <div className="nota-anotacao">
-        <label htmlFor={`${base}-texto`}>Anotação</label>
-        <textarea
-          id={`${base}-texto`}
-          ref={campo}
-          rows={5}
-          // biome-ignore lint/a11y/noAutofocus: a janela abre para escrever.
-          autoFocus
-          value={texto}
-          aria-invalid={erro ? true : undefined}
-          aria-describedby={erro ? `${base}-erro` : undefined}
-          onChange={(evento) => {
-            setTexto(evento.currentTarget.value);
-            setErro(null);
-          }}
-        />
-        {erro && (
-          <p id={`${base}-erro`} className="nota-erro" role="alert">
-            {erro}
-          </p>
-        )}
-      </div>
+      <AreaDeTexto
+        id={`${base}-texto`}
+        rotulo="Anotação"
+        ref={campo}
+        rows={1}
+        autoFocus
+        value={texto}
+        erro={erro ?? undefined}
+        onChange={(evento) => {
+          setTexto(evento.currentTarget.value);
+          setErro(null);
+        }}
+      />
     </Janela>
   );
 }

@@ -40,6 +40,7 @@ let recusarPasse = false;
 let conflitoNoProximo = false;
 let perderRespostaDaTroca = false;
 let falharAntesDaTroca = false;
+let falhaDoItem: "recusado" | "perdido" | null = null;
 const listagemDeProva: { segurar: boolean; liberar: (() => void) | null } = {
   segurar: false,
   liberar: null,
@@ -126,7 +127,14 @@ await pagina.context().route("**/api/v1/comandos", async (rota) => {
     envioDeProva.segurar = false;
     envioDeProva.liberar = null;
   }
-  if (command === "criarItemDoCofre" || command === "editarItemDoCofre") envios.push(operation_id);
+  if (command === "criarItemDoCofre" || command === "editarItemDoCofre") {
+    envios.push(operation_id);
+    const falha = falhaDoItem;
+    falhaDoItem = null;
+    if (falha === "perdido") return rota.abort();
+    if (falha === "recusado")
+      return rota.fulfill({ json: { receipt: { result: "rejected", version: null } } });
+  }
   if (command === "editarItemDoCofre" && conflitoNoProximo) {
     conflitoNoProximo = false;
     return rota.fulfill({ json: { receipt: { result: "conflict", version: 2 } } });
@@ -214,6 +222,8 @@ await pagina.context().route("**/api/v1/comandos", async (rota) => {
 });
 
 const botao = (name: string) => pagina.getByRole("button", { name, exact: true });
+const item = (titulo: string, tipo: "Login" | "Nota segura" = "Login") =>
+  botao(`${titulo}, ${tipo}`);
 async function abrir() {
   await botao("Desbloquear").first().click();
   await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA);
@@ -227,7 +237,7 @@ async function guardar(titulo: string) {
   await pagina.getByLabel("Título").fill(titulo);
   await pagina.getByLabel("Senha", { exact: true }).fill("segredo-sintetico");
   await botao("Guardar").click();
-  await expect(botao(titulo)).toBeVisible();
+  await expect(item(titulo)).toBeVisible();
 }
 let errados = 0;
 async function provar(nome: string, prova: () => Promise<void>) {
@@ -241,6 +251,7 @@ async function provar(nome: string, prova: () => Promise<void>) {
   semRede = false;
   perderRespostaDoRecomeco = false;
   falharAntesDaTroca = false;
+  falhaDoItem = null;
   listagemDeProva.liberar?.();
   listagemDeProva.liberar = null;
   listagemDeProva.segurar = false;
@@ -308,13 +319,13 @@ await provar("lista em leitura não impede criar nem escolher item", async () =>
   await pagina.getByLabel("Título").fill("Item que inicia a leitura");
   await botao("Guardar").click();
   await expect.poll(() => listagemDeProva.liberar !== null).toBe(true);
-  await botao("Item para escolher durante leitura").click();
+  await item("Item para escolher durante leitura").click();
   await expect(
     pagina.getByRole("heading", { name: "Item para escolher durante leitura" }),
   ).toBeVisible();
   await botao("Novo item").click();
   await pagina.getByLabel("Título").fill("Rascunho durante atualização");
-  await botao("Item para escolher durante leitura").click();
+  await item("Item para escolher durante leitura").click();
   await expect(
     pagina.getByRole("heading", { name: "Descartar a edição que ainda não foi salva?" }),
   ).toBeVisible();
@@ -353,7 +364,7 @@ await provar(
     await expect(pagina.getByLabel("Senha", { exact: true })).toBeFocused();
     await expect(pagina.getByLabel("Usuário")).toHaveValue("Usuário sintético");
     await expect(pagina.getByLabel("Senha", { exact: true })).toHaveValue("Senha sintética");
-    await botao("Item alvo sintético").click();
+    await item("Item alvo sintético").click();
     await botao("Continuar editando").click();
     await expect(pagina.getByLabel("Título")).toHaveValue("Rascunho sintético");
     await botao("Trocar senha e chave").click();
@@ -371,7 +382,7 @@ await provar(
     await botao("Cancelar").click();
     await botao("Descartar alterações").click();
     await expect(pagina.getByLabel("Título")).toHaveCount(0);
-    await botao("Item alvo sintético").click();
+    await item("Item alvo sintético").click();
     await botao("Editar").click();
     await botao("Cancelar").click();
     await expect(
@@ -400,7 +411,7 @@ await provar(
     await guardar("Destino sintético");
     await botao("Novo item").click();
     await pagina.getByLabel("Título").fill("Primeiro rascunho");
-    await botao("Destino sintético").click();
+    await item("Destino sintético").click();
     await botao("Descartar alterações").click();
     await expect(botao("Editar")).toBeVisible();
     await botao("Editar").click();
@@ -597,7 +608,7 @@ await provar("não cancela o rascunho enquanto o envio está em curso", async ()
   await expect(botao("Gerar senha")).toBeDisabled();
   await expect(pagina.getByLabel("Título")).toHaveValue("Envio sintético em curso");
   envioDeProva.liberar?.();
-  await expect(botao("Envio sintético em curso")).toBeVisible();
+  await expect(item("Envio sintético em curso")).toBeVisible();
 });
 
 await provar("releitura impede editar ou excluir a versão antiga depois de guardar", async () => {
@@ -614,7 +625,7 @@ await provar("releitura impede editar ou excluir a versão antiga depois de guar
   await expect(botao("Editar")).toBeDisabled();
   await expect(botao("Excluir")).toBeDisabled();
   await expect(botao("Novo item")).toBeEnabled();
-  await expect(botao("Credencial sintética para releitura")).toBeEnabled();
+  await expect(item("Credencial sintética para releitura")).toBeEnabled();
   listagemDeProva.liberar?.();
   await expect(botao("Editar")).toBeEnabled();
   await expect(botao("Excluir")).toBeEnabled();
@@ -634,8 +645,55 @@ await provar("a nota também fica indisponível enquanto é enviada", async () =
   await expect(pagina.getByLabel("Nota", { exact: true })).toBeDisabled();
   await expect(pagina.getByLabel("Título")).toBeDisabled();
   envioDeProva.liberar?.();
-  await expect(botao("Nota sintética durante envio")).toBeVisible();
+  await expect(item("Nota sintética durante envio", "Nota segura")).toBeVisible();
 });
+
+await provar("campos do item desativam correção, capitalização e preenchimento", async () => {
+  await abrir();
+  await botao("Novo item").click();
+  for (const rotulo of ["Título", "Usuário", "Senha", "Endereço"]) {
+    const campo = pagina.getByLabel(rotulo, { exact: true });
+    await expect(campo).toHaveAttribute("spellcheck", "false");
+    await expect(campo).toHaveAttribute("autocomplete", "off");
+    await expect(campo).toHaveAttribute("autocorrect", "off");
+    await expect(campo).toHaveAttribute("autocapitalize", "off");
+  }
+  await pagina.getByLabel("Tipo").selectOption("note");
+  const nota = pagina.getByLabel("Nota", { exact: true });
+  await expect(nota).toHaveAttribute("spellcheck", "false");
+  await expect(nota).toHaveAttribute("autocomplete", "off");
+  await expect(nota).toHaveAttribute("autocorrect", "off");
+  await expect(nota).toHaveAttribute("autocapitalize", "off");
+});
+
+await provar("o olho anuncia a ação de mostrar ou ocultar a senha", async () => {
+  await abrir();
+  await guardar("Olho sintético");
+  await expect(botao("Mostrar senha").locator("svg.lucide-eye")).toBeVisible();
+  await botao("Mostrar senha").click();
+  await expect(botao("Ocultar senha").locator("svg.lucide-eye-off")).toBeVisible();
+});
+
+for (const falha of ["recusado", "perdido"] as const) {
+  await provar(`envio ${falha} devolve o foco ao último campo sem liberar uma dúvida`, async () => {
+    await abrir();
+    await botao("Novo item").click();
+    await pagina.getByLabel("Título").fill("Rascunho sintético de foco");
+    const usuario = pagina.getByLabel("Usuário", { exact: true });
+    await usuario.fill("pessoa-sintetica");
+    falhaDoItem = falha;
+    await botao("Guardar").click();
+    if (falha === "recusado") {
+      await expect(usuario).toBeEnabled();
+      await expect(usuario).toBeFocused();
+    } else {
+      await expect(usuario).toBeDisabled();
+      await expect(pagina.getByRole("group", { name: "Usuário" })).toBeFocused();
+      await expect(botao("Tentar mesmo envio")).toBeVisible();
+    }
+    await expect(usuario).toHaveValue("pessoa-sintetica");
+  });
+}
 
 await provar("passe vencido não prende a edição", async () => {
   await abrir();
@@ -645,7 +703,7 @@ await provar("passe vencido não prende a edição", async () => {
   passeVale = false; // seis minutos digitando: atividade na tela, nenhum pedido ao serviço
   await botao("Guardar").click();
   await expect(pagina.getByText(/Não recebemos o resultado/)).toHaveCount(0);
-  await expect(botao("Nota longa sintética")).toBeVisible();
+  await expect(item("Nota longa sintética")).toBeVisible();
   expect(envios.slice(antes)).toHaveLength(2);
   expect(envios[antes]).toBe(envios[antes + 1]);
 });
@@ -670,7 +728,7 @@ await provar("um item adulterado não esconde os outros", async () => {
   itens.set(item_id, { item_id, version: 1, envelope: ruim.toString("base64url") });
   await botao("Bloquear").click();
   await abrir();
-  await expect(botao("Item bom")).toBeVisible({ timeout: 3_000 });
+  await expect(item("Item bom")).toBeVisible({ timeout: 3_000 });
   await expect(botao("Item ilegível")).toBeVisible();
   await botao("Item ilegível").click();
   await expect(
@@ -700,7 +758,7 @@ await provar("renovação recusada conserva o rascunho e pede a senha", async ()
   recusarPasse = false;
   await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA);
   await botao("Confirmar senha e tentar de novo").click();
-  await expect(botao("Edição preservada sintética")).toBeVisible();
+  await expect(item("Edição preservada sintética")).toBeVisible();
 });
 await provar("conflito permite guardar a edição como cópia", async () => {
   await abrir();
@@ -711,7 +769,7 @@ await provar("conflito permite guardar a edição como cópia", async () => {
   await botao("Guardar").click();
   await expect(botao("Guardar como cópia")).toBeVisible();
   await botao("Guardar como cópia").click();
-  await expect(botao("Cópia do conflito")).toBeVisible();
+  await expect(item("Cópia do conflito")).toBeVisible();
 });
 await provar("recusa definitiva avisa que a edição foi perdida", async () => {
   await abrir();
@@ -963,14 +1021,14 @@ await provar("recupera em outro aparelho e repete a troca depois da resposta per
   await botao("Desbloquear").first().click();
   await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA_RECUPERADA);
   await botao("Desbloquear").click();
-  await expect(botao("Item preservado na troca")).toBeVisible({ timeout: 30_000 });
+  await expect(item("Item preservado na troca")).toBeVisible({ timeout: 30_000 });
 });
 
 await provar("troca voluntária mantém o item sem recifrá-lo", async () => {
   await botao("Desbloquear").first().click();
   await pagina.getByLabel("Senha do Cofre", { exact: true }).fill(SENHA_RECUPERADA);
   await botao("Desbloquear").click();
-  await expect(botao("Item preservado na troca")).toBeVisible({ timeout: 30_000 });
+  await expect(item("Item preservado na troca")).toBeVisible({ timeout: 30_000 });
   const antes = [...itens.values()][0]?.envelope;
   await botao("Trocar senha e chave").click();
   await pagina.getByLabel("Senha atual do Cofre").fill(SENHA_RECUPERADA);

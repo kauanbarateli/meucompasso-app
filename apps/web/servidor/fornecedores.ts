@@ -63,10 +63,11 @@ export const FORNECEDORES: readonly Fornecedor[] = [
   {
     id: "clickup",
     nome: "ClickUp",
-    papel: "Autorizar e ler as tarefas atribuídas a você",
+    papel:
+      "Autorizar e ler tarefas e, quando você confirmar, criar ou alterar tarefas, comentar e delegar",
     pais: "Ainda será definido na publicação",
     dados:
-      "Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso.",
+      "Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar ou alterar tarefas, publicar comentários ou mudar responsáveis, como descrição, prazo, campos escolhidos e texto do comentário.",
     situacao: "previsto",
     conectores: ["clickup"],
     enderecos: [],

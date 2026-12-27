@@ -9,6 +9,7 @@ import {
   useMemoriaDaConta,
 } from "@app/cliente/interface";
 import {
+  AreaDeTexto,
   avisoSemServico,
   Botao,
   Campo,
@@ -752,6 +753,7 @@ function Janela({
     <>
       <Dialogo
         ref={dialogo}
+        className="clickup-janela"
         inert={confirmando.current}
         aria-label={tarefa ? "Comentário e anotação" : "Criar no ClickUp"}
         focoAlternativoRef={botao}
@@ -785,7 +787,7 @@ function Janela({
           )}
           {aviso && <p role="status">{aviso}</p>}
           {pendente && (
-            <div role="status">
+            <div className="clickup-aviso" role="status">
               <p>
                 {tarefa
                   ? "Há um comentário pendente nesta tarefa. Resolva-o antes de publicar outro."
@@ -809,9 +811,9 @@ function Janela({
               <p>Fica somente aqui; não é enviada ao ClickUp.</p>
               {nota ? (
                 <>
-                  <label htmlFor={`${id}-nota`}>Sua anotação</label>
-                  <textarea
+                  <AreaDeTexto
                     id={`${id}-nota`}
+                    rotulo="Sua anotação"
                     maxLength={50_000}
                     value={notaTexto}
                     onChange={(e) => {
@@ -829,7 +831,7 @@ function Janela({
                   </Botao>
                   {guardado === notaTexto && <p role="status">Anotação guardada.</p>}
                   {outra && (
-                    <div>
+                    <div className="clickup-aviso">
                       <p role="alert">
                         A anotação mudou em outro lugar. Nada se perde até você escolher.
                       </p>
@@ -843,28 +845,31 @@ function Janela({
                           <p>{notaTexto || "Vazia"}</p>
                         </section>
                       </div>
-                      <Botao
-                        variante="contorno"
-                        onClick={() => {
-                          definirNota(outra);
-                          dadosAtuais.current.nota = dadosAtuais.current.notaOriginal = outra.text;
-                          definirNotaTexto(outra.text);
-                          definirGuardado(null);
-                          definirOutra(null);
-                        }}
-                      >
-                        Ficar com a guardada
-                      </Botao>
-                      <Botao
-                        variante="contorno"
-                        onClick={() => {
-                          definirNota(outra);
-                          definirOutra(null);
-                          void salvarNota(outra);
-                        }}
-                      >
-                        Guardar a minha
-                      </Botao>
+                      <div className="clickup-acoes">
+                        <Botao
+                          variante="contorno"
+                          onClick={() => {
+                            definirNota(outra);
+                            dadosAtuais.current.nota = dadosAtuais.current.notaOriginal =
+                              outra.text;
+                            definirNotaTexto(outra.text);
+                            definirGuardado(null);
+                            definirOutra(null);
+                          }}
+                        >
+                          Ficar com a guardada
+                        </Botao>
+                        <Botao
+                          variante="contorno"
+                          onClick={() => {
+                            definirNota(outra);
+                            definirOutra(null);
+                            void salvarNota(outra);
+                          }}
+                        >
+                          Guardar a minha
+                        </Botao>
+                      </div>
                     </div>
                   )}
                 </>
@@ -926,12 +931,13 @@ function Janela({
                 />
                 {config && (
                   <>
-                    <fieldset>
+                    <fieldset className="clickup-grupo">
                       <legend>Responsáveis</legend>
                       {config.membros.map((m) => (
                         <Selecao
                           key={m.id}
                           rotulo={m.nome}
+                          superficie="janela"
                           checked={selecionados.includes(m.id)}
                           onChange={(e) =>
                             (() => {
@@ -996,12 +1002,13 @@ function Janela({
                         if (c.tipo === "labels") {
                           const escolhidas = atual ? (JSON.parse(atual) as string[]) : [];
                           return (
-                            <fieldset key={c.id}>
+                            <fieldset className="clickup-grupo" key={c.id}>
                               <legend>{c.nome} (obrigatório)</legend>
                               {c.opcoes.map((o) => (
                                 <Selecao
                                   key={o.id}
                                   rotulo={o.nome}
+                                  superficie="janela"
                                   checked={escolhidas.includes(o.id)}
                                   onChange={(e) =>
                                     alterar(
@@ -1062,9 +1069,9 @@ function Janela({
                 )}
               </>
             )}
-            <label htmlFor={`${id}-texto`}>{tarefa ? "Comentário" : "Descrição"}</label>
-            <textarea
+            <AreaDeTexto
               id={`${id}-texto`}
+              rotulo={tarefa ? "Comentário" : "Descrição"}
               maxLength={50_000}
               rows={6}
               value={texto}
@@ -1077,6 +1084,7 @@ function Janela({
             {tarefa && (
               <Selecao
                 rotulo="Avisar todos os participantes no ClickUp"
+                superficie="janela"
                 checked={avisar}
                 onChange={(e) => {
                   dadosAtuais.current.avisar = e.currentTarget.checked;

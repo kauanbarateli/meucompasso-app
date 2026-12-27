@@ -1,10 +1,11 @@
 "use client";
 
 import { useCliente } from "@app/cliente/interface";
-import { Botao, Campo } from "@app/ui";
+import { Botao, Campo, Lista, Selecao } from "@app/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { prepararResposta } from "../dominio.ts";
 import { ComporGmail } from "./compor-gmail.tsx";
+import "./gmail.css";
 
 type Anexo = {
   id: string;
@@ -251,80 +252,83 @@ export function PesquisaGmail({
       </Botao>
     );
   return (
-    <section aria-labelledby={`${id}-titulo`}>
+    <section className="drive-gmail-painel" aria-labelledby={`${id}-titulo`}>
       <h2 id={`${id}-titulo`}>Pesquisar no Gmail</h2>
       <p>
         O acesso ao Gmail é restrito. Autorize cada conta em Ajustes, Contas e conexões. Nada é
         indexado nem guardado aqui.
       </p>
-      <Botao variante="contorno" disabled={!disponivel} onClick={() => mudarComposicao("nova")}>
-        Escrever mensagem
-      </Botao>
-      <form onSubmit={pesquisar}>
-        <Campo
-          id={`${id}-texto`}
-          rotulo="Texto"
-          value={texto}
-          maxLength={200}
-          autoComplete="off"
-          onChange={(e) => mudarTexto(e.currentTarget.value)}
+      <div className="gmail-acoes">
+        <Botao variante="contorno" disabled={!disponivel} onClick={() => mudarComposicao("nova")}>
+          Escrever mensagem
+        </Botao>
+      </div>
+      <form className="gmail-pesquisa" onSubmit={pesquisar}>
+        <div className="gmail-campos">
+          <Campo
+            id={`${id}-texto`}
+            rotulo="Texto"
+            value={texto}
+            maxLength={200}
+            autoComplete="off"
+            onChange={(e) => mudarTexto(e.currentTarget.value)}
+          />
+          <Campo
+            id={`${id}-remetente`}
+            rotulo="Remetente"
+            value={remetente}
+            maxLength={254}
+            autoComplete="off"
+            onChange={(e) => mudarRemetente(e.currentTarget.value)}
+          />
+          <Campo
+            id={`${id}-depois`}
+            rotulo="A partir de"
+            type="date"
+            value={depois}
+            onChange={(e) => mudarDepois(e.currentTarget.value)}
+          />
+          <Campo
+            id={`${id}-antes`}
+            rotulo="Até"
+            type="date"
+            value={antes}
+            onChange={(e) => mudarAntes(e.currentTarget.value)}
+          />
+        </div>
+        <Selecao
+          rotulo="Somente com anexo"
+          checked={comAnexo}
+          onChange={(e) => mudarComAnexo(e.currentTarget.checked)}
         />
-        <Campo
-          id={`${id}-remetente`}
-          rotulo="Remetente"
-          value={remetente}
-          maxLength={254}
-          autoComplete="off"
-          onChange={(e) => mudarRemetente(e.currentTarget.value)}
-        />
-        <Campo
-          id={`${id}-depois`}
-          rotulo="A partir de"
-          type="date"
-          value={depois}
-          onChange={(e) => mudarDepois(e.currentTarget.value)}
-        />
-        <Campo
-          id={`${id}-antes`}
-          rotulo="Até"
-          type="date"
-          value={antes}
-          onChange={(e) => mudarAntes(e.currentTarget.value)}
-        />
-        <label>
-          <input
-            type="checkbox"
-            checked={comAnexo}
-            onChange={(e) => mudarComAnexo(e.currentTarget.checked)}
-          />{" "}
-          Somente com anexo
-        </label>
         {disponiveis.length > 0 && (
-          <fieldset>
+          <fieldset className="gmail-grupo">
             <legend>Contas para pesquisar</legend>
             {disponiveis.map((conta) => (
-              <label key={conta.conta}>
-                <input
-                  type="checkbox"
-                  checked={contas.includes(conta.conta)}
-                  onChange={(e) => {
-                    const marcada = e.currentTarget.checked;
-                    mudarContas((atuais) =>
-                      marcada ? [...atuais, conta.conta] : atuais.filter((x) => x !== conta.conta),
-                    );
-                  }}
-                />{" "}
-                {conta.nome} {conta.falha === "reconectar" && "· Precisa reconectar"}
-              </label>
+              <Selecao
+                key={conta.conta}
+                rotulo={
+                  conta.falha === "reconectar" ? `${conta.nome} · Precisa reconectar` : conta.nome
+                }
+                checked={contas.includes(conta.conta)}
+                onChange={(e) => {
+                  const marcada = e.currentTarget.checked;
+                  mudarContas((atuais) =>
+                    marcada ? [...atuais, conta.conta] : atuais.filter((x) => x !== conta.conta),
+                  );
+                }}
+              />
             ))}
           </fieldset>
         )}
-        <Botao type="submit" disabled={ocupado || disponivel !== true || contas.length === 0}>
-          Pesquisar
-        </Botao>{" "}
-        <Botao type="button" variante="contorno" onClick={fechar}>
-          Fechar
-        </Botao>
+        <div className="gmail-acoes">
+          <Botao type="submit" disabled={ocupado || disponivel !== true || contas.length === 0}>
+            Pesquisar
+          </Botao>
+          <Botao type="button" variante="contorno" onClick={fechar}>
+            Fechar
+          </Botao>
+        </div>
       </form>
       {ocupado && <p role="status">Consultando contas…</p>}
       {disponivel === false && (
@@ -341,7 +345,7 @@ export function PesquisaGmail({
         <p role="status">Nenhuma conta Google disponível. Conecte uma conta em Ajustes.</p>
       )}
       {resultado?.resultados.map((conta) => (
-        <section key={conta.conta}>
+        <section className="gmail-conta" key={conta.conta}>
           <h3>{conta.nome}</h3>
           {conta.falha && (
             <p role="status">
@@ -353,7 +357,7 @@ export function PesquisaGmail({
             </p>
           )}
           {!conta.falha && !conta.mensagens.length && <p>Nenhuma mensagem encontrada.</p>}
-          <ul>
+          <Lista className="gmail-linhas" compacta>
             {conta.mensagens.map((item) => (
               <li key={item.id}>
                 <Botao
@@ -366,20 +370,20 @@ export function PesquisaGmail({
                 · {item.remetente} · {item.data} {item.anexos.length > 0 && "· Com anexo"}
               </li>
             ))}
-          </ul>
+          </Lista>
         </section>
       ))}
       {mensagem && (
-        <section aria-label="Mensagem">
+        <section className="gmail-mensagem" aria-label="Mensagem">
           <h3>{mensagem.assunto || "Sem assunto"}</h3>
           <p>
             {mensagem.remetente} · {mensagem.data}
           </p>
           {mensagem.resposta && (
-            <div>
+            <div className="gmail-acoes">
               <Botao variante="contorno" onClick={() => mudarComposicao("responder")}>
                 Responder
-              </Botao>{" "}
+              </Botao>
               <Botao variante="contorno" onClick={() => mudarComposicao("todos")}>
                 Responder a todos
               </Botao>
@@ -390,7 +394,7 @@ export function PesquisaGmail({
           {mensagem.links.length > 0 && (
             <>
               <h4>Destinos da mensagem</h4>
-              <ul>
+              <Lista className="gmail-linhas" compacta>
                 {mensagem.links.map((link) => (
                   <li key={link}>
                     <a href={link} target="_blank" rel="noopener noreferrer">
@@ -398,20 +402,20 @@ export function PesquisaGmail({
                     </a>
                   </li>
                 ))}
-              </ul>
+              </Lista>
             </>
           )}
           {mensagem.anexos.length > 0 && (
             <>
               <h4>Anexos</h4>
               <p>Guardar anexo ainda não está disponível.</p>
-              <ul>
+              <Lista className="gmail-linhas" compacta>
                 {mensagem.anexos.map((anexo) => (
                   <li key={anexo.id}>
                     {anexo.nome} · {anexo.tipo}
                   </li>
                 ))}
-              </ul>
+              </Lista>
             </>
           )}
         </section>

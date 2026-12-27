@@ -26,6 +26,7 @@ import {
   ClipboardList,
   Clock3,
   CloudOff,
+  Copy,
   CreditCard,
   Crop,
   Ellipsis,
@@ -49,6 +50,7 @@ import {
   List,
   LoaderCircle,
   LockKeyhole,
+  LockKeyholeOpen,
   Mail,
   Minus,
   NotebookPen,
@@ -61,6 +63,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  ShieldCheck,
   SlidersHorizontal,
   Sprout,
   SquareCheckBig,
@@ -69,6 +72,7 @@ import {
   TvMinimal,
   UserRound,
   Utensils,
+  Vault,
   Wallet,
   X,
 } from "lucide-react";
@@ -197,6 +201,8 @@ const icones = {
   "circulo-ponto": CircleDot,
   "circulo-tracejado": CircleDashed,
   concluido: CheckCircle2,
+  copiar: Copy,
+  cofre: Vault,
   detalhe: ChevronDown,
   "credit-card": CreditCard,
   erro: AlertCircle,
@@ -224,6 +230,8 @@ const icones = {
   "relogio-leitura": Clock3,
   "ritmo-leitura": ChartColumn,
   permissao: LockKeyhole,
+  "permissao-aberta": LockKeyholeOpen,
+  protecao: ShieldCheck,
   plug: Plug,
   repetir: RefreshCw,
   "seta-diagonal": ArrowUpRight,
@@ -328,6 +336,36 @@ export function Campo({
         />
         {acao}
         {disabled && !acao && <Icone nome="permissao" className="campo-cadeado" />}
+      </div>
+      {erro && (
+        <span id={`${id}-erro`} role="alert" className="erro">
+          {erro}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Campo para texto de mais de uma linha, com o mesmo rótulo e erro dos demais campos. */
+export function AreaDeTexto({
+  rotulo,
+  erro,
+  id,
+  "aria-describedby": descritoPor,
+  ...props
+}: ComponentProps<"textarea"> & { rotulo: string; erro?: string | undefined; id: string }) {
+  const descricoes =
+    [descritoPor, erro ? `${id}-erro` : undefined].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className="campo campo--area">
+      <label htmlFor={id}>{rotulo}</label>
+      <div className="campo-controle">
+        <textarea
+          id={id}
+          aria-invalid={erro ? true : undefined}
+          aria-describedby={descricoes}
+          {...props}
+        />
       </div>
       {erro && (
         <span id={`${id}-erro`} role="alert" className="erro">
@@ -459,6 +497,28 @@ export function Selecao({
         </span>
       </span>
       {!somenteCaixa && <span>{rotulo}</span>}
+      {disabled && <Icone nome="permissao" className="icone--pequeno" />}
+    </label>
+  );
+}
+
+/** Uma escolha entre várias: o desenho da caixa de marcar, redondo. */
+export function Radio({
+  rotulo,
+  superficie = "painel",
+  disabled,
+  ...props
+}: Omit<ComponentProps<"input">, "type"> & {
+  rotulo: string;
+  superficie?: "painel" | "janela";
+}) {
+  return (
+    <label className={`selecao selecao--radio${superficie === "janela" ? " selecao--janela" : ""}`}>
+      <span className="selecao-caixa">
+        <input type="radio" disabled={disabled} {...props} />
+        <span className="selecao-marca" aria-hidden="true" />
+      </span>
+      <span>{rotulo}</span>
       {disabled && <Icone nome="permissao" className="icone--pequeno" />}
     </label>
   );

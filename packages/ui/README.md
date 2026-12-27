@@ -35,7 +35,11 @@ Se o gesto monta a janela, passe o `currentTarget` do evento como `acionador`. P
 
 `focoInicialRef` permite escolher outro foco inicial. Ele vale só no momento da abertura: se a página estava coberta e o foco não pôde entrar, o primeiro foco seguinte é o que a pessoa escolher. Para seleção diretamente sobre Janela, use `superficie="janela"`; sobre Painel, o padrão.
 
+`AreaDeTexto` oferece rótulo, erro e controle multilinha com a mesma aparência de `Campo`; o conteúdo continua sob controle de quem a usa.
+
 Para uma escolha dentro do texto, use `<CampoEscolha id="prazo" rotulo="Prazo" variante="linha">…</CampoEscolha>`: a tipografia é herdada e o rótulo fica disponível ao leitor de tela.
+
+`<Radio name="formato" rotulo="Editável" …>` é a escolha única, com o desenho da caixa de marcar em círculo; agrupe com `fieldset` e `legend` sem moldura. Para texto de várias linhas, use `AreaDeTexto`.
 
 Componentes não definem margem externa; a tela é responsável pelo espaçamento entre eles.
 

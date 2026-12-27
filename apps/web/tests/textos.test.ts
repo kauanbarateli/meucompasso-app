@@ -129,6 +129,22 @@ describe("a política de agora", () => {
   });
 });
 
+it("explica as áreas que já entram na cópia local e a escrita confirmada no ClickUp", () => {
+  const secoes = versaoAtual("privacidade").secoes;
+  const mac =
+    secoes.find(({ titulo }) => titulo === "No aplicativo para Mac")?.paragrafos?.join(" ") ?? "";
+  for (const trecho of ["projetos e vínculos", "cursos", "planos", "sessões de estudo"])
+    expect(mac).toContain(trecho);
+  const clickup = FORNECEDORES.find(({ id }) => id === "clickup");
+  expect(clickup?.papel).toContain("quando você confirmar");
+  for (const trecho of ["criar ou alterar tarefas", "comentários", "responsáveis"])
+    expect(clickup?.dados).toContain(trecho);
+  const acoes =
+    secoes.find(({ titulo }) => titulo === "Ações em outros serviços")?.paragrafos?.join(" ") ?? "";
+  expect(acoes).toContain("restritos ao simulador nesta etapa");
+  expect(acoes).not.toContain("nenhum serviço está ligado");
+});
+
 it("o nome do produto não está escrito no texto: vem de produto.json", () => {
   expect(JSON.stringify(TEXTOS)).not.toMatch(/compasso/i);
 });

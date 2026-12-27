@@ -1134,6 +1134,12 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   const primeiraParte = situacao.data.parts[0];
   expect(primeiraParte).toBeDefined();
   if (!primeiraParte) throw new Error("A parte esperada não existe.");
+  // Saber o endereço da parte de A não permite a B baixá-la nem descobrir se ela existe.
+  const deAParaB = await ver(api, primeiraParte.url, outra);
+  const inexistenteParaB = await ver(api, `${ROTA}/${ambiente.novoId()}/1`, outra);
+  expect(deAParaB.status).toBe(404);
+  expect(inexistenteParaB.status).toBe(404);
+  expect(await deAParaB.json()).toEqual(await inexistenteParaB.json());
   const dados: RegistroExportado[] = [];
   const leitura: string[] = [];
   for (const { url } of situacao.data.parts) {

@@ -178,7 +178,7 @@ export default {
     {
       titulo: "Ações em outros serviços",
       paragrafos: [
-        "Hoje nenhum serviço está ligado ao {produto}: nada disto é guardado.",
+        "Uma ação em outro serviço só é enviada quando você a confirma. A escrita no ClickUp e o envio pelo Gmail estão restritos ao simulador nesta etapa.",
         "Se houver uma ação em outro serviço para você confirmar, guardamos o que mudaria e onde, com o texto, até ela terminar. Proposta sem resposta é cancelada, e o texto sai em até 33 dias. Se o resultado ficar em dúvida, o texto fica até você resolver. Depois fica o histórico, sem o texto, por até 93 dias.",
       ],
     },
@@ -218,7 +218,7 @@ export default {
     {
       titulo: "No aplicativo para Mac",
       paragrafos: [
-        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos, notas, perfis do Painel e compromissos e reservas da Agenda, com os eventos das contas Google que você mostra nela, para você ler sem internet. A chave fica no Chaveiro do Mac.",
+        "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos, notas, projetos e vínculos, cursos, planos e sessões de estudo, perfis do Painel e compromissos e reservas da Agenda, com os eventos das contas Google que você mostra nela, para você ler sem internet. A chave fica no Chaveiro do Mac.",
         "Também ficam ali, cifradas, as mudanças feitas sem internet que ainda não foram enviadas, inclusive o texto das capturas e das notas.",
         "A cópia não entra no backup do Mac. Ela é apagada quando você sai da conta pelo aplicativo ou quando o serviço confirma que a conta foi excluída. Se outra conta entrar sem você sair, a cópia da anterior continua no Mac, separada.",
         "Com os alertas ligados, o app guarda ali, cifrada, a relação dos seus próximos avisos, e o macOS guarda a hora de cada um e o texto: “Você tem um aviso”, ou o título, se você escolher mostrar. Os alertas agendados saem quando você sai da conta, quando outra conta entra ou quando você os desliga.",
@@ -234,7 +234,7 @@ export default {
         "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
         "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
         "Google: autorizar o acesso, consultar calendários e eventos, criar, alterar ou excluir eventos quando você pedir e entregar os arquivos que você escolher. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar calendários, eventos e os arquivos do Drive que você escolheu, inclusive para baixar os que você mandar copiar, e para renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar, alterar ou excluir eventos, como título, horário, local e descrição, e sua escolha sobre avisar os convidados. Previsto para a publicação.",
-        "ClickUp: autorizar e ler as tarefas atribuídas a você. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Previsto para a publicação.",
+        "ClickUp: autorizar e ler tarefas e, quando você confirmar, criar ou alterar tarefas, comentar e delegar. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para ler os espaços, as listas e as tarefas, renovar ou encerrar o acesso. Também recebe os dados que você confirmar para criar ou alterar tarefas, publicar comentários ou mudar responsáveis, como descrição, prazo, campos escolhidos e texto do comentário. Previsto para a publicação.",
       ],
     },
     {

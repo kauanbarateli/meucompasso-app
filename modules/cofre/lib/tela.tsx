@@ -128,7 +128,7 @@ function SobreAProtecao({ acionador, aoFechar }: { acionador: HTMLElement; aoFec
     >
       <DialogoCabecalho>
         <h2 id="cofre-protecao-titulo">Proteção do Cofre</h2>
-        <Botao variante="texto" aria-label="Fechar" onClick={fechar}>
+        <Botao variante="texto" className="dialogo-fechar" aria-label="Fechar" onClick={fechar}>
           <Icone nome="fechar" />
         </Botao>
       </DialogoCabecalho>
@@ -699,6 +699,7 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
                 else interromper();
               }}
             >
+              <Icone nome="permissao" tamanho={16} />
               Bloquear
             </Botao>
           </div>
@@ -795,6 +796,7 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
                     : "Crie uma senha própria e guarde a chave de recuperação."}
               </p>
               <Botao className="cofre-acao-principal" onClick={iniciar}>
+                <Icone nome="permissao-aberta" tamanho={16} />
                 {rotulo}
               </Botao>
               <Botao variante="texto" onClick={abrirProtecao}>
@@ -854,10 +856,13 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
                 antes de guardar itens.
               </p>
               <Campo
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
                 id="cofre-senha-abertura"
                 rotulo="Senha do Cofre"
                 type="password"
-                autoComplete="off"
                 data-1p-ignore
                 data-lpignore="true"
                 data-bwignore
@@ -908,10 +913,13 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
               </p>
               {retomada && <p>A chave anterior será substituída ao gerar uma nova.</p>}
               <Campo
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
                 id="cofre-senha-propria"
                 rotulo="Senha do Cofre"
                 type="password"
-                autoComplete="off"
                 data-1p-ignore
                 data-lpignore="true"
                 data-bwignore
@@ -990,23 +998,27 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
               <p>Digite os dois grupos indicados.</p>
               <div className="cofre-acoes">
                 <Campo
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
                   id="cofre-grupo-um"
                   rotulo={`Grupo ${grupos[0] + 1}`}
                   value={primeiro}
                   disabled={ocupado}
                   maxLength={4}
-                  autoComplete="off"
-                  spellCheck={false}
                   onChange={(evento) => setPrimeiro(evento.target.value)}
                 />
                 <Campo
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
                   id="cofre-grupo-dois"
                   rotulo={`Grupo ${grupos[1] + 1}`}
                   value={segundo}
                   disabled={ocupado}
                   maxLength={4}
-                  autoComplete="off"
-                  spellCheck={false}
                   onChange={(evento) => setSegundo(evento.target.value)}
                 />
               </div>

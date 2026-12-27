@@ -3,6 +3,7 @@
   display: grid;
   gap: var(--mc-space-18);
   min-width: 0;
+  padding: var(--mc-space-22) var(--mc-space-34) var(--mc-space-24);
 }
 
 .notas-topo {
@@ -40,7 +41,10 @@
 
 .notas-colunas {
   display: grid;
-  grid-template-columns: minmax(0, 329px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, calc(var(--mc-size-216) + var(--mc-size-61) + var(--mc-size-52))) minmax(
+      0,
+      1fr
+    );
   gap: var(--mc-space-18);
   align-items: start;
 }
@@ -161,9 +165,10 @@
   justify-self: start;
 }
 
-.nota-titulo {
+.nota-aberta .nota-titulo {
   box-sizing: border-box;
   width: 100%;
+  height: auto;
   padding: 0;
   border: 0;
   border-radius: var(--mc-radius-4);
@@ -212,6 +217,22 @@
   gap: var(--mc-space-4);
 }
 
+.nota-barra {
+  padding: var(--mc-space-8);
+  border: var(--mc-stroke-1) solid var(--mc-superficie-borda);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-campo);
+}
+
+.nota-relacoes {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.nota-relacoes:empty,
+.nota-relacoes .esqueleto {
+  display: none;
+}
+
 .nota-barra [aria-pressed="true"] {
   background: var(--mc-superficie-selecao);
 }
@@ -222,7 +243,7 @@
 
 .nota-texto .ProseMirror {
   position: relative;
-  min-height: 240px;
+  min-height: calc(var(--mc-size-216) + var(--mc-size-24));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: var(--mc-type-paragrafo);
@@ -255,27 +276,6 @@
 .nota-texto a {
   color: inherit;
   text-decoration: underline;
-}
-
-.nota-anotacao {
-  display: grid;
-  gap: var(--mc-space-8);
-}
-
-.nota-anotacao label {
-  font: var(--mc-type-linha-forte);
-}
-
-.nota-anotacao textarea {
-  box-sizing: border-box;
-  width: 100%;
-  resize: vertical;
-  padding: var(--mc-space-12);
-  font: var(--mc-type-corpo);
-  color: var(--mc-texto-principal);
-  background: var(--mc-superficie-botao);
-  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
-  border-radius: var(--mc-radius-10);
 }
 
 .nota-erro {
@@ -392,6 +392,23 @@
   outline-offset: var(--mc-stroke-1);
 }
 
+/* O título e o texto recuam em relação ao divisor do cabeçalho, como no quadro. */
+@media (min-width: 720px) {
+  .nota-aberta > .campo,
+  .nota-aberta > .nota-situacao,
+  .nota-aberta > .nota-problema,
+  .nota-aberta > .nota-editor,
+  .nota-aberta > .nota-relacoes {
+    margin-inline: var(--mc-space-24);
+  }
+}
+
+@media (width < 900px) {
+  .notas {
+    padding-inline: var(--mc-space-16);
+  }
+}
+
 /* Estreita: lista e nota se alternam. */
 @media (max-width: 719px) {
   .notas-colunas {
@@ -448,4 +465,8 @@
 }
 .notas-cartoes > li > .menu-contexto {
   flex: 1;
+}
+
+.notas-cartoes > li > .selecao {
+  flex: none;
 }

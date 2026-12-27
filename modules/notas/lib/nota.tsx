@@ -1,7 +1,7 @@
 /** A nota aberta: caderno, título, situação do salvamento e o editor. */
 import { useCliente, useHistoricoDaJanela } from "@app/cliente/interface";
 import { AvisoDeRascunho } from "@app/cliente/rascunhos-interface";
-import { Botao, CampoEscolha, Icone } from "@app/ui";
+import { Botao, Campo, CampoEscolha, Icone } from "@app/ui";
 import { type ComponentType, useEffect, useId, useRef, useState } from "react";
 import { LIMITES, respostaVersoes } from "../contrato.ts";
 import {
@@ -210,11 +210,13 @@ export function NotaAberta({
           Excluir nota
         </Botao>
       </div>
-      {!nova && extras.map(({ id, Acao }) => <Acao key={id} nota={{ id: salvamento.id }} />)}
-      <label htmlFor={`${base}-titulo`} className="leitor">
-        Título
-      </label>
-      <input
+      {!nova &&
+        extras
+          .filter(({ id }) => id !== "projetos")
+          .map(({ id, Acao }) => <Acao key={id} nota={{ id: salvamento.id }} />)}
+      <Campo
+        rotulo="Título"
+        rotuloOculto
         id={`${base}-titulo`}
         ref={tituloRef}
         className="nota-titulo"
@@ -293,6 +295,15 @@ export function NotaAberta({
         parado={conferindo}
         aoMudar={(content) => salvamento.digitar({ ...salvamento.rascunho(), content })}
       />
+      {!nova && (
+        <div className="nota-relacoes">
+          {extras
+            .filter(({ id }) => id === "projetos")
+            .map(({ id, Acao }) => (
+              <Acao key={id} nota={{ id: salvamento.id }} />
+            ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -90,7 +90,7 @@ export async function tabelasComTitular(ambiente: Ambiente) {
     `SELECT format('%I.%I', n.nspname, c.relname) AS nome
        FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
        JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE a.attname = 'owner_id' AND NOT a.attisdropped AND c.relkind = 'r'
+      WHERE a.attname = 'owner_id' AND NOT a.attisdropped AND c.relkind IN ('r', 'p')
         AND left(n.nspname, 3) <> 'pg_' ORDER BY 1`,
   );
   return linhas.map(({ nome }) => nome);

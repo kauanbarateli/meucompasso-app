@@ -13,6 +13,7 @@ import {
   useMemoriaDaConta,
 } from "@app/cliente/interface";
 import {
+  AreaDeTexto,
   avisoSemServico,
   Botao,
   Campo,
@@ -572,6 +573,7 @@ function Janela({
       <Dialogo
         ref={janela}
         inert={Boolean(naConfirmacao)}
+        className="clickup-janela"
         aria-label="Alterar no ClickUp"
         onClose={() => {
           limparRascunho();
@@ -627,7 +629,7 @@ function Janela({
                 }
               />
               {tarefa.participantes && tarefa.participantes.pessoas.length > 0 ? (
-                <fieldset>
+                <fieldset className="clickup-grupo">
                   <legend>Responsáveis no ClickUp</legend>
                   <p>Os nomes são os exibidos no ClickUp.</p>
                   {tarefa.participantes.pessoas.map((pessoa) => (
@@ -650,20 +652,18 @@ function Janela({
               ) : (
                 <p>Não foi possível carregar as pessoas para delegar.</p>
               )}
-              <div className="campo">
-                <label htmlFor={`${campos}-descricao`}>Descrição</label>
-                <textarea
-                  id={`${campos}-descricao`}
-                  rows={8}
-                  value={form.descricao}
-                  onChange={(e) =>
-                    alterarForm({
-                      ...(formAtual.current ?? form),
-                      descricao: e.currentTarget.value,
-                    })
-                  }
-                />
-              </div>
+              <AreaDeTexto
+                id={`${campos}-descricao`}
+                rotulo="Descrição"
+                rows={8}
+                value={form.descricao}
+                onChange={(e) =>
+                  alterarForm({
+                    ...(formAtual.current ?? form),
+                    descricao: e.currentTarget.value,
+                  })
+                }
+              />
             </form>
           )}
         </DialogoCorpo>

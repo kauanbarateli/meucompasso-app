@@ -16,6 +16,7 @@ import {
   Lista,
   MenuLateral,
   PilhaAvisos,
+  Radio,
   Selecao,
   TelaEstado,
 } from "@app/ui";
@@ -382,6 +383,15 @@ export function Vitrine() {
               <Selecao rotulo="Parcial" parcial />
               <Selecao rotulo="Foco" data-exemplo="foco" />
               <Selecao rotulo="Indisponível" disabled />
+            </div>
+          </Bloco>
+          <Bloco titulo="Escolha única: estados">
+            <div className="estados-amostras">
+              <Radio name="amostra-aberta" rotulo="Aberta" />
+              <Radio name="amostra-feita" rotulo="Feita" defaultChecked />
+              <Radio name="amostra-foco" rotulo="Foco" data-exemplo="foco" />
+              <Radio name="amostra-indisponivel" rotulo="Indisponível" disabled />
+              <Radio name="amostra-fixa" rotulo="Fixa" disabled defaultChecked />
             </div>
           </Bloco>
           <Bloco titulo="Menu: estados">

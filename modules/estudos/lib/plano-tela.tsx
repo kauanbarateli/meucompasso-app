@@ -16,11 +16,12 @@ import {
   useHistoricoDoDialogo,
   useJanelaAberta,
 } from "@app/cliente/interface";
-import { avisoSemServico, Botao, Dialogo } from "@app/ui";
+import { avisoSemServico, Botao, Campo, Dialogo, Icone, Selecao } from "@app/ui";
 import {
   type FormEvent,
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -187,8 +188,13 @@ function Caixa({
     >
       <header>
         <h2>{titulo}</h2>
-        <Botao variante="texto" onClick={pedirFechar}>
-          Fechar
+        <Botao
+          variante="texto"
+          onClick={pedirFechar}
+          aria-label="Fechar"
+          className="dialogo-fechar"
+        >
+          <Icone nome="fechar" tamanho={18} />
         </Botao>
       </header>
       <div inert={descarte.perguntando}>{children}</div>
@@ -242,24 +248,28 @@ function CamposDaJanela({
   mudar: (janela: Janela) => void;
   materia: MateriaComPlano;
 }) {
+  const id = useId();
   const alternar = <T,>(lista: T[], item: T) =>
     lista.includes(item) ? lista.filter((outro) => outro !== item) : [...lista, item];
   const abertas = materia.lessons.filter((aula) => !aula.completed);
   return (
     <>
-      <p>Matéria: {materia.name}</p>
-      <label>
-        Data da prova
-        <input
+      <div className="campo">
+        <span className="plano-rotulo">Matéria</span>
+        <div className="plano-materia">{materia.name}</div>
+      </div>
+      <div className="plano-faixa">
+        <Campo
+          id={`${id}-prova`}
+          rotulo="Data da prova"
           type="date"
           required
           value={janela.prova}
           onChange={(e) => mudar({ ...janela, prova: e.currentTarget.value })}
         />
-      </label>
-      <label>
-        Minutos por dia
-        <input
+        <Campo
+          id={`${id}-minutos`}
+          rotulo="Minutos por dia"
           type="number"
           required
           min={10}
@@ -267,52 +277,46 @@ function CamposDaJanela({
           value={janela.minutos}
           onChange={(e) => mudar({ ...janela, minutos: e.currentTarget.value })}
         />
-      </label>
+      </div>
       <fieldset>
         <legend>Dias da semana</legend>
         {DIAS.map((nome, numero) => (
-          <label key={nome}>
-            <input
-              type="checkbox"
-              checked={janela.dias.includes(numero)}
-              onChange={() => mudar({ ...janela, dias: alternar(janela.dias, numero) })}
-            />
-            {nome}
-          </label>
+          <Selecao
+            key={nome}
+            rotulo={nome}
+            checked={janela.dias.includes(numero)}
+            onChange={() => mudar({ ...janela, dias: alternar(janela.dias, numero) })}
+          />
         ))}
       </fieldset>
       <div className="plano-faixa">
-        <label>
-          Das
-          <input
-            type="time"
-            required
-            value={janela.de}
-            onChange={(e) => mudar({ ...janela, de: e.currentTarget.value })}
-          />
-        </label>
-        <label>
-          Às
-          <input
-            type="time"
-            required
-            value={janela.ate}
-            onChange={(e) => mudar({ ...janela, ate: e.currentTarget.value })}
-          />
-        </label>
+        <Campo
+          id={`${id}-de`}
+          rotulo="Das"
+          type="time"
+          required
+          value={janela.de}
+          onChange={(e) => mudar({ ...janela, de: e.currentTarget.value })}
+        />
+        <Campo
+          id={`${id}-ate`}
+          rotulo="Às"
+          type="time"
+          required
+          value={janela.ate}
+          onChange={(e) => mudar({ ...janela, ate: e.currentTarget.value })}
+        />
       </div>
       {abertas.length > 0 && (
         <fieldset className="plano-conteudo">
           <legend>Aulas no plano</legend>
           {abertas.map((aula) => (
-            <label key={aula.id}>
-              <input
-                type="checkbox"
-                checked={!janela.tiradas.includes(aula.id)}
-                onChange={() => mudar({ ...janela, tiradas: alternar(janela.tiradas, aula.id) })}
-              />
-              {aula.name} ({aula.minutes} min)
-            </label>
+            <Selecao
+              key={aula.id}
+              rotulo={`${aula.name} (${aula.minutes} min)`}
+              checked={!janela.tiradas.includes(aula.id)}
+              onChange={() => mudar({ ...janela, tiradas: alternar(janela.tiradas, aula.id) })}
+            />
           ))}
         </fieldset>
       )}

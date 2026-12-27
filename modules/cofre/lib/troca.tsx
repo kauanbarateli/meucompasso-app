@@ -254,10 +254,13 @@ export function TrocaDoCofre({
                 : "Digite a chave que você guardou para recuperar o acesso."}
             </p>
             <Campo
+              spellCheck={false}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
               id="cofre-troca-credencial"
               rotulo={via === "senha" ? "Senha atual do Cofre" : "Chave de recuperação"}
               type="password"
-              autoComplete="off"
               data-1p-ignore
               data-lpignore="true"
               data-bwignore
@@ -280,10 +283,13 @@ export function TrocaDoCofre({
               valer depois da confirmação.
             </p>
             <Campo
+              spellCheck={false}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
               id="cofre-troca-nova-senha"
               rotulo="Nova senha do Cofre"
               type="password"
-              autoComplete="off"
               data-1p-ignore
               data-lpignore="true"
               data-bwignore
@@ -333,21 +339,27 @@ export function TrocaDoCofre({
             <p>Digite os dois grupos indicados da chave que guardou.</p>
             <div className="cofre-acoes">
               <Campo
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
                 id="cofre-troca-primeiro"
                 rotulo={`Grupo ${grupos.current[0] + 1}`}
                 value={primeiro}
                 maxLength={4}
                 disabled={ocupado}
-                autoComplete="off"
                 onChange={(evento) => setPrimeiro(evento.target.value)}
               />
               <Campo
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
                 id="cofre-troca-segundo"
                 rotulo={`Grupo ${grupos.current[1] + 1}`}
                 value={segundo}
                 maxLength={4}
                 disabled={ocupado}
-                autoComplete="off"
                 onChange={(evento) => setSegundo(evento.target.value)}
               />
             </div>

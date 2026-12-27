@@ -1,6 +1,14 @@
 "use client";
 
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, DialogoRodape, Selecao } from "@app/ui";
+import {
+  Botao,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Radio,
+  Selecao,
+} from "@app/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 export type FormatoDaCopiaGoogle = "pdf" | "editavel" | "original";
@@ -69,26 +77,22 @@ export function EscolhaDaCopiaGoogle({
               {escolha.documentoGoogle && (
                 <fieldset className="conexoes-formato">
                   <legend>Formato da cópia</legend>
-                  <label htmlFor={`${id}-pdf`}>
-                    <input
-                      id={`${id}-pdf`}
-                      type="radio"
-                      name={`${id}-formato`}
-                      checked={formato === "pdf"}
-                      onChange={() => escolherFormato("pdf")}
-                    />{" "}
-                    PDF
-                  </label>{" "}
-                  <label htmlFor={`${id}-editavel`}>
-                    <input
-                      id={`${id}-editavel`}
-                      type="radio"
-                      name={`${id}-formato`}
-                      checked={formato === "editavel"}
-                      onChange={() => escolherFormato("editavel")}
-                    />{" "}
-                    Editável
-                  </label>
+                  <Radio
+                    id={`${id}-pdf`}
+                    name={`${id}-formato`}
+                    rotulo="PDF"
+                    superficie="janela"
+                    checked={formato === "pdf"}
+                    onChange={() => escolherFormato("pdf")}
+                  />
+                  <Radio
+                    id={`${id}-editavel`}
+                    name={`${id}-formato`}
+                    rotulo="Editável"
+                    superficie="janela"
+                    checked={formato === "editavel"}
+                    onChange={() => escolherFormato("editavel")}
+                  />
                 </fieldset>
               )}
               <p>

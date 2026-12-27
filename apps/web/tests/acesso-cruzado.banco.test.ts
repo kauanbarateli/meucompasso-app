@@ -10,12 +10,14 @@ import { fuso } from "@app/base/tempo";
 import { criarArmazenamentoS3 } from "@app/conectores/armazenamento";
 import { criarSimuladorS3 } from "@app/conectores/simulador-armazenamento";
 import { aceitar } from "@app/conta/servidor";
+import { criarApi } from "@app/servidor/api";
 import { criarApiDeArquivos } from "@app/servidor/arquivos";
+import type { Banco } from "@app/servidor/banco";
 import type { Contexto, ModuloNoServidor } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
 import { CAPACIDADES_DOS_AGENTES } from "../servidor/aplicativos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -138,6 +140,85 @@ it("a massa cobre toda tabela que os módulos declaram com titular", async () =>
 });
 
 it(
+  "uma consulta interrompida após a leitura não entrega dados parciais e pode ser repetida",
+  async () => {
+    const antes = await linhasDe(ambiente, tabelas, a.titular);
+    let leu = 0;
+    const banco: Banco = {
+      ...ambiente.banco,
+      comoPessoa: (titular, trabalho, opcoes) =>
+        ambiente.banco.comoPessoa(
+          titular,
+          async (tx) => {
+            await trabalho(tx);
+            leu++;
+            throw new Error("MARCADOR-QUEDA-CONSULTA");
+          },
+          opcoes,
+        ),
+      lerComoPessoa: (titular, trabalho) =>
+        ambiente.banco.lerComoPessoa(titular, async (tx) => {
+          await trabalho(tx);
+          leu++;
+          throw new Error("MARCADOR-QUEDA-CONSULTA");
+        }),
+    };
+    const quebrada = criarApi({ ...ambiente.fontes, banco });
+    const rota = `${ORIGEM}/api/v1/consultas/listaDeTarefas`;
+    const interrompida = await quebrada.tratar(new Request(rota, { headers: a.cabecalhos }));
+    expect(leu).toBeGreaterThan(0);
+    expect(interrompida.status).toBe(503);
+    const corpo = await interrompida.text();
+    expect(corpo).not.toContain("Zircônio");
+    expect(corpo).not.toContain("MARCADOR-QUEDA-CONSULTA");
+    expect(await linhasDe(ambiente, tabelas, a.titular)).toEqual(antes);
+    const repetida = await ambiente.api.tratar(new Request(rota, { headers: a.cabecalhos }));
+    expect(repetida.status).toBe(200);
+    expect(await repetida.text()).toContain("Zircônio: tarefa da conta A");
+  },
+  PRAZO,
+);
+
+it(
+  "cada tabela com titular e amostra recusa leitura, alteração e exclusão entre contas",
+  async () => {
+    const deA = await linhasDe(ambiente, tabelas, a.titular);
+    const vazias = tabelas.filter((tabela) => !deA[tabela]?.length);
+    // Tabela vazia não é prova de isolamento: a relação sai na prova para completar a massa.
+    console.info("MC30-02 tabelas sem amostra:", JSON.stringify(vazias));
+    const povoadas = tabelas.filter((tabela) => (deA[tabela]?.length ?? 0) > 0);
+    expect(povoadas.length).toBeGreaterThan(30);
+    for (const tabela of povoadas) {
+      for (const operacao of ["ler", "alterar", "excluir"] as const) {
+        try {
+          await ambiente.banco.comoPessoa(b.titular, async (banco) => {
+            // O nome é produzido pelo catálogo do Postgres, nunca pelo pedido da pessoa.
+            const nome = sql.raw(tabela);
+            const consulta =
+              operacao === "ler"
+                ? sql`SELECT 1 FROM ${nome} WHERE owner_id = ${a.titular}`
+                : operacao === "alterar"
+                  ? sql`UPDATE ${nome} SET owner_id = owner_id WHERE owner_id = ${a.titular} RETURNING 1`
+                  : sql`DELETE FROM ${nome} WHERE owner_id = ${a.titular} RETURNING 1`;
+            const resultado = await consulta.execute(banco);
+            // Se uma linha aparecer, lançar dentro da transação desfaz qualquer alteração.
+            expect(resultado.rows, `${tabela}: ${operacao}`).toEqual([]);
+          });
+        } catch (erro) {
+          // Uma tabela fora do alcance do papel da pessoa é protegida por falta de privilégio.
+          if (
+            !(typeof erro === "object" && erro !== null && "code" in erro && erro.code === "42501")
+          )
+            throw erro;
+        }
+      }
+    }
+    expect(await linhasDe(ambiente, tabelas, a.titular)).toEqual(deA);
+  },
+  PRAZO,
+);
+
+it(
   "nenhuma consulta, pela rota ou por dentro, mostra algo da outra conta",
   () =>
     semTocarEmA(async () => {
@@ -184,6 +265,73 @@ it(
 );
 
 it(
+  "consultas de fora e consultas pelo corpo não revelam a outra conta pela API",
+  () =>
+    semTocarEmA(async () => {
+      const achados: string[] = [];
+      const semEntrada: string[] = [];
+      let conferidas = 0;
+      // Mesmo se uma configuração mudar, a prova não fala com um serviço real.
+      const transporte = vi
+        .spyOn(globalThis, "fetch")
+        .mockRejectedValue(new Error("Transporte externo bloqueado na prova."));
+      try {
+        for (const modulo of modulos) {
+          for (const [nome, consulta] of Object.entries(modulo.consultas)) {
+            if (!consulta.deFora && !consulta.entradaNoCorpo) continue;
+            const entrada = (id: string) => entradaDe(consulta.entrada, id);
+            const pedir = async (id: string) => {
+              const dados = entrada(id);
+              const url = new URL(`/api/v1/consultas/${nome}`, ORIGEM);
+              if (!consulta.entradaNoCorpo) {
+                for (const [campo, valor] of Object.entries(dados)) {
+                  if (typeof valor === "string") url.searchParams.set(campo, valor);
+                }
+              }
+              const resposta = await ambiente.api.tratar(
+                new Request(url, {
+                  method: consulta.entradaNoCorpo ? "POST" : "GET",
+                  headers: {
+                    ...b.cabecalhos,
+                    origin: ORIGEM,
+                    ...(consulta.entradaNoCorpo && { "content-type": "application/json" }),
+                  },
+                  ...(consulta.entradaNoCorpo && { body: JSON.stringify(dados) }),
+                }),
+              );
+              return { status: resposta.status, corpo: await resposta.json() };
+            };
+            const nada = ambiente.novoId();
+            if (!consulta.entrada.safeParse(entrada(nada)).success) {
+              semEntrada.push(`${modulo.id}.${nome}`);
+              continue;
+            }
+            const semNada = await pedir(nada);
+            const ids = pedeIdentificador(consulta.entrada) ? alvos : [nada];
+            for (const id of ids) {
+              const resultado = await pedir(id);
+              for (const valor of vazou(resultado, [id]))
+                achados.push(`${modulo.id}.${nome}: ${valor}`);
+              if (
+                pedeIdentificador(consulta.entrada) &&
+                semEco(resultado, id) !== semEco(semNada, nada)
+              )
+                achados.push(`${modulo.id}.${nome}: resposta distingue a conta A`);
+              conferidas++;
+            }
+          }
+        }
+      } finally {
+        transporte.mockRestore();
+      }
+      console.info("MC30-02 consultas sem entrada sintética válida:", JSON.stringify(semEntrada));
+      expect(achados).toEqual([]);
+      expect(conferidas).toBeGreaterThan(0);
+    }),
+  PRAZO,
+);
+
+it(
   "nenhuma leitura privada abre o que é da outra conta",
   () =>
     semTocarEmA(async () => {
@@ -202,7 +350,7 @@ it(
           };
           const nada = ambiente.novoId();
           const semNada = await pedir(nada);
-          for (const id of alvos.slice(0, 12)) {
+          for (const id of alvos) {
             const resposta = await pedir(id);
             for (const item of vazou(resposta, [id])) achados.push(`${nome}: ${item}`);
             if (resposta.status !== semNada.status)
@@ -310,7 +458,7 @@ it(
       const achados: string[] = [];
       for (const ferramenta of tools) {
         const comIdentificador = JSON.stringify(ferramenta.inputSchema).includes('"uuid"');
-        for (const id of comIdentificador ? alvos.slice(0, 15) : [ambiente.novoId()]) {
+        for (const id of comIdentificador ? alvos : [ambiente.novoId()]) {
           // Passa da janela de um minuto, para o limite de chamadas não calar a prova.
           ambiente.relogio.avancar(61_000);
           const resposta = await pedir("tools/call", {
@@ -479,6 +627,37 @@ it(
     }),
   PRAZO,
 );
+
+it("os diagnósticos da montagem não recebem título, nome, endereço ou valor enviados", async () => {
+  const titulo = "MARCADOR-MC30-TITULO";
+  const texto = "MARCADOR-MC30-TEXTO";
+  const endereco = "marcador-mc30@exemplo.invalid";
+  const nome = "MARCADOR-MC30-NOME";
+  const valor = 947_381_263;
+  const inicio = ambiente.diagnosticos.length;
+  const tarefa = await a.comando("criarTarefa", {
+    changes: {
+      title: { next: titulo },
+      description: { next: `${texto} ${endereco}` },
+      due_on: { next: null },
+    },
+  });
+  expect(tarefa.corpo.receipt.result).toBe("applied");
+  const conta = await a.comando("criarContaBancaria", {
+    changes: {
+      name: { next: nome },
+      kind: { next: "corrente" },
+      initial_cents: { next: valor },
+    },
+  });
+  expect(conta.corpo.receipt.result).toBe("applied");
+  await a.consulta("listaDeTarefas");
+  const registros = ambiente.diagnosticos.slice(inicio);
+  expect(registros.length).toBeGreaterThanOrEqual(3);
+  const anotado = JSON.stringify(registros);
+  for (const marcador of [titulo, texto, endereco, nome, String(valor), a.titular])
+    expect(anotado).not.toContain(marcador);
+});
 
 it("nenhum registro de operação levou texto ou identificador da conta A", () => {
   const anotado = JSON.stringify(ambiente.diagnosticos);

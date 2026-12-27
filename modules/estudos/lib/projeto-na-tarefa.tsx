@@ -28,15 +28,15 @@ export function ProjetoDaTarefaDeEstudo({
         )
           ? "Você não tem permissão para ver o projeto do curso."
           : "Não foi possível consultar o projeto do curso. Confira a conexão."}{" "}
-        <button
-          type="button"
+        <Botao
+          variante="texto"
           onClick={() => {
             planos.tentarDeNovo();
             cursos.tentarDeNovo();
           }}
         >
           Tentar novamente
-        </button>
+        </Botao>
       </p>
     );
   if (!planos.dados || !cursos.dados) return <p role="status">Carregando projeto…</p>;

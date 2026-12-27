@@ -18,6 +18,7 @@ const PROVEDORES = [...provedoresSimulados(ORIGEM).map(({ servico }) => servico)
 const caidos = new Set<string>();
 const montados = new Set<string>();
 let recusadas = 0;
+const recusadasPorProvedor = new Map<string, number>();
 
 /** Toda função do provedor passa a falhar enquanto o nome dele estiver na lista dos caídos. */
 function derrubavel<T>(nome: string, alvo: T): T {
@@ -27,6 +28,7 @@ function derrubavel<T>(nome: string, alvo: T): T {
       apply(original, proprio, argumentos) {
         if (caidos.has(nome)) {
           recusadas += 1;
+          recusadasPorProvedor.set(nome, (recusadasPorProvedor.get(nome) ?? 0) + 1);
           throw new Error("Provedor fora do ar (simulado).");
         }
         return Reflect.apply(original, proprio, argumentos);
@@ -199,6 +201,14 @@ beforeAll(async () => {
   ).toBe("applied");
 
   await conectar("clickup");
+  // A consulta por identificador precisa da permissão de leitura, sem depender da tela de ajustes.
+  await ambiente.comoAdmin(
+    `INSERT INTO connection_permissions (owner_id, connection_id, permission)
+     SELECT owner_id, id, 'consultar_tarefas' FROM connections
+      WHERE owner_id = $1 AND service = 'clickup'
+     ON CONFLICT DO NOTHING`,
+    [a.titular],
+  );
   await conectar("google");
   await instancia.executor.executar();
   const [calendario] = await ambiente.comoAdmin<{ id: string; connection_id: string }>(
@@ -231,6 +241,51 @@ afterAll(async () => {
   vi.unstubAllEnvs();
   await ambiente?.fechar();
 });
+
+it("com Google e ClickUp indisponíveis ao mesmo tempo, o conteúdo próprio continua acessível", async () => {
+  caidos.clear();
+  caidos.add("google");
+  caidos.add("clickup");
+  const antesDoGoogle = recusadasPorProvedor.get("google") ?? 0;
+  const antesDoClickup = recusadasPorProvedor.get("clickup") ?? 0;
+  try {
+    await rodarTrabalhos();
+    const externa = await instancia.api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/tarefaNoClickUp`, {
+        method: "POST",
+        headers: cabecalhos(),
+        body: JSON.stringify({ identificador: "tarefa-sintetica" }),
+      }),
+    );
+    // A leitura externa pode responder com falha parcial, mas não pode derrubar a API.
+    expect(externa.status).toBe(200);
+    expect(recusadasPorProvedor.get("google") ?? 0).toBeGreaterThan(antesDoGoogle);
+    expect(recusadasPorProvedor.get("clickup") ?? 0).toBeGreaterThan(antesDoClickup);
+    for (const nome of ["tarefasDeHoje", "notas", "rotinaDeHabitos"]) {
+      const anterior = antes.get(nome);
+      if (!anterior) throw new Error(`Consulta local sem retrato: ${nome}`);
+      const agora = await ler(nome);
+      expect(agora.status, nome).toBe(anterior.status);
+      expect(agora.frases, nome).toEqual(expect.arrayContaining(anterior.frases));
+    }
+    expect(
+      await comandar("criarTarefa", {
+        title: "Zircônio: tarefa com provedores fora",
+        description: "Sintética",
+        due_on: null,
+      }),
+    ).toBe("applied");
+    expect(
+      await comandar("criarNota", {
+        title: "Zircônio: nota com provedores fora",
+        content: documentoDoTexto("Zircônio"),
+        notebook_id: null,
+      }),
+    ).toBe("applied");
+  } finally {
+    caidos.clear();
+  }
+}, 120_000);
 
 it.each(PROVEDORES)(
   "com %s fora do ar, o que se via continua lá e dá para registrar",

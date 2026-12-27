@@ -1,7 +1,7 @@
 import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
 import { useCliente, useProtegerRascunho } from "@app/cliente/interface";
 import { criarOperacoesPrivadas } from "@app/cliente/privadas";
-import { Botao, Campo, PerguntaDeDescarte } from "@app/ui";
+import { AreaDeTexto, Botao, Campo, CampoEscolha, Icone, PerguntaDeDescarte } from "@app/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { type ConteudoDoItem, conteudoDoItem } from "../contrato.ts";
@@ -85,7 +85,7 @@ export function CofreAbertoNaTela({
   const [pergunta, setPergunta] = useState<
     { tipo: "trocar"; id: string | null; novo: boolean } | { tipo: "cancelar" | "excluir" } | null
   >(null);
-  const foco = useFocoDaPergunta(pergunta !== null);
+  const foco = useFocoDaPergunta(pergunta !== null, undefined, enviando);
   const continuarRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (pergunta) continuarRef.current?.focus();
@@ -242,6 +242,7 @@ export function CofreAbertoNaTela({
       pendente.current = null;
       setAguardaRecibo(false);
       if (recibo.result === "conflict") {
+        if (!excluir) foco.voltarAoCampo();
         setConflito(!excluir);
         setErro(
           excluir
@@ -259,6 +260,7 @@ export function CofreAbertoNaTela({
       setRevisao((anterior) => anterior + 1);
     } catch {
       if (!aberto.controle.signal.aborted) {
+        if (!excluir) foco.voltarAoCampo();
         const incerto = Boolean(pendente.current);
         setAguardaRecibo(incerto);
         setErro(
@@ -359,9 +361,12 @@ export function CofreAbertoNaTela({
         />
       )}
       <section className="cofre-lista" aria-label="Itens privados" hidden={pergunta !== null}>
-        <h2>Itens privados</h2>
+        <h2 className="cofre-lista-titulo">
+          <Icone nome="cofre" tamanho={20} />
+          Itens privados
+        </h2>
         <fieldset className="cofre-filtros">
-          <legend>Filtrar itens</legend>
+          <legend className="leitor">Filtrar itens</legend>
           {(
             [
               ["todos", "Todos"],
@@ -388,11 +393,31 @@ export function CofreAbertoNaTela({
               <li key={item.id}>
                 <Botao
                   variante="texto"
+                  className="cofre-item"
                   disabled={aguardaRecibo || enviando}
+                  aria-label={
+                    item.conteudo
+                      ? `${item.conteudo.title || "Sem título"}, ${item.conteudo.kind === "login" ? "Login" : "Nota segura"}`
+                      : "Item ilegível"
+                  }
                   aria-pressed={selecionado === item.id}
                   onClick={() => trocarItem(item.id)}
                 >
-                  {item.conteudo ? item.conteudo.title || "Sem título" : "Item ilegível"}
+                  <span className="cofre-item-icone">
+                    <Icone
+                      nome={item.conteudo?.kind === "note" ? "nota" : "permissao"}
+                      tamanho={20}
+                    />
+                  </span>
+                  <span className="cofre-item-texto">
+                    <span>
+                      {item.conteudo ? item.conteudo.title || "Sem título" : "Item ilegível"}
+                    </span>
+                    {item.conteudo && (
+                      <small>{item.conteudo.kind === "login" ? "Login" : "Nota segura"}</small>
+                    )}
+                  </span>
+                  <Icone nome="avancar" tamanho={17} />
                 </Botao>
               </li>
             ))}
@@ -400,7 +425,10 @@ export function CofreAbertoNaTela({
         <Botao disabled={aguardaRecibo || enviando} onClick={() => trocarItem(null, true)}>
           Novo item
         </Botao>
-        <p>O conteúdo é cifrado neste aparelho antes de sair.</p>
+        <p className="cofre-lista-protecao">
+          <Icone nome="protecao" tamanho={20} />
+          <span>O conteúdo é cifrado neste aparelho antes de sair.</span>
+        </p>
       </section>
       <section className="cofre-detalhe" aria-label="Detalhe do item" hidden={pergunta !== null}>
         {rascunho ? (
@@ -408,9 +436,9 @@ export function CofreAbertoNaTela({
             <h2>{atual ? "Editar item" : "Novo item"}</h2>
             <fieldset disabled={aguardaRecibo || enviando}>
               <legend>Dados do item</legend>
-              <label htmlFor="cofre-tipo">Tipo</label>
-              <select
+              <CampoEscolha
                 id="cofre-tipo"
+                rotulo="Tipo"
                 value={rascunho.kind}
                 onChange={(evento) =>
                   setRascunho({
@@ -421,8 +449,12 @@ export function CofreAbertoNaTela({
               >
                 <option value="login">Login</option>
                 <option value="note">Nota segura</option>
-              </select>
+              </CampoEscolha>
               <Campo
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
                 id="cofre-item-titulo"
                 rotulo="Título"
                 value={rascunho.title}
@@ -431,17 +463,23 @@ export function CofreAbertoNaTela({
               {rascunho.kind === "login" ? (
                 <>
                   <Campo
+                    spellCheck={false}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
                     id="cofre-item-usuario"
                     rotulo="Usuário"
-                    autoComplete="off"
                     value={rascunho.username}
                     onChange={(e) => setRascunho({ ...rascunho, username: e.target.value })}
                   />
                   <Campo
+                    spellCheck={false}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
                     id="cofre-item-senha"
                     rotulo="Senha"
                     type="password"
-                    autoComplete="off"
                     value={rascunho.password}
                     onChange={(e) => setRascunho({ ...rascunho, password: e.target.value })}
                   />
@@ -461,6 +499,10 @@ export function CofreAbertoNaTela({
                     Gerar senha
                   </Botao>
                   <Campo
+                    spellCheck={false}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
                     id="cofre-item-endereco"
                     rotulo="Endereço"
                     value={rascunho.url}
@@ -468,14 +510,17 @@ export function CofreAbertoNaTela({
                   />
                 </>
               ) : (
-                <>
-                  <label htmlFor="cofre-item-nota">Nota</label>
-                  <textarea
-                    id="cofre-item-nota"
-                    value={rascunho.note}
-                    onChange={(e) => setRascunho({ ...rascunho, note: e.target.value })}
-                  />
-                </>
+                <AreaDeTexto
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  id="cofre-item-nota"
+                  rotulo="Nota"
+                  rows={4}
+                  value={rascunho.note}
+                  onChange={(e) => setRascunho({ ...rascunho, note: e.target.value })}
+                />
               )}
             </fieldset>
             <div className="cofre-acoes">
@@ -503,48 +548,90 @@ export function CofreAbertoNaTela({
           </>
         ) : conteudoAtual ? (
           <>
-            <h2>{conteudoAtual.title}</h2>
-            <p>{conteudoAtual.kind === "login" ? "Login" : "Nota segura"}</p>
+            <div className="cofre-detalhe-cabecalho">
+              <span className="cofre-detalhe-icone">
+                <Icone nome={conteudoAtual.kind === "note" ? "nota" : "permissao"} tamanho={20} />
+              </span>
+              <div className="cofre-detalhe-identidade">
+                <h2>{conteudoAtual.title}</h2>
+                <p>{conteudoAtual.kind === "login" ? "Login" : "Nota segura"}</p>
+              </div>
+              <span className="cofre-desbloqueado">
+                <Icone nome="permissao-aberta" tamanho={17} />
+                Desbloqueado
+              </span>
+            </div>
             {conteudoAtual.kind === "login" ? (
               <>
-                <p>Usuário: {conteudoAtual.username}</p>
-                <Botao
-                  variante="texto"
-                  onClick={() => void copiar(conteudoAtual.username, "Usuário")}
-                >
-                  Copiar usuário
-                </Botao>
-                <p>Senha: {revelar ? conteudoAtual.password : "••••••••"}</p>
-                <div className="cofre-acoes">
-                  <Botao variante="texto" onClick={() => setRevelar(!revelar)}>
-                    {revelar ? "Ocultar senha" : "Mostrar senha"}
-                  </Botao>
+                <div className="cofre-dado">
+                  <div className="cofre-dado-texto">
+                    <span>Usuário</span>
+                    <strong>{conteudoAtual.username}</strong>
+                  </div>
                   <Botao
                     variante="texto"
-                    onClick={() => void copiar(conteudoAtual.password, "Senha")}
+                    className="cofre-dado-acao"
+                    onClick={() => void copiar(conteudoAtual.username, "Usuário")}
                   >
-                    Copiar senha
+                    <Icone nome="copiar" tamanho={18} />
+                    <span className="leitor">Copiar usuário</span>
                   </Botao>
                 </div>
-                <p>Endereço: {conteudoAtual.url}</p>
-                <Botao
-                  variante="texto"
-                  onClick={() => {
-                    try {
-                      const url = new URL(conteudoAtual.url);
-                      if (url.protocol === "https:")
-                        window.open(url.href, "_blank", "noopener,noreferrer");
-                      else setAviso("Só é possível abrir endereços https.");
-                    } catch {
-                      setAviso("Confira o endereço.");
-                    }
-                  }}
-                >
-                  Abrir endereço
-                </Botao>
+                <div className="cofre-dado">
+                  <div className="cofre-dado-texto">
+                    <span>Senha</span>
+                    <strong>{revelar ? conteudoAtual.password : "••••••••"}</strong>
+                  </div>
+                  <div className="cofre-dado-acoes">
+                    <Botao
+                      variante="texto"
+                      className="cofre-dado-acao"
+                      onClick={() => setRevelar(!revelar)}
+                    >
+                      <Icone nome={revelar ? "eye-off" : "eye"} tamanho={18} />
+                      <span className="leitor">{revelar ? "Ocultar senha" : "Mostrar senha"}</span>
+                    </Botao>
+                    <Botao
+                      variante="texto"
+                      className="cofre-dado-acao"
+                      onClick={() => void copiar(conteudoAtual.password, "Senha")}
+                    >
+                      <Icone nome="copiar" tamanho={18} />
+                      <span className="leitor">Copiar senha</span>
+                    </Botao>
+                  </div>
+                </div>
+                <div className="cofre-dado">
+                  <div className="cofre-dado-texto">
+                    <span>Endereço</span>
+                    <strong>{conteudoAtual.url}</strong>
+                  </div>
+                  <Botao
+                    variante="texto"
+                    className="cofre-dado-acao"
+                    onClick={() => {
+                      try {
+                        const url = new URL(conteudoAtual.url);
+                        if (url.protocol === "https:")
+                          window.open(url.href, "_blank", "noopener,noreferrer");
+                        else setAviso("Só é possível abrir endereços https.");
+                      } catch {
+                        setAviso("Confira o endereço.");
+                      }
+                    }}
+                  >
+                    <Icone nome="abrir" tamanho={18} />
+                    <span className="leitor">Abrir endereço</span>
+                  </Botao>
+                </div>
               </>
             ) : (
-              <p>{conteudoAtual.note}</p>
+              <div className="cofre-dado">
+                <div className="cofre-dado-texto">
+                  <span>Nota</span>
+                  <strong>{conteudoAtual.note}</strong>
+                </div>
+              </div>
             )}
             <div className="cofre-acoes">
               <Botao
@@ -580,10 +667,13 @@ export function CofreAbertoNaTela({
         {pedeSenha && (
           <div>
             <Campo
+              spellCheck={false}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
               id="cofre-senha-renovar"
               rotulo="Senha do Cofre"
               type="password"
-              autoComplete="off"
               value={senhaDeNovo}
               onChange={(e) => setSenhaDeNovo(e.target.value)}
             />
@@ -601,6 +691,7 @@ export function CofreAbertoNaTela({
                   })
                   .catch(() => {
                     if (aberto.controle.signal.aborted) return;
+                    foco.voltarAoCampo();
                     setEnviando(false);
                     setErro(
                       "Não foi possível renovar o acesso. A edição continua aqui; confira a senha e tente de novo.",

@@ -256,7 +256,7 @@ export async function prepararCofre(page: Page) {
   await page.getByLabel("Usuário").fill("pessoa-sintetica");
   await page.getByLabel("Senha", { exact: true }).fill("segredo-sintetico-do-item");
   await botao(page, "Guardar").click();
-  await expect(botao(page, "Item sintético do percurso")).toBeVisible();
+  await expect(botao(page, "Item sintético do percurso, Login")).toBeVisible();
   await botao(page, "Bloquear").click();
   await expect(page.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
 }
@@ -476,7 +476,7 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
     case "21-6621":
       await page.goto("/cofre");
       await abrirCofre(page);
-      await botao(page, "Item sintético do percurso").click();
+      await botao(page, "Item sintético do percurso, Login").click();
       await expect(page.getByRole("heading", { name: "Item sintético do percurso" })).toBeVisible();
       if (no === "21-6621") {
         await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);

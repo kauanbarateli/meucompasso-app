@@ -1,7 +1,19 @@
 "use client";
 import { criarOperacao, type Operacao as Pedido } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
-import { Botao, Campo, CampoEscolha, Dialogo, PerguntaDeDescarte } from "@app/ui";
+import {
+  AreaDeTexto,
+  Botao,
+  Campo,
+  CampoEscolha,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Lista,
+  PerguntaDeDescarte,
+  Selecao,
+} from "@app/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 type Rascunho = {
@@ -301,6 +313,7 @@ export function ComporGmail({
   return (
     <Dialogo
       ref={janela}
+      className="gmail-janela"
       aria-labelledby={`${id}-titulo`}
       onCancel={(evento) => {
         evento.preventDefault();
@@ -315,303 +328,320 @@ export function ComporGmail({
       }}
       onClose={protecao.finalizar}
     >
-      <h3 id={`${id}-titulo`}>Escrever no Gmail</h3>
-      {protecao.perguntando && (
-        <PerguntaDeDescarte
-          continuarRef={protecao.continuarRef}
-          continuar={protecao.continuar}
-          descartar={protecao.descartar}
-        />
-      )}
-      <div className="gmail-conteudo" hidden={protecao.perguntando}>
-        <p>Somente simulador. O envio precisa de autorização separada em Contas e conexões.</p>
-        {carregando && <p role="status">Carregando rascunhos…</p>}
-        {erro && <p role="alert">{erro}</p>}
-        {saida && (
-          <section ref={pergunta} tabIndex={-1} aria-label="Descartar alterações?">
-            <p>Descartar alterações?</p>
-            <Botao variante="contorno" onClick={() => setSaida(null)}>
-              Continuar editando
-            </Botao>{" "}
-            <Botao
-              onClick={() => {
-                const destino = saida;
-                setSaida(null);
-                pendente.current = null;
-                abrir(destino);
-              }}
-            >
-              Descartar alterações
-            </Botao>
-          </section>
+      <DialogoCabecalho>
+        <h2 id={`${id}-titulo`}>Escrever no Gmail</h2>
+      </DialogoCabecalho>
+      <DialogoCorpo>
+        {protecao.perguntando && (
+          <PerguntaDeDescarte
+            continuarRef={protecao.continuarRef}
+            continuar={protecao.continuar}
+            descartar={protecao.descartar}
+          />
         )}
-        {conflito && (
-          <section aria-label="Rascunho alterado">
-            <p>
-              {conflito === "mudou"
-                ? "O rascunho mudou em outro aparelho."
-                : conflito === "nao_encontrado"
-                  ? "O rascunho não está mais disponível."
-                  : "Há um envio em andamento para este rascunho."}
-            </p>
-            {conflito === "mudou" && (
-              <Botao
-                variante="contorno"
-                onClick={() =>
-                  void agir(async () => {
-                    await ler();
-                    const lidos = (await cliente.dados.consultar(
-                      "rascunhosGmail",
-                      {},
-                      { somenteServico: true },
-                    )) as Salvo[];
-                    const atual = lidos.find((item) => item.id === salvo?.id);
-                    if (!atual) throw new Error();
-                    abrir(atual);
-                    setConflito(null);
-                  })
-                }
-              >
-                Usar versão de lá
-              </Botao>
-            )}{" "}
-            <Botao
-              onClick={() =>
-                void agir(async () => {
-                  await salvar(true);
-                })
-              }
+        <div className="gmail-conteudo" hidden={protecao.perguntando}>
+          <p>Somente simulador. O envio precisa de autorização separada em Contas e conexões.</p>
+          {carregando && <p role="status">Carregando rascunhos…</p>}
+          {erro && <p role="alert">{erro}</p>}
+          {saida && (
+            <section
+              className="gmail-aviso"
+              ref={pergunta}
+              tabIndex={-1}
+              aria-label="Descartar alterações?"
             >
-              Salvar como novo
-            </Botao>
-          </section>
-        )}
-        {!carregando && lista.length === 0 && <p>Nenhum rascunho salvo.</p>}
-        {!operacao && lista.length > 0 && (
-          <ul>
-            {lista.map((item) => (
-              <li key={item.id}>
-                <Botao variante="texto" disabled={ocupado} onClick={() => pedirSaida(item)}>
-                  {item.draft.subject || "Sem assunto"}
+              <p>Descartar alterações?</p>
+              <div className="gmail-acoes">
+                <Botao variante="contorno" onClick={() => setSaida(null)}>
+                  Continuar editando
                 </Botao>
-                {item.operacao && " · envio pendente"}
-              </li>
-            ))}
-          </ul>
-        )}
-        {operacao ? (
-          <div>
-            <h4>Confira antes de enviar</h4>
-            {operacao.content && (
-              <>
-                <p>Conta: {operacao.content.account}</p>
-                <p>Para: {formatarLista("para")}</p>
-                <p>Cópia: {formatarLista("cc") || "Nenhuma"}</p>
-                <p>Assunto: {campo("assunto") || "Sem assunto"}</p>
-                <p>Mensagem:</p>
-                <pre>{campo("texto")}</pre>
-                <p>Anexos:</p>
-                <ul>
-                  {anexosConfirmados().map((a) => (
-                    <li key={a.id}>
-                      {a.nome} · {a.tamanho} bytes
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {operacao.status === "proposed" && (
-              <>
-                <p>O envio não pode ser desfeito.</p>
                 <Botao
-                  disabled={ocupado || operacao.expired || !operacao.seal}
-                  onClick={() =>
-                    void agir(() =>
-                      mudarOperacao("confirmarOperacao", {
-                        status: { seen: "proposed", next: "confirmed" },
-                        seal: { seen: operacao.seal, next: operacao.seal },
-                        expired: { seen: false, next: false },
-                      }),
-                    )
-                  }
+                  onClick={() => {
+                    const destino = saida;
+                    setSaida(null);
+                    pendente.current = null;
+                    abrir(destino);
+                  }}
                 >
-                  Confirmar envio
-                </Botao>{" "}
-                {operacao.expired && (
+                  Descartar alterações
+                </Botao>
+              </div>
+            </section>
+          )}
+          {conflito && (
+            <section className="gmail-aviso" aria-label="Rascunho alterado">
+              <p>
+                {conflito === "mudou"
+                  ? "O rascunho mudou em outro aparelho."
+                  : conflito === "nao_encontrado"
+                    ? "O rascunho não está mais disponível."
+                    : "Há um envio em andamento para este rascunho."}
+              </p>
+              <div className="gmail-acoes">
+                {conflito === "mudou" && (
                   <Botao
-                    disabled={ocupado}
+                    variante="contorno"
                     onClick={() =>
-                      void agir(() =>
-                        mudarOperacao("conferirOperacaoDeNovo", {
-                          expired: { seen: true, next: false },
-                        }),
-                      )
+                      void agir(async () => {
+                        await ler();
+                        const lidos = (await cliente.dados.consultar(
+                          "rascunhosGmail",
+                          {},
+                          { somenteServico: true },
+                        )) as Salvo[];
+                        const atual = lidos.find((item) => item.id === salvo?.id);
+                        if (!atual) throw new Error();
+                        abrir(atual);
+                        setConflito(null);
+                      })
                     }
                   >
-                    Conferir novamente
+                    Usar versão de lá
                   </Botao>
-                )}{" "}
+                )}
                 <Botao
-                  variante="contorno"
-                  disabled={ocupado}
                   onClick={() =>
                     void agir(async () => {
-                      await mudarOperacao("cancelarOperacao", {
-                        status: { seen: "proposed", next: "canceled" },
-                      });
-                      setOperacao(null);
+                      await salvar(true);
                     })
                   }
                 >
-                  Cancelar proposta
+                  Salvar como novo
                 </Botao>
-              </>
-            )}
-            {["confirmed", "executing"].includes(operacao.status) && <p role="status">Enviando…</p>}
-            {operacao.status === "uncertain" && (
-              <p role="status">
-                A resposta se perdeu. A mensagem está em conferência; não será enviada de novo.
-              </p>
-            )}
-            {operacao.status === "manual_review" && (
-              <div>
-                <p role="status">
-                  Confira a caixa de enviados da conta. Não haverá reenvio automático.
-                </p>
-                {!decisao && (
-                  <>
-                    <Botao variante="contorno" onClick={() => setDecisao("enviada")}>
-                      Já confirmei que foi enviada
-                    </Botao>{" "}
-                    <Botao variante="contorno" onClick={() => setDecisao("nao_enviada")}>
-                      Não foi enviada
-                    </Botao>
-                  </>
-                )}
-                {decisao && (
-                  <section aria-label="Confirmar conferência">
-                    <p>
-                      {decisao === "enviada"
-                        ? "Confirma que a mensagem foi enviada?"
-                        : "Confirma que a mensagem não foi enviada? O rascunho ficará disponível."}
-                    </p>
-                    <Botao variante="contorno" onClick={() => setDecisao(null)}>
-                      Voltar
-                    </Botao>{" "}
+              </div>
+            </section>
+          )}
+          {!carregando && lista.length === 0 && <p>Nenhum rascunho salvo.</p>}
+          {!operacao && lista.length > 0 && (
+            <Lista className="gmail-linhas" compacta>
+              {lista.map((item) => (
+                <li key={item.id}>
+                  <Botao variante="texto" disabled={ocupado} onClick={() => pedirSaida(item)}>
+                    {item.draft.subject || "Sem assunto"}
+                  </Botao>
+                  {item.operacao && " · envio pendente"}
+                </li>
+              ))}
+            </Lista>
+          )}
+          {operacao ? (
+            <div className="gmail-etapa">
+              <h4>Confira antes de enviar</h4>
+              {operacao.content && (
+                <>
+                  <p>Conta: {operacao.content.account}</p>
+                  <p>Para: {formatarLista("para")}</p>
+                  <p>Cópia: {formatarLista("cc") || "Nenhuma"}</p>
+                  <p>Assunto: {campo("assunto") || "Sem assunto"}</p>
+                  <p>Mensagem:</p>
+                  <pre className="gmail-corpo">{campo("texto")}</pre>
+                  <p>Anexos:</p>
+                  <Lista className="gmail-linhas" compacta>
+                    {anexosConfirmados().map((a) => (
+                      <li key={a.id}>
+                        {a.nome} · {a.tamanho} bytes
+                      </li>
+                    ))}
+                  </Lista>
+                </>
+              )}
+              {operacao.status === "proposed" && (
+                <>
+                  <p>O envio não pode ser desfeito.</p>
+                  <div className="gmail-acoes">
                     <Botao
-                      disabled={ocupado}
+                      disabled={ocupado || operacao.expired || !operacao.seal}
                       onClick={() =>
-                        void agir(async () => {
-                          await mudarOperacao(
-                            decisao === "enviada" ? "encerrarOperacao" : "cancelarOperacao",
-                            {
-                              status: {
-                                seen: "manual_review",
-                                next: decisao === "enviada" ? "done" : "canceled",
-                              },
-                            },
-                          );
-                          setDecisao(null);
-                          if (decisao === "nao_enviada") setOperacao(null);
-                        })
+                        void agir(() =>
+                          mudarOperacao("confirmarOperacao", {
+                            status: { seen: "proposed", next: "confirmed" },
+                            seal: { seen: operacao.seal, next: operacao.seal },
+                            expired: { seen: false, next: false },
+                          }),
+                        )
                       }
                     >
-                      Confirmar
-                    </Botao>
-                  </section>
-                )}
-              </div>
-            )}
-            {operacao.status === "done" && <p role="status">Envio confirmado pelo serviço.</p>}
-            {operacao.status === "refused" && (
-              <div>
-                <p role="alert">
-                  {operacao.reason === "attachment_unavailable"
-                    ? "O anexo não está mais disponível ou mudou. Nada foi enviado."
-                    : operacao.reason === "invalid_message"
-                      ? "A mensagem está inválida. Nada foi enviado."
-                      : operacao.reason === "no_permission"
-                        ? "O serviço recusou o envio. Confira a permissão."
-                        : "O serviço recusou o envio. Nada foi enviado."}
-                </p>
-                <Botao variante="contorno" onClick={() => setOperacao(null)}>
-                  Voltar ao rascunho
-                </Botao>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div>
-            <CampoEscolha
-              id={`${id}-conta`}
-              rotulo="Conta"
-              disabled={ocupado || rascunho.thread !== null}
-              value={rascunho.connection}
-              onChange={(e) =>
-                setRascunho({ ...rascunhoAtual.current, connection: e.currentTarget.value })
-              }
-            >
-              <option value="">Escolha uma conta</option>
-              {rascunho.connection &&
-                !contas.some((conta) => conta.conta === rascunho.connection) && (
-                  <option value={rascunho.connection}>Conta indisponível</option>
-                )}
-              {contas.map((conta) => (
-                <option key={conta.conta} value={conta.conta}>
-                  {conta.nome}
-                </option>
-              ))}
-            </CampoEscolha>
-            {rascunho.connection &&
-              !contas.find((item) => item.conta === rascunho.connection)?.envioAutorizado && (
-                <div>
-                  <p>Esta conta ainda não autorizou o envio. A leitura continua disponível.</p>
-                  {autorizarEnvio ? (
+                      Confirmar envio
+                    </Botao>{" "}
+                    {operacao.expired && (
+                      <Botao
+                        disabled={ocupado}
+                        onClick={() =>
+                          void agir(() =>
+                            mudarOperacao("conferirOperacaoDeNovo", {
+                              expired: { seen: true, next: false },
+                            }),
+                          )
+                        }
+                      >
+                        Conferir novamente
+                      </Botao>
+                    )}
                     <Botao
                       variante="contorno"
                       disabled={ocupado}
                       onClick={() =>
                         void agir(async () => {
-                          await salvar();
-                          await autorizarEnvio(rascunho.connection);
+                          await mudarOperacao("cancelarOperacao", {
+                            status: { seen: "proposed", next: "canceled" },
+                          });
+                          setOperacao(null);
                         })
                       }
                     >
-                      Salvar e autorizar envio
+                      Cancelar proposta
                     </Botao>
-                  ) : (
-                    <p>Abra Contas e conexões no navegador para autorizar o envio desta conta.</p>
+                  </div>
+                </>
+              )}
+              {["confirmed", "executing"].includes(operacao.status) && (
+                <p role="status">Enviando…</p>
+              )}
+              {operacao.status === "uncertain" && (
+                <p role="status">
+                  A resposta se perdeu. A mensagem está em conferência; não será enviada de novo.
+                </p>
+              )}
+              {operacao.status === "manual_review" && (
+                <div>
+                  <p role="status">
+                    Confira a caixa de enviados da conta. Não haverá reenvio automático.
+                  </p>
+                  {!decisao && (
+                    <div className="gmail-acoes">
+                      <Botao variante="contorno" onClick={() => setDecisao("enviada")}>
+                        Já confirmei que foi enviada
+                      </Botao>
+                      <Botao variante="contorno" onClick={() => setDecisao("nao_enviada")}>
+                        Não foi enviada
+                      </Botao>
+                    </div>
+                  )}
+                  {decisao && (
+                    <section className="gmail-aviso" aria-label="Confirmar conferência">
+                      <p>
+                        {decisao === "enviada"
+                          ? "Confirma que a mensagem foi enviada?"
+                          : "Confirma que a mensagem não foi enviada? O rascunho ficará disponível."}
+                      </p>
+                      <div className="gmail-acoes">
+                        <Botao variante="contorno" onClick={() => setDecisao(null)}>
+                          Voltar
+                        </Botao>
+                        <Botao
+                          disabled={ocupado}
+                          onClick={() =>
+                            void agir(async () => {
+                              await mudarOperacao(
+                                decisao === "enviada" ? "encerrarOperacao" : "cancelarOperacao",
+                                {
+                                  status: {
+                                    seen: "manual_review",
+                                    next: decisao === "enviada" ? "done" : "canceled",
+                                  },
+                                },
+                              );
+                              setDecisao(null);
+                              if (decisao === "nao_enviada") setOperacao(null);
+                            })
+                          }
+                        >
+                          Confirmar
+                        </Botao>
+                      </div>
+                    </section>
                   )}
                 </div>
               )}
-            <Campo
-              id={`${id}-para`}
-              rotulo="Para, separados por vírgula"
-              disabled={ocupado}
-              value={para}
-              onChange={(e) => setPara(e.currentTarget.value)}
-            />
-            <Campo
-              id={`${id}-cc`}
-              rotulo="Cópia, separados por vírgula"
-              disabled={ocupado}
-              value={cc}
-              onChange={(e) => setCc(e.currentTarget.value)}
-            />
-            <Campo
-              id={`${id}-assunto`}
-              rotulo="Assunto"
-              disabled={ocupado}
-              maxLength={300}
-              value={rascunho.subject}
-              onChange={(e) =>
-                setRascunho({ ...rascunhoAtual.current, subject: e.currentTarget.value })
-              }
-            />
-            <div className="campo">
-              <label htmlFor={`${id}-corpo`}>Mensagem</label>
-              <textarea
+              {operacao.status === "done" && <p role="status">Envio confirmado pelo serviço.</p>}
+              {operacao.status === "refused" && (
+                <div>
+                  <p role="alert">
+                    {operacao.reason === "attachment_unavailable"
+                      ? "O anexo não está mais disponível ou mudou. Nada foi enviado."
+                      : operacao.reason === "invalid_message"
+                        ? "A mensagem está inválida. Nada foi enviado."
+                        : operacao.reason === "no_permission"
+                          ? "O serviço recusou o envio. Confira a permissão."
+                          : "O serviço recusou o envio. Nada foi enviado."}
+                  </p>
+                  <Botao variante="contorno" onClick={() => setOperacao(null)}>
+                    Voltar ao rascunho
+                  </Botao>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="gmail-etapa">
+              <CampoEscolha
+                id={`${id}-conta`}
+                rotulo="Conta"
+                disabled={ocupado || rascunho.thread !== null}
+                value={rascunho.connection}
+                onChange={(e) =>
+                  setRascunho({ ...rascunhoAtual.current, connection: e.currentTarget.value })
+                }
+              >
+                <option value="">Escolha uma conta</option>
+                {rascunho.connection &&
+                  !contas.some((conta) => conta.conta === rascunho.connection) && (
+                    <option value={rascunho.connection}>Conta indisponível</option>
+                  )}
+                {contas.map((conta) => (
+                  <option key={conta.conta} value={conta.conta}>
+                    {conta.nome}
+                  </option>
+                ))}
+              </CampoEscolha>
+              {rascunho.connection &&
+                !contas.find((item) => item.conta === rascunho.connection)?.envioAutorizado && (
+                  <div>
+                    <p>Esta conta ainda não autorizou o envio. A leitura continua disponível.</p>
+                    {autorizarEnvio ? (
+                      <Botao
+                        variante="contorno"
+                        disabled={ocupado}
+                        onClick={() =>
+                          void agir(async () => {
+                            await salvar();
+                            await autorizarEnvio(rascunho.connection);
+                          })
+                        }
+                      >
+                        Salvar e autorizar envio
+                      </Botao>
+                    ) : (
+                      <p>Abra Contas e conexões no navegador para autorizar o envio desta conta.</p>
+                    )}
+                  </div>
+                )}
+              <Campo
+                id={`${id}-para`}
+                rotulo="Para, separados por vírgula"
+                disabled={ocupado}
+                value={para}
+                onChange={(e) => setPara(e.currentTarget.value)}
+              />
+              <Campo
+                id={`${id}-cc`}
+                rotulo="Cópia, separados por vírgula"
+                disabled={ocupado}
+                value={cc}
+                onChange={(e) => setCc(e.currentTarget.value)}
+              />
+              <Campo
+                id={`${id}-assunto`}
+                rotulo="Assunto"
+                disabled={ocupado}
+                maxLength={300}
+                value={rascunho.subject}
+                onChange={(e) =>
+                  setRascunho({ ...rascunhoAtual.current, subject: e.currentTarget.value })
+                }
+              />
+              <AreaDeTexto
                 id={`${id}-corpo`}
+                rotulo="Mensagem"
                 rows={8}
                 disabled={ocupado}
                 maxLength={50000}
@@ -620,15 +650,15 @@ export function ComporGmail({
                   setRascunho({ ...rascunhoAtual.current, body: e.currentTarget.value })
                 }
               />
-            </div>
-            <fieldset>
-              <legend>Anexos do seu Drive (até 15 MB)</legend>
-              {rascunho.attachments
-                .filter((idAnexo) => !anexos.some((a) => a.id === idAnexo))
-                .map((idAnexo) => (
-                  <label key={idAnexo}>
-                    <input
-                      type="checkbox"
+              <fieldset className="gmail-grupo">
+                <legend>Anexos do seu Drive (até 15 MB)</legend>
+                {rascunho.attachments
+                  .filter((idAnexo) => !anexos.some((a) => a.id === idAnexo))
+                  .map((idAnexo) => (
+                    <Selecao
+                      key={idAnexo}
+                      rotulo="Anexo indisponível — desmarque para continuar"
+                      superficie="janela"
                       disabled={ocupado}
                       checked
                       onChange={() =>
@@ -639,15 +669,14 @@ export function ComporGmail({
                           ),
                         })
                       }
-                    />{" "}
-                    Anexo indisponível — desmarque para continuar
-                  </label>
-                ))}
-              {anexos.length === 0 && <p>Nenhum arquivo disponível.</p>}
-              {anexos.map((a) => (
-                <label key={a.id}>
-                  <input
-                    type="checkbox"
+                    />
+                  ))}
+                {anexos.length === 0 && <p>Nenhum arquivo disponível.</p>}
+                {anexos.map((a) => (
+                  <Selecao
+                    key={a.id}
+                    rotulo={`${a.nome} · ${a.tamanho} bytes`}
+                    superficie="janela"
                     disabled={ocupado}
                     checked={rascunho.attachments.includes(a.id)}
                     onChange={(e) =>
@@ -658,22 +687,20 @@ export function ComporGmail({
                           : rascunhoAtual.current.attachments.filter((idAnexo) => idAnexo !== a.id),
                       })
                     }
-                  />{" "}
-                  {a.nome} · {a.tamanho} bytes{" "}
-                </label>
-              ))}
-              <p>Total: {total} bytes</p>
-            </fieldset>
-            <Botao
-              disabled={ocupado || !rascunho.connection || total > 15_000_000}
-              onClick={() =>
-                void agir(async () => {
-                  await salvar();
-                })
-              }
-            >
-              Salvar rascunho
-            </Botao>{" "}
+                  />
+                ))}
+                <p>Total: {total} bytes</p>
+              </fieldset>
+            </div>
+          )}
+        </div>
+      </DialogoCorpo>
+      <DialogoRodape hidden={protecao.perguntando}>
+        <Botao variante="texto" disabled={ocupado} onClick={() => pedirSaida("fechar")}>
+          Fechar
+        </Botao>
+        {!operacao && (
+          <div className="gmail-acoes">
             {salvo && (
               <Botao
                 variante="contorno"
@@ -699,7 +726,18 @@ export function ComporGmail({
               >
                 Apagar rascunho
               </Botao>
-            )}{" "}
+            )}
+            <Botao
+              variante="contorno"
+              disabled={ocupado || !rascunho.connection || total > 15_000_000}
+              onClick={() =>
+                void agir(async () => {
+                  await salvar();
+                })
+              }
+            >
+              Salvar rascunho
+            </Botao>
             <Botao
               disabled={ocupado || !rascunho.connection || !para.trim() || total > 15_000_000}
               onClick={() => void agir(revisar)}
@@ -708,10 +746,7 @@ export function ComporGmail({
             </Botao>
           </div>
         )}
-        <Botao variante="contorno" disabled={ocupado} onClick={() => pedirSaida("fechar")}>
-          Fechar
-        </Botao>
-      </div>
+      </DialogoRodape>
     </Dialogo>
   );
 }

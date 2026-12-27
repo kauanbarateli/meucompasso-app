@@ -1,10 +1,15 @@
-import { type FocusEvent, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { type FocusEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** A pergunta é da página: Escape não deve fechá-la nem sair do Cofre. */
-export function useFocoDaPergunta(aberta: boolean, observar?: (temCampo: boolean) => void) {
+export function useFocoDaPergunta(
+  aberta: boolean,
+  observar?: (temCampo: boolean) => void,
+  ocupado = false,
+) {
   const campoId = useRef<string | null>(null);
   const regiao = useRef<HTMLDivElement>(null);
   const restaurar = useRef(false);
+  const [pedidoDeFoco, pedirFoco] = useState(0);
   function aoFocar(evento: FocusEvent<HTMLElement>) {
     const alvo = evento.target;
     if (alvo instanceof HTMLElement && alvo.id && alvo.matches("input, textarea, select")) {
@@ -18,17 +23,34 @@ export function useFocoDaPergunta(aberta: boolean, observar?: (temCampo: boolean
     fechar();
   }
   useLayoutEffect(() => {
-    if (aberta || !restaurar.current) return;
+    void pedidoDeFoco;
+    if (aberta || ocupado || !restaurar.current) return;
     restaurar.current = false;
     const campo = campoId.current ? document.getElementById(campoId.current) : null;
-    if (campo && regiao.current?.contains(campo) && !campo.matches(":disabled")) campo.focus();
-    else
+    if (campo && regiao.current?.contains(campo)) {
+      if (!campo.matches(":disabled")) campo.focus();
+      else {
+        // O recibo em dúvida mantém o controle bloqueado, mas não impede focar seu rótulo.
+        const bloco = campo.closest<HTMLElement>(".campo");
+        if (bloco) {
+          bloco.tabIndex = -1;
+          bloco.setAttribute("role", "group");
+          const rotulo = bloco.querySelector("label")?.textContent;
+          if (rotulo) bloco.setAttribute("aria-label", rotulo);
+          bloco.focus();
+        }
+      }
+    } else
       regiao.current
         ?.querySelector<HTMLElement>(
           "input:not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled)",
         )
         ?.focus();
-  }, [aberta]);
+  }, [aberta, ocupado, pedidoDeFoco]);
+  function voltarAoCampo() {
+    restaurar.current = true;
+    pedirFoco((anterior) => anterior + 1);
+  }
   useEffect(() => {
     if (!aberta) return;
     function segurar(evento: KeyboardEvent) {
@@ -45,5 +67,5 @@ export function useFocoDaPergunta(aberta: boolean, observar?: (temCampo: boolean
     observar?.(false);
   }, [observar]);
   useEffect(() => () => limpar(), [limpar]);
-  return { aoFocar, continuar, limpar, regiao };
+  return { aoFocar, continuar, limpar, regiao, voltarAoCampo };
 }

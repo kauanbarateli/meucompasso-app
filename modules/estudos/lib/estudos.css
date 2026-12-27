@@ -1,6 +1,9 @@
 .estudos {
   display: grid;
   gap: var(--mc-space-18);
+  min-inline-size: 0;
+  width: 100%;
+  padding: var(--mc-space-22) var(--mc-space-34) var(--mc-space-24);
 }
 .estudos-cabecalho,
 .estudos-materias > header,
@@ -10,22 +13,55 @@
   justify-content: space-between;
   gap: var(--mc-space-16);
 }
+.estudos-cabecalho,
+.estudos-materias > header {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.estudos-cabecalho h1,
+.estudos-cabecalho p {
+  margin: 0;
+}
+.estudos-cabecalho p {
+  margin-top: var(--mc-space-4);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-linha);
+}
 .estudos-colunas {
+  min-width: 0;
   display: grid;
+  align-items: start;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: var(--mc-space-18);
 }
 .estudos-materias,
 .estudos-resumo {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--mc-space-24);
 }
 .estudos-materias article {
+  display: grid;
+  gap: var(--mc-space-8);
+  min-width: 0;
   border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
   padding: var(--mc-space-16) 0;
 }
 .estudos-materias ul {
+  display: grid;
+  gap: var(--mc-space-8);
   list-style: none;
+  margin: 0;
   padding: 0;
+}
+.estudos-materias :where(article h3, article p) {
+  margin: 0;
+}
+.estudos-materias > header {
+  padding-bottom: var(--mc-space-16);
+}
+.estudos-materias > header :where(h2) {
+  margin: 0;
 }
 .estudos-janela {
   width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
@@ -35,7 +71,7 @@
   display: grid;
   gap: var(--mc-space-16);
 }
-.estudos-janela label {
+.estudos-janela label:where(:not(.selecao)) {
   display: grid;
   gap: var(--mc-space-8);
 }
@@ -44,8 +80,12 @@
   gap: var(--mc-space-8);
 }
 @media (max-width: 720px) {
+  .estudos {
+    padding-inline: var(--mc-space-16);
+  }
   .estudos-colunas {
     display: flex;
+    align-items: stretch;
     flex-direction: column-reverse;
   }
 }
@@ -68,6 +108,15 @@
 .estudos-janela {
   max-height: calc(100vh - 2 * var(--mc-space-16));
   overflow: auto;
+}
+.estudos-habito,
+.estudos-habito form,
+.estudos-habito .campo {
+  min-width: 0;
+  max-width: 100%;
+}
+.estudos-habito .campo {
+  width: 100%;
 }
 .estudos-habito form {
   display: grid;
@@ -173,7 +222,7 @@
   border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
   padding-top: var(--mc-space-12);
 }
-.estudos-proxima {
+.estudos-proxima.botao {
   width: 100%;
   display: grid;
   grid-template-columns: auto var(--mc-space-40) minmax(0, 1fr) auto;
@@ -200,7 +249,76 @@
   display: block;
   overflow-wrap: anywhere;
 }
-.estudos-proxima:focus-visible {
+.estudos-proxima.botao:focus-visible {
   outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
   outline-offset: var(--mc-foco-distancia);
+}
+
+.estudos-meta-progresso progress {
+  width: 100%;
+}
+
+.estudos-materia-topo,
+.estudos-materia-topo :where(h3),
+.estudos-materia-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+  min-width: 0;
+}
+.estudos-materia-topo {
+  justify-content: space-between;
+}
+.estudos-materia-icone {
+  display: grid;
+  place-items: center;
+  width: var(--mc-size-40);
+  height: var(--mc-size-40);
+  border-radius: var(--mc-radius-11);
+  background: var(--mc-superficie-estudo);
+  color: var(--mc-acao-horizonte);
+}
+.estudos-materia-acoes {
+  margin-top: var(--mc-space-8);
+}
+.estudos-janela fieldset,
+.sessao-de-estudo fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sessao-de-estudo fieldset:not([hidden]) {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.sessao-de-estudo .campo-controle textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--mc-size-44);
+  padding: var(--mc-space-12) var(--mc-space-14);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+.sessao-de-estudo .campo-controle textarea:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+
+.estudos :where(.campo, .campo-controle),
+.plano-janela :where(.campo, .campo-controle),
+.sessao-de-estudo :where(.campo, .campo-controle),
+.estudos-materia-acoes > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.estudos .campo :where(input, select),
+.plano-janela .campo :where(input, select),
+.sessao-de-estudo .campo :where(input, select) {
+  min-width: 0;
 }

@@ -3,7 +3,7 @@
 import { type DiaCivil, diaCivil, type Fuso, somarDias } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useDiaDeHoje, useJanelaAberta } from "@app/cliente/interface";
-import { Botao, Icone } from "@app/ui";
+import { avisoSemServico, Botao, Icone } from "@app/ui";
 import { useEffect, useMemo, useState } from "react";
 import type { z } from "zod";
 import type { estadoDoCurso } from "../contrato.ts";
@@ -193,11 +193,13 @@ export function BlocosDoCurso({
   const avisoDeErro =
     erro instanceof FalhaDeDados && erro.codigo === "sem_permissao"
       ? "Você não tem permissão para ver os planos ou as sessões."
-      : erro instanceof FalhaDeDados && erro.codigo === "sem_internet"
-        ? "Sem internet e sem cópia disponível para consultar os estudos."
-        : !fuso
-          ? "Não foi possível identificar o fuso da conta."
-          : "Não foi possível carregar os planos ou as sessões.";
+      : cliente.semInternet || (erro instanceof FalhaDeDados && erro.codigo === "sem_internet")
+        ? avisoSemServico("Sem internet. Confira a conexão e tente de novo.")
+        : erro instanceof FalhaDeDados && erro.codigo === "sem_resposta"
+          ? avisoSemServico("Sem resposta. Confira a conexão e tente de novo.")
+          : !fuso
+            ? "Não foi possível identificar o fuso da conta."
+            : "Não foi possível carregar os planos ou as sessões.";
   const tentar = () => {
     planos.tentarDeNovo();
     registros.tentarDeNovo();
@@ -224,9 +226,9 @@ export function BlocosDoCurso({
         {erro && (
           <p role="alert">
             {avisoDeErro}{" "}
-            <button type="button" onClick={tentar}>
+            <Botao variante="texto" onClick={tentar}>
               Tentar novamente
-            </button>
+            </Botao>
           </p>
         )}
         {!carregando && !erro && detalhes?.planos.length === 0 && (
@@ -246,11 +248,13 @@ export function BlocosDoCurso({
               {realizado.minutos} de {minutosDoAlvo} minutos estudados
             </p>
             {diasDoAlvo > 0 ? (
-              <progress
-                aria-label="Dias estudados na semana"
-                max={diasDoAlvo}
-                value={Math.min(realizado.dias, diasDoAlvo)}
-              />
+              <div className="bloco-cabecalho estudos-meta-progresso">
+                <progress
+                  aria-label="Dias estudados na semana"
+                  max={diasDoAlvo}
+                  value={Math.min(realizado.dias, diasDoAlvo)}
+                />
+              </div>
             ) : (
               <p>Nenhuma sessão planejada nesta semana.</p>
             )}
@@ -285,9 +289,9 @@ export function BlocosDoCurso({
         {erro && (
           <p role="alert">
             {avisoDeErro}{" "}
-            <button type="button" onClick={tentar}>
+            <Botao variante="texto" onClick={tentar}>
               Tentar novamente
-            </button>
+            </Botao>
           </p>
         )}
         {!carregando && !erro && proximas.length === 0 && aulasSemPlano.length === 0 && (
@@ -303,8 +307,8 @@ export function BlocosDoCurso({
                     {escreverDia(item.sessao.date)}
                   </h3>
                 )}
-                <button
-                  type="button"
+                <Botao
+                  variante="texto"
                   className="estudos-proxima"
                   onClick={(evento) => janela.abrir({ ...item, acionador: evento.currentTarget })}
                 >
@@ -319,14 +323,14 @@ export function BlocosDoCurso({
                     </small>
                   </span>
                   <Icone nome="avancar" />
-                </button>
+                </Botao>
               </li>
             ))}
             {aulasSemPlano.map(({ materia, aula }, indice) => (
               <li key={aula.id}>
                 {indice === 0 && <h3>Sem horário</h3>}
-                <button
-                  type="button"
+                <Botao
+                  variante="texto"
                   className="estudos-proxima"
                   aria-label={`Concluir ${aula.name}`}
                   disabled={ocupado}
@@ -343,7 +347,7 @@ export function BlocosDoCurso({
                     </small>
                   </span>
                   <span>Concluir</span>
-                </button>
+                </Botao>
               </li>
             ))}
           </ul>

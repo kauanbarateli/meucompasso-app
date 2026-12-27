@@ -266,7 +266,9 @@ async function provarTela(pagina: Page, origem: string, tema: string) {
   await pagina.getByLabel("Usuário").fill("usuario-sintetico");
   await pagina.getByLabel("Senha", { exact: true }).fill("segredo-sintetico-do-item");
   await pagina.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(pagina.getByRole("button", { name: "Marcador sintético do item" })).toBeVisible();
+  await expect(
+    pagina.getByRole("button", { name: "Marcador sintético do item, Login", exact: true }),
+  ).toBeVisible();
   await expect(pagina.getByRole("heading", { name: "Marcador sintético do item" })).toBeVisible();
   await pagina.getByRole("button", { name: "Bloquear", exact: true }).click();
   await expect(pagina.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();

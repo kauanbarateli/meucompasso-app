@@ -9,6 +9,7 @@ import {
 } from "@app/cliente/interface";
 import {
   avisoSemServico,
+  BarraDeProgresso,
   Bloco,
   Botao,
   Campo,
@@ -18,6 +19,7 @@ import {
   DialogoRodape,
   Icone,
   Lista,
+  Radio,
   TelaEstado,
 } from "@app/ui";
 import {
@@ -305,20 +307,15 @@ function FormularioDoDrive({
     );
     return (
       <li key={id ?? "raiz"}>
-        <label>
-          <input
-            type="radio"
-            name="valor"
-            value={id ?? ""}
-            disabled={problema !== null}
-            defaultChecked={id === alvo.parent_id && problema === null}
-            required
-          />
-          <span>
-            {pasta?.name ?? "Drive"}
-            {problema && ` — ${razoes[problema]}`}
-          </span>
-        </label>
+        <Radio
+          rotulo={`${pasta?.name ?? "Drive"}${problema ? ` — ${razoes[problema]}` : ""}`}
+          superficie="janela"
+          name="valor"
+          value={id ?? ""}
+          disabled={problema !== null}
+          defaultChecked={id === alvo.parent_id && problema === null}
+          required
+        />
         {filhas.length > 0 && <ul>{filhas.map(opcoesDeDestino)}</ul>}
       </li>
     );
@@ -894,9 +891,9 @@ function DriveOnline({
                         {envio.falha ?? envio.mensagem ?? `${envio.progresso}%`}
                       </span>
                       {!envio.falha && (
-                        <progress
-                          value={envio.progresso}
-                          max={100}
+                        <BarraDeProgresso
+                          valor={envio.progresso}
+                          total={100}
                           aria-label={`Envio de ${envio.nome}`}
                         />
                       )}
