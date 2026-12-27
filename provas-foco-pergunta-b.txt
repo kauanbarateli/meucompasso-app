@@ -1,0 +1,16 @@
+provas/foco-pergunta-b (f7f53917f09c4d0ab968433349cca0f26ae4bced): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 71 s, 150 passaram, 5 falharam, 0 pulados
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ Array(154) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x (não abriu) aviso-da-pergunta.test.tsx ⇒ Cannot find package 'react-dom/server' imported from /home/runner/work/meucompasso-app/meucompasso-app/modules/assistente/tests/aviso-da-pergunta.test.tsx
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/eliminacao-com-dados.banco.test.ts:388:23 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompa
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(110) ] to deeply equal [ …(108) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:414:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.tes
+  1x toda tabela com dado de pessoa o serviço usa o esquema só para chamar funções, sem tocar em tabela ⇒ AssertionError: expected [ 'conta_ativa_para_limpeza', …(5) ] to deeply equal [ 'conta_ativa_para_limpeza', …(4) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1606:45 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at as
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: assistant_conversations sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:2273:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wor
+  diferença: - []
+  diferença: + [
+  diferença: +   "public.assistant_conversation_withdrawals",
+  diferença: +   "public.assistant_conversations",
+  diferença: + ]
+  diferença: +   "omitir_nomes_da_operacao",
