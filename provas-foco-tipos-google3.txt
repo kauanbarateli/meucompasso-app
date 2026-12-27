@@ -1,7 +1,7 @@
-provas/foco-tipos-google3 (af540bd4befa56226b1836815f43c994d4d6a70d): VERMELHO
+provas/foco-tipos-google3 (6e9fad3a0008cf2f9c8f4aac35ba2ce70355bbc1): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 19 s
+tipos: failure, 21 s
   $ tsc -b
   $ biome check --error-on-warnings .
   apps/web/roteiro/google-ajustes.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -41,10 +41,10 @@ tipos: failure, 19 s
            19 │ + import·fusos·from·"./fusos.json";
        20  20 │
        21  21 │   const marcaAceite = { "data-protecao-aceite": "" };
-  Checked 888 files in 772ms. No fixes applied.
+  Checked 892 files in 1013ms. No fixes applied.
   Found 3 errors.
   check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Some errors were emitted while running checks.
   [ELIFECYCLE] Command failed with exit code 1.
   $ node config/fronteiras/verificar.ts
-  Fronteiras: nenhuma violação.
+  ✖ sem-ciclos: modules/conexoes/lib/calendarios-google.ts → modules/conexoes/lib/eventos-google.ts
