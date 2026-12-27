@@ -1,8 +1,10 @@
-provas/foco-aparencia (f3e426fe239e2ac1be43efd3f9e9650a3e170943): VERMELHO
+provas/foco-aparencia (dabee158cd6b87317e92c99c39e8c20f706f07de): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 36 s, 43 passaram, 3 falharam, 0 pulados
-  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', …(10) ] to deeply equal [ 'calendarioDoGoogle', …(9) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:200:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@2
-  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: appearance sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:564:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-
-  1x a exportação inclui apenas a aparência da conta e a exclusão a remove ⇒ error: update or delete on table "accounts" violates foreign key constraint "change_counters_owner_id_fkey" on table "change_counters" at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:int
-  diferença: +   "aparencia",
+foco: failure, 39 s, 57 passaram, 3 falharam, 0 pulados
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(49) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
+  1x a política de agora não sobra entrada: a lista completa é o inventário, sem repetir ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(49) ] to have a length of 53 but got 52 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vit
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(28) ] to deeply equal [ …(27) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:164:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.
+  diferença: - 53
+  diferença: + 52
+  diferença: +   "public.appearance",
