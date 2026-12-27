@@ -1,0 +1,17 @@
+provas/foco-teste-320 (13b98ff5216f8637770c3caa7771d93ec8c53e65): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 182 s, 1614 passaram, 5 falharam, 1 pulados
+  1x o contrato leva parâmetros nas consultas da ponte, com os mesmos formatos e obrigatórios ⇒ AssertionError: expected [ 'importacoesDeExtrato' ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/lote-sozinhas.test.ts:240:22 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+no
+  1x conta em aberto vinculada recebe a baixa na data do extrato e não vira outra saída ⇒ AssertionError: expected { code: null, result: 'applied', …(9) } to match object { code: 'vinculo_sem_decisao' } (10 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_
+  1x reverter desfaz só o que o lote fez e diz o que ficou ⇒ AssertionError: expected 'rejected' to be 'applied' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/extrato-importacao.banco.test.ts:268:88 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meuco
+  1x uma conta não importa, não lê e não reverte o que é da outra ⇒ ZodError: [ { "expected": "object", "code": "invalid_type", "path": [], "message": "Invalid input: expected object, received undefined" } ] at importacoes (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/extrato-importacao.banco.test.ts:106:26) at process.processTicksAndRejections (
+  1x são as 66 operações de Finanças, Avisos e Cofre, e nenhuma é delegável ⇒ AssertionError: expected 69 to be 66 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/reservadas-de-fora.banco.test.ts:37:46 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node
+  diferença: - []
+  diferença: + [
+  diferença: +   "importacoesDeExtrato",
+  diferença: + ]
+  diferença: -   "code": "vinculo_sem_decisao",
+  diferença: +   "code": null,
+  diferença: - 66
+  diferença: + 69
