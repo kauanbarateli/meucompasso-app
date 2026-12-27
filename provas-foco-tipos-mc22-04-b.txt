@@ -1,0 +1,4 @@
+provas/foco-tipos-mc22-04-b (b0f9971576f5a4022b664c57d5d8c0673b54082d): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 36 s
