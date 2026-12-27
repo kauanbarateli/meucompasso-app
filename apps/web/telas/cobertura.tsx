@@ -46,7 +46,13 @@ const DESCOBRIR = `(function () {
 })();`;
 
 /** Envolve o que é da conta. `numero` é o do pedido, quando houver política de conteúdo. */
-export function PaginaComConta({ numero, children }: { numero?: string; children: ReactNode }) {
+export function PaginaComConta({
+  numero,
+  children,
+}: {
+  numero?: string | undefined;
+  children: ReactNode;
+}) {
   return (
     <>
       <noscript>

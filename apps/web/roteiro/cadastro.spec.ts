@@ -62,11 +62,24 @@ async function reterScriptsDaPagina(page: Page) {
 }
 
 test("cadastro conserva o texto antes de hidratar", async ({ page }) => {
+  const barrados: string[] = [];
+  await page.exposeFunction("anotarScriptBarrado", (diretiva: string) => barrados.push(diretiva));
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (evento) => {
+      (window as unknown as { anotarScriptBarrado: (diretiva: string) => void })
+        .anotarScriptBarrado(evento.violatedDirective);
+    });
+  });
   const pessoa = novaPessoa();
   const scripts = await reterScriptsDaPagina(page);
   try {
-    await page.goto("/criar-conta", { waitUntil: "commit" });
+    const resposta = await page.goto("/criar-conta", { waitUntil: "commit" });
+    const politica = resposta?.headers()["content-security-policy"] ?? "";
+    expect(politica).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+    const numero = /'nonce-([^']+)'/.exec(politica)?.[1];
+    expect(numero).toBeTruthy();
     await scripts.aguardar();
+    await expect(page.locator("script[data-protecao-aceite]")).toHaveJSProperty("nonce", numero);
     const nome = page.getByLabel("Nome", { exact: true });
     await expect(nome).toBeEnabled();
     await expect(page.getByRole("button", { name: "Criar conta" })).toBeDisabled();
@@ -88,8 +101,11 @@ test("cadastro conserva o texto antes de hidratar", async ({ page }) => {
   await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue(pessoa.email);
   await expect(page.getByLabel("Senha", { exact: true })).toHaveValue(pessoa.senha);
   await expect(aceite(page)).toBeChecked();
+  expect(barrados.filter((diretiva) => diretiva.startsWith("script-src"))).toEqual([]);
   await expect(page.getByLabel("Fuso horário")).toHaveValue("America/Sao_Paulo");
-  const pedido = page.waitForRequest((r) => r.url().endsWith("/api/conta") && r.method() === "POST");
+  const pedido = page.waitForRequest(
+    (r) => r.url().endsWith("/api/conta") && r.method() === "POST",
+  );
   await criar(page);
   expect((await pedido).postDataJSON()).toMatchObject({
     nome: pessoa.nome,

@@ -1,1 +1,1 @@
-{"roteiros": ["cadastro.spec.ts"], "projetos": ["next", "next-safari"], "casos": "conserva o texto antes de hidratar|o cadastro não aceita uma marca restaurada", "vezes": 20}
+{"roteiros": ["cadastro.spec.ts"], "projetos": ["next", "next-safari"], "casos": "cadastro conserva o texto antes de hidratar|o cadastro não aceita uma marca restaurada", "vezes": 20}
