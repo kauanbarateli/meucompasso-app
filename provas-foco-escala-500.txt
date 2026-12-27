@@ -1,0 +1,18 @@
+provas/foco-escala-500 (65e6846045d22cf6482f4fcdff2aa48f4bb3f320): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 302 s, 3 passaram, 0 falharam, 0 pulados
+  medida 3x {"quantidade":4000,"visita":1,"status":"ready","paradas":[]}
+  medida 3x {"quantidade":8000,"visita":1,"status":"ready","paradas":[]}
+  medida 1x {"quantidade":4000,"visita":0,"status":"preparing","paradas":[{"entity_type":"montar","attempts":1,"error_type":"FalhaSintetica","error_code":null,"duration_ms":15}]}
+  medida 1x {"arquivos":4000,"tempo_ms":23235.504917000002,"memoria_rss_pico_bytes":450527232,"passos":[{"entity_type":"limpar_fragmentos","quantidade":1,"maior_ms":null,"total_ms":null},{"entity_type":"montar","quantidade":409,"maior_ms":702,"total_ms":"19926"},{"entity_type":"vencer","quantidade":1,"maior_ms":null,"total_ms":null}]}
+  medida 1x {"quantidade":8000,"visita":0,"status":"preparing","paradas":[{"entity_type":"montar","attempts":1,"error_type":"FalhaSintetica","error_code":null,"duration_ms":15}]}
+  medida 1x {"arquivos":8000,"tempo_ms":46226.37662,"memoria_rss_pico_bytes":422604800,"passos":[{"entity_type":"limpar_fragmentos","quantidade":1,"maior_ms":null,"total_ms":null},{"entity_type":"montar","quantidade":809,"maior_ms":1473,"total_ms":"42117"},{"entity_type":"vencer","quantidade":1,"maior_ms":null,"total_ms":null}]}
+  medida 1x {"quantidade":4000,"visita":0,"status":"preparing","paradas":[{"entity_type":"montar","attempts":1,"error_type":"FalhaSintetica","error_code":null,"duration_ms":25}]}
+  medida 1x {"arquivos":4000,"tempo_ms":23409.905337999997,"memoria_rss_pico_bytes":453357568,"passos":[{"entity_type":"limpar_fragmentos","quantidade":1,"maior_ms":null,"total_ms":null},{"entity_type":"montar","quantidade":409,"maior_ms":694,"total_ms":"20732"},{"entity_type":"vencer","quantidade":1,"maior_ms":null,"total_ms":null}]}
+  medida 1x {"quantidade":8000,"visita":0,"status":"preparing","paradas":[{"entity_type":"montar","attempts":1,"error_type":"FalhaSintetica","error_code":null,"duration_ms":18}]}
+  medida 1x {"arquivos":8000,"tempo_ms":52128.50700700001,"memoria_rss_pico_bytes":423301120,"passos":[{"entity_type":"limpar_fragmentos","quantidade":1,"maior_ms":null,"total_ms":null},{"entity_type":"montar","quantidade":809,"maior_ms":1417,"total_ms":"46594"},{"entity_type":"vencer","quantidade":1,"maior_ms":null,"total_ms":null}]}
+  medida 1x {"quantidade":4000,"visita":0,"status":"preparing","paradas":[{"entity_type":"montar","attempts":1,"error_type":"FalhaSintetica","error_code":null,"duration_ms":20}]}
+  medida 1x {"arquivos":4000,"tempo_ms":23910.782731000003,"memoria_rss_pico_bytes":451379200,"passos":[{"entity_type":"limpar_fragmentos","quantidade":1,"maior_ms":null,"total_ms":null},{"entity_type":"montar","quantidade":409,"maior_ms":790,"total_ms":"21821"},{"entity_type":"vencer","quantidade":1,"maior_ms":null,"total_ms":null}]}
+  medida 1x {"quantidade":8000,"visita":0,"status":"preparing","paradas":[{"entity_type":"montar","attempts":1,"error_type":"FalhaSintetica","error_code":null,"duration_ms":14}]}
+  medida 1x {"arquivos":8000,"tempo_ms":47372.33360300001,"memoria_rss_pico_bytes":422653952,"passos":[{"entity_type":"limpar_fragmentos","quantidade":1,"maior_ms":null,"total_ms":null},{"entity_type":"montar","quantidade":809,"maior_ms":1380,"total_ms":"43122"},{"entity_type":"vencer","quantidade":1,"maior_ms":null,"total_ms":null}]}
