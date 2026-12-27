@@ -11,9 +11,135 @@
     {
       "$ref": "#/$defs/conta"
     },
-    { "$ref": "#/$defs/acesso" }
+    { "$ref": "#/$defs/acesso" },
+    { "$ref": "#/$defs/drive" }
   ],
   "$defs": {
+    "drive": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "multiple"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "escolherArquivos"
+            },
+            "multiple": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "selection_id", "parent_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "iniciarEnvio"
+            },
+            "selection_id": {
+              "$ref": "#/$defs/id"
+            },
+            "parent_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "object_id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^/\\\\:\\u0000-\\u001f\\u007f]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "iniciarEnvio"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^/\\\\:\\u0000-\\u001f\\u007f]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "estadoDaTransferencia"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "transfer_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "cancelarTransferencia"
+            },
+            "transfer_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "type", "object_id"],
+          "properties": {
+            "contract": {
+              "const": "ponte-mac/v1"
+            },
+            "type": {
+              "const": "abrirArquivo"
+            },
+            "object_id": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      ]
+    },
     "consultar": {
       "type": "object",
       "additionalProperties": false,

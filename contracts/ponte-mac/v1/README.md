@@ -88,3 +88,18 @@ Opcional em toda resposta: a hora do cabeçalho `Date` do serviço, em ISO 8601 
 ## Mudar o formato
 
 Como em `sync/v1`: exemplo publicado não muda nem some, e mudança que o quebra pede `v2`. O app e o pacote saem sempre juntos, então não há versão antiga em circulação.
+
+### Transferências do Drive
+
+`pedido.schema.json` fecha as cinco operações do ADR 0054. Consultar `drive` ou esvaziar a
+lixeira continuam pelas rotas comuns `consultar` e `enviar`. O Swift valida a janela e o
+gesto para abrir um painel. A escolha traz até 20 IDs de uso único, válidos por 10 minutos.
+Cada envio devolve outro ID opaco. O acompanhamento aceita até quatro consultas por
+segundo por documento. O reenvio usa esse ID para conservar o temporário e pode levar um
+nome alternativo. O início de um item pendente indica `object_id`.
+
+`resposta-drive.schema.json` descreve a escolha, o identificador do envio, as etapas com
+contagem de bytes e a confirmação sem dados. O cancelamento após registro passa pelo
+recibo e envia o item para a lixeira. Abertura e cancelamento devolvem `data: null`.
+Mensagens de falha são fixas para cada código conhecido. A página nunca recebe caminho,
+URL de armazenamento, credencial nem bytes do arquivo.

@@ -40,11 +40,14 @@ function montar({ pedido, bytes, profundidade }: Caso): unknown {
 }
 
 describe("contrato da ponte em TypeScript", () => {
-  it.each(["pedido", "resposta"])("o esquema de %s aceita os exemplos", (tipo) => {
-    const valido = esquema(tipo);
-    expect(exemplos(tipo).length).toBeGreaterThan(0);
-    for (const arquivo of exemplos(tipo)) expect(valido(ler(arquivo)), arquivo).toBe(true);
-  });
+  it.each(["pedido", "resposta", "resposta-drive"])(
+    "o esquema de %s aceita os exemplos",
+    (tipo) => {
+      const valido = esquema(tipo);
+      expect(exemplos(tipo).length).toBeGreaterThan(0);
+      for (const arquivo of exemplos(tipo)) expect(valido(ler(arquivo)), arquivo).toBe(true);
+    },
+  );
 
   it("aceita os exemplos de pedido", () => {
     for (const arquivo of exemplos("pedido")) {

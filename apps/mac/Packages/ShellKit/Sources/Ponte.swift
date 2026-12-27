@@ -29,6 +29,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case entrar
     case cancelarEntrada
     case abrirAceite
+    case drive(PedidoDoDrive)
 }
 
 public enum Ponte {
@@ -99,6 +100,9 @@ public enum Ponte {
         else { throw RecusaDaPonte.mensagemInvalida }
         guard bytes <= limite else { throw RecusaDaPonte.grandeDemais }
         guard pedido["contract"] as? String == contrato else { throw RecusaDaPonte.contratoDesconhecido }
+        if let tipo = pedido["type"] as? String, PedidoDoDrive.tipos.contains(tipo) {
+            return .drive(try PedidoDoDrive.ler(tipo, pedido))
+        }
         switch pedido["type"] as? String {
         case "consultar":
             let esperados: Set<String> = ["contract", "type", "name"]

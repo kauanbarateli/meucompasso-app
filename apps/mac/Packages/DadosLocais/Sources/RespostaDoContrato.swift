@@ -6,6 +6,11 @@ import Foundation
 enum RespostaDoContrato {
     static let frases = [
         "invalido": "Confira os campos e tente de novo.",
+        "envio_vencido": "O prazo para enviar venceu. Tente de novo.",
+        "versao_preterida": "O arquivo mudou. Tente de novo.",
+        "limite_excedido": "O arquivo passou do limite de tamanho.",
+        "imagem_grande": "A imagem é grande demais.",
+        "sem_resposta": "Sem resposta. Confira a conexão e tente de novo.",
         "sem_sessao": "Entre de novo para continuar.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "aceite_pendente": "Há um texto novo para aceitar.",
@@ -18,6 +23,13 @@ enum RespostaDoContrato {
 
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
+        "nome_repetido": "Já existe um item com este nome na pasta.",
+        "pasta_cheia": "A pasta está cheia.",
+        "destino_invalido": "O destino escolhido não está disponível.",
+        "ciclo": "Escolha uma pasta fora deste item.",
+        "profundidade": "O destino está fundo demais.",
+        "envio_invalido": "Não foi possível registrar o envio.",
+        "na_lixeira": "Este item já está na lixeira.",
         "invalido": "Confira os campos e tente de novo.",
         "nao_encontrado": "Registro não encontrado.",
         "versao_antiga": "Isto mudou em outro lugar. Confira e tente de novo.",
@@ -100,6 +112,16 @@ enum RespostaDoContrato {
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
+        "drive": .objeto([
+            "items": .lista(.objeto([
+                "id": identificador, "parent_id": .nulavel(identificador), "name": .texto,
+                "kind": .um(["folder", "file"]), "version": .positivo, "origin": .nulavel(.um(["upload"])),
+                "media_type": .nulavel(.um(["application/pdf", "image/jpeg", "image/png"])),
+                "status": .um(["ready", "pending"]), "modified_at": instante,
+                "trash_id": .nulavel(identificador), "deleted_at": .nulavel(instante), "expires_at": .nulavel(instante),
+            ])),
+            "total_bytes": .inteiro, "trash_bytes": .inteiro,
+        ], opcionais: ["uploads_available": .logico]),
         "tarefasDeHoje": .objeto([
             "hoje": dia, "fuso": fuso, "tarefas": .lista(tarefaDeHoje), "abertas": .inteiro,
             "concluidas": .inteiro,

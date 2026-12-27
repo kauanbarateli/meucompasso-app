@@ -1495,5 +1495,126 @@
       "type": "cancelarEntrada",
       "name": "tarefasDeHoje"
     }
+  },
+  {
+    "caso": "Drive escolherArquivos",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": true
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive iniciarEnvio",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "outro.pdf"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive iniciarEnvio retry",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "novo.pdf"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive estadoDaTransferencia",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "estadoDaTransferencia",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive cancelarTransferencia",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "cancelarTransferencia",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive abrirArquivo",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirArquivo",
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive gesto declarado pela pagina",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": true,
+      "gesture": true
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive nome com caminho",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "d/p.pdf"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive identificador junto com url",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirArquivo",
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "url": "https://example.invalid"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive pasta ausente",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive modo numerico",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": 1
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive identificadores de duas modalidades",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "outro.pdf",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": "campo_invalido"
   }
 ]

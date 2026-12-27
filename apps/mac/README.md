@@ -147,3 +147,10 @@ Quando houver equipe na Apple:
 - Resposta acima de 1 MB é recusada como grande demais.
 - Aberto sem rede, o app só envia depois de o serviço responder uma vez.
 - Um `KILL` no `instalar.sh` não mata o que ele tinha mandado rodar (compilação, migração, `pg_restore`), e esses não seguram a trava. Rodar de novo com um deles ainda no ar não foi medido.
+
+### Prova humana do salvamento pelo painel
+
+1. No app assinado de ensaio, abra um PDF sintético no Drive.
+2. No painel, selecione um `prova.pdf` já existente em uma imagem de disco de teste e autorize a substituição.
+3. Confira se é o PDF novo e se `xattr -p com.apple.quarantine prova.pdf` confirma a marca no destino.
+4. Abra o PDF pelo Finder e anote se o macOS mostra um aviso.

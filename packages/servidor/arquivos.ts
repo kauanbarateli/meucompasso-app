@@ -11,6 +11,7 @@ import { pedirArquivo } from "./lib/arquivos-pedir.ts";
 import { type Diagnostico, descreverFalha } from "./lib/diagnostico.ts";
 import { LIMITES } from "./lib/limites.ts";
 import { Recusa } from "./lib/recusa.ts";
+import { codigoPorVersao } from "./lib/versao.ts";
 import type { FinalidadeDeArquivo, Transacao } from "./modulo.ts";
 
 async function lerCorpo(pedido: Request): Promise<Record<string, unknown> | null> {
@@ -70,6 +71,8 @@ export function criarApiDeArquivos(
       let status = 200;
       let resposta: object;
       try {
+        const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
+        if (antigo) throw new Recusa(antigo);
         const sessao = await fontes.sessoes.sessaoDe(pedido, fontes.relogio.agora());
         if (!sessao) throw new Recusa("sem_sessao");
         if (!escrita && !leitura) throw new Recusa("nao_encontrado");

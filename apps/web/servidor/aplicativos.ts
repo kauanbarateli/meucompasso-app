@@ -5,4 +5,6 @@ export const CAPACIDADES_DOS_APLICATIVOS: readonly CapacidadeDoAplicativo[] = [
   { nome: "conta.ler", texto: "Ver os dados da sua conta" },
   { nome: "tarefas.ler", texto: "Ver as suas tarefas" },
   { nome: "tarefas.escrever", texto: "Criar e alterar as suas tarefas" },
+  { nome: "arquivos:ler", texto: "Ver e baixar os seus arquivos do Drive" },
+  { nome: "arquivos:escrever", texto: "Enviar e organizar os seus arquivos do Drive" },
 ];
