@@ -12,7 +12,11 @@ export interface RascunhoProtegido {
 
 type Armazenamento = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type Entrada = { rascunho: RascunhoProtegido; vence: number };
+export interface TravaDeRascunhos {
+  request<T>(nome: string, trabalho: () => Promise<T>): Promise<T>;
+}
 const CHAVE = "rascunhos";
+const GERACAO = "rascunhos-geracao";
 const PRAZO = 30 * 24 * 60 * 60 * 1000;
 const CAMPOS = ["tela", "registro", "versao", "titulo", "descricao", "prazo", "hora"];
 
@@ -55,12 +59,14 @@ export function criarDepositoDeRascunhos({
   chave,
   autorizado = false,
   cifra,
+  trava,
   agora,
 }: {
   armazenamento: Armazenamento;
   chave: CryptoKey;
   autorizado?: boolean;
   cifra: Crypto;
+  trava: TravaDeRascunhos;
   agora: () => number;
 }) {
   if (
@@ -72,9 +78,30 @@ export function criarDepositoDeRascunhos({
     throw new Error("A chave do rascunho precisa ser uma chave de sessão não exportável.");
   }
   let permitido = autorizado;
+  let geracao: string | null = null;
+  const novaGeracao = () => base64(cifra.getRandomValues(new Uint8Array(16)));
+  // A inscrição é pedida na criação: a saída posterior pode invalidar até uma aba ainda sem texto.
+  const inicializacao = permitido
+    ? trava.request(CHAVE, async () => {
+        geracao = armazenamento.getItem(GERACAO);
+        if (!geracao) {
+          geracao = novaGeracao();
+          armazenamento.setItem(GERACAO, geracao);
+        }
+      })
+    : Promise.resolve();
+  void inicializacao.catch(() => {});
   let fila: Promise<void> = Promise.resolve();
   function serializar<T>(operacao: () => Promise<T>): Promise<T> {
-    const resultado = fila.then(operacao);
+    const resultado = fila.then(async () => {
+      await inicializacao;
+      return trava.request(CHAVE, async () => {
+        if (permitido && (!geracao || armazenamento.getItem(GERACAO) !== geracao)) {
+          permitido = false;
+        }
+        return operacao();
+      });
+    });
     fila = resultado.then(
       () => {},
       () => {},
@@ -185,7 +212,11 @@ export function criarDepositoDeRascunhos({
     apagar(): Promise<void> {
       permitido = false;
       return serializar(async () => {
-        armazenamento.removeItem(CHAVE);
+        // Uma aba antiga não apaga o que outra sessão gravou depois da saída.
+        if (geracao && armazenamento.getItem(GERACAO) === geracao) {
+          armazenamento.setItem(GERACAO, novaGeracao());
+          armazenamento.removeItem(CHAVE);
+        }
       });
     },
   };
