@@ -217,7 +217,7 @@ const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?
     rotulo: "Abrir nos Ajustes",
   },
 };
-const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
+export const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 
 export const SinoDaCasca = () =>
   createElement(SeAtiva, { modulo: "avisos" }, createElement(SinoDeAvisos, { enderecoDoItem }));

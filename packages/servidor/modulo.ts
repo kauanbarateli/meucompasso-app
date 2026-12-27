@@ -797,6 +797,8 @@ export type FonteDePergunta = AcessoDaOperacao & {
       destino: string;
       hora: string | null;
       atrasada?: boolean;
+      /** O nome de onde o registro vem, quando não é do próprio módulo. */
+      origem?: string;
     }[];
   }>;
 };

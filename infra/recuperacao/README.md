@@ -34,6 +34,21 @@ Restaura em um contêiner próprio de 512 MB, na porta 55053, removido no fim, c
 
 Além de reaplicar as exclusões e repor os arquivos, a restauração derruba os acessos, vence as operações externas confirmadas, **troca a época do diário**, para o aplicativo do Mac refazer a cópia local, e marca os avisos já vencidos para não saírem por e-mail de novo. As tabelas que apontam para arquivo são achadas pelas chaves estrangeiras, então módulo novo entra na conferência sem mudar o código.
 
+## O que a exclusão reposta não apaga
+
+A reaplicação descobre pelo catálogo, em qualquer esquema, as tabelas com `owner_id` do tipo `uuid` ou vínculo com `accounts`, e apaga delas as linhas da conta. Tabela de extensão fica de fora. O resto fica por decisão registrada:
+
+| O que | O que acontece | Decisão |
+|---|---|---|
+| `storage_private.removal_queue` | fica, sem o titular, até o arquivo sair do armazenamento | [ADR 0070](../../docs/adr/0070-suspensao-e-exclusao-da-conta.md) |
+| `operation_diagnostics.events` | fica até vencer, só com a referência trocada | [ADR 0064](../../docs/adr/0064-diagnostico-sem-conteudo.md) |
+| `operation_diagnostics.account_usage` | fica até vencer, só com a referência trocada | [ADR 0084](../../docs/adr/0084-consumo-e-cotas.md) |
+| `activity_private.action_series` e `active_people_daily` | totais, sem conta | [ADR 0038](../../docs/adr/0038-pessoas-ativas-sem-conteudo.md) |
+| `operation_receipts`, `activity_private.useful_activity` e `test_accounts` | o gatilho da conta os lê e eles saem com ela | [ADR 0038](../../docs/adr/0038-pessoas-ativas-sem-conteudo.md) |
+| Resumos de endereço, contagens e códigos mortos da identidade | ficam nos prazos deles, sem vínculo com a conta | [ADR 0070](../../docs/adr/0070-suspensao-e-exclusao-da-conta.md) |
+| `recovery.*` | anotações da cópia; a liberação esvazia as mudanças | [ADR 0032](../../docs/adr/0032-copia-por-chaves-e-ponto-no-destino.md) |
+| `sync_meta.journal_epoch` | não diz de ninguém; a liberação troca a época | [ADR 0032](../../docs/adr/0032-copia-por-chaves-e-ponto-no-destino.md) |
+
 ## Portas
 
 | Arquivo | Promete |

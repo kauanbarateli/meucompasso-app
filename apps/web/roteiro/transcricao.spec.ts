@@ -591,6 +591,10 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   await expect(revisao.getByText("Sugestões da transcrição autorizada do Timbro.")).toBeVisible();
   await expect(revisao.getByRole("button", { name: "Cancelar" })).toBeInViewport({ ratio: 1 });
   const cadastradas = page.getByRole("dialog", { name: "Tarefas cadastradas" });
+  // O título cadastrado está também na janela que fecha: procure no bloco da reunião.
+  const doBloco = page
+    .locator("section.bloco")
+    .filter({ has: page.getByRole("heading", { name: "Tarefas sugeridas" }) });
   const primeira = page
     .locator("li.sugestao")
     .filter({ has: page.getByRole("checkbox", { name: /Enviar proposta|Proposta revisada/ }) });
@@ -607,7 +611,8 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   ).toBeVisible();
   await expect(cadastradas.getByRole("link", { name: "Consultar tarefas" })).toBeVisible();
   await cadastradas.getByRole("button", { name: "Voltar à reunião" }).click();
-  await expect(page.getByText("Proposta revisada", { exact: true })).toBeVisible();
+  await expect(cadastradas).toHaveCount(0);
+  await expect(doBloco.getByText("Proposta revisada", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Revisar tarefas" }).click();
   await page
     .locator("li.sugestao")
@@ -625,7 +630,8 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   await revisao.getByRole("button", { name: "Cadastrar tarefas" }).click();
   await expect(desfeita).toHaveCount(0);
   await cadastradas.getByRole("button", { name: "Voltar à reunião" }).click();
-  await expect(page.getByText("Tarefa restaurada editada", { exact: true })).toBeVisible();
+  await expect(cadastradas).toHaveCount(0);
+  await expect(doBloco.getByText("Tarefa restaurada editada", { exact: true })).toBeVisible();
   await servico.falharProcura();
   await page.getByRole("button", { name: "Procurar de novo" }).click();
   await expect(page.getByText("Não foi possível procurar tarefas. Tente de novo.")).toBeVisible();

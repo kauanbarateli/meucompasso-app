@@ -18,12 +18,17 @@ test("resumo mostra fatura mesmo sem cartão e preserva a privacidade", async ({
   await expect(
     resumo.getByRole("heading", { name: "Saldo após a fatura" }).locator(".."),
   ).toContainText("Sem saldo");
+  const valores = resumo.locator(".financas-grande");
+  await expect(valores).toHaveCount(5);
+  for (const valor of await valores.all()) await expect(valor).toHaveCSS("margin-bottom", "0px");
   const caixa = await resumo.boundingBox();
   expect(caixa?.height).toBeLessThanOrEqual(108);
   if (casca === "next") {
     await resumo.getByRole("button", { name: "Ocultar valores" }).click();
     await expect(resumo.getByRole("button", { name: "Mostrar valores" })).toBeVisible();
     await expect(resumo.getByText("••••••")).toHaveCount(5);
+    for (const valor of await valores.all()) await expect(valor).toHaveCSS("margin-bottom", "0px");
+    expect((await resumo.boundingBox())?.height).toBeLessThanOrEqual(108);
   }
 });
 

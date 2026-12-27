@@ -1,3 +1,4 @@
+import { esperarBotoesLivres } from "./botoes-livres.ts";
 import { criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O rascunho protegido é web.");
@@ -291,6 +292,7 @@ test("retomar edição de tarefa mudada exige escolher entre os dois valores", a
   );
   await expect(comparacao.getByRole("button", { name: "Confirmar e salvar" })).toBeDisabled();
   await expect(comparacao.getByText("Alteração externa sintética")).toBeVisible();
+  await esperarBotoesLivres(comparacao);
 });
 
 test("falha ao salvar mantém o texto protegido para reabrir", async ({ page, context }) => {

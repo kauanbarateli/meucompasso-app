@@ -1,8 +1,8 @@
 import { respostaDetalheDoEvento } from "@app/agenda/contrato";
 import type { Page } from "@playwright/test";
+import { esperarBotoesLivres } from "./botoes-livres.ts";
 import { capturarParaAprovacao, capturarVariantes } from "./capturas.ts";
 import { type Casca, expect, test } from "./casca.ts";
-
 import { COMANDOS, envios } from "./envios.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -465,6 +465,7 @@ test("após conflito, a semana relê o horário antes de a pessoa reabrir o comp
   );
   await editar.getByRole("button", { name: "Salvar compromisso" }).click();
   await expect(editar.getByRole("alert")).toContainText("mudou em outro aparelho");
+  await esperarBotoesLivres(editar);
   await capturarVariantes(
     page,
     { ticket: "MC11-01", titulo: "Agenda", tela: "compromisso", estado: "conflito" },

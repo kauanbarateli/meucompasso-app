@@ -30,6 +30,7 @@ for (const tela of ["Ajustes", "aceite"] as const) {
     expect(encerrada.ok()).toBe(true);
     await page.evaluate(() => {
       sessionStorage.setItem("tarefas.envio", '{"tarefa":"sintetica"}');
+      sessionStorage.setItem("primeiro-acesso.envio.nota", '{"entidade":"sintetica"}');
       localStorage.setItem("rascunhos", "resto sintético");
       localStorage.setItem("rascunhos-geracao", "geracao-sintetica");
       localStorage.setItem("rascunhos-autorizados", "sim");
@@ -39,6 +40,9 @@ for (const tela of ["Ajustes", "aceite"] as const) {
     expect((await resposta).status()).toBe(401);
     await expect(page).toHaveURL(/\/entrar$/);
     expect(await page.evaluate(() => sessionStorage.getItem("tarefas.envio"))).toBeNull();
+    expect(
+      await page.evaluate(() => sessionStorage.getItem("primeiro-acesso.envio.nota")),
+    ).toBeNull();
     expect(await page.evaluate(() => localStorage.getItem("rascunhos"))).toBeNull();
     await expect(page.getByText(pessoa.email)).toHaveCount(0);
   });

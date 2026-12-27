@@ -326,12 +326,16 @@ export async function prepararBuscaEReuniao(page: Page) {
     botao(page, "Procurar tarefas").click(),
   ]);
   await executarFila(page);
+  await botao(page, "Revisar tarefas").click();
+  const revisao = janela(page, "Tarefas da reunião");
   await expect(
-    page.getByRole("checkbox", { name: /Vou revisar a proposta sintética/ }),
+    revisao.getByRole("checkbox", { name: /Vou revisar a proposta sintética/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("checkbox", { name: /Vou organizar os registros sintéticos/ }),
+    revisao.getByRole("checkbox", { name: /Vou organizar os registros sintéticos/ }),
   ).toBeVisible();
+  await revisao.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(revisao).toBeHidden();
 }
 
 export async function abrirReuniao(page: Page) {
@@ -345,7 +349,10 @@ export async function abrirReuniao(page: Page) {
 async function simularArquivoGoogle(page: Page) {
   const contas = "**/api/v1/consultas/contasConectadas";
   const arquivos = "**/api/v1/consultas/arquivosGoogle?*";
-  const metadados = "**/api/v1/consultas/metadadosDaCopiaDoGoogle?*";
+  const metadados = "**/api/v1/consultas/metadadosDaCopiaDoGoogle";
+  const copias = "**/api/v1/consultas/copiasDoGoogle*";
+  const comandos = "**/api/v1/comandos";
+  let copia: Record<string, unknown> | null = null;
   await page.route(contas, async (rota) => {
     const resposta = await rota.fetch({ timeout: 10_000 });
     const corpo = (await resposta.json()) as {
@@ -403,7 +410,41 @@ async function simularArquivoGoogle(page: Page) {
       },
     }),
   );
+  await page.route(copias, (rota) =>
+    rota.fulfill({ json: { data: { copias: copia ? [copia] : [] } } }),
+  );
+  await page.route(comandos, async (rota) => {
+    const op = rota.request().postDataJSON();
+    if (op.command !== "copiarDoGoogle") return rota.fallback();
+    copia = {
+      id: op.entity_id,
+      estado: "pronta",
+      versao: 1,
+      motivo: null,
+      formato: op.changes.formato.next,
+      arquivo: "00000000-0000-4000-8000-000000000103",
+      criada_em: new Date().toISOString(),
+      conexao: op.changes.connection_id.next,
+      item: op.changes.item_id.next,
+      nome: "Documento sintético",
+      destino: op.changes.destino.next,
+    };
+    await rota.fulfill({
+      json: {
+        receipt: {
+          result: "applied",
+          operation_id: op.operation_id,
+          entity_id: op.entity_id,
+          code: null,
+          message: null,
+          version: 1,
+        },
+      },
+    });
+  });
   return async () => {
+    await page.unroute(copias);
+    await page.unroute(comandos);
     await page.unroute(contas);
     await page.unroute(arquivos);
     await page.unroute(metadados);
@@ -461,8 +502,9 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
     }
     case "21-6501":
       await page.goto("/drive");
-      await expect(page.getByLabel("Conta Google")).toBeVisible();
-      await expect(page.getByLabel("Conta Google").getByRole("option")).toHaveCount(3);
+      await botao(page, "Ver permissões").click();
+      await expect(janela(page, "Permissões do Google Drive")).toContainText("Conta 1");
+      await expect(janela(page, "Permissões do Google Drive")).toContainText("Conta 2");
       return nenhuma;
     case "21-6681":
     case "21-6965": {
@@ -475,9 +517,19 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
       if (!valor) throw new Error("Conta Google sintética ausente.");
       await conta.selectOption(valor);
       await botao(page, "Copiar ou vincular").click();
-      await expect(janela(page, "Guardar arquivo do Google Drive")).toContainText(
-        "Documento sintético",
-      );
+      const escolha = janela(page, "Adicionar arquivo");
+      await expect(escolha.getByRole("button", { name: "Guardar uma cópia" })).toBeVisible();
+      await expect(
+        escolha.getByRole("button", { name: "Vincular o arquivo original" }),
+      ).toBeVisible();
+      if (no === "21-6965") return limpar;
+      await escolha.getByRole("button", { name: "Guardar uma cópia" }).click();
+      const detalhe = janela(page, "Guardar arquivo do Google Drive");
+      await detalhe.getByRole("checkbox", { name: /Confirmo que posso guardar/ }).check();
+      await detalhe.getByRole("button", { name: "Guardar cópia" }).click();
+      await expect(detalhe).toContainText("Cópia pronta no seu Drive.");
+      await expect(detalhe.getByRole("button", { name: "Ver pasta" })).toBeVisible();
+      await expect(detalhe).toContainText("A cópia preserva a versão escolhida.");
       return limpar;
     }
     case "21-6607": {
@@ -524,7 +576,7 @@ export async function chegarIntegracao(page: Page, no: string): Promise<() => Pr
       if (no === "21-6621") {
         await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
         await botao(page, "Copiar senha").click();
-        await expect(page.getByText("Senha copiado. Some em 30 segundos.")).toBeVisible();
+        await expect(page.getByText("Senha copiada. Some em 30 segundos.")).toBeVisible();
       }
       return nenhuma;
     default:

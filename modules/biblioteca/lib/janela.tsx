@@ -423,36 +423,16 @@ export function JanelaBiblioteca({
         <DialogoCorpo hidden={protecao.perguntando}>
           {registroSalvo && <p role="status">Leitura registrada.</p>}
           {novaObra && (
-            <>
-              <Campo
-                id={`${prefixo}-titulo`}
-                rotulo="Título"
-                required
-                value={titulo}
-                readOnly={esperando}
-                maxLength={LIMITES.titulo}
-                erro={erro?.campo === "titulo" ? erro.texto : undefined}
-                onChange={(evento) => editar(setTitulo, evento.currentTarget.value)}
-              />
-              <div className="biblioteca-dois-campos">
-                <Campo
-                  id={`${prefixo}-autor`}
-                  rotulo="Autor"
-                  value={autor}
-                  maxLength={LIMITES.autor}
-                  readOnly={esperando}
-                  onChange={(evento) => editar(setAutor, evento.currentTarget.value)}
-                />
-                <Campo
-                  id={`${prefixo}-edicao`}
-                  rotulo="Edição"
-                  value={edicao}
-                  maxLength={LIMITES.edicao}
-                  readOnly={esperando}
-                  onChange={(evento) => editar(setEdicao, evento.currentTarget.value)}
-                />
-              </div>
-            </>
+            <Campo
+              id={`${prefixo}-titulo`}
+              rotulo="Título"
+              required
+              value={titulo}
+              readOnly={esperando}
+              maxLength={LIMITES.titulo}
+              erro={erro?.campo === "titulo" ? erro.texto : undefined}
+              onChange={(evento) => editar(setTitulo, evento.currentTarget.value)}
+            />
           )}
           {livro && alvo.tipo === "leitura" && (
             <div className="biblioteca-dialogo-livro">
@@ -488,6 +468,26 @@ export function JanelaBiblioteca({
                 ? "Você também pode acompanhar só o tempo de leitura."
                 : "Preencha um ou os dois campos."}
           </p>
+          {novaObra && (
+            <div className="biblioteca-dois-campos">
+              <Campo
+                id={`${prefixo}-autor`}
+                rotulo="Autor"
+                value={autor}
+                maxLength={LIMITES.autor}
+                readOnly={esperando}
+                onChange={(evento) => editar(setAutor, evento.currentTarget.value)}
+              />
+              <Campo
+                id={`${prefixo}-edicao`}
+                rotulo="Edição"
+                value={edicao}
+                maxLength={LIMITES.edicao}
+                readOnly={esperando}
+                onChange={(evento) => editar(setEdicao, evento.currentTarget.value)}
+              />
+            </div>
+          )}
           {apagando && registro && registroOriginal && (
             <RegistroParaExcluir visto={registroOriginal} atual={registro} />
           )}

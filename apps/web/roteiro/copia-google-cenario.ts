@@ -50,7 +50,15 @@ export async function prepararCopiaGoogle(page: Page, podeBaixar = true) {
   }, podeBaixar);
   await page.locator('nav a[href="/drive"]').first().click();
   await page.getByLabel("Conta Google").selectOption("00000000-0000-4000-8000-000000000101");
+  await page.getByRole("button", { name: "Ver permissões" }).click();
+  const permissoes = page.getByRole("dialog", { name: "Permissões do Google Drive" });
+  await expect(permissoes).toContainText("Conta sintética · Arquivos escolhidos");
+  await permissoes.getByRole("button", { name: "Voltar" }).click();
   await page.getByRole("button", { name: "Copiar ou vincular" }).click();
+  await page
+    .getByRole("dialog", { name: "Adicionar arquivo" })
+    .getByRole("button", { name: "Guardar uma cópia" })
+    .click();
 }
 
 export async function exercitarCopiaGoogle(page: Page) {
@@ -140,4 +148,8 @@ export async function exercitarDesfechoDaCopia(
   await expect(janela.getByRole("button", { name: "Vincular arquivo" })).toHaveCount(
     estado === "falhou" ? 1 : 0,
   );
+  if (estado === "pronta") {
+    await janela.getByRole("button", { name: "Ver pasta" }).click();
+    await expect(janela).toBeHidden();
+  }
 }

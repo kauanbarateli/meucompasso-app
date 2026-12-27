@@ -44,6 +44,22 @@ test("mostra 35%, guarda minutos sem mover a página e preserva a entrada invál
   await expect(page.getByText("20 min de leitura", { exact: true })).toBeVisible();
 });
 
+test("na largura estreita os dois campos de registrar leitura ficam alinhados", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await cadastrar(page);
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.getByRole("button", { name: "Registrar leitura", exact: true }).click();
+  const janela = page.getByRole("dialog", { name: "Registrar leitura" });
+  const pagina = await janela.getByLabel("Página em que parou").boundingBox();
+  const minutos = await janela.getByLabel("Minutos lidos").boundingBox();
+  if (!pagina || !minutos) throw new Error("Campos de leitura não estão visíveis.");
+  expect(Math.abs(pagina.y - minutos.y)).toBeLessThanOrEqual(1);
+});
+
 test("sem total mostra só a página e pode excluir e desfazer um registro", async ({
   page,
   app,

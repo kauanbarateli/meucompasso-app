@@ -37,9 +37,15 @@ it("nenhuma tela do Mac escreve falta de internet por fora do lugar único", () 
     ler(arquivo)
       // O que já vai embrulhado, com o texto de sempre dentro.
       .replace(/(avisoSemServico|tituloSemServico)\(\s*("[^"]*"|`[^`]*`)(,\s*"[^"]*")?,?\s*\)/g, "")
+      // O que já escolhe entre a frase do serviço e a de sempre.
+      .replace(/servicoDesteMac\(\)\s*\?\s*"[^"]*"\s*:\s*"[^"]*"/g, "")
       .split("\n")
       .filter((linha) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(linha))
-      .filter((linha) => /["`>][^"`<]*(Sem internet|Sem conexão|precisa de internet)/.test(linha))
+      .filter((linha) =>
+        /["`>][^"`<]*(Sem internet|Sem conexão|precisa de internet|Confira (a )?(conexão com a )?internet|[Cc]onecte[^"`<.]* à internet)/.test(
+          linha,
+        ),
+      )
       .map((linha) => `${arquivo}: ${linha.trim()}`),
   );
   expect(escapes).toEqual([]);

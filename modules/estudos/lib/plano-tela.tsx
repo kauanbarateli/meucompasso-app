@@ -664,7 +664,9 @@ export function PlanoDaMateria({
     try {
       setDetalhe((await cliente.dados.consultar("planoDeEstudos", { id: atual.id })) as Detalhe);
     } catch {
-      setAviso("Não foi possível abrir o plano. Confira a internet e tente de novo.");
+      setAviso(
+        avisoSemServico("Não foi possível abrir o plano. Confira a internet e tente de novo."),
+      );
     }
   }
 

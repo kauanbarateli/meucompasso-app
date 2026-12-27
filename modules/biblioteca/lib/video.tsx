@@ -468,6 +468,14 @@ function JanelaDeProgresso({ obra, ...janela }: Janela & { obra: ObraAssistida }
               ? `Filme · ${obra.duration_minutes} minutos`
               : `Série · Temporada ${obra.temporada}`}
           </p>
+          <Campo
+            id={`${prefixo}-medida`}
+            rotulo={filme ? "Minuto atual" : "Próximo episódio"}
+            inputMode="numeric"
+            autoComplete="off"
+            value={medida}
+            onChange={(evento) => setMedida(evento.currentTarget.value)}
+          />
           {!filme && (
             <Campo
               id={`${prefixo}-temporada`}
@@ -478,14 +486,6 @@ function JanelaDeProgresso({ obra, ...janela }: Janela & { obra: ObraAssistida }
               onChange={(evento) => setTemporada(evento.currentTarget.value)}
             />
           )}
-          <Campo
-            id={`${prefixo}-medida`}
-            rotulo={filme ? "Minuto atual" : "Próximo episódio"}
-            inputMode="numeric"
-            autoComplete="off"
-            value={medida}
-            onChange={(evento) => setMedida(evento.currentTarget.value)}
-          />
         </>
       )}
     </Moldura>

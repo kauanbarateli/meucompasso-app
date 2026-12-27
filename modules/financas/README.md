@@ -68,3 +68,5 @@ As janelas com campos de escrita perguntam antes de descartar alterações; os p
 Os lançamentos e as contas tocados chegam ao diário pelos efeitos depois da gravação ([ADR 0138](../../docs/adr/0138-efeitos-depois-da-gravacao.md)). No Mac, confirmar e reverter precisam de internet. A tela pede uma decisão em cada provável vínculo, mostra primeiro os do mesmo dia e permite percorrer com rolagem todas as opções retornadas, mostra as contagens do lote e confirma antes de desfazer. Se a resposta se perder, relê a lista para verificar se o lote entrou.
 
 Provas escritas: `pnpm vitest run modules/financas/tests/extrato.test.ts modules/financas/tests/ofx.test.ts apps/web/tests/extrato-dados.banco.test.ts apps/web/tests/previa-extrato.banco.test.ts apps/web/tests/extrato-importacao.banco.test.ts`, os testes da ponte do Mac e os roteiros `financas-extrato.spec.ts` e `financas-extrato-memoria.spec.ts` (os cinco tipos de vínculo e navegação entre escolhas). Não foram executadas neste andar.
+
+A porta de interface fornece a montagem da primeira conta a pagar, com valor e vencimento conferidos pelo contrato existente.

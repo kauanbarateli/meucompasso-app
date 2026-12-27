@@ -15,6 +15,7 @@ export function PrimeiraTarefa({
   aoDigitar,
   aoSalvar,
   aoPular,
+  aoOcupar,
 }: {
   /** Nulo enquanto a conta não foi lida: sem o fuso não há "hoje". */
   fuso: Fuso | null;
@@ -22,6 +23,7 @@ export function PrimeiraTarefa({
   /** Há recibo: a tarefa existe, agora ou já antes de recarregar. */
   aoSalvar: (tarefa: Tarefa) => void;
   aoPular: () => void;
+  aoOcupar?: (ocupado: boolean) => void;
 }) {
   const hidratado = useHidratado();
   const { aceitesConfirmados = 0 } = useCliente();
@@ -68,12 +70,14 @@ export function PrimeiraTarefa({
     }
     emAndamento.current = true;
     setEnviando(true);
+    aoOcupar?.(true);
     setFalha(null);
     setAceitePendente(false);
     // Só volta a liberar quando não salva: depois de salvar, a tela troca.
     const liberar = () => {
       emAndamento.current = false;
       setEnviando(false);
+      aoOcupar?.(false);
     };
     try {
       const tarefa = await salvar({ title: titulo, description: "", escolha: "hoje" }, fuso);

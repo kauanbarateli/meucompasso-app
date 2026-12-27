@@ -276,7 +276,7 @@ function AvisoDaSessao({
     <Cobertura className="casca-sem-sessao">
       <p>
         {semContato
-          ? "Conecte à internet para continuar."
+          ? avisoSemServico("Conecte à internet para continuar.")
           : "A sessão acabou. Entre de novo para continuar."}
       </p>
       {esperando ? (
@@ -468,6 +468,7 @@ function Telas({
                     <AssistenteFlutuante
                       semInternet={somenteLeitura}
                       janelaDaOrigem={janelaDaOrigem}
+                      projetoDaTarefa={COLUNA_DAS_TAREFAS}
                     />
                   )}
                 </ProvedorDeCaptura>

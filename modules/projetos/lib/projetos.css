@@ -432,6 +432,9 @@ button.projetos-cartao {
   display: grid;
   gap: var(--mc-space-4);
 }
+.projetos-cartoes > li .projetos-pasta-folhas {
+  inset-inline: calc(var(--mc-size-40) + var(--mc-space-8));
+}
 .projetos-pasta-folha {
   display: block;
   overflow: hidden;

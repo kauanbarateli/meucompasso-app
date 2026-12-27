@@ -504,6 +504,13 @@ export function TelaNotas({
   if (!cadernos.dados || !todas.dados) {
     return (
       <div className="notas">
+        <header className="notas-topo">
+          <div>
+            <h1>Notas</h1>
+            <p>Conhecimento e cadernos</p>
+          </div>
+          <AcaoDoCabecalho />
+        </header>
         {cadernos.erro || todas.erro ? (
           <TelaEstado titulo="Notas" descricao="Não foi possível carregar as notas." icone="erro">
             <Botao

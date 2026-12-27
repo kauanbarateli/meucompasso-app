@@ -43,7 +43,7 @@ function RotinaDaSemana({
   semInternet: string | undefined;
 }) {
   const dias = rotina.habitos[0]?.dias ?? [];
-  const resumo = `${rotina.marcadosHoje} de ${rotina.habitosHoje} hábitos hoje`;
+  const resumo = `${rotina.marcadosHoje} de ${rotina.habitosHoje} ${rotina.habitosHoje === 1 ? "hábito" : "hábitos"} hoje`;
   return (
     <Bloco
       titulo="Rotina da semana"

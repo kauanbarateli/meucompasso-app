@@ -280,6 +280,7 @@ export function CofreAbertoNaTela({
   }
 
   async function copiar(valor: string, tipo: "Usuário" | "Senha") {
+    const copiado = tipo === "Senha" ? "copiada" : "copiado";
     try {
       const nativa = Boolean(
         (globalThis as { webkit?: { messageHandlers?: { ponte?: unknown } } }).webkit
@@ -290,7 +291,7 @@ export function CofreAbertoNaTela({
           text: valor,
         });
         if (montada.current && !aberto.controle.signal.aborted)
-          setAviso(`${tipo} copiado. Some em 30 segundos.`);
+          setAviso(`${tipo} ${copiado}. Some em 30 segundos.`);
         return;
       }
       await navigator.clipboard.writeText(valor);
@@ -303,14 +304,14 @@ export function CofreAbertoNaTela({
         }
       }
       if (montada.current && !aberto.controle.signal.aborted)
-        setAviso(`${tipo} copiado. Some em 30 segundos.`);
+        setAviso(`${tipo} ${copiado}. Some em 30 segundos.`);
       // A limpeza continua depois de bloquear; não apaga algo que a pessoa copiou depois.
       setTimeout(async () => {
         try {
           if ((await navigator.clipboard.readText()) === valor)
             await navigator.clipboard.writeText("");
         } catch {
-          aoAvisarCopia(`${tipo} ainda está copiado. Copie outra coisa para apagar.`);
+          aoAvisarCopia(`${tipo} ainda está ${copiado}. Copie outra coisa para apagar.`);
         }
       }, 30_000);
     } catch {

@@ -43,6 +43,7 @@ type Origem = {
   conexao: string;
   item: string;
   nome: string;
+  conta?: string | undefined;
   destino: string | null;
   acionador: HTMLElement | null;
   vincular?: (() => void) | undefined;
@@ -101,10 +102,12 @@ export function CopiasDoGoogle({
   escolha,
   aoFechar,
   vincular,
+  verPasta,
 }: {
   escolha: Origem | null;
   aoFechar: () => void;
   vincular?: ((id: string, nome: string, acionador: HTMLElement) => void) | undefined;
+  verPasta?: ((pasta: string | null) => void) | undefined;
 }) {
   const cliente = useCliente();
   const { dados } = cliente;
@@ -272,6 +275,7 @@ export function CopiasDoGoogle({
           pendentes={pendentes.current}
           fechar={fechar}
           atualizar={atualizar}
+          verPasta={verPasta}
         />
       )}
     </>
@@ -286,6 +290,7 @@ function PedidoDeCopia({
   pendentes,
   fechar,
   atualizar,
+  verPasta,
 }: {
   origem: Origem;
   copias: Copia[];
@@ -294,6 +299,7 @@ function PedidoDeCopia({
   pendentes: Map<string, Operacao>;
   fechar: () => void;
   atualizar: () => void;
+  verPasta?: ((pasta: string | null) => void) | undefined;
 }) {
   const cliente = useCliente();
   const { dados } = cliente;
@@ -434,13 +440,26 @@ function PedidoDeCopia({
   return (
     <EscolhaDaCopiaGoogle
       key={tentativa}
+      escolhaInicial={tentativa === 0}
       nome={nome}
+      conta={origem.conta}
+      pasta={
+        atual?.destino ? pastas.find((item) => item.id === atual.destino)?.name : "Raiz do Drive"
+      }
       situacao={visivel}
       acionador={origem.acionador}
       fechar={fechar}
       vincular={origem.vincular}
       copiar={copiar}
       tentarNovamente={tentarNovamente}
+      verPasta={
+        verPasta
+          ? () => {
+              fechar();
+              verPasta(atual?.destino ?? null);
+            }
+          : undefined
+      }
       destinoInvalido={
         !pastasCarregadas ||
         Boolean(

@@ -100,10 +100,10 @@ export const QUADROS: readonly QuadroDoPercurso[] = [
     endereco: "/",
     ticket: "MC06-01",
     passos: [
-      "Abrir o bloco Tarefas de hoje e registrar a diferença indicada no relatório.",
+      "Abrir a janela de Tarefas pelo bloco Tarefas de hoje no Painel.",
       "Repetir em Claro e Grafite.",
     ],
-    acao: "painel",
+    acao: "resumo-tarefas",
     situacao: "preparado",
   },
   {

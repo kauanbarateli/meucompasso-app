@@ -58,11 +58,13 @@ export function CabecalhoDoPainel({
   erro,
   acoes,
   capa,
+  capitalizarData = false,
 }: {
   capa?: { imagem: string | null; foco: { focus_x: number; focus_y: number } };
   pessoa: { nome: string; fuso: Fuso } | null;
   agora: Instante;
   erro: boolean;
+  capitalizarData?: boolean;
   /** O que quem monta o aplicativo põe no canto do cabeçalho, como o sino. */
   acoes?: ReactNode;
 }) {
@@ -199,7 +201,11 @@ export function CabecalhoDoPainel({
       </h1>
       {cabecalho && (
         <p>
-          <span>{cabecalho.data}</span>
+          <span>
+            {capitalizarData
+              ? cabecalho.data.charAt(0).toUpperCase() + cabecalho.data.slice(1)
+              : cabecalho.data}
+          </span>
         </p>
       )}
       {!cabecalho && !erro && <div aria-hidden="true" className="painel-cabecalho-espera" />}
@@ -1088,13 +1094,7 @@ export function Estrutura({
           <MenuLateral
             titulo={nome}
             marca={marca}
-            busca={
-              // No primeiro acesso ainda não há o que buscar.
-              busca &&
-              endereco !== "/primeiro-acesso" && (
-                <FronteiraDaParte reserva={null}>{busca}</FronteiraDaParte>
-              )
-            }
+            busca={busca && <FronteiraDaParte reserva={null}>{busca}</FronteiraDaParte>}
             rotuloNavegacao="Navegação principal"
             navegacao={LinkDoMenu}
             itens={noMenu.map((tela) => ({

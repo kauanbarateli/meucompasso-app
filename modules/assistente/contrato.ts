@@ -35,6 +35,9 @@ export const respostaDoDia = z.discriminatedUnion("situacao", [
         titulo: z.string(),
         destino: z.string(),
         hora: z.string().nullable(),
+        /** De onde a tarefa vem, quando não é de Tarefas. */
+        origem: z.string().optional(),
+        atrasada: z.boolean().optional(),
       }),
     ),
   }),

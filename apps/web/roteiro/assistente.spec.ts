@@ -70,3 +70,76 @@ test("em 320 o campo e a ação ficam um embaixo do outro, e nada é cortado", a
     .boundingBox();
   expect(perguntar?.y ?? 0).toBeGreaterThanOrEqual((campo?.y ?? 0) + (campo?.height ?? 0));
 });
+
+test("destaca a primeira tarefa com projeto e hora, e abre essa tarefa", async ({ page, app }) => {
+  await app.abrir();
+  const cabecalhos = app.cabecalhos();
+  async function ler(consulta: string) {
+    const resposta = await page.request.get(`/api/v1/consultas/${consulta}`, {
+      headers: cabecalhos,
+    });
+    return (await resposta.json()).data;
+  }
+  async function aplicar(
+    command: string,
+    entity_id: string,
+    changes: Record<string, unknown>,
+    observed_version: number | null = null,
+  ) {
+    const resposta = await page.request.post("/api/v1/comandos", {
+      headers: { ...cabecalhos, origin: new URL(page.url()).origin },
+      data: {
+        contract: "sync/v1",
+        command,
+        operation_id: crypto.randomUUID(),
+        entity_id,
+        observed_version,
+        after: null,
+        changes,
+        created_at: new Date().toISOString(),
+      },
+    });
+    expect((await resposta.json()).receipt.result, command).toBe("applied");
+  }
+  const { hoje } = await ler("tarefasDeHoje");
+  const projeto = crypto.randomUUID();
+  await aplicar("criarProjeto", projeto, { name: { next: "Aurora" } });
+  const primeira = crypto.randomUUID();
+  const criar = (id: string, title: string, due_time?: string) =>
+    aplicar("criarTarefa", id, {
+      title: { next: title },
+      description: { next: "" },
+      due_on: { next: hoje },
+      ...(due_time && { due_time: { next: due_time } }),
+    });
+  await criar(primeira, "Revisar os custos da campanha", "11:00");
+  await criar(crypto.randomUUID(), "Enviar a proposta");
+  const vinculo = await ler(`projetoDaTarefa?id=${primeira}`);
+  await aplicar(
+    "vincularTarefa",
+    primeira,
+    { project: { seen: null, next: projeto } },
+    vinculo.version,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Perguntar ao Timbro" }).click();
+  const janela = page.getByRole("dialog", { name: "Timbro" });
+  await janela.getByRole("button", { name: "O que falta fazer hoje?" }).click();
+
+  await expect(janela.getByText("Você tem 2 tarefas em aberto.")).toBeVisible();
+  await expect(janela.getByText("Aurora, com prazo às 11h.")).toBeVisible();
+  // As demais vêm depois, sem repetir a que está em destaque.
+  await expect(
+    janela.getByRole("list", { name: "Tarefas consultadas" }).getByRole("link"),
+  ).toHaveText(["Enviar a proposta"]);
+  // A pergunta fica do lado direito (26-2564).
+  const limite = await janela.boundingBox();
+  const balao = await janela.getByText("O que falta fazer hoje?").boundingBox();
+  expect((balao?.x ?? 0) + (balao?.width ?? 0)).toBeGreaterThanOrEqual(
+    (limite?.x ?? 0) + (limite?.width ?? 0) - 32,
+  );
+
+  await janela.getByRole("link", { name: "Revisar os custos da campanha" }).click();
+  await expect(janela).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`tarefa=${primeira}`));
+});

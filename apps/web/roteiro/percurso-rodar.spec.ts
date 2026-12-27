@@ -44,6 +44,9 @@ test("o percurso identifica as preparações necessárias por quadro", () => {
   expect(dependenciasDoQuadro(quadro("21-6621"))).toContain("Cofre");
   expect(dependenciasDoQuadro(quadro("21-2138"))).toContain("vínculo com curso");
   expect(dependenciasDoQuadro(quadro("21-6664"))).toEqual(["conta"]);
+  expect(dependenciasDoQuadro(quadro("11-87"))).toContain("primeira tarefa");
+  expect(dependenciasDoQuadro(quadro("26-2564"))).toContain("fonte de tarefas para IA");
+  expect(quadro("11-87").acao).toBe("resumo-tarefas");
 });
 
 test("o nome da captura identifica quadro, tema e largura", () => {

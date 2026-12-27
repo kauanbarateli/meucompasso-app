@@ -42,3 +42,5 @@ A lista permite selecionar notas, arquivá-las ou movê-las em lote e desfazer p
 Enquanto a nota está aberta, fechar e reabrir o campo de link conserva o endereço em memória, sem gravá-lo na nota antes de aplicar.
 
 O vínculo com projetos fica depois do editor; a origem da captura continua no topo. A margem da página acompanha Agenda em telas largas e estreitas, também na casca do Mac.
+
+A porta de interface fornece a montagem da primeira nota com título e documento vazio.

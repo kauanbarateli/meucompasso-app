@@ -71,7 +71,10 @@ it("a reaplicação também não deixa nada de A, e B fica", { timeout: 60_000 }
   const conexao = new pg.Client(ambiente.configuracao(inject("banco").usuario));
   await conexao.connect();
   try {
-    await reaplicar(conexao, [{ kind: "account", owner_id: a.titular }]);
+    const exclusao = { kind: "account" as const, owner_id: a.titular };
+    expect(await reaplicar(conexao, [exclusao])).toEqual({ reaplicadas: 1, semEfeito: 0 });
+    // Repor de novo não acha o que apagar, e nada abaixo pode ter mudado por causa disso.
+    expect(await reaplicar(conexao, [exclusao])).toEqual({ reaplicadas: 0, semEfeito: 1 });
   } finally {
     await conexao.end();
   }
@@ -90,9 +93,8 @@ it("a reaplicação também não deixa nada de A, e B fica", { timeout: 60_000 }
   expect(depoisDeB[projecao]).toEqual(expect.arrayContaining(antesDeB[projecao] as string[]));
   expect({ ...depoisDeB, [projecao]: [] }).toEqual({ ...antesDeB, [projecao]: [] });
   // O consumo fica na referência trocada, como na exclusão normal (ADR 0084).
+  const consumo = ["operation_diagnostics.account_usage", "operation_diagnostics.events"];
   expect(
-    Object.keys(await linhasDe(ambiente, refDeA)).filter(
-      (tabela) => !tabela.startsWith("operation_diagnostics."),
-    ),
+    Object.keys(await linhasDe(ambiente, refDeA)).filter((tabela) => !consumo.includes(tabela)),
   ).toEqual([]);
 });

@@ -147,21 +147,24 @@ export function EstruturaDaCasca({
           acoesDaBarra={ACOES_DA_BARRA_DE_TAREFAS}
           colunaExtra={COLUNA_DAS_TAREFAS}
         >
-          {navegacao.endereco === "/primeiro-acesso" ? (
-            estrutura
-          ) : (
-            <ProvedorDeCaptura
-              destinos={DESTINOS_NA_TELA}
-              // O Painel e Capturas têm o botão no cabeçalho; no Cofre ele não entra.
-              flutuante={
-                !semCaptura &&
-                ![ENDERECOS.painel, ENDERECOS.capturas, "/cofre"].includes(navegacao.endereco)
-              }
-            >
-              {estrutura}
-              {aceitaAssistente && <AssistenteFlutuante janelaDaOrigem={janelaDaOrigem} />}
-            </ProvedorDeCaptura>
-          )}
+          <ProvedorDeCaptura
+            destinos={DESTINOS_NA_TELA}
+            // O Painel e Capturas têm o botão no cabeçalho; no Cofre ele não entra.
+            flutuante={
+              !semCaptura &&
+              ![ENDERECOS.painel, ENDERECOS.capturas, "/cofre", "/primeiro-acesso"].includes(
+                navegacao.endereco,
+              )
+            }
+          >
+            {estrutura}
+            {aceitaAssistente && (
+              <AssistenteFlutuante
+                janelaDaOrigem={janelaDaOrigem}
+                projetoDaTarefa={COLUNA_DAS_TAREFAS}
+              />
+            )}
+          </ProvedorDeCaptura>
         </ProvedorDeTarefas>
       </ProvedorDeAcoesDaAgenda>
     </FronteiraDoProvedor>

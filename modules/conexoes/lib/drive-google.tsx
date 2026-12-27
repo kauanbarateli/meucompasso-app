@@ -1,8 +1,19 @@
 "use client";
 
-import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Bloco, Botao, Campo, CampoEscolha, Lista } from "@app/ui";
-import { useEffect, useState } from "react";
+import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
+import {
+  Bloco,
+  Botao,
+  Campo,
+  CampoEscolha,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  DialogoRodape,
+  Icone,
+  Lista,
+} from "@app/ui";
+import { useEffect, useRef, useState } from "react";
 import { type ArquivosGoogleLidos, respostaContas, respostaDeArquivosGoogle } from "../contrato.ts";
 import { CopiasDoGoogle } from "./copia-google.tsx";
 import { NavegacaoGoogle } from "./navegacao-google.tsx";
@@ -12,10 +23,12 @@ export function DriveGoogle({
   vincular,
   noMac = false,
   abrirNoNavegador,
+  verPasta,
 }: {
   vincular?: ((id: string, nome: string, acionador: HTMLElement) => void) | undefined;
   noMac?: boolean;
   abrirNoNavegador?: (() => Promise<unknown>) | undefined;
+  verPasta?: ((pasta: string | null) => void) | undefined;
 }) {
   const cliente = useCliente();
   const contas = useConsulta("contasConectadas", {
@@ -23,10 +36,12 @@ export function DriveGoogle({
     mudaComDia: false,
   });
   const [conexao, escolher] = useState("");
+  const permissoes = useJanelaAberta<HTMLElement>();
   const [escolha, escolherCopia] = useState<{
     conexao: string;
     item: string;
     nome: string;
+    conta?: string | undefined;
     destino: string | null;
     acionador: HTMLElement;
     vincular?: (() => void) | undefined;
@@ -36,6 +51,7 @@ export function DriveGoogle({
       conexao,
       item,
       nome,
+      conta: escolhida?.rotulo,
       destino: null,
       acionador,
       ...(vincular && { vincular: () => vincular(item, nome, acionador) }),
@@ -150,165 +166,257 @@ export function DriveGoogle({
       (item) => !item.disponivel || !termo || item.nome?.toLowerCase().includes(termo),
     ) ?? [];
   return (
-    <Bloco titulo="Google Drive" icone="drive">
-      <div className="conexoes-drive">
-        <CopiasDoGoogle
-          key={cliente.dados.conta}
-          escolha={escolha}
-          aoFechar={() => escolherCopia(null)}
-          vincular={vincular}
-        />
-        {!contas.dados ? (
-          <p role="status">
-            {contas.erro ? "Não foi possível carregar as contas conectadas." : "Carregando contas…"}
-          </p>
-        ) : disponiveis.length === 0 ? (
-          <p>Nenhuma conta Google conectada. Abra Ajustes para conectar uma conta.</p>
-        ) : (
-          <>
-            <CampoEscolha
-              id="drive-google-conta"
-              rotulo="Conta Google"
-              value={conexao}
-              onChange={(evento) => {
-                escolher(evento.target.value);
-                pesquisar("");
-                falhar(null);
-              }}
-            >
-              <option value="">Escolha uma conta</option>
-              {disponiveis.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.rotulo}
-                </option>
+    <>
+      <Bloco titulo="Google Drive" icone="drive">
+        <div className="conexoes-drive">
+          <CopiasDoGoogle
+            key={cliente.dados.conta}
+            escolha={escolha}
+            aoFechar={() => escolherCopia(null)}
+            vincular={vincular}
+            verPasta={verPasta}
+          />
+          {disponiveis.length > 0 && (
+            <>
+              <Botao variante="suave" onClick={(evento) => permissoes.abrir(evento.currentTarget)}>
+                Ver permissões
+              </Botao>
+              {permissoes.montar((acionador, fechar) => (
+                <PermissoesDoDrive contas={disponiveis} acionador={acionador} fechar={fechar} />
               ))}
-            </CampoEscolha>
-            {erro && (!escolhida || !autorizada) && <p role="alert">{erro}</p>}
-            {escolhida && !autorizada && (
-              <p>
-                Esta conta precisa autorizar o acesso aos arquivos escolhidos.{" "}
-                {noMac ? (
-                  <Botao onClick={() => void abrirNavegador()}>Abrir Drive no navegador</Botao>
-                ) : (
-                  <Botao
-                    carregando={abrindo}
-                    onClick={() =>
-                      void abrir("/api/conexoes/google/autorizar", {
-                        reconectar: conexao,
-                        finalidade: "drive",
-                      })
-                    }
-                  >
-                    Autorizar Drive
-                  </Botao>
-                )}
-              </p>
-            )}
-            {escolhida && autorizada && (
-              <>
-                <p>Conta: {escolhida.rotulo}. A lista abaixo contém apenas arquivos escolhidos.</p>
-                <div className="conexoes-drive-acoes">
+            </>
+          )}
+          {!contas.dados ? (
+            <p role="status">
+              {contas.erro
+                ? "Não foi possível carregar as contas conectadas."
+                : "Carregando contas…"}
+            </p>
+          ) : disponiveis.length === 0 ? (
+            <p>Nenhuma conta Google conectada. Abra Ajustes para conectar uma conta.</p>
+          ) : (
+            <>
+              <CampoEscolha
+                id="drive-google-conta"
+                rotulo="Conta Google"
+                value={conexao}
+                onChange={(evento) => {
+                  escolher(evento.target.value);
+                  pesquisar("");
+                  falhar(null);
+                }}
+              >
+                <option value="">Escolha uma conta</option>
+                {disponiveis.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.rotulo}
+                  </option>
+                ))}
+              </CampoEscolha>
+              {erro && (!escolhida || !autorizada) && <p role="alert">{erro}</p>}
+              {escolhida && !autorizada && (
+                <p>
+                  Esta conta precisa autorizar o acesso aos arquivos escolhidos.{" "}
                   {noMac ? (
-                    <Botao onClick={() => void abrirNavegador()}>
-                      Escolher arquivos no navegador
-                    </Botao>
+                    <Botao onClick={() => void abrirNavegador()}>Abrir Drive no navegador</Botao>
                   ) : (
                     <Botao
                       carregando={abrindo}
                       onClick={() =>
-                        void abrir("/api/conexoes/google/seletor/autorizar", { conexao })
+                        void abrir("/api/conexoes/google/autorizar", {
+                          reconectar: conexao,
+                          finalidade: "drive",
+                        })
                       }
                     >
-                      Escolher arquivos no Google
+                      Autorizar Drive
                     </Botao>
                   )}
-                  <Campo
-                    id="drive-google-busca"
-                    rotulo="Buscar nos arquivos escolhidos"
-                    type="search"
-                    value={pesquisa}
-                    onChange={(evento) => pesquisar(evento.target.value)}
-                  />
-                </div>
-                {carregando && <p role="status">Carregando arquivos…</p>}
-                {erro && (
-                  <p role="alert">
-                    {erro}{" "}
-                    <Botao variante="texto" onClick={() => reler((valor) => valor + 1)}>
-                      Tentar de novo
-                    </Botao>
+                </p>
+              )}
+              {escolhida && autorizada && (
+                <>
+                  <p>
+                    Conta: {escolhida.rotulo}. A lista abaixo contém apenas arquivos escolhidos.
                   </p>
-                )}
-                {!carregando && arquivos && itens.length === 0 && (
-                  <p>Nenhum arquivo escolhido nesta conta.</p>
-                )}
-                {itens.length > 0 && (
-                  <Lista className="conexoes-drive-arquivos">
-                    {itens.map((item) => (
-                      <li key={item.id}>
-                        {item.disponivel && item.nome && item.destino ? (
-                          <>
-                            <a href={item.destino} target="_blank" rel="noopener noreferrer">
-                              {item.nome}
-                            </a>
-                            <Botao
-                              variante="texto"
-                              onClick={(evento) =>
-                                abrirCopia(item.id, item.nome as string, evento.currentTarget)
-                              }
-                            >
-                              Copiar ou vincular
-                            </Botao>
-                            {vincular && (
+                  <div className="conexoes-drive-acoes">
+                    {noMac ? (
+                      <Botao onClick={() => void abrirNavegador()}>
+                        Escolher arquivos no navegador
+                      </Botao>
+                    ) : (
+                      <Botao
+                        carregando={abrindo}
+                        onClick={() =>
+                          void abrir("/api/conexoes/google/seletor/autorizar", { conexao })
+                        }
+                      >
+                        Escolher arquivos no Google
+                      </Botao>
+                    )}
+                    <Campo
+                      id="drive-google-busca"
+                      rotulo="Buscar nos arquivos escolhidos"
+                      type="search"
+                      value={pesquisa}
+                      onChange={(evento) => pesquisar(evento.target.value)}
+                    />
+                  </div>
+                  {carregando && <p role="status">Carregando arquivos…</p>}
+                  {erro && (
+                    <p role="alert">
+                      {erro}{" "}
+                      <Botao variante="texto" onClick={() => reler((valor) => valor + 1)}>
+                        Tentar de novo
+                      </Botao>
+                    </p>
+                  )}
+                  {!carregando && arquivos && itens.length === 0 && (
+                    <p>Nenhum arquivo escolhido nesta conta.</p>
+                  )}
+                  {itens.length > 0 && (
+                    <Lista className="conexoes-drive-arquivos">
+                      {itens.map((item) => (
+                        <li key={item.id}>
+                          {item.disponivel && item.nome && item.destino ? (
+                            <>
+                              <a href={item.destino} target="_blank" rel="noopener noreferrer">
+                                {item.nome}
+                              </a>
                               <Botao
                                 variante="texto"
                                 onClick={(evento) =>
-                                  vincular(item.id, item.nome as string, evento.currentTarget)
+                                  abrirCopia(item.id, item.nome as string, evento.currentTarget)
                                 }
                               >
-                                Projetos
+                                Copiar ou vincular
                               </Botao>
-                            )}
-                          </>
-                        ) : (
-                          <span>Arquivo indisponível nesta conta.</span>
-                        )}
-                      </li>
-                    ))}
-                  </Lista>
-                )}
-                {arquivos?.mais && <p>Há mais arquivos escolhidos; refine a seleção no Google.</p>}
-                {ampla && (!ampla.concedida || ampla.desligada) && noMac && (
-                  <Botao onClick={() => void abrirNavegador()}>
-                    Autorizar navegação no navegador
-                  </Botao>
-                )}
-                {ampla && (!ampla.concedida || ampla.desligada) && !noMac && (
-                  <Botao
-                    carregando={abrindo}
-                    onClick={() =>
-                      void abrir("/api/conexoes/google/autorizar", {
-                        reconectar: conexao,
-                        finalidade: "drive_amplo",
-                      })
-                    }
-                  >
-                    Autorizar navegação em todo o Drive
-                  </Botao>
-                )}
-                {ampla?.concedida && !ampla.desligada && (
-                  <NavegacaoGoogle
-                    key={conexao}
-                    conexao={conexao}
-                    vincular={vincular}
-                    copiar={abrirCopia}
-                  />
-                )}
-              </>
-            )}
-          </>
-        )}
-      </div>
-    </Bloco>
+                              {vincular && (
+                                <Botao
+                                  variante="texto"
+                                  onClick={(evento) =>
+                                    vincular(item.id, item.nome as string, evento.currentTarget)
+                                  }
+                                >
+                                  Projetos
+                                </Botao>
+                              )}
+                            </>
+                          ) : (
+                            <span>Arquivo indisponível nesta conta.</span>
+                          )}
+                        </li>
+                      ))}
+                    </Lista>
+                  )}
+                  {arquivos?.mais && (
+                    <p>Há mais arquivos escolhidos; refine a seleção no Google.</p>
+                  )}
+                  {ampla && (!ampla.concedida || ampla.desligada) && noMac && (
+                    <Botao onClick={() => void abrirNavegador()}>
+                      Autorizar navegação no navegador
+                    </Botao>
+                  )}
+                  {ampla && (!ampla.concedida || ampla.desligada) && !noMac && (
+                    <Botao
+                      carregando={abrindo}
+                      onClick={() =>
+                        void abrir("/api/conexoes/google/autorizar", {
+                          reconectar: conexao,
+                          finalidade: "drive_amplo",
+                        })
+                      }
+                    >
+                      Autorizar navegação em todo o Drive
+                    </Botao>
+                  )}
+                  {ampla?.concedida && !ampla.desligada && (
+                    <NavegacaoGoogle
+                      key={conexao}
+                      conexao={conexao}
+                      vincular={vincular}
+                      copiar={abrirCopia}
+                    />
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </Bloco>
+      {disponiveis.length > 0 && (
+        <Bloco titulo="Vínculo ou cópia?">
+          <p>
+            Vincular ao original acompanha as alterações no Google Drive e precisa de acesso à conta
+            conectada.
+          </p>
+          <p>
+            Guardar uma cópia preserva a versão escolhida. Mudanças no original ficam só no Google
+            Drive.
+          </p>
+        </Bloco>
+      )}
+    </>
+  );
+}
+
+function PermissoesDoDrive({
+  contas,
+  acionador,
+  fechar,
+}: {
+  contas: NonNullable<ReturnType<typeof respostaContas.parse>>["conexoes"];
+  acionador: HTMLElement;
+  fechar: () => void;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialogo.current?.showModal();
+  }, []);
+  return (
+    <Dialogo
+      ref={dialogo}
+      acionador={acionador}
+      aria-label="Permissões do Google Drive"
+      onClose={fechar}
+    >
+      <DialogoCabecalho>
+        <h2>Permissões do Google Drive</h2>
+        <Botao
+          variante="texto"
+          className="botao-icone dialogo-fechar"
+          aria-label="Fechar"
+          onClick={() => dialogo.current?.close()}
+        >
+          <Icone nome="fechar" />
+        </Botao>
+      </DialogoCabecalho>
+      <DialogoCorpo>
+        <Lista>
+          {contas.map((conta) => {
+            const autorizacoes = conta.permissoes.filter(
+              (permissao) =>
+                permissao.id.startsWith("consultar_drive") &&
+                permissao.concedida &&
+                !permissao.desligada,
+            );
+            const nomes =
+              conta.situacao === "precisa_reconectar"
+                ? "Precisa reconectar"
+                : autorizacoes.map((permissao) => permissao.nome).join(", ") || "Sem permissão";
+            return (
+              <li key={conta.id}>
+                {conta.rotulo} · {nomes}
+              </li>
+            );
+          })}
+        </Lista>
+      </DialogoCorpo>
+      <DialogoRodape>
+        <Botao variante="texto" onClick={() => dialogo.current?.close()}>
+          Voltar
+        </Botao>
+      </DialogoRodape>
+    </Dialogo>
   );
 }

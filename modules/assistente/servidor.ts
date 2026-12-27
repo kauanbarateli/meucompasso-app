@@ -185,12 +185,16 @@ export function moduloDoAssistente(
           if (resposta.situacao !== "encontrada") return resposta;
           return {
             ...resposta,
-            registros: resposta.registros.map(({ id, titulo, destino, hora }) => ({
-              id,
-              titulo,
-              destino,
-              hora,
-            })),
+            registros: resposta.registros.map(
+              ({ id, titulo, destino, hora, origem, atrasada }) => ({
+                id,
+                titulo,
+                destino,
+                hora,
+                ...(origem && { origem }),
+                ...(atrasada && { atrasada }),
+              }),
+            ),
           };
         },
         montar: (resposta: unknown) => resposta,

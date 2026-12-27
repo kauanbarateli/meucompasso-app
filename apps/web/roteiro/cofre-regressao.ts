@@ -772,7 +772,9 @@ await provar("limpeza recusada depois de bloquear avisa que a senha ficou copiad
   await botao("Copiar senha").click();
   await botao("Bloquear").click();
   await pagina.clock.fastForward(31_000);
-  await expect(pagina.getByText(/ainda está copiad/)).toBeVisible({ timeout: 3_000 });
+  await expect(
+    pagina.getByText("Senha ainda está copiada. Copie outra coisa para apagar."),
+  ).toBeVisible({ timeout: 3_000 });
 });
 
 await provar("renovação recusada conserva o rascunho e pede a senha", async () => {

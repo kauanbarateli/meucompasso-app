@@ -114,6 +114,7 @@ export function DriveMac() {
         googleDrive={
           !offline && (
             <DriveGoogle
+              verPasta={irPara}
               noMac
               abrirNoNavegador={() => acessoDoMac(canalDoApp()).abrirDriveGoogle()}
               vincular={

@@ -38,14 +38,21 @@
   flex-wrap: wrap;
 }
 
-/* A regra comum de formulário em janela dá a altura de uma janela inteira; aqui são só os campos. */
 .clickup-janela > .dialogo-corpo form,
 .clickup-janela > .dialogo-corpo section,
 .clickup-aviso {
   display: grid;
   gap: var(--mc-space-12);
   min-width: 0;
-  min-height: 0;
+}
+
+/*
+ * A regra comum de formulário em janela dá a altura de uma janela inteira; aqui são só os campos.
+ * A altura é a do conteúdo, nunca zero: com zero o corpo que rola espreme o bloco, o que sobra
+ * transborda e o bloco seguinte fica por cima dos botões.
+ */
+.clickup-janela > .dialogo-corpo form {
+  min-height: auto;
 }
 
 .clickup-janela :is(h3, h4) {

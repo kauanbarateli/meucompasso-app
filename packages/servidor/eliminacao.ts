@@ -127,12 +127,14 @@ export function criarEliminacao(fontes: FontesDaEliminacao) {
       `.execute(transacao);
     });
 
-  /** O que o serviço guarda para a conta, fora dos módulos. Os pais saem depois dos filhos. */
+  /**
+   * O que o serviço guarda para a conta, fora dos módulos. Os pais saem depois dos filhos. Os
+   * recibos ficam: o gatilho da conta conta a atividade que falta e os apaga (ADR 0038).
+   */
   async function apagarDoServico({ banco, titular }: Contexto) {
     const doTitular = sql`WHERE owner_id = ${titular}`;
     for (const tabela of [
       "jobs",
-      "operation_receipts",
       "change_log",
       "used_identifiers",
       "external_operations",

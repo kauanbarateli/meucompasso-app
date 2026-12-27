@@ -194,6 +194,7 @@ export function DriveWeb() {
         fuso={conta?.fuso ?? "UTC"}
         googleDrive={
           <DriveGoogle
+            verPasta={irPara}
             vincular={
               projetos
                 ? (id, nome, acionador) =>

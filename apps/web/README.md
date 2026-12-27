@@ -7,7 +7,7 @@ O aplicativo do navegador, em Next.js. Ele monta telas e serviços; regra de pro
 | `app/page.tsx` | o Painel, com a primeira pintura pronta do servidor. Sem sessão, mostra a página pública |
 | `app/entrar` | entrada com e-mail e senha. Com o cadastro aberto, mostra "Criar conta" |
 | `app/criar-conta` | o cadastro. Fechado, responde 404 |
-| `app/primeiro-acesso` | a primeira tarefa, com a prévia. Sem sessão, vai para `/entrar` |
+| `app/primeiro-acesso` | o primeiro registro, com escolha e prévia. Sem sessão, vai para `/entrar` |
 | `app/privacidade`, `app/termos`, `app/contato` | textos públicos, sem conta e sem JavaScript. `/privacidade/1` e `/termos/1` guardam cada versão |
 | `legal/` | os textos em versões. Rascunho se reescreve (dado pessoal novo só acrescenta a linha dele na v1); revisada, não se edita: crie a seguinte e registre o resumo em `tests/textos.test.ts` |
 | `servidor/inventario.ts`, `servidor/fornecedores.ts` | o inventário de dados e quem os recebe |
@@ -138,3 +138,5 @@ por pedido, e mais `x-content-type-options`, `referrer-policy: same-origin`,
 Endereço externo liberado na política de conteúdo sem fornecedor em `servidor/fornecedores.ts` derruba a suíte, em duas camadas: a leitura do código (`tests/fornecedores.test.ts`) e o cabeçalho de verdade das páginas e das telas de autorização (`roteiro/politica.spec.ts`, `e2e-autorizacao/politica.spec.ts`). Limites: o código não mostra endereço montado em execução; numa diretiva desconhecida, o endereço é reconhecido pelo formato; e o cabeçalho só é conferido nas rotas que os dois testes visitam. Hoje as páginas não mandam política nenhuma, e só as telas de autorização mandam. No cabeçalho, o retorno do aplicativo da pessoa só passa escrito como a origem inteira daquele pedido; no código, o que aponta para o computador local não conta.
 
 As capturas do percurso web usam `playwright.capturas-web.config.ts`: a configuração geral executa WebKit na casca em memória, enquanto essas capturas precisam do Next real nos dois motores.
+
+O primeiro acesso oferece tarefa, leitura, conta a pagar, nota e hábito; cada envio reutiliza seus identificadores se a resposta se perder. O navegador não guarda o texto do formulário para essa retomada.

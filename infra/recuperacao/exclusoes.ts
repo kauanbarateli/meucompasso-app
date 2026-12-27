@@ -497,7 +497,8 @@ async function tabelasDoTitular(conexao: pg.Client): Promise<TabelaDoTitular[]> 
     SELECT n.nspname || '.' || c.relname AS nome, format('%I.%I', n.nspname, c.relname) AS alvo,
            coalesce(
              (SELECT format('%I = $1', a.attname) FROM pg_attribute a
-               WHERE a.attrelid = c.oid AND a.attname = 'owner_id' AND NOT a.attisdropped),
+               WHERE a.attrelid = c.oid AND a.attname = 'owner_id' AND NOT a.attisdropped
+                 AND a.atttypid = 'uuid'::regtype),
              (SELECT string_agg(DISTINCT format('%I = $1', a.attname), ' OR ')
                 FROM pg_constraint k
                 CROSS JOIN LATERAL unnest(k.conkey, k.confkey) AS par(de, para)
@@ -509,6 +510,9 @@ async function tabelasDoTitular(conexao: pg.Client): Promise<TabelaDoTitular[]> 
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE c.relkind IN ('r', 'p') AND left(n.nspname, 3) <> 'pg_'
        AND n.nspname NOT IN ('information_schema', 'migrations')
+       -- Tabela de extensão é dela, não do produto.
+       AND NOT EXISTS (SELECT FROM pg_depend e WHERE e.classid = 'pg_class'::regclass
+             AND e.objid = c.oid AND e.deptype = 'e')
      ORDER BY 1`);
   const { rows: referencias } = await conexao.query<{ de: string; para: string }>(`
     SELECT DISTINCT fn.nspname || '.' || f.relname AS de, pn.nspname || '.' || p.relname AS para

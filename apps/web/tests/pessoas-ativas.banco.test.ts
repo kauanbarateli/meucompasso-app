@@ -1,5 +1,6 @@
 import { identificador } from "@app/base/identificadores";
 import { fuso, instante } from "@app/base/tempo";
+import { simularRegistroDeExclusoes } from "@app/conectores/simulador-exclusoes";
 import { criarApi } from "@app/servidor/api";
 import {
   calcularPessoasAtivas,
@@ -7,6 +8,7 @@ import {
   listarTotaisDeAtividade,
   versaoDasAcoes,
 } from "@app/servidor/atividade";
+import { criarEliminacao } from "@app/servidor/eliminacao";
 import type { Canal } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
@@ -507,6 +509,46 @@ it("a exclusão deixa contribuição anônima apenas no próprio dia e ela vence
       "SELECT 1 FROM activity_private.active_people_daily WHERE deleted_active > 0",
     ),
   ).toEqual([]);
+});
+
+it("a exclusão efetiva conta o recibo pendente antes de apagar os recibos", async () => {
+  const [data] = await ambiente.comoAdmin<{ dia: string }>(
+    "SELECT (now() AT TIME ZONE 'UTC')::date::text AS dia",
+  );
+  if (!data) throw new Error("Dia do banco ausente.");
+  ambiente.relogio.avancar(
+    Date.parse(`${data.dia}T14:00:00Z`) - Date.parse(ambiente.relogio.agora()) - DIA,
+  );
+  const pessoa = await ambiente.pessoa({ fuso: "UTC" });
+  expect((await pessoa.comando("criarTarefa", { changes: tarefa })).corpo.receipt.result).toBe(
+    "applied",
+  );
+  ambiente.relogio.avancar(DIA);
+  // Os sete dias já passaram, sem adiantar o dia de hoje que o banco e a apuração veem.
+  await ambiente.comoAdmin(
+    `UPDATE accounts SET deletion_requested_at = $2::timestamptz - interval '8 days',
+         deletion_due_at = $2::timestamptz - interval '1 day'
+     WHERE owner_id = $1`,
+    [pessoa.titular, ambiente.relogio.agora()],
+  );
+  await criarEliminacao({
+    ...ambiente.fontes,
+    registrar: () => {},
+    registroDeExclusoes: simularRegistroDeExclusoes(),
+  }).executar();
+  expect(
+    await ambiente.comoAdmin("SELECT 1 FROM accounts WHERE owner_id = $1", [pessoa.titular]),
+  ).toEqual([]);
+  expect(
+    await ambiente.comoAdmin("SELECT 1 FROM operation_receipts WHERE owner_id = $1", [
+      pessoa.titular,
+    ]),
+  ).toEqual([]);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT day::text, deleted_active FROM activity_private.active_people_daily WHERE deleted_active > 0",
+    ),
+  ).toEqual([{ day: data.dia, deleted_active: 1 }]);
 });
 
 it("ações gravadas de hábitos, livros, agenda e arquivos entram pela API na apuração", async () => {

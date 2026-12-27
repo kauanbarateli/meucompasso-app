@@ -87,13 +87,13 @@ test("a tela mostra a semana, o mês e a meta com o mesmo dado, e marca pelo tec
   );
 
   const hoje = rotina(page).getByRole("button", { name: hojeDe("Caminhar") });
-  await expect(rotina(page)).toContainText("0 de 1 hábitos hoje");
+  await expect(rotina(page)).toContainText("0 de 1 hábito hoje");
   await expect(rotina(page)).toContainText("Primeira semana");
   await hoje.focus();
   await app.enviando(() => page.keyboard.press("Space"));
   await expect(hoje).toHaveAttribute("aria-pressed", "true");
   await expect(hoje).toBeFocused();
-  await expect(rotina(page)).toContainText("1 de 1 hábitos hoje");
+  await expect(rotina(page)).toContainText("1 de 1 hábito hoje");
   await expect(secao(page, "Meta semanal")).toContainText("33%");
   await expect(secao(page, "Meta semanal")).toContainText("1 de 3 registros");
 

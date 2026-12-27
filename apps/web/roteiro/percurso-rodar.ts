@@ -106,6 +106,7 @@ export function dependenciasDoQuadro(quadro: QuadroDoPercurso): string[] {
   const porAcao: Record<string, string[]> = {
     "primeiro-painel": ["primeira tarefa"],
     painel: ["primeira tarefa"],
+    "resumo-tarefas": ["primeira tarefa"],
     tarefas: ["primeira tarefa"],
     avisos: ["finanças"],
     "detalhe-tarefa": ["primeira tarefa"],
@@ -130,7 +131,7 @@ export function dependenciasDoQuadro(quadro: QuadroDoPercurso): string[] {
     filme: ["biblioteca"],
     "nova-nota": ["notas"],
     busca: ["reunião e busca"],
-    "resposta-assistente": ["reunião e busca"],
+    "resposta-assistente": ["primeira tarefa", "fonte de tarefas para IA"],
     "evento-reuniao": ["pareamento e transcrição"],
   };
   for (const nome of porAcao[quadro.acao] ?? []) deps.add(nome);

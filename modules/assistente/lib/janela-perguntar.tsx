@@ -7,7 +7,15 @@ import {
   useJanelaComRascunho,
   useMemoriaDaConta,
 } from "@app/cliente/interface";
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo, Icone, PerguntaDeDescarte } from "@app/ui";
+import {
+  avisoSemServico,
+  Botao,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  Icone,
+  PerguntaDeDescarte,
+} from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   type AjustesDaIa,
@@ -26,6 +34,57 @@ type Estado =
   | { tipo: "resposta"; dados: RespostaDoDia }
   | { tipo: "livre"; texto: string; original: string }
   | { tipo: "conversas" };
+
+/** A coluna de projeto que a casca já dá à Lista de Tarefas: a mesma leitura, sem relação nova. */
+type ProjetoDaTarefa = { useValor: () => (tarefa: string) => string };
+type Registro = Extract<RespostaDoDia, { situacao: "encontrada" }>["registros"][number];
+
+const useSemProjeto = () => () => "";
+
+/** "11:00" vira "11h"; "11:30", "11h30". */
+const horaCurta = (hora: string) => {
+  const [horas, minutos] = hora.split(":");
+  return `${Number(horas)}h${minutos === "00" ? "" : minutos}`;
+};
+
+/** A primeira da lista em destaque (26-2564). Tudo vem da leitura de Tarefas, nunca da IA. */
+function ProximaTarefa({
+  item,
+  useProjeto,
+  abrir,
+}: {
+  item: Registro;
+  useProjeto: ProjetoDaTarefa["useValor"];
+  abrir: (destino: string) => void;
+}) {
+  const projeto = useProjeto()(item.id);
+  const origem = item.origem && (item.origem === "ClickUp" ? "no ClickUp" : `em ${item.origem}`);
+  const prazo = item.hora && `com prazo às ${horaCurta(item.hora)}`;
+  // A hora de uma atrasada é de outro dia: dizê-la aqui pareceria a de hoje.
+  const situacao = item.atrasada
+    ? ["atrasada", origem].filter(Boolean).join(", ")
+    : [prazo, origem].filter(Boolean).join(" ");
+  const detalhe = projeto
+    ? [projeto, situacao].filter(Boolean).join(", ")
+    : situacao.charAt(0).toUpperCase() + situacao.slice(1);
+  return (
+    <div className="assistente-proxima">
+      <p>
+        A primeira é{" "}
+        <a
+          href={item.destino}
+          onClick={(evento) => {
+            evento.preventDefault();
+            abrir(item.destino);
+          }}
+        >
+          {item.titulo}
+        </a>
+      </p>
+      {detalhe && <p>{detalhe}.</p>}
+    </div>
+  );
+}
 
 /** O aviso descreve somente fontes que podem participar da pergunta livre. */
 export function AvisoDasFontes({ ajustes }: { ajustes: AjustesDaIa | undefined }) {
@@ -61,11 +120,13 @@ function Janela({
   aoFechar,
   semInternet,
   janelaDaOrigem,
+  projetoDaTarefa,
 }: {
   acionador: HTMLElement;
   aoFechar: () => void;
   semInternet: boolean;
   janelaDaOrigem: JanelaDaOrigem | undefined;
+  projetoDaTarefa: ProjetoDaTarefa | undefined;
 }) {
   const dialogoRef = useRef<HTMLDialogElement>(null);
   const { dados: porta, navegacao } = useCliente();
@@ -128,6 +189,10 @@ function Janela({
     fechar();
   };
   const resultado = estado.tipo === "resposta" ? estado.dados : null;
+  const registros = resultado?.situacao === "encontrada" ? resultado.registros : [];
+  // Só a pergunta pelo dia tem destaque; os avisos continuam uma lista.
+  const proxima = pergunta === "hoje" ? registros[0] : undefined;
+  const demais = proxima ? registros.slice(1) : registros;
   return (
     <Dialogo
       ref={dialogoRef}
@@ -187,7 +252,9 @@ function Janela({
                 <Icone nome="avancar" />
               </button>
             </div>
-            {semInternet && <p role="status">Para perguntar, conecte o Mac à internet.</p>}
+            {semInternet && (
+              <p role="status">{avisoSemServico("Para perguntar, conecte o Mac à internet.")}</p>
+            )}
             <button
               type="button"
               className="assistente-pergunta"
@@ -254,7 +321,11 @@ function Janela({
             {estado.tipo === "carregando" && <p role="status">Consultando suas fontes…</p>}
             {estado.tipo === "falha" && (
               <div role="alert">
-                <p>Não foi possível consultar. Confira a internet e tente de novo.</p>
+                <p>
+                  {avisoSemServico(
+                    "Não foi possível consultar. Confira a internet e tente de novo.",
+                  )}
+                </p>
                 <Botao variante="contorno" onClick={() => void perguntar(pergunta)}>
                   Tentar de novo
                 </Botao>
@@ -289,12 +360,19 @@ function Janela({
                       ? "Não encontrei avisos que eu possa mostrar."
                       : `Encontrei ${resultado.total} ${resultado.total === 1 ? "aviso" : "avisos"}.`}
                 </h3>
-                {resultado.registros.length > 0 && (
+                {proxima && (
+                  <ProximaTarefa
+                    item={proxima}
+                    useProjeto={projetoDaTarefa?.useValor ?? useSemProjeto}
+                    abrir={ir}
+                  />
+                )}
+                {demais.length > 0 && (
                   <ul
                     className="assistente-fontes"
                     aria-label={pergunta === "hoje" ? "Tarefas consultadas" : "Avisos consultados"}
                   >
-                    {resultado.registros.map((item) => (
+                    {demais.map((item) => (
                       <li key={item.id}>
                         <a
                           href={item.destino}
@@ -312,7 +390,7 @@ function Janela({
                 )}
               </>
             )}
-            <div className="assistente-acoes">
+            <div className="assistente-acoes assistente-acoes-da-resposta">
               <Botao variante="texto" onClick={() => setEstado({ tipo: "inicio" })}>
                 Outra pergunta
               </Botao>
@@ -328,10 +406,13 @@ function Janela({
 export function AssistenteFlutuante({
   semInternet = false,
   janelaDaOrigem,
+  projetoDaTarefa,
 }: {
   semInternet?: boolean;
   /** A janela em que a origem confirma a ação externa que o assistente propôs. */
   janelaDaOrigem?: JanelaDaOrigem;
+  /** Fixa enquanto a tela existir: o `useValor` dela é um hook. */
+  projetoDaTarefa?: ProjetoDaTarefa;
 }) {
   const janela = useJanelaAberta<HTMLElement>();
   return (
@@ -353,6 +434,7 @@ export function AssistenteFlutuante({
           aoFechar={fechar}
           semInternet={semInternet}
           janelaDaOrigem={janelaDaOrigem}
+          projetoDaTarefa={projetoDaTarefa}
         />
       ))}
     </>

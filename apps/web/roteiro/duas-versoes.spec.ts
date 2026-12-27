@@ -1,6 +1,7 @@
 /** A mesma nota mudada em duas abas: comparar, escolher pelo teclado e ficar com as duas. */
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { esperarBotoesLivres } from "./botoes-livres.ts";
 import { capturarVariantes } from "./capturas.ts";
 import { cartaoDaNota, expect, notaSalva, test } from "./casca.ts";
 
@@ -61,6 +62,7 @@ test("a edição recusada aparece ao lado da que ficou, e as duas viram notas", 
   await expect(daNota.locator("mark")).toHaveText("quinta");
   await expect(aOutra.locator("mark")).toHaveText("sexta");
   await expect(cartoes(page)).toContainText("≠ Duas versões");
+  await esperarBotoesLivres(page.locator(".nota-versoes"));
   await capturarVariantes(
     page,
     { ticket: "MC07-03", titulo: "Duas versões da nota", tela: "nota", estado: "comparacao" },

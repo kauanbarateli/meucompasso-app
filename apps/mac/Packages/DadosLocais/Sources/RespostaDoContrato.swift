@@ -1224,9 +1224,9 @@ enum RespostaDoContrato {
             .objeto(["situacao": .um(["sem_permissao"]), "fonte": .texto]),
             .objeto([
                 "situacao": .um(["encontrada"]), "fonte": .texto, "total": .inteiro,
-                "registros": .lista(.objeto([
-                    "id": identificador, "titulo": .texto, "destino": .texto, "hora": .nulavel(.texto),
-                ])),
+                "registros": .lista(.objeto(
+                    ["id": identificador, "titulo": .texto, "destino": .texto, "hora": .nulavel(.texto)],
+                    opcionais: ["origem": .texto, "atrasada": .logico])),
             ]),
         ]),
         "respostaProntaDeAvisos": .alternativas([

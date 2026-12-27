@@ -867,3 +867,5 @@ export function Biblioteca({
     </div>
   );
 }
+
+export { primeiroLivro } from "./lib/primeiro-acesso.ts";

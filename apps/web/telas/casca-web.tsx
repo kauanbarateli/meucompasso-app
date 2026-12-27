@@ -26,6 +26,7 @@ import { criarGerenciadorDeRascunhos } from "./gerenciador-de-rascunhos.ts";
 import { secoesDisponiveis } from "./painel.ts";
 import { ContextoDoPerfilWeb } from "./perfil-web.tsx";
 import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
+import { esquecerPrimeirosEnvios } from "./primeiro-envio.ts";
 import { limparNaEntrada } from "./rascunhos-web.ts";
 import { observarRetomada } from "./retomada-da-pagina.ts";
 import { estaCoberta, observarCobertura, pausandoSemSessao, VigiaDaSessao } from "./saida.tsx";
@@ -280,7 +281,10 @@ async function entrar(dados: DadosDaEntrada) {
 
 /** Quem chega a entrar ou a se cadastrar não herda envio nenhum desta aba. */
 function useAbaSemEnvios() {
-  useEffect(() => esquecerEnvios(), []);
+  useEffect(() => {
+    esquecerEnvios();
+    esquecerPrimeirosEnvios();
+  }, []);
 }
 
 export function EntradaWeb(props: { nome: string; frase: string | null; criarConta: boolean }) {

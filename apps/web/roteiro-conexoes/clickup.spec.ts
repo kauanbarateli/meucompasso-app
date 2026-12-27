@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { esperarBotoesLivresNasVariantes } from "../roteiro/botoes-livres.ts";
 import { capturarVariantes } from "../roteiro/capturas.ts";
 import { criarConta, entrar, fixarHoraDasConsultas } from "../roteiro/casca.ts";
 import { perguntaAntesDeDescartar } from "./descartar.ts";
@@ -217,6 +218,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     await deFora.getByRole("button", { name: "Guardar anotação" }).click();
     await expect(deFora.getByText("Anotação guardada.")).toBeVisible();
     await outraAba.close();
+    await esperarBotoesLivresNasVariantes(page, escrita);
     await escrita.getByLabel("Sua anotação").fill("Escrita nesta aba");
     await escrita.getByRole("button", { name: "Guardar anotação" }).click();
     await expect(escrita.getByRole("region", { name: "A que está guardada" })).toContainText(
@@ -224,6 +226,7 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     );
     await expect(escrita.getByRole("region", { name: "A sua" })).toContainText("Escrita nesta aba");
     await expect(escrita.getByText("Anotação guardada.")).toHaveCount(0);
+    await esperarBotoesLivresNasVariantes(page, escrita);
     await escrita.getByRole("button", { name: "Guardar a minha" }).click();
     await expect(escrita.getByText("Anotação guardada.")).toBeVisible();
     await escrita.getByRole("button", { name: "Voltar", exact: true }).click();

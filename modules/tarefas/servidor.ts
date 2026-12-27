@@ -529,6 +529,7 @@ function fonteDasTarefas(consulta: typeof tarefasDeHoje): FonteDePergunta {
             destino: `/tarefas?tarefa=${encodeURIComponent(tarefa.id)}`,
             hora: tarefa.due_time ?? null,
             atrasada: tarefa.atrasada,
+            ...(tarefa.source && { origem: tarefa.source.name }),
           })),
       };
     },

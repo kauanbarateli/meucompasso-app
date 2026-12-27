@@ -7,5 +7,6 @@ import "./lib/notas.css";
 
 export { useEdicoes } from "./lib/edicoes.ts";
 export type { ExtraDaNota } from "./lib/nota.tsx";
+export { primeiraNota } from "./lib/primeiro-acesso.ts";
 export { TelaNotas } from "./lib/tela.tsx";
 export { TrechoDaNota } from "./lib/trecho.tsx";

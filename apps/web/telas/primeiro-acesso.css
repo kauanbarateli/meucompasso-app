@@ -1,7 +1,7 @@
 /* Quadros 5-162 e 5-195: margens de 34, vão de 18, blocos de 652 e 486. */
 .primeiro-acesso {
   display: grid;
-  align-items: start;
+  align-items: stretch;
   grid-template-columns: minmax(0, 652px) minmax(0, 486px);
   gap: var(--mc-space-18);
   position: relative;
@@ -25,6 +25,33 @@
   border-radius: var(--mc-radius-18);
   box-shadow: var(--mc-shadow-painel);
   color: var(--mc-texto-principal);
+  min-height: var(--mc-altura-primeiro-acesso);
+}
+
+@media (max-width: 900px) {
+  .primeiro-registro,
+  .primeira-previa {
+    min-height: 0;
+  }
+}
+
+.primeiro-registro .primeiro-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-12);
+  margin-bottom: var(--mc-space-34);
+}
+
+.primeiro-conexoes {
+  margin-top: var(--mc-space-32);
+  padding-top: var(--mc-space-20);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+}
+
+.primeiro-conexoes p {
+  margin: var(--mc-space-8) 0 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
 }
 
 /* As posições contam da borda de fora do bloco: o traço entra na conta. */
@@ -40,7 +67,8 @@
 }
 
 .primeiro-registro > p {
-  margin: calc(var(--mc-space-8) - var(--mc-stroke-1)) 0 var(--mc-space-34) var(--mc-stroke-1);
+  margin: calc(var(--mc-space-8) - var(--mc-stroke-1)) 0
+    calc(var(--mc-space-28) + var(--mc-space-2)) var(--mc-stroke-1);
   color: var(--mc-texto-apoio);
   font: var(--mc-type-paragrafo);
 }

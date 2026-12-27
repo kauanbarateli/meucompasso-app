@@ -11514,6 +11514,45 @@
     }
   },
   {
+    "caso": "resposta pronta com tarefa atrasada de outra origem",
+    "consulta": "respostaProntaDeHoje",
+    "status": 200,
+    "servico": {
+      "data": {
+        "situacao": "encontrada",
+        "fonte": "Tarefas",
+        "total": 1,
+        "registros": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "titulo": "Revisar",
+            "destino": "/tarefas?tarefa=00000000-0000-4000-8000-000000000002",
+            "hora": null,
+            "origem": "ClickUp",
+            "atrasada": true
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "situacao": "encontrada",
+        "fonte": "Tarefas",
+        "total": 1,
+        "registros": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "titulo": "Revisar",
+            "destino": "/tarefas?tarefa=00000000-0000-4000-8000-000000000002",
+            "hora": null,
+            "origem": "ClickUp",
+            "atrasada": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "caso": "resposta pronta sem acesso à fonte",
     "consulta": "respostaProntaDeHoje",
     "status": 200,

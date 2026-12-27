@@ -343,8 +343,21 @@ test("quem veio do aplicativo termina o primeiro acesso sabendo voltar a ele", a
 test("o primeiro acesso oferece só o que existe", async ({ page }) => {
   await cadastrar(page);
 
-  await expect(page.getByRole("button")).toHaveText(["Salvar no painel", "Fazer depois"]);
-  await expect(page.locator(".primeiro-acesso").getByRole("link")).toHaveCount(0);
+  const registro = page.getByRole("region", { name: "O que você quer organizar primeiro?" });
+  for (const nome of ["Tarefa", "Leitura", "Conta", "Nota", "Hábito"]) {
+    const seletor = registro.getByRole("button", { name: nome, exact: true });
+    await expect(seletor).toBeVisible();
+    await seletor.focus();
+    await page.keyboard.press("Enter");
+    await expect(seletor).toHaveAttribute("aria-pressed", "true");
+    await expect(registro.getByRole("button", { name: "Fazer depois" })).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: "Escolher perfil: Visão geral" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Personalizar painel" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Capturar/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /avisos/i }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /buscar/i }).first()).toBeVisible();
+  await expect(page.locator(".painel-cabecalho > p").first()).toHaveText(/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/);
 });
 
 test("recarregar depois de o envio chegar leva ao Painel com uma tarefa", async ({ page }) => {
@@ -373,7 +386,7 @@ test("recarregar sem o envio ter chegado, e salvar de novo, deixa uma tarefa", a
   await titulo(page).fill(TITULO);
   await page.route(COMANDOS, (rota) => rota.abort("connectionfailed"), { times: 1 });
   await salvar(page);
-  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await expect(page.locator(".primeiro-registro").getByRole("alert")).toBeVisible();
   await page.reload();
 
   await expect(page).toHaveURL(/\/primeiro-acesso$/);
@@ -719,12 +732,15 @@ test("o primeiro acesso tem as medidas dos quadros 5-162 e 5-195", async ({ page
   expect(posicao(esquerda)).toMatchObject({
     titulo: [32, 28],
     apoio: [33, 70],
-    rotulo: [32, 126],
   });
-  expect(esquerda.campo).toEqual([32, 154, 588, 44]);
-  expect(esquerda.salvar).toEqual([32, 223, 167, 43]);
-  // 22 depois do principal, e no meio dele.
-  expect(esquerda.depois).toEqual([221, 225, 136, 40]);
+  // Os seletores acrescentam uma linha antes do formulário.
+  expect(esquerda.rotulo?.[1] ?? 0).toBeGreaterThan(126);
+  expect(esquerda.campo).toEqual([32, expect.any(Number), 588, 44]);
+  expect(esquerda.salvar).toEqual([32, expect.any(Number), 167, 43]);
+  expect(esquerda.depois).toEqual([221, expect.any(Number), 136, 40]);
+  expect(esquerda.campo?.[1] ?? 0).toBeGreaterThan(esquerda.rotulo?.[1] ?? 0);
+  expect(esquerda.salvar?.[1] ?? 0).toBeGreaterThan(esquerda.campo?.[1] ?? 0);
+  expect(Math.abs((esquerda.depois?.[1] ?? 0) - (esquerda.salvar?.[1] ?? 0))).toBeLessThan(4);
 
   const direita = await medir(page, ".primeira-previa", {
     icone: "h2 svg",
@@ -1010,3 +1026,127 @@ test("o desafio de cadastro é anunciado, preserva os campos e envia a resposta"
   await expect.poll(() => pedidos).toBe(2);
   expect(enviado).toMatchObject({ desafio: { token: "prova-sintetica", resposta: "8" } });
 });
+
+for (const caso of [
+  {
+    tipo: "Leitura",
+    campo: "Título do livro",
+    texto: "Livro sintético de estreia",
+    destino: "Biblioteca",
+  },
+  {
+    tipo: "Conta",
+    campo: "Nome da conta",
+    texto: "Conta sintética de estreia",
+    destino: "Finanças",
+  },
+  { tipo: "Nota", campo: "Título da nota", texto: "Nota sintética de estreia", destino: "Notas" },
+  {
+    tipo: "Hábito",
+    campo: "Nome do hábito",
+    texto: "Hábito sintético de estreia",
+    destino: "Hábitos",
+  },
+] as const) {
+  for (const chegou of [true, false]) {
+    test(`primeiro acesso cria ${caso.tipo} sem duplicar quando o envio ${chegou ? "chegou" : "não chegou"}`, async ({
+      page,
+    }) => {
+      const pessoa = await cadastrar(page);
+      const enviados = envios(page);
+      const preencherRegistro = async () => {
+        await page.getByRole("button", { name: caso.tipo, exact: true }).click();
+        await page.getByLabel(caso.campo, { exact: true }).fill(caso.texto);
+        if (caso.tipo === "Conta") {
+          await page.getByLabel("Valor", { exact: true }).fill("25,00");
+          await page.getByLabel("Vencimento", { exact: true }).fill("2027-03-20");
+        }
+        await expect(previa(page)).toContainText(caso.texto);
+      };
+      await preencherRegistro();
+      await page.route(
+        COMANDOS,
+        async (rota) => {
+          if (chegou) await rota.fetch();
+          await rota.abort("connectionfailed");
+        },
+        { times: 1 },
+      );
+      await salvar(page);
+      await expect(page.locator(".primeiro-registro").getByRole("alert")).toBeVisible();
+      const armazem = await page.evaluate(() => JSON.stringify(sessionStorage));
+      expect(armazem).not.toContain(caso.texto);
+      expect(armazem).not.toContain(pessoa.email);
+      await page.reload();
+      await preencherRegistro();
+      await salvar(page);
+      await expect(page).toHaveURL(ENDERECOS.painel);
+      expect(enviados).toHaveLength(2);
+      expect(enviados[1]?.entity_id).toBe(enviados[0]?.entity_id);
+      expect(enviados[1]?.operation_id).toBe(enviados[0]?.operation_id);
+      await page.getByRole("link", { name: caso.destino, exact: true }).click();
+      await expect(page.getByText(caso.texto, { exact: true }).first()).toBeVisible();
+    });
+  }
+}
+
+test("trocar o tipo preserva cada texto e a prévia acompanha a escolha", async ({ page }) => {
+  await cadastrar(page);
+  await titulo(page).fill("Tarefa sintética");
+  await page.getByRole("button", { name: "Nota", exact: true }).click();
+  await page.getByLabel("Título da nota").fill("Nota sintética");
+  await expect(previa(page)).toContainText("Nota sintética");
+  await page.getByRole("button", { name: "Tarefa", exact: true }).click();
+  await expect(titulo(page)).toHaveValue("Tarefa sintética");
+  await expect(previa(page)).toContainText("Tarefa sintética");
+  await page.getByRole("button", { name: "Nota", exact: true }).click();
+  await expect(page.getByLabel("Título da nota")).toHaveValue("Nota sintética");
+});
+
+test("sem resposta, o primeiro registro mantém o texto e permite fazer depois", async ({
+  page,
+}) => {
+  await cadastrar(page);
+  await page.getByRole("button", { name: "Leitura", exact: true }).click();
+  await page.getByLabel("Título do livro").fill("Leitura sintética sem rede");
+  await page.route(COMANDOS, (rota) => rota.abort("internetdisconnected"), { times: 1 });
+  await salvar(page);
+  await expect(page.locator(".primeiro-registro").getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("Título do livro")).toHaveValue("Leitura sintética sem rede");
+  await page.getByRole("button", { name: "Hábito", exact: true }).click();
+  await page.getByLabel("Nome do hábito").fill("Hábito sintético sem rede");
+  await page.getByRole("button", { name: "Leitura", exact: true }).click();
+  await expect(page.getByLabel("Título do livro")).toHaveValue("Leitura sintética sem rede");
+  await expect(page.getByRole("button", { name: "Fazer depois" })).toBeVisible();
+});
+
+for (const tema of ["light", "dark"] as const) {
+  for (const largura of [320, 1440]) {
+    test(`primeiro acesso completo é utilizável a ${largura}px no tema ${tema}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
+      await cadastrar(page);
+      for (const nome of ["Tarefa", "Leitura", "Conta", "Nota", "Hábito"]) {
+        await page.getByRole("button", { name: nome, exact: true }).click();
+        await expect(page.getByRole("button", { name: "Fazer depois" })).toBeVisible();
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "PRIMEIRO-ACESSO-COMPLETO",
+          titulo: "Primeiro acesso completo",
+          tela: "primeiro-acesso",
+          estado: "habito",
+          tema: tema === "dark" ? "grafite" : "claro",
+          largura,
+        },
+        { fullPage: true },
+      );
+    });
+  }
+}

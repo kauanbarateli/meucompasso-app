@@ -192,6 +192,10 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+/* O bloco comum dá margem aos parágrafos; os cinco valores do resumo não têm rodapé. */
+.financas-resumo .financas-grande {
+  margin: 0;
+}
 .financas-ganho {
   color: var(--mc-estado-confirmado);
 }

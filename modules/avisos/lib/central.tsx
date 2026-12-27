@@ -175,7 +175,7 @@ export function Central({
         </Botao>
       </DialogoCabecalho>
       <DialogoCorpo>
-        {!dados ? (
+        {!dados || semInternet(erro) ? (
           erro ? (
             <TelaEstado
               titulo="Central de avisos"

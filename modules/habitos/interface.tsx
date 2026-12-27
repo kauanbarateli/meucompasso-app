@@ -10,4 +10,5 @@ export {
   type MarcaPresa,
   ProvedorDeHabitosNoMac,
 } from "./lib/escrita-no-mac.tsx";
+export { primeiroHabito } from "./lib/primeiro-acesso.ts";
 export { TelaHabitos } from "./lib/tela.tsx";

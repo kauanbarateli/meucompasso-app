@@ -26,6 +26,11 @@ test("sem internet, Finanças e Avisos dizem isso e Finanças carrega quando ela
   // Entra por Tarefas, para nada disto ter sido lido.
   await page.goto("/tarefas");
   await expect(page.getByRole("heading", { level: 1, name: "Tarefas" })).toBeVisible();
+  await page.getByRole("button", { name: "Avisos", exact: true }).click();
+  const central = page.getByRole("dialog", { name: "Central de avisos" });
+  await expect(central.getByRole("button", { name: "Próximos" })).toBeVisible();
+  await central.getByRole("button", { name: "Fechar" }).click();
+  await expect(central).toBeHidden();
   await semInternet(page, true);
   await abrirFinancas(page);
   await expect(page.getByText("Finanças precisa de internet.")).toBeVisible();
@@ -37,7 +42,10 @@ test("sem internet, Finanças e Avisos dizem isso e Finanças carrega quando ela
   await semInternet(page, true);
   await page.locator('nav a[href="/"]').first().click();
   await page.getByRole("button", { name: "Avisos", exact: true }).click();
-  await expect(page.getByRole("dialog").getByText("Os avisos precisam de internet.")).toBeVisible();
+  await expect(central.getByText("Os avisos precisam de internet.")).toBeVisible();
+  await semInternet(page, false);
+  await central.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(central.getByRole("button", { name: "Próximos" })).toBeVisible();
 });
 
 test("a janela de Finanças conserva a edição ao cancelar o descarte no Mac", async ({ page }) => {

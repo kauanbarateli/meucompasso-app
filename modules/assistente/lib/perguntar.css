@@ -179,6 +179,37 @@ body:has(.assistente-flutuante):has(.captura-flutuante) main {
   letter-spacing: var(--mc-type-linha-tracking);
 }
 
+/* Resposta (26-2564): a pergunta à direita, a próxima tarefa e as duas ações. */
+.assistente-janela .assistente-balao {
+  margin-left: auto;
+  color: var(--mc-acao-grafite);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+
+.assistente-proxima {
+  display: grid;
+  gap: var(--mc-space-2);
+  overflow-wrap: anywhere;
+}
+
+.assistente-janela .assistente-proxima p {
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
+
+.assistente-janela .assistente-acoes-da-resposta {
+  margin-top: var(--mc-space-48);
+}
+
+.assistente-janela .assistente-acoes-da-resposta .botao {
+  min-height: var(--mc-size-44);
+}
+
+.assistente-janela .assistente-acoes-da-resposta .botao:last-child:not(:only-child) {
+  min-width: 166px;
+}
+
 /* Janela estreita: o campo e a ação, um embaixo do outro (6-199). */
 @media (max-width: 480px) {
   .assistente-janela .assistente-livre {

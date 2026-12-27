@@ -24,3 +24,5 @@ Os testes entram pelo domínio e pela API. Para conferir o módulo na fila, rode
 O roteiro de navegador está em `apps/web/roteiro/biblioteca.spec.ts`. A casca Web usa a API local e a casca em memória usa dados sintéticos.
 
 As janelas com campos de livro, leitura, filme, série e vínculo de nota usam a proteção comum de alterações ([ADR 0137](../../docs/adr/0137-janela-com-rascunho.md)). A pergunta conserva os campos montados; voltar de um passo conserva a edição. As escolhas da janela de notas usam os dados vistos ao abri-la, inclusive durante uma releitura da fonte.
+
+A porta de interface fornece a montagem do primeiro livro para o primeiro acesso, usando o comando de criação existente.

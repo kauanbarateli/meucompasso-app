@@ -322,8 +322,7 @@ async function prepararDados(page: Page, executar: Preparar) {
       await lancamento.getByRole("button", { name: "Salvar", exact: true }).click();
       await expect(lancamento).toHaveCount(0);
     }
-    await page.locator('summary[aria-label="Outras opções de criação"]').click();
-    await botao(page, "Conta a pagar").click();
+    await botao(page, "Nova conta").click();
     const conta = janela(page, "Adicionar conta");
     await conta.getByLabel("Nome da conta").fill("Energia elétrica");
     await conta.getByLabel("Valor em R$").fill("148,00");
@@ -343,16 +342,14 @@ async function prepararDados(page: Page, executar: Preparar) {
     await conta.getByLabel("Vencimento").fill(hoje);
     await conta.getByRole("button", { name: "Salvar conta" }).click();
     await expect(conta).toHaveCount(0);
-    await page.locator('summary[aria-label="Outras opções de criação"]').click();
-    await botao(page, "Conta a pagar").click();
+    await botao(page, "Nova conta").click();
     const internet = janela(page, "Adicionar conta");
     await internet.getByLabel("Nome da conta").fill("Internet");
     await internet.getByLabel("Valor em R$").fill("119,90");
     await internet.getByLabel("Vencimento").fill(await diaDoPercurso(page, 2));
     await internet.getByRole("button", { name: "Salvar conta" }).click();
     await expect(internet).toHaveCount(0);
-    await page.locator("summary", { hasText: "Criar" }).click();
-    await botao(page, "Conta a pagar").click();
+    await botao(page, "Nova conta").click();
     const aviso = janela(page, "Adicionar conta");
     await aviso.getByLabel("Nome da conta").fill("Conta sintética de aviso");
     await aviso.getByLabel("Valor em R$").fill("10,00");
@@ -700,6 +697,13 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     case "painel":
       await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
       break;
+    case "resumo-tarefas":
+      await botao(page, "Tarefas de hoje").click();
+      await expect(janela(page, "Tarefas")).toBeVisible();
+      await expect(
+        janela(page, "Tarefas").getByRole("button", { name: "Nova tarefa" }),
+      ).toBeVisible();
+      break;
     case "busca": {
       await botao(page, "Buscar").click();
       const busca = page.getByRole("dialog", { name: /^Buscar no / });
@@ -942,9 +946,24 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       await botao(page, "Editar perfil e foto").click();
       await expect(janela(page, "Editar perfil")).toBeVisible();
       break;
+    case "projetos": {
+      const cartao = page.locator(".projetos-cartoes > li").filter({
+        has: page.getByRole("button", { name: /^Pasta Aurora/ }),
+      });
+      const etiqueta = cartao.locator(".projetos-pasta-folha").first();
+      await expect(etiqueta).toBeVisible();
+      const folha = await etiqueta.boundingBox();
+      const caixa = await cartao.getByRole("checkbox", { name: "Selecionar Aurora" }).boundingBox();
+      const menu = await cartao
+        .getByRole("button", { name: "Menu do projeto Aurora" })
+        .boundingBox();
+      if (!folha || !caixa || !menu) throw new Error("Cartão sem etiqueta ou controles visíveis.");
+      expect(folha.x).toBeGreaterThanOrEqual(caixa.x + caixa.width);
+      expect(folha.x + folha.width).toBeLessThanOrEqual(menu.x);
+      break;
+    }
     case "tarefas":
     case "agenda":
-    case "projetos":
     case "financas":
     case "habitos":
     case "biblioteca":
@@ -1056,6 +1075,14 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
       .fill(`sintetica-${randomBytes(8).toString("hex")}`);
     await page.getByRole("checkbox", { name: /li e aceito/i }).check();
     await botao(page, "Criar conta").click();
+    const tipos = page.getByRole("group", { name: "Tipo de registro" });
+    for (const nome of ["Tarefa", "Leitura", "Conta", "Nota", "Hábito"]) {
+      await expect(tipos.getByRole("button", { name: nome, exact: true })).toBeVisible();
+    }
+    await expect(tipos.getByRole("button", { name: "Tarefa", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await expect(page.getByLabel("Título da tarefa")).toBeVisible();
     await page.getByLabel("Título da tarefa").fill(TITULO);
   });
@@ -1080,6 +1107,18 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
     falha(`${painel.no} · ${painel.nome}`, "A preparação da primeira tarefa falhou.");
   }
   const projeto = await prepararDados(page, preparar);
+  await preparar("fonte de tarefas para IA", async () => {
+    await page.goto("/ajustes");
+    const fonte = page.locator("#ajustes-inteligencia-artificial").getByRole("switch", {
+      name: "Tarefas",
+      exact: true,
+    });
+    await expect(fonte).toBeVisible();
+    if (!(await fonte.isChecked())) await fonte.click();
+    await expect(fonte).toBeChecked();
+    await page.reload();
+    await expect(fonte).toBeChecked();
+  });
   await preparar("conexões", () => conectarSimuladores(page));
   let documento: string | undefined;
   let tokenDoTimbro: string | undefined;
@@ -1099,10 +1138,6 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   for (const quadro of QUADROS) {
     if (["5-18", "5-241"].includes(quadro.no)) continue;
     const descricao = `${quadro.no} · ${quadro.nome}`;
-    if (quadro.no === "11-87") {
-      falha(descricao, "A janela de resumo ainda não entrou nesta base; fotografia pendente.");
-      continue;
-    }
     for (const dependencia of dependenciasDoQuadro(quadro)) {
       const motivo = preparacoes.get(dependencia);
       if (motivo) falha(descricao, `preparação ${dependencia}: ${motivo}`);
@@ -1178,9 +1213,7 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
             if (quadro.acao === "resposta-assistente") {
               const assistente = janela(atual, "Timbro");
               await assistente.getByRole("button", { name: "Outra pergunta" }).click();
-              await assistente
-                .getByLabel("Sua pergunta")
-                .fill("O que consta na reunião sintética?");
+              await assistente.getByLabel("Sua pergunta").fill("Quais tarefas preciso fazer?");
               await assistente.getByRole("button", { name: "Perguntar", exact: true }).click();
               const resposta = assistente.locator(".assistente-resposta");
               const preparando = assistente.getByText("A resposta ainda está sendo preparada.", {

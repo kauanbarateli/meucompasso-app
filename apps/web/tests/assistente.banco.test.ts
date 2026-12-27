@@ -10,6 +10,7 @@ import {
 } from "@app/assistente/servidor";
 import { criarAvisosNoServidor } from "@app/avisos/servidor";
 import type { Id } from "@app/base/identificadores";
+import { diaCivil } from "@app/base/tempo";
 import { simularRegistroDeExclusoes } from "@app/conectores/simulador-exclusoes";
 import { criarIaSimulada } from "@app/conectores/simulador-ia";
 import { aceitar, contaNoServidor } from "@app/conta/servidor";
@@ -18,7 +19,11 @@ import { notasNoServidor } from "@app/notas/servidor";
 import { criarApi } from "@app/servidor/api";
 import type { Banco } from "@app/servidor/banco";
 import type { Contexto } from "@app/servidor/modulo";
-import { tarefasNoServidor } from "@app/tarefas/servidor";
+import {
+  criarTarefasNoServidor,
+  type OrigemDeTarefas,
+  tarefasNoServidor,
+} from "@app/tarefas/servidor";
 import { ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -183,6 +188,90 @@ it("a resposta pronta não consulta o fornecedor nem precisa de autorização de
   expect(await ambiente.comoAdmin("SELECT 1 FROM ai_usage WHERE owner_id=$1", [a.titular])).toEqual(
     [],
   );
+});
+
+it("a resposta do dia traz a hora, a origem e o atraso, lidos de Tarefas", async () => {
+  const { ambiente, a, simulador } = await cenario();
+  const deFora = ambiente.novoId();
+  const origem: OrigemDeTarefas = {
+    id: "clickup",
+    nome: "ClickUp",
+    listar: async ({ titular }) =>
+      titular !== a.titular
+        ? []
+        : [
+            {
+              situacaoOriginal: "aberta",
+              tarefa: {
+                id: deFora,
+                version: 1,
+                title: "Revisar",
+                description: "",
+                due_on: diaCivil("2026-03-15"),
+                due_time: "11:00",
+                status: "open",
+              },
+            },
+          ],
+  };
+  // A bancada não registra módulo nenhum: a tarefa é criada pela API deste teste.
+  const tarefas = criarTarefasNoServidor([origem]);
+  const assistente = moduloDoAssistente(
+    {
+      fontes: [],
+      conexoes: [],
+      configuracao: {
+        fornecedor: "simulado",
+        retencao: "nenhuma",
+        politica: "teste-1",
+        tetoEmCentavos: 10,
+        provedor: simulador,
+      },
+    },
+    { modulos: [tarefas] },
+  );
+  const api = criarApi({ ...ambiente.fontes, modulos: [contaNoServidor, tarefas, assistente] });
+  const daqui = ambiente.novoId();
+  const criada = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/comandos`, {
+      method: "POST",
+      headers: { ...a.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+      body: JSON.stringify(
+        a.envelope("criarTarefa", {
+          entity_id: daqui,
+          changes: {
+            title: { next: "Pagar" },
+            description: { next: "" },
+            due_on: { next: "2026-03-16" },
+            due_time: { next: "17:00" },
+          },
+        }),
+      ),
+    }),
+  );
+  expect((await criada.json()).receipt).toMatchObject({ result: "applied" });
+  const resposta = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/consultas/respostaProntaDeHoje`, { headers: a.cabecalhos }),
+  );
+  const { registros } = (await resposta.json()).data;
+  expect(registros).toEqual([
+    {
+      id: deFora,
+      titulo: "Revisar",
+      destino: `/tarefas?tarefa=${deFora}`,
+      hora: expect.stringMatching(/^11:00/),
+      origem: "ClickUp",
+      atrasada: true,
+    },
+    // A que é de Tarefas e está no prazo não ganha origem nem atraso.
+    {
+      id: daqui,
+      titulo: "Pagar",
+      destino: `/tarefas?tarefa=${daqui}`,
+      hora: expect.stringMatching(/^17:00/),
+    },
+  ]);
+  expect(simulador.chamadas).toEqual([]);
 });
 
 it("o assistente com a fila de resumos também responde sem reservar ou chamar IA", async () => {

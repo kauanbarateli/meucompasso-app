@@ -6,6 +6,8 @@ Os tokens, a fonte DM Sans e as licenças foram adaptados de Horizonte 05, `Toke
 
 Os tokens `--mc-type-apresentacao*` (título e frase de abertura) não vêm do Figma e são só da página pública; no celular ela usa `--mc-type-painel`.
 
+`ProvedorDaAcaoDoCabecalho` recebe da casca uma ação compartilhada; `AcaoDoCabecalho` a coloca ao lado das ações da tela sem criar relação entre módulos.
+
 `Icone` é o único lugar dos desenhos: o nome é em português e diz o que o desenho é (`alvo`, `capelo`, `circulo-tracejado`). Desenho novo entra no mapa dele, sem importar `lucide-react` fora daqui.
 
 O recorte de imagem em `@app/ui/recorte-de-imagem` compartilha a geometria entre a prévia nativa e as seleções web de foto e capa. A prévia nativa recebe miniatura e proporção e entrega apenas coordenadas; a tela dona descarta a seleção nativa ao cancelar ou desmontar. A foto mantém a saída quadrada, e a capa mantém o arquivo e o ponto de foco.
