@@ -1,0 +1,4 @@
+provas/foco-texto-do-detalhe-consertado (febc14341236e6f9e6e39f31edd1d196363bcc21): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 377 s, 40 passaram, 0 falharam, 0 pulados
