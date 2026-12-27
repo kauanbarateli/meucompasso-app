@@ -1,0 +1,11 @@
+provas/foco-isolamento-7 (558220d515a92f803cfbe341c39602fc091be670): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 34 s, 73 passaram, 1 falharam, 0 pulados
+  1x tarefa sem o filtro do código, a política do banco ainda recusa a leitura ⇒ AssertionError: expected [ …(2) ] to deeply equal [ { tarefas: [] }, null ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1485:22 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompass
+  diferença: +     "sources": [
+  diferença: +       {
+  diferença: +         "id": "clickup",
+  diferença: +         "name": "ClickUp",
+  diferença: +       },
+  diferença: +     ],
