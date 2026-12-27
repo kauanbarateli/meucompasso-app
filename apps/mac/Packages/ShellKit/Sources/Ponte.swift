@@ -1,0 +1,500 @@
+import Foundation
+
+/// O que o serviço respondeu, ou a falta de resposta. `dados` e `recibo` chegam como JSON.
+public enum ResultadoDoServico: Sendable, Equatable {
+    case dados(Data)
+    case recibo(Data)
+    /// O identificador opaco da conta da sessão: nem nome, nem e-mail, nem sessão.
+    case conta(String)
+    case falha(codigo: String, mensagem: String)
+    case falhaDoPedido(codigo: String, mensagem: String, pedido: String)
+}
+
+public enum RecusaDaPonte: String, Error, Sendable {
+    case origemRecusada = "origem_recusada"
+    case mensagemInvalida = "mensagem_invalida"
+    case grandeDemais = "grande_demais"
+    case contratoDesconhecido = "contrato_desconhecido"
+    case tipoDesconhecido = "tipo_desconhecido"
+    case campoInvalido = "campo_invalido"
+}
+
+public enum PedidoDoMotorNaPonte: Sendable, Equatable {
+    case ler(depois: String?, revisao: String?)
+    case gravar(revisao: String, mudancas: Data)
+    case receber(pedido: String, cursor: String?)
+}
+
+public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
+    case motor(PedidoDoMotorNaPonte)
+    case situacao
+    case capaLer
+    case areasLer
+    case capaGuardar(id: UUID, versao: Int, focoX: Int, focoY: Int, tipo: String, bytes: Data)
+    case ler(leitura: UUID?, pagina: Int)
+    case recuperar
+}
+
+public enum PedidoDeSaida: Sendable, Equatable {
+    case situacao
+    /// `vistas` é o número que a pessoa tinha à frente ao escolher sair. Nulo quando ela escolheu
+    /// sem a contagem ser conhecida.
+    case sair(vistas: Int?)
+}
+
+public struct AvisoDeDiagnostico: Sendable, Equatable {
+    public enum Codigo: String, Sendable {
+        case falhaInterface = "falha_interface"
+    }
+
+    public enum Tela: String, Sendable {
+        case painel, tarefas, habitos, agenda, financas, biblioteca, drive, ajustes, perfil, conexoes, entrada
+        case desconhecida = "nao_encontrado"
+    }
+
+    public let codigo: Codigo
+    public let tela: Tela
+
+    public init(codigo: Codigo, tela: Tela) {
+        self.codigo = codigo
+        self.tela = tela
+    }
+}
+
+/// A versão do app: o que há de novo, instalar ou deixar para depois.
+public enum PedidoDeAtualizacao: String, Sendable, Equatable {
+    case situacao, atualizar, adiar
+}
+
+/// Os alertas deste Mac: a permissão do macOS e as duas escolhas da pessoa.
+public enum PedidoDeAlertas: String, Sendable, Equatable {
+    case situacao, pedir, ligar, desligar, mostrarTitulo, esconderTitulo
+}
+
+public struct ResumoDaBarra: Sendable, Equatable {
+    public struct Proximo: Sendable, Equatable {
+        public let inicio: String
+        public let titulo: String?
+        public init(inicio: String, titulo: String?) { (self.inicio, self.titulo) = (inicio, titulo) }
+    }
+    public let titular: String
+    public let abertas: Int
+    public let concluidas: Int
+    public let proximo: Proximo?
+    public init(titular: String, abertas: Int, concluidas: Int, proximo: Proximo?) {
+        (self.titular, self.abertas, self.concluidas, self.proximo) = (titular, abertas, concluidas, proximo)
+    }
+}
+
+public enum PedidoDaPonte: Sendable, Equatable {
+    case consultar(nome: String, parametros: [String: String] = [:])
+    /// Só a leitura de extrato leva um arquivo em memória no corpo.
+    case preverExtrato(corpo: Data)
+    /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
+    case conta
+    /// O envelope de `sync/v1`, já conferido, como JSON.
+    case enviar(operacao: Data)
+    /// Onde a entrada está, e o que a página pode pedir dela: nenhum leva mais nada.
+    case acesso
+    case entrar
+    case cancelarEntrada
+    case abrirAceite
+    case copia(PedidoDaCopiaNaPonte)
+    case diagnostico(AvisoDeDiagnostico)
+    case drive(PedidoDoDrive)
+    case saida(PedidoDeSaida)
+    case atualizacao(PedidoDeAtualizacao)
+    case alertas(PedidoDeAlertas)
+    case resumoDaBarra(ResumoDaBarra)
+}
+
+public enum Ponte {
+    public static let contrato = "ponte-mac/v1"
+    public static let limite = 1_048_576
+    static let profundidade = 32
+    private static let formatoDeIdentificador =
+        "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+    private static let formatoDeMes = "[0-9]{4}-(?:0[1-9]|1[0-2])"
+    /// Sem estes, o pedido com parâmetros não diz o que ler.
+    private static let parametrosObrigatorios = [
+        "eventosDoGoogle": ["conexao"],
+        "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
+        "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "buscar": ["termo"],
+    ]
+    /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
+    /// tamanho. Consulta fora daqui não leva nenhum.
+    private static let parametrosDasConsultas = [
+        // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
+        "buscar": ["termo": "(?s:.{1,100})", "grupo": "[a-z0-9_]{1,40}"],
+        "eventosDoGoogle": ["conexao": formatoDeIdentificador, "atualizar": "true|false"],
+        "detalheDaTranscricao": ["id": formatoDeIdentificador],
+        "trechosDaTranscricao": ["id": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,5}"],
+        "avisoDoItem": ["tipo": "[a-z]{1,40}", "id": formatoDeIdentificador],
+        "contasDoMes": ["mes": formatoDeMes],
+        "detalheDaConta": ["id": formatoDeIdentificador],
+        "faturasDoCartao": ["id": formatoDeIdentificador],
+        "capturaDeOrigem": ["id": formatoDeIdentificador],
+        "capturas": ["id": formatoDeIdentificador, "antes": formatoDeIdentificador],
+        "detalheDaReserva": ["id": formatoDeIdentificador],
+        "detalheDaTarefa": ["id": formatoDeIdentificador],
+        "detalheDoEvento": ["id": formatoDeIdentificador],
+        "detalheDoHabito": ["id": formatoDeIdentificador],
+        "extratoDoMes": ["mes": formatoDeMes],
+        "gastosDoDia": ["dia": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
+        "gastosDoPeriodo": ["periodo": "semana|mes"],
+        "orcamentoDoMes": ["mes": formatoDeMes],
+        "previsaoDoMes": ["mes": formatoDeMes],
+        "historicoDeLeitura": [
+            "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
+        ],
+        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
+        "nota": ["id": formatoDeIdentificador],
+        "versoesDaNota": ["id": formatoDeIdentificador],
+        "notas": ["notebook": "quick|" + formatoDeIdentificador, "archived": "true|false"],
+        "previaDosAvisos": ["fuso": "[A-Za-z0-9_+/-]{1,64}"],
+        "reservasDaTarefa": ["id": formatoDeIdentificador],
+        "semanaDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
+    ]
+
+    public static func ler(_ corpo: Any) -> Result<PedidoDaPonte, RecusaDaPonte> {
+        do { return .success(try conferir(corpo)) } catch let recusa as RecusaDaPonte { return .failure(recusa) }
+        catch { return .failure(.mensagemInvalida) }
+    }
+
+    public static func resposta(_ resultado: ResultadoDoServico, hora: String? = nil,
+                                limiteDaResposta: Int = limite) -> [String: Any] {
+        /// O limite vale para tudo que volta, erro inclusive: a mensagem vem do serviço.
+        func com(_ campos: [String: Any]) -> [String: Any] {
+            var resposta = campos.merging(["contract": contrato]) { $1 }
+            resposta["server_time"] = hora
+            if let tamanho = tamanho(resposta), tamanho <= limiteDaResposta { return resposta }
+            resposta["ok"] = false
+            resposta["data"] = nil
+            resposta["receipt"] = nil
+            resposta["error"] = [
+                "code": "grande_demais", "message": "A resposta é grande demais para abrir aqui.",
+            ]
+            return resposta
+        }
+        func falha(_ codigo: String, _ mensagem: String) -> [String: Any] {
+            com(["ok": false, "error": ["code": codigo, "message": mensagem]])
+        }
+        let semResposta = ("sem_resposta", "Sem resposta. Confira a conexão e tente de novo.")
+        let chave: String
+        let json: Data
+        switch resultado {
+        case .falha(let codigo, let mensagem): return falha(codigo, mensagem)
+        case .falhaDoPedido(let codigo, let mensagem, let pedido):
+            var resposta = falha(codigo, mensagem)
+            if casa(pedido, formatoDeIdentificador) { resposta["request_id"] = pedido }
+            return resposta
+        case .conta(let conta):
+            // Um e-mail ou um nome no lugar do identificador não chega à página.
+            guard casa(conta, "[A-Za-z0-9_-]{1,64}") else { return falha(semResposta.0, semResposta.1) }
+            return com(["ok": true, "account": conta])
+        case .dados(let dados): (chave, json) = ("data", dados)
+        case .recibo(let dados): (chave, json) = ("receipt", dados)
+        }
+        guard let valor = try? JSONSerialization.jsonObject(with: json, options: [.fragmentsAllowed]) else {
+            return falha(semResposta.0, semResposta.1)
+        }
+        return com(["ok": true, chave: valor])
+    }
+
+    public static func resposta(_ situacao: SituacaoDoAcesso) -> [String: Any] {
+        var acesso = ["status": situacao.estado.rawValue]
+        acesso["notice"] = situacao.aviso?.rawValue
+        return ["contract": contrato, "ok": true, "access": acesso]
+    }
+
+    private static func conferir(_ corpo: Any) throws -> PedidoDaPonte {
+        guard let pedido = corpo as? [String: Any], cabe(pedido, niveis: profundidade),
+            let bytes = tamanho(pedido)
+        else { throw RecusaDaPonte.mensagemInvalida }
+        let limiteDoPedido = pedido["type"] as? String == "preverExtrato" ? 2_683_052 : limite
+        guard bytes <= limiteDoPedido else { throw RecusaDaPonte.grandeDemais }
+        guard pedido["contract"] as? String == contrato else { throw RecusaDaPonte.contratoDesconhecido }
+        if let tipo = pedido["type"] as? String, PedidoDoDrive.tipos.contains(tipo) {
+            return .drive(try PedidoDoDrive.ler(tipo, pedido))
+        }
+        switch pedido["type"] as? String {
+        case "preverExtrato":
+            guard campos(pedido, ["contract", "type", "body"]),
+                let corpo = pedido["body"] as? [String: Any],
+                campos(corpo, ["account_id", "format", "content"]) || campos(corpo, ["account_id", "format", "content", "mapping"]),
+                let conta = corpo["account_id"] as? String, casa(conta, formatoDeIdentificador),
+                let formato = corpo["format"] as? String, ["csv", "ofx"].contains(formato),
+                let conteudo = corpo["content"] as? String, conteudo.utf8.count <= 2_666_668,
+                let arquivo = Data(base64Encoded: conteudo), arquivo.count <= 2_000_000,
+                formato == "ofx" || corpo["mapping"] is [String: Any]
+            else { throw RecusaDaPonte.campoInvalido }
+            return .preverExtrato(corpo: try JSONSerialization.data(withJSONObject: corpo))
+        case "consultar":
+            let esperados: Set<String> = ["contract", "type", "name"]
+            guard campos(pedido, esperados) || campos(pedido, esperados.union(["params"])),
+                let nome = pedido["name"] as? String, casa(nome, "[A-Za-z]{1,64}"),
+                let lidos = parametros(pedido["params"], de: nome)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .consultar(nome: nome, parametros: lidos)
+        case "diagnostico":
+            guard campos(pedido, ["contract", "type", "code", "screen"]),
+                let code = pedido["code"] as? String, let codigo = AvisoDeDiagnostico.Codigo(rawValue: code),
+                let screen = pedido["screen"] as? String, let tela = AvisoDeDiagnostico.Tela(rawValue: screen)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .diagnostico(AvisoDeDiagnostico(codigo: codigo, tela: tela))
+        case "conta": return try semCampos(pedido, .conta)
+        case "acesso": return try semCampos(pedido, .acesso)
+        case "entrar": return try semCampos(pedido, .entrar)
+        case "cancelarEntrada": return try semCampos(pedido, .cancelarEntrada)
+        case "abrirAceite": return try semCampos(pedido, .abrirAceite)
+        case "copia": return .copia(try conferirCopia(pedido))
+        case "saida": return .saida(try conferirSaida(pedido))
+        case "atualizacao":
+            guard campos(pedido, ["contract", "type", "action"]),
+                let acao = (pedido["action"] as? String).flatMap(PedidoDeAtualizacao.init(rawValue:))
+            else { throw RecusaDaPonte.campoInvalido }
+            return .atualizacao(acao)
+        case "alertas":
+            guard campos(pedido, ["contract", "type", "action"]),
+                let acao = (pedido["action"] as? String).flatMap(PedidoDeAlertas.init(rawValue:))
+            else { throw RecusaDaPonte.campoInvalido }
+            return .alertas(acao)
+        case "resumoDaBarra":
+            guard campos(pedido, ["contract", "type", "account", "open", "completed", "next"]),
+                  let titular = pedido["account"] as? String, casa(titular, "[A-Za-z0-9_-]{1,64}"),
+                  let abertas = contagem(pedido["open"]), let concluidas = contagem(pedido["completed"])
+            else { throw RecusaDaPonte.campoInvalido }
+            var proximo: ResumoDaBarra.Proximo?
+            if !(pedido["next"] is NSNull) {
+                guard let valor = pedido["next"] as? [String: Any], campos(valor, ["start", "title"]),
+                      let inicio = valor["start"] as? String,
+                      casa(inicio, #"([01][0-9]|2[0-3]):[0-5][0-9]"#),
+                      valor["title"] is NSNull || (valor["title"] as? String).map({ $0.unicodeScalars.count <= 200 }) == true
+                else { throw RecusaDaPonte.campoInvalido }
+                proximo = .init(inicio: inicio, titulo: valor["title"] as? String)
+            }
+            return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas, proximo: proximo))
+        case "enviar":
+            guard campos(pedido, ["contract", "type", "operation"]),
+                let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .enviar(operacao: try JSONSerialization.data(withJSONObject: operacao))
+        default:
+            throw RecusaDaPonte.tipoDesconhecido
+        }
+    }
+
+    private static func conferirCopia(_ pedido: [String: Any]) throws -> PedidoDaCopiaNaPonte {
+        let basicos: Set<String> = ["contract", "type", "action"]
+        switch pedido["action"] as? String {
+        case "motorLer" where campos(pedido, basicos.union(["depois", "revisao"])):
+            let depois = pedido["depois"] as? String
+            let revisao = pedido["revisao"] as? String
+            guard (pedido["depois"] is NSNull || depois.map(idDoArmazem) == true),
+                  (pedido["revisao"] is NSNull || identificador(revisao)),
+                  depois == nil || revisao != nil else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.ler(depois: depois, revisao: revisao))
+        case "motorGravar" where campos(pedido, basicos.union(["revisao", "mudancas"])):
+            guard let revisao = pedido["revisao"] as? String, identificador(revisao),
+                let mudancas = pedido["mudancas"] as? [[String: Any]], !mudancas.isEmpty,
+                mudancas.allSatisfy(mudancaDoMotor)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.gravar(revisao: revisao, mudancas: try JSONSerialization.data(withJSONObject: mudancas)))
+        case "motorReceber" where campos(pedido, basicos.union(["recebimento"])):
+            guard let recebimento = pedido["recebimento"] as? [String: Any],
+                campos(recebimento, ["contract", "request_id", "cursor"]),
+                recebimento["contract"] as? String == "sync/v1",
+                let id = recebimento["request_id"] as? String, identificador(id),
+                recebimento["cursor"] is NSNull || texto(recebimento["cursor"], "[A-Za-z0-9_.-]{0,1024}")
+            else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.receber(pedido: id, cursor: recebimento["cursor"] as? String))
+        case "capaGuardar" where campos(pedido, basicos.union(["image_id", "version", "focus_x", "focus_y", "mime", "bytes"])):
+            guard let textoId = pedido["image_id"] as? String, identificador(textoId), let id = UUID(uuidString: textoId),
+                versao(pedido["version"]), let versao = pedido["version"] as? Int,
+                let x = pedido["focus_x"] as? NSNumber, CFGetTypeID(x) != CFBooleanGetTypeID(),
+                x.doubleValue == Double(x.intValue), (0...10000).contains(x.intValue),
+                let y = pedido["focus_y"] as? NSNumber, CFGetTypeID(y) != CFBooleanGetTypeID(),
+                y.doubleValue == Double(y.intValue), (0...10000).contains(y.intValue),
+                let tipo = pedido["mime"] as? String, ["image/jpeg", "image/png"].contains(tipo),
+                let escrito = pedido["bytes"] as? String, escrito.utf8.count <= 682668,
+                let bytes = Data(base64Encoded: escrito), !bytes.isEmpty, bytes.count <= 512000
+            else { throw RecusaDaPonte.campoInvalido }
+            return .capaGuardar(id: id, versao: versao, focoX: x.intValue, focoY: y.intValue, tipo: tipo, bytes: bytes)
+        case "capaLer" where campos(pedido, basicos): return .capaLer
+        case "areasLer" where campos(pedido, basicos): return .areasLer
+        case "situacao" where campos(pedido, basicos): return .situacao
+        case "recuperar" where campos(pedido, basicos): return .recuperar
+        case "ler" where campos(pedido, basicos): return .ler(leitura: nil, pagina: 0)
+        case "ler" where campos(pedido, basicos.union(["leitura", "pagina"])):
+            guard let leitura = pedido["leitura"] as? String, identificador(leitura),
+                let id = UUID(uuidString: leitura), versao(pedido["pagina"]), let pagina = pedido["pagina"] as? Int
+            else { throw RecusaDaPonte.campoInvalido }
+            return .ler(leitura: id, pagina: pagina)
+        default: throw RecusaDaPonte.campoInvalido
+        }
+    }
+
+    private static func conferirSaida(_ pedido: [String: Any]) throws -> PedidoDeSaida {
+        let basicos: Set<String> = ["contract", "type", "action"]
+        switch pedido["action"] as? String {
+        case "situacao" where campos(pedido, basicos): return .situacao
+        case "sair" where campos(pedido, basicos.union(["pendencias"])):
+            if pedido["pendencias"] is NSNull { return .sair(vistas: nil) }
+            guard let numero = pedido["pendencias"] as? NSNumber, numero.doubleValue == 0 || versao(numero),
+                CFGetTypeID(numero) != CFBooleanGetTypeID()
+            else { throw RecusaDaPonte.campoInvalido }
+            return .sair(vistas: numero.intValue)
+        default: throw RecusaDaPonte.campoInvalido
+        }
+    }
+
+    private static func idDoArmazem(_ id: String) -> Bool {
+        id == "marcos" || casa(id, "fila[.]" + formatoDeIdentificador) ||
+            casa(id, "(copia|carga)[.]([A-Za-z0-9_%!~*'()-]{1,240}~)?" + formatoDeIdentificador)
+    }
+
+    private static func mudancaDoMotor(_ mudanca: [String: Any]) -> Bool {
+        switch mudanca["tipo"] as? String {
+        case "gravar":
+            return campos(mudanca, ["tipo", "id", "valor"])
+                && (mudanca["id"] as? String).map(idDoArmazem) == true
+                && mudanca["valor"] is [String: Any]
+        case "apagar":
+            return campos(mudanca, ["tipo", "id"])
+                && (mudanca["id"] as? String).map(idDoArmazem) == true
+                && mudanca["id"] as? String != "marcos"
+        case "publicar_carga", "descartar_carga":
+            return campos(mudanca, ["tipo"])
+        default: return false
+        }
+    }
+
+    private static func semCampos(_ pedido: [String: Any], _ lido: PedidoDaPonte) throws
+        -> PedidoDaPonte
+    {
+        guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
+        return lido
+    }
+
+    /// Vazio quando o pedido não traz parâmetros; nulo quando traz o que a lista não tem.
+    private static func parametros(_ valor: Any?, de consulta: String) -> [String: String]? {
+        guard let valor else { return [:] }
+        guard let pedidos = valor as? [String: Any], !pedidos.isEmpty,
+            let lista = parametrosDasConsultas[consulta]
+        else { return nil }
+        guard (parametrosObrigatorios[consulta] ?? []).allSatisfy({ pedidos[$0] != nil }) else { return nil }
+        var lidos: [String: String] = [:]
+        for (nome, valor) in pedidos {
+            guard let formato = lista[nome], let escrito = valor as? String, casa(escrito, formato)
+            else { return nil }
+            lidos[nome] = escrito
+        }
+        return lidos
+    }
+
+    private static let camposDoEnvelope: Set<String> = [
+        "contract", "command", "operation_id", "entity_id", "observed_version", "after", "changes",
+        "created_at",
+    ]
+
+    private static func envelope(_ operacao: [String: Any]) -> Bool {
+        guard campos(operacao, camposDoEnvelope),
+            operacao["contract"] as? String == "sync/v1",
+            texto(operacao["command"], "[a-z][A-Za-z]{0,63}"),
+            identificador(operacao["operation_id"]), identificador(operacao["entity_id"]),
+            operacao["observed_version"] is NSNull || versao(operacao["observed_version"]),
+            operacao["after"] is NSNull || identificador(operacao["after"]),
+            texto(operacao["created_at"], #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})"#),
+            let mudancas = operacao["changes"] as? [String: Any], mudancas.count <= 64
+        else { return false }
+        return mudancas.allSatisfy { nome, valor in
+            guard casa(nome, "[a-z][a-z0-9_]{0,63}"), let mudanca = valor as? [String: Any] else {
+                return false
+            }
+            return mudanca["next"] != nil && mudanca.keys.allSatisfy { $0 == "next" || $0 == "seen" }
+        }
+    }
+
+    private static func campos(_ objeto: [String: Any], _ esperados: Set<String>) -> Bool {
+        Set(objeto.keys) == esperados
+    }
+
+    /// A expressão vale para o texto inteiro. Com `^…$`, uma quebra de linha no fim passaria.
+    private static func casa(_ texto: String, _ expressao: String) -> Bool {
+        texto.range(of: "\\A(?:\(expressao))\\z", options: .regularExpression) != nil
+    }
+
+    private static func texto(_ valor: Any?, _ expressao: String) -> Bool {
+        (valor as? String).map { casa($0, expressao) } ?? false
+    }
+
+    private static func identificador(_ valor: Any?) -> Bool {
+        texto(valor, formatoDeIdentificador)
+    }
+
+    private static func contagem(_ valor: Any?) -> Int? {
+        guard let numero = valor as? NSNumber, CFGetTypeID(numero) != CFBooleanGetTypeID(),
+              numero.doubleValue >= 0, numero.doubleValue <= 1_000_000,
+              numero.doubleValue == numero.doubleValue.rounded() else { return nil }
+        return numero.intValue
+    }
+
+    /// Sim ou não chega como `NSNumber` também: o tipo é o que separa.
+    private static func versao(_ valor: Any?) -> Bool {
+        guard let numero = valor as? NSNumber, CFGetTypeID(numero) != CFBooleanGetTypeID() else {
+            return false
+        }
+        let real = numero.doubleValue
+        return real >= 1 && real == real.rounded() && real <= 9_007_199_254_740_991
+    }
+
+    /// Antes de serializar: a serialização é recursiva, e um valor fundo demais a derrubaria.
+    private static func cabe(_ valor: Any, niveis: Int) -> Bool {
+        let filhos: [Any]
+        switch valor {
+        case let objeto as [String: Any]: filhos = Array(objeto.values)
+        case let lista as [Any]: filhos = lista
+        default: return true
+        }
+        return niveis > 0 && filhos.allSatisfy { cabe($0, niveis: niveis - 1) }
+    }
+
+    private static func tamanho(_ valor: [String: Any]) -> Int? {
+        // `isValidJSONObject` recusa Date e NaN, que fariam a serialização derrubar o app.
+        guard JSONSerialization.isValidJSONObject(valor) else { return nil }
+        return try? JSONSerialization.data(withJSONObject: valor, options: [.withoutEscapingSlashes]).count
+    }
+}
+
+/// De onde a ponte busca: hoje a API pela rede nativa; com a cópia local, também o SQLite.
+/// O que o serviço respondeu e a hora que ele disse, para as telas acertarem o relógio.
+public struct RespostaDoServico: Sendable, Equatable {
+    public let resultado: ResultadoDoServico
+    /// ISO 8601 em UTC. Nulo quando o pedido não chegou a um serviço.
+    public let hora: String?
+
+    public init(_ resultado: ResultadoDoServico, hora: String? = nil) {
+        self.resultado = resultado
+        self.hora = hora
+    }
+}
+
+public protocol Servico: Sendable {
+    /// `tela` conta os documentos carregados na janela: cada um nasce para uma conta só, e o
+    /// pedido de um que já foi trocado não vale.
+    func consultar(_ nome: String, parametros: [String: String], tela: Int) async -> RespostaDoServico
+    /// Prévia sem gravação e sem guardar o arquivo.
+    func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico
+    /// A conta da sessão em uso. A tela que a recebe fica presa a ela.
+    func conta(tela: Int) async -> RespostaDoServico
+    /// `operacao` é o envelope de `sync/v1` em JSON.
+    func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico
+    func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async
+}
+
+extension Servico {
+    public func preverExtrato(_ corpo: Data, tela: Int) async -> RespostaDoServico {
+        RespostaDoServico(.falha(codigo: "indisponivel", mensagem: "A prévia não está disponível."))
+    }
+    public func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
+}
