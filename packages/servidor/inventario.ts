@@ -226,6 +226,11 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     semDadoPessoal: "Marca que um pedido de autorização já foi respondido.",
   },
   {
+    tabela: "sync_meta.journal_epoch",
+    colunas: colunas({ tecnico: "singleton epoch" }),
+    semDadoPessoal: "Um identificador do histórico do diário, comum a todas as contas.",
+  },
+  {
     tabela: "public.change_counters",
     colunas: colunas({ identificacao: "owner_id", tecnico: "version last_change" }),
     guarda: "A contagem de mudanças feitas na sua conta.",

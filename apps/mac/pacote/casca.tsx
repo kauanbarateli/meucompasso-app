@@ -1,6 +1,7 @@
 /** O que o Mac entrega às telas: dados pela ponte, navegação, relógio e o estado da conexão. */
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
+import type { Instante } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import {
   type Cliente,
@@ -9,6 +10,7 @@ import {
   ProvedorDoCliente,
   useCliente,
   useDiaDeHoje,
+  useHistoricoDaJanela,
 } from "@app/cliente/interface";
 import {
   type Acesso,
@@ -16,10 +18,21 @@ import {
   acessoDoMac,
   canalDoApp,
   type FalhaDaPonte,
+  type PortaDeDadosDoMac,
 } from "@app/cliente/mac";
+import { TelaDoCofre, useCofreLiberado } from "@app/cofre/interface";
 import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
-import { Estrutura, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel/interface";
-import { esquecerEnvios, ProvedorDeTarefas } from "@app/tarefas/interface";
+import {
+  Estrutura,
+  type ReferenciaDaLeitura,
+  type SecaoDeAjustes,
+  type TelaRegistrada,
+} from "@app/painel/interface";
+import {
+  type EscritaDeTarefasNoPainel,
+  esquecerEnvios,
+  ProvedorDeTarefas,
+} from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
 import {
   Component,
@@ -31,9 +44,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
+import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
 import { EnviosDoMac } from "./drive.tsx";
-import { ACOES_DAS_TAREFAS, SECOES, TELAS } from "./painel.tsx";
+import { ACOES_DAS_TAREFAS, ProvedorDaReferenciaDoPainel, SECOES, TELAS } from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
+import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
 
 const relogio = relogioDoServico();
@@ -66,6 +82,9 @@ function navegacao(estaCoberta: () => boolean): Cliente["navegacao"] {
     endereco: naTela,
     irPara(destino) {
       if (!destino.startsWith("/")) navegarSemAvisoDeRascunho(() => location.assign("/"));
+      // O Cofre tem uma página própria para descartar a configuração ao sair.
+      else if (destino === "/cofre" || naTela === "/cofre")
+        navegarSemAvisoDeRascunho(() => location.assign(destino));
       else {
         history.pushState(null, "", destino);
         naTela = destino;
@@ -92,8 +111,19 @@ function sairDaPagina() {
   navegarSemAvisoDeRascunho(() => location.assign("/"));
 }
 
-/** Cobre a tela sem desmontá-la: o que está escrito continua ali. A tecla Escape não a fecha. */
-function Cobertura({ className, children }: { className: string; children: ReactNode }) {
+/**
+ * Cobre a tela sem desmontá-la: o que está escrito continua ali. A tecla Escape não a fecha, a
+ * não ser que quem a abriu diga o que fazer com a tecla.
+ */
+function Cobertura({
+  className,
+  aoEscapar,
+  children,
+}: {
+  className: string;
+  aoEscapar?: (() => void) | undefined;
+  children: ReactNode;
+}) {
   const janela = useRef<HTMLDialogElement>(null);
   const abrir = () => {
     if (janela.current && !janela.current.open) janela.current.showModal();
@@ -105,6 +135,7 @@ function Cobertura({ className, children }: { className: string; children: React
       if (evento.key !== "Escape") return;
       evento.preventDefault();
       evento.stopPropagation();
+      aoEscapar?.();
     };
     window.addEventListener("keydown", segurar, true);
     return () => window.removeEventListener("keydown", segurar, true);
@@ -127,7 +158,7 @@ function Cobertura({ className, children }: { className: string; children: React
  * serviço, e o app só responde à conta a que a tela está presa. Entrando outra conta, o app
  * descarta a página inteira.
  */
-function AvisoDaSessao({ conferir }: { conferir: () => Promise<unknown> }) {
+function AvisoDaSessao({ conferir, sair }: { conferir: () => Promise<unknown>; sair: () => void }) {
   const [esperando, setEsperando] = useState(false);
   const [motivo, setMotivo] = useState<string | null>(null);
 
@@ -179,7 +210,7 @@ function AvisoDaSessao({ conferir }: { conferir: () => Promise<unknown> }) {
       ) : (
         <Botao onClick={entrarDeNovo}>Entrar de novo</Botao>
       )}
-      <Botao variante="contorno" onClick={sairDaPagina}>
+      <Botao variante="contorno" onClick={sair}>
         Sair desta página
       </Botao>
       <p>Ao sair desta página, o texto que não foi salvo se perde.</p>
@@ -203,18 +234,40 @@ class FronteiraDoProvedor extends Component<
 export interface TelasDaCasca {
   telas?: readonly TelaRegistrada[];
   secoes?: readonly SecaoDeAjustes[];
+  comFilaDeTarefas?: boolean;
 }
 
+const COFRE: TelaRegistrada = {
+  id: "cofre",
+  titulo: "Cofre",
+  endereco: "/cofre",
+  icone: "permissao",
+  Tela: () => (location.pathname === "/cofre" ? <TelaDoCofre /> : null),
+};
+
 /** A mesma estrutura do navegador, com as telas registradas aqui. */
-function Telas({ telas = TELAS, secoes = SECOES }: TelasDaCasca) {
+function Telas({
+  telas = TELAS,
+  secoes = SECOES,
+  somenteLeitura,
+  escrita,
+}: TelasDaCasca & { somenteLeitura: boolean; escrita?: EscritaDeTarefasNoPainel | undefined }) {
   const produto = lerProduto();
   const { navegacao } = useCliente();
   const { dados } = useMinhaConta();
+  const cofre = useCofreLiberado();
   useDiaDeHoje(dados?.fuso ?? null);
+  if (location.pathname === "/cofre" && !cofre) {
+    return (
+      <main className="painel">
+        <TelaDoCofre />
+      </main>
+    );
+  }
   const assinatura = produto.marca.assinatura;
   const estrutura = (
     <Estrutura
-      telas={telas}
+      telas={cofre ? [...telas, COFRE] : telas}
       secoes={secoes}
       Rodape={RodapeDaConta}
       nome={produto.nome}
@@ -241,6 +294,9 @@ function Telas({ telas = TELAS, secoes = SECOES }: TelasDaCasca) {
     <FronteiraDoProvedor reserva={estrutura}>
       <ProvedorDeTarefas
         retomar={navegacao.endereco !== "/primeiro-acesso"}
+        somenteLeitura={somenteLeitura}
+        escrita={escrita}
+        motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
         acoesExtras={ACOES_DAS_TAREFAS}
       >
         {estrutura}
@@ -388,11 +444,19 @@ function Entrada({ acesso: atual, aoMudar }: { acesso: Acesso; aoMudar: (novo: A
 }
 
 /** A versão nova da política só se aceita no navegador: o app cobre a tela e espera. */
-function Aceite({ conferir }: { conferir: () => void }) {
+function Aceite({
+  conferir,
+  aviso,
+  cancelar,
+}: {
+  conferir: () => void;
+  aviso: string | null;
+  cancelar?: () => void;
+}) {
   const titulo = "Há um texto novo para aceitar";
   const tela = useFocoNoTitulo(titulo);
   return (
-    <Cobertura className="casca-aceite">
+    <Cobertura className="casca-aceite" aoEscapar={cancelar}>
       <section ref={tela}>
         <TelaEstado
           titulo={titulo}
@@ -404,6 +468,12 @@ function Aceite({ conferir }: { conferir: () => void }) {
           <Botao variante="contorno" onClick={conferir}>
             Já aceitei
           </Botao>
+          {cancelar && (
+            <Botao variante="texto" onClick={cancelar}>
+              Cancelar
+            </Botao>
+          )}
+          {aviso && <p role="status">{aviso}</p>}
         </TelaEstado>
       </section>
     </Cobertura>
@@ -411,16 +481,116 @@ function Aceite({ conferir }: { conferir: () => void }) {
 }
 
 /** O que cobre a tela agora. Os dois motivos podem valer ao mesmo tempo. */
-const DESCOBERTA = { sessao: false, aceite: false };
+/**
+ * O aceite aberto a pedido, pelo link que uma janela deixa depois de um envio recusado. Fica por
+ * cima dela, sem trocar de documento, e ocupa uma entrada do histórico: Voltar, Escape e Cancelar
+ * devolvem ao rascunho. Confirmado o aceite, fecha sozinho.
+ */
+function LeituraDoAceite({
+  conferir,
+  aviso,
+  confirmacoes,
+  aoFechar,
+}: {
+  conferir: () => void;
+  aviso: string | null;
+  confirmacoes: number;
+  aoFechar: () => void;
+}) {
+  const fechar = useHistoricoDaJanela({ aoFechar });
+  const [aoAbrir] = useState(confirmacoes);
+  useEffect(() => {
+    if (confirmacoes !== aoAbrir) fechar();
+  }, [confirmacoes, aoAbrir, fechar]);
+  useDevolverFoco();
+  return <Aceite conferir={conferir} aviso={aviso} cancelar={fechar} />;
+}
+
+/** Quem abre por cima devolve o foco ao sair: ele volta para onde estava, se ainda existir. */
+function useDevolverFoco() {
+  const [antes] = useState(() => document.activeElement);
+  useEffect(
+    () => () => {
+      if (antes instanceof HTMLElement && antes.isConnected) antes.focus();
+    },
+    [antes],
+  );
+}
+
+/**
+ * O que o app dispara antes de largar a página, em ⌘R, Ir > Painel e Encerrar. Cancelado, ele
+ * espera a escolha, que a página diz em `DECIDIDO`: verdadeiro é descartar.
+ */
+const LARGAR = "casca:largar";
+const DECIDIDO = "casca:decidido";
+
+/** A pergunta de descarte das janelas, para o que larga a página inteira. */
+function Descarte({ continuar, descartar }: { continuar: () => void; descartar: () => void }) {
+  const titulo = "Descartar alterações?";
+  const tela = useFocoNoTitulo(titulo);
+  useDevolverFoco();
+  return (
+    <Cobertura className="casca-descarte">
+      <section ref={tela}>
+        <TelaEstado titulo={titulo} descricao="O que não foi salvo se perde.">
+          <Botao variante="contorno" onClick={continuar}>
+            Continuar editando
+          </Botao>
+          <Botao onClick={descartar}>Descartar</Botao>
+        </TelaEstado>
+      </section>
+    </Cobertura>
+  );
+}
+
+/** O link dos textos, do próprio pacote: seguido, trocaria o documento que está na janela. */
+function linkDoAceite(alvo: EventTarget | null) {
+  const link = alvo instanceof Element ? alvo.closest<HTMLAnchorElement>("a[href]") : null;
+  if (!link) return null;
+  const destino = new URL(link.href);
+  const doAceite =
+    destino.protocol === location.protocol &&
+    destino.host === location.host &&
+    destino.pathname === "/aceite";
+  return doAceite ? link : null;
+}
+
+/** O que cobre a tela agora. */
+type BloqueioDaConta = "conta_suspensa" | "conta_excluida" | "app_desatualizado";
+const TITULOS_DO_BLOQUEIO = {
+  conta_suspensa: "A conta está suspensa",
+  conta_excluida: "A conta foi excluída",
+  app_desatualizado: "Atualize o app",
+};
+
+const DESCOBERTA: { sessao: boolean; aceite: boolean; bloqueio: BloqueioDaConta | null } = {
+  sessao: false,
+  aceite: false,
+  bloqueio: null,
+};
 
 /**
  * O app ligado à conta: a estrutura, a cobertura sem sessão e o aceite pendente. Só aqui se decide
  * o que a sessão recusada faz: nenhuma tela leva à entrada por conta própria.
  */
-function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: boolean }) {
+function Aplicacao({
+  pelaEntrada,
+  comFilaDeTarefas,
+  ...registro
+}: TelasDaCasca & { pelaEntrada: boolean }) {
   const [falha, setFalha] = useState<FalhaDaPonte | null>(null);
   const [motivos, setMotivos] = useState(DESCOBERTA);
-  const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [avisoDoAceite, setAvisoDoAceite] = useState<string | null>(null);
+  const ultimoPedidoAntesDaRecusa = useRef(0);
+  const ultimoPedidoConfirmado = useRef(0);
+  const ultimoPedidoDaHora = useRef(0);
+  const [horaDasTarefasNoServico, setHoraDasTarefasNoServico] = useState<Instante | null>(null);
+  const versaoRecusada = useRef(false);
+  const ultimaFalhaQueCobre = useRef<FalhaDaPonte | null>(null);
+  const conferindoAceite = useRef(false);
+  const [cliente, setCliente] = useState<(Cliente & { dados: PortaDeDadosDoMac }) | null>(null);
+  const [tarefasLocais, setTarefasLocais] = useState<ReturnType<typeof ligarTarefasAoMotor>>();
+  const semRede = useRef(false);
   // Diz, sem guardar o conteúdo, se há texto por salvar em alguma janela ou tela.
   const [janelas] = useState(criarRegistroDeJanelas);
   // Lida no instante da tecla e do Voltar, que podem chegar antes da próxima pintura.
@@ -429,12 +599,72 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
   const focoAntes = useRef<Element | null>(null);
   // A trava liga no aviso e só solta depois que a cobertura saiu da tela: aqui ela já saiu.
   useLayoutEffect(() => {
-    if (motivos.sessao || motivos.aceite || !coberta.current) return;
+    if (motivos.sessao || motivos.aceite || motivos.bloqueio || !coberta.current) return;
     coberta.current = false;
     const onde = focoAntes.current;
     focoAntes.current = null;
     if (onde instanceof HTMLElement && onde.isConnected) onde.focus();
-  }, [motivos]);
+    tarefasLocais?.retomar();
+  }, [motivos, tarefasLocais]);
+  // Recarregar, ir ao Painel, encerrar e sair largam o texto: com texto por salvar, a casca
+  // pergunta antes. A referência guarda quem espera a escolha, e é lida no instante da tecla.
+  const aEscolher = useRef<((descartar: boolean) => void) | null>(null);
+  const [perguntando, setPerguntando] = useState(false);
+  const decidir = useCallback((descartar: boolean) => {
+    const escolher = aEscolher.current;
+    aEscolher.current = null;
+    setPerguntando(false);
+    escolher?.(descartar);
+  }, []);
+  const perguntar = useCallback((escolher: (descartar: boolean) => void) => {
+    aEscolher.current = escolher;
+    setPerguntando(true);
+  }, []);
+  useEffect(() => {
+    const aoLargar = (evento: Event) => {
+      if (!janelas.temTexto()) return;
+      evento.preventDefault();
+      perguntar((descartar) =>
+        window.dispatchEvent(new CustomEvent(DECIDIDO, { detail: descartar })),
+      );
+    };
+    // Registrado antes de qualquer janela: Escape encerra a pergunta, e não o que está por baixo.
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key !== "Escape" || !aEscolher.current) return;
+      evento.preventDefault();
+      evento.stopImmediatePropagation();
+      decidir(false);
+    };
+    window.addEventListener(LARGAR, aoLargar);
+    window.addEventListener("keydown", aoTeclar, true);
+    return () => {
+      window.removeEventListener(LARGAR, aoLargar);
+      window.removeEventListener("keydown", aoTeclar, true);
+    };
+  }, [janelas, perguntar, decidir]);
+  const sair = () =>
+    janelas.temTexto() ? perguntar((descartar) => descartar && sairDaPagina()) : sairDaPagina();
+  // Em qualquer tela: o módulo só põe o link, e quem sabe o que fazer com ele no app é a casca.
+  const [lendo, setLendo] = useState(false);
+  const [confirmacoes, setConfirmacoes] = useState(0);
+  useEffect(() => {
+    const aoClicar = (evento: MouseEvent) => {
+      const link = linkDoAceite(evento.target);
+      if (!link) return;
+      evento.preventDefault();
+      // No WebKit o clique não dá foco ao link: sem isto, fechada a tela, o foco não volta a ele.
+      link.focus();
+      setLendo(true);
+    };
+    document.addEventListener("click", aoClicar, true);
+    return () => document.removeEventListener("click", aoClicar, true);
+  }, []);
+  // O aceite só é anunciado às telas com a tela dele já fechada: o foco que elas escolhem fica.
+  const [anunciados, setAnunciados] = useState(0);
+  useEffect(() => {
+    if (!lendo && !motivos.aceite && !motivos.sessao && !motivos.bloqueio)
+      setAnunciados(confirmacoes);
+  }, [confirmacoes, lendo, motivos]);
   // Como na primeira pintura do navegador, as telas só são montadas já sabendo a conta.
   useEffect(() => {
     let montado = true;
@@ -444,25 +674,75 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
       setMotivos((antes) => ({ ...antes, ...novos }));
     };
     void abrirDadosDoMac({
-      canal: canalDoApp(),
+      canal: canalComCopia(
+        canalDoApp(),
+        () => new Date(relogio.agora()),
+        () => !coberta.current && !versaoRecusada.current,
+      ),
       aoSaberAHora: relogio.acertar,
-      aoResponder: (nova) => {
-        if (!nova) setMotivos((antes) => (antes.sessao ? { ...antes, sessao: false } : antes));
-        else if (nova.codigo === "sem_sessao") {
+      aoResponder: (nova, { pedido, ultimoPedidoIniciado, leituraDoServico }) => {
+        if (!montado) return;
+        // A recusa invalida também os pedidos que já estavam em voo quando ela chegou.
+        const posteriorARecusa = pedido > ultimoPedidoAntesDaRecusa.current;
+        if (!nova) {
+          if (posteriorARecusa) {
+            ultimoPedidoConfirmado.current = Math.max(ultimoPedidoConfirmado.current, pedido);
+            if (
+              leituraDoServico?.consulta === "tarefasDeHoje" &&
+              pedido > ultimoPedidoDaHora.current
+            ) {
+              ultimoPedidoDaHora.current = pedido;
+              setHoraDasTarefasNoServico(leituraDoServico.hora);
+            }
+            versaoRecusada.current = false;
+            semRede.current = false;
+            setMotivos((antes) =>
+              antes.sessao || antes.bloqueio ? { ...antes, sessao: false, bloqueio: null } : antes,
+            );
+            setFalha(null);
+          }
+          return;
+        }
+        const { codigo } = nova;
+        if (
+          codigo === "sem_sessao" ||
+          codigo === "aceite_pendente" ||
+          codigo === "conta_suspensa" ||
+          codigo === "conta_excluida" ||
+          codigo === "app_desatualizado"
+        ) {
+          if (pedido <= ultimoPedidoConfirmado.current) return;
+          ultimoPedidoAntesDaRecusa.current = ultimoPedidoIniciado;
+          ultimaFalhaQueCobre.current = nova;
+        }
+        if (codigo === "sem_sessao") {
           cobrir({ sessao: true });
           // Entrando pelo navegador e sem nada a perder, a saída é a entrada.
           if (pelaEntrada && !janelas.temTexto())
             navegarSemAvisoDeRascunho(() => location.assign("/"));
+        } else if (codigo === "aceite_pendente") {
+          cobrir(posteriorARecusa ? { sessao: false, aceite: true } : { aceite: true });
+        } else if (
+          codigo === "app_desatualizado" ||
+          codigo === "conta_suspensa" ||
+          codigo === "conta_excluida"
+        ) {
+          versaoRecusada.current = codigo === "app_desatualizado";
+          cobrir({ bloqueio: codigo });
+        } else if (situacao(nova) && !versaoRecusada.current) {
+          semRede.current = codigo === "sem_internet";
+          if (semRede.current && pedido > ultimoPedidoDaHora.current) {
+            ultimoPedidoDaHora.current = pedido;
+            setHoraDasTarefasNoServico(null);
+          }
+          setFalha(nova);
         }
-        // O serviço só cobra o aceite de quem tem sessão: a cobertura dela sai, e a dele entra.
-        else if (nova.codigo === "aceite_pendente") cobrir({ sessao: false, aceite: true });
-        // Outra falha qualquer não diz que a conexão voltou.
-        if (!nova || situacao(nova)) setFalha(nova);
       },
     }).then((dados) => {
       if (!montado) return;
       // Coberta, a casca segura a janela aberta e a tela: Voltar não leva o texto.
-      const estaCoberta = () => coberta.current;
+      // Perguntando, a casca também segura a janela: Voltar não leva o texto.
+      const estaCoberta = () => coberta.current || aEscolher.current !== null;
       setCliente({
         dados,
         navegacao: navegacao(estaCoberta),
@@ -477,42 +757,126 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
     };
   }, [pelaEntrada, janelas]);
   const aviso = situacao(falha);
+  const titular = cliente?.dados.conta;
+  useEffect(() => {
+    if (!comFilaDeTarefas || !cliente || !titular || titular.startsWith("sem-conta.")) return;
+    const ligacao = ligarTarefasAoMotor(
+      canalDoApp(),
+      cliente.dados,
+      { ids, relogio },
+      () => !coberta.current && !versaoRecusada.current,
+      () => semRede.current,
+      () => (coberta.current || versaoRecusada.current ? ultimaFalhaQueCobre.current : null),
+    );
+    setTarefasLocais(ligacao);
+    return () => ligacao.encerrar();
+  }, [cliente, comFilaDeTarefas, titular]);
+  // A cópia só limita a tela quando o serviço ficou fora de alcance.
+  const somenteLeitura = falha?.codigo === "sem_internet";
+  const estadoDaCopia = useSituacaoDaCopia(
+    !motivos.sessao && !motivos.aceite && !motivos.bloqueio ? cliente?.dados : undefined,
+    somenteLeitura,
+  );
+  let referencia: ReferenciaDaLeitura | null = null;
+  if (somenteLeitura && estadoDaCopia.situacao === "dados_de") {
+    referencia = { origem: "copia", hora: estadoDaCopia.hora };
+  } else if (!somenteLeitura && horaDasTarefasNoServico) {
+    referencia = { origem: "servico", hora: horaDasTarefasNoServico };
+  }
+  const escrita =
+    !somenteLeitura || estadoDaCopia.situacao === "dados_de" ? tarefasLocais?.escrita : undefined;
   // Depois de entrar de novo, uma leitura que passa descobre a tela, e as que falharam releem.
   const conferirSessao = useCallback(async () => {
     await cliente?.dados.consultar("minhaConta");
     window.dispatchEvent(new Event("focus"));
   }, [cliente]);
   // Só uma leitura que passa descobre a tela: dizer que aceitou não basta.
-  const conferirAceite = () => {
-    void cliente?.dados.consultar("tarefasDeHoje").then(
-      () => {
-        setMotivos((antes) => ({ ...antes, aceite: false }));
-        // As telas que falharam antes do aceite releem.
-        window.dispatchEvent(new Event("focus"));
-      },
-      () => {},
-    );
-  };
+  const conferirAceite = useCallback(async () => {
+    // A tela aberta pelo link confere mesmo sem a cobertura da recusa.
+    const pedida = motivos.aceite || lendo;
+    if (!cliente || !pedida || motivos.sessao || conferindoAceite.current) return;
+    conferindoAceite.current = true;
+    const recusa = ultimoPedidoAntesDaRecusa.current;
+    setAvisoDoAceite(null);
+    try {
+      await cliente.dados.consultar("tarefasDeHoje");
+      if (ultimoPedidoAntesDaRecusa.current !== recusa) return;
+      setMotivos((antes) => ({ ...antes, aceite: false }));
+      setConfirmacoes((antes) => antes + 1);
+      window.dispatchEvent(new Event("focus"));
+    } catch (erro) {
+      if (erro instanceof FalhaDeDados && erro.codigo === "sem_resposta") {
+        setAvisoDoAceite("É preciso internet para conferir o aceite.");
+      }
+    } finally {
+      conferindoAceite.current = false;
+    }
+  }, [cliente, lendo, motivos.aceite, motivos.sessao]);
+  useEffect(() => {
+    if (!comFilaDeTarefas || !motivos.aceite || motivos.sessao) return;
+    const aoVoltar = () => void conferirAceite();
+    window.addEventListener("focus", aoVoltar);
+    window.addEventListener("online", aoVoltar);
+    return () => {
+      window.removeEventListener("focus", aoVoltar);
+      window.removeEventListener("online", aoVoltar);
+    };
+  }, [comFilaDeTarefas, conferirAceite, motivos.aceite, motivos.sessao]);
 
   return (
     <>
-      <div className="casca-conteudo" data-coberta={motivos.sessao || motivos.aceite || undefined}>
+      <div
+        className="casca-conteudo"
+        data-coberta={motivos.sessao || motivos.aceite || Boolean(motivos.bloqueio) || undefined}
+      >
         <div className="casca-situacao" role="status">
-          {aviso && <TelaEstado {...aviso} icone="aviso" />}
+          {somenteLeitura && estadoDaCopia.situacao !== "ao_vivo" ? (
+            <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
+          ) : (
+            aviso && <TelaEstado {...aviso} icone="aviso" />
+          )}
+          {somenteLeitura && <MotivoDaRestricao comFila={Boolean(escrita)} />}
         </div>
         {cliente && (
-          <ProvedorDoCliente {...cliente}>
+          <ProvedorDoCliente
+            {...cliente}
+            dados={tarefasLocais?.dados ?? cliente.dados}
+            aceitesConfirmados={anunciados}
+          >
             <EnviosDoMac>
-              <Telas {...registro} />
+              <ProvedorDaReferenciaDoPainel value={referencia}>
+                <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
+              </ProvedorDaReferenciaDoPainel>
             </EnviosDoMac>
+            {lendo && (
+              <LeituraDoAceite
+                conferir={conferirAceite}
+                aviso={avisoDoAceite}
+                confirmacoes={confirmacoes}
+                aoFechar={() => setLendo(false)}
+              />
+            )}
           </ProvedorDoCliente>
         )}
       </div>
       {motivos.sessao ? (
-        <AvisoDaSessao conferir={conferirSessao} />
+        <AvisoDaSessao conferir={conferirSessao} sair={sair} />
+      ) : motivos.bloqueio ? (
+        <Cobertura className="casca-sem-sessao">
+          <TelaEstado
+            titulo={TITULOS_DO_BLOQUEIO[motivos.bloqueio]}
+            descricao={ultimaFalhaQueCobre.current?.mensagem ?? ""}
+            icone="aviso"
+          >
+            {motivos.bloqueio === "conta_suspensa" && (
+              <Botao onClick={() => void conferirSessao().catch(() => {})}>Tentar de novo</Botao>
+            )}
+          </TelaEstado>
+        </Cobertura>
       ) : (
-        motivos.aceite && <Aceite conferir={conferirAceite} />
+        motivos.aceite && <Aceite conferir={conferirAceite} aviso={avisoDoAceite} />
       )}
+      {perguntando && <Descarte continuar={() => decidir(false)} descartar={() => decidir(true)} />}
     </>
   );
 }

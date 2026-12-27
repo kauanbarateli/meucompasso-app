@@ -6,6 +6,7 @@
     "./contrato": "./contrato.ts",
     "./dominio": "./dominio.ts",
     "./interface": "./interface.tsx",
+    "./local": "./local.ts",
     "./servidor": "./servidor.ts"
   },
   "dependencies": {

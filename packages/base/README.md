@@ -9,6 +9,7 @@ O que é comum e não conhece o produto. Nenhuma função lê o relógio do sist
 | `dinheiro.ts`        | centavos inteiros, leitura e escrita em reais, divisão em parcelas          |
 | `identificadores.ts` | o tipo `Id` e sua validação                                                 |
 | `gerador-de-ids.ts`  | UUID versão 7 a partir do relógio e dos bytes que receber                   |
+| `padroes-de-senha.ts` | detecta senha composta só de sequência ou repetição                        |
 | `erros.ts`           | erro de regra com código estável                                            |
 | `produto.ts`         | nome, nome curto, frase e marca lidos de `produto.json`                     |
 
