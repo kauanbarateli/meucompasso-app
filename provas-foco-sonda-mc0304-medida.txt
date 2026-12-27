@@ -1,0 +1,6 @@
+provas/foco-sonda-mc0304-medida (4502d9850b39d4b4b04a926b8fe3a3b615f98882): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 38 s, 0 passaram, 1 falharam, 0 pulados
+  1x medida de entradas corretas mede entradas sequenciais e concorrentes sem estender a espera depois do sucesso ⇒ AssertionError: expected 'MEDIDA entradas-corretas sequenciais=…' to be '' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/abuso-entradas-corretas.banco.test.ts:95:20 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async fil
+  diferença: + MEDIDA entradas-corretas sequenciais=25 sequenciais_barradas=0 rajada=20 simultaneas_admitidas=10 simultaneas_barradas=10 repeticao=200 segundos=3
