@@ -1,11 +1,12 @@
 "use client";
 
-import { fuso, nomeDoFuso } from "@app/base/tempo";
+import { fuso } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Campo, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { type FormEvent, type MouseEventHandler, type ReactNode, useId, useState } from "react";
 import { respostaMinhaConta } from "./contrato.ts";
+import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
 import "./lib/conta.css";
 
 function validarMinhaConta(valor: unknown) {
@@ -128,7 +129,7 @@ export function AvisoDeEmailPendente({
       {somenteNavegador ? (
         <p>Confirme pelo navegador.</p>
       ) : (
-        dados.email !== null && (
+        (dados.email !== null || dados.trocaEmailPendente) && (
           <>
             <form onSubmit={confirmar}>
               <Campo
@@ -166,13 +167,13 @@ export function AvisoDeEmailPendente({
 
 export function MeuPerfil({
   children,
+  Previa,
   somenteNavegador = false,
-}: {
+}: PreviaDoFuso & {
   children?: ReactNode;
   somenteNavegador?: boolean;
 }) {
   const { dados, erro, tentarDeNovo } = useMinhaConta();
-  const { relogio } = useCliente();
   if ((!dados && erro) || (dados && !dados.fuso))
     return (
       <TelaEstado
@@ -186,7 +187,6 @@ export function MeuPerfil({
         {children}
       </TelaEstado>
     );
-  const nomeDaRegiao = dados?.fuso && nomeDoFuso(dados.fuso, relogio.agora());
   return (
     <Bloco titulo="Meu perfil" icone="perfil" className="conta-perfil">
       {dados ? (
@@ -196,15 +196,17 @@ export function MeuPerfil({
           <dt>E-mail</dt>
           <dd>{dados.email ?? "Endereço não informado"}</dd>
           <dt>Fuso horário</dt>
-          <dd>{nomeDaRegiao}</dd>
+          <dd>{dados.fuso && <LinhaDoFuso daConta={dados.fuso} Previa={Previa} />}</dd>
         </dl>
       ) : (
         <Esqueleto rotulo="Carregando perfil…" />
       )}
       <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
+      {dados && <SugestaoDeFuso Previa={Previa} />}
       {children}
     </Bloco>
   );
 }
 
 export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
+export { type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";

@@ -4,6 +4,7 @@ import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
 import { Botao, Campo, CampoSenha } from "@app/ui";
 import { createContext, type FormEvent, useContext, useState } from "react";
 import { pedirSobreSenha } from "./pedido-de-senha.ts";
+import { PrazosNaPrevia } from "./previa-do-fuso.tsx";
 import { FormularioDeSair } from "./saida.tsx";
 import "./entrada.css";
 
@@ -67,10 +68,10 @@ export function MeuPerfilWeb() {
     } else falhar(resposta.mensagem);
   }
 
-  if (!conta) return <MeuPerfil />;
+  if (!conta) return <MeuPerfil Previa={PrazosNaPrevia} />;
 
   return (
-    <MeuPerfil>
+    <MeuPerfil Previa={PrazosNaPrevia}>
       <div className="conta-acoes-do-perfil">
         <form method="post" className="entrada-formulario" onSubmit={trocar}>
           <CampoSenha

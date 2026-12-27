@@ -21,9 +21,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON identity.email_confirmation TO app_servi
 CREATE TABLE identity.email_delivery_rate (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   address_hash text NOT NULL CHECK (length(address_hash) = 43),
+  kind text NOT NULL CHECK (kind IN ('confirmacao', 'troca', 'disputa')),
   created_at timestamptz NOT NULL
 );
-CREATE INDEX email_delivery_rate_address ON identity.email_delivery_rate (address_hash, created_at);
+CREATE INDEX email_delivery_rate_address ON identity.email_delivery_rate (kind, address_hash, created_at);
 ALTER TABLE identity.email_delivery_rate ENABLE ROW LEVEL SECURITY;
 CREATE POLICY servico ON identity.email_delivery_rate TO app_service USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, DELETE ON identity.email_delivery_rate TO app_service;

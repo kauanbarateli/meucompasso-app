@@ -4,7 +4,7 @@ import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/in
 import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
-import { AvisoDeEmailPendente, useMinhaConta } from "@app/conta/interface";
+import { AvisoDeEmailPendente, SugestaoDeFuso, useMinhaConta } from "@app/conta/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
@@ -25,6 +25,7 @@ import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
 import { MeuPerfilWeb } from "./perfil-web.tsx";
+import { PrazosNaPrevia } from "./previa-do-fuso.tsx";
 
 export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
@@ -46,6 +47,7 @@ const TelaPainel = () => {
       erro: Boolean(erro || (dados && !dados.fuso)),
     }),
     createElement(AvisoDeEmailPendente),
+    createElement(SugestaoDeFuso, { Previa: PrazosNaPrevia }),
     createElement(Painel, { blocos: BLOCOS }),
   );
 };

@@ -1,3 +1,4 @@
+import { identificador } from "@app/base/identificadores";
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as comecarOutra } from "../app/api/comecar-outra-conta/route.ts";
@@ -62,7 +63,7 @@ it("só a sessão titular confirma o link, mesmo em dois cliques", async () => {
   const a = await criarContaSintetica();
   const b = await criarContaSintetica();
   expect((await enviar(reenviar, {}, a.cookie, a.titular)).status).toBe(200);
-  await new Promise<void>((resolve) => setImmediate(resolve));
+  await montagem().assentarEntregas();
   const mensagem = montagem()
     .caixaDeEmail?.retirar(a.email)
     .find((m) => m.tipo === "confirmacao");
@@ -118,19 +119,24 @@ it("troca exige senha e só aplica o novo endereço depois de confirmado", async
   );
   expect(antes?.email).toBe(antigo);
   expect((await enviar(reenviar, {}, cookie, conta)).status).toBe(200);
-  await new Promise<void>((resolve) => setImmediate(resolve));
+  await montagem().assentarEntregas();
   const mensagem = montagem()
     .caixaDeEmail?.retirar(novo)
-    .find((m) => m.tipo === "confirmacao");
-  if (mensagem?.tipo !== "confirmacao") throw new Error("Falta confirmação do endereço novo.");
+    .find((m) => m.tipo === "troca");
+  if (mensagem?.tipo !== "troca") throw new Error("Falta confirmação do endereço novo.");
   const token = new URL(mensagem.link).hash.slice(1);
+  const confirmacoes = await Promise.all([
+    enviar(confirmar, { token }, cookie, conta),
+    enviar(confirmar, { token }, cookie, conta),
+  ]);
+  expect(confirmacoes.map((resposta) => resposta.status)).toEqual([200, 200]);
   expect((await enviar(confirmar, { token }, cookie, conta)).status).toBe(200);
   const [depois] = await ambiente.comoAdmin<{ email: string; verificado: boolean }>(
     'SELECT email, "emailVerified" AS verificado FROM identity."user" WHERE id = $1',
     [conta],
   );
   expect(depois).toEqual({ email: novo, verificado: true });
-  await new Promise<void>((resolve) => setImmediate(resolve));
+  await montagem().assentarEntregas();
   expect(
     montagem()
       .caixaDeEmail?.retirar(antigo)
@@ -279,8 +285,8 @@ it("a disputa cria uma só conta vazia e conserva a conta e a sessão anteriores
     .poll(async () => {
       const confirmacao = montagem()
         .caixaDeEmail?.retirar(substituto)
-        .find((m) => m.tipo === "confirmacao");
-      if (confirmacao?.tipo === "confirmacao") caixaSubstituta.link = confirmacao.link;
+        .find((m) => m.tipo === "troca");
+      if (confirmacao?.tipo === "troca") caixaSubstituta.link = confirmacao.link;
       return Boolean(caixaSubstituta.link);
     })
     .toBe(true);
@@ -389,4 +395,141 @@ it("confirmação, reenvio, troca e recuperação concorrentes não entram em im
       servico.identidade.disputa.emitir(pessoa.email, agora),
     ]),
   ).resolves.toHaveLength(4);
+});
+
+it("cotas de confirmação e disputa não bloqueiam uma à outra", async () => {
+  const pessoa = await criarContaSintetica();
+  const servico = montagem();
+  const agora = servico.relogio.agora();
+  for (let n = 0; n < 3; n++)
+    await servico.identidade.confirmacaoDeEmail.emitir(pessoa.titular, agora);
+  expect(await servico.identidade.disputa.emitir(pessoa.email, agora)).not.toBeNull();
+  const outra = await criarContaSintetica();
+  for (let n = 0; n < 3; n++)
+    expect(await servico.identidade.disputa.emitir(outra.email, agora)).not.toBeNull();
+  expect(await servico.identidade.confirmacaoDeEmail.emitir(outra.titular, agora)).not.toBeNull();
+  const respostas = await Promise.all(
+    Array.from({ length: 4 }, () => enviar(reenviar, {}, outra.cookie, outra.titular)),
+  );
+  expect(respostas.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+});
+
+it("recusa endereço reservado no cadastro e na troca", async () => {
+  const pessoa = await criarContaSintetica();
+  const reservado = `${crypto.randomUUID()}@separada.invalid`;
+  const cadastro = await enviar(cadastrar, {
+    nome: "Pessoa sintética",
+    email: reservado,
+    senha: "trilha-sintetica-original",
+    fuso: "UTC",
+    aceite: { privacidade: 1, termos: 1 },
+  });
+  expect(cadastro.status).toBe(400);
+  const troca = await enviar(
+    trocar,
+    { email: reservado, senhaAtual: "trilha-sintetica-original" },
+    pessoa.cookie,
+    pessoa.titular,
+  );
+  expect(troca.status).toBe(400);
+});
+
+it("orienta a retomada quando falha a criação da conta após a identidade", async () => {
+  const antiga = await criarContaSintetica();
+  const token = await montagem().identidade.disputa.emitir(
+    antiga.email,
+    montagem().relogio.agora(),
+  );
+  if (!token) throw new Error("Falta link sintético.");
+  const registrar = vi.spyOn(console, "error").mockImplementation(() => {});
+  await ambiente.comoAdmin(
+    "CREATE FUNCTION public.falhar_conta_sintetica() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'MARCADOR PRIVADO'; END $$",
+  );
+  await ambiente.comoAdmin(
+    "CREATE TRIGGER falhar_conta_sintetica BEFORE INSERT ON public.accounts FOR EACH ROW EXECUTE FUNCTION public.falhar_conta_sintetica()",
+  );
+  try {
+    const resposta = await enviar(comecarOutra, {
+      token,
+      nome: "Pessoa sintética",
+      senha: "outra-trilha-sintetica",
+      fuso: "UTC",
+      aceite: { privacidade: 1, termos: 1 },
+    });
+    expect(resposta.status).toBe(503);
+    expect(JSON.stringify(await resposta.json())).toContain("entrar com o endereço e a senha");
+    expect(JSON.stringify(registrar.mock.calls)).not.toContain(antiga.email);
+    expect(JSON.stringify(registrar.mock.calls)).not.toContain("MARCADOR PRIVADO");
+  } finally {
+    await ambiente.comoAdmin("DROP TRIGGER falhar_conta_sintetica ON public.accounts");
+    await ambiente.comoAdmin("DROP FUNCTION public.falhar_conta_sintetica()");
+    registrar.mockRestore();
+  }
+  const resposta = await enviar(cadastrar, {
+    nome: "Pessoa sintética",
+    email: antiga.email,
+    senha: "outra-trilha-sintetica",
+    fuso: "UTC",
+    aceite: { privacidade: 1, termos: 1 },
+  });
+  expect(resposta.status).toBe(200);
+});
+
+it("cadastro fechado recusa a disputa antes de separar a conta", async () => {
+  const antiga = await criarContaSintetica();
+  const token = await montagem().identidade.disputa.emitir(
+    antiga.email,
+    montagem().relogio.agora(),
+  );
+  if (!token) throw new Error("Falta link sintético.");
+  const valorAnterior = process.env.CADASTRO_ABERTO;
+  process.env.CADASTRO_ABERTO = "nao";
+  try {
+    const resposta = await enviar(comecarOutra, {
+      token,
+      nome: "Pessoa sintética",
+      senha: "outra-trilha-sintetica",
+      fuso: "UTC",
+      aceite: { privacidade: 1, termos: 1 },
+    });
+    expect(resposta.status).toBe(404);
+  } finally {
+    if (valorAnterior === undefined) delete process.env.CADASTRO_ABERTO;
+    else process.env.CADASTRO_ABERTO = valorAnterior;
+  }
+  const [pessoa] = await ambiente.comoAdmin<{ email: string }>(
+    'SELECT email FROM identity."user" WHERE id = $1',
+    [antiga.titular],
+  );
+  expect(pessoa?.email).toBe(antiga.email);
+});
+
+it("as três ações de e-mail exigem escrita e são reservadas ao aplicativo", async () => {
+  const pessoa = await criarContaSintetica();
+  const identidade = montagem().identidade;
+  const sessao = {
+    titular: identificador(pessoa.titular),
+    canal: "mac" as const,
+    cliente: "sintetico",
+    capacidades: new Set(["conta.ler"]),
+    doAplicativo: true,
+  };
+  const espiao = vi.spyOn(identidade, "sessaoDe").mockResolvedValue(sessao);
+  try {
+    for (const [rota, corpo] of [
+      [confirmar, { codigo: "123456" }],
+      [reenviar, {}],
+      [trocar, { email: "novo@exemplo.invalid", senhaAtual: "trilha-sintetica-original" }],
+    ] as const) {
+      expect((await enviar(rota, corpo, pessoa.cookie, pessoa.titular)).status).toBe(400);
+    }
+    espiao.mockResolvedValue({
+      ...sessao,
+      capacidades: new Set(["conta.escrever"]),
+      doAplicativo: false,
+    });
+    expect((await enviar(reenviar, {}, pessoa.cookie, pessoa.titular)).status).toBe(400);
+  } finally {
+    espiao.mockRestore();
+  }
 });

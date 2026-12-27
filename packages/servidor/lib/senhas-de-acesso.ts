@@ -2,10 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Instante } from "@app/base/tempo";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import type { Pool, PoolClient } from "pg";
+import { resumoDoEndereco } from "./travas-de-email.ts";
 
 type ValidarSenha = (email: string) => string | null;
 type Resultado =
-  | { situacao: "trocada"; email: string | null; cookie?: string }
+  | { situacao: "trocada"; titular: string; email: string | null; cookie?: string }
   | { situacao: "link_invalido" | "senha_atual_incorreta" | "sem_sessao" }
   | { situacao: "senha_recusada"; motivo: string };
 
@@ -28,7 +29,7 @@ async function emTransacao<T>(pool: Pool, executar: (conexao: PoolClient) => Pro
   }
 }
 
-export function senhasDeAcesso(pool: Pool, validadeDaSessao: number) {
+export function senhasDeAcesso(pool: Pool, validadeDaSessao: number, segredo: string) {
   type Credencial = {
     id: string;
     titular: string;
@@ -60,30 +61,46 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number) {
       [acesso.titular, agora],
     );
     await conexao.query('DELETE FROM identity."session" WHERE "userId" = $1', [acesso.titular]);
-    return { situacao: "trocada", email: acesso.confirmado ? acesso.email : null } as const;
+    const email = acesso.confirmado ? acesso.email : null;
+    return { situacao: "trocada", titular: acesso.titular, email } as const;
   }
 
   return {
     async emitirRecuperacao(email: string, agora: Instante, duracaoSegundos: number) {
       const token = randomBytes(32).toString("base64url");
       const resultado = await pool.query(
-        "INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)" +
-          ' SELECT $1, c."userId", $2::timestamptz + make_interval(secs => $3)' +
+        "INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at, address_hash)" +
+          ' SELECT $1, c."userId", $2::timestamptz + make_interval(secs => $3), $5' +
           ' FROM identity.account c WHERE c."userId" = identity.recovery_owner($4)' +
           " AND " +
           credencial +
           " AND c.password IS NOT NULL FOR SHARE OF c",
-        [resumo(token), agora, duracaoSegundos, email.trim().toLowerCase()],
+        [
+          resumo(token),
+          agora,
+          duracaoSegundos,
+          email.trim().toLowerCase(),
+          resumoDoEndereco(segredo, email.trim()),
+        ],
       );
       return resultado.rowCount ? token : null;
     },
 
     async conferirRecuperacao(token: string, agora: Instante) {
-      const resultado = await pool.query(
-        `SELECT 1 FROM identity.password_recovery WHERE token_hash = $1 AND ${prazo}`,
+      const resultado = await pool.query<{
+        email: string;
+        confirmado: boolean;
+        address_hash: string | null;
+      }>(
+        `SELECT u.email, u."emailVerified" AS confirmado, r.address_hash FROM identity.password_recovery r JOIN identity."user" u ON u.id = r.owner_id WHERE r.token_hash = $1 AND r.${prazo}`,
         [resumo(token), agora],
       );
-      return Boolean(resultado.rowCount);
+      const registro = resultado.rows[0];
+      return Boolean(
+        registro?.confirmado &&
+          registro.address_hash &&
+          registro.address_hash === resumoDoEndereco(segredo, registro.email),
+      );
     },
 
     async redefinirSenha(
@@ -93,15 +110,16 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number) {
       const hash = resumo(dados.token);
       const {
         rows: [pedido],
-      } = await pool.query<{ owner_id: string; email: string }>(
-        "SELECT r.owner_id, u.email FROM identity.password_recovery r" +
+      } = await pool.query<{ owner_id: string; email: string; address_hash: string | null }>(
+        "SELECT r.owner_id, u.email, r.address_hash FROM identity.password_recovery r" +
           ' JOIN identity."user" u ON u.id = r.owner_id' +
           " WHERE token_hash = $1 AND " +
           prazo +
           ' AND u."emailVerified"',
         [hash, dados.agora],
       );
-      if (!pedido) return { situacao: "link_invalido" };
+      if (!pedido?.address_hash || pedido.address_hash !== resumoDoEndereco(segredo, pedido.email))
+        return { situacao: "link_invalido" };
       const motivo = validar(pedido.email);
       if (motivo) return { situacao: "senha_recusada", motivo };
       const derivado = await hashPassword(dados.senha.normalize("NFKC"));
@@ -122,6 +140,15 @@ export function senhasDeAcesso(pool: Pool, validadeDaSessao: number) {
           [pedido.owner_id],
         );
         if (!acesso?.confirmado || acesso.email !== pedido.email)
+          return { situacao: "link_invalido" };
+        const usuario = await conexao.query<{ email: string; confirmado: boolean }>(
+          'SELECT email, "emailVerified" AS confirmado FROM identity."user" WHERE id = $1 FOR UPDATE',
+          [pedido.owner_id],
+        );
+        if (
+          !usuario.rows[0]?.confirmado ||
+          resumoDoEndereco(segredo, usuario.rows[0].email) !== pedido.address_hash
+        )
           return { situacao: "link_invalido" };
         const consumo = await conexao.query(
           `DELETE FROM identity.password_recovery WHERE token_hash = $1 AND ${prazo}`,

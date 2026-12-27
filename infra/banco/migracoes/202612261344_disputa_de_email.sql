@@ -21,6 +21,15 @@ ALTER TABLE identity.separated_access ENABLE ROW LEVEL SECURITY;
 CREATE POLICY servico ON identity.separated_access TO app_service USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.separated_access TO app_service;
 
+-- A marca, e não a forma do endereço interno, decide o que pode sair no perfil.
+CREATE OR REPLACE FUNCTION current_owner_profile()
+  RETURNS TABLE (name text, email text)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT u.name, CASE WHEN EXISTS (SELECT 1 FROM identity.separated_access s WHERE s.user_id = u.id)
+      THEN NULL ELSE u.email END
+    FROM identity."user" u WHERE u.id = public.current_owner_id()
+  $$;
+
 CREATE FUNCTION identity.unconfirmed_recovery_owner(address text)
   RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT u.id FROM identity."user" u JOIN public.accounts a ON a.owner_id = u.id

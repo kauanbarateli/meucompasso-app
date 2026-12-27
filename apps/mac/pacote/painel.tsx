@@ -3,7 +3,12 @@ import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/in
 import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
-import { AvisoDeEmailPendente, MeuPerfil, useMinhaConta } from "@app/conta/interface";
+import {
+  AvisoDeEmailPendente,
+  MeuPerfil,
+  SugestaoDeFuso,
+  useMinhaConta,
+} from "@app/conta/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
@@ -22,6 +27,7 @@ import {
 import { Bloco, Botao } from "@app/ui";
 import { createContext, createElement, useContext } from "react";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
+import { PrazosNaPrevia } from "./previa-do-fuso.tsx";
 
 const ReferenciaDoPainel = createContext<ReferenciaDaLeitura | null>(null);
 export const ProvedorDaReferenciaDoPainel = ReferenciaDoPainel.Provider;
@@ -59,11 +65,15 @@ const TelaPainel = () => {
       erro: Boolean(erro || (dados && !dados.fuso)),
     }),
     createElement(AvisoDeEmailNoMac),
+    createElement(SugestaoDeFuso, { Previa: PrazosNaPrevia }),
     createElement(Painel, { blocos: BLOCOS }),
   );
 };
 
 const TelaTarefas = () => createElement(ListaDeTarefas);
+
+const PerfilNoMac = () =>
+  createElement(MeuPerfil, { Previa: PrazosNaPrevia, somenteNavegador: true });
 
 const ConexoesNoMac = () => (
   <Bloco titulo="Contas e conexões" icone="plug">
@@ -83,7 +93,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/perfil",
     lugar: { coluna: "estreita", ordem: 1 },
     precisaDeInternet: false,
-    Secao: () => createElement(MeuPerfil, { somenteNavegador: true }),
+    Secao: PerfilNoMac,
   },
   {
     id: "conexoes",

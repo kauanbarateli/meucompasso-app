@@ -88,7 +88,12 @@ const PROJECOES = [
     modulo: "conta",
     tipo: "conta",
     tabela: "public.accounts",
-    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle interno de quando o fuso mudou.",
+      changed_channel: "Controle interno de onde o fuso mudou.",
+    },
   },
   {
     modulo: "conta",
@@ -666,6 +671,16 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     {
       motivo: "Segredo de recuperação de acesso, válido por uma hora.",
       tabelas: ["identity.password_recovery"],
+    },
+    {
+      motivo:
+        "Envio dos e-mails da conta: a mensagem com o link ainda por sair, resumos do endereço e a contagem sem pessoa.",
+      tabelas: [
+        "identity.email_outbox",
+        "identity.email_sent",
+        "identity.email_suppression",
+        "identity.email_count",
+      ],
     },
     {
       motivo: "Credenciais, tokens e material de autenticação ou assinatura.",

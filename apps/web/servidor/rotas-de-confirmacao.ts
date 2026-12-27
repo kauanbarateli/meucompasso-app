@@ -1,7 +1,6 @@
 import { confirmarEmail, trocarEmail } from "@app/conta/contrato";
 import { solicitarConfirmacao } from "@app/conta/servidor";
 import { contaComAceite, Recusa, recusarPorVersao } from "@app/servidor/api";
-import { after } from "next/server.js";
 import { lerCorpo, temCorpoJson } from "./corpo-json.ts";
 import { responder } from "./entrada.ts";
 import { montagem, VERSOES_MINIMAS } from "./montagem.ts";
@@ -22,7 +21,7 @@ async function titular(pedido: Request, servico: Servico) {
   });
   const conta = pedido.headers.get("x-app-account");
   if (!sessao?.doAplicativo || (conta && conta !== sessao.titular)) return null;
-  if (sessao.capacidades !== "todas" && !sessao.capacidades.has("conta.ler")) return null;
+  if (sessao.capacidades !== "todas" && !sessao.capacidades.has("conta.escrever")) return null;
   await servico.banco.lerComoPessoa(sessao.titular, (tx) =>
     contaComAceite(servico.fontes, tx, sessao.titular),
   );
@@ -40,9 +39,10 @@ export async function enviarConfirmacao(
       identidade: servico.identidade,
       origem: servico.origem,
       agora: servico.relogio.agora(),
-      enviar: (para, link, codigo) =>
+      enviar: (para, link, codigo, tipo) =>
         enviarEmail({
-          tipo: "confirmacao",
+          tipo,
+          conta,
           para,
           link,
           codigo,
@@ -73,25 +73,22 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
         dados.data.senhaAtual,
         servico.relogio.agora(),
       );
-      if (!aceita)
+      if (aceita === "senha_incorreta")
         return responder(403, {
           error: { code: "senha_atual_incorreta", message: "A senha atual está incorreta." },
         });
-      const entregar = () => enviarConfirmacao(servico, conta).catch(() => false);
-      if (process.env.NODE_ENV === "test") setImmediate(() => void entregar());
-      else
-        after(async () => {
-          await entregar();
+      if (aceita === "mudou")
+        return responder(409, {
+          error: { code: "conflito", message: "Os dados mudaram. Tente novamente." },
         });
+      servico.depoisDaResposta(async () => {
+        await enviarConfirmacao(servico, conta);
+      });
       return responder(200, { data: { ok: true } });
     }
     if (tipo === "reenviar") {
-      const enviado = await enviarConfirmacao(servico, conta);
-      return enviado
-        ? responder(200, { data: { ok: true } })
-        : responder(429, {
-            error: { code: "limite", message: "Aguarde antes de pedir outro código." },
-          });
+      await enviarConfirmacao(servico, conta);
+      return responder(200, { data: { ok: true } });
     }
     const prova = confirmarEmail.safeParse(corpo);
     if (!prova.success) return recusa();
@@ -102,6 +99,7 @@ async function tratar(pedido: Request, tipo: "confirmar" | "reenviar" | "trocar"
       (para) =>
         servico.enviarEmail?.({
           tipo: "email_trocado",
+          conta,
           para,
           assunto: "O e-mail da sua conta mudou",
           texto:
