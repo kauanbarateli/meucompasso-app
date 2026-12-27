@@ -1,0 +1,50 @@
+provas/foco-tipos-leva-158 (27251bda56382c0e15c2f260dca66646d3cd2a30): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 37 s
+  $ tsc -b
+  apps/mac/pacote/painel.tsx(167,64): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'Proposta' does not exist in type 'Attributes'.
+  apps/web/servidor/montagem.ts(238,39): error TS2345: Argument of type 'readonly [{ id: "conta"; desativacao: { readonly desativavel: false; readonly motivo: "A Conta guarda o seu acesso e não pode ser desativada."; }; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; ... 6 more ...; cri
+    Type 'ModuloNoServidor | { id: "conta"; desativacao: { readonly desativavel: false; readonly motivo: "A Conta guarda o seu acesso e não pode ser desativada."; }; ... 8 more ...; criar: ...; } | ... 15 more ... | ModuloDeclarado' is not assignable to type 'ModuloDeclarado'.
+      Type 'ModuloNoServidor' is not assignable to type 'ModuloDeclarado' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+        Type 'ModuloNoServidor' is not assignable to type '{ desativacao: Desativacao; }'.
+          Property 'desativacao' is optional in type 'ModuloNoServidor' but required in type '{ desativacao: Desativacao; }'.
+  apps/web/telas/painel.ts(159,64): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'Proposta' does not exist in type 'Attributes'.
+  modules/estudos/servidor.ts(433,11): error TS2353: Object literal may only specify known properties, and 'excluir' does not exist in type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; ex
+  modules/estudos/servidor.ts(433,19): error TS7006: Parameter 'contexto' implicitly has an 'any' type.
+  modules/projetos/lib/vinculos.ts(287,15): error TS2345: Argument of type '{ owner_id: Id; id: Id; version: number; project_id: Id; kind: string; target_id: Id; removed_at: null; created_at: Instante; changed_at: Instante; changed_channel: string; }' is not assignable to parameter of type 'InsertExpr
+    Types of property 'changed_channel' are incompatible.
+      Type 'string' is not assignable to type 'ValueExpression<Tabelas, "project_links", "agente" | "assistente" | "mac" | "timbro" | "trabalho" | "web"> | undefined'.
+  apps/web/servidor/montagem.ts(238,39): error TS2345: Argument of type 'readonly [{ id: "conta"; desativacao: { readonly desativavel: false; readonly motivo: "A Conta guarda o seu acesso e não pode ser desativada."; }; nuncaDesliga: true; inventario: readonly DeclaracaoDeTabela[]; ... 6 more ...; cri
+    Type 'ModuloNoServidor | { readonly perguntas: readonly [FonteDePergunta]; readonly busca: { readonly fontes: readonly [{ capacidade: string; soNoAplicativo?: never; capacidadeDoAplicativo?: never; recusaDita?: never; } & ...]; }; ... 7 more ...; readonly dadosDaConta: ...; } | ... 15 more ... | M
+      Type 'ModuloNoServidor' is not assignable to type 'ModuloDeclarado' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+        Type 'ModuloNoServidor' is not assignable to type '{ desativacao: Desativacao; }'.
+          Property 'desativacao' is optional in type 'ModuloNoServidor' but required in type '{ desativacao: Desativacao; }'.
+  apps/web/telas/painel.ts(159,64): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'Proposta' does not exist in type 'Attributes'.
+  modules/estudos/servidor.ts(433,11): error TS2353: Object literal may only specify known properties, and 'excluir' does not exist in type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; ex
+  modules/estudos/servidor.ts(433,19): error TS7006: Parameter 'contexto' implicitly has an 'any' type.
+  modules/projetos/lib/vinculos.ts(287,15): error TS2345: Argument of type '{ owner_id: Id; id: Id; version: number; project_id: Id; kind: string; target_id: Id; removed_at: null; created_at: Instante; changed_at: Instante; changed_channel: string; }' is not assignable to parameter of type 'InsertExpr
+    Types of property 'changed_channel' are incompatible.
+      Type 'string' is not assignable to type 'ValueExpression<Tabelas, "project_links", "agente" | "assistente" | "mac" | "timbro" | "trabalho" | "web"> | undefined'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  apps/web/roteiro/agenda.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+      125 125 │       const anterior = page.viewportSize();
+      126 126 │       const larguras = nome.startsWith("dia-estreito-") ? [anterior?.width ?? 320] : [1440, 768, 320];
+      127     │ - ····for·(const·[tema,·colorScheme]·of·[["claro",·"light"],·["grafite",·"dark"]]·as·const)·{
+          127 │ + ····for·(const·[tema,·colorScheme]·of·[
+          128 │ + ······["claro",·"light"],
+          129 │ + ······["grafite",·"dark"],
+          130 │ + ····]·as·const)·{
+      128 131 │         await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      129 132 │         for (const largura of larguras) {
+      130 133 │           await page.setViewportSize({ width: largura, height: 900 });
+      131     │ - ········await·capturarParaAprovacao(page,·{·ticket:·"MC11-01",·titulo:·"Agenda",·tela:·"agenda",·estado:·nome.replace(/-\d+$/,·""),·tema,·largura·});
+          134 │ + ········await·capturarParaAprovacao(page,·{
