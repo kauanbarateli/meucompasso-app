@@ -1,0 +1,50 @@
+provas/foco-tipos-captura (25925e14efbb6b073c730dbfb0eee2bfe3641c88): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 23 s
+  $ tsc -b
+  apps/web/tests/agenda.banco.test.ts(216,40): error TS2339: Property 'exportar' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<AparelhoDaCopia>]; readonly leitura: { readonly conta: { readonly titulo: "Conta"; readonly arquivo: "conta"; readonly campos: ...; }; re
+    Property 'exportar' does not exist on type '{ readonly soNoAplicativo: true; readonly motivoDaExclusao: "Os dados protegidos por desbloqueio próprio ficam disponíveis apenas no aplicativo."; readonly excluir: ({ banco, titular }: Contexto) => Promise<...>; }'.
+  apps/web/tests/timbro.banco.test.ts(330,50): error TS2339: Property 'exportar' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<AparelhoDaCopia>]; readonly leitura: { readonly conta: { readonly titulo: "Conta"; readonly arquivo: "conta"; readonly campos: ...; }; re
+    Property 'exportar' does not exist on type '{ readonly soNoAplicativo: true; readonly motivoDaExclusao: "Os dados protegidos por desbloqueio próprio ficam disponíveis apenas no aplicativo."; readonly excluir: ({ banco, titular }: Contexto) => Promise<...>; }'.
+  apps/web/tests/timbro.banco.test.ts(331,50): error TS2339: Property 'exportar' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<AparelhoDaCopia>]; readonly leitura: { readonly conta: { readonly titulo: "Conta"; readonly arquivo: "conta"; readonly campos: ...; }; re
+    Property 'exportar' does not exist on type '{ readonly soNoAplicativo: true; readonly motivoDaExclusao: "Os dados protegidos por desbloqueio próprio ficam disponíveis apenas no aplicativo."; readonly excluir: ({ banco, titular }: Contexto) => Promise<...>; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  contracts/timbro/v1/transcricao.schema.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Formatter would have printed the following content:
+       89  89 │         "type": "object",
+       90  90 │         "additionalProperties": false,
+       91     │ - ······"required":·[
+       92     │ - ········"id",
+       93     │ - ········"label",
+       94     │ - ········"labelStatus"
+       95     │ - ······],
+           91 │ + ······"required":·["id",·"label",·"labelStatus"],
+       96  92 │         "properties": {
+       97  93 │           "id": {
+      ······· │
+      105 101 │           },
+      106 102 │           "labelStatus": {
+      107     │ - ··········"enum":·[
+      108     │ - ············"provisional",
+      109     │ - ············"suggested",
+      110     │ - ············"confirmed"
+      111     │ - ··········]
+          103 │ + ··········"enum":·["provisional",·"suggested",·"confirmed"]
+      112 104 │           }
+      113 105 │         }
+      ······· │
+      116 108 │         "type": "object",
+      117 109 │         "additionalProperties": false,
+      118     │ - ······"required":·[
+      119     │ - ········"id",
+      120     │ - ········"speakerId",
+      121     │ - ········"startMs",
+      122     │ - ········"endMs",
+      123     │ - ········"text",
+      124     │ - ········"flags"
+      125     │ - ······],
+          110 │ + ······"required":·["id",·"speakerId",·"startMs",·"endMs",·"text",·"flags"],
+      126 111 │         "properties": {
+      127 112 │           "id": {
