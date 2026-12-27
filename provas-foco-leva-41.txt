@@ -1,0 +1,42 @@
+provas/foco-leva-41 (f0c873d98cef32a89a74ef042aea7d7ba29f3f05): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 322 s, 782 passaram, 14 falharam, 191 pulados
+  1x adiar, ver e desligar desligar o tipo cancela os próximos e mantém o histórico; religar devolve ⇒ AssertionError: expected { …(6) } to match object { proximos: [], …(2) } (3 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(32) ] to deeply equal [ 'aparencia', 'aporte', …(31) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:330:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa só o executor da fila atravessa contas, e só nestas tabelas e colunas ⇒ AssertionError: expected [ …(11) ] to deeply equal [ …(10) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:941:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: note_versions sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1319:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompa
+  1x são as 46 operações de Finanças e Avisos, e nenhuma é delegável ⇒ AssertionError: expected 58 to be 46 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/reservadas-de-fora.banco.test.ts:32:46 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node
+  1x duas versões terceira edição durante a escolha a recusa, e a comparação mostra a mais recente ⇒ AssertionError: expected { code: 'versao_antiga', …(10) } to match object { result: 'conflict', …(1) } (9 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node
+  1x exclusões e revogações posteriores à cópia preserva os recibos até projetar a atividade na exclusão reaplicada ⇒ Error: Falha de recuperação. Passo restaurar. Código 55000. at diagnosticarBanco (/home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/diagnostico.ts:31:14) at restaurar (/home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/restauracao.ts:227:11) at process.processTicks
+  1x exclusões e revogações posteriores à cópia não reaparecem, mesmo com o banco perdido ⇒ Error: Falha de recuperação. Passo restaurar. Código 55000. at diagnosticarBanco (/home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/diagnostico.ts:31:14) at restaurar (/home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/restauracao.ts:227:11) at process.processTicks
+  1x com o serviço soma o que está por sair sem repetir a nota que já chegou ⇒ ZodError: [ { "expected": "number", "code": "invalid_type", "received": "NaN", "path": [ "items", 1, "versoes" ], "message": "Invalid input: expected number, received NaN" } ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/local.test.ts:120:34 at file:///home/runner/work/me
+  1x versão antiga não grava por cima: o texto recusado vai num segundo comando ⇒ AssertionError: expected undefined to match object { Object (command, entity_id, ...) } at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/ch
+  1x versão antiga queda entre a recusa e o segundo comando: a mesma operação sai de novo ⇒ AssertionError: expected 'sem_resposta' to be 'mudou' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/modules/notas/tests/salvamento.test.ts:220:41 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.
+  1x as migrações do repositório passam como estão ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(3) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/infra/publicacao/tests/migracoes.test.ts:135:38 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(87) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
+  1x a política de agora promete o prazo que a limpeza cumpre, e não o que ela usa de corte ⇒ AssertionError: expected '[{"titulo":"Em poucas palavras","para…' not to match /(?<!\d)(30|90|91|31|92|32) dias/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:85:57 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types
+  diferença: +       "rotulo": "Tarefas",
+  diferença: +       "rotulo": "Contas a pagar",
+  diferença: +     },
+  diferença: +     {
+  diferença: +       "ligado": true,
+  diferença: +       "rotulo": "Compromissos",
+  diferença: +       "tipo": "compromisso",
+  diferença: +   "versao_de_nota",
+  diferença: +   "notices SELECT {app_worker}",
+  diferença: - 46
+  diferença: + 58
+  diferença: -   "result": "conflict",
+  diferença: +   "result": "rejected",
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "arquivo": "202612271120_aviso_por_email.sql",
+  diferença: +     "linha": 4,
+  diferença: +     "motivo": "apaga",
+  diferença: +   },
+  diferença: +     "linha": 5,
+  diferença: +     "motivo": "cria regra em tabela que já existe sem as duas etapas (NOT VALID, depois VALIDATE)",
+  diferença: +     "linha": 7,
+  diferença: +     "linha": 8,
