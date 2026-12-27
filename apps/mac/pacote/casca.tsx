@@ -450,7 +450,8 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
         else if (nova.codigo === "sem_sessao") {
           cobrir({ sessao: true });
           // Entrando pelo navegador e sem nada a perder, a saída é a entrada.
-          if (pelaEntrada && !janelas.temTexto()) location.assign("/");
+          if (pelaEntrada && !janelas.temTexto())
+            navegarSemAvisoDeRascunho(() => location.assign("/"));
         }
         // O serviço só cobra o aceite de quem tem sessão: a cobertura dela sai, e a dele entra.
         else if (nova.codigo === "aceite_pendente") cobrir({ sessao: false, aceite: true });

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ocorrenciasNoDia } from "../dominio.ts";
 import { useAbertura } from "./abertura.ts";
 import type { JanelaAberta } from "./edicao.ts";
+import { eventoPendente } from "./eventos-pendentes.ts";
 import { GradeDaSemana, LegendaDaAgenda } from "./grade.tsx";
 import { JanelaDaAgenda } from "./janela-evento.tsx";
 import {
@@ -188,7 +189,11 @@ function TelaAgenda() {
               fuso={dados.time_zone}
               focoAlternativo={acaoNova}
               avisoDaSemana={avisoDaSemana}
-              aoFechar={() => encerrar(janela)}
+              aoReler={reler}
+              aoFechar={() => {
+                encerrar(janela);
+                if (janela.dados.modo === "nova" && eventoPendente(cliente.dados)) reler();
+              }}
               aoSalvar={(texto, desfazer) => {
                 operacaoDeDesfazer.current = null;
                 setAviso({ texto, ...(desfazer && { desfazer }) });

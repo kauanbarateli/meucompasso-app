@@ -5,8 +5,8 @@ const janela = (page: import("@playwright/test").Page) =>
 const campo = (page: import("@playwright/test").Page) =>
   janela(page).getByLabel("O que você precisa fazer?");
 async function preparar(page: import("@playwright/test").Page, app: import("./casca.ts").Casca) {
-  await app.abrir();
-  await page.evaluate(() => {
+  // O site instala o ouvinte de janelas antes do Next e pode interromper o evento.
+  await page.addInitScript(() => {
     window.addEventListener(
       "popstate",
       () => {
@@ -15,6 +15,7 @@ async function preparar(page: import("@playwright/test").Page, app: import("./ca
       true,
     );
   });
+  await app.abrir();
   await page.getByRole("link", { name: /Minha conta/ }).click();
   await expect(page.getByRole("heading", { name: "Ajustes", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Painel", exact: true }).click();

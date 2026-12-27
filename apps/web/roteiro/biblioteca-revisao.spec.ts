@@ -396,9 +396,12 @@ test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", 
   } finally {
     await liberar();
   }
+  // Soltar o pedido só libera a rede. A casca ainda precisa estar coberta quando a tela recebe a leitura salva.
+  const paginaSalva = page.getByText("Página 90 de 240", { exact: true });
+  await expect(paginaSalva).toHaveCount(1);
   await expect(janela).toHaveAttribute("open", "");
   await cobrirJanela(page, casca, false);
-  await expect(page.getByText("Página 90 de 240")).toBeVisible();
+  await expect(paginaSalva).toBeVisible();
   await expect(janela).toBeVisible();
 
   await pagina.fill("96");

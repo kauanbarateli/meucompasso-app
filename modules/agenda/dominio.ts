@@ -22,6 +22,15 @@ export type Horario = { date: DiaCivil; time_zone: Fuso } & (
 
 export type HorarioComHora = Extract<Horario, { time: string }>;
 
+export function mesmoHorario(a: Horario, b: Horario) {
+  return (
+    a.date === b.date &&
+    a.time === b.time &&
+    a.time_zone === b.time_zone &&
+    a.duration_minutes === b.duration_minutes
+  );
+}
+
 export interface ReservaDeTempo {
   task_id: Id;
   schedule: HorarioComHora;
@@ -121,13 +130,23 @@ export function temOcorrencia(evento: Quando): boolean {
   return false;
 }
 
+export function horarioDaOcorrencia(evento: DefinicaoDeEvento, dia: DiaCivil): Horario | null {
+  if (!ocorreEm(evento, dia)) return null;
+  const excecao = evento.exceptions.find(({ original_date }) => original_date === dia);
+  if (excecao) return excecao.replacement?.schedule ?? null;
+  return { ...evento.schedule, date: dia };
+}
+
 export type MudancaEmEvento =
   | { scope: "one"; exception: Excecao }
   | { scope: "all"; action: "edit"; replacement: Omit<DefinicaoDeEvento, "exceptions"> }
   | { scope: "all"; action: "move"; schedule: Horario }
   | { scope: "all"; action: "delete" };
 
-export function deslocarRepeticao(evento: Quando, data: DiaCivil): Repeticao | null {
+export function deslocarRepeticao(
+  evento: { schedule: Pick<Horario, "date">; recurrence: Repeticao | null },
+  data: DiaCivil,
+): Repeticao | null {
   const regra = evento.recurrence;
   if (!regra) return null;
   const dias = (Date.parse(data) - Date.parse(evento.schedule.date)) / MILISSEGUNDOS_POR_DIA;

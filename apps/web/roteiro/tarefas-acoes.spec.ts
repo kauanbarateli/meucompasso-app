@@ -268,6 +268,8 @@ for (const comando of ["Salvar", "Confirmar exclusão", "Confirmar alteração a
     const soltar = await app.segurarEnvio();
     try {
       await detalhe.getByRole("button", { name: comando, exact: true }).click();
+      // Salvar também faz uma leitura. A porta de prova só segura o envio que vem depois.
+      await expect.poll(() => page.evaluate(() => window.memoria.segurar)).toBe(false);
       await expect(detalhe.getByRole("status")).toHaveText(
         "Aguarde a confirmação da alteração da tarefa.",
       );
@@ -281,6 +283,10 @@ for (const comando of ["Salvar", "Confirmar exclusão", "Confirmar alteração a
       await soltar();
     }
     await expect(detalhe).toHaveCount(0);
+    if (comando === "Salvar") {
+      await page.getByRole("button", { name: "Tarefa com gravação", exact: true }).click();
+      await expect(detalhe.getByLabel("Descrição")).toHaveValue("Texto para salvar");
+    }
   });
 }
 

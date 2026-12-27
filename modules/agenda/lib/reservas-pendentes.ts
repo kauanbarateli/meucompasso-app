@@ -1,11 +1,11 @@
 import {
   criarOperacao,
-  FalhaDeDados,
   type FontesDaOperacao,
   type PortaDeDados,
   type Recibo,
 } from "@app/cliente/dados";
 import type { HorarioComHora } from "../dominio.ts";
+import { envioIncerto } from "./falhas-de-envio.ts";
 
 interface PedidoDeReserva {
   readonly horario: HorarioComHora;
@@ -62,7 +62,7 @@ export function prepararReserva(
             return recibo;
           },
           (erro: unknown) => {
-            incerto ||= !(erro instanceof FalhaDeDados) || erro.codigo === "sem_resposta";
+            incerto ||= envioIncerto(erro);
             if (!incerto) retirar();
             envio = undefined;
             throw erro;

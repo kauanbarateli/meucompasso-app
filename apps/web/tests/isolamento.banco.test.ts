@@ -110,7 +110,7 @@ const ENTIDADES = [
     campo: "name",
     valor: (nome: string) => nome,
     parametrosDaLista: {},
-    listaVazia: { items: [], total_bytes: 0, trash_bytes: 0 },
+    listaVazia: { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false },
     camposDeExclusao: {},
     resto: { parent_id: { next: null } },
     proprios: [

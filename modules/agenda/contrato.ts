@@ -61,6 +61,8 @@ const diaInteiro = z
 
 const horario = z.union([diaInteiro, horarioComHora]);
 
+const ocorrenciaVista = z.strictObject({ original_date: dia, schedule: horario });
+
 const titulo = z.string().refine((texto) => {
   const caracteres = [...texto];
   // O título é de uma linha e o JSON do Postgres exige Unicode bem formado.
@@ -128,16 +130,22 @@ export const eventoAlterado = z
   .extend({
     quando: quandoDoComando.optional(),
     exceptions_version: z.null().optional(),
+    ocorrencia_vista: ocorrenciaVista.optional(),
   })
-  .refine(({ quando, exceptions_version }) => quando === undefined || exceptions_version === null);
+  .refine(({ quando, exceptions_version }) => quando === undefined || exceptions_version === null)
+  .refine(
+    ({ ocorrencia_vista, ...mudancas }) => !ocorrencia_vista || Object.keys(mudancas).length > 0,
+  );
 
 /** Nulo retira a exceção. Um objeto com replacement nulo cancela a ocorrência. */
 const substituicao = z.strictObject({ replacement: compromisso.nullable() }).nullable();
 export const ocorrenciaAlterada = z
-  .object({ quando: quandoDoComando })
+  .object({ quando: quandoDoComando, ocorrencia_vista: ocorrenciaVista.optional() })
   .catchall(substituicao)
   .refine((campos) => {
-    const chaves = Object.keys(campos).filter((chave) => chave !== "quando");
+    const chaves = Object.keys(campos).filter(
+      (chave) => chave !== "quando" && chave !== "ocorrencia_vista",
+    );
     return chaves.length === 1 && diaDaChaveDaExcecao(chaves[0] ?? "") !== null;
   });
 
@@ -161,7 +169,10 @@ export const novaReserva = z.strictObject({
   task_id: z.uuid().toLowerCase(),
   quando: horarioComHora,
 });
-export const reservaMovida = z.strictObject({ quando: horarioComHora });
+export const reservaMovida = z.strictObject({
+  quando: horarioComHora,
+  ocorrencia_vista: ocorrenciaVista.optional(),
+});
 
 export const painelPedido = z.strictObject({});
 

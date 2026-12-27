@@ -13,7 +13,7 @@ Teste de regra com `pnpm vitest run modules/agenda/tests/semana.test.ts`.
 
 A consulta `semanaDaAgenda` usa o dia da conta quando `date` fica vazio. `detalheDoEvento` devolve a definição e sua versão. Os comandos entram por `contrato.ts` e `servidor.ts`, com capacidades `agenda.ler` e `agenda.escrever`.
 
-Uma linha por evento em `agenda_events` guarda a definição inteira. Os comandos comparam título, local, descrição e categoria separadamente. `quando` reúne dia, hora, duração, fuso e repetição. O cliente usa `quandoDoEvento` para montar o valor visto e o novo com os dias semanais na mesma ordem.
+Uma linha por evento em `agenda_events` guarda a definição inteira. Os comandos comparam título, local, descrição e categoria separadamente. `quando` reúne dia, hora, duração, fuso e repetição. A edição abre com os dados do detalhe recém-lido. O cliente usa `quandoDoEvento` para montar o valor visto e o novo com os dias semanais na mesma ordem. Ao mudar a data, os dias sugeridos acompanham o deslocamento até serem escolhidos manualmente.
 
 `editarOcorrencia` manda o `quando` visto e um campo `exception_AAAA_MM_DD` para o dia original. Um objeto com `replacement: null` cancela aquele dia e um valor nulo retira a exceção. Datas distintas podem mudar em paralelo. Cada série admite até 100 exceções.
 
@@ -26,5 +26,7 @@ A reserva tem duração e horário próprios. Sua definição guarda o identific
 Teste de banco com `pnpm vitest run apps/web/tests/agenda.banco.test.ts apps/web/tests/reserva.banco.test.ts apps/web/tests/isolamento.banco.test.ts`.
 
 O Mac monta os mesmos registros de `@app/agenda/interface` no menu, no Painel e nas ações da tarefa. A Agenda usa a ponte e precisa de rede para ler e gravar. Se a conexão cai, a janela aberta conserva o rascunho em memória.
+
+Uma criação de evento sem recibo fica em memória enquanto o cliente da conta está montado. Fechar a janela relê a semana, e reabrir recupera o rascunho e o pedido original para confirmar o envio.
 
 Enquanto o cliente da conta está montado, a Agenda reaproveita o envelope de uma reserva sem recibo, mesmo se a janela fechar. Ao abrir de novo depois de recarregar, a janela consulta os horários já gravados e pede confirmação antes de reservar outro.

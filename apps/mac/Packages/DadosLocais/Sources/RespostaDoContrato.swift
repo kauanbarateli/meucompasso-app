@@ -18,6 +18,7 @@ enum RespostaDoContrato {
 
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
+        "sem_permissao": "Este acesso não permite essa ação.",
         "invalido": "Confira os campos e tente de novo.",
         "nao_encontrado": "Registro não encontrado.",
         "versao_antiga": "Isto mudou em outro lugar. Confira e tente de novo.",
@@ -32,6 +33,9 @@ enum RespostaDoContrato {
         /// De um para cima: versão e número de mudança.
         case positivo
         case logico
+        case nulo
+        case verdadeiro
+        case alternativas([Formato])
         /// Texto, número, sim ou não, ou nada: o valor atual de um campo em conflito.
         case simples
         case como(String)
@@ -47,6 +51,14 @@ enum RespostaDoContrato {
             case .inteiro: return Self.inteiro(valor, aPartirDe: 0)
             case .positivo: return Self.inteiro(valor, aPartirDe: 1)
             case .logico: return Self.ehSimOuNao(valor) ? valor : nil
+            case .nulo: return valor is NSNull ? valor : nil
+            case .verdadeiro:
+                return Self.ehSimOuNao(valor) && (valor as? Bool) == true ? valor : nil
+            case .alternativas(let formatos):
+                for formato in formatos {
+                    if let lido = formato.ler(valor) { return lido }
+                }
+                return nil
             case .simples: return valor is String || valor is NSNumber || valor is NSNull ? valor : nil
             case .como(let expressao):
                 return (valor as? String).flatMap { texto in
@@ -98,8 +110,57 @@ enum RespostaDoContrato {
     private static let tarefaDeHoje = Formato.objeto(
         camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 })
 
+    private static let hora = Formato.como("([01][0-9]|2[0-3]):[0-5][0-9]")
+    private static let baseDoHorario = ["date": dia, "time_zone": fuso]
+    private static let horarioComHora = Formato.objeto(
+        baseDoHorario.merging(["time": hora, "duration_minutes": .positivo]) { $1 })
+    private static let diaInteiro = Formato.objeto(
+        baseDoHorario.merging(["time": .nulo, "duration_minutes": .nulo]) { $1 })
+    private static let horario = Formato.alternativas([horarioComHora, diaInteiro])
+    private static let regra = Formato.nulavel(.alternativas([
+        .objeto(["frequency": .um(["daily", "monthly"]), "until": .nulavel(dia)]),
+        .objeto(["frequency": .um(["weekly"]), "until": .nulavel(dia), "weekdays": .lista(.inteiro)]),
+    ]))
+    private static let categoria = Formato.um(["meetings", "work", "study", "personal"])
+    private static let camposDoCompromisso = ["title": Formato.texto, "category": categoria, "schedule": horario]
+    private static let textosDoCompromisso = ["location": Formato.texto, "description": Formato.texto]
+    private static let compromisso = Formato.objeto(camposDoCompromisso, opcionais: textosDoCompromisso)
+    private static let substituto = Formato.nulavel(compromisso)
+    private static let quando = Formato.objeto(["schedule": horario, "recurrence": regra])
+    private static let intervalo = ["starts_at": instante, "ends_at": instante]
+    private static let ocorrencia = Formato.alternativas([
+        .objeto(intervalo.merging(["busy": .verdadeiro]) { $1 }),
+        .objeto(
+            intervalo.merging([
+                "event_id": identificador, "original_date": dia, "title": .texto,
+                "category": categoria, "schedule": horario, "has_description": .logico,
+            ]) { $1 }, opcionais: ["task_id": identificador, "location": .texto]),
+    ])
+    private static let resumoDaAgenda = [
+        "starts_on": dia, "ends_before": dia, "today": dia, "time_zone": fuso,
+        "occurrences": Formato.lista(ocorrencia),
+    ]
+
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
+        "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
+        "agendaDoPainel": .objeto(resumoDaAgenda),
+        "detalheDoEvento": .objeto([
+            "version": .positivo, "exceptions_version": .inteiro,
+            "definition": .objeto(
+                camposDoCompromisso.merging([
+                    "recurrence": regra,
+                    "exceptions": .lista(.objeto(["original_date": dia, "replacement": substituto])),
+                ]) { $1 }, opcionais: textosDoCompromisso),
+        ]),
+        "detalheDaReserva": .alternativas([
+            .objeto(["version": .positivo, "task_id": identificador, "title": .texto, "schedule": horarioComHora]),
+            .objeto(intervalo.merging(["busy": .verdadeiro]) { $1 }),
+        ]),
+        "reservasDaTarefa": .objeto([
+            "time_zone": fuso, "limited": .logico,
+            "occurrences": .lista(.objeto(intervalo.merging(["event_id": identificador]) { $1 })),
+        ]),
         "tarefasDeHoje": .objeto([
             "hoje": dia, "fuso": fuso, "tarefas": .lista(tarefaDeHoje), "abertas": .inteiro,
             "concluidas": .inteiro,
@@ -117,7 +178,9 @@ enum RespostaDoContrato {
         "message": .nulavel(.texto),
         "version": .nulavel(.positivo), "change_number": .nulavel(.positivo), "recorded_at": instante,
         "conflicts": .lista(
-            .objeto(["field": .como("[a-z][a-z0-9_]{0,63}")], opcionais: ["current": .simples])),
+            .objeto(
+                ["field": .como("[a-z][a-z0-9_]{0,63}")],
+                opcionais: ["current": .alternativas([.simples, horario, quando, .objeto(["replacement": substituto])])])),
         "last_change": .nulavel(
             .objeto([
                 "channel": .um(["web", "mac", "timbro", "assistente", "agente", "trabalho"]), "at": instante,

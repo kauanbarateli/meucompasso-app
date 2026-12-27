@@ -27,6 +27,7 @@ import {
   excluirTarefaPelaApi,
   NOVA_TAREFA,
   pdf,
+  semearAgenda,
   semearDriveELivro,
   titulares,
 } from "../sinteticos.ts";
@@ -440,10 +441,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   await semear(cenario.servico(origem.base));
   const [a] = await titulares(origem.servidor);
   await cenario.aparelho(origem.base, a as string);
-  await semearDriveELivro(cenario.servico(origem.base), {
-    email: "a@exemplo.invalid",
-    titular: a as string,
-  });
+  const pessoa = { email: "a@exemplo.invalid", titular: a as string };
+  await semearDriveELivro(cenario.servico(origem.base), pessoa);
+  await semearAgenda(cenario.servico(origem.base), pessoa);
   await enviarArquivo(cenario.servico(origem.base), cenario.arquivos, {
     email: "a@exemplo.invalid",
     conteudo: pdf("catálogo"),

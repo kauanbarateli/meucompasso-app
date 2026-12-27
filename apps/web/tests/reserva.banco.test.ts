@@ -381,3 +381,33 @@ it("localiza pela tarefa a reserva gravada, para uma janela que perdeu seu pedid
     expect(await resposta.text()).not.toContain(id);
   }
 });
+
+it("a reserva reage com conflito ao mover o horário visto antes de uma mudança concorrente", async () => {
+  const id = await criarReserva(await criarTarefa(a));
+  const atual = { ...horario, date: "2026-03-18", time: "15:00" };
+  expect(
+    (
+      await a.comando("moverReserva", {
+        entity_id: id,
+        observed_version: 1,
+        changes: { quando: { seen: horario, next: atual } },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+
+  const recibo = (
+    await a.comando("moverReserva", {
+      entity_id: id,
+      observed_version: 2,
+      changes: {
+        quando: { seen: horario, next: atual },
+        ocorrencia_vista: { seen: null, next: { original_date: horario.date, schedule: horario } },
+      },
+    })
+  ).corpo.receipt;
+  expect(recibo).toMatchObject({ result: "conflict", version: 2, change_number: null });
+  expect((await a.consulta("detalheDaReserva", { id })).corpo.data).toMatchObject({
+    version: 2,
+    schedule: atual,
+  });
+});

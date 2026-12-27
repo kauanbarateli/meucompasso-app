@@ -269,7 +269,10 @@ export const reserva: Entidade = {
     if (!linha) return null;
     return {
       versao: linha.version,
-      campos: { quando: linha.definition.schedule, delete_version: linha.version },
+      campos: {
+        quando: linha.definition.schedule,
+        delete_version: linha.version,
+      },
       alteradoEm: instante(linha.changed_at.toISOString()),
       canal: linha.changed_channel,
     };

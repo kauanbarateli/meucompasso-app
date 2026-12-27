@@ -384,5 +384,985 @@
       "codigo": "sem_resposta",
       "mensagem": "Sem resposta. Confira a conexão e tente de novo."
     }
+  },
+  {
+    "caso": "Agenda semanal em hora marcada, dia inteiro e horário ocupado",
+    "consulta": "semanaDaAgenda",
+    "status": 200,
+    "servico": {
+      "data": {
+        "starts_on": "2026-12-28",
+        "ends_before": "2027-01-04",
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "limited": false,
+        "occurrences": [
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "original_date": "2026-12-28",
+            "title": "Compromisso sintético",
+            "category": "work",
+            "location": "Sala sintética",
+            "schedule": {
+              "date": "2026-12-28",
+              "time_zone": "America/Sao_Paulo",
+              "time": "08:00",
+              "duration_minutes": 30
+            },
+            "has_description": true,
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          },
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+            "original_date": "2026-12-28",
+            "title": "Dia inteiro sintético",
+            "category": "work",
+            "location": "Sala sintética",
+            "schedule": {
+              "date": "2026-12-28",
+              "time_zone": "America/Sao_Paulo",
+              "time": null,
+              "duration_minutes": null
+            },
+            "has_description": false,
+            "starts_at": "2026-12-28T03:00:00.000Z",
+            "ends_at": "2026-12-29T03:00:00.000Z"
+          },
+          {
+            "busy": true,
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "starts_on": "2026-12-28",
+        "ends_before": "2027-01-04",
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "limited": false,
+        "occurrences": [
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "original_date": "2026-12-28",
+            "title": "Compromisso sintético",
+            "category": "work",
+            "location": "Sala sintética",
+            "schedule": {
+              "date": "2026-12-28",
+              "time_zone": "America/Sao_Paulo",
+              "time": "08:00",
+              "duration_minutes": 30
+            },
+            "has_description": true,
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          },
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+            "original_date": "2026-12-28",
+            "title": "Dia inteiro sintético",
+            "category": "work",
+            "location": "Sala sintética",
+            "schedule": {
+              "date": "2026-12-28",
+              "time_zone": "America/Sao_Paulo",
+              "time": null,
+              "duration_minutes": null
+            },
+            "has_description": false,
+            "starts_at": "2026-12-28T03:00:00.000Z",
+            "ends_at": "2026-12-29T03:00:00.000Z"
+          },
+          {
+            "busy": true,
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "Agenda do Painel conserva a marca de descrição e o intervalo",
+    "consulta": "agendaDoPainel",
+    "status": 200,
+    "servico": {
+      "data": {
+        "starts_on": "2026-12-28",
+        "ends_before": "2027-01-04",
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "occurrences": [
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "original_date": "2026-12-28",
+            "title": "Compromisso sintético",
+            "category": "work",
+            "location": "Sala sintética",
+            "schedule": {
+              "date": "2026-12-28",
+              "time_zone": "America/Sao_Paulo",
+              "time": "08:00",
+              "duration_minutes": 30
+            },
+            "has_description": true,
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          },
+          {
+            "busy": true,
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "starts_on": "2026-12-28",
+        "ends_before": "2027-01-04",
+        "today": "2026-12-28",
+        "time_zone": "America/Sao_Paulo",
+        "occurrences": [
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "original_date": "2026-12-28",
+            "title": "Compromisso sintético",
+            "category": "work",
+            "location": "Sala sintética",
+            "schedule": {
+              "date": "2026-12-28",
+              "time_zone": "America/Sao_Paulo",
+              "time": "08:00",
+              "duration_minutes": 30
+            },
+            "has_description": true,
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          },
+          {
+            "busy": true,
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "Detalhe da Agenda leva regra semanal, substituição e cancelamento",
+    "consulta": "detalheDoEvento",
+    "status": 200,
+    "servico": {
+      "data": {
+        "version": 3,
+        "exceptions_version": 3,
+        "definition": {
+          "title": "Compromisso sintético",
+          "category": "work",
+          "location": "Sala sintética",
+          "description": "Descrição sintética",
+          "schedule": {
+            "date": "2026-12-28",
+            "time_zone": "America/Sao_Paulo",
+            "time": "08:00",
+            "duration_minutes": 30
+          },
+          "recurrence": {
+            "frequency": "weekly",
+            "weekdays": [1],
+            "until": "2027-02-01"
+          },
+          "exceptions": [
+            {
+              "original_date": "2027-01-04",
+              "replacement": {
+                "title": "Compromisso sintético",
+                "category": "work",
+                "location": "Sala sintética",
+                "description": "Descrição sintética",
+                "schedule": {
+                  "date": "2027-01-04",
+                  "time_zone": "America/Sao_Paulo",
+                  "time": "08:00",
+                  "duration_minutes": 30
+                }
+              }
+            },
+            {
+              "original_date": "2027-01-11",
+              "replacement": null
+            }
+          ]
+        }
+      }
+    },
+    "pagina": {
+      "dados": {
+        "version": 3,
+        "exceptions_version": 3,
+        "definition": {
+          "title": "Compromisso sintético",
+          "category": "work",
+          "location": "Sala sintética",
+          "description": "Descrição sintética",
+          "schedule": {
+            "date": "2026-12-28",
+            "time_zone": "America/Sao_Paulo",
+            "time": "08:00",
+            "duration_minutes": 30
+          },
+          "recurrence": {
+            "frequency": "weekly",
+            "weekdays": [1],
+            "until": "2027-02-01"
+          },
+          "exceptions": [
+            {
+              "original_date": "2027-01-04",
+              "replacement": {
+                "title": "Compromisso sintético",
+                "category": "work",
+                "location": "Sala sintética",
+                "description": "Descrição sintética",
+                "schedule": {
+                  "date": "2027-01-04",
+                  "time_zone": "America/Sao_Paulo",
+                  "time": "08:00",
+                  "duration_minutes": 30
+                }
+              }
+            },
+            {
+              "original_date": "2027-01-11",
+              "replacement": null
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "caso": "Detalhe da Agenda aceita dia inteiro e evento sem regra",
+    "consulta": "detalheDoEvento",
+    "status": 200,
+    "servico": {
+      "data": {
+        "version": 1,
+        "exceptions_version": 0,
+        "definition": {
+          "title": "Compromisso sintético",
+          "category": "work",
+          "location": "Sala sintética",
+          "description": "Descrição sintética",
+          "schedule": {
+            "date": "2026-12-28",
+            "time_zone": "America/Sao_Paulo",
+            "time": null,
+            "duration_minutes": null
+          },
+          "recurrence": null,
+          "exceptions": []
+        }
+      }
+    },
+    "pagina": {
+      "dados": {
+        "version": 1,
+        "exceptions_version": 0,
+        "definition": {
+          "title": "Compromisso sintético",
+          "category": "work",
+          "location": "Sala sintética",
+          "description": "Descrição sintética",
+          "schedule": {
+            "date": "2026-12-28",
+            "time_zone": "America/Sao_Paulo",
+            "time": null,
+            "duration_minutes": null
+          },
+          "recurrence": null,
+          "exceptions": []
+        }
+      }
+    }
+  },
+  {
+    "caso": "Detalhe da reserva leva o horário e o vínculo",
+    "consulta": "detalheDaReserva",
+    "status": 200,
+    "servico": {
+      "data": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "version": 1,
+        "task_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+        "title": "Reserva sintética",
+        "schedule": {
+          "date": "2026-12-28",
+          "time_zone": "America/Sao_Paulo",
+          "time": "08:00",
+          "duration_minutes": 30
+        }
+      }
+    },
+    "pagina": {
+      "dados": {
+        "version": 1,
+        "task_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+        "title": "Reserva sintética",
+        "schedule": {
+          "date": "2026-12-28",
+          "time_zone": "America/Sao_Paulo",
+          "time": "08:00",
+          "duration_minutes": 30
+        }
+      }
+    }
+  },
+  {
+    "caso": "Detalhe restrito da reserva leva só o horário ocupado",
+    "consulta": "detalheDaReserva",
+    "status": 200,
+    "servico": {
+      "data": {
+        "busy": true,
+        "starts_at": "2026-12-28T11:00:00.000Z",
+        "ends_at": "2026-12-28T11:30:00.000Z",
+        "task_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+        "title": "Campo a descartar"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "busy": true,
+        "starts_at": "2026-12-28T11:00:00.000Z",
+        "ends_at": "2026-12-28T11:30:00.000Z"
+      }
+    }
+  },
+  {
+    "caso": "Reservas da tarefa levam identificador e intervalo",
+    "consulta": "reservasDaTarefa",
+    "status": 200,
+    "servico": {
+      "data": {
+        "time_zone": "America/Sao_Paulo",
+        "limited": false,
+        "occurrences": [
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "time_zone": "America/Sao_Paulo",
+        "limited": false,
+        "occurrences": [
+          {
+            "event_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+            "starts_at": "2026-12-28T11:00:00.000Z",
+            "ends_at": "2026-12-28T11:30:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de criarEvento",
+    "comandos": ["criarEvento"],
+    "pedido": "pedido.criar-evento.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a01",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 1,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a01",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 1,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de editarEvento",
+    "comandos": ["editarEvento"],
+    "pedido": "pedido.editar-evento.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 2,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 2,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de editarOcorrencia",
+    "comandos": ["editarOcorrencia"],
+    "pedido": "pedido.editar-ocorrencia.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 3,
+        "change_number": 3,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a03",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 3,
+        "change_number": 3,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de excluirEvento",
+    "comandos": ["excluirEvento"],
+    "pedido": "pedido.excluir-evento.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a04",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 4,
+        "change_number": 4,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a04",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 4,
+        "change_number": 4,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de restaurarEvento",
+    "comandos": ["restaurarEvento"],
+    "pedido": "pedido.restaurar-evento.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a05",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 5,
+        "change_number": 5,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a05",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 5,
+        "change_number": 5,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de criarReserva",
+    "comandos": ["criarReserva"],
+    "pedido": "pedido.criar-reserva.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a06",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 1,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a06",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 1,
+        "change_number": 1,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de moverReserva",
+    "comandos": ["moverReserva"],
+    "pedido": "pedido.mover-reserva.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a07",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 2,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a07",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 2,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de excluirReserva",
+    "comandos": ["excluirReserva"],
+    "pedido": "pedido.excluir-reserva.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a08",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 3,
+        "change_number": 3,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a08",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 3,
+        "change_number": 3,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o recibo de restaurarReserva",
+    "comandos": ["restaurarReserva"],
+    "pedido": "pedido.restaurar-reserva.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a09",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 4,
+        "change_number": 4,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a09",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 4,
+        "change_number": 4,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda preserva o código da reserva sem permissão de Tarefas",
+    "comandos": ["criarReserva"],
+    "pedido": "pedido.criar-reserva.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a06",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "sem_permissao",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a06",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "sem_permissao",
+        "message": "Este acesso não permite essa ação.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "Agenda preserva o horário atual no recibo de conflito",
+    "comandos": ["editarEvento"],
+    "pedido": "pedido.editar-evento.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "conflict",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [
+          {
+            "field": "quando",
+            "current": {
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "recurrence": null
+            }
+          }
+        ],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "conflict",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [
+          {
+            "field": "quando",
+            "current": {
+              "schedule": {
+                "date": "2026-12-28",
+                "time_zone": "America/Sao_Paulo",
+                "time": "08:00",
+                "duration_minutes": 30
+              },
+              "recurrence": null
+            }
+          }
+        ],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T20:00:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o código comum nao_encontrado no recibo",
+    "comandos": ["editarEvento"],
+    "pedido": "pedido.editar-evento.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "rejected",
+        "code": "nao_encontrado",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "rejected",
+        "code": "nao_encontrado",
+        "message": "Registro não encontrado.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o código comum versao_antiga no recibo",
+    "comandos": ["editarEvento"],
+    "pedido": "pedido.editar-evento.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "rejected",
+        "code": "versao_antiga",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "rejected",
+        "code": "versao_antiga",
+        "message": "Isto mudou em outro lugar. Confira e tente de novo.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "Agenda aceita o código comum ainda_pode_concluir no recibo",
+    "comandos": ["editarEvento"],
+    "pedido": "pedido.editar-evento.exemplo.json",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "rejected",
+        "code": "ainda_pode_concluir",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e1a02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "result": "rejected",
+        "code": "ainda_pode_concluir",
+        "message": "A ação anterior ainda pode terminar. Aguarde um instante.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T20:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
   }
 ]

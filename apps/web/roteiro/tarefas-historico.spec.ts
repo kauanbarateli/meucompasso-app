@@ -21,6 +21,7 @@ for (const origem of ["/", ENDERECOS.biblioteca]) {
     }
     // As três entradas são deste documento, mesmo quando apontam para rotas diferentes.
     await page.reload();
+    const enderecoDaOrigem = page.url();
     await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
     await page.getByRole("button", { name: "Tarefa para editar", exact: true }).click();
     const folha = page.getByRole("dialog", { name: "Detalhes da tarefa" });
@@ -68,6 +69,6 @@ for (const origem of ["/", ENDERECOS.biblioteca]) {
     await folha.getByRole("button", { name: "Descartar", exact: true }).click();
     await expect(folha).toBeHidden();
     await page.evaluate(() => history.back());
-    await expect(page).toHaveURL(origem);
+    await expect(page).toHaveURL(enderecoDaOrigem);
   });
 }
