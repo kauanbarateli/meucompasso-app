@@ -258,15 +258,20 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         anotar(posse.modulo, "posse_perdida", posse.tentativas, inicio, undefined, posse.titular);
         return;
       }
-      const falha = descreverFalha(erro);
+      // A fila precisa do SQLSTATE completo para guardar o desfecho do trabalho.
+      const estado = (erro as { code?: unknown } | null)?.code;
+      const codigoDoBanco =
+        typeof estado === "string" && estado.length === 5 && /^[0-9A-Z]{5}$/.test(estado)
+          ? estado
+          : null;
       let codigo: Desfecho = "repetir";
       try {
         codigo = await banco.comoPessoa(posse.titular, async (transacao) => {
           const desfecho = await falhar(transacao, posse, {
             agora: relogio.agora(),
             esperaMs: erro instanceof EsperarAntes ? erro.segundos * 1000 : 0,
-            tipo: falha.tipo,
-            codigo: erro instanceof Recusa ? erro.codigo : falha.sqlstate,
+            tipo: erro instanceof Error ? erro.constructor.name : typeof erro,
+            codigo: erro instanceof Recusa ? erro.codigo : codigoDoBanco,
             duracaoMs: Math.round(performance.now() - inicio),
           });
           if (desfecho === "falha_definitiva") await desistir(transacao, posse);
@@ -275,7 +280,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
       } catch {
         // Sem registrar a falha, a posse vence e o trabalho volta sozinho.
       }
-      anotar(posse.modulo, codigo, posse.tentativas, inicio, falha, posse.titular);
+      anotar(posse.modulo, codigo, posse.tentativas, inicio, descreverFalha(erro), posse.titular);
     }
   }
 
