@@ -1,0 +1,6 @@
+provas/foco-rascunho-302 (9225f9abdb6875e8359571936dfd19c59c93b0ec): VERMELHO
+minutos: 12
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 676 s, 346 passaram, 2 falharam, 4 pulados
+  1x [next-safari] aceite.spec.ts › antes de o vigia ligar: esconder, trocar de conta e voltar não mostra nada ⇒ linha 612: Error: expect(locator).toBeVisible() failed Locator: locator('.tarefas-de-hoje').locator('li').filter({ hasText: 'Consulta marcada de A' }) Expected: visible Received: hidden Timeout: 5000ms Call log: - Expect "toBeVisible" locator('.tarefas-de-hoje').locator('li').filter({ hasText: 'Cons
+  1x [next] cor-rascunhos.spec.ts › S4 confirmar tarefa após resposta perdida remove só seu rascunho ⇒ linha 191: Error: expect(received).toBeNull() Received: {"descricao": "", "hora": null, "prazo": "hoje", "registro": null, "tela": "nova-tarefa", "titulo": "Tarefa com resposta perdida", "versao": null} Call Log: - Timeout 5000ms exceeded while waiting on the predicate 189 | await expect(salva).toBe
