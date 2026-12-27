@@ -1,0 +1,12 @@
+provas/foco-tipos-cofre2 (04d834ec4953c7f7442d0499f8e281de1ff7ee5b): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 18 s
+  $ tsc -b
+  packages/servidor/tests/privadas.banco.test.ts(77,10): error TS2571: Object is of type 'unknown'.
+  packages/servidor/tests/privadas.banco.test.ts(77,49): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1082 files in 660ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  Fronteiras: nenhuma violação.
