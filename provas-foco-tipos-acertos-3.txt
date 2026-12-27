@@ -1,0 +1,4 @@
+provas/foco-tipos-acertos-3 (bf68771068be57e532f9b6aa605a01bd6087ef3d): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 35 s
