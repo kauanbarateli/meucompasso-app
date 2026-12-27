@@ -1,0 +1,42 @@
+provas/foco-busca-clickup-109 (688b9b0d853f81e8e8e68897149196658cd4f69b): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 376 s, 497 passaram, 14 falharam, 202 pulados
+  1x não acrescenta armazenamento do navegador fora dos usos conhecidos ⇒ TestTimeoutError: Test timed out in 5000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+n
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(8) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:196:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x a edição local usa o que a tela mostrou e devolve a tarefa da fila ⇒ TypeError: motor.lerMetadado is not a function at Module.ligarTarefasAoMotor (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/tarefas-do-motor.ts:96:6) at abrir (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/mc06-03-escrita.test.ts:86:21) at /home/runner/work/meu
+  1x uma tela antiga não substitui a cópia nem enfileira exclusão ⇒ TypeError: motor.lerMetadado is not a function at Module.ligarTarefasAoMotor (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/tarefas-do-motor.ts:96:6) at abrir (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/mc06-03-escrita.test.ts:86:21) at /home/runner/work/meu
+  1x o detalhe sem posição ainda edita uma tarefa que tem posição no Quadro ⇒ TypeError: motor.lerMetadado is not a function at Module.ligarTarefasAoMotor (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/pacote/tarefas-do-motor.ts:96:6) at abrir (/home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/mc06-03-escrita.test.ts:86:21) at /home/runner/work/meu
+  1x COR4: movimento e conclusão continuam concluídos quando o navegador também concluiu ⇒ AssertionError: expected 'in_progress' to be 'done' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/cor3-mc06-03.banco.test.ts:322:40 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso
+  1x o índice se refaz e diz o que falta a nota arquivada se diz arquivada ⇒ AssertionError: editarNota: expected undefined to match object { result: 'applied' } at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunk
+  1x resposta perdida é conferida antes de repetir: uma gravação só ⇒ AssertionError: expected 'done' to be 'uncertain' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/clickup-alteracao.banco.test.ts:310:41 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompa
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(84) ] to deeply equal [ …(79) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:275:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_export_file_plan', …(80) ] to deeply equal [ 'account_export_file_plan', …(87) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1212:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at 
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: clickup_notice_channels sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1705:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wor
+  1x proposta e confirmação o canal assistente não confirma ⇒ AssertionError: expected 400 to be 403 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/operacoes.banco.test.ts:174:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x proposta e confirmação o canal agente não confirma ⇒ AssertionError: expected 400 to be 403 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/operacoes.banco.test.ts:174:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x proposta e confirmação o canal timbro não confirma ⇒ AssertionError: expected 400 to be 403 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/operacoes.banco.test.ts:174:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  diferença: - []
+  diferença: + [
+  diferença: +   "tarefas: falta código de recibo indisponivel em frasesDoRecibo",
+  diferença: +   "tarefas: falta exemplo do código de recibo indisponivel em respostas-do-servico.json",
+  diferença: +   "clickup: falta código de recibo conferir_antes em frasesDoRecibo",
+  diferença: +   "clickup: falta exemplo do código de recibo conferir_antes em respostas-do-servico.json",
+  diferença: +   "clickup: falta código de recibo ja_ha_mudanca em frasesDoRecibo",
+  diferença: +   "clickup: falta exemplo do código de recibo ja_ha_mudanca em respostas-do-servico.json",
+  diferença: +   "clickup: falta código de recibo nada_mudou em frasesDoRecibo",
+  diferença: +   "clickup: falta exemplo do código de recibo nada_mudou em respostas-do-servico.json",
+  diferença: + ]
+  diferença: +   "public.clickup_notice_channels",
+  diferença: +   "public.clickup_notice_events",
+  diferença: +   "public.clickup_notice_losses",
+  diferença: +   "public.clickup_notice_pending",
+  diferença: +   "public.clickup_notice_watermarks",
+  diferença: -   "clickup_notice_channels",
+  diferença: -   "clickup_notice_events",
+  diferença: -   "clickup_notice_losses",
+  diferença: -   "clickup_notice_pending",
+  diferença: -   "clickup_notice_watermarks",
+  diferença: -   "statement_import_maps",
+  diferença: -   "statement_import_rows",
+  diferença: - 403
