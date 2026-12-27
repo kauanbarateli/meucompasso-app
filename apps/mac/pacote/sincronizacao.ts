@@ -1,0 +1,181 @@
+import { type Fuso, fuso, instante } from "@app/base/tempo";
+import { catalogoLocalDeCaptura } from "@app/captura/local";
+import { FalhaDeDados, type FontesDaOperacao } from "@app/cliente/dados";
+import {
+  type CanalDaPonte,
+  type FalhaDaPonte,
+  type PortaDeDadosDoMac,
+  recusaDoPedido,
+} from "@app/cliente/mac";
+import { armazemPersistente, type LinhaDoArmazem } from "@app/sync/armazem";
+import { criarCicloDeSincronizacao } from "@app/sync/ciclo";
+import { criarMotor, type Resultado } from "@app/sync/motor";
+import type {
+  PedidoDeEnvio,
+  PedidoDeRecebimento,
+  Recibo,
+  RespostaDeEnvio,
+  RespostaDeRecebimento,
+} from "@app/sync/protocolo";
+import { catalogoLocalDeTarefas } from "@app/tarefas/local";
+import { capturasNoServico } from "./capturas-no-envio.ts";
+
+interface PaginaDoArmazem {
+  revisao: string;
+  linhas: LinhaDoArmazem[];
+  proxima: string | null;
+  fuso: string;
+}
+
+interface RespostaDaPonte<T> {
+  contract?: string;
+  ok?: boolean;
+  data?: T;
+  error?: { code: string; message: string };
+}
+
+function erroDaPonte(erro: unknown) {
+  if (erro instanceof FalhaDeDados) return { code: erro.codigo, message: erro.message };
+  return { code: "sem_resposta", message: "O serviço não respondeu." };
+}
+
+function sessaoOuTransporteParou(codigo: string) {
+  return [
+    "sem_internet",
+    "sem_resposta",
+    "indisponivel",
+    "limite",
+    "muitas_tentativas",
+    "aceite_pendente",
+    "sem_sessao",
+    "conta_excluida",
+    "conta_suspensa",
+    "app_desatualizado",
+  ].includes(codigo);
+}
+
+export function criarSincronizacaoDoMac(
+  canal: CanalDaPonte,
+  dados: PortaDeDadosDoMac,
+  fontes: FontesDaOperacao,
+  aoAtualizar: (resultado: Resultado) => void,
+  aoMudar: () => void,
+  falhaQueCobre: () => FalhaDaPonte | null,
+) {
+  let zona = fuso(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+  async function pedir<T>(action: string, campos: Record<string, unknown>): Promise<T> {
+    const pedido = { contract: "ponte-mac/v1", type: "copia", action, ...campos };
+    const recusa = recusaDoPedido(pedido);
+    if (recusa) throw new FalhaDeDados(recusa, "Não foi possível preparar o pedido da cópia.");
+    const resposta = (await canal.postMessage(pedido)) as RespostaDaPonte<T>;
+    if (resposta?.contract === "ponte-mac/v1" && resposta.ok && resposta.data !== undefined) {
+      return resposta.data;
+    }
+    if (resposta?.contract === "ponte-mac/v1" && resposta.error) {
+      throw new FalhaDeDados(resposta.error.code, resposta.error.message);
+    }
+    throw new FalhaDeDados("sem_resposta", "A cópia deste Mac não respondeu.");
+  }
+
+  const armazem = armazemPersistente(dados.conta, {
+    async carregar() {
+      const linhas: LinhaDoArmazem[] = [];
+      let depois: string | null = null;
+      let revisao: string | null = null;
+      do {
+        const lida: PaginaDoArmazem = await pedir("motorLer", { depois, revisao });
+        if (revisao !== null && revisao !== lida.revisao) {
+          throw new FalhaDeDados("copia_mudou", "Os dados mudaram. Confira de novo.");
+        }
+        linhas.push(...lida.linhas);
+        revisao = lida.revisao;
+        depois = lida.proxima;
+        zona = fuso(lida.fuso);
+      } while (depois !== null);
+      return { linhas, revisao };
+    },
+    async gravar(revisao, mudancas) {
+      const lida = await pedir<{ revisao: string }>("motorGravar", { revisao, mudancas });
+      return lida.revisao;
+    },
+  });
+
+  function exigirTelaLiberada() {
+    const falha = falhaQueCobre();
+    if (falha) throw new FalhaDeDados(falha.codigo, falha.mensagem);
+  }
+
+  async function receber(recebimento: PedidoDeRecebimento): Promise<RespostaDeRecebimento> {
+    try {
+      exigirTelaLiberada();
+      return (await dados.receberParaSincronizacao(recebimento)) as RespostaDeRecebimento;
+    } catch (erro) {
+      const error = erroDaPonte(erro);
+      if (error.code === "sem_internet" || error.code === "sem_resposta") throw erro;
+      return { contract: recebimento.contract, request_id: recebimento.request_id, error };
+    }
+  }
+
+  /** O app usa o mesmo ponto de comandos do navegador, um envelope por pedido. */
+  async function enviar(pedido: PedidoDeEnvio): Promise<RespostaDeEnvio> {
+    const results: Extract<RespostaDeEnvio, { results: unknown }>["results"] = [];
+    let parada: ReturnType<typeof erroDaPonte> | undefined;
+    for (const comando of pedido.commands) {
+      if (parada) {
+        results.push({ operation_id: comando.operation_id, error: parada });
+        continue;
+      }
+      try {
+        exigirTelaLiberada();
+        const receipt = (await dados.enviar({
+          ...comando,
+          created_at: instante(comando.created_at),
+        })) as Recibo;
+        if (
+          receipt.operation_id !== comando.operation_id ||
+          receipt.entity_id !== comando.entity_id
+        ) {
+          throw new FalhaDeDados("sem_resposta", "O recibo não corresponde ao envio.");
+        }
+        results.push({ operation_id: comando.operation_id, receipt });
+      } catch (erro) {
+        const error = erroDaPonte(erro);
+        if (sessaoOuTransporteParou(error.code)) {
+          if (!results.length)
+            return { contract: pedido.contract, request_id: pedido.request_id, error };
+          parada = error;
+        }
+        results.push({ operation_id: comando.operation_id, error });
+      }
+    }
+    return {
+      contract: pedido.contract,
+      request_id: pedido.request_id,
+      epoch: pedido.epoch,
+      server_time: fontes.relogio.agora(),
+      results,
+    };
+  }
+
+  const motor = criarMotor({
+    ...fontes,
+    armazem,
+    catalogo: { ...catalogoLocalDeTarefas, ...catalogoLocalDeCaptura },
+    transporte: { titular: dados.conta, enviar, receber },
+  });
+  // O ciclo avisa já na abertura, antes de quem o criou ter a referência: o aviso espera um passo.
+  const ciclo = criarCicloDeSincronizacao(motor, aoAtualizar, {
+    aoMudar: () => queueMicrotask(aoMudar),
+  });
+  return {
+    ...ciclo,
+    visao: motor.visao,
+    adotar: motor.adotar,
+    resolver: motor.resolver,
+    capturas: capturasNoServico(dados, fontes),
+    ultimaLeitura: () => armazem.transacao((tx) => tx.marcos().ultimaLeitura ?? null),
+    temLeituraConferida: () => armazem.transacao((tx) => Boolean(tx.marcos().ultimaLeitura)),
+    fuso: (): Fuso => zona,
+  };
+}
