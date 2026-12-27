@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "incremental": true,
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/config.tsbuildinfo"
+  },
+  "include": ["**/*.ts", "../*.ts", "../packages/*/tests/**/*.ts"],
+  "exclude": ["fronteiras/exemplos"]
+}

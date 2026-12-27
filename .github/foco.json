@@ -1,0 +1,1 @@
+{"testes": ["modules/financas/tests/ofx.test.ts", "modules/financas/tests/extrato.test.ts", "apps/web/tests/previa-extrato.banco.test.ts", "apps/web/tests/extrato-dados.banco.test.ts", "apps/web/tests/saida-em-cascata.banco.test.ts"]}
