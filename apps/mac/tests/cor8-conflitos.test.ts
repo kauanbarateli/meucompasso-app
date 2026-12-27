@@ -37,13 +37,13 @@ const FORMA: Record<
   concluirTarefa: contrato.conclusaoDeTarefa,
   reabrirTarefa: contrato.reaberturaDeTarefa,
 };
-const DE: Campos = {
+const DE = {
   status: "open",
   title: "A",
   description: "",
   due_on: "2026-12-27",
   due_time: null,
-};
+} satisfies Campos;
 let n = 0;
 async function mundo() {
   const relogio = relogioControlado(instante("2026-12-27T12:00:00.000Z"));
@@ -205,6 +205,11 @@ const OUTRO: Record<string, [string, Campos]> = {
   "prazo 30": ["editarTarefa", { due_on: "2026-12-30" }],
   "hora 12": ["editarTarefa", { due_on: "2026-12-27", due_time: "12:00" }],
 };
+function acao(tabela: Record<string, [string, Campos]>, nome: string): [string, Campos] {
+  const encontrada = tabela[nome];
+  if (!encontrada) throw new Error(`Ação ausente no cenário: ${nome}`);
+  return encontrada;
+}
 const cadeias: string[][] = [];
 const nomes = Object.keys(LOCAL);
 (function gerar(c: string[]) {
@@ -230,16 +235,20 @@ test("as escolhas dos conflitos preservam o resultado medido", async () => {
       for (const lado of ["meu", "outro"] as const) {
         const m = await mundo();
         m.est.boa = false;
-        for (const x of c) await m.local(LOCAL[x][0], LOCAL[x][1]);
-        m.outro(OUTRO[o][0], OUTRO[o][1]);
+        for (const x of c) {
+          const [comando, campos] = acao(LOCAL, x);
+          await m.local(comando, campos);
+        }
+        const [comandoOutro, camposOutro] = acao(OUTRO, o);
+        m.outro(comandoOutro, camposOutro);
         m.est.boa = true;
         await m.sinc();
         await m.sinc();
         await m.envio.atualizar();
         const quero: Campos = { ...m.reg().fields };
         let conflitos = 0;
-        const locais: Campos = Object.assign({}, ...c.map((x) => LOCAL[x][1]));
-        Object.assign(quero, { ...DE, ...OUTRO[o][1], ...locais });
+        const locais: Campos = Object.assign({}, ...c.map((x) => acao(LOCAL, x)[1]));
+        Object.assign(quero, { ...DE, ...camposOutro, ...locais });
         const antes = m.enviados.length;
         const passos: string[] = [];
         for (let i = 0; i < 4; i++) {
@@ -288,7 +297,7 @@ test("as escolhas dos conflitos preservam o resultado medido", async () => {
     .filter(([tipo]) => tipo !== "sem conflito")
     .reduce((n, [, quantidade]) => n + quantidade, 0);
   expect(conflitos).toBe(1144);
-  expect(placar.certo).toBeGreaterThanOrEqual(1080);
+  expect(placar.certo).toBeGreaterThanOrEqual(1144);
   expect(placar["efeito repetido"] ?? 0).toBe(0);
 }, 90000);
 
