@@ -1,0 +1,4 @@
+provas/foco-tipos-mc11-04-c (eace8252e8c17f8278652b19b9e242b67b987d40): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 40 s
