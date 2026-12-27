@@ -476,6 +476,57 @@ describe("consulta", () => {
 });
 
 describe("dados da conta", () => {
+  it("conta e pagina as ativas e as excluídas recentes do titular", async () => {
+    const local = await abrirTarefas();
+    try {
+      const titular = await local.pessoa();
+      const outra = await local.pessoa();
+      const dia = 24 * 60 * 60 * 1000;
+      const antiga = await criar(local, titular, { title: "Excluída há 31 dias" });
+      const apagarAntiga = await titular.comando("excluirTarefa", {
+        entity_id: antiga,
+        observed_version: 1,
+      });
+      expect(apagarAntiga.corpo.receipt.result).toBe("applied");
+      local.relogio.avancar(2 * dia);
+      const recente = await criar(local, titular, { title: "Excluída há 29 dias" });
+      const apagarRecente = await titular.comando("excluirTarefa", {
+        entity_id: recente,
+        observed_version: 1,
+      });
+      expect(apagarRecente.corpo.receipt.result).toBe("applied");
+      local.relogio.avancar(29 * dia);
+      const ativa = await criar(local, titular, { title: "Ainda ativa" });
+      await criar(local, outra, { title: "Privada de outra conta" });
+
+      await local.banco.comoPessoa(
+        titular.titular,
+        async (banco) => {
+          const contexto = {
+            banco,
+            titular: titular.titular,
+            agora: local.relogio.agora(),
+            fuso: "UTC",
+          } as Contexto;
+          const parte = tarefasNoServidor.dadosDaConta.partesAdicionais?.[0];
+          if (!parte) throw new Error("A exportação paginada de Tarefas não foi declarada.");
+          expect(await parte.contar(contexto)).toBe(2);
+          const primeira = await parte.ler(contexto, null, 1);
+          expect(primeira.linhas).toEqual([
+            expect.objectContaining({ id: recente, deleted_at: expect.any(Date) }),
+          ]);
+          expect(primeira.depois).toBe(recente);
+          const ultima = await parte.ler(contexto, primeira.depois, 1);
+          expect(ultima.linhas).toEqual([expect.objectContaining({ id: ativa, deleted_at: null })]);
+          expect(ultima.depois).toBeNull();
+        },
+        { retrato: true },
+      );
+    } finally {
+      await local.fechar();
+    }
+  });
+
   it("exporta e exclui só o que é do titular", async () => {
     const b = await ambiente.pessoa();
     await criar(ambiente, a, { title: "De A" });
@@ -488,7 +539,15 @@ describe("dados da conta", () => {
           fuso: "UTC",
           agora: ambiente.relogio.agora(),
         };
-        return (await tarefasNoServidor.dadosDaConta[acao](contexto as Contexto)) as T;
+        if (acao === "excluir") {
+          return (await tarefasNoServidor.dadosDaConta.excluir(contexto as Contexto)) as T;
+        }
+        const parte = tarefasNoServidor.dadosDaConta.partesAdicionais?.find(
+          ({ tipo }) => tipo === "tarefas",
+        );
+        if (!parte) throw new Error("A exportação paginada de Tarefas não foi declarada.");
+        const pagina = await parte.ler(contexto as Contexto, null, 100);
+        return { tarefas: pagina.linhas } as T;
       });
 
     expect(await como(b, "exportar")).toEqual({

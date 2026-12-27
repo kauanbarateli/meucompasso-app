@@ -17,6 +17,13 @@ O roteiro de navegador da vitrine roda à parte: após `pnpm --filter @app/web v
 - Commits em português, objetivos, com o verbo no presente e **sem coautoria nem assinatura de ferramenta**.
 - Uma branch por ticket. Não descarte trabalho que você não criou.
 
+## Criar módulo
+
+1. Rode `pnpm novo-modulo` na raiz e informe um identificador minúsculo, sem acentos ou espaços (por exemplo, `notas-pessoais`).
+2. Responda se a área precisa funcionar sem internet. A resposta inclui ou omite `local.ts` e define o estado de rede nas duas cascas.
+3. Confira a tela vazia, o lugar em Ajustes, o registro do servidor, os manifests das cascas e a linha sem dependências em `config/fronteiras/mapa-de-modulos.json`.
+4. Rode o teste gerado e `pnpm verificar`. O comando mostra os módulos tocados; para três ou mais, registre o motivo na revisão.
+
 ## Fronteiras
 
 Cada área do produto é um módulo em `modules/`, com poucas portas na raiz da pasta e o interior em `lib/`. `apps/` monta, `modules/` decide, `packages/` não conhece o produto. Regras e motivos: [config/fronteiras](config/fronteiras/README.md).

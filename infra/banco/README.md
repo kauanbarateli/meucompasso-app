@@ -60,6 +60,12 @@ Só no banco local desta cópia, na base `app`. No serviço publicado ainda não
 
 `migracoes/AAAAMMDDHHMM_nome.sql`, aplicadas em ordem, cada uma em uma transação. Sempre aditivas. Arquivo já aplicado não muda: a migração seguinte corrige.
 
+**A publicação recusa o que não é só aditivo** (`node infra/publicacao/migracoes.ts`, e um teste no `pnpm verificar`): apagar, renomear, trocar tipo, passar a exigir valor, coluna obrigatória sem padrão, regra ou unicidade em tabela que já existe, retirar permissão do serviço, repetir o horário de outro arquivo, `EXECUTE` de texto dentro de um `DO` (o de `GRANT` e o de gatilho passam) e `DO` com o corpo entre aspas simples.
+
+**Em dois passos, um arquivo cada:** a regra entra com `NOT VALID` e o arquivo seguinte faz `VALIDATE CONSTRAINT`; a coluna nova nasce aceitando vazio ou com valor padrão. Unicidade em tabela que já existe e passar a exigir valor não têm essa saída: combine antes de escrever.
+
+**Exceção** é pelo nome do arquivo e pelo resumo do conteúdo, com o motivo, em `infra/publicacao/migracoes-aceitas.json`, e passa por revisão. Cabe quando as linhas existentes e o código publicado cumprem a regra sem mudar nada **e** ainda não houve publicação; depois da primeira, são os dois passos.
+
 As tabelas de login são o SQL que a biblioteca gera. Ao atualizá-la, o teste `o esquema da identidade é o que a biblioteca de login espera` diz o que falta, e isso vira migração nova.
 
 ## Chaves privadas pendentes de remoção

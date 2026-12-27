@@ -202,6 +202,12 @@
   font: var(--mc-type-corpo);
 }
 
+.drive-leitura-pendente {
+  display: block;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
 .drive-nome {
   display: flex;
   gap: var(--mc-space-14);

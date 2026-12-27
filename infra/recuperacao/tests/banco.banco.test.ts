@@ -10,6 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import transcricaoSintetica from "../../../contracts/timbro/v1/transcricao.exemplo.json" with {
+  type: "json",
+};
 import { conteiner } from "../../banco/conteiner.ts";
 import { semear } from "../../banco/sementes.ts";
 import { contextoDoEnsaio } from "../ambiente.ts";
@@ -468,6 +471,41 @@ it("o diagnóstico da conferência aponta a tabela divergente", async () => {
   }
 });
 
+async function semearTranscricao(base: string, titular: string) {
+  await cenario.sql(
+    base,
+    `
+    WITH entrada AS (
+      INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+      VALUES ($1, gen_random_uuid(), 'Transcrição sintética da recuperação', now(), 'timbro')
+      RETURNING owner_id, id
+    ), documento AS (
+      INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+      SELECT owner_id, id, $2::jsonb, octet_length($2::text) FROM entrada
+      RETURNING owner_id, id
+    ), publicacao AS (
+      INSERT INTO meeting_publications
+        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
+      SELECT owner_id, $3, $4, 'timbro-sintetico', 'manual', '1', now(), id,
+             decode(repeat('01', 32), 'hex')
+      FROM documento
+      RETURNING owner_id, client_id, id, document_id
+    ), trabalho AS (
+      INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+      SELECT owner_id, gen_random_uuid(), 'reunioes', 'transcricao', document_id, now() FROM publicacao
+    )
+    INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+    SELECT owner_id, client_id, gen_random_uuid(), id, now() FROM publicacao
+  `,
+    [
+      titular,
+      JSON.stringify(transcricaoSintetica),
+      transcricaoSintetica.publicationId,
+      transcricaoSintetica.sessionId,
+    ],
+  );
+}
+
 it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   const origem = await cenario.origem({ semear: false });
   const { armazem } = destino();
@@ -523,6 +561,13 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          (owner_id, id, kind, provider, connection_id, content, changed_channel, changed_at, proposed_at)
        SELECT owner_id, gen_random_uuid(), 'enviar', 'simulado', gen_random_uuid(), '{}', 'web', now(), now()
          FROM accounts LIMIT 1`,
+    `INSERT INTO account_exports (owner_id, id, requested_at, source_plan)
+       SELECT owner_id, gen_random_uuid(), now(), ARRAY['identidade:perfil'] FROM accounts LIMIT 1`,
+    `INSERT INTO account_export_files (owner_id, export_id, attempt_id, kind, source, position, size)
+       SELECT owner_id, id, gen_random_uuid(), 'fragment', 0, 1, 1 FROM account_exports LIMIT 1`,
+    `INSERT INTO account_export_file_plan (owner_id, export_id, position, metadata)
+       SELECT owner_id, id, 1, '{"name":"arquivo sintético"}' FROM account_exports LIMIT 1`,
+
     `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
          changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), 'tarefas', 'prova', TRUE, 1, now(), 'web'
@@ -549,7 +594,20 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   }
 
   // A cópia trata as credenciais como bytes opacos. Os bytes do ensaio são sintéticos.
+  const envelope = Buffer.alloc(61);
+  envelope[0] = 1;
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO vaults (
+       owner_id, id, vault_id, version, format, state, kdf, password_salt,
+       password_envelope, password_verifier_hash, recovery_envelope, recovery_verifier_hash,
+       key_proof_hash, pass_proof_hash, changed_at, changed_channel
+     ) VALUES ($1, gen_random_uuid(), gen_random_uuid(), 1, 1, 'unconfirmed', '{}',
+               $2, $3, $4, $3, $4, $4, $4, now(), 'web')`,
+    [a, Buffer.alloc(16), envelope, Buffer.alloc(32)],
+  );
   for (const sql of [
+    `INSERT INTO vault_retired_ids (owner_id, vault_id) VALUES ($1, gen_random_uuid())`,
     `INSERT INTO connections
        (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
        VALUES ($1, gen_random_uuid(), 'google', 'conta-da-copia',
@@ -582,6 +640,8 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   ]) {
     await cenario.sql(origem.base, sql, [a]);
   }
+
+  await semearTranscricao(origem.base, a as string);
 
   const catalogo = await cenario.sql<{ tabela: string }>(
     origem.base,
@@ -1122,6 +1182,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
       email: "b@exemplo.invalid",
       titular: titularB,
     });
+    await semearTranscricao(origem.base, titularB);
     await copiar({
       origem: origem.servidor,
       armazem,
@@ -1179,6 +1240,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
               (SELECT count(*) FROM identity.verification)::int AS links`,
     );
     expect(restam).toEqual([{ aparelhos: 0, aceites: 0, tokens: 0, links: 0 }]);
+    expect(await cenario.sql(base, "SELECT id FROM jobs WHERE kind = 'reunioes'")).toEqual([]);
     await expect(cenario.entrar(base, "b@exemplo.invalid")).rejects.toThrow();
   });
 
