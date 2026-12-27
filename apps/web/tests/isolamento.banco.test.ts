@@ -155,10 +155,42 @@ const ENTIDADES = [
       { comando: "editarItemDoDrive", changes: { trashed: { seen: true, next: false } } },
     ],
   },
+  {
+    tipo: "contaapagar",
+    tabela: "bills",
+    criar: "criarContaAPagar",
+    editar: "editarContaAPagar",
+    excluir: "excluirContaAPagar",
+    detalhe: "detalheDaConta",
+    lista: "contasDoMes",
+    campo: "name",
+    valor: (nome: string) => nome,
+    parametrosDaLista: {},
+    listaVazia: {
+      hoje: "2026-03-16",
+      mes: "2026-03",
+      contas: [],
+      aPagar: 0,
+      vencidas: [],
+      vencidasAPagar: 0,
+    },
+    camposDeExclusao: {},
+    resto: {
+      amount_cents: { next: 14800 },
+      due_on: { next: "2027-03-18" },
+      alert_time: { next: null },
+    },
+    proprios: [
+      { comando: "pagarConta", changes: { paid_on: { seen: null, next: "2026-03-16" } } },
+      { comando: "desfazerPagamento", changes: { paid_on: { seen: "2026-03-16", next: null } } },
+      { comando: "restaurarContaAPagar", changes: { deleted: { seen: true, next: false } } },
+    ],
+  },
 ] as const;
 
 const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
 const ENTIDADES_DA_CONTA = ["perfilDaConta"] as const;
+const ENTIDADES_DOS_AVISOS = ["aviso", "escolha_de_aviso", "preferencia_de_aviso"] as const;
 
 let ambiente: Ambiente;
 let a: Pessoa;
@@ -204,6 +236,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   const registradas = new Set(comandos().map((comando) => comando.entidade.tipo));
   expect([...registradas].sort()).toEqual(
     [
+      "aparencia",
       "calendarioDoGoogle",
       "cofre",
       "conexao",
@@ -213,8 +246,29 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,
+      ...ENTIDADES_DOS_AVISOS,
     ].sort(),
   );
+});
+
+it("B não altera a aparência de A nem obtém seu recibo", async () => {
+  const mudanca = a.envelope("mudarAparencia", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { theme: { seen: "sistema", next: "grafite" } },
+  });
+  expect((await a.enviar(mudanca)).corpo.receipt.result).toBe("applied");
+  const antes = await linhasDe("appearance", a.titular);
+  for (const id of [a.titular, ambiente.novoId()]) {
+    const resposta = await b.comando("mudarAparencia", {
+      entity_id: id,
+      observed_version: 2,
+      changes: { theme: { seen: "grafite", next: "claro" } },
+    });
+    expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  }
+  expect(await linhasDe("appearance", a.titular)).toEqual(antes);
+  expect((await b.consulta("minhaConta")).corpo.data.aparencia.theme).toBe("sistema");
 });
 
 it("B não lê nem altera o perfil de A", async () => {
@@ -249,6 +303,63 @@ it("B não desconecta a conta conectada de A pelo registro da montagem", async (
     expect(resposta.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
   }
   expect(await linhasDe("connections", a.titular)).toEqual(antes);
+});
+
+it("B não vê nem altera o aviso, a escolha e a preferência de A", async () => {
+  const tarefa = ambiente.novoId();
+  const preferencia = ambiente.novoId();
+  for (const [comando, dados] of [
+    [
+      "criarTarefa",
+      {
+        entity_id: tarefa,
+        changes: {
+          title: { next: "Com aviso de A" },
+          description: { next: "" },
+          due_on: { next: "2027-03-18" },
+        },
+      },
+    ],
+    [
+      "marcarAviso",
+      {
+        entity_id: tarefa,
+        changes: { item_type: { next: "tarefa" }, lead: { next: "na_hora" }, hour: { next: null } },
+      },
+    ],
+    [
+      "criarPreferenciaDeAviso",
+      {
+        entity_id: preferencia,
+        changes: { item_type: { next: "tarefa" }, enabled: { next: true } },
+      },
+    ],
+  ] as const) {
+    const feito = await a.comando(comando, dados);
+    expect(feito.corpo.receipt.result, comando).toBe("applied");
+  }
+  const tabelas = ["notices", "notice_choices", "notice_types"];
+  const deA = () => Promise.all(tabelas.map((tabela) => linhasDe(tabela, a.titular)));
+  const antes = await deA();
+  const aviso = antes[0]?.[0]?.id as string;
+
+  for (const [comando, entity_id, changes] of [
+    ["mudarAviso", tarefa, { lead: { seen: "na_hora", next: null } }],
+    ["adiarAviso", aviso, { snooze: { seen: null, next: "10_minutos" } }],
+    ["marcarAvisoVisto", aviso, { seen: { seen: false, next: true } }],
+    ["editarPreferenciaDeAviso", preferencia, { enabled: { seen: true, next: false } }],
+  ] as const) {
+    const resposta = await b.comando(comando, { entity_id, observed_version: 1, changes });
+    expect(resposta.corpo.receipt, comando).toMatchObject({
+      result: "rejected",
+      code: "nao_encontrado",
+    });
+  }
+  expect((await b.consulta("centralDeAvisos")).corpo.data).toMatchObject({
+    proximos: [],
+    historico: [],
+  });
+  expect(await deA()).toEqual(antes);
 });
 
 describe.each(ENTIDADES)("$tipo", (entidade) => {
@@ -338,6 +449,7 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
       const { data } = (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo;
       if (entidade.tipo === "reserva") return data.schedule;
       if (entidade.tipo === "habito") return data.name;
+      if (entidade.tipo === "contaapagar") return data.nome;
       return (entidade.tipo === "evento" ? data.definition : data).title;
     };
     expect(await valorDoDetalhe(b)).toEqual(entidade.valor("De B"));
@@ -688,6 +800,14 @@ describe("toda tabela com dado de pessoa", () => {
         banco,
       );
     });
+    const contaAntes = await a.consulta("minhaConta");
+    const aparencia = contaAntes.corpo.data.aparencia;
+    const escolha = await a.comando("mudarAparencia", {
+      entity_id: a.titular,
+      observed_version: aparencia.version,
+      changes: { transparency: { seen: aparencia.transparency, next: !aparencia.transparency } },
+    });
+    expect(escolha.corpo.receipt.result).toBe("applied");
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);
       expect(antes.length, `${tabela} sem linha de A`).toBeGreaterThan(0);

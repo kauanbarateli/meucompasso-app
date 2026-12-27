@@ -62,14 +62,14 @@ export default {
           paraQue:
             "Avisar na hora que você pediu: quanto tempo antes, a que horas, quando tocou, se você viu e que tipos você desligou.",
           prazo:
-            "Os avisos saem 90 dias depois da hora deles. O que você pediu e o que desligou ficam enquanto a conta existir.",
+            "Os avisos saem na limpeza diária, em até 93 dias depois da hora deles. O que você pediu e o que desligou ficam enquanto a conta existir.",
         },
         {
           nome: "Suas contas a pagar",
           paraQue:
             "Mostrar o que falta pagar e avisar na hora que você escolheu: nome, valor, vencimento, hora do aviso e os pagamentos que você registrou. Nenhum dinheiro é movido.",
           prazo:
-            "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão, e a limpeza diária a apaga depois.",
+            "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão. A limpeza diária apaga a conta a pagar em até 33 dias após a exclusão.",
         },
         {
           nome: "Seus eventos e reservas na Agenda",
@@ -162,7 +162,9 @@ export default {
     },
     {
       titulo: "Cookie",
-      paragrafos: ["Usamos cookie para manter você conectado. Não há cookie de propaganda."],
+      paragrafos: [
+        "Usamos cookie para manter você conectado. Outro guarda apenas tema, transparência e movimento neste navegador, por até um ano, inclusive após sair, para aplicar a aparência ao abrir. Ele não identifica sua conta. Não há cookie de propaganda.",
+      ],
     },
     {
       titulo: "Quem recebe os seus dados",
@@ -244,6 +246,11 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
+          nome: "As escolhas de tema, transparência e movimento.",
+          paraQue: "Aplicar a aparência escolhida nos aparelhos.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "Que versão de cada texto você aceitou, e quando.",
           paraQue: "Provar o que foi aceito e pedir de novo quando o texto mudar.",
           prazo: "Enquanto a conta existir.",
@@ -278,7 +285,8 @@ export default {
         {
           nome: "Os seus avisos: quando cada um toca, quando tocou e se você viu.",
           paraQue: "Avisar na hora que você pediu e mostrar o que já passou.",
-          prazo: "90 dias depois da hora do aviso, ou até a exclusão da conta.",
+          prazo:
+            "Saem na limpeza diária, em até 93 dias depois da hora do aviso, ou na exclusão da conta.",
         },
         {
           nome: "O aviso que você pediu para cada item: quanto tempo antes e a que horas.",
@@ -294,7 +302,7 @@ export default {
           nome: "As suas contas a pagar: o nome, o valor, o vencimento e a hora do aviso.",
           paraQue: "Mostrar o que falta pagar e avisar na hora que você escolheu.",
           prazo:
-            "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão, e a limpeza diária a apaga depois.",
+            "Enquanto a conta existir. Você pode restaurar uma conta a pagar até o 30º dia após a exclusão. A limpeza diária apaga a conta a pagar em até 33 dias após a exclusão.",
         },
         {
           nome: "Os pagamentos que você registrou, com o valor e o dia, e os que desfez.",

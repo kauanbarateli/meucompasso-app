@@ -33,7 +33,7 @@ export function Linhas({
               <span className="financas-nome">
                 <span>{conta.nome}</span>
                 <span className="financas-situacao">
-                  <Icone nome={tom === "paga" ? "concluido" : "sino"} tamanho={13} />
+                  <Icone nome={tom === "paga" ? "concluido" : "sino"} tamanho={14} />
                   {texto}
                 </span>
               </span>

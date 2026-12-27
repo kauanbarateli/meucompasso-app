@@ -253,7 +253,10 @@ describe("adiar, ver e desligar", () => {
     expect(await central(a)).toMatchObject({
       proximos: [],
       historico: [{ horario: AS_17 }],
-      tipos: [{ tipo: "tarefa", ligado: false }],
+      tipos: [
+        { tipo: "tarefa", ligado: false },
+        { tipo: "contaapagar", ligado: true },
+      ],
     });
 
     await aplicar(a, "editarPreferenciaDeAviso", {

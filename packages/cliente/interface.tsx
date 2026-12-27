@@ -11,6 +11,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -381,6 +382,27 @@ export function useProtegerRascunho(ativo: boolean) {
   }, [janelas, ativo]);
 }
 
+/** A mesma porta, que avisa quem pediu quando um comando é aplicado. */
+const contandoEnvios = (porta: PortaDeDados, ouvintes: ReadonlySet<() => void>): PortaDeDados => ({
+  ...porta,
+  async enviar(operacao) {
+    const recibo = await porta.enviar(operacao);
+    if (recibo.result === "applied") for (const ouvinte of ouvintes) ouvinte();
+    return recibo;
+  },
+});
+
+const ContextoDosEnvios = createContext<Set<() => void> | null>(null);
+
+/** Para o que fica na tela e muda com um comando de outro módulo, como o número do sino. */
+export function useDepoisDeEnviar(fazer: () => void) {
+  const ouvintes = useContext(ContextoDosEnvios);
+  useEffect(() => {
+    ouvintes?.add(fazer);
+    return () => void ouvintes?.delete(fazer);
+  }, [ouvintes, fazer]);
+}
+
 export function useCliente(): Cliente {
   const cliente = useContext(Contexto);
   if (!cliente) throw new Error("Falta o ProvedorDoCliente em volta da tela.");
@@ -403,6 +425,8 @@ export function ProvedorDoCliente({
   const [aguardandoHistorico, setAguardandoHistorico] = useState(false);
   const [janelas] = useState(() => cliente.registroDeJanelas ?? criarRegistroDeJanelas());
   const [memoria] = useState(criarMemoriaDaConta);
+  const [ouvintes] = useState(() => new Set<() => void>());
+  const porta = useMemo(() => contandoEnvios(cliente.dados, ouvintes), [cliente.dados, ouvintes]);
   const voltaDaPaginaPedida = useRef(false);
   useLayoutEffect(() => {
     if (!janelaDaPaginaAnterior || !history.state?.[MARCA_DA_JANELA]) return;
@@ -469,12 +493,14 @@ export function ProvedorDoCliente({
   }, [consultas]);
   if (aguardandoHistorico) return null;
   return (
-    <Contexto.Provider value={{ ...cliente, navegacao }}>
+    <Contexto.Provider value={{ ...cliente, dados: porta, navegacao }}>
       <QueryClientProvider client={consultas}>
         <ContextoDeJanelas.Provider value={janelas}>
           <ContextoDaMemoria.Provider value={memoria}>
             <GuardaDaMemoria />
-            <GerenteDoDia>{children}</GerenteDoDia>
+            <ContextoDosEnvios.Provider value={ouvintes}>
+              <GerenteDoDia>{children}</GerenteDoDia>
+            </ContextoDosEnvios.Provider>
           </ContextoDaMemoria.Provider>
         </ContextoDeJanelas.Provider>
       </QueryClientProvider>

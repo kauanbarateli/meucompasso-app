@@ -24,7 +24,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "Os seus avisos: quando cada um toca, quando tocou e se você viu.",
     para: "Avisar na hora que você pediu e mostrar o que já passou.",
-    prazo: "90 dias depois da hora do aviso, ou até a exclusão da conta.",
+    prazo:
+      "Saem na limpeza diária, em até 93 dias depois da hora do aviso, ou na exclusão da conta.",
     recebe,
   },
   {

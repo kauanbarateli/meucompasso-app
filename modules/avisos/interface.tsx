@@ -2,9 +2,9 @@
 
 /** O sino com a Central, o aviso da tarefa, os Ajustes e a prévia da troca de fuso. */
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente, useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta, useDepoisDeEnviar } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, Selecao, TelaEstado } from "@app/ui";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { respostaCentral, respostaPreferencias, respostaPrevia } from "./contrato.ts";
 import { Central, type EnderecoDoItem } from "./lib/central.tsx";
 import { useEnvio } from "./lib/envio.ts";
@@ -30,15 +30,47 @@ const lerPreferencias = validar(respostaPreferencias, "Não foi possível ler os
 const semPermissao = (erro: unknown) =>
   erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
 
+/** A fila marca e toca o aviso logo depois da resposta: a leitura espera um pouco por ela. */
+const FOLGA_DA_FILA_MS = 3_000;
+const CONFERIR_O_RELOGIO_EM_MS = 60_000;
+
+/** Com a tela parada não há consulta: ela fica marcada para a hora do próximo aviso. */
+function useLerNaHora(proximo: number | null, revalidar: () => Promise<void>) {
+  const { relogio } = useCliente();
+  useEffect(() => {
+    if (proximo === null) return;
+    let temporizador: ReturnType<typeof setTimeout>;
+    // O temporizador não conta o tempo de repouso: confere o relógio sem perguntar ao serviço.
+    const conferir = () => {
+      const falta = proximo + FOLGA_DA_FILA_MS - Date.parse(relogio.agora());
+      if (falta <= 0) void revalidar();
+      temporizador = setTimeout(
+        conferir,
+        falta <= 0 ? CONFERIR_O_RELOGIO_EM_MS : Math.min(falta, CONFERIR_O_RELOGIO_EM_MS),
+      );
+    };
+    conferir();
+    return () => clearTimeout(temporizador);
+  }, [proximo, relogio, revalidar]);
+
+  // Um comando pode marcar ou tirar um aviso, e a hora do próximo muda.
+  const depois = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useDepoisDeEnviar(
+    useCallback(() => {
+      clearTimeout(depois.current);
+      depois.current = setTimeout(() => void revalidar(), FOLGA_DA_FILA_MS);
+    }, [revalidar]),
+  );
+  useEffect(() => () => clearTimeout(depois.current), []);
+}
+
 export function SinoDeAvisos({ enderecoDoItem }: { enderecoDoItem: EnderecoDoItem }) {
-  const consulta = useConsulta("centralDeAvisos", { validar: lerCentral });
+  // A virada do dia não muda a contagem: a Central relê ao abrir.
+  const consulta = useConsulta("centralDeAvisos", { validar: lerCentral, mudaComDia: false });
   const { revalidar } = consulta;
   const [aberta, setAberta] = useState<HTMLElement | null>(null);
-  // A hora de um aviso chega com a tela parada: a contagem se confere a cada minuto.
-  useEffect(() => {
-    const relogio = setInterval(() => void revalidar(), 60_000);
-    return () => clearInterval(relogio);
-  }, [revalidar]);
+  const horas = (consulta.dados?.proximos ?? []).map(({ devido }) => Date.parse(devido));
+  useLerNaHora(horas.length ? Math.min(...horas) : null, revalidar);
   const naoVistos = consulta.dados?.naoVistos ?? 0;
   return (
     <>

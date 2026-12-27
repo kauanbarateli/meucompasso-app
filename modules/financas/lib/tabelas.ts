@@ -18,6 +18,7 @@ interface Tabelas {
   bill_payments: {
     owner_id: string;
     id: string;
+    version: Generated<number>;
     bill_id: string;
     amount_cents: number;
     paid_on: string;

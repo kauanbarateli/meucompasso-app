@@ -71,7 +71,7 @@ export function entidades(ids: GeradorDeIds) {
       if (paid_on === null) {
         await banco
           .updateTable("bill_payments")
-          .set({ undone_at: agora })
+          .set({ undone_at: agora, version: sql<number>`version + 1` })
           .where("owner_id", "=", contexto.titular)
           .where("bill_id", "=", id)
           .where("undone_at", "is", null)
