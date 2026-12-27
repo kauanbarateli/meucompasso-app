@@ -1,0 +1,5 @@
+provas/foco-agenda-tela-289 (c8d32384e6e0c929b73a5d481fca9630df551d62): VERMELHO
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 338 s, 102 passaram, 2 falharam, 64 pulados
+  2x [next] agenda-google.spec.ts › sem transcrição confirmada cria uma nota só com o título do evento ⇒ linha 366: Error: expect(page).toHaveURL(expected) failed Expected pattern: /\/notas/ Received string: "http://localhost:23320/agenda?semana=2026-12-21" Timeout: 5000ms Call log: - Expect "toHaveURL" with timeout 5000ms 14 × locator resolved to <html lang="pt-BR" data-vigia="">…</html> - unexpected 
