@@ -1,4 +1,12 @@
-provas/foco-aparencia (a55e3cd671e5d2a92c69d63430f079aedc796f72): VERDE
-minutos: 1
+provas/foco-aparencia (f42c1cdc1bbd418de7a3308f91c8dcb82fce154c): VERMELHO
+minutos: 3
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 38 s, 190 passaram, 0 falharam, 0 pulados
+foco: failure, 138 s, 264 passaram, 8 falharam, 4 pulados
+  1x [next] aparencia.spec.ts › volta à escolha anterior e avisa quando o envio não chega ⇒ linha 29: Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "Sem resposta" Error: strict mode violation: getByRole('alert') resolved to 3 elements: 1) <span role="alert" class="leitor" aria-atomic="true" aria-live="assertive" aria-label="Erros de a
+  1x [memoria] aparencia.spec.ts › volta à escolha anterior e avisa quando o envio não chega ⇒ linha 29: Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "Sem resposta" Error: strict mode violation: getByRole('alert') resolved to 3 elements: 1) <span role="alert" class="leitor" aria-atomic="true" aria-live="assertive" aria-label="Erros de a
+  1x [next-safari] aparencia.spec.ts › volta à escolha anterior e avisa quando o envio não chega ⇒ linha 29: Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "Sem resposta" Error: strict mode violation: getByRole('alert') resolved to 3 elements: 1) <span role="alert" class="leitor" aria-atomic="true" aria-live="assertive" aria-label="Erros de a
+  1x [safari] aparencia.spec.ts › volta à escolha anterior e avisa quando o envio não chega ⇒ linha 29: Error: expect(locator).toContainText(expected) failed Locator: getByRole('alert') Expected substring: "Sem resposta" Error: strict mode violation: getByRole('alert') resolved to 3 elements: 1) <span role="alert" class="leitor" aria-atomic="true" aria-live="assertive" aria-label="Erros de a
+  1x [next] aparencia.spec.ts › redução do sistema prevalece sobre a escolha ⇒ linha 43: Error: expect(received).toBe(expected) // Object.is equality Expected: "0ms" Received: "0s"
+  1x [memoria] aparencia.spec.ts › redução do sistema prevalece sobre a escolha ⇒ linha 43: Error: expect(received).toBe(expected) // Object.is equality Expected: "0ms" Received: "0s"
+  1x [next-safari] aparencia.spec.ts › redução do sistema prevalece sobre a escolha ⇒ linha 43: Error: expect(received).toBe(expected) // Object.is equality Expected: "0ms" Received: "0s"
+  1x [safari] aparencia.spec.ts › redução do sistema prevalece sobre a escolha ⇒ linha 43: Error: expect(received).toBe(expected) // Object.is equality Expected: "0ms" Received: "0s"
