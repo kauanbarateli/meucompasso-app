@@ -1,18 +1,6 @@
-provas/foco-captura (88aee46b2f24acc460384efa69e810a8a4525115): VERMELHO
-minutos: 7
+provas/foco-captura (93b5b2bf974b3894199a9c458ceb34c79eb3aa1b): VERMELHO
+minutos: 3
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 364 s, 1190 passaram, 8 falharam, 17 pulados
+foco: failure, 165 s, 492 passaram, 2 falharam, 15 pulados
   1x [next] captura.spec.ts › abre, recebe o foco e salva só pelo teclado ⇒ linha 23: Error: expect(locator).toBeFocused() failed Locator: getByRole('dialog', { name: 'Capturar' }).getByLabel('O que você quer guardar?') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" getByRole('dialog', { name: 'Capturar' }).getByLabel('O que v
   1x [next] captura.spec.ts › fechar com texto pergunta, e o foco volta a quem abriu ⇒ linha 43: Error: expect(locator).toBeFocused() failed Locator: getByRole('dialog', { name: 'Capturar' }).getByLabel('O que você quer guardar?') Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" getByRole('dialog', { name: 'Capturar' }).getByLabel('O que você quer 
-  1x [next] captura.spec.ts › com destino, vira tarefa que diz de onde veio ⇒ linha 61: Error: expect(locator).toContainText(expected) failed Locator: locator('.captura-aviso') Expected substring: "Virou tarefa." Timeout: 5000ms Error: element(s) not found Call log: - Expect "toContainText" locator('.captura-aviso') with timeout 5000ms - waiting for locator('.captura-aviso')
-  1x [next] captura.spec.ts › desfazer no aviso devolve a captura às pendentes ⇒ linha ?: Test timeout of 30000ms exceeded.
-  1x [next] captura.spec.ts › perder a resposta e salvar de novo não duplica ⇒ linha 94: Error: expect(locator).toHaveCount(expected) failed Locator: getByRole('dialog', { name: 'Capturar' }) Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect "toHaveCount" getByRole('dialog', { name: 'Capturar' }) with timeout 5000ms - waiting for getByRole('dialog', { name: 'Capturar'
-  1x [next] captura.spec.ts › na página, converte em livro, arquiva e exclui com volta ⇒ linha 104: Error: expect(locator).toHaveCount(expected) failed Locator: getByRole('dialog', { name: 'Capturar' }) Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect "toHaveCount" getByRole('dialog', { name: 'Capturar' }) with timeout 5000ms - waiting for getByRole('dialog', { name: 'Capturar
-  1x mantém a preferência até a exclusão definitiva e exporta a ordem como número ⇒ AssertionError: expected { posicoes: [] } to match object { Object (tarefas) } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2
-  1x exporta a excluída, apaga na exclusão da conta e permite restauração repetida ⇒ AssertionError: expected undefined to deeply equal ArrayContaining{…} at /home/runner/work/meucompasso-app/meucompasso-app/modules/tarefas/tests/servidor-extra-mc06-01.banco.test.ts:58:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work
-  diferença: -   "tarefas": [
-  diferença: -     {
-  diferença: -       "id": "019cf6f2-4b00-7dd3-84c2-d541deb33c8f",
-  diferença: -     },
-  diferença: -   ],
-  diferença: +   "posicoes": [],
