@@ -514,3 +514,8 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
     },
   });
 }
+
+/** A autorização de fotos também respeita a escolha de origens visíveis da Agenda. */
+export async function podeMostrarFotoDaConta(contexto: Contexto, conexao: Id) {
+  return !(await preferenciasGoogle(contexto)).filter.hidden_connections.includes(conexao);
+}

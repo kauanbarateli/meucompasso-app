@@ -143,6 +143,7 @@ public enum Ponte {
     private static let parametrosObrigatorios = [
         "arquivosGoogle": ["conexao"], "navegarDriveGoogle": ["conexao"],
         "eventosDoGoogle": ["conexao"],
+        "fotoDoParticipante": ["conexao", "evento", "indice"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
         "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "resumoDaReuniao": ["id"],
         "buscar": ["termo"],
@@ -162,6 +163,7 @@ public enum Ponte {
         "tarefaNoClickUp": ["identificador": "[A-Za-z0-9_-]{1,64}", "conexao": formatoDeIdentificador],
         "eventosDoGoogle": ["conexao": formatoDeIdentificador, "atualizar": "true|false"],
         "candidatosDeVinculoDeTranscricao": ["id": formatoDeIdentificador],
+        "fotoDoParticipante": ["conexao": formatoDeIdentificador, "evento": formatoDeIdentificador, "indice": "0|[1-9][0-9]{0,2}"],
         "detalheDaTranscricao": ["id": formatoDeIdentificador],
         "trechosDaTranscricao": ["id": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,5}"],
         "avisoDoItem": ["tipo": "[a-z]{1,40}", "id": formatoDeIdentificador],

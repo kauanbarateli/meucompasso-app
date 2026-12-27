@@ -3,6 +3,7 @@
  * pessoa sintética que autoriza neles. Os testes entram pelas portas e pela API.
  */
 import { randomBytes } from "node:crypto";
+import { podeMostrarFotoDaConta } from "@app/agenda/servidor";
 import type { Id } from "@app/base/identificadores";
 import { fuso } from "@app/base/tempo";
 import {
@@ -50,7 +51,7 @@ export interface Bancada {
     servico: string,
     reconectar?: Id,
     origem?: string,
-    finalidade?: "drive" | "drive_amplo",
+    finalidade?: "drive" | "drive_amplo" | "fotos",
   ): Promise<Response>;
   voltarNaApi(pessoa: Pessoa, servico: string, volta: string): Promise<Response>;
   abrirSeletorNaApi(pessoa: Pessoa, conexao: Id): Promise<Response>;
@@ -68,7 +69,12 @@ export interface Bancada {
     },
   ): ReturnType<Conexoes["concluir"]>;
   /** Só o começo: o endereço que o navegador abriria. */
-  abrir(pessoa: Pessoa, servico: string, reconectar?: Id): Promise<string>;
+  abrir(
+    pessoa: Pessoa,
+    servico: string,
+    reconectar?: Id,
+    finalidade?: "drive" | "drive_amplo" | "fotos",
+  ): Promise<string>;
   concluir(pessoa: Pessoa, servico: string, volta: string): ReturnType<Conexoes["concluir"]>;
   fechar(): Promise<void>;
 }
@@ -124,6 +130,7 @@ export async function montarBancada(
   const conexoes = criarConexoes({
     banco: ambiente.banco,
     conta: contaNoServidor,
+    podeMostrarFoto: podeMostrarFotoDaConta,
     aceitesExigidos: exigidos(),
     provedores,
     segredos,
@@ -216,8 +223,8 @@ export async function montarBancada(
     voltarNaApi({ cookie }, servico, volta) {
       return rotas.retorno(new Request(volta, { headers: { cookie } }), servico);
     },
-    async abrir(quem, servico, reconectar) {
-      const resposta = await bancada.iniciarNaApi(quem, servico, reconectar);
+    async abrir(quem, servico, reconectar, finalidade) {
+      const resposta = await bancada.iniciarNaApi(quem, servico, reconectar, ORIGEM, finalidade);
       if (!resposta.ok) throw new Error(`Não abriu: ${resposta.status}`);
       return ((await resposta.json()) as { data: { endereco: string } }).data.endereco;
     },

@@ -83,11 +83,17 @@ function evento(valor: unknown): EventoDoGoogle {
     throw new Error();
   const convidados = Array.isArray(dado.attendees) ? dado.attendees : [];
   const participantes: EventoDoGoogle["participantes"] = [];
+  const recursos: string[] = [];
   let minhaResposta: RespostaDoParticipante | null = null;
   for (const valor of convidados) {
     if (!valor || typeof valor !== "object" || Array.isArray(valor)) continue;
     const convidado = valor as Record<string, unknown>;
     const resposta = respostaDoParticipante(convidado.responseStatus);
+    if (convidado.resource === true) {
+      if (typeof convidado.displayName === "string" && convidado.displayName.trim())
+        recursos.push(convidado.displayName.trim());
+      continue;
+    }
     if (convidado.self === true) {
       minhaResposta = resposta;
       continue;
@@ -111,6 +117,8 @@ function evento(valor: unknown): EventoDoGoogle {
           linkSeguro(entrada.uri),
       )
     : null;
+  const local = typeof dado.location === "string" ? dado.location.trim() : "";
+  const locais = [...new Set([local, ...recursos].filter(Boolean))];
   return {
     id: dado.id,
     cancelado,
@@ -118,7 +126,7 @@ function evento(valor: unknown): EventoDoGoogle {
     participantes,
     participantesIncompletos: dado.attendeesOmitted === true,
     minhaResposta,
-    local: typeof dado.location === "string" ? dado.location : null,
+    local: locais.length ? locais.join(" · ") : null,
     link: linkSeguro(dado.hangoutLink) ?? linkSeguro(entradaVideo?.uri),
     titulo: typeof dado.summary === "string" ? dado.summary : null,
     inicio,

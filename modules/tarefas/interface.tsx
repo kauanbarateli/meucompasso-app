@@ -2,7 +2,6 @@
 
 /** O bloco "Tarefas de hoje" do Painel e o formulário da primeira tarefa. */
 import { diaCivil, instante, fuso as lerFuso } from "@app/base/tempo";
-import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import {
   criarOperacao,
   FalhaDeDados,
@@ -49,34 +48,6 @@ import { type AcoesDaOrigem, ListaDeTarefas as ListaDeTarefasInterna } from "./l
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
 import "./lib/tarefas.css";
-
-/** Os comandos pelo teclado desta área. */
-export const COMANDOS_DAS_TAREFAS: readonly ComandoDeTeclado[] = [
-  {
-    id: "tarefas.nova",
-    modulo: "tarefas",
-    nome: "Nova tarefa",
-    icone: "tarefas",
-    atalho: "Alt+Shift+KeyT",
-    tela: "/tarefas",
-  },
-  {
-    id: "tarefas.concluir",
-    modulo: "tarefas",
-    nome: "Concluir ou reabrir a tarefa em foco",
-    icone: "tarefas",
-    atalho: "Alt+Shift+Enter",
-    noFoco: true,
-  },
-  {
-    id: "tarefas.alternar",
-    modulo: "tarefas",
-    nome: "Alternar entre Lista e Quadro",
-    icone: "painel",
-    atalho: "Alt+Shift+KeyQ",
-    tela: "/tarefas",
-  },
-];
 
 export type {
   AcaoRegistradaDaBarra,

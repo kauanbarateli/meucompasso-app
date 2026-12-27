@@ -4,22 +4,10 @@
  * bloqueio e a mesma confirmação. Onde não há botão na tela, um componente atende pelo nome.
  * A janela, o atalho e o menu do Mac só conhecem a declaração: comando novo não muda nenhum.
  */
+import type { ComandoDeTeclado } from "@app/base/comandos";
 import { useEffect, useRef } from "react";
 
-export interface ComandoDeTeclado {
-  /** `<módulo>.<verbo>`, como em `tarefas.nova`. */
-  id: string;
-  /** A área que o desativar apaga. Sem ela, o comando vale sempre. */
-  modulo?: string;
-  nome: string;
-  icone?: string;
-  /** A combinação de fábrica, como `Alt+Shift+KeyT`. */
-  atalho?: string;
-  /** A tela onde o botão mora. Sem ele à vista, vai até ela e então aperta. */
-  tela?: string;
-  /** Age sobre o item em foco: só se oferece quando o foco está num que o tem. */
-  noFoco?: true;
-}
+export type { ComandoDeTeclado };
 
 /** Ir para uma tela é o comando que não tem botão: quem monta o app o deriva das telas. */
 export const ehNavegacao = (id: string) => id.startsWith("ir.");

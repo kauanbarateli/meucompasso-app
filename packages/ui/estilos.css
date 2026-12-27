@@ -311,7 +311,7 @@ body {
 }
 
 /* Em espera até o código chegar. A aparência só muda se demorar, para a carga rápida não piscar. */
-.botao[data-antes-da-carga] {
+.botao[data-antes-da-carga]:not([aria-pressed="true"]) {
   cursor: progress;
   animation: botao-em-espera var(--mc-duracao-dialogo) var(--mc-curva-andamento)
     var(--mc-duracao-andamento) forwards;

@@ -737,7 +737,7 @@ it("junta origens da série na semana e retira só a conta que precisa reconecta
   }
   await ambiente.comoAdmin(
     `UPDATE google_events SET location='Sala da origem oculta',
-      attendees='[{"name":"Pessoa da origem oculta","email":"oculta@exemplo.invalid","response":"accepted"}]'::jsonb,
+      attendees='[{"name":"Pessoa da origem oculta","email":"oculta@exemplo.invalid","response":"accepted"}]'::jsonb, attendees_verified=true,
       meeting_url='https://oculta.exemplo.invalid/sala' WHERE owner_id=$1 AND id=$2`,
     [a.titular, mestres[0]],
   );

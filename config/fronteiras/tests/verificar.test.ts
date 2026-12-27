@@ -50,6 +50,7 @@ const CASOS: [regra: string, arquivo: string, alvo: string | null][] = [
   ["ciclo-no-mapa", "config/fronteiras/mapa-de-modulos.json", "agenda → tarefas → agenda"],
   ["next-so-na-web", "modules/tarefas/interface.tsx", "next/link"],
   ["interface-sem-servidor", "modules/tarefas/interface.tsx", "modules/tarefas/servidor.ts"],
+  ["interface-sem-marca", "modules/tarefas/interface.tsx", "use client"],
   ["dominio-puro", "modules/tarefas/dominio.ts", "http"],
   ["dominio-puro", "modules/tarefas/lib/agora.ts", "Date.now"],
   ["dominio-puro", "modules/notas/dominio.ts", "packages/base/relogio.ts"],

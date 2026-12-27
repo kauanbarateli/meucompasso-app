@@ -187,6 +187,33 @@ for (const [qual, endereco, onde, nome] of [
   });
 }
 
+test("em rede lenta, Pendentes clicado antes do código leva às capturas", async ({ page }) => {
+  await noPainel(page);
+  const botao = page.getByRole("button", { name: /^Pendentes/ });
+  await antesDaCarga(page, async () => {
+    await expect(botao).toHaveAttribute("aria-busy", "true");
+    await botao.click();
+    await expect(page).not.toHaveURL(/\/capturas$/);
+  });
+  await expect(page).toHaveURL(/\/capturas$/);
+  await page.unrouteAll({ behavior: "wait" });
+});
+
+test("em rede lenta, Quadro clicado antes do código troca a visão", async ({ page }) => {
+  await noPainel(page);
+  await page.goto("/tarefas");
+  await expect(page.locator("html[data-vigia]")).toBeAttached();
+  const quadro = page.getByRole("button", { name: "Quadro", exact: true });
+  await antesDaCarga(page, async () => {
+    await expect(quadro).toHaveAttribute("aria-busy", "true");
+    await quadro.click();
+    await expect(quadro).toHaveAttribute("aria-pressed", "false");
+  });
+  await expect(quadro).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/visualizacao=quadro/);
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("em rede lenta, a tarefa marcada antes do código é concluída uma vez só", async ({
   page,
   app,

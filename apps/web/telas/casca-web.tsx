@@ -102,10 +102,10 @@ function levandoAoAceite(dados: PortaDeDados, janelas: RegistroDeJanelas): Porta
         }
       },
     }),
-    async consultar(nome, parametros) {
+    async consultar(nome, parametros, opcoes) {
       const ordem = ++sequencia;
       try {
-        const resposta = await dados.consultar(nome, parametros);
+        const resposta = await dados.consultar(nome, parametros, opcoes);
         confirmado(ordem);
         return resposta;
       } catch (erro) {

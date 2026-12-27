@@ -2,6 +2,7 @@ import { type DiaCivil, type Fuso, type Instante, paredeDe, somarDias } from "@a
 import { Botao, Icone, type NomeIcone } from "@app/ui";
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { type Categoria, distribuirHorarios, ocorrenciasNoDia } from "../dominio.ts";
+import { Participantes } from "./participantes.tsx";
 import {
   categoriaDoHorario,
   diaPorExtenso,
@@ -188,6 +189,7 @@ function Compromisso({
         {ocorrencia.external?.response === "recusado" && " · Recusado"}
       </strong>
       <span className="agenda-hora-evento">{horarioVisivel}</span>
+      {ocorrencia.external && !compacto && <Participantes ocorrencia={ocorrencia} limite={4} />}
       {!compacto && (
         <span>
           {categoria}

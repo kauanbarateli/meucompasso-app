@@ -4,12 +4,14 @@ import { criarProvedorSimulado } from "../simulador-autorizacao.ts";
 import { escoposDeAutorizacaoGoogle } from "./autorizacao.ts";
 import { type CalendarioDoGoogle, ESCOPO_DE_CALENDARIOS_GOOGLE } from "./calendarios.ts";
 import { ESCOPO_DE_EVENTOS_GOOGLE } from "./eventos.ts";
+import { type ContatoComFoto, ESCOPO_FOTOS_SIMULADO, selecionarFoto } from "./fotos.ts";
 
 interface OpcoesDoGoogleSimulado {
   endereco: string;
   calendarios: (identidade: string) => readonly CalendarioDoGoogle[];
   eventos?: (identidade: string, calendario: string) => readonly Record<string, unknown>[];
   tamanhoPagina?: number;
+  contatos?: (identidade: string) => readonly ContatoComFoto[];
   instancias?: (
     identidade: string,
     calendario: string,
@@ -25,6 +27,7 @@ export function criarGoogleSimulado({
   eventos = () => [],
   tamanhoPagina = 100,
   instancias,
+  contatos = () => [],
 }: OpcoesDoGoogleSimulado) {
   const autorizador = criarProvedorSimulado({ endereco });
   const nonces = new Map<string, string | null>();
@@ -52,7 +55,10 @@ export function criarGoogleSimulado({
       const url = new URL(
         autorizador.enderecoDeAutorizacao({
           ...pedido,
-          escopos: escoposDeAutorizacaoGoogle(pedido.escopos),
+          escopos: [
+            ...escoposDeAutorizacaoGoogle(pedido.escopos),
+            ...(pedido.escopos.includes(ESCOPO_FOTOS_SIMULADO) ? [ESCOPO_FOTOS_SIMULADO] : []),
+          ],
         }),
       );
       url.searchParams.set("nonce", pedido.desafio);
@@ -98,6 +104,18 @@ export function criarGoogleSimulado({
       const dados = porAcesso.get(credencial.acesso);
       await autorizador.revogar(credencial, sinal);
       if (dados) autorizador.perder(dados.identidade.id, "revogada");
+    },
+    async buscarFoto(
+      acesso: string,
+      nome: string | null,
+      endereco: string | null,
+      sinal: AbortSignal,
+    ) {
+      sinal.throwIfAborted();
+      const dados = porAcesso.get(acesso);
+      if (!dados || !autorizador.aceita(acesso) || !dados.escopos.includes(ESCOPO_FOTOS_SIMULADO))
+        return null;
+      return selecionarFoto(endereco, nome, contatos(dados.identidade.id));
     },
     async transportar(pedido: Request) {
       pedido.signal.throwIfAborted();

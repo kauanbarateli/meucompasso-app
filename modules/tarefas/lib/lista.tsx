@@ -105,6 +105,32 @@ export type AcoesDaOrigem = (
   destino?: { coluna: ColunaDoQuadro; aoFechar: () => void },
 ) => ReactNode;
 
+function BotaoDeVisao({
+  modo,
+  ativa,
+  escolher,
+}: {
+  modo: "lista" | "quadro";
+  ativa: boolean;
+  escolher: () => void;
+}) {
+  const botao = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botao, `visao-${modo}`);
+  return (
+    <Botao
+      ref={botao}
+      {...antesDaCarga}
+      variante="texto"
+      aria-pressed={ativa}
+      data-comando={ativa ? undefined : "tarefas.alternar"}
+      onClick={escolher}
+    >
+      <Icone nome={modo === "lista" ? "lista-simples" : "painel"} tamanho={16} />
+      {modo === "lista" ? "Lista" : "Quadro"}
+    </Botao>
+  );
+}
+
 export function ListaDeTarefas({
   acoesExtras,
   acoesDaBarra,
@@ -707,19 +733,15 @@ export function ListaDeTarefas({
       <div className="tarefas-barra">
         <fieldset aria-label="Visualização" className="tarefas-visualizacao">
           {(["lista", "quadro"] as const).map((modo) => (
-            <Botao
+            <BotaoDeVisao
               key={modo}
-              variante="texto"
-              aria-pressed={visao === modo}
-              data-comando={visao === modo ? undefined : "tarefas.alternar"}
-              onClick={() => {
+              modo={modo}
+              ativa={visao === modo}
+              escolher={() => {
                 alterarEndereco("visualizacao", modo === "quadro" ? modo : null);
                 setVisao(modo);
               }}
-            >
-              <Icone nome={modo === "lista" ? "lista-simples" : "painel"} tamanho={16} />
-              {modo === "lista" ? "Lista" : "Quadro"}
-            </Botao>
+            />
           ))}
         </fieldset>
         {dia && (

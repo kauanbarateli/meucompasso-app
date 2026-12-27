@@ -29,10 +29,17 @@ export function AtalhoDePendentes() {
     mudaComDia: false,
     validar: (valor) => respostaContagem.parse(valor),
   });
+  const botao = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botao, "pendentes");
   // Sem leitura, o botão continua: a tela de pendentes explica o que houve.
   const total = erro ? 0 : (dados?.pendentes ?? 0);
   return (
-    <Botao variante="contorno" onClick={() => navegacao.irPara("/capturas")}>
+    <Botao
+      ref={botao}
+      {...antesDaCarga}
+      variante="contorno"
+      onClick={() => navegacao.irPara("/capturas")}
+    >
       Pendentes{" "}
       {total > 0 && (
         <span className="captura-contagem">

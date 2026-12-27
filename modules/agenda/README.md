@@ -44,3 +44,4 @@ Retomar um rascunho nunca grava por cima de algo que mudou depois dele: o evento
 Para os avisos, `compromissosDaAgenda` entrega eventos próprios e reservas de tarefa aberta, com hora, num intervalo; `compromissosDosConvites` junta os convites das contas por identificador e ocorrência original, sem cancelado, recusado em todas nem dia inteiro.
 
 A porta `ocorrenciaAutorizadaParaTranscricao` confirma apenas existência e versão depois de a fonte verificar a regra daquele calendário. A montagem fornece as fontes; a escolha de visibilidade da Agenda não autoriza nem desautoriza o envio.
+A Agenda e o Painel mostram iniciais enquanto buscam fotos autorizadas da origem que fornece o evento exibido. A tela solicita somente participantes visíveis, limita chamadas simultâneas e descarta respostas atrasadas; as imagens ficam temporariamente na memória da tela e não entram na cópia local do Mac.

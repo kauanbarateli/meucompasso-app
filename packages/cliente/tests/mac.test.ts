@@ -3,7 +3,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it, vi } from "vitest";
 import { FalhaDeDados, type Operacao } from "../dados.ts";
-import { abrirDadosDoMac, acessoDoMac, type CanalDaPonte, recusaDoPedido } from "../mac.ts";
+import {
+  abrirDadosDoMac,
+  acessoDoMac,
+  type CanalDaPonte,
+  canalDoApp,
+  recusaDoPedido,
+} from "../mac.ts";
 import { recusaDoPedidoPrivado } from "../privadas.ts";
 
 const PASTA = new URL("../../../contracts/ponte-mac/v1/", import.meta.url);
@@ -555,6 +561,20 @@ describe("recorte nativo de imagem", () => {
     expect(recusaDoPedido({ ...pedido, x: 0.8 })).toBe("campo_invalido");
     expect(recusaDoPedido({ ...pedido, purpose: "drive_pdf" })).toBe("campo_invalido");
   });
+});
+
+it("descarta a resposta nativa quando a leitura de foto é cancelada", async () => {
+  const resposta = Promise.withResolvers<unknown>();
+  vi.stubGlobal("webkit", { messageHandlers: { ponte: { postMessage: () => resposta.promise } } });
+  try {
+    const controle = new AbortController();
+    const pendente = canalDoApp().postMessage({ type: "consultar" }, { sinal: controle.signal });
+    controle.abort();
+    await expect(pendente).rejects.toThrow("Leitura cancelada.");
+    resposta.resolve({ data: "foto sintética atrasada" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 describe("imagem nativa no Mac", () => {

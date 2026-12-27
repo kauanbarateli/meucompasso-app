@@ -23,7 +23,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 | `google/autorizacao.ts` | consentimento, troca, renovação e confirmação de revogação por transporte recebido como parâmetro |
 | `google/calendarios.ts` | leitura paginada de calendários por transporte recebido como parâmetro |
 | `google/eventos.ts` | leitura paginada de eventos e cursor por calendário |
-| `google/simulador.ts` | consentimento sintético, calendários e eventos pelas permissões realmente concedidas |
+| `google/simulador.ts` | consentimento sintético, calendários, eventos e fotos pelas permissões realmente concedidas |
+| `google/fotos.ts` | correspondência exata e validação limitada de fotos sintéticas, sem rede |
 
 ## O que um conector promete
 

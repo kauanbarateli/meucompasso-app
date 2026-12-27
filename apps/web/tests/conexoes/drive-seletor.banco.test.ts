@@ -8,6 +8,7 @@ import { criarProjetosNoServidor } from "@app/projetos/servidor";
 import { criarApi } from "@app/servidor/api";
 import type { Contexto, ModuloNoServidor } from "@app/servidor/modulo";
 import { ORIGEM } from "@app/testes/ambiente";
+import { sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { exigidos } from "../../legal/textos.ts";
 import { type Bancada, conta, montarBancada, type Pessoa } from "./apoio.ts";
@@ -241,7 +242,10 @@ it("exportação e exclusão incluem só as referências do titular", async () =
   expect(JSON.stringify(dados)).not.toContain(conexaoB);
   await executar(a, bancada.conexoes.prepararExclusao);
   await bancada.executor.executar();
-  await executar(a, bancada.conexoes.modulo.dadosDaConta.excluirDoTitular);
+  await executar(a, async (contexto) => {
+    await sql`SET LOCAL ROLE app_eraser`.execute(contexto.banco);
+    await bancada.conexoes.modulo.dadosDaConta.excluirDoTitular(contexto);
+  });
   expect(await linhas(a)).toEqual([]);
   expect(await linhas(b)).toEqual([{ external_id: "arquivo-a" }]);
 });

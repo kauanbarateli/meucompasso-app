@@ -11351,5 +11351,27 @@
         "mais": false
       }
     }
+  },
+  {
+    "caso": "foto sintética sem endereço original",
+    "consulta": "fotoDoParticipante",
+    "status": 200,
+    "servico": {
+      "data": {
+        "foto": {
+          "tipo": "image/png",
+          "dados": "iVBORw0KGgo="
+        },
+        "endereco": "não passa"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "foto": {
+          "tipo": "image/png",
+          "dados": "iVBORw0KGgo="
+        }
+      }
+    }
   }
 ]

@@ -16,6 +16,7 @@ import {
   Lista,
   type NomeIcone,
   PilhaAvisos,
+  Selecao,
 } from "@app/ui";
 import {
   type ComponentType,
@@ -29,6 +30,16 @@ import {
 import { type Contas, type Resultado, respostaContas } from "./contrato.ts";
 import { CalendariosVisiveis } from "./lib/calendarios-visiveis.tsx";
 import "./lib/conexoes.css";
+
+function limparFotosDaConexao(conta: string, conexao: string) {
+  const mensagem = { conta, conexao };
+  window.dispatchEvent(new CustomEvent("agenda:fotos-limpas", { detail: mensagem }));
+  if (typeof BroadcastChannel !== "undefined") {
+    const canal = new BroadcastChannel("agenda:fotos-limpas");
+    canal.postMessage(mensagem);
+    canal.close();
+  }
+}
 
 type Item = Contas["conexoes"][number];
 type Servico = Contas["servicos"][number];
@@ -95,14 +106,18 @@ export type ConteudoDeServico = ComponentType<{
 
 interface Propriedades {
   conteudoDoServico?: Readonly<Record<string, ConteudoDeServico>> | undefined;
-  autorizar?: (servico: string, reconectar?: string) => Promise<void>;
+  autorizar?: (
+    servico: string,
+    reconectar?: string,
+    finalidade?: "fotos" | "drive" | "drive_amplo",
+  ) => Promise<void>;
   voltar?: { conexao: string | null; resultado: Resultado };
   fuso: Fuso;
   /** O que a casca tem a dizer sobre as conexões deste serviço, acima da lista. */
   aviso?: ReactNode;
 }
 
-type Andamento = Servico | "desconexao" | "desligar_agenda";
+type Andamento = Servico | "desconexao" | "desligar_agenda" | "desligar_fotos";
 
 type Abertura = { numero: number; item: Item | null; acionador: HTMLElement };
 
@@ -133,13 +148,16 @@ function JanelaDeConexao({
 }: PropriedadesDaJanela) {
   const cliente = useCliente();
   const [confirmando, confirmar] = useState(false);
+  const [confirmandoFotos, confirmarFotos] = useState(false);
   const [andamento, atualizarAndamento] = useState<Andamento | null>(null);
   const [falha, registrarFalha] = useState<string | null>(null);
   const operacao = useRef<ReturnType<typeof criarOperacao> | null>(null);
   const emAndamento = useRef(false);
   const ocupado = andamento !== null;
   const autorizando =
-    andamento === "desconexao" || andamento === "desligar_agenda" ? null : andamento;
+    andamento === "desconexao" || andamento === "desligar_agenda" || andamento === "desligar_fotos"
+      ? null
+      : andamento;
   const dialogo = useRef<HTMLDialogElement>(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
   const tituloId = useId();
@@ -150,6 +168,12 @@ function JanelaDeConexao({
   });
   const ConteudoDoServico = item ? conteudoDoServico?.[item.servico] : undefined;
   const google = item?.servico === "google";
+  const fotosAtivas = Boolean(
+    item?.permissoes.some(
+      (permissao) =>
+        permissao.id === "consultar_fotos" && permissao.concedida && !permissao.desligada,
+    ),
+  );
   const temAgenda =
     google &&
     item.permissoes.some(
@@ -178,12 +202,16 @@ function JanelaDeConexao({
     atualizarAndamento(valor);
   }
 
-  async function autorizarServico(servico: Servico, reconectar?: string) {
+  async function autorizarServico(
+    servico: Servico,
+    reconectar?: string,
+    finalidade?: "fotos" | "drive" | "drive_amplo",
+  ) {
     if (!autorizar || emAndamento.current) return;
     marcarAndamento(servico);
     registrarFalha(null);
     try {
-      await autorizar(servico.servico, reconectar);
+      await autorizar(servico.servico, reconectar, finalidade);
     } catch (erro) {
       registrarFalha(
         erro instanceof FalhaDeDados
@@ -222,8 +250,36 @@ function JanelaDeConexao({
     }
   }
 
+  async function desligarFotos(conexao: Item) {
+    if (emAndamento.current) return;
+    limparFotosDaConexao(cliente.dados.conta, conexao.id);
+    marcarAndamento("desligar_fotos");
+    registrarFalha(null);
+    try {
+      const recibo = await cliente.dados.enviar(
+        criarOperacao(
+          {
+            command: "desligarFotosDoGoogle",
+            entity_id: conexao.id,
+            observed_version: conexao.version,
+            changes: { photos_enabled: { seen: true, next: false } },
+          },
+          cliente,
+        ),
+      );
+      if (recibo.result !== "applied")
+        registrarFalha(recibo.message ?? "Não foi possível desligar as fotos.");
+      await revalidar();
+    } catch {
+      registrarFalha("Não foi possível desligar as fotos.");
+    } finally {
+      marcarAndamento(null);
+    }
+  }
+
   async function desconectar(conexao: Item) {
     if (emAndamento.current) return;
+    limparFotosDaConexao(cliente.dados.conta, conexao.id);
     marcarAndamento("desconexao");
     registrarFalha(null);
     operacao.current ??= criarOperacao(
@@ -335,9 +391,55 @@ function JanelaDeConexao({
                       id === "consultar_calendarios" && !concedida && !desligada,
                   )
                     ? "Falta permitir a consulta da agenda."
-                    : "Falta permitir a consulta dos eventos."}
+                    : item.permissoes.some(
+                          ({ id, concedida, desligada }) =>
+                            id === "consultar_eventos" && !concedida && !desligada,
+                        )
+                      ? "Falta permitir a consulta dos eventos."
+                      : "Falta permitir as fotos dos participantes."}
                 </p>
               )}
+              {google &&
+                item.permissoes.some((permissao) => permissao.id === "consultar_fotos") && (
+                  <section aria-label="Autorização de fotos">
+                    <p>
+                      As fotos vêm dos contatos e do diretório desta conta e aparecem apenas nos
+                      eventos desta conta. Você pode desligar quando quiser.
+                    </p>
+                    <Selecao
+                      superficie="janela"
+                      role="switch"
+                      rotulo="Fotos dos participantes"
+                      checked={fotosAtivas}
+                      disabled={ocupado || (!fotosAtivas && !autorizar)}
+                      onChange={(evento) => {
+                        if (evento.currentTarget.checked) confirmarFotos(true);
+                        else void desligarFotos(item);
+                      }}
+                    />
+                    <span>{fotosAtivas ? "Ligado" : "Desligado"}</span>
+                    {!fotosAtivas && !autorizar && (
+                      <p>Para autorizar fotos, abra as conexões no navegador.</p>
+                    )}
+                    {confirmandoFotos && !fotosAtivas && autorizar && (
+                      <>
+                        <Botao
+                          variante="contorno"
+                          disabled={ocupado}
+                          onClick={() => confirmarFotos(false)}
+                        >
+                          Cancelar
+                        </Botao>
+                        <Botao
+                          disabled={ocupado}
+                          onClick={() => void autorizarServico(item, item.id, "fotos")}
+                        >
+                          Autorizar fotos
+                        </Botao>
+                      </>
+                    )}
+                  </section>
+                )}
               {podeDesligarAgenda && (
                 <div>
                   <p>

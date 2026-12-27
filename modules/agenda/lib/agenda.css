@@ -691,6 +691,35 @@ button.agenda-evento {
   background: var(--mc-superficie-botao);
 }
 
+.agenda-pessoas {
+  display: flex;
+  align-items: center;
+  min-height: var(--mc-size-20);
+}
+.agenda-pessoa {
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  width: var(--mc-size-20);
+  height: var(--mc-size-20);
+  flex: none;
+  border-radius: var(--mc-radius-20);
+  background: var(--mc-superficie-trabalho);
+  color: var(--mc-texto-principal);
+}
+.agenda-pessoa + .agenda-pessoa {
+  margin-inline-start: calc(-1 * var(--mc-space-6));
+}
+.agenda-pessoa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.agenda-pessoas[data-painel] .agenda-pessoa {
+  width: var(--mc-space-28);
+  height: var(--mc-space-28);
+  border: var(--mc-stroke-2) solid var(--mc-superficie-janela);
+}
 .agenda-aviso ul {
   width: 100%;
   margin: 0;

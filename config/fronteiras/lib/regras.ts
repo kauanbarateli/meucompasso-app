@@ -10,6 +10,8 @@ export const MOTIVOS = {
   "ciclo-no-mapa": "O mapa de módulos não tem ciclo.",
   "next-so-na-web": "next/* só em apps/web: a tela precisa rodar no pacote do Mac.",
   "interface-sem-servidor": "interface.tsx não alcança servidor.ts, banco nem conectores.",
+  "interface-sem-marca":
+    'interface.tsx de módulo começa com "use client" na primeira linha: sem isso o site não compila.',
   "dominio-puro": "dominio.ts não usa rede, banco, relógio nem gerador de identificador.",
   "base-impura": "packages/base é puro: sem relógio, fuso da máquina, rede, banco nem acaso.",
   "tabela-de-portas": "Cada porta só importa o que a tabela de portas permite (AGENTS.md).",

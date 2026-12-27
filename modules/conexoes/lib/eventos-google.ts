@@ -575,18 +575,18 @@ export async function gravarEventos(
       WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
       ORDER BY v->>'external_id', ordem DESC
     )
-    INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,cancelled,start_day,start_at,start_zone,end_day,end_at,end_zone,series_id,original_start,recurrence,changed_at,ical_uid,attendees,attendees_incomplete,self_response,location,meeting_url)
+    INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,cancelled,start_day,start_at,start_zone,end_day,end_at,end_zone,series_id,original_start,recurrence,changed_at,ical_uid,attendees,attendees_incomplete,self_response,location,meeting_url,attendees_verified)
     SELECT ${titular}::uuid, (v->>'id')::uuid, ${id}::uuid, v->>'external_id', v->>'title', (v->>'cancelled')::boolean,
       (v->>'start_day')::date, (v->>'start_at')::timestamptz, v->>'start_zone', (v->>'end_day')::date, (v->>'end_at')::timestamptz, v->>'end_zone', v->>'series_id',
       (v->>'original_start')::jsonb, ARRAY(SELECT jsonb_array_elements_text(v->'recurrence')), ${agora}::timestamptz,
-      v->>'ical_uid', coalesce(v->'attendees', '[]'::jsonb), coalesce((v->>'attendees_incomplete')::boolean, false), v->>'self_response', v->>'location', v->>'meeting_url'
+      v->>'ical_uid', coalesce(v->'attendees', '[]'::jsonb), coalesce((v->>'attendees_incomplete')::boolean, false), v->>'self_response', v->>'location', v->>'meeting_url', true
     FROM linhas WHERE NOT (v->>'remover')::boolean
     ON CONFLICT (owner_id,calendar_id,external_id) DO UPDATE SET title=excluded.title, cancelled=excluded.cancelled,
       start_day=excluded.start_day, start_at=excluded.start_at, start_zone=excluded.start_zone,
       end_day=excluded.end_day, end_at=excluded.end_at, end_zone=excluded.end_zone, series_id=excluded.series_id,
       original_start=excluded.original_start, recurrence=excluded.recurrence, next_retention_check=NULL,
       ical_uid=excluded.ical_uid, attendees=excluded.attendees, attendees_incomplete=excluded.attendees_incomplete,
-      self_response=excluded.self_response, location=excluded.location, meeting_url=excluded.meeting_url,
+      self_response=excluded.self_response, location=excluded.location, meeting_url=excluded.meeting_url, attendees_verified=true,
       changed_at=excluded.changed_at, version=google_events.version+1
     RETURNING id, version`.execute(banco);
   await anotarEventos(contexto, gravados.rows);

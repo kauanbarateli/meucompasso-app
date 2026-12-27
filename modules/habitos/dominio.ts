@@ -1,4 +1,5 @@
 /** Regras puras de hábitos: a semana, a meta que vale nela, a sequência e o que a rotina mostra. */
+import type { ComandoDeTeclado } from "@app/base/comandos";
 import type { Id } from "@app/base/identificadores";
 import { type DiaCivil, type Fuso, somarDias } from "@app/base/tempo";
 
@@ -294,3 +295,14 @@ export function recusaDoHabito(campos: { name?: string }): string | null {
   if (campos.name !== undefined && !campos.name.trim()) return "O nome não pode ficar em branco.";
   return null;
 }
+
+/** Os comandos pelo teclado desta área. Sem combinação de fábrica: a pessoa escolhe. */
+export const COMANDOS_DOS_HABITOS: readonly ComandoDeTeclado[] = [
+  {
+    id: "habitos.novo",
+    modulo: "habitos",
+    nome: "Novo hábito",
+    icone: "alvo",
+    tela: "/habitos",
+  },
+];

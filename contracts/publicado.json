@@ -137,5 +137,7 @@
   "ponte-mac/v1/pedido.abrir-drive-google.exemplo.json": "505a8369b0f73c956a5f8b97e10d70e5fc301935da8655d6b3a2a56415eec06d",
   "ponte-mac/v1/pedido.arquivos-google.exemplo.json": "316fe58453ff9f50c825d5517b51633fd6e2399a0bb7bfec79b34d122d87bc8e",
   "ponte-mac/v1/pedido.navegar-google.exemplo.json": "e5540f6d0c3d60d9d6e7ab27efbe8e7b8722bcad1a101ea617e4554e06bf2349",
-  "ponte-mac/v1/pedido.comandos.exemplo.json": "0ba89c7e0ece1e10cb1c4cea8087e184f87018948725964da6989df6e99f0096"
+  "ponte-mac/v1/pedido.comandos.exemplo.json": "0ba89c7e0ece1e10cb1c4cea8087e184f87018948725964da6989df6e99f0096",
+  "ponte-mac/v1/pedido.foto-participante.exemplo.json": "9a311f40003e7fa85d9a05fd86b818993036cb5097127f510190ba49a38ccd4e",
+  "ponte-mac/v1/pedido.desligar-fotos.exemplo.json": "2d7ca81746f686520f2daf8d82b6b127af9fb1e69758d5e90de0e9d6591ca8a4"
 }

@@ -37,13 +37,17 @@ export function ConexoesWeb() {
     window.history.replaceState(window.history.state, "", url);
   }, []);
 
-  async function autorizar(servico: string, reconectar?: string) {
+  async function autorizar(
+    servico: string,
+    reconectar?: string,
+    finalidade?: "fotos" | "drive" | "drive_amplo",
+  ) {
     let resposta: Response;
     try {
       resposta = await fetch(`/api/conexoes/${encodeURIComponent(servico)}/autorizar`, {
         method: "POST",
         headers: { "x-app-account": dados.conta, "content-type": "application/json" },
-        body: JSON.stringify({ reconectar }),
+        body: JSON.stringify({ reconectar, finalidade }),
         signal: AbortSignal.timeout(15_000),
       });
     } catch {

@@ -155,4 +155,5 @@ A cópia aceita `capaLer` sem identificador de conta e `capaGuardar` com identif
 A operação privada local `copiarNoCofre` recebe apenas `{text}` (até 65.536 bytes UTF-8), não chama o serviço e não registra o texto. A resposta confirma somente a cópia. A casca agenda a limpeza após 30 segundos e a faz apenas se a contagem de mudanças da área de transferência continuar igual; a limpeza continua após sair da tela ou bloquear.
 A cada leitura de `escolhasDeModulos` que o serviço responde, o app guarda cifrados na cópia os identificadores das áreas desativadas. A cópia aceita `areasLer`, sem parâmetro, e responde `{"desativadas": [...]}`: é o que a busca respeita sem internet.
 
+A foto de participante é pedida por conexão, evento e posição, sem endereço; a resposta aceita somente imagem PNG ou JPEG limitada.
 As consultas `respostaProntaDeHoje` e `respostaProntaDeAvisos` passam pela ponte com o formato de resposta pronta, sem cópia local; sem rede, o assistente informa que precisa de internet.

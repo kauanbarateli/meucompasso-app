@@ -23,6 +23,9 @@ Uma identidade externa que a pessoa autorizou para fins determinados. Uma pessoa
 **Conexão de serviço**:
 A autorização que liga uma **Conta conectada** à conta do produto, com permissões escolhidas pela pessoa. Reconectar recupera o acesso à mesma conta de origem. Desconectar retira a autorização e apaga a cópia local do conteúdo de origem.
 
+**Foto de participante**:
+Imagem temporária obtida dos contatos da mesma **Conta conectada** que fornece um evento, somente depois de autorização própria. Sem correspondência única, a Agenda mostra iniciais.
+
 **Aceite**:
 O registro de que a **Conta do Meu Compasso** marcou que leu uma versão dos termos ou da política de privacidade, com o **Instante**.
 _Evitar_: consentimento

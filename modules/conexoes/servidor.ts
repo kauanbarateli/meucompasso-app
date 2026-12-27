@@ -56,6 +56,7 @@ import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
 import { comandoDesligarDrive } from "./lib/desligar-drive.ts";
 import { limparEventosVencidos } from "./lib/eventos-google.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
+import { comandoDesligarFotos, consultaDeFotoDoParticipante } from "./lib/fotos.ts";
 import { inventario } from "./lib/inventario.ts";
 import { permissoesDe, travarContas } from "./lib/linhas.ts";
 import { navegacaoDoDrive } from "./lib/navegacao-drive.ts";
@@ -171,6 +172,7 @@ function definirModulo(fontes: FontesDoModulo) {
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),
       desligarAgendaDoGoogle: comandoDesligarAgenda,
+      desligarFotosDoGoogle: comandoDesligarFotos,
       desligarDriveDoGoogle: comandoDesligarDrive(fontes),
       registrarArquivoGoogle: registrarArquivoGoogle(fontes),
       escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle(fontes),
@@ -181,6 +183,7 @@ function definirModulo(fontes: FontesDoModulo) {
       navegarDriveGoogle: navegacaoDoDrive(fontes),
       calendariosDoGoogle: consultaDeCalendariosDoGoogle,
       eventosDoGoogle: consultaDeEventosDoGoogle(fontes),
+      fotoDoParticipante: consultaDeFotoDoParticipante(fontes),
     },
     trabalho: trabalhoDasConexoes(fontes),
     copia: [

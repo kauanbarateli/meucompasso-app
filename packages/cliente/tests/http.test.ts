@@ -118,6 +118,27 @@ describe("envio HTTP", () => {
   });
 });
 
+it("cancela a consulta HTTP quando a foto deixa de estar visível", async () => {
+  const buscar = vi.fn<typeof fetch>().mockImplementation(
+    (_entrada, opcoes) =>
+      new Promise<Response>((_resolver, recusar) =>
+        opcoes?.signal?.addEventListener("abort", () => recusar(new Error("cancelada")), {
+          once: true,
+        }),
+      ),
+  );
+  const dados = criarDadosHttp("conta-sintetica", { buscar });
+  const controle = new AbortController();
+  const pendente = dados.consultar(
+    "fotoDoParticipante",
+    { indice: "0" },
+    { sinal: controle.signal },
+  );
+  controle.abort();
+  await expect(pendente).rejects.toMatchObject({ codigo: "sem_resposta" });
+  expect(buscar.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+});
+
 it("consulta com corpo por POST e conserva a conta fora do endereço", async () => {
   const buscar = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: { linhas: [] } }));
   const dados = criarDadosHttp("conta-a", { buscar });
@@ -132,4 +153,18 @@ it("consulta com corpo por POST e conserva a conta fora do endereço", async () 
       body: JSON.stringify({ content: "c2ludGV0aWNv" }),
     }),
   );
+});
+
+it("preserva o prazo da consulta externa mesmo quando ela pode ser cancelada", async () => {
+  const buscar = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [] }));
+  const prazo = vi.spyOn(AbortSignal, "timeout");
+  try {
+    const dados = criarDadosHttp("conta-sintetica", { buscar });
+    const controle = new AbortController();
+    await dados.consultar("procurarNoClickUp", { termo: "sintetico" }, { sinal: controle.signal });
+    expect(prazo).toHaveBeenCalledWith(60_000);
+    expect(prazo).not.toHaveBeenCalledWith(15_000);
+  } finally {
+    prazo.mockRestore();
+  }
 });

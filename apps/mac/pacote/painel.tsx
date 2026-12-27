@@ -11,10 +11,10 @@ import { AjustesDeAvisos, AvisoNoEvento, avisoDaTarefa, SinoDeAvisos } from "@ap
 import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/interface";
 import { comandosDaCasca } from "@app/busca/dominio";
 import { AjustesDeAtalhos } from "@app/busca/interface";
+import { COMANDOS_DA_CAPTURA } from "@app/captura/dominio";
 import {
   AtalhoDePendentes,
   BotaoCapturar,
-  COMANDOS_DA_CAPTURA,
   origemDaNota,
   origemDaTarefa,
   TelaCapturas,
@@ -34,8 +34,10 @@ import {
   usePessoaDoPerfil,
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
-import { blocoDeHabitos, COMANDOS_DOS_HABITOS, TelaHabitos } from "@app/habitos/interface";
-import { COMANDOS_DAS_NOTAS, TelaNotas, TrechoDaNota } from "@app/notas/interface";
+import { COMANDOS_DOS_HABITOS } from "@app/habitos/dominio";
+import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
+import { COMANDOS_DAS_NOTAS } from "@app/notas/dominio";
+import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
   type BlocoDoPainel,
@@ -49,20 +51,20 @@ import {
   type TelaRegistrada,
   useAreas,
 } from "@app/painel/interface";
+import { COMANDOS_DOS_PROJETOS } from "@app/projetos/dominio";
 import {
   blocoDeProjetos,
-  COMANDOS_DOS_PROJETOS,
   campoDoProjeto,
   colunaDoProjeto,
   ProjetosDoRegistro,
   TelaProjetos,
 } from "@app/projetos/interface";
 import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
+import { COMANDOS_DAS_TAREFAS } from "@app/tarefas/dominio";
 import {
   type AcaoRegistradaDaBarra,
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
-  COMANDOS_DAS_TAREFAS,
   ContadorDeTarefas,
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,

@@ -23,6 +23,7 @@ import {
   CONSULTAR_DRIVE,
   CONSULTAR_DRIVE_AMPLO,
   CONSULTAR_EVENTOS,
+  CONSULTAR_FOTOS,
   GOOGLE,
 } from "./google-constantes.ts";
 import { gravarConexao, lerConexao, type NaConta, permissoesDe, travarContas } from "./linhas.ts";
@@ -46,7 +47,7 @@ export interface Pedido {
   servico: string;
   /** A conexão que tem de voltar com a mesma identidade. */
   reconectar?: Id | undefined;
-  finalidade?: "drive" | "drive_amplo" | undefined;
+  finalidade?: "drive" | "drive_amplo" | "fotos" | undefined;
 }
 
 export interface Retorno {
@@ -137,6 +138,7 @@ export async function iniciar(
   if (
     !provedor ||
     (finalidade && (servico !== GOOGLE || !reconectar)) ||
+    (finalidade === "fotos" && !provedor.buscarFoto) ||
     (finalidade === "drive_amplo" &&
       !provedor.permissoes.some((item) => item.id === CONSULTAR_DRIVE_AMPLO))
   )
@@ -189,6 +191,7 @@ export async function iniciar(
         state_hash: resumo(estado),
         session_hash: resumo(sessao),
         connection_id: reconectar ?? null,
+        finalidade: finalidade ?? null,
         created_at: contexto.agora,
         expires_at: emMs(contexto.agora, LIMITES.autorizacaoMinutos * 60_000),
       })
@@ -222,7 +225,8 @@ export async function iniciar(
               !permissao.opcional ||
               aberto.permissoesAnteriores.includes(permissao.id) ||
               (finalidade === "drive" && permissao.id === CONSULTAR_DRIVE) ||
-              (finalidade === "drive_amplo" && permissao.id === CONSULTAR_DRIVE_AMPLO),
+              (finalidade === "drive_amplo" && permissao.id === CONSULTAR_DRIVE_AMPLO) ||
+              (finalidade === "fotos" && permissao.id === CONSULTAR_FOTOS),
           )
           .flatMap((permissao) => permissao.escopos),
       ),
@@ -284,7 +288,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
     }
     const guardado = (await fontes.segredos.ler(contexto.banco, titular, id)) as {
       verificador: string;
-      finalidade?: "drive" | "drive_amplo" | null;
+      finalidade?: "drive" | "drive_amplo" | "fotos" | null;
     };
     await fontes.segredos.apagar(contexto.banco, titular, id);
     return { id, alvo, verificador: guardado.verificador, finalidade: guardado.finalidade ?? null };
@@ -372,7 +376,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
       // Um pedido sem alvo só revela a identidade depois da troca.
       const aindaAberto = await banco
         .selectFrom("connection_requests")
-        .select("blocked_identity_hashes")
+        .select(["blocked_identity_hashes", "finalidade"])
         .where("owner_id", "=", titular)
         .where("id", "=", pedido.id)
         .executeTakeFirst();
@@ -388,6 +392,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         if (!alvo || alvo.situacao === "desconectada") return revogar("descartado");
         if (alvo.identidade !== identidade.identidade) return revogar("outra_identidade");
       }
+      const fotosEmVigor = pedido.finalidade === "fotos" && aindaAberto.finalidade === "fotos";
       const { concedidas, faltando } = permissoesConcedidas(provedor.permissoes, troca.escopos);
       if (!concedidas.length && !provedor.aceitaSomenteIdentidade) return revogar("sem_permissoes");
 
@@ -470,7 +475,8 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
               granted: concedidas.includes(permission),
               disabled_at:
                 ((pedido.finalidade === "drive" && permission === CONSULTAR_DRIVE) ||
-                  (pedido.finalidade === "drive_amplo" && permission === CONSULTAR_DRIVE_AMPLO)) &&
+                  (pedido.finalidade === "drive_amplo" && permission === CONSULTAR_DRIVE_AMPLO) ||
+                  (fotosEmVigor && permission === CONSULTAR_FOTOS)) &&
                 concedidas.includes(permission)
                   ? null
                   : (desligadas.find((linha) => linha.permission === permission)?.disabled_at ??
@@ -542,7 +548,8 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         resultado:
           faltando.length ||
           (pedido.finalidade === "drive" && !concedidas.includes(CONSULTAR_DRIVE)) ||
-          (pedido.finalidade === "drive_amplo" && !concedidas.includes(CONSULTAR_DRIVE_AMPLO))
+          (pedido.finalidade === "drive_amplo" && !concedidas.includes(CONSULTAR_DRIVE_AMPLO)) ||
+          (fotosEmVigor && !concedidas.includes(CONSULTAR_FOTOS))
             ? "conectado_em_parte"
             : "conectado",
         conexao: id,

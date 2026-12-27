@@ -75,6 +75,7 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
   resumoDaReuniao: { id: ID },
   // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
   buscar: { termo: /^[\s\S]{1,100}$/, grupo: /^[a-z0-9_]{1,40}$/ },
+  fotoDoParticipante: { conexao: ID, evento: ID, indice: /^(?:0|[1-9][0-9]{0,2})$/ },
   procurarNoClickUp: { termo: /^[\s\S]{2,200}$/u, continuar: /^[A-Za-z0-9_-]{1,2000}$/ },
   tarefaNoClickUp: { identificador: /^[A-Za-z0-9_-]{1,64}$/, conexao: ID },
   eventosDoGoogle: { conexao: ID, atualizar: /^(?:true|false)$/ },
@@ -119,6 +120,7 @@ const OBRIGATORIOS: Record<string, readonly string[]> = {
   procurarNoClickUp: ["termo"],
   tarefaNoClickUp: ["identificador"],
   eventosDoGoogle: ["conexao"],
+  fotoDoParticipante: ["conexao", "evento", "indice"],
   avisoDoItem: ["tipo", "id"],
   itensDoProjeto: ["id"],
   projetosDoRegistro: ["tipo", "alvo"],
@@ -463,12 +465,30 @@ export interface CanalDaPonte {
 /** O canal que o app põe na página. */
 export function canalDoApp(): CanalDaPonte {
   return {
-    async postMessage(mensagem) {
+    async postMessage(mensagem, opcoes) {
       const { webkit } = globalThis as {
         webkit?: { messageHandlers?: { ponte?: CanalDaPonte } };
       };
       if (!webkit?.messageHandlers?.ponte) throw new Error("Fora do app.");
-      return webkit.messageHandlers.ponte.postMessage(mensagem);
+      const sinal = opcoes?.sinal;
+      sinal?.throwIfAborted();
+      const resposta = webkit.messageHandlers.ponte.postMessage(mensagem);
+      if (!sinal) return resposta;
+      return new Promise((resolver, recusar) => {
+        const cancelar = () => recusar(new Error("Leitura cancelada."));
+        sinal.addEventListener("abort", cancelar, { once: true });
+        resposta.then(
+          (valor) => {
+            sinal.removeEventListener("abort", cancelar);
+            resolver(valor);
+          },
+          (erro) => {
+            sinal.removeEventListener("abort", cancelar);
+            recusar(erro);
+          },
+        );
+        if (sinal.aborted) cancelar();
+      });
     },
   };
 }

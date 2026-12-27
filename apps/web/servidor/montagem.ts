@@ -2,7 +2,7 @@
 
 import { createHmac, randomBytes, randomFillSync } from "node:crypto";
 import { isIP } from "node:net";
-import { criarAgendaNoServidor } from "@app/agenda/servidor";
+import { criarAgendaNoServidor, podeMostrarFotoDaConta } from "@app/agenda/servidor";
 import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
 import { moduloDoAssistente } from "@app/assistente/servidor";
 import {
@@ -344,6 +344,7 @@ export function montar(
     banco,
     exigirConector: (servico) => interruptores.exigirConector(servico),
     conta: CONTA,
+    podeMostrarFoto: podeMostrarFotoDaConta,
     aceitesExigidos,
     provedores: [
       ...simulados

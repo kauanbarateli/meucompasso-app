@@ -1,7 +1,12 @@
 import { comandosDaCasca } from "@app/busca/dominio";
 import { AjustesDeAtalhos } from "@app/busca/interface";
+import { COMANDOS_DA_CAPTURA } from "@app/captura/dominio";
 import type { ComandoDeTeclado } from "@app/cliente/comandos";
+import { COMANDOS_DOS_HABITOS } from "@app/habitos/dominio";
+import { COMANDOS_DAS_NOTAS } from "@app/notas/dominio";
+import { COMANDOS_DOS_PROJETOS } from "@app/projetos/dominio";
 import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
+import { COMANDOS_DAS_TAREFAS } from "@app/tarefas/dominio";
 
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
@@ -17,7 +22,6 @@ import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/in
 import {
   AtalhoDePendentes,
   BotaoCapturar,
-  COMANDOS_DA_CAPTURA,
   origemDaNota,
   origemDaTarefa,
   TelaCapturas,
@@ -35,8 +39,8 @@ import {
   usePessoaDoPerfil,
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
-import { blocoDeHabitos, COMANDOS_DOS_HABITOS, TelaHabitos } from "@app/habitos/interface";
-import { COMANDOS_DAS_NOTAS, TelaNotas, TrechoDaNota } from "@app/notas/interface";
+import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
+import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
   type BlocoDoPainel,
@@ -51,7 +55,6 @@ import {
 } from "@app/painel/interface";
 import {
   blocoDeProjetos,
-  COMANDOS_DOS_PROJETOS,
   campoDoProjeto,
   colunaDoProjeto,
   ProjetosDoRegistro,
@@ -61,7 +64,6 @@ import {
   type AcaoRegistradaDaBarra,
   type AcaoRegistradaDaTarefa,
   blocoDeTarefasDeHoje,
-  COMANDOS_DAS_TAREFAS,
   ContadorDeTarefas,
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,

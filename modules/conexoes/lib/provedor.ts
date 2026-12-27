@@ -22,6 +22,13 @@ export interface Provedor {
   /** A identidade autorizada pode continuar ligada mesmo sem acesso ao conteúdo. */
   aceitaSomenteIdentidade?: boolean;
   autorizador: Autorizador;
+  /** Disponível somente em um provedor sintético registrado explicitamente. */
+  buscarFoto?(
+    acesso: string,
+    nome: string | null,
+    endereco: string | null,
+    sinal: AbortSignal,
+  ): Promise<{ tipo: "image/png" | "image/jpeg"; imagem: Uint8Array } | null>;
   seletorDrive?: {
     endereco(pedido: { estado: string; desafio: string }): string;
     trocarCodigo(codigo: string, verificador: string, sinal: AbortSignal): Promise<void>;

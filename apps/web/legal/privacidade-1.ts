@@ -901,6 +901,13 @@ export default {
             "Da janela iniciada doze meses atrás ao futuro. O que sai da janela é apagado na limpeza diária; quando não for possível confirmar o fim de uma série, ela fica até a próxima verificação. Desligar a Agenda apaga a cópia imediatamente.",
         },
         {
+          nome: "Fotos de participantes obtidas dos contatos da conta conectada, quando você autoriza as fotos separadamente.",
+          paraQue:
+            "Mostrar a foto somente nos eventos daquela conta conectada; quando não há correspondência única, mostramos iniciais.",
+          prazo:
+            "As imagens ficam apenas temporariamente na memória da tela; saem ao fechar, desligar as fotos ou desconectar. Não entram na cópia dos dados.",
+        },
+        {
           nome: "Em forma cifrada, os códigos de autorização e de acesso à conta no outro serviço.",
           paraQue: "Concluir a autorização, usar e renovar o acesso e confirmar seu encerramento.",
           prazo:

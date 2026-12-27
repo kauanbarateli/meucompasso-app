@@ -947,6 +947,10 @@ enum RespostaDoContrato {
                                    opcionais: ["google": estadoGoogle, "google_series_pending": .logico, "unsupported_time_zone": .logico]),
         "agendaDoPainel": .objeto(resumoDaAgenda, opcionais: ["google": estadoGoogle]),
         "eventosDoGoogle": .lista(eventoGoogle),
+        "fotoDoParticipante": .objeto(["foto": .nulavel(.objeto([
+            "tipo": .um(["image/png", "image/jpeg"]),
+            "dados": .como("[A-Za-z0-9+/]{1,349998}={0,2}"),
+        ]))]),
         "agendaDoSeuDia": .objeto(resumoDaAgenda),
         "detalheDoEvento": .objeto([
             "version": .positivo, "exceptions_version": .inteiro,
