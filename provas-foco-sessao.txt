@@ -1,10 +1,5 @@
-provas/foco-sessao (3caaf0d4f5cae2dc87f1354b278bb9227139e0d1): VERMELHO
-minutos: 4
+provas/foco-sessao (5f938f41bb8205d3a1459167ab69cae8fa65c76d): VERMELHO
+minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 235 s, 273 passaram, 2 falharam, 1 pulados
-  1x quem tem a senha não segura o aviso nem a recuperação do dono ⇒ AssertionError: expected undefined to be 'recuperacao' // Object.is equality at obterLink (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/senha.banco.test.ts:90:26) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso
-  1x dez pedidos sem sessão não tiram a recuperação da dona: passado o teto, ela espaça ⇒ AssertionError: expected [] to deeply equal [ 'recuperacao' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/senha.banco.test.ts:195:28 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-ap
-  diferença: - [
-  diferença: -   "recuperacao",
-  diferença: - ]
-  diferença: + []
+foco: failure, 276 s, 277 passaram, 1 falharam, 1 pulados
+  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.appearance: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:753:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
