@@ -1,0 +1,45 @@
+provas/foco-quedas-148-a (f531074765054e6146b0082155366f9d1b9ffb80): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 68 s, 283 passaram, 17 falharam, 0 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(7) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x criarModulo cria a área, inclui Ajustes e menu nas duas cascas e registra servidor e mapa ⇒ Error: Ponto de registro não encontrado em apps/web/telas/painel.ts. at substituir (/home/runner/work/meucompasso-app/meucompasso-app/config/modulos/novo.ts:12:37) at criarModulo (/home/runner/work/meucompasso-app/meucompasso-app/config/modulos/novo.ts:130:3) at /home/runner/work/meucompasso-app/meu
+  1x criarModulo recusa acento e nome já registrado com explicação ⇒ Error: Ponto de registro não encontrado em apps/web/telas/painel.ts. at substituir (/home/runner/work/meucompasso-app/meucompasso-app/config/modulos/novo.ts:12:37) at criarModulo (/home/runner/work/meucompasso-app/meucompasso-app/config/modulos/novo.ts:130:3) at /home/runner/work/meucompasso-app/meu
+  1x só o destino grava credencial no cofre, além da abertura que guarda o verificador ⇒ AssertionError: expected [ 'autorizacao.ts:iniciar', …(3) ] to deeply equal [ 'autorizacao.ts:iniciar', …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/modules/conexoes/tests/destino.test.ts:66:59 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2
+  1x convites de contas conectadas desconectar uma conta cancela os avisos só dos eventos dela ⇒ AssertionError: desconectarServico: expected undefined to match object { result: 'applied' } at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/di
+  1x a espera que o ClickUp pediu não é encurtada pela conferência ⇒ AssertionError: expected 247 to be 233 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/clickup-conferencia.banco.test.ts:399:42 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/m
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ error: insert or update on table "stored_keys" violates foreign key constraint "stored_keys_owner_id_object_id_version_id_fkey" at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11 at process.processTicksAndRejections (n
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', 'aporte', …(50) ] to deeply equal [ 'aparencia', 'aporte', …(46) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:341:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_erasures', …(99) ] to deeply equal [ 'account_erasures', …(100) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1235:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///h
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: expected 'conflict' to be 'applied' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1949:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-
+  1x montagem do serviço entrega a IA indisponível e as fontes desligadas na montagem padrão ⇒ Error: expected { …(2) } to match object { data: { provider: null, …(3) } } (4 matching properties omitted from actual) at Assertion.__VITEST_RESOLVES__ (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2
+  1x a pintura lê a sessão uma vez, e a conta continua conferida ⇒ AssertionError: expected [ …(10) ] to have a length of 9 but got 10 at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaqm.
+  1x só dois lugares do serviço assumem o papel da exclusão ⇒ AssertionError: expected [ 'packages/servidor/banco.ts', …(2) ] to deeply equal [ 'packages/servidor/banco.ts', …(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/papeis-da-exclusao.banco.test.ts:70:26 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.
+  1x renovações acima do tamanho do pool terminam com suspensão entre consulta e emissão ⇒ AssertionError: expected 404 to be 403 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/suspensao-da-conta.banco.test.ts:502:54 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x Calendário no serviço ⇒ AssertionError: expected 403 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro.banco.test.ts:172:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-ap
+  1x a navegação ampla exige concessão por conta e só lê o simulador ⇒ AssertionError: expected undefined to be null at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/drive-seletor.banco.test.ts:330:34 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-a
+  1x P6 a mesma conta Google em duas pessoas mantém cópias separadas quando uma desconecta ⇒ AssertionError: expected undefined to match object { result: 'applied' } at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jW
+  diferença: - []
+  diferença: + [
+  diferença: +   "conexoes.calendariosDoGoogle: falta formato em RespostaDoContrato.swift",
+  diferença: +   "conexoes.calendariosDoGoogle: falta exemplo de dados em respostas-do-servico.json",
+  diferença: +   "conexoes.desconectarServico: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "conexoes.desligarAgendaDoGoogle: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "conexoes.desligarFotosDoGoogle: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "conexoes.desligarDriveDoGoogle: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "conexoes.escolherCalendarioDoGoogle: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: + ]
+  diferença: +   "seletor-drive.ts:abrirSeletorDrive",
+  diferença: - 233
+  diferença: + 247
+  diferença: +   "arquivoGoogle",
+  diferença: +   "atalhos_do_teclado",
+  diferença: +   "regraDeTranscricaoPorCalendario",
+  diferença: +   "vinculoDeTranscricao",
+  diferença: -   "meeting_occurrence_refs",
+  diferença: -     "provider": null,
+  diferença: -     "retention": null,
+  diferença: +     "provider": "Simulador",
+  diferença: +     "retention": "Nenhuma",
+  diferença: -     "status": "indisponivel",
+  diferença: +     "status": "disponivel",
