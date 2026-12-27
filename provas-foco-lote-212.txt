@@ -1,0 +1,8 @@
+provas/foco-lote-212 (cd688e6c7fbe39c63b3e869d16046cb27fba915f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 37 s, 313 passaram, 2 falharam, 0 pulados
+  1x um item não alcança o seguinte a recusa de um item aparece no diagnóstico, sem parâmetro nem texto ⇒ AssertionError: expected '[{"evento":"consulta","nome":null,"ca…' to contain 'listaDeAnotacoes' at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/lote-limites.banco.test.ts:183:23 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:
+  1x consultas em lote o módulo desligado recusa só as consultas dele ⇒ AssertionError: expected 503 to be 200 // Object.is equality at itens (/home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/lote.banco.test.ts:91:27) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucomp
+  diferença: - 200
+  diferença: + 503
