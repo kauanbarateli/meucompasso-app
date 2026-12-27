@@ -1,0 +1,13 @@
+provas/foco-google-real-517 (a9f8e4ce0b8cf4c1f68e2a0b8ef7fbe08d9f0780): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 90 s, 535 passaram, 2 falharam, 3 pulados
+  1x acha o contato pelo endereço, em qualquer página, e busca a imagem sem a credencial ⇒ AssertionError: expected { tipo: 'image/png', …(1) } to deeply equal { tipo: 'image/png', …(1) } at /home/runner/work/meucompasso-app/meucompasso-app/packages/conectores/tests/fotos-api.test.ts:43:20 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home
+  1x o Gmail de verdade só aparece com a chave dele, e enviar pede outra ⇒ AssertionError: expected 403 to be 200 // Object.is equality at listar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/google-de-verdade.banco.test.ts:196:29) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompa
+  diferença: -   "imagem": Uint8Array [
+  diferença: +   "imagem": {
+  diferença: +     "data": [
+  diferença: +     "type": "Buffer",
+  diferença: +   },
+  diferença: - 200
+  diferença: + 403
