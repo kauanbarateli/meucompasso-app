@@ -46,6 +46,10 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 
 `vercel.json` declara `/api/trabalhos` a cada 30 minutos, em `schedules`. A hospedagem manda `Authorization: Bearer <CRON_SECRET>`. No plano gratuito, o [limite](https://vercel.com/docs/schedules/limits) é de uma vez a cada 15 minutos, com até 15 de atraso; `schedules` está em beta. O formato antigo, `crons`, aceita [só uma vez por dia](https://vercel.com/docs/schedules) no gratuito e não serve. Nada foi publicado: confira de novo na publicação.
 
+`regions` põe as funções em São Paulo (`gru1`), junto do banco; o plano gratuito aceita [uma região](https://vercel.com/docs/functions/configuring-functions/region). `git.deploymentEnabled` desligado impede a publicação automática a cada envio: quem publica é o comando de [docs/operacao](../../docs/operacao/publicar.md), depois de conferir.
+
+`/api/saude` diz a versão no ar sem tocar no banco. `/api/saude/banco` consulta o banco e exige `SAUDE_SEGREDO`.
+
 ## Ambiente
 
 | Variável | Conteúdo |

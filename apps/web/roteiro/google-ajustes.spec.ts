@@ -77,7 +77,10 @@ async function conferirFocoDaLinha(page: Page, linha: Locator) {
   await expect(linha).toHaveCSS("outline-style", "solid");
 }
 
-for (const [tema, esquema] of [["claro", "light"], ["grafite", "dark"]] as const) {
+for (const [tema, esquema] of [
+  ["claro", "light"],
+  ["grafite", "dark"],
+] as const) {
   test.describe(tema, () => {
     test.use({ colorScheme: esquema, reducedMotion: "reduce" });
 

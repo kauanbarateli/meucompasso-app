@@ -42,6 +42,12 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
         },
         {
+          nome: "Seus hábitos",
+          paraQue:
+            "Mostrar a sua rotina: nome, ícone, meta da semana, dias marcados e períodos pausados ou arquivados.",
+          prazo: "Enquanto a conta existir. Um dia desmarcado é apagado na hora.",
+        },
+        {
           nome: "Seus eventos e reservas na Agenda",
           paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
           prazo:
@@ -179,6 +185,27 @@ export default {
           paraQue: "Mostrar e organizar o que você anotou.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os seus hábitos: o nome, o ícone e o dia em que começaram.",
+          paraQue: "Mostrar e organizar os hábitos que você criou.",
+          prazo: "Enquanto a conta existir. Arquivar um hábito não o apaga.",
+        },
+        {
+          nome: "Quantas vezes por semana é a meta de cada hábito, e desde quando.",
+          paraQue: "Dizer se cada semana foi cumprida, com a meta que valia nela.",
+          prazo:
+            "Enquanto a conta existir. Mudar a meta de novo na mesma semana troca o valor dela.",
+        },
+        {
+          nome: "Os dias em que você marcou cada hábito.",
+          paraQue: "Montar a semana, o mês e a sequência.",
+          prazo: "Até você desmarcar o dia ou excluir a conta.",
+        },
+        {
+          nome: "Os períodos em que um hábito ficou pausado ou arquivado.",
+          paraQue: "Não contar como falha o tempo em que o hábito estava parado.",
+          prazo: "Enquanto a conta existir.",
         },
         {
           nome: "A ordem em que você organiza suas tarefas no quadro.",

@@ -10,6 +10,7 @@ import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
 import { type EnviarEmail, simularEnvioDeEmail } from "@app/conectores/email";
 import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
+import { habitosNoServidor } from "@app/habitos/servidor";
 import { type Api, criarApi, type FontesDaApi, recusarPorVersao } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
@@ -34,6 +35,7 @@ export const CONTA = contaNoServidor;
 export const MODULOS = [
   contaNoServidor,
   tarefasNoServidor,
+  habitosNoServidor,
   agendaNoServidor,
   bibliotecaNoServidor,
   arquivosNoServidor,

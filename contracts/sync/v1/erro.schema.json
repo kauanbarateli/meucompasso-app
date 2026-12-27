@@ -21,6 +21,7 @@
             "limite",
             "indisponivel",
             "sem_sessao",
+            "aceite_pendente",
             "conta_suspensa",
             "conta_excluida",
             "conflito_de_recibo",
