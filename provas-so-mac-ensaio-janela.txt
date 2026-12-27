@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-janela (48569afa057a6769f57c4dd1fe6efe393f1b5bdd): VERDE
+minutos: 4
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 202 s, 9 passaram, 0 falharam, 0 pulados
