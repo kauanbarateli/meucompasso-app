@@ -1,0 +1,5 @@
+provas/foco-entrada-526 (7a54ded06a02dd5c970513ce7cc7d415abed8607): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 141 s, 1028 passaram, 0 falharam, 5 pulados
+  medida 1x {"bytes":736436,"duracao_ms":154,"reuniao_ms":14400000}
