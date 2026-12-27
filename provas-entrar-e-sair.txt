@@ -1,14 +1,15 @@
-provas/entrar-e-sair (1f28aa72746f0be6e6d163c80ad74f44cdb8876f): VERMELHO
-minutos: 44
+provas/entrar-e-sair (62a682746779ef2093db80edf070c7344ff8aec5): VERMELHO
+minutos: 39
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-compilacao: success, 25 s
-roteiro-1de4: success, 558 s (preparo 61 s), 237 passaram, 0 falharam, 127 pulados
-roteiro-2de4: failure, 361 s (preparo 55 s), 152 passaram, 2 falharam, 133 pulados
-  [next] sessao.spec.ts › abrir o Painel dois dias depois renova o cookie ⇒ Error: expect(received).toBeGreaterThan(expected) Expected: > 1800839343.017 Received: 1800752942.946 Call Log: - Timeout 10000ms exceeded while waiting on the predicate
-  [next] tarefas-coberta.spec.ts › protege o texto escrito após salvar na aba coberta ao sair por duas entradas ⇒ Test timeout of 30000ms exceeded.
-roteiro-3de4: success, 469 s (preparo 62 s), 161 passaram, 0 falharam, 77 pulados
-roteiro-4de4: failure, 510 s (preparo 73 s), 236 passaram, 1 falharam, 90 pulados
-  [next] tarefas-edicao.spec.ts › concluir, mudar prazo e desfazer devolvem o foco pelo teclado ⇒ Error: expect(locator).toBeFocused() failed Locator: getByRole('button', { name: 'Tarefa que muda de grupo', exact: true }) Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" getByRole('button', { name: 'Tarefa que muda de grupo', exact: true }) with timeout 5000ms
-testes-1de2: success, 242 s (preparo 19 s), 1300 passaram, 0 falharam, 78 pulados
-testes-2de2: success, 132 s (preparo 18 s), 1180 passaram, 0 falharam, 100 pulados
-tipos: success, 24 s
+compilacao: success, 21 s
+roteiro-1de4: success, 433 s (preparo 52 s), 254 passaram, 0 falharam, 94 pulados
+roteiro-2de4: failure, 355 s (preparo 49 s), 175 passaram, 2 falharam, 83 pulados
+  [next-safari] tarefas-edicao.spec.ts › edita prazo e descrição, e restaura pelo mesmo endereço ⇒ Error: expect(locator).toHaveValue(expected) failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: "Descrição sintética" Received: "" Timeout: 5000ms Call log: - Expect "toHaveValue" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descr
+  [next] tarefas.spec.ts › o filtro de situação fica no endereço ⇒ Error: expect(page).toHaveURL(expected) failed Expected pattern: /situacao=cancelled/ Received string: "http://localhost:23320/tarefas" Timeout: 5000ms Call log: - Expect "toHaveURL" with timeout 5000ms 14 × locator resolved to <html lang="pt-BR" data-vigia="">…</html> - unexpected value "http://loc
+roteiro-3de4: success, 401 s (preparo 66 s), 228 passaram, 0 falharam, 209 pulados
+roteiro-4de4: success, 411 s (preparo 66 s), 191 passaram, 0 falharam, 85 pulados
+testes-1de2: failure, 332 s (preparo 24 s), 914 passaram, 2 falharam, 79 pulados
+  apps/web/tests/montagem.banco.test.ts › montagem do serviço com o papel app_migrator, recusa antes de a identidade consultar o banco ⇒ AssertionError: expected [ { evento: 'consulta', …(6) } ] to match object [ { codigo: 'indisponivel', …(1) } ] (6 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@ty
+  apps/web/tests/montagem.banco.test.ts › montagem do serviço com o papel postgres, recusa antes de a identidade consultar o banco ⇒ AssertionError: expected [ { evento: 'consulta', …(6) } ] to match object [ { codigo: 'indisponivel', …(1) } ] (6 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@ty
+testes-2de2: success, 133 s (preparo 17 s), 1573 passaram, 0 falharam, 99 pulados
+tipos: success, 22 s
