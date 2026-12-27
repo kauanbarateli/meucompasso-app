@@ -1,0 +1,4 @@
+provas/foco-grupos-487 (9de0b0f110defbddb79b4155ed7c5fff47d8fcdc): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 96 s, 231 passaram, 0 falharam, 0 pulados
