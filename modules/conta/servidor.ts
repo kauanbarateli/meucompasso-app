@@ -8,6 +8,7 @@ import { type Kysely, sql } from "kysely";
 import { type Cadastro, RECUPERACAO_SEGUNDOS } from "./contrato.ts";
 import { type Conta, recusaDaSenha } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
+import { mudarAparencia } from "./lib/aparencia-servidor.ts";
 import { inventario } from "./lib/inventario.ts";
 import { minhaConta } from "./lib/minha-conta.ts";
 import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
@@ -55,7 +56,7 @@ export const contaNoServidor = {
   ...definirServidor({
     id: "conta",
     inventario,
-    comandos: {},
+    comandos: { mudarAparencia },
     consultas: { minhaConta },
     dadosDaConta: {
       async exportar({ banco, titular }) {
@@ -65,6 +66,12 @@ export const contaNoServidor = {
             .select(["timezone", "created_at"])
             .where("owner_id", "=", titular as Id)
             .executeTakeFirst(),
+          aparencia:
+            (
+              await sql`SELECT theme, transparency, reduce_motion FROM appearance WHERE owner_id = ${titular}`.execute(
+                banco,
+              )
+            ).rows[0] ?? null,
           aceites: await tabelas(banco)
             .selectFrom("policy_acceptances")
             .select(["document", "text_version", "accepted_at"])
