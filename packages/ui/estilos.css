@@ -926,6 +926,25 @@ button.item-lista-conteudo {
   animation: none;
 }
 
+/* A caixa marcada antes da carga: tracejada e girando até a marcação ser enviada. */
+.selecao input[data-clique-guardado] {
+  border: var(--mc-stroke-1) dashed var(--mc-controle-caixa);
+  border-radius: var(--mc-radius-10);
+  box-shadow: none;
+  cursor: progress;
+  animation: girar var(--mc-duracao-andamento) var(--mc-curva-andamento) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selecao input[data-clique-guardado] {
+    animation: none;
+  }
+}
+
+:root[data-mc-reduzir-movimento] .selecao input[data-clique-guardado] {
+  animation: none;
+}
+
 .recorte-previa {
   position: relative;
   overflow: hidden;

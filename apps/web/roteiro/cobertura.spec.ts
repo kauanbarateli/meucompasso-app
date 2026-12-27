@@ -142,38 +142,84 @@ test("na abertura normal nada fica coberto em quadro nenhum", async ({ page }) =
   expect(visto.cobertos).toBe(0);
 });
 
-for (const [qual, onde] of [
-  ["o + do bloco", ".bloco-acao"],
-  ["o do bloco vazio", ".tarefas-vazio"],
+/** Recarrega com o código segurado, faz o que a pessoa faria nesse intervalo e só então o solta. */
+async function antesDaCarga(page: Page, fazer: () => Promise<void>) {
+  let liberar = () => {};
+  const espera = new Promise<void>((pronto) => {
+    liberar = pronto;
+  });
+  await page.route("**/_next/static/**/*.js", async (rota) => {
+    await espera;
+    await rota.continue().catch(() => {});
+  });
+  try {
+    await page.reload({ waitUntil: "commit" });
+    await fazer();
+  } finally {
+    liberar();
+  }
+}
+
+for (const [qual, endereco, onde, nome] of [
+  ["o + do bloco", "/", ".tarefas-de-hoje .bloco-acao button", "Nova tarefa"],
+  ["Adicionar do bloco vazio", "/", ".tarefas-de-hoje .tarefas-vazio button", "Nova tarefa"],
+  ["Capturar", "/", ".captura-botao", "Capturar"],
+  ["o sino", "/", ".avisos-sino", "Central de avisos"],
+  ["Nova tarefa em Tarefas", "/tarefas", ".tarefas-topo button", "Nova tarefa"],
 ] as const) {
-  test(`em rede lenta, ${qual} abre Nova tarefa quando o código chega`, async ({ page }) => {
+  test(`em rede lenta, ${qual} abre a janela quando o código chega`, async ({ page }) => {
     await noPainel(page);
-    let liberar = () => {};
-    const espera = new Promise<void>((pronto) => {
-      liberar = pronto;
-    });
-    await page.route("**/_next/static/**/*.js", async (rota) => {
-      await espera;
-      await rota.continue().catch(() => {});
-    });
-    const adicionar = page.locator(`.tarefas-de-hoje ${onde} button`);
-    const janela = page.getByRole("dialog", { name: "Nova tarefa" });
-    try {
-      await page.reload({ waitUntil: "commit" });
-      await expect(adicionar).toHaveAttribute("aria-busy", "true");
-      await adicionar.click();
+    await page.goto(endereco);
+    await expect(page.locator("html[data-vigia]")).toBeAttached();
+    const botao = page.locator(onde);
+    const janela = page.getByRole("dialog", { name: nome, exact: true });
+    await antesDaCarga(page, async () => {
+      await expect(botao).toHaveAttribute("aria-busy", "true");
+      await botao.click();
       await expect(janela).toBeHidden();
-    } finally {
-      liberar();
-    }
+    });
     await expect(janela).toBeVisible();
     await page.keyboard.press("Escape");
     // O clique guardado vale uma vez, e o botão já não está em espera.
     await expect(janela).toBeHidden();
-    await expect(adicionar).not.toHaveAttribute("aria-busy");
+    await expect(botao).not.toHaveAttribute("aria-busy");
     await page.unrouteAll({ behavior: "wait" });
   });
 }
+
+test("em rede lenta, a tarefa marcada antes do código é concluída uma vez só", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  await app.tarefaDeOntem("Marcada antes da carga");
+  const enviados: string[] = [];
+  page.on("request", (pedido) => {
+    if (pedido.url().endsWith("/api/v1/comandos")) enviados.push(pedido.postData() ?? "");
+  });
+  const caixa = page.locator(".tarefas-de-hoje input[type=checkbox]");
+  await antesDaCarga(page, async () => {
+    await expect(caixa).toHaveAttribute("aria-busy", "true");
+    await caixa.click();
+    await expect(caixa).toHaveAttribute("data-clique-guardado", "");
+    await expect(caixa).not.toBeChecked();
+    // A segunda vez pede o mesmo. Pelo teclado: girando, a caixa não fica parada para o ponteiro.
+    await caixa.press("Space");
+    await expect(caixa).not.toBeChecked();
+    // Outro botão depois não desfaz a marcação pedida.
+    await page.locator(".avisos-sino").click();
+    expect(enviados).toHaveLength(0);
+  });
+  await expect(page.getByRole("dialog", { name: "Central de avisos" })).toBeVisible();
+  await expect.poll(() => enviados.length).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(caixa).toBeChecked();
+  await expect(caixa).not.toHaveAttribute("data-clique-guardado");
+  await page.reload();
+  await expect(caixa).toBeChecked();
+  expect(enviados).toHaveLength(1);
+  await page.unrouteAll({ behavior: "wait" });
+});
 
 for (const tema of ["light", "dark"] as const) {
   for (const largura of [320, 1440] as const) {

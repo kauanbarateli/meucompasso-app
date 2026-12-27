@@ -625,7 +625,7 @@ enum RespostaDoContrato {
             "cargas": .lista(.objeto([
                 "workspace_id": .texto, "next_page": .inteiro, "quantidade": .inteiro,
             ])),
-            "descobrindo": .logico, "esperando": .logico,
+            "descobrindo": .logico, "esperando": .logico, "semResposta": .logico,
         ]),
         // A janela de alterar no ClickUp: só o serviço responde, e nada disto é guardado.
         "alteracaoClickUp": .objeto([

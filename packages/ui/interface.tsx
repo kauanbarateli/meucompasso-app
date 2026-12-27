@@ -102,26 +102,41 @@ export function useHidratado() {
 
 declare global {
   interface Window {
-    /** Escrito pelo trecho que vai no HTML da página com conta. */
+    /** Escritos pelo trecho que vai no HTML da página com conta. */
     __appCliqueGuardado?: string | null;
+    __appMarcasGuardadas?: Record<string, boolean>;
   }
 }
 
 /**
- * Para o botão que o serviço desenha antes de o código dele chegar: sai marcado como em espera, e o
- * clique dado nesse intervalo é repetido em `botao` quando ele liga. Devolve os atributos do botão,
- * e de outro que faça o mesmo.
+ * Para o botão ou a caixa que o serviço desenha antes de o código dele chegar: sai marcado como em
+ * espera, e o clique dado nesse intervalo é repetido em `controle` quando ele liga. A caixa só é
+ * clicada se ainda não estiver como foi pedido. Devolve os atributos do controle, e de outro botão
+ * que faça o mesmo. Sem `chave`, não faz nada.
  */
-export function useCliqueAntesDaCarga(botao: RefObject<HTMLButtonElement | null>, chave: string) {
+export function useCliqueAntesDaCarga(
+  controle: RefObject<HTMLButtonElement | HTMLInputElement | null>,
+  chave: string | undefined,
+) {
   const hidratado = useHidratado();
-  // A cada desenho: o botão pode aparecer depois de a tela ligar.
+  // A cada desenho: o controle pode aparecer depois de a tela ligar.
   useEffect(() => {
-    const alvo = botao.current;
-    if (!hidratado || !alvo || window.__appCliqueGuardado !== chave) return;
-    window.__appCliqueGuardado = null;
-    alvo.click();
+    const alvo = controle.current;
+    if (!hidratado || !alvo || chave === undefined) return;
+    if (alvo instanceof HTMLInputElement) {
+      const pedida = window.__appMarcasGuardadas?.[chave];
+      if (pedida === undefined) return;
+      delete window.__appMarcasGuardadas?.[chave];
+      alvo.removeAttribute("data-clique-guardado");
+      if (alvo.checked !== pedida) alvo.click();
+    } else if (window.__appCliqueGuardado === chave) {
+      window.__appCliqueGuardado = null;
+      alvo.click();
+    }
   });
-  return hidratado ? {} : { "data-antes-da-carga": chave, "aria-busy": true };
+  if (hidratado || chave === undefined) return {};
+  // A marca de espera da caixa é escrita no elemento antes de o React o assumir.
+  return { "data-antes-da-carga": chave, "aria-busy": true, suppressHydrationWarning: true };
 }
 
 /** Adota uma vez o valor que o navegador conservou antes da hidratação. */
@@ -700,7 +715,10 @@ export function ItemLista({
   vinculo,
   onSelecionar,
   comandoDaCaixa,
+  chaveAntesDaCarga,
 }: {
+  /** Guarda a marcação pedida antes de o código chegar; uma chave por item. */
+  chaveAntesDaCarga?: string | undefined;
   /** O comando pelo teclado que a caixa de concluir atende. */
   comandoDaCaixa?: string | undefined;
   titulo: string;
@@ -715,6 +733,8 @@ export function ItemLista({
   vinculo?: ReactNode;
   onSelecionar?: () => void;
 }) {
+  const caixa = useRef<HTMLInputElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(caixa, chaveAntesDaCarga);
   const texto = (
     <>
       <span className="item-lista-titulo">{titulo}</span>
@@ -735,6 +755,8 @@ export function ItemLista({
         disabled={!onConcluir}
         aria-describedby={!onConcluir ? motivoIndisponivel : undefined}
         onChange={(evento) => onConcluir?.(evento.currentTarget.checked)}
+        ref={caixa}
+        {...antesDaCarga}
       />
       {onSelecionar ? (
         <button

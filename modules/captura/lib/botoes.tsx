@@ -1,14 +1,19 @@
 /** Os dois botões do Painel: capturar e abrir as pendentes, com o número só quando houver. */
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Botao, Icone } from "@app/ui";
+import { Botao, Icone, useCliqueAntesDaCarga } from "@app/ui";
+import { useRef } from "react";
 import { respostaContagem } from "../contrato.ts";
 import { useCaptura } from "./provedor.tsx";
 
 export function BotaoCapturar() {
   const captura = useCaptura();
+  const botao = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botao, "capturar");
   if (!captura) return null;
   return (
     <Botao
+      ref={botao}
+      {...antesDaCarga}
       className="captura-botao"
       aria-keyshortcuts="Alt+Shift+C"
       onClick={(evento) => captura.abrir({ tipo: "nova" }, evento.currentTarget)}

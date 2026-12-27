@@ -7,7 +7,15 @@ import {
   type Operacao,
 } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, CampoEscolha, Esqueleto, Icone, Selecao, useAdotarCampo } from "@app/ui";
+import {
+  Botao,
+  CampoEscolha,
+  Esqueleto,
+  Icone,
+  Selecao,
+  useAdotarCampo,
+  useCliqueAntesDaCarga,
+} from "@app/ui";
 import {
   type MouseEvent,
   type ReactNode,
@@ -152,6 +160,8 @@ export function ListaDeTarefas({
   const useColuna = colunaExtra?.useValor ?? useSemColuna;
   const valorDaColuna = useColuna();
   const campoFiltro = useRef<HTMLSelectElement>(null);
+  const botaoDeNova = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botaoDeNova, "nova-tarefa");
   const [filtro, setFiltro] = useState("");
   const [filtroOrigem, setFiltroOrigem] = useState("");
   const [origens, setOrigens] = useState<readonly { id: string; name: string }[]>([]);
@@ -683,6 +693,8 @@ export function ListaDeTarefas({
           onClick={criar}
           disabled={!hoje || bloqueada}
           aria-describedby={bloqueada ? motivoIndisponivel : undefined}
+          ref={botaoDeNova}
+          {...antesDaCarga}
         >
           <Icone nome="mais" /> Nova tarefa
         </Botao>

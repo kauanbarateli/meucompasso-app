@@ -669,6 +669,7 @@ export function TarefasDeHoje() {
               return (
                 <ItemLista
                   comandoDaCaixa="tarefas.concluir"
+                  {...(!bloqueada && { chaveAntesDaCarga: `marcar-tarefa:${tarefa.id}` })}
                   key={tarefa.id}
                   compacta
                   titulo={tarefa.title}

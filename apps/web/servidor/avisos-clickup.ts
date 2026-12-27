@@ -1,12 +1,54 @@
 import { timingSafeEqual } from "node:crypto";
+import { setTimeout as pausa } from "node:timers/promises";
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
 import { identificador } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
-import { criarRecebedorDeAvisos, registrarAvisoClickUp } from "@app/clickup/servidor";
+import {
+  criarRecebedorDeAvisos,
+  faltaParaOAviso,
+  registrarAvisoClickUp,
+} from "@app/clickup/servidor";
 import type { Conexoes } from "@app/conexoes/servidor";
 import type { Banco } from "@app/servidor/banco";
 import { type LeitorDeConta, travarContadorDeMudancas } from "@app/servidor/modulo";
 import type { Segredos } from "@app/servidor/segredos";
+
+/** A rota do aviso fica viva por isto, no máximo, além de rodar a fila: ver `maxDuration` dela. */
+const ESPERA_TOTAL_MS = 100_000;
+/** Canais que já têm quem espere, nesta instância. Quem acorda roda a fila e pergunta de novo. */
+const dormindo = new Set<string>();
+
+export interface AvisoAdiado {
+  canal: string;
+  falta: () => Promise<number | null>;
+}
+
+/**
+ * Roda a fila e, se o intervalo entre cargas deixou a conferência do aviso para daqui a pouco,
+ * espera e roda de novo. Sem outro uso, só o agendador a atenderia.
+ */
+export async function rodarAteOAviso(
+  aviso: AvisoAdiado,
+  executar: () => Promise<unknown>,
+  esperar: (ms: number) => Promise<unknown> = (ms) => pausa(ms),
+) {
+  await executar();
+  let esperado = 0;
+  for (;;) {
+    const falta = await aviso.falta();
+    if (falta === null || dormindo.has(aviso.canal)) return;
+    const espera = Math.max(falta, 1_000);
+    esperado += espera;
+    if (esperado > ESPERA_TOTAL_MS) return;
+    dormindo.add(aviso.canal);
+    try {
+      await esperar(espera);
+    } finally {
+      dormindo.delete(aviso.canal);
+    }
+    await executar();
+  }
+}
 
 /** Entrada anônima apenas do simulador; a função do banco só devolve o titular do canal opaco. */
 export function criarRotaDeAvisosClickUp(fontes: {
@@ -22,7 +64,7 @@ export function criarRotaDeAvisosClickUp(fontes: {
   };
   segredos: Segredos;
   habilitada: boolean;
-  disparar: () => void;
+  disparar: (aviso: AvisoAdiado) => void;
   registrar?: (registro: {
     evento: string;
     nome: string;
@@ -98,7 +140,19 @@ export function criarRotaDeAvisosClickUp(fontes: {
         );
       });
     },
-    disparar: fontes.disparar,
+    disparar(canal) {
+      const titular = identificador(canal.titular);
+      fontes.disparar({
+        canal: canal.id,
+        falta: () =>
+          fontes.banco.lerComoPessoa(titular, (banco) =>
+            faltaParaOAviso(
+              { banco, titular, agora: fontes.relogio.agora() },
+              identificador(canal.id),
+            ),
+          ),
+      });
+    },
   });
   return async (pedido: Request, canal: string) => {
     const inicio = performance.now();

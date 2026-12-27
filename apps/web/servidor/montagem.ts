@@ -90,7 +90,7 @@ import { TELAS_DO_DIAGNOSTICO } from "../telas/telas-do-diagnostico.ts";
 import { ligarAlteracaoDoClickUp } from "./alteracao-clickup.ts";
 import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
-import { criarRotaDeAvisosClickUp } from "./avisos-clickup.ts";
+import { criarRotaDeAvisosClickUp, rodarAteOAviso } from "./avisos-clickup.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
 import { compromissos } from "./fonte-de-compromissos.ts";
@@ -722,7 +722,7 @@ export function montar(
     segredos,
     habilitada: Boolean(servicoDeAvisos),
     registrar,
-    disparar: () => after(() => executor.disparar()),
+    disparar: (aviso) => after(() => rodarAteOAviso(aviso, () => executor.disparar())),
   });
   return {
     api,

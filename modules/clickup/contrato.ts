@@ -34,7 +34,10 @@ export const respostaCatalogo = z.object({
   ),
   perdas: z.number().int().nonnegative(),
   descobrindo: z.boolean(),
+  /** O ClickUp pediu para esperar. */
   esperando: z.boolean(),
+  /** O ClickUp não respondeu, e a nova tentativa está marcada. */
+  semResposta: z.boolean(),
 });
 
 export const semEntrada = z.strictObject({});

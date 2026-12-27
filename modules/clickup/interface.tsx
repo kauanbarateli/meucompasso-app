@@ -177,7 +177,10 @@ export function ConteudoClickUp({
           {catalogo.esperando && (
             <p role="status">O ClickUp pediu para esperar. Continua sozinho.</p>
           )}
-          {catalogo.descobrindo && !catalogo.esperando && (
+          {catalogo.semResposta && !catalogo.esperando && (
+            <p role="status">O ClickUp não respondeu. Tenta de novo sozinho.</p>
+          )}
+          {catalogo.descobrindo && !catalogo.esperando && !catalogo.semResposta && (
             <p role="status">Buscando espaços e listas…</p>
           )}
           {!workspaces.length && !catalogo.descobrindo && (

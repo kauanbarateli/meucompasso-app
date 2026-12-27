@@ -109,6 +109,24 @@ export async function registrarAvisoClickUp(
   return "gravado";
 }
 
+/** Quanto falta para a conferência de um aviso que o intervalo entre cargas adiou. */
+export async function faltaParaOAviso(
+  { banco, titular, agora }: Pick<Contexto, "banco" | "titular" | "agora">,
+  canal: Id,
+): Promise<number | null> {
+  const marcada = await banco
+    .selectFrom("jobs")
+    .select("run_at")
+    .where("owner_id", "=", titular)
+    .where("kind", "=", "clickup")
+    .where("entity_type", "=", CONFERIR_AVISO)
+    .where("entity_id", "=", canal)
+    .where("status", "=", "pending")
+    .where("run_at", ">", agora)
+    .executeTakeFirst();
+  return marcada ? new Date(marcada.run_at as Date).getTime() - Date.parse(agora) : null;
+}
+
 export const CONFERIR_PERIODICA = "conferirPeriodicaClickUp";
 const INTERVALO_SIMULADO_MS = 15 * 60_000;
 /** Com a conexão parada a espera cresce até um dia: o canal não morre e o banco descansa. */
@@ -363,6 +381,7 @@ async function paradaPorFalha(
     .where("entity_type", "in", [CARREGAR, DESCOBRIR])
     .where("status", "=", "pending")
     .where("attempts", "=", 0)
+    .where("error_type", "is", null)
     .where("run_at", ">", agora)
     .executeTakeFirst();
   return !pedida;
