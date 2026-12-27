@@ -1,0 +1,4 @@
+provas/foco-teste-491 (b2b2d888d3576c788218b039764537064faf0f1b): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 39 s, 86 passaram, 0 falharam, 0 pulados
