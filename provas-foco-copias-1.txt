@@ -1,0 +1,17 @@
+provas/foco-copias-1 (c96e25759f2d29ba518f7f944ee732a5322bb555): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 35 s, 3 passaram, 6 falharam, 0 pulados
+  1x exportacao.montar não monta a cópia de A para B ⇒ AssertionError: expected [ { status: 'canceled', …(2) } ] to deeply equal [ { status: 'done', …(2) } ] at comparar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado-trabalhos-copias.banco.test.ts:161:32) at process.processTicksAndRejections (node:internal/process/task_
+  1x exportacao.vencer não remove os arquivos de A para B ⇒ AssertionError: expected [ { status: 'canceled', …(2) } ] to deeply equal [ { status: 'done', …(2) } ] at comparar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado-trabalhos-copias.banco.test.ts:161:32) at process.processTicksAndRejections (node:internal/process/task_
+  1x exportacao.limpar_fragmentos não remove os arquivos de A para B ⇒ AssertionError: expected [ { status: 'canceled', …(2) } ] to deeply equal [ { status: 'done', …(2) } ] at comparar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado-trabalhos-copias.banco.test.ts:161:32) at process.processTicksAndRejections (node:internal/process/task_
+  1x exportacao.limpar_tudo não remove os arquivos de A para B ⇒ AssertionError: expected [ { status: 'canceled', …(2) } ] to deeply equal [ { status: 'done', …(2) } ] at comparar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado-trabalhos-copias.banco.test.ts:161:32) at process.processTicksAndRejections (node:internal/process/task_
+  1x criarPasta não usa pasta de outra conta como pai ⇒ AssertionError: expected { …(136) } to deeply equal { …(136) } at compararReferencia (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado-trabalhos-copias.banco.test.ts:337:56) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/r
+  1x aceitarCurso não usa projeto de outra conta ⇒ AssertionError: expected { …(136) } to deeply equal { …(136) } at compararReferencia (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado-trabalhos-copias.banco.test.ts:337:56) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/r
+  diferença: -     "status": "done",
+  diferença: +     "status": "canceled",
+  diferença: -   "public.change_counters": [],
+  diferença: +   "public.change_counters": [
+  diferença: +     "{\"version\": 1, \"owner_id\": \"abfafe09-728e-4a3a-a097-d2edba3c7b7f\", \"last_change\": 0}",
+  diferença: +   ],
+  diferença: +     "{\"version\": 1, \"owner_id\": \"fdf68639-0e11-49bf-a149-96180d3071ce\", \"last_change\": 0}",
