@@ -1,0 +1,6 @@
+provas/so-mac-casca-sair (a789c297bb1a95e0bc362e74d324bbfe766884c6): VERMELHO
+minutos: 3
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 122 s, 46 passaram, 2 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › aceite confirmado tira o aviso da Nova tarefa e põe o foco em Salvar tarefa ⇒ Error: expect(locator).toHaveCount(expected) failed Locator: getByRole('link', { name: 'Ler e aceitar os textos' }) Expected: 1 Received: 0 Timeout: 5000ms Call log: - Expect "toHaveCount" getByRole('link', { name: 'Ler e aceitar os textos' }) with timeout 5000ms - waiting for getByRole('link', { na
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › o link dos textos abre o aceite por cima da janela, e o rascunho fica ⇒ Error: expect(locator).toBeFocused() failed Locator: getByRole('link', { name: 'Ler e aceitar os textos' }) Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" getByRole('link', { name: 'Ler e aceitar os textos' }) with timeout 5000ms - waiting for getByRole('link',
