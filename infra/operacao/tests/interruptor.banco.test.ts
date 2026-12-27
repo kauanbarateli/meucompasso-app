@@ -34,6 +34,7 @@ const DESLIGAR = [...RESTO, "--motivo", "defeito", "--previsao", "2026-03-16T18:
 describe("pnpm interruptor", () => {
   it("conhece os módulos com lado servidor, menos conta", () => {
     expect(modulosDoRepositorio()).toContain("tarefas");
+    expect(modulosDoRepositorio()).toContain("operacoes");
     expect(modulosDoRepositorio()).not.toContain("conta");
     expect(modulosDoRepositorio()).not.toContain("painel");
   });

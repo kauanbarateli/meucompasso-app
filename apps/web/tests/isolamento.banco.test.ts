@@ -360,6 +360,8 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       // Os perfis e a preferência do Google são isolados entre A e B nos casos abaixo.
       "perfis_painel",
       "preferencia_agenda_google",
+      // A consulta é isolada em resumo-reuniao.banco.test.ts; as tabelas são conferidas abaixo.
+      "resumoDaReuniao",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,
@@ -452,6 +454,26 @@ it("B não altera a aparência de A nem obtém seu recibo", async () => {
   }
   expect(await linhasDe("appearance", a.titular)).toEqual(antes);
   expect((await b.consulta("minhaConta")).corpo.data.aparencia.theme).toBe("sistema");
+});
+
+it("B não lê nem troca os atalhos de A", async () => {
+  const trocas = '{"captura.capturar":"Alt+Shift+KeyV"}';
+  const gravado = await a.comando("salvarAtalhos", {
+    entity_id: a.titular,
+    observed_version: 1,
+    changes: { combos: { seen: "{}", next: trocas } },
+  });
+  expect(gravado.corpo.receipt.result).toBe("applied");
+  const antes = await linhasDe("shortcut_choices", a.titular);
+  const tentativa = await b.comando("salvarAtalhos", {
+    entity_id: a.titular,
+    observed_version: 2,
+    changes: { combos: { seen: trocas, next: "{}" } },
+  });
+  expect(tentativa.corpo.receipt).toMatchObject({ result: "rejected", code: "nao_encontrado" });
+  expect(await linhasDe("shortcut_choices", a.titular)).toEqual(antes);
+  expect((await b.consulta("atalhos")).corpo.data).toEqual({ combos: "{}", version: 1 });
+  expect((await a.consulta("atalhos")).corpo.data).toEqual({ combos: trocas, version: 2 });
 });
 
 it("B não lê nem altera o perfil de A", async () => {
@@ -1836,6 +1858,15 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${documento}, '{}'::jsonb, 2)
       `.execute(banco);
       await sql`
+        INSERT INTO meeting_summary_state (owner_id, id, source_revision, status, estimated_cents, changed_at)
+        VALUES (${a.titular}, ${documento}, 1, 'pronto', 1, now())
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_derivatives (owner_id, id, transcript_id, source_revision, kind, content, created_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${documento}, 1, 'resumo',
+          ${JSON.stringify({ pontos: [{ texto: "Resumo sintético de A", falas: [ambiente.novoId()] }] })}::jsonb, now())
+      `.execute(banco);
+      await sql`
         INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
         VALUES (${a.titular}, 'cliente-sintetico', ${ambiente.novoId()}, ${publicacao}, now())
       `.execute(banco);
@@ -1913,6 +1944,12 @@ describe("toda tabela com dado de pessoa", () => {
     });
     expect(aberta.corpo.receipt.result).toBe("applied");
     await semearClickUp(a);
+    const trocados = await a.comando("salvarAtalhos", {
+      entity_id: a.titular,
+      observed_version: 1,
+      changes: { combos: { seen: "{}", next: '{"tarefas.nova":null}' } },
+    });
+    expect(trocados.corpo.receipt.result).toBe("applied");
     await semearExtrato(a);
     await semearExtrato(b);
     for (const tabela of await tabelas()) {

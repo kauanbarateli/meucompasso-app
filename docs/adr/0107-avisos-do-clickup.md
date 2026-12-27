@@ -13,3 +13,12 @@ A corrente da conferência pertence ao canal: enquanto ele existe, sempre há a 
 Avisos e marcas de ordem saem em trinta dias. Entre uma lista publicada e a carga seguinte pedida pela conferência passa ao menos um minuto, por conexão; o pedido da pessoa não espera. Começar uma carga, receber uma página do meio e guardar a chave do canal não marcam a conexão como atualizada.
 
 A entrada anônima roda no papel do serviço, que não usa o esquema `public`. A função que devolve só o titular do canal fica em `channel_entry`.
+
+Sem o serviço de canais, a conferência segue: carrega as tarefas, apaga o que venceu e marca a seguinte para dali a 15 minutos, sem tocar no canal. Uma carga que só espera porque falhou é refeita pela conferência, no máximo uma vez por intervalo; a espera que o ClickUp pediu não é encurtada.
+
+Título acima de 200 caracteres e descrição acima de 10.000 entram na cópia cortados, com reticências e a marca `cortada`: recusá-los prenderia a lista inteira. O texto inteiro fica na origem, e a tarefa que não cabe não se altera por aqui.
+
+
+O catálogo separa as duas esperas: a que o ClickUp pediu (`esperando`) e a repetição do que falhou (`semResposta`). Um segundo aviso dentro do intervalo entre cargas é esperado pela própria entrada do aviso, depois da resposta, por no máximo 100 segundos; só uma espera por canal em cada instância. Isso depende de a hospedagem manter a rota viva e não foi medido numa hospedagem real.
+
+Quando o processo cai na última tentativa de um trabalho cujo módulo tem o que acertar, a posse é renovada e o executor grava a falha e a desistência na mesma transação. Se a desistência falhar, o trabalho fica para uma tomada adiante.

@@ -28,6 +28,7 @@ import {
   COLUNA_DAS_TAREFAS,
   SECOES,
   TELAS,
+  useComandosDaCasca,
 } from "./painel.ts";
 
 class FronteiraDoProvedor extends Component<
@@ -107,6 +108,7 @@ export function EstruturaDaCasca({
   const { dados } = useMinhaConta();
   useDiaDeHoje(dados?.fuso ?? null);
   const { desativadas } = useAreas();
+  const comandos = useComandosDaCasca(telas);
   const semCaptura = desativadas.has("captura");
   const aceitaAssistente =
     !desativadas.has("assistente") &&
@@ -124,7 +126,7 @@ export function EstruturaDaCasca({
       nome={produto.nome}
       marca={<Assinatura nome={produto.nome} endereco={produto.marca.assinatura} />}
       navegacao={navegacao}
-      busca={<Busca icones={ICONES_NA_BUSCA} />}
+      busca={<Busca icones={ICONES_NA_BUSCA} comandos={comandos} />}
     />
   );
   return (

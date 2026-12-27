@@ -138,11 +138,18 @@ function valido(valor: unknown, lendo = false): valor is RascunhoProtegido {
   return dado.registro === null && dado.versao === null;
 }
 
+/** Em blocos: os 700 KB de uma vez, como argumentos, estouram a pilha. */
 function base64(dados: Uint8Array): string {
-  return btoa(Array.from(dados, (byte) => String.fromCharCode(byte)).join(""));
+  let binario = "";
+  for (let i = 0; i < dados.length; i += 0x8000)
+    binario += String.fromCharCode(...dados.subarray(i, i + 0x8000));
+  return btoa(binario);
 }
 function bytes(texto: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(atob(texto), (letra) => letra.charCodeAt(0));
+  const binario = atob(texto);
+  const dados = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i++) dados[i] = binario.charCodeAt(i);
+  return dados;
 }
 
 /** Reserve antes de pedir a chave: a troca de conta invalida a resposta que chegar depois. */

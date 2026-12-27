@@ -83,7 +83,7 @@ async function preparar(page: Page, casca: "next" | "memoria") {
       };
     });
     return rota.fulfill({
-      json: { data: { items, nextOffset: limite < quantidade ? limite : null } },
+      json: { data: { revision: 1, items, nextOffset: limite < quantidade ? limite : null } },
     });
   });
 }
@@ -134,6 +134,60 @@ test("mostra que a transcrição não foi encontrada", async ({ app, casca, page
   await expect(page.getByText("Transcrição não encontrada.")).toBeVisible();
   await page.getByRole("button", { name: "Voltar ao Drive" }).click();
   await expect(page.getByRole("button", { name: "Reunião ausente", exact: true })).toBeVisible();
+});
+
+test("oferece dois eventos e vincula somente a escolha confirmada", async ({
+  app,
+  casca,
+  page,
+}) => {
+  const calendario = "00000000-0000-4000-8000-000000000601";
+  const candidates = ["evento-a", "evento-b"].map((chave) => ({
+    calendar_id: calendario,
+    calendar_name: "Trabalho sintético",
+    occurrence_key: chave,
+    occurrence_version: "versao-sintetica",
+    title: `Reunião ${chave}`,
+    starts_at: "2026-03-16T14:00:00.000Z",
+    ends_at: "2026-03-16T15:00:00.000Z",
+  }));
+  let escolhido = "";
+  await page.route("**/api/v1/consultas/candidatosDeVinculoDeTranscricao?*", (rota) =>
+    rota.fulfill({ json: { data: { link: null, candidates } } }),
+  );
+  await page.route("**/api/v1/comandos", async (rota) => {
+    const operacao = rota.request().postDataJSON();
+    if (operacao.command !== "vincularTranscricaoAoEvento") return rota.fallback();
+    escolhido = operacao.changes.occurrence_key.next;
+    return rota.fulfill({
+      json: {
+        receipt: {
+          contract: "sync/v1",
+          operation_id: operacao.operation_id,
+          entity_id: operacao.entity_id,
+          result: "applied",
+          code: null,
+          message: null,
+          version: 1,
+          change_number: 1,
+          recorded_at: "2026-03-16T14:00:00.000Z",
+          conflicts: [],
+          last_change: null,
+        },
+      },
+    });
+  });
+  await app.abrir();
+  await preparar(page, casca);
+  await page.getByRole("link", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
+  await page.getByRole("button", { name: "Escolher evento" }).click();
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Confirmar vínculo" })).toBeDisabled();
+  await page.getByRole("radio", { name: /Reunião evento-b/ }).check();
+  await page.getByRole("button", { name: "Confirmar vínculo" }).click();
+  await expect(page.getByText("Evento vinculado à transcrição.")).toBeVisible();
+  if (casca === "next") expect(escolhido).toBe("evento-b");
 });
 
 test("o resumo mostra custo e leva do ponto à fala mesmo com a lista filtrada", async ({

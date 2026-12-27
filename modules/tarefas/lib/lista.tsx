@@ -7,7 +7,15 @@ import {
   type Operacao,
 } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, CampoEscolha, Esqueleto, Icone, Selecao, useAdotarCampo } from "@app/ui";
+import {
+  Botao,
+  CampoEscolha,
+  Esqueleto,
+  Icone,
+  Selecao,
+  useAdotarCampo,
+  useCliqueAntesDaCarga,
+} from "@app/ui";
 import {
   type MouseEvent,
   type ReactNode,
@@ -97,6 +105,32 @@ export type AcoesDaOrigem = (
   destino?: { coluna: ColunaDoQuadro; aoFechar: () => void },
 ) => ReactNode;
 
+function BotaoDeVisao({
+  modo,
+  ativa,
+  escolher,
+}: {
+  modo: "lista" | "quadro";
+  ativa: boolean;
+  escolher: () => void;
+}) {
+  const botao = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botao, `visao-${modo}`);
+  return (
+    <Botao
+      ref={botao}
+      {...antesDaCarga}
+      variante="texto"
+      aria-pressed={ativa}
+      data-comando={ativa ? undefined : "tarefas.alternar"}
+      onClick={escolher}
+    >
+      <Icone nome={modo === "lista" ? "lista-simples" : "painel"} tamanho={16} />
+      {modo === "lista" ? "Lista" : "Quadro"}
+    </Botao>
+  );
+}
+
 export function ListaDeTarefas({
   acoesExtras,
   acoesDaBarra,
@@ -152,6 +186,8 @@ export function ListaDeTarefas({
   const useColuna = colunaExtra?.useValor ?? useSemColuna;
   const valorDaColuna = useColuna();
   const campoFiltro = useRef<HTMLSelectElement>(null);
+  const botaoDeNova = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botaoDeNova, "nova-tarefa");
   const [filtro, setFiltro] = useState("");
   const [filtroOrigem, setFiltroOrigem] = useState("");
   const [origens, setOrigens] = useState<readonly { id: string; name: string }[]>([]);
@@ -679,9 +715,12 @@ export function ListaDeTarefas({
         </h1>
         <Botao
           variante="principal"
+          data-comando="tarefas.nova"
           onClick={criar}
           disabled={!hoje || bloqueada}
           aria-describedby={bloqueada ? motivoIndisponivel : undefined}
+          ref={botaoDeNova}
+          {...antesDaCarga}
         >
           <Icone nome="mais" /> Nova tarefa
         </Botao>
@@ -694,18 +733,15 @@ export function ListaDeTarefas({
       <div className="tarefas-barra">
         <fieldset aria-label="Visualização" className="tarefas-visualizacao">
           {(["lista", "quadro"] as const).map((modo) => (
-            <Botao
+            <BotaoDeVisao
               key={modo}
-              variante="texto"
-              aria-pressed={visao === modo}
-              onClick={() => {
+              modo={modo}
+              ativa={visao === modo}
+              escolher={() => {
                 alterarEndereco("visualizacao", modo === "quadro" ? modo : null);
                 setVisao(modo);
               }}
-            >
-              <Icone nome={modo === "lista" ? "lista-simples" : "painel"} tamanho={16} />
-              {modo === "lista" ? "Lista" : "Quadro"}
-            </Botao>
+            />
           ))}
         </fieldset>
         {dia && (
@@ -862,6 +898,7 @@ export function ListaDeTarefas({
                       {filtro !== "deleted" && tarefa.status !== "cancelled" && !tarefa.source && (
                         <Selecao
                           somenteCaixa
+                          data-comando="tarefas.concluir"
                           rotulo={`${tarefa.status === "done" ? "Reabrir" : "Concluir"} ${tarefa.title}`}
                           checked={tarefa.status === "done"}
                           disabled={bloqueada}

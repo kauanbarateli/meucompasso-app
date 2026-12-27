@@ -40,6 +40,65 @@ export function conferirLinhaDoTempo({ durationMs, speakers, utterances, gaps }:
   return null;
 }
 
+/** A regra pertence ao calendário exato, independentemente do nome exibido na Agenda. */
+export interface RegraDeTranscricaoPorCalendario {
+  titular: string;
+  id: string;
+  versao: number;
+  calendario: string;
+  ativa: boolean;
+}
+
+/** Referência opaca já localizada pelo serviço; nunca se confia em identificadores do pedido. */
+export interface OcorrenciaDeTranscricaoReferenciada {
+  titular: string;
+  instalacao: string;
+  regra: string;
+  versaoDaRegra: number;
+  calendario: string;
+  ocorrencia: string;
+  versaoDaOcorrencia: string;
+  fimMs: number;
+  expiraMs: number;
+}
+
+/** A mesma decisão é exigida na autorização e novamente na gravação. */
+export function permiteTranscricaoPorCalendario(
+  pedido: {
+    titular: string;
+    instalacao: string;
+    regra: string;
+    versaoDaRegra: number;
+    ocorrencia: string;
+    versaoDaOcorrencia: string;
+    agoraMs: number;
+  },
+  regra: RegraDeTranscricaoPorCalendario | null,
+  referencia: OcorrenciaDeTranscricaoReferenciada | null,
+): boolean {
+  const prazoMaximo = 30 * 24 * 60 * 60 * 1000;
+  return Boolean(
+    regra &&
+      referencia &&
+      regra.ativa &&
+      regra.titular === pedido.titular &&
+      referencia.titular === pedido.titular &&
+      referencia.instalacao === pedido.instalacao &&
+      regra.id === pedido.regra &&
+      referencia.regra === regra.id &&
+      regra.versao === pedido.versaoDaRegra &&
+      referencia.versaoDaRegra === regra.versao &&
+      referencia.calendario === regra.calendario &&
+      referencia.ocorrencia === pedido.ocorrencia &&
+      referencia.versaoDaOcorrencia === pedido.versaoDaOcorrencia &&
+      Number.isFinite(pedido.agoraMs) &&
+      Number.isFinite(referencia.fimMs) &&
+      Number.isFinite(referencia.expiraMs) &&
+      referencia.expiraMs <= referencia.fimMs + prazoMaximo &&
+      pedido.agoraMs < referencia.expiraMs,
+  );
+}
+
 export interface PontoDoResumo {
   texto: string;
   falas: string[];

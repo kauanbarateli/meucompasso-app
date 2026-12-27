@@ -80,6 +80,7 @@ async function lerEventos(contexto: Contexto, conexao: Id): Promise<Eventos> {
       "e.title",
       "e.ical_uid",
       "e.attendees",
+      "e.attendees_verified",
       "e.attendees_incomplete",
       "e.self_response",
       "e.location",
@@ -107,6 +108,8 @@ async function lerEventos(contexto: Contexto, conexao: Id): Promise<Eventos> {
   return respostaEventosDoGoogle.parse(
     linhas.map((linha) => ({
       ...linha,
+      attendees: linha.attendees_verified ? linha.attendees : [],
+      attendees_incomplete: linha.attendees_verified ? linha.attendees_incomplete : true,
       meeting_url: linkSeguroDoGoogle(linha.meeting_url as string | null),
       start_at: linha.start_at instanceof Date ? linha.start_at.toISOString() : null,
       end_at: linha.end_at instanceof Date ? linha.end_at.toISOString() : null,
@@ -168,6 +171,7 @@ export async function eventosGoogleParaAgenda(contexto: Contexto, projecao: Proj
       "e.cancelled",
       "e.ical_uid",
       "e.attendees",
+      "e.attendees_verified",
       "e.attendees_incomplete",
       "e.self_response",
       "e.location",
@@ -273,6 +277,8 @@ export async function eventosGoogleParaAgenda(contexto: Contexto, projecao: Proj
     const evento = respostaEventosDoGoogle.element.parse({
       ...linha,
       ...intervalo,
+      attendees: linha.attendees_verified ? linha.attendees : [],
+      attendees_incomplete: linha.attendees_verified ? linha.attendees_incomplete : true,
       meeting_url: linkSeguroDoGoogle(linha.meeting_url as string | null),
     });
     return {

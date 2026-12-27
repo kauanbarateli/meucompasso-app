@@ -1,4 +1,5 @@
 /** Regras puras de tarefas: o que se recusa e o que a lista e o bloco de hoje mostram. */
+import type { ComandoDeTeclado } from "@app/base/comandos";
 import type { Id } from "@app/base/identificadores";
 import {
   type DiaCivil,
@@ -279,3 +280,31 @@ export function montarTarefasDoSeuDia(
     due_time: tarefa.due_time ?? null,
   }));
 }
+
+/** Os comandos pelo teclado desta área. */
+export const COMANDOS_DAS_TAREFAS: readonly ComandoDeTeclado[] = [
+  {
+    id: "tarefas.nova",
+    modulo: "tarefas",
+    nome: "Nova tarefa",
+    icone: "tarefas",
+    atalho: "Alt+Shift+KeyT",
+    tela: "/tarefas",
+  },
+  {
+    id: "tarefas.concluir",
+    modulo: "tarefas",
+    nome: "Concluir ou reabrir a tarefa em foco",
+    icone: "tarefas",
+    atalho: "Alt+Shift+Enter",
+    noFoco: true,
+  },
+  {
+    id: "tarefas.alternar",
+    modulo: "tarefas",
+    nome: "Alternar entre Lista e Quadro",
+    icone: "painel",
+    atalho: "Alt+Shift+KeyQ",
+    tela: "/tarefas",
+  },
+];

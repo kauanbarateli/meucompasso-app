@@ -395,6 +395,37 @@ const guardadas = (id: string) =>
     id,
   ]);
 
+describe("os atalhos da conta", () => {
+  const salvar = (seen: string, next: string, version: number) =>
+    a.comando("salvarAtalhos", {
+      entity_id: a.titular,
+      observed_version: version,
+      changes: { combos: { seen, next } },
+    });
+
+  it("guarda as trocas e recusa a combinação reservada ou repetida", async () => {
+    const lidos = () => a.consulta("atalhos").then((resposta) => resposta.corpo.data);
+    const inicio = await lidos();
+    for (const recusada of [
+      '{"tarefas.nova":"Meta+KeyT"}',
+      '{"tarefas.nova":"Alt+Shift+KeyJ","notas.nova":"Alt+Shift+KeyJ"}',
+      '{"tarefas.nova":"Shift+KeyJ"}',
+      "nada",
+    ]) {
+      const resposta = await salvar(inicio.combos, recusada, inicio.version);
+      expect(resposta.corpo.receipt, recusada).toMatchObject({ code: "invalido" });
+    }
+    const trocas = '{"tarefas.nova":"Alt+Shift+KeyJ"}';
+    const feito = await salvar(inicio.combos, trocas, inicio.version);
+    expect(feito.corpo.receipt.result).toBe("applied");
+    expect(await lidos()).toEqual({ combos: trocas, version: feito.corpo.receipt.version });
+    // Restaurar os padrões é gravar nenhuma troca.
+    const restaurado = await salvar(trocas, "{}", feito.corpo.receipt.version);
+    expect(restaurado.corpo.receipt.result).toBe("applied");
+    expect((await lidos()).combos).toBe("{}");
+  });
+});
+
 describe("o índice se refaz e diz o que falta", () => {
   it("retirado sem comando, como na restauração, as palavras saem quando ele se refaz", async () => {
     const id = await tarefa("Assunto apagado");
@@ -473,7 +504,7 @@ describe("o índice se refaz e diz o que falta", () => {
 
   it("a nota arquivada se diz arquivada", async () => {
     const id = await nota("Rascunho antigo", "Texto.");
-    await aplicar("editarNota", {
+    await aplicar("organizarNota", {
       entity_id: id,
       observed_version: 1,
       changes: { archived: { seen: false, next: true } },

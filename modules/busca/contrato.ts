@@ -1,6 +1,6 @@
 /** Os formatos do que a busca recebe e responde. */
 import { z } from "zod";
-import { TAMANHO_DO_TERMO } from "./dominio.ts";
+import { lerEscolhas, TAMANHO_DO_TERMO } from "./dominio.ts";
 
 const tipo = z.string().regex(/^[a-z0-9_]{1,40}$/);
 const id = z.uuid().toLowerCase();
@@ -12,6 +12,19 @@ export const filtroDaBusca = z.strictObject({
 });
 export const semEntrada = z.strictObject({});
 export const abertura = z.strictObject({ record_type: tipo, record_id: id });
+
+/** As trocas de atalho da conta, num texto só: o que se gravou é o que se compara. */
+export const mudancaDosAtalhos = z.strictObject({
+  combos: z
+    .string()
+    .max(4000)
+    .refine((texto) => lerEscolhas(texto) !== null, "Combinação recusada."),
+});
+export const respostaDosAtalhos = z.strictObject({
+  combos: z.string().max(4000),
+  version: z.number().int().positive(),
+});
+export type RespostaDosAtalhos = z.infer<typeof respostaDosAtalhos>;
 
 const parte = z.strictObject({ texto: z.string(), destaque: z.boolean() });
 const destino = z.strictObject({

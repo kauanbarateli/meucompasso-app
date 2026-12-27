@@ -10,6 +10,8 @@ import {
   cabecalhoDaLeitura,
   paginaDaLeitura,
   respostaConexoesDeTranscricao,
+  respostaDeCandidatosDeTranscricao,
+  respostaRegrasDeTranscricao,
 } from "./contrato.ts";
 import { Resumo } from "./lib/resumo-interface.tsx";
 import "./lib/leitura.css";
@@ -188,21 +190,31 @@ export function TelaDeTranscricao({
     if (tentativa > 0) buscar("");
     async function carregar() {
       try {
-        const cabecalho = cabecalhoDaLeitura.parse(
-          await porta.consultar("detalheDaTranscricao", { id }),
-        );
-        const blocos: BlocoDaLeitura[] = [];
-        let offset = 0;
-        do {
-          const pagina = paginaDaLeitura.parse(
-            await porta.consultar("trechosDaTranscricao", { id, offset: String(offset) }),
+        // Uma revisão que chega no meio da leitura traria falas com o nome de outra pessoa:
+        // cabeçalho e blocos precisam ser da mesma, senão tudo recomeça.
+        for (let volta = 0; volta < 3 && !cancelada; volta++) {
+          const cabecalho = cabecalhoDaLeitura.parse(
+            await porta.consultar("detalheDaTranscricao", { id }),
           );
-          blocos.push(...pagina.items);
-          if (pagina.nextOffset === null) break;
-          if (pagina.nextOffset <= offset) throw new Error("A leitura não avançou.");
-          offset = pagina.nextOffset;
-        } while (!cancelada);
-        if (!cancelada) definir({ cabecalho, linhas: reunir(blocos) });
+          const blocos: BlocoDaLeitura[] = [];
+          let offset = 0;
+          let mudou = false;
+          do {
+            const pagina = paginaDaLeitura.parse(
+              await porta.consultar("trechosDaTranscricao", { id, offset: String(offset) }),
+            );
+            mudou = pagina.revision !== cabecalho.revision;
+            if (mudou) break;
+            blocos.push(...pagina.items);
+            if (pagina.nextOffset === null) break;
+            if (pagina.nextOffset <= offset) throw new Error("A leitura não avançou.");
+            offset = pagina.nextOffset;
+          } while (!cancelada);
+          if (mudou) continue;
+          if (!cancelada) definir({ cabecalho, linhas: reunir(blocos) });
+          return;
+        }
+        if (!cancelada) definirErro("indisponivel");
       } catch (falha) {
         if (!cancelada) definirErro(falha instanceof FalhaDeDados ? falha.codigo : "indisponivel");
       }
@@ -316,22 +328,25 @@ export function TelaDeTranscricao({
             ))
           )}
         </Bloco>
-        <Bloco titulo="Participantes" icone="perfil">
-          {cabecalho.speakers.length === 0 ? (
-            <p>Nenhum falante identificado.</p>
-          ) : (
-            <ul className="transcricao-participantes">
-              {cabecalho.speakers.map((pessoa) => (
-                <li key={pessoa.id}>
-                  <strong>{pessoa.label}</strong>
-                  <span className="transcricao-situacao" data-situacao={pessoa.labelStatus}>
-                    {SITUACAO[pessoa.labelStatus]}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Bloco>
+        <div>
+          <VinculoDeTranscricao id={id} />
+          <Bloco titulo="Participantes" icone="perfil">
+            {cabecalho.speakers.length === 0 ? (
+              <p>Nenhum falante identificado.</p>
+            ) : (
+              <ul className="transcricao-participantes">
+                {cabecalho.speakers.map((pessoa) => (
+                  <li key={pessoa.id}>
+                    <strong>{pessoa.label}</strong>
+                    <span className="transcricao-situacao" data-situacao={pessoa.labelStatus}>
+                      {SITUACAO[pessoa.labelStatus]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Bloco>
+        </div>
       </div>
     </div>
   );
@@ -439,6 +454,285 @@ export function DispositivosDeTranscricao() {
         </ul>
       )}
       {mensagem && <p role="status">{mensagem}</p>}
+    </Bloco>
+  );
+}
+
+/** A escolha de envio é separada da escolha de exibir o calendário na Agenda. */
+export function AjustesDeTranscricao() {
+  const cliente = useCliente();
+  const conta = useConsulta<{ nome: string; email: string | null } | null>("minhaConta", {
+    mudaComDia: false,
+  });
+  const dispositivos = useConsulta("conexoesDeTranscricao", {
+    mudaComDia: false,
+    validar: respostaConexoesDeTranscricao.parse,
+  });
+  const consulta = useConsulta("regrasDeTranscricao", {
+    mudaComDia: false,
+    validar: respostaRegrasDeTranscricao.parse,
+  });
+  const [ocupado, ocupar] = useState(false);
+  const [mensagem, informar] = useState("");
+  const pendente = useRef<{ calendario: string; operacao: Operacao } | null>(null);
+  type Calendario = NonNullable<typeof consulta.dados>["calendars"][number];
+  async function escolher(calendario: Calendario) {
+    if (ocupado) return;
+    if (pendente.current?.calendario !== calendario.calendar_id) {
+      const regra = calendario.rule;
+      pendente.current = {
+        calendario: calendario.calendar_id,
+        operacao: criarOperacao(
+          regra
+            ? {
+                command: "alterarRegraDeTranscricao",
+                entity_id: regra.id,
+                observed_version: regra.version,
+                changes: { enabled: { seen: regra.enabled, next: !regra.enabled } },
+              }
+            : {
+                command: "criarRegraDeTranscricao",
+                entity_id: cliente.ids.novo(),
+                observed_version: null,
+                changes: { calendar_id: { next: calendario.calendar_id }, enabled: { next: true } },
+              },
+          cliente,
+        ),
+      };
+    }
+    ocupar(true);
+    informar("");
+    try {
+      const recibo = await cliente.dados.enviar(pendente.current.operacao);
+      pendente.current = null;
+      informar(
+        recibo.result === "applied"
+          ? "Escolha atualizada."
+          : (recibo.message ?? "Não foi possível atualizar a escolha."),
+      );
+      await consulta.revalidar();
+    } catch {
+      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } finally {
+      ocupar(false);
+    }
+  }
+  return (
+    <div>
+      <Bloco titulo="Timbro" icone="permissao">
+        {dispositivos.dados?.devices.length && conta.dados ? (
+          <p>
+            Conta ligada: {conta.dados.nome}
+            {conta.dados.email ? ` · ${conta.dados.email}` : ""}
+          </p>
+        ) : null}
+        <p>
+          Guardar transcrições autorizadas no Drive. O áudio permanece no dispositivo de origem.
+        </p>
+        <p>
+          Mostrar um calendário na Agenda não autoriza o envio automático. Escolha cada calendário
+          abaixo.
+        </p>
+        {consulta.erro ? (
+          <p role="alert">Não foi possível carregar os calendários autorizados.</p>
+        ) : !consulta.dados ? (
+          <p role="status">Carregando calendários…</p>
+        ) : consulta.dados.calendars.length === 0 ? (
+          <p>Nenhum calendário conectado com permissão de eventos.</p>
+        ) : (
+          <ul>
+            {consulta.dados.calendars.map((calendario) => (
+              <li key={calendario.calendar_id}>
+                <strong>{calendario.name}</strong>
+                <p>
+                  {calendario.rule?.enabled
+                    ? "Envio automático autorizado"
+                    : "Envio automático desligado"}
+                </p>
+                {calendario.rule?.enabled && (
+                  <p>
+                    {calendario.next
+                      ? `Próxima reunião: ${calendario.next.title} · ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(calendario.next.starts_at))} UTC`
+                      : "Nenhuma reunião nas próximas 24 horas."}
+                  </p>
+                )}
+                <Botao
+                  variante="contorno"
+                  disabled={ocupado}
+                  onClick={() => void escolher(calendario)}
+                >
+                  {calendario.rule?.enabled
+                    ? "Desligar envio automático"
+                    : "Autorizar envio automático"}
+                </Botao>
+              </li>
+            ))}
+          </ul>
+        )}
+        {mensagem && <p role="status">{mensagem}</p>}
+      </Bloco>
+      <DispositivosDeTranscricao />
+    </div>
+  );
+}
+
+function VinculoDeTranscricao({ id }: { id: string }) {
+  const cliente = useCliente();
+  const [dados, definirDados] = useState<ReturnType<
+    typeof respostaDeCandidatosDeTranscricao.parse
+  > | null>(null);
+  const [aberto, abrir] = useState(false);
+  const [erro, informar] = useState("");
+  const [ocupado, ocupar] = useState(false);
+  const [selecionado, selecionar] = useState("");
+  const pendente = useRef<{ chave: string; operacao: Operacao } | null>(null);
+  useEffect(() => {
+    let ativa = true;
+    void cliente.dados
+      .consultar("candidatosDeVinculoDeTranscricao", { id })
+      .then((valor) => {
+        if (ativa) definirDados(respostaDeCandidatosDeTranscricao.parse(valor));
+      })
+      .catch(() => {});
+    return () => {
+      ativa = false;
+    };
+  }, [cliente.dados, id]);
+  async function carregar() {
+    abrir(true);
+    informar("");
+    try {
+      definirDados(
+        respostaDeCandidatosDeTranscricao.parse(
+          await cliente.dados.consultar("candidatosDeVinculoDeTranscricao", { id }),
+        ),
+      );
+    } catch {
+      informar("Não foi possível consultar os eventos. Tente de novo.");
+    }
+  }
+  async function confirmar() {
+    const candidato = dados?.candidates.find(
+      (item) => JSON.stringify([item.calendar_id, item.occurrence_key]) === selecionado,
+    );
+    if (!candidato || ocupado) return;
+    const campos = {
+      calendar_id: candidato.calendar_id,
+      occurrence_key: candidato.occurrence_key,
+      occurrence_version: candidato.occurrence_version,
+      starts_at: candidato.starts_at,
+      ends_at: candidato.ends_at,
+    };
+    if (pendente.current?.chave !== selecionado) {
+      pendente.current = {
+        chave: selecionado,
+        operacao: criarOperacao(
+          {
+            command: dados?.link ? "alterarVinculoDaTranscricao" : "vincularTranscricaoAoEvento",
+            entity_id: id,
+            observed_version: dados?.link?.version ?? null,
+            changes: Object.fromEntries(
+              Object.entries(campos).map(([campo, next]) => [campo, { next }]),
+            ),
+          },
+          cliente,
+        ),
+      };
+    }
+    ocupar(true);
+    informar("");
+    try {
+      const recibo = await cliente.dados.enviar(pendente.current.operacao);
+      pendente.current = null;
+      if (recibo.result === "applied") {
+        if (dados)
+          definirDados({
+            ...dados,
+            link: {
+              calendar_id: candidato.calendar_id,
+              occurrence_key: candidato.occurrence_key,
+              version: recibo.version ?? (dados.link?.version ?? 0) + 1,
+            },
+          });
+        abrir(false);
+        selecionar("");
+        informar("Evento vinculado à transcrição.");
+      } else informar(recibo.message ?? "Não foi possível vincular o evento.");
+    } catch {
+      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } finally {
+      ocupar(false);
+    }
+  }
+  return (
+    <Bloco titulo="Evento" icone="calendar-days">
+      {dados?.link && (
+        <p>
+          Evento vinculado:{" "}
+          {dados.candidates.find(
+            (item) =>
+              item.calendar_id === dados.link?.calendar_id &&
+              item.occurrence_key === dados.link?.occurrence_key,
+          )?.title ?? "evento indisponível"}
+          .
+        </p>
+      )}
+      {!aberto ? (
+        <Botao variante="contorno" onClick={() => void carregar()}>
+          Escolher evento
+        </Botao>
+      ) : !dados && !erro ? (
+        <p role="status">Carregando eventos…</p>
+      ) : (
+        <>
+          {dados?.candidates.length === 0 && <p>Nenhum evento próximo encontrado.</p>}
+          {dados && dados.candidates.length > 0 && (
+            <fieldset className="transcricao-eventos">
+              <legend>Escolha um evento ou não vincule nenhum</legend>
+              {dados.candidates.map((item) => {
+                const chave = JSON.stringify([item.calendar_id, item.occurrence_key]);
+                return (
+                  <label key={chave}>
+                    <input
+                      type="radio"
+                      name="evento-da-transcricao"
+                      value={chave}
+                      checked={selecionado === chave}
+                      onChange={() => selecionar(chave)}
+                    />
+                    {item.title} · {item.calendar_name} ·{" "}
+                    {new Intl.DateTimeFormat("pt-BR", {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                      timeZone: "UTC",
+                    }).format(new Date(item.starts_at))}{" "}
+                    UTC
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
+          <Botao disabled={!selecionado || ocupado} onClick={() => void confirmar()}>
+            Confirmar vínculo
+          </Botao>
+          <Botao
+            variante="texto"
+            disabled={ocupado}
+            onClick={() => {
+              abrir(false);
+              selecionar("");
+            }}
+          >
+            {dados?.link ? "Cancelar" : "Não vincular"}
+          </Botao>
+        </>
+      )}
+      {erro && <p role="status">{erro}</p>}
+      {aberto && erro && (
+        <Botao variante="texto" onClick={() => void carregar()}>
+          Tentar de novo
+        </Botao>
+      )}
     </Bloco>
   );
 }

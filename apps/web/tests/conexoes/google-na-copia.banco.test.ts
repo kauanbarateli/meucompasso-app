@@ -21,9 +21,11 @@ let bancada: Bancada;
 let google: ReturnType<typeof criarGoogleSimulado>;
 /** O que a origem tem agora. Tirar um daqui é cancelá-lo no Google. */
 let naOrigem: string[];
+let autorizados: Set<string>;
 
 beforeEach(async () => {
   naOrigem = ["e1", "e2"];
+  autorizados = new Set();
   google = criarGoogleSimulado({
     endereco: "https://google.exemplo.invalid/consentimento",
     calendarios: () => [{ id: "agenda", nome: "Agenda" }],
@@ -35,7 +37,11 @@ beforeEach(async () => {
         end: { date: daquiA(3) },
       })),
   });
-  bancada = await montarBancada(undefined, [provedorDoGoogle(google, google.transportar)]);
+  bancada = await montarBancada(
+    undefined,
+    [provedorDoGoogle(google, google.transportar)],
+    async (contexto, calendario) => autorizados.has(`${contexto.titular}:${calendario}`),
+  );
 });
 afterEach(() => bancada?.fechar());
 
@@ -66,13 +72,14 @@ async function comandar(
   id: Id,
   command: string,
   changes: Record<string, { seen: boolean; next: boolean }>,
+  versao = 1,
 ) {
   const { receipt } = await pedir<{ receipt: { result: string } }>(pessoa, "comandos", {
     operation_id: bancada.ambiente.novoId(),
     entity_id: id,
     command,
     after: null,
-    observed_version: 1,
+    observed_version: versao,
     created_at: bancada.ambiente.relogio.agora(),
     changes,
   });
@@ -174,4 +181,62 @@ it("o evento cancelado no Google sai da cópia na leitura seguinte, e só ele", 
   expect(depois.map(({ entity_id, operation }) => [entity_id, operation])).toEqual([
     [cancelado?.entity_id, "delete"],
   ]);
+});
+
+it("o calendário oculto para transcrição sai da cópia e volta ao ser exibido", async () => {
+  const a = await bancada.pessoa();
+  const b = await bancada.pessoa();
+  const { calendario, conexao } = await conectarComEventos(a);
+  autorizados.add(`${a.titular}:${calendario}`);
+  const eventosDaAgenda = async () => {
+    const resposta = await bancada.api.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/eventosDoGoogle?conexao=${conexao}`, {
+        headers: { cookie: a.cookie, "x-app-account": a.titular },
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    return (await resposta.json()).data;
+  };
+  expect(await eventosDaAgenda()).toHaveLength(2);
+  const carga = await receber(a, null);
+  const ids = doGoogle(carga).map(({ entity_id }) => entity_id);
+  expect(ids).toHaveLength(2);
+
+  await comandar(
+    a,
+    calendario,
+    "escolherCalendarioDoGoogle",
+    {
+      visible: { seen: true, next: false },
+    },
+    2,
+  );
+  const ocultos = await receber(a, carga.cursor);
+  expect(doGoogle(ocultos).map(({ entity_id, operation }) => [entity_id, operation])).toEqual(
+    expect.arrayContaining(ids.map((id) => [id, "delete"])),
+  );
+  expect(doGoogle(await receber(a, null))).toEqual([]);
+  expect(doGoogle(await receber(b, null))).toEqual([]);
+  expect(await eventosDaAgenda()).toEqual([]);
+  expect(
+    await bancada.ambiente.comoAdmin(
+      "SELECT id FROM google_events WHERE owner_id=$1 AND calendar_id=$2",
+      [a.titular, calendario],
+    ),
+  ).toHaveLength(2);
+
+  await comandar(
+    a,
+    calendario,
+    "escolherCalendarioDoGoogle",
+    {
+      visible: { seen: false, next: true },
+    },
+    3,
+  );
+  const exibidos = await receber(a, ocultos.cursor);
+  expect(await eventosDaAgenda()).toHaveLength(2);
+  expect(doGoogle(exibidos).map(({ entity_id, operation }) => [entity_id, operation])).toEqual(
+    expect.arrayContaining(ids.map((id) => [id, "upsert"])),
+  );
 });

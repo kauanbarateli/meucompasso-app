@@ -456,6 +456,8 @@ it("aviso repetido relê uma vez; aviso antigo não substitui o estado atual", a
   ]);
   simulado.registrar(token, dados(1, 1));
   expect(await registrar("antigo", 1)).toBe("ignorado");
+  // Sem passar do intervalo, um aviso antigo aceito só ficaria adiado, e o teste não o veria.
+  ambiente.relogio.avancar(60_000);
   await executarFila();
   expect(await lista(p)).toMatchObject([{ status: "done" }]);
 });

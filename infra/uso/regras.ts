@@ -38,6 +38,7 @@ export interface Segredos {
   RECIBO_CHAVE: string;
   CONEXOES_CHAVES: string;
   EMAIL_SEGREDO: string;
+  CRON_SECRET: string;
 }
 
 const NOVOS: { [Nome in keyof Segredos]: () => string } = {
@@ -45,6 +46,7 @@ const NOVOS: { [Nome in keyof Segredos]: () => string } = {
   RECIBO_CHAVE: () => randomBytes(32).toString("hex"),
   CONEXOES_CHAVES: () => `1:${randomBytes(32).toString("base64")}`,
   EMAIL_SEGREDO: () => `1:${randomBytes(32).toString("hex")}`,
+  CRON_SECRET: () => randomBytes(32).toString("hex"),
 };
 
 /**

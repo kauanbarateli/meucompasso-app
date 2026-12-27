@@ -9,6 +9,7 @@ import { ContasEConexoes } from "@app/conexoes/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { SeAtiva } from "@app/painel/interface";
 import { type ComponentProps, useCallback, useEffect, useState } from "react";
+import { AvisoDeEnsaioDasConexoes } from "./ambiente-de-uso.tsx";
 
 const FALHA_AO_ABRIR = "Não foi possível abrir o serviço. Tente de novo.";
 
@@ -36,13 +37,17 @@ export function ConexoesWeb() {
     window.history.replaceState(window.history.state, "", url);
   }, []);
 
-  async function autorizar(servico: string, reconectar?: string) {
+  async function autorizar(
+    servico: string,
+    reconectar?: string,
+    finalidade?: "fotos" | "drive" | "drive_amplo",
+  ) {
     let resposta: Response;
     try {
       resposta = await fetch(`/api/conexoes/${encodeURIComponent(servico)}/autorizar`, {
         method: "POST",
         headers: { "x-app-account": dados.conta, "content-type": "application/json" },
-        body: JSON.stringify({ reconectar }),
+        body: JSON.stringify({ reconectar, finalidade }),
         signal: AbortSignal.timeout(15_000),
       });
     } catch {
@@ -70,6 +75,7 @@ export function ConexoesWeb() {
 
   return (
     <ContasEConexoes
+      aviso={<AvisoDeEnsaioDasConexoes />}
       conteudoDoServico={{ clickup: detalheClickUp }}
       autorizar={autorizar}
       {...(volta && { voltar: volta })}

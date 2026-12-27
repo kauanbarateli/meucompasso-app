@@ -316,7 +316,7 @@ export async function concluirCodigoDoSeletor({
           code_verifier: verificador,
         }),
         redirect: "error",
-        signal,
+        signal: sinal,
       }),
     );
     if (!resposta.ok) throw new Error();

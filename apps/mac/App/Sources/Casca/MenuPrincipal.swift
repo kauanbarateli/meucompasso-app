@@ -1,4 +1,5 @@
 import AppKit
+import ShellKit
 
 /// Barra de menus, adaptada do app anterior (ver `docs/origem.md`). Só leva o que o app faz:
 /// atalho sem ação confunde quem usa.
@@ -9,9 +10,14 @@ enum MenuPrincipal {
         -> NSMenu
     {
         let principal = NSMenu()
-        for menu in [app(nome, canalDeTeste), arquivo(), editar(), visualizar(transparencia), ir(comVitrine), janela()] {
+        let menus = [
+            app(nome, canalDeTeste), arquivo(), editar(), visualizar(transparencia), ir(comVitrine), comandos(), janela(),
+        ]
+        for menu in menus {
             let item = NSMenuItem()
             item.submenu = menu
+            // Sem comando, o menu não aparece: antes da entrada não há o que executar.
+            item.isHidden = menu.title == tituloDosComandos
             principal.addItem(item)
             if menu.title == "Janela" { NSApp.windowsMenu = menu }
         }
@@ -80,6 +86,52 @@ enum MenuPrincipal {
         // Os exemplos da vitrine são para conferir a interface, não para quem usa o app.
         if comVitrine { item(menu, "Vitrine de componentes", #selector(Aplicativo.abrirVitrine(_:))) }
         return menu
+    }
+
+    private static let tituloDosComandos = "Comandos"
+
+    private static func comandos() -> NSMenu { NSMenu(title: tituloDosComandos) }
+
+    /// Os mesmos comandos e as mesmas combinações da tela, inclusive as trocadas pela pessoa.
+    static func atualizarComandos(_ comandos: [ComandoDoMenu]) {
+        guard let item = NSApp.mainMenu?.items.first(where: { $0.submenu?.title == tituloDosComandos }),
+            let menu = item.submenu
+        else { return }
+        menu.removeAllItems()
+        for comando in comandos {
+            let (tecla, modificadores) = atalhoDoMenu(comando.atalho)
+            let novo = menu.addItem(
+                withTitle: comando.nome, action: #selector(Aplicativo.executarComando(_:)), keyEquivalent: tecla)
+            novo.keyEquivalentModifierMask = modificadores
+            novo.representedObject = comando.id
+        }
+        item.isHidden = comandos.isEmpty
+    }
+
+    private static let teclasDoMenu: [String: String] = [
+        "Enter": "\r", "Space": " ", "Tab": "\t", "Backspace": "\u{8}", "Delete": "\u{7f}",
+        "Comma": ",", "Period": ".", "Slash": "/", "Minus": "-", "Equal": "=", "BracketLeft": "[",
+        "BracketRight": "]", "Semicolon": ";", "Quote": "'", "Backslash": "\\", "Backquote": "`",
+        "ArrowUp": "\u{F700}", "ArrowDown": "\u{F701}", "ArrowLeft": "\u{F702}", "ArrowRight": "\u{F703}",
+    ]
+
+    /// `Alt+Shift+KeyT` vira a tecla `t` com Option e Shift. O que o menu não souber fica sem atalho.
+    private static func atalhoDoMenu(_ atalho: String?) -> (String, NSEvent.ModifierFlags) {
+        var partes = (atalho ?? "").split(separator: "+").map(String.init)
+        guard let codigo = partes.popLast() else { return ("", []) }
+        var modificadores: NSEvent.ModifierFlags = []
+        for parte in partes {
+            switch parte {
+            case "Ctrl": modificadores.insert(.control)
+            case "Alt": modificadores.insert(.option)
+            case "Shift": modificadores.insert(.shift)
+            default: modificadores.insert(.command)
+            }
+        }
+        if codigo.hasPrefix("Key") { return (codigo.dropFirst(3).lowercased(), modificadores) }
+        if codigo.hasPrefix("Digit") { return (String(codigo.dropFirst(5)), modificadores) }
+        guard let tecla = teclasDoMenu[codigo] else { return ("", []) }
+        return (tecla, modificadores)
     }
 
     private static func janela() -> NSMenu {

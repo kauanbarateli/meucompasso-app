@@ -6,7 +6,7 @@
 
 **Um emissor por reunião: o aparelho que publicou a atual.** O cliente OAuth é o mesmo em todos os Macs, então a instalação é o aparelho pareado. Outro aparelho recebe `outro_emissor` até autorizar com `takeOver`, o que a pessoa confirma na prévia. A ordem das recusas é retirada, revisão antiga, salto e, só então, emissor: confirmar a troca não deixa entrar revisão atrasada. O emissor só muda quando o texto chega.
 
-**O derivado perde a validade num ponto só, na transação da substituição.** Reuniões chama `descartarDerivados` com a transcrição, a revisão nova e as falas que sumiram, que é o que avisa quem apontava para uma delas. Se o descarte falhar, a revisão não entra. A base ainda não guarda derivado: o MC24-02 (ADR 0106) entra por esse ponto.
+**O derivado perde a validade num ponto só, na transação da substituição.** Reuniões chama `apagarDerivadosDaTranscricao` com a transcrição e a revisão nova. Se o descarte falhar, a revisão não entra. O registro do ADR 0106 é obrigatório: não há descarte vazio nem substituto que possa ignorá-lo. O tratamento de vínculos para falas removidas ainda dependerá de implementação própria.
 
 - Documento na lixeira recebe a revisão nova: o endereço é o mesmo, e restaurar traz a atual. Excluído de vez, a sessão responde `publicacao_retirada`.
 - Publicação anterior a esta decisão não tem aparelho gravado e não trava o emissor.

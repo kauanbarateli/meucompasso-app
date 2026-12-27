@@ -210,14 +210,20 @@ test("menu reduzido fecha os espaços dos destinos ausentes", async ({ page, app
   expect(painel).not.toBeNull();
   expect(tarefas).not.toBeNull();
   expect(painel?.x).toBe(14);
-  expect(painel?.y).toBe(83);
+  // MC23-01 inseriu Busca no lugar previsto pelo quadro, acima dos destinos.
+  const busca = await page.locator(".menu-busca button").boundingBox();
+  expect(busca?.x).toBe(16);
+  expect(busca?.y).toBe(83);
+  expect(busca?.width).toBe(183);
+  expect(busca?.height).toBe(36);
+  expect(painel?.y).toBe(133);
   expect(painel?.width).toBe(187);
   const icone = await page
     .getByRole("link", { name: "Painel", exact: true })
     .locator("svg")
     .boundingBox();
   expect(icone?.width).toBe(19);
-  expect(tarefas?.y).toBe(125);
+  expect(tarefas?.y).toBe(175);
 });
 
 test("o título recebe foco e mostra anel quando o navegador indica foco visível", async ({

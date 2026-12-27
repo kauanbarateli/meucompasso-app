@@ -2,7 +2,13 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isIdentifier, isStringLiteralLikeNode, type Node } from "typescript/ast";
+import {
+  isCallExpression,
+  isIdentifier,
+  isPropertyAccessExpression,
+  isStringLiteralLikeNode,
+  type Node,
+} from "typescript/ast";
 import { expect, it } from "vitest";
 import { arvoreDe } from "../../../config/fronteiras/lib/typescript.ts";
 
@@ -21,6 +27,29 @@ function nomesDeArmazenamento(caminho: string, codigo: string): string[] {
   visitar(arvoreDe(caminho, codigo));
   return nomes;
 }
+
+/** O uso legado da chave de conta só pode removê-la, nunca gravá-la. */
+function metodosDaChaveLegada(codigo: string): string[] {
+  const metodos: string[] = [];
+  function visitar(no: Node) {
+    if (isCallExpression(no)) {
+      const expressao = (no as Node & { expression: Node }).expression;
+      if (isPropertyAccessExpression(expressao)) {
+        const acesso = expressao as Node & { expression: Node; name: Node & { text: string } };
+        if (isIdentifier(acesso.expression) && acesso.expression.text === "localStorage")
+          metodos.push(acesso.name.text);
+      }
+    }
+    no.forEachChild(visitar);
+  }
+  visitar(arvoreDe("chave-legada.ts", codigo));
+  return metodos;
+}
+
+it("a exceção legada só admite remoção", () => {
+  expect(metodosDaChaveLegada("localStorage.removeItem(chave)")).toEqual(["removeItem"]);
+  expect(metodosDaChaveLegada("localStorage.setItem(chave, valor)")).not.toEqual(["removeItem"]);
+});
 
 it.each([
   ["variável", "const s = localStorage; s.setItem('x', 'y')"],
@@ -42,7 +71,8 @@ it("não acrescenta armazenamento do navegador fora dos usos conhecidos", async 
       entradas.map((item) => {
         const caminho = join(pasta, item.name);
         if (item.isDirectory()) {
-          if (["tests", "roteiro", "node_modules", "dist", ".git"].includes(item.name)) return [];
+          if (["tests", "roteiro", "node_modules", "dist", ".git", ".next"].includes(item.name))
+            return [];
           return arquivosDe(caminho);
         }
         return item.isFile() && /\.[jt]sx?$/.test(item.name) ? [caminho] : [];
@@ -65,8 +95,10 @@ it("não acrescenta armazenamento do navegador fora dos usos conhecidos", async 
         )
       )
         continue;
-      for (const nome of nomesDeArmazenamento(caminho, conteudos[indice] ?? ""))
-        usos.push(`${caminho}:${nome}`);
+      const codigo = conteudos[indice] ?? "";
+      if (caminho === "apps/mac/pacote/tarefas-do-motor.ts")
+        expect(metodosDaChaveLegada(codigo)).toEqual(["removeItem"]);
+      for (const nome of nomesDeArmazenamento(caminho, codigo)) usos.push(`${caminho}:${nome}`);
     }
   }
   expect(usos.sort()).toEqual(

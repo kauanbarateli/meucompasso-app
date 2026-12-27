@@ -34,11 +34,11 @@ export function consultaDeArquivosGoogle(
         contexto,
         pagina.map((linha) => linha.id),
       );
-      const itens = pagina.flatMap(({ id: local }) => {
+      const itens: ArquivosGoogleLidos["itens"] = pagina.map(({ id: local }) => {
         const lido = lidos.get(local);
         if (!lido || "indisponivel" in lido)
-          return [{ id: local, nome: null, destino: null, disponivel: false }];
-        return [{ id: local, nome: lido.titulo, destino: lido.destino, disponivel: true }];
+          return { id: local, nome: null, destino: null, disponivel: false };
+        return { id: local, nome: lido.titulo, destino: lido.destino, disponivel: true };
       });
       return { conta: conta.rotulo, itens, mais };
     },

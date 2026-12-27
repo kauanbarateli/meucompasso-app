@@ -1,4 +1,5 @@
 /** Regras puras de Projetos; recebem todas as informações por parâmetro. */
+import type { ComandoDeTeclado } from "@app/base/comandos";
 import type { Situacao } from "@app/tarefas/dominio";
 
 export const DIAS_PARA_DESFAZER_EXCLUSAO = 30;
@@ -77,3 +78,15 @@ export function selecionarFolhas<T extends TarefaAberta & { title: string }>(
 ) {
   return tarefas.filter(emAberto).sort(porEntrega).slice(0, 2);
 }
+
+/** Os comandos pelo teclado desta área. */
+export const COMANDOS_DOS_PROJETOS: readonly ComandoDeTeclado[] = [
+  {
+    id: "projetos.novo",
+    modulo: "projetos",
+    nome: "Novo projeto",
+    icone: "pastas",
+    atalho: "Alt+Shift+KeyP",
+    tela: "/projetos",
+  },
+];

@@ -1,4 +1,5 @@
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import type { Banco } from "@app/servidor/banco";
 import type { Contexto, LeitorDeConta } from "@app/servidor/modulo";
@@ -19,8 +20,12 @@ export interface FontesDasConexoes {
   registrar: Registrar;
   /** O interruptor de operação, antes de qualquer chamada ao serviço. */
   exigirConector?: (servico: string) => Promise<void>;
+  /** A montagem pergunta à Agenda se a origem ainda é visível. */
+  podeMostrarFoto?: (contexto: Contexto, conexao: Id) => Promise<boolean>;
   /** Chamada na transação que publica uma leitura de eventos com mudança. */
   aoMudarEventos?: (contexto: Contexto) => Promise<void>;
+  /** Outra finalidade autorizada pela pessoa pode exigir a sincronização de calendário oculto. */
+  precisaDeEventos?: (contexto: Contexto, calendario: string) => Promise<boolean>;
 }
 
 export type CadastroDoModulo = Pick<
@@ -32,6 +37,8 @@ export type CadastroDoModulo = Pick<
   | "prazoDaChamadaMs"
   | "exigirConector"
   | "aoMudarEventos"
+  | "precisaDeEventos"
+  | "podeMostrarFoto"
 >;
 
 export interface FontesDoModulo extends Omit<CadastroDoModulo, "provedores" | "prazoDaChamadaMs"> {

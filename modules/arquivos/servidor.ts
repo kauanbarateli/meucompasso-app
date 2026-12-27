@@ -421,9 +421,10 @@ export async function trechosDaTranscricaoNoDrive(
 ) {
   const existe = await cabecalhoDaTranscricao(banco, titular, id);
   if (!existe) return null;
-  const { rows } = await sql<{ bloco: unknown }>`
+  // Uma consulta só: os blocos e a revisão deles saem do mesmo retrato.
+  const { rows } = await sql<{ bloco: unknown; revisao: number }>`
     WITH documento AS (
-      SELECT t.content FROM drive_transcripts t
+      SELECT t.content, t.version FROM drive_transcripts t
       JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
       WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
     ), trechos AS (
@@ -444,7 +445,8 @@ export async function trechosDaTranscricaoNoDrive(
       FROM documento d CROSS JOIN LATERAL jsonb_array_elements(d.content->'gaps')
         WITH ORDINALITY AS lacuna(valor, ordem)
     )
-    SELECT bloco FROM trechos ORDER BY tempo, classe, ordem, parte OFFSET ${offset} LIMIT 201
+    SELECT bloco, (SELECT version FROM documento) AS revisao FROM trechos
+    ORDER BY tempo, classe, ordem, parte OFFSET ${offset} LIMIT 201
   `.execute(banco);
   const items: unknown[] = [];
   let bytes = 0;
@@ -457,7 +459,12 @@ export async function trechosDaTranscricaoNoDrive(
     bytes += tamanho;
   }
   if (rows.length && !items.length) throw new Error("Trecho acima do limite da ponte.");
-  return { items, nextOffset: items.length < rows.length ? offset + items.length : null };
+  return {
+    // Depois do último bloco não há linha que a traga: vale a do cabeçalho.
+    revision: rows[0]?.revisao ?? (existe as { revision: number }).revision,
+    items,
+    nextOffset: items.length < rows.length ? offset + items.length : null,
+  };
 }
 
 export interface TranscricaoNoDrive {

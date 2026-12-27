@@ -34,7 +34,7 @@ export function navegacaoDoDrive(fontes: FontesDoModulo): Consulta<Entrada, Resp
       await fontes.exigirConector?.(GOOGLE);
       const navegar = provedor.navegarDrive;
       const unidades = provedor.unidadesDrive;
-      const { rows: referencias } = await contexto.banco
+      const referencias = await contexto.banco
         .selectFrom("google_drive_items")
         .select(["id", "external_id"])
         .where("owner_id", "=", contexto.titular)

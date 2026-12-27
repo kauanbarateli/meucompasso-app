@@ -2,7 +2,7 @@
 
 import { createHmac, randomBytes, randomFillSync } from "node:crypto";
 import { isIP } from "node:net";
-import { criarAgendaNoServidor } from "@app/agenda/servidor";
+import { criarAgendaNoServidor, podeMostrarFotoDaConta } from "@app/agenda/servidor";
 import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
 import { moduloDoAssistente } from "@app/assistente/servidor";
 import {
@@ -45,7 +45,11 @@ import { habitosNoServidor } from "@app/habitos/servidor";
 import { notasNoServidor } from "@app/notas/servidor";
 import { painelNoServidor } from "@app/painel/servidor";
 import { criarProjetosNoServidor, reunirVinculaveis } from "@app/projetos/servidor";
-import { criarReunioesNoServidor, reunioesNoServidor } from "@app/reunioes/servidor";
+import {
+  calendarioComTranscricaoAutorizada,
+  criarReunioesNoServidor,
+  reunioesNoServidor,
+} from "@app/reunioes/servidor";
 import {
   type Api,
   criarApi,
@@ -86,10 +90,11 @@ import { TELAS_DO_DIAGNOSTICO } from "../telas/telas-do-diagnostico.ts";
 import { ligarAlteracaoDoClickUp } from "./alteracao-clickup.ts";
 import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
-import { criarRotaDeAvisosClickUp } from "./avisos-clickup.ts";
+import { criarRotaDeAvisosClickUp, rodarAteOAviso } from "./avisos-clickup.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
 import { compromissos } from "./fonte-de-compromissos.ts";
+import { fonteDeOcorrenciasDeTranscricao } from "./fonte-de-transcricao.ts";
 import { FONTES_DE_AVISOS } from "./fontes-de-avisos.ts";
 import { registroDeExclusoesDoAmbiente } from "./registro-de-exclusoes.ts";
 import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
@@ -339,6 +344,7 @@ export function montar(
     banco,
     exigirConector: (servico) => interruptores.exigirConector(servico),
     conta: CONTA,
+    podeMostrarFoto: podeMostrarFotoDaConta,
     aceitesExigidos,
     provedores: [
       ...simulados
@@ -357,6 +363,7 @@ export function montar(
     ids,
     retorno: (servico) => new URL(`/api/conexoes/${servico}/retorno`, origem).href,
     registrar,
+    precisaDeEventos: calendarioComTranscricaoAutorizada,
     // O calendário mudou: os avisos de compromisso voltam a olhar.
     aoMudarEventos: (contexto) =>
       agendar(contexto, {
@@ -455,8 +462,12 @@ export function montar(
   });
   const configurados: ModuloNoServidor[] = comConfigurados(MODULOS, [
     conexoes.modulo,
+    criarReunioesNoServidor(
+      resumoComIa.prever,
+      (contexto, calendario) => conexoes.ajustarCalendario(contexto, identificador(calendario)),
+      fonteDeOcorrenciasDeTranscricao,
+    ),
     operacoes.modulo,
-    criarReunioesNoServidor(resumoComIa.prever),
     clickup,
     criarTarefasNoServidor(transporteClickUp ? [origemClickUp] : []),
     // A pausa e a retomada são as dos módulos já configurados.
@@ -712,7 +723,7 @@ export function montar(
     segredos,
     habilitada: Boolean(servicoDeAvisos),
     registrar,
-    disparar: () => after(() => executor.disparar()),
+    disparar: (aviso) => after(() => rodarAteOAviso(aviso, () => executor.disparar())),
   });
   return {
     api,

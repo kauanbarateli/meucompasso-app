@@ -118,7 +118,7 @@ function Todos({ abrir }: { abrir: (id: string) => void }) {
           <h1>Projetos</h1>
           <p>Trabalho e estudos</p>
         </div>
-        <Botao onClick={(evento) => setNovo(evento.currentTarget)}>
+        <Botao data-comando="projetos.novo" onClick={(evento) => setNovo(evento.currentTarget)}>
           <Icone nome="mais" tamanho={16} />
           Novo projeto
         </Botao>

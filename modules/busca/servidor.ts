@@ -35,6 +35,7 @@ import {
   RECENTES,
   resultado,
 } from "./dominio.ts";
+import { atalhos, lerAtalhos, salvarAtalhos } from "./lib/atalhos-servidor.ts";
 import { daMontagem, trabalhoDoIndice } from "./lib/indice.ts";
 import { inventario } from "./lib/inventario.ts";
 import { tabelas } from "./lib/tabelas.ts";
@@ -341,8 +342,8 @@ export function criarBuscaNoServidor({
       foraDaLista: true,
     },
     inventario,
-    comandos: { registrarAbertura },
-    consultas: { buscar, buscasRecentes },
+    comandos: { registrarAbertura, salvarAtalhos },
+    consultas: { buscar, buscasRecentes, atalhos },
     // Quem muda o registro não conhece a busca: o comando grava o trabalho para ela.
     acompanha: [...fontes.keys()],
     trabalho: trabalhoDoIndice(
@@ -351,8 +352,16 @@ export function criarBuscaNoServidor({
     ),
     dadosDaConta: {
       partes: [recentesNaCopia],
+      leitura: {
+        atalhos_do_teclado: {
+          titulo: "Atalhos de teclado trocados",
+          arquivo: "atalhos-do-teclado",
+          campos: { combos: { rotulo: "Combinação por comando" } },
+        },
+      },
       async exportar(contexto) {
         // O índice fica de fora: é derivado e se refaz dos originais.
+        const trocas = await lerAtalhos(contexto);
         return {
           acessados_recentemente: await tabelas(contexto)
             .selectFrom("search_recents")
@@ -360,10 +369,11 @@ export function criarBuscaNoServidor({
             .where("owner_id", "=", contexto.titular)
             .orderBy("opened_at", "desc")
             .execute(),
+          atalhos_do_teclado: trocas ? [{ combos: trocas.combos }] : [],
         };
       },
       async excluirDoTitular(contexto) {
-        for (const tabela of ["search_entries", "search_recents"] as const) {
+        for (const tabela of ["search_entries", "search_recents", "shortcut_choices"] as const) {
           await tabelas(contexto)
             .deleteFrom(tabela)
             .where("owner_id", "=", contexto.titular)

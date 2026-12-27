@@ -2,6 +2,7 @@
  * O documento de uma nota: formato nosso, com versão, que nenhum editor define. Vale o que
  * está nesta lista; o resto recusa o documento inteiro, no serviço e em quem lê.
  */
+import type { ComandoDeTeclado } from "@app/base/comandos";
 export const VERSAO_DO_DOCUMENTO = 1;
 
 export const LIMITES_DO_DOCUMENTO = {
@@ -350,3 +351,15 @@ export function compararDocumentos(a: Documento, b: Documento) {
   fechar();
   return [ladoA, ladoB] as const;
 }
+
+/** Os comandos pelo teclado desta área. */
+export const COMANDOS_DAS_NOTAS: readonly ComandoDeTeclado[] = [
+  {
+    id: "notas.nova",
+    modulo: "notas",
+    nome: "Nova nota",
+    icone: "nota",
+    atalho: "Alt+Shift+KeyN",
+    tela: "/notas",
+  },
+];

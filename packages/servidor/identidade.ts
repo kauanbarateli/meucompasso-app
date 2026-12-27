@@ -979,6 +979,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           doAplicativo: aplicativo(registro.clientId) !== undefined && registro.aparelho !== null,
           nativoDelegado:
             nativoDelegado(registro.clientId) !== undefined && registro.aparelho !== null,
+          ...(registro.aparelho ? { aparelho: String(registro.aparelho) } : {}),
         };
       }
       if (!cookie) return null;

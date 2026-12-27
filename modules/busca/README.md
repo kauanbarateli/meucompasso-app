@@ -4,9 +4,9 @@ Acha tarefas, notas, projetos e obras da Biblioteca e abre o original. Não conh
 
 ## Portas
 
-- `dominio`: comparar sem acento, o trecho, o destaque e a ordem. Vale no serviço e no Mac sem internet.
+- `dominio`: comparar sem acento, o trecho, o destaque e a ordem; as combinações de teclas, as reservadas e os comandos de cada casca. Vale no serviço e no Mac.
 - `contrato`: formatos das consultas e do comando.
-- `interface`: a janela de busca, o botão do menu e o atalho.
+- `interface`: a janela de busca, o botão do menu, os atalhos e a seção de Ajustes que os troca.
 - `servidor`: `criarBuscaNoServidor`, montado com os módulos já declarados.
 
 ## Regras
@@ -19,6 +19,10 @@ Acha tarefas, notas, projetos e obras da Biblioteca e abre o original. Não conh
 - **Módulo desativado** aparece só pelo nome, sem conteúdo nem contagem.
 - **Acessados recentemente:** os dez últimos abertos, só tipo, identificador e hora. Somem com o registro.
 
-A decisão está no ADR 0098.
+## Comandos
+
+A janela também executa os comandos que cada módulo declara na porta de interface (ADR 0110). Comando novo: uma linha na declaração do módulo e `data-comando` no botão que já faz aquilo. Aqui nada muda.
+
+A decisão da busca está no ADR 0098.
 
 Teste: `pnpm vitest run modules/busca apps/web/tests/busca.banco.test.ts apps/web/tests/busca-registro.test.ts apps/mac/tests/busca-local.test.ts`. Tempo: `pnpm medir:busca`.

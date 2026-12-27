@@ -5,7 +5,7 @@ import { AssistenteFlutuante } from "@app/assistente/interface";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { lerProduto } from "@app/base/produto";
 import type { Instante } from "@app/base/tempo";
-import { Busca } from "@app/busca/interface";
+import { Busca, type ItemDoMenu } from "@app/busca/interface";
 import { ProvedorDeCaptura } from "@app/captura/interface";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
@@ -78,6 +78,7 @@ import {
   ProvedorDaReferenciaDoPainel,
   SECOES,
   TELAS,
+  useComandosDaCasca,
 } from "./painel.tsx";
 import { ligarPainelAoMotor } from "./painel-do-motor.ts";
 import { ligarProjetosAoMotor } from "./projetos-do-motor.ts";
@@ -88,6 +89,11 @@ import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
 
 const relogio = relogioDoServico();
+/** Os comandos da tela vão para o menu do Mac. Sem app por baixo, não há menu a montar. */
+const publicarNoMenu = (commands: readonly ItemDoMenu[]) =>
+  void canalDoApp()
+    .postMessage({ contract: "ponte-mac/v1", type: "comandos", commands })
+    .catch(() => {});
 const ids = criarGeradorDeIds({
   relogio,
   preencherComAleatorios: (bytes) => {
@@ -348,6 +354,7 @@ function Telas({
   useDiaDeHoje(dados?.fuso ?? null);
   const { desativadas } = useAreas();
   const semCaptura = desativadas.has("captura");
+  const comandos = useComandosDaCasca(telas);
   const aceitaAssistente =
     !esconderAssistente &&
     !desativadas.has("assistente") &&
@@ -396,7 +403,14 @@ function Telas({
         )
       }
       navegacao={navegacao}
-      busca={<Busca icones={ICONES_NA_BUSCA} {...(procurarNoAparelho && { procurarNoAparelho })} />}
+      busca={
+        <Busca
+          icones={ICONES_NA_BUSCA}
+          comandos={comandos}
+          publicarNoMenu={publicarNoMenu}
+          {...(procurarNoAparelho && { procurarNoAparelho })}
+        />
+      }
     />
   );
   return (

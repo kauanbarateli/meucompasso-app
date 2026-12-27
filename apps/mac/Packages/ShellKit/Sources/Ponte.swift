@@ -116,6 +116,19 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case alertas(PedidoDeAlertas)
     case resumoDaBarra(ResumoDaBarra)
     case ajustesDaCaptura
+    /// Os comandos que a tela oferece agora, para o menu.
+    case comandos([ComandoDoMenu])
+}
+
+public struct ComandoDoMenu: Sendable, Equatable {
+    public let id: String
+    public let nome: String
+    /// Como a página escreve a combinação, como `Alt+Shift+KeyT`. Nulo sem atalho.
+    public let atalho: String?
+
+    public init(id: String, nome: String, atalho: String?) {
+        (self.id, self.nome, self.atalho) = (id, nome, atalho)
+    }
 }
 
 public enum Ponte {
@@ -130,11 +143,13 @@ public enum Ponte {
     private static let parametrosObrigatorios = [
         "arquivosGoogle": ["conexao"], "navegarDriveGoogle": ["conexao"],
         "eventosDoGoogle": ["conexao"],
+        "fotoDoParticipante": ["conexao", "evento", "indice"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
         "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "resumoDaReuniao": ["id"],
         "buscar": ["termo"],
         "itensDoProjeto": ["id"], "registrosVinculaveis": ["id"], "projetosDoRegistro": ["tipo", "alvo"],
         "procurarNoClickUp": ["termo"], "tarefaNoClickUp": ["identificador"],
+        "candidatosDeVinculoDeTranscricao": ["id"],
     ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
@@ -147,6 +162,8 @@ public enum Ponte {
         "procurarNoClickUp": ["termo": #"[\s\S]{2,200}"#, "continuar": "[A-Za-z0-9_-]{1,2000}"],
         "tarefaNoClickUp": ["identificador": "[A-Za-z0-9_-]{1,64}", "conexao": formatoDeIdentificador],
         "eventosDoGoogle": ["conexao": formatoDeIdentificador, "atualizar": "true|false"],
+        "candidatosDeVinculoDeTranscricao": ["id": formatoDeIdentificador],
+        "fotoDoParticipante": ["conexao": formatoDeIdentificador, "evento": formatoDeIdentificador, "indice": "0|[1-9][0-9]{0,2}"],
         "detalheDaTranscricao": ["id": formatoDeIdentificador],
         "trechosDaTranscricao": ["id": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,5}"],
         "avisoDoItem": ["tipo": "[a-z]{1,40}", "id": formatoDeIdentificador],
@@ -305,6 +322,19 @@ public enum Ponte {
         case "ajustesDaCaptura":
             guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
             return .ajustesDaCaptura
+        case "comandos":
+            guard campos(pedido, ["contract", "type", "commands"]),
+                let lista = pedido["commands"] as? [[String: Any]], lista.count <= 60
+            else { throw RecusaDaPonte.campoInvalido }
+            return .comandos(try lista.map { um in
+                guard campos(um, ["id", "name", "shortcut"]),
+                    let id = um["id"] as? String, casa(id, #"[a-z]{1,30}\.[a-z0-9_-]{1,40}"#),
+                    let nome = um["name"] as? String, !nome.isEmpty, nome.unicodeScalars.count <= 80,
+                    um["shortcut"] is NSNull
+                        || texto(um["shortcut"], #"(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:Meta\+)?[A-Za-z0-9]{1,12}"#)
+                else { throw RecusaDaPonte.campoInvalido }
+                return ComandoDoMenu(id: id, nome: nome, atalho: um["shortcut"] as? String)
+            })
         case "resumoDaBarra":
             guard campos(pedido, ["contract", "type", "account", "open", "completed", "next"]),
                   let titular = pedido["account"] as? String, casa(titular, "[A-Za-z0-9_-]{1,64}"),

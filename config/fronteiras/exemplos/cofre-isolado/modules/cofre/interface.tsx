@@ -1,3 +1,5 @@
+"use client";
+
 const Bloco = () => null;
 const Contador = () => null;
 export const blocoDoCofre = {

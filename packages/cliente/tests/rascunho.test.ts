@@ -142,6 +142,33 @@ describe("depósito de rascunhos", () => {
     expect(await deposito.ler(rascunho.tela, null)).toEqual(rascunho);
   });
 
+  it("grava um texto grande no mesmo base64 de sempre e o lê de volta", async () => {
+    const memoria = armazenamento();
+    const chave = await gerarChave();
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra: webcrypto as unknown as Crypto,
+      trava: criarTrava(),
+      agora,
+    });
+    // Passa de vários blocos de 32 KB e usa caracteres de um e de vários bytes.
+    const grande = {
+      ...rascunho,
+      tela: "nova-nota" as const,
+      descricao: "ação sintética 😀 ".repeat(8_000),
+    };
+    expect(await deposito.gravar(grande)).toBe(true);
+    const envelope = JSON.parse(memoria.getItem("rascunhos") as string) as {
+      iv: string;
+      dados: string;
+    };
+    for (const texto of [envelope.iv, envelope.dados])
+      expect(Buffer.from(texto, "base64").toString("base64")).toBe(texto);
+    expect(await deposito.ler("nova-nota", null)).toEqual(grande);
+  });
+
   it("invalida uma aba antiga ao retirar uma marca descartada", async () => {
     const memoria = armazenamento();
     const coordenacao = criarTrava();

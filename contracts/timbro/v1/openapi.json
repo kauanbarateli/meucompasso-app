@@ -82,6 +82,16 @@
               "mode": {
                 "const": "calendar"
               },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "description": "Revisão autorizada; ausente significa 1."
+              },
+              "takeOver": {
+                "type": "boolean",
+                "description": "A pessoa confirmou a troca da instalação emissora para esta revisão."
+              },
               "ruleId": {
                 "type": "string",
                 "format": "uuid",
@@ -96,7 +106,7 @@
                 "pattern": "^[A-Za-z0-9_-]{8,256}$"
               }
             },
-            "description": "Reservado ao TB02-06. Uma mensagem válida recebe calendario_indisponivel até a regra por calendário entrar."
+            "description": "A regra, a versão, a referência e a instalação são conferidas na autorização e novamente ao gravar."
           }
         ]
       },
@@ -165,8 +175,8 @@
         "properties": {
           "currentRevision": {
             "type": "integer",
-            "minimum": 1,
-            "description": "Só em revisao_antiga: a revisão atual desta sessão na conta que pede."
+            "minimum": 0,
+            "description": "Em revisao_antiga e revisao_indisponivel: a revisão atual desta sessão na conta que pede. Zero quando nada foi recebido."
           },
           "code": {
             "type": "string",
@@ -187,6 +197,56 @@
     }
   },
   "paths": {
+    "/v1/timbro/occurrences": {
+      "get": {
+        "summary": "Listar reuniões em andamento e nas próximas 24 horas dos calendários autorizados",
+        "description": "Exige transcricoes.ocorrencias. A referência é vinculada à instalação e vence no máximo 30 dias após o fim.",
+        "responses": {
+          "200": {
+            "description": "Somente ocorrências da conta e de regras ativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["occurrences"],
+                  "properties": {
+                    "occurrences": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "occurrenceRef",
+                          "ruleId",
+                          "ruleVersion",
+                          "calendarName",
+                          "title",
+                          "startsAt",
+                          "endsAt"
+                        ],
+                        "properties": {
+                          "occurrenceRef": { "type": "string", "format": "uuid" },
+                          "ruleId": { "type": "string", "format": "uuid" },
+                          "ruleVersion": { "type": "integer", "minimum": 1 },
+                          "calendarName": { "type": "string" },
+                          "title": { "type": "string" },
+                          "startsAt": { "type": "string", "format": "date-time" },
+                          "endsAt": { "type": "string", "format": "date-time" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Credencial ou aparelho encerrado" },
+          "403": { "description": "Capacidade ou aceite ausente" },
+          "503": { "description": "Ocorrências temporariamente indisponíveis" }
+        }
+      }
+    },
     "/v1/timbro/account": {
       "get": {
         "summary": "Consultar a conta conectada e as versões aceitas",

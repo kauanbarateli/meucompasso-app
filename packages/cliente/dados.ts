@@ -57,6 +57,8 @@ export const CONSULTAS_DE_FORA: ReadonlySet<string> = new Set([
 ]);
 
 export interface OpcoesDaConsulta {
+  /** Cancela a leitura quando deixa de ser visível. */
+  sinal?: AbortSignal;
   /** Usada quando a resposta decide se uma gravação pode seguir. */
   somenteServico?: boolean;
 }

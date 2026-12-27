@@ -301,7 +301,13 @@ for (const largura of larguras) {
     const acao = page.getByLabel("Ações de Plano de ensino.pdf");
     await acao.click();
     const menu = acao.locator("..");
-    await expect(menu.getByRole("button")).toHaveText(["Abrir", "Mover", "Renomear", "Excluir"]);
+    await expect(menu.getByRole("button")).toHaveText([
+      "Abrir",
+      "Projetos",
+      "Mover",
+      "Renomear",
+      "Excluir",
+    ]);
     const medidas = await menu.getByRole("button").evaluateAll((botoes) => {
       const painel = botoes[0]?.parentElement?.getBoundingClientRect();
       if (!painel) throw new Error("Não encontrou o painel de ações.");

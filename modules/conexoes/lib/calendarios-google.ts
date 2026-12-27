@@ -32,8 +32,18 @@ import {
   respostaCalendariosDoGoogle,
 } from "../contrato.ts";
 import { comAcessoDoConector, geracaoDoConteudo, publicarConteudo } from "./conteudo.ts";
-import { apagarEventos, eventosDosCalendarios, travarDiario } from "./diario-google.ts";
-import { calendariosAtrasados, cancelarEventos, planejarEventos } from "./eventos-google.ts";
+import {
+  anotarEventos,
+  apagarEventos,
+  eventosDosCalendarios,
+  travarDiario,
+} from "./diario-google.ts";
+import {
+  calendariosAtrasados,
+  cancelarEventos,
+  manterEventos,
+  planejarEventos,
+} from "./eventos-google.ts";
 import { planejar, temTrabalhoVivo, travarTrabalhos } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import {
@@ -325,7 +335,11 @@ export async function apagarCalendariosDoGoogle(contexto: NaConta, conexao: Id) 
 }
 
 /** As escolhas duram até a desconexão ou até o calendário sair da lista do Google. */
-export async function apagarNomesDeCalendariosDoGoogle(contexto: NaConta, conexao: Id) {
+export async function apagarNomesDeCalendariosDoGoogle(
+  fontes: FontesDoModulo,
+  contexto: Contexto,
+  conexao: Id,
+) {
   const { banco, titular } = contexto;
   await travarDiario(contexto);
   await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id IN
@@ -333,19 +347,29 @@ export async function apagarNomesDeCalendariosDoGoogle(contexto: NaConta, conexa
     banco,
   );
   await apagarEventos(contexto, eventosDosCalendarios(contexto, conexao));
-  await banco
-    .deleteFrom("google_calendars")
+  const calendarios = await banco
+    .selectFrom("google_calendars")
+    .select(["id", "visible"])
     .where("owner_id", "=", titular)
     .where("connection_id", "=", conexao)
-    .where("visible", "=", false)
     .execute();
-  await banco
-    .updateTable("google_calendars")
-    .set({ name: null, sync_cursor: null, synced_at: null, sync_failures: 0 })
-    .where("owner_id", "=", titular)
-    .where("connection_id", "=", conexao)
-    .where("visible", "=", true)
-    .execute();
+  for (const calendario of calendarios) {
+    const id = calendario.id as Id;
+    if (await manterEventos(fontes, contexto, id, calendario.visible)) {
+      await banco
+        .updateTable("google_calendars")
+        .set({ name: null, sync_cursor: null, synced_at: null, sync_failures: 0 })
+        .where("owner_id", "=", titular)
+        .where("id", "=", id)
+        .execute();
+    } else {
+      await banco
+        .deleteFrom("google_calendars")
+        .where("owner_id", "=", titular)
+        .where("id", "=", id)
+        .execute();
+    }
+  }
 }
 
 type Entrada = { conexao: string };
@@ -386,6 +410,38 @@ export const consultaDeCalendariosDoGoogle: Consulta<Entrada, Calendarios> = {
   montar: (lista) => lista,
 };
 
+/** Reavalia as finalidades após mudar visibilidade ou autorização de envio. */
+export async function ajustarSincronizacaoDoCalendario(
+  fontes: FontesDoModulo,
+  contexto: Contexto,
+  id: Id,
+) {
+  const { banco, titular } = contexto;
+  await travarDiario(contexto);
+  const calendario = await banco
+    .selectFrom("google_calendars")
+    .select("visible")
+    .where("owner_id", "=", titular)
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!calendario) return;
+  if (await manterEventos(fontes, contexto, id, calendario.visible)) {
+    await planejarEventos(fontes, contexto, id);
+  } else {
+    await cancelarEventos(contexto, id);
+    await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid`.execute(
+      banco,
+    );
+    await apagarEventos(contexto, sql`e.calendar_id=${id}::uuid`);
+    await banco
+      .updateTable("google_calendars")
+      .set({ sync_cursor: null, synced_at: null, sync_failures: 0 })
+      .where("owner_id", "=", titular)
+      .where("id", "=", id)
+      .execute();
+  }
+}
+
 export const comandoDeEscolhaDeCalendarioDoGoogle = (fontes: FontesDoModulo): Comando => ({
   operacao: "editar",
   soNoAplicativo: true,
@@ -393,6 +449,7 @@ export const comandoDeEscolhaDeCalendarioDoGoogle = (fontes: FontesDoModulo): Co
   entidade: {
     tipo: "calendarioDoGoogle",
     async ler(contexto, id) {
+      await travarDiario(contexto);
       await travarTrabalhos(contexto, id);
       const { banco, titular } = contexto;
       const linha = await banco
@@ -435,21 +492,16 @@ export const comandoDeEscolhaDeCalendarioDoGoogle = (fontes: FontesDoModulo): Co
         .where("owner_id", "=", titular)
         .where("id", "=", id)
         .execute();
-      if (campos.visible === true) {
-        await planejarEventos(fontes, contexto, id);
-      } else {
-        await cancelarEventos(contexto, id);
-        await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid`.execute(
-          banco,
-        );
-        await apagarEventos(contexto, sql`e.calendar_id=${id}::uuid`);
-        await banco
-          .updateTable("google_calendars")
-          .set({ sync_cursor: null, synced_at: null, sync_failures: 0 })
-          .where("owner_id", "=", titular)
-          .where("id", "=", id)
-          .execute();
+      // O evento continua no serviço para transcrição, mas a mudança de visibilidade
+      // precisa produzir exclusão ou reapresentação na cópia do Mac.
+      if (await manterEventos(fontes, contexto, id, campos.visible)) {
+        const { rows } = await sql<{ id: string; version: number }>`
+          UPDATE google_events SET version=version+1
+          WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid
+          RETURNING id, version`.execute(banco);
+        await anotarEventos(contexto, rows);
       }
+      await ajustarSincronizacaoDoCalendario(fontes, contexto, id);
     },
     async inserir() {
       throw new Error("A lista do Google inclui o calendário.");

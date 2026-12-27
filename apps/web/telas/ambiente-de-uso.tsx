@@ -25,3 +25,11 @@ export function AvisoDoCofreDeTeste() {
     </p>
   ) : null;
 }
+
+export function AvisoDeEnsaioDasConexoes() {
+  return useContext(Contexto) ? (
+    <p className="aviso-de-ensaio-das-conexoes" role="note">
+      Ensaio: as conexões daqui são simuladas, sem conta de verdade.
+    </p>
+  ) : null;
+}

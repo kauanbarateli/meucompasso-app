@@ -111,7 +111,9 @@ export function moduloDoAssistente(
         trabalhos: trabalho ? ["Geração de resumos de reuniões"] : [],
       },
       pausar: SEM_PENDENCIAS,
-      retomar: trabalho ? (contexto) => reabrirCancelados(contexto, "assistente") : SEM_PENDENCIAS,
+      retomar: trabalho
+        ? (contexto: Contexto) => reabrirCancelados(contexto, "assistente")
+        : SEM_PENDENCIAS,
     },
     inventario,
     ...(trabalho && { trabalho }),

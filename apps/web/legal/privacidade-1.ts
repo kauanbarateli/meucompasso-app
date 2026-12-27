@@ -286,6 +286,18 @@ export default {
             "A escolha e a chave vencem após trinta dias sem uso; a linha sai com a conta ou na limpeza em até 3 dias após vencer.",
         },
         {
+          nome: "A escolha de envio por calendário e referências opacas às ocorrências e instalações autorizadas.",
+          paraQue:
+            "Respeitar a escolha de quais reuniões podem ser enviadas e verificar cada envio.",
+          prazo:
+            "A escolha fica até a remoção do calendário ou da conta. Referências vencem até trinta dias após a reunião e são removidas com a regra ou a conta.",
+        },
+        {
+          nome: "O vínculo que você escolheu entre uma transcrição e uma ocorrência de calendário.",
+          paraQue: "Mostrar a reunião ligada ao evento escolhido.",
+          prazo: "Até remover a transcrição, o calendário ou a conta.",
+        },
+        {
           nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
           paraQue: "Guardar a transcrição da reunião no Drive.",
           prazo:
@@ -756,6 +768,11 @@ export default {
           prazo: "Até a exclusão da conta.",
         },
         {
+          nome: "Que um registro mudou: onde, quando e a chave dele, que pode identificar a sua conta. Nunca o conteúdo.",
+          paraQue: "Levar à cópia de segurança só o que mudou.",
+          prazo: "Até a cópia de segurança levar a mudança; aí é apagado.",
+        },
+        {
           nome: "A contagem de mudanças feitas na sua conta.",
           paraQue: "Manter as telas em dia.",
           prazo: "Enquanto a conta existir.",
@@ -884,6 +901,13 @@ export default {
             "Da janela iniciada doze meses atrás ao futuro. O que sai da janela é apagado na limpeza diária; quando não for possível confirmar o fim de uma série, ela fica até a próxima verificação. Desligar a Agenda apaga a cópia imediatamente.",
         },
         {
+          nome: "Fotos de participantes obtidas dos contatos da conta conectada, quando você autoriza as fotos separadamente.",
+          paraQue:
+            "Mostrar a foto somente nos eventos daquela conta conectada; quando não há correspondência única, mostramos iniciais.",
+          prazo:
+            "As imagens ficam apenas temporariamente na memória da tela; saem ao fechar, desligar as fotos ou desconectar. Não entram na cópia dos dados.",
+        },
+        {
           nome: "Em forma cifrada, os códigos de autorização e de acesso à conta no outro serviço.",
           paraQue: "Concluir a autorização, usar e renovar o acesso e confirmar seu encerramento.",
           prazo:
@@ -908,6 +932,11 @@ export default {
           nome: "Os dez últimos registros que você abriu pela busca: tipo, identificador e hora.",
           paraQue: "Mostrar os acessados recentemente.",
           prazo: "Enquanto o registro e a conta existirem, no máximo os dez últimos.",
+        },
+        {
+          nome: "Os atalhos de teclado que você trocou: o comando e a combinação de teclas.",
+          paraQue: "Valer os mesmos atalhos no navegador e no Mac.",
+          prazo: "Enquanto a conta existir.",
         },
         {
           nome: "A indicação de tarefas que deixaram de estar disponíveis.",

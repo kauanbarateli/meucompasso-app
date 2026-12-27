@@ -4,7 +4,7 @@ import type { Instante } from "@app/base/tempo";
 import type { PaginaClickUp } from "@app/conectores/clickup/tarefas";
 import { type Contexto, travarContadorDeMudancas } from "@app/servidor/modulo";
 import { sql } from "kysely";
-import { tarefaRecebida } from "../contrato.ts";
+import { caberNaCopia, tarefaRecebida } from "../contrato.ts";
 import { agruparSituacao } from "../dominio.ts";
 
 export const CONSULTAR_TAREFAS = "consultar_tarefas";
@@ -129,7 +129,7 @@ export async function gravarPaginaPersistida(
     const unicas = new Map(
       dados.tarefas
         .filter((tarefa) => selecionadas.has(tarefa.lista))
-        .map((tarefa) => [tarefa.id, tarefa]),
+        .map((tarefa) => [tarefa.id, caberNaCopia(tarefa)]),
     );
     if (unicas.size) {
       await banco

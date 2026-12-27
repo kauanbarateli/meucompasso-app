@@ -1,12 +1,16 @@
 import { createHash } from "node:crypto";
 import { fuso } from "@app/base/tempo";
-import { criarApiDoTimbro } from "@app/reunioes/servidor";
+import { criarIaSimulada } from "@app/conectores/simulador-ia";
+import { criarApiDoTimbro, criarReunioesNoServidor } from "@app/reunioes/servidor";
+import { criarApi } from "@app/servidor/api";
 import type { Contexto } from "@app/servidor/modulo";
+import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import casos from "../../../contracts/timbro/v1/casos.json" with { type: "json" };
 import exemplo from "../../../contracts/timbro/v1/transcricao.exemplo.json" with { type: "json" };
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
+import { criarResumoComIa } from "../servidor/resumo-ia.ts";
 
 let ambiente: Ambiente;
 let api: ReturnType<typeof criarApiDoTimbro>;
@@ -895,6 +899,14 @@ const textoGuardado = async (documento: string) =>
 
 it("a revisão 2 substitui a 1 no mesmo documento, com o número à vista", async () => {
   const primeira = await publicada();
+  await ambiente.comoAdmin(
+    "INSERT INTO meeting_summary_state (owner_id,id,source_revision,status,changed_at) VALUES ($1,$2,1,'pronto',now())",
+    [a.titular, primeira.documento],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO meeting_derivatives (owner_id,id,transcript_id,source_revision,kind,content,created_at) VALUES ($1,$2,$3,1,'resumo',$4::jsonb,now())",
+    [a.titular, ambiente.novoId(), primeira.documento, JSON.stringify({ texto: "Sintético" })],
+  );
   const revisao = await prepararRevisao(primeira.dados, 2);
   expect(revisao.status).toBe(200);
   const corrigida = {
@@ -914,6 +926,18 @@ it("a revisão 2 substitui a 1 no mesmo documento, com o número à vista", asyn
     status: "received",
   });
   expect(await textoGuardado(primeira.documento)).toEqual({ content: corrigida, version: 2 });
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT id FROM meeting_derivatives WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, primeira.documento],
+    ),
+  ).toEqual([]);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT status,source_revision FROM meeting_summary_state WHERE owner_id=$1 AND id=$2",
+      [a.titular, primeira.documento],
+    ),
+  ).toEqual([{ status: "desatualizado", source_revision: 2 }]);
   const cabecalho = await a.consulta("detalheDaTranscricao", { id: primeira.documento });
   // Nome confirmado e nome sugerido mantêm a diferença.
   expect(cabecalho.corpo.data).toMatchObject({ revision: 2, speakers: corrigida.speakers });
@@ -1003,47 +1027,107 @@ it("um emissor por reunião: a troca só vale confirmada e depois do recebimento
   });
 });
 
-it("o derivado da revisão 1 sai na transação da 2, e quem apontava sabe o que sumiu", async () => {
+it("republicar apaga o resumo gerado na mesma transação da revisão", async () => {
   const primeira = await publicada();
-  const [fica, some] = primeira.dados.utterances;
-  if (!fica || !some) throw new Error("O exemplo precisa de duas falas.");
-  // Derivado de teste: um resumo da revisão 1 que aponta para a segunda fala.
-  const derivados = new Map([[primeira.documento, { revisao: 1, fala: some.id }]]);
-  const avisos: string[] = [];
-  let falha = true;
-  const comDerivado = criarApiDoTimbro(ambiente.fontes, {
-    descartarDerivados: async (_contexto, { transcricao, revisao, falasQueSumiram }) => {
-      if (falha) throw new Error("Falha sintética no descarte.");
-      const derivado = derivados.get(transcricao);
-      if (!derivado || derivado.revisao >= revisao) return;
-      if (falasQueSumiram.includes(derivado.fala)) avisos.push(derivado.fala);
-      derivados.delete(transcricao);
+  const simulador = criarIaSimulada();
+  const resumo = criarResumoComIa({
+    banco: ambiente.banco,
+    conta: CONTA,
+    aceitesExigidos: {},
+    relogio: ambiente.relogio,
+    ids: ambiente.fontes.ids,
+    configuracao: {
+      fornecedor: "Simulador",
+      retencao: "Nenhuma",
+      politica: "teste-revisao",
+      tetoEmCentavos: 10,
+      provedor: simulador,
     },
   });
-  const segunda = await prepararRevisao(primeira.dados, 2);
-  const semUmaFala = { ...segunda.dados, utterances: [fica] };
-  const pedido = () =>
-    comDerivado.tratar(
-      new Request(`${ORIGEM}/api/v1/timbro/transcripts/${semUmaFala.sessionId}`, {
-        method: "PUT",
-        headers: {
-          authorization: `Bearer ${tokenA}`,
-          "content-type": "application/json",
-          "idempotency-key": ambiente.novoId(),
-        },
-        body: JSON.stringify(semUmaFala),
+  const modulos = [CONTA, criarReunioesNoServidor(resumo.prever), resumo.modulo];
+  const fontes = { ...ambiente.fontes, modulos };
+  const apiDaConta = criarApi(fontes);
+  const executor = criarExecutor(fontes);
+  const comando = async (nome: string, dados: Record<string, unknown>) => {
+    const resposta = await apiDaConta.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { ...a.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(a.envelope(nome, dados)),
       }),
     );
+    expect(resposta.status).toBe(200);
+    return resposta.json();
+  };
+  const consultar = async () => {
+    const resposta = await apiDaConta.tratar(
+      new Request(`${ORIGEM}/api/v1/consultas/resumoDaReuniao?id=${primeira.documento}`, {
+        headers: a.cabecalhos,
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    return (await resposta.json()).data;
+  };
+  const autorizada = await comando("autorizarFonteDaIa", {
+    changes: { source: { next: { module: "arquivos" } }, policy: { next: "teste-revisao" } },
+  });
+  expect(autorizada.receipt.result).toBe("applied");
+  const previsao = await consultar();
+  expect(previsao).toMatchObject({ revision: 1, status: "vazio", availability: "disponivel" });
+  const solicitada = await comando("gerarResumoDaReuniao", {
+    entity_id: primeira.documento,
+    changes: {
+      revision: { next: previsao.revision },
+      summary_version: { next: previsao.version },
+      estimated_cents: { next: previsao.estimated_cents },
+    },
+  });
+  expect(solicitada.receipt.result).toBe("applied");
+  await executor.executar();
+  expect(simulador.chamadas).toHaveLength(1);
+  const anterior = await consultar();
+  expect(anterior).toMatchObject({ status: "pronto", revision: 1 });
+  expect(anterior.points).not.toHaveLength(0);
+  const derivados = () =>
+    ambiente.comoAdmin<{ content: unknown; source_revision: number }>(
+      "SELECT content, source_revision FROM meeting_derivatives WHERE owner_id=$1 AND transcript_id=$2",
+      [a.titular, primeira.documento],
+    );
+  const antes = await derivados();
+  expect(antes).toHaveLength(1);
+  expect(antes[0]?.source_revision).toBe(1);
 
-  // Sem descartar, a revisão também não entra.
-  expect((await pedido()).status).toBe(503);
-  expect(await textoGuardado(primeira.documento)).toMatchObject({ version: 1 });
-  expect(derivados.size).toBe(1);
-
-  falha = false;
-  expect((await pedido()).status).toBe(200);
-  expect(derivados.size).toBe(0);
-  expect(avisos).toEqual([some.id]);
+  const segunda = await prepararRevisao(primeira.dados, 2);
+  expect(segunda.status).toBe(200);
+  const corrigida = { ...segunda.dados, title: "Correção sintética" };
+  await ambiente.comoAdmin(
+    "CREATE FUNCTION public.falhar_descarte_de_resumo() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'falha sintética'; END $$",
+  );
+  try {
+    await ambiente.comoAdmin(
+      "CREATE TRIGGER falhar_descarte_de_resumo BEFORE DELETE ON public.meeting_derivatives FOR EACH ROW EXECUTE FUNCTION public.falhar_descarte_de_resumo()",
+    );
+    expect((await publicar(corrigida)).status).toBe(503);
+    expect(await textoGuardado(primeira.documento)).toEqual({
+      content: primeira.dados,
+      version: 1,
+    });
+    expect(await derivados()).toEqual(antes);
+    expect(await consultar()).toMatchObject({
+      revision: 1,
+      status: "pronto",
+      points: anterior.points,
+    });
+  } finally {
+    await ambiente.comoAdmin(
+      "DROP TRIGGER IF EXISTS falhar_descarte_de_resumo ON public.meeting_derivatives",
+    );
+    await ambiente.comoAdmin("DROP FUNCTION IF EXISTS public.falhar_descarte_de_resumo()");
+  }
+  expect((await publicar(corrigida)).status).toBe(200);
+  expect(await textoGuardado(primeira.documento)).toEqual({ content: corrigida, version: 2 });
+  expect(await derivados()).toEqual([]);
+  expect(await consultar()).toMatchObject({ revision: 2, status: "desatualizado", points: [] });
 });
 
 it("reunião retirada do Drive não volta por uma revisão nova", async () => {

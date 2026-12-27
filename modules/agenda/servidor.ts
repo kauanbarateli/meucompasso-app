@@ -70,6 +70,10 @@ import { detalheDaReserva, podeLerTitulos, preencherTitulos } from "./lib/titulo
 import { compromissoVinculavel } from "./lib/vinculavel.ts";
 
 export { type CompromissoProprio, compromissosDaAgenda } from "./lib/para-avisos.ts";
+export {
+  type FonteDeOcorrenciaParaTranscricao,
+  ocorrenciaAutorizadaParaTranscricao,
+} from "./lib/para-transcricao.ts";
 export { eventoProprioExiste, temCompromissoAdiante } from "./lib/persistencia.ts";
 
 const ESCREVER = "agenda.escrever";
@@ -509,4 +513,9 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
       apagarAnteriores: removerEventos,
     },
   });
+}
+
+/** A autorização de fotos também respeita a escolha de origens visíveis da Agenda. */
+export async function podeMostrarFotoDaConta(contexto: Contexto, conexao: Id) {
+  return !(await preferenciasGoogle(contexto)).filter.hidden_connections.includes(conexao);
 }

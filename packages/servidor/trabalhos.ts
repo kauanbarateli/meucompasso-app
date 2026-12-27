@@ -402,6 +402,28 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     }
   }
 
+  /** O processo caiu na última tentativa: a falha e a desistência entram juntas. */
+  async function encerrar(posse: Posse): Promise<void> {
+    const inicio = performance.now();
+    try {
+      await banco.comoPessoa(posse.titular, async (transacao) => {
+        const desfecho = await falhar(transacao, posse, {
+          agora: relogio.agora(),
+          esperaMs: 0,
+          tipo: "PosseVencida",
+          codigo: null,
+          duracaoMs: 0,
+        });
+        if (desfecho === "falha_definitiva") await desistir(transacao, posse);
+      });
+      anotar(posse.modulo, "falha_definitiva", posse.tentativas, inicio, undefined, posse.titular);
+    } catch (erro) {
+      // A posse renovada vence e uma tomada adiante tenta de novo.
+      const falha = descreverFalha(erro);
+      anotar(posse.modulo, "repetir", posse.tentativas, inicio, falha, posse.titular);
+    }
+  }
+
   type Vencidas = Awaited<ReturnType<typeof anotarPrevisoesVencidas>>;
 
   /**
@@ -411,12 +433,15 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
    */
   async function reivindicar(parados: Set<string>, doAgendador: Verificacoes) {
     const inicio = performance.now();
-    const { recuperadas, posses, correio, exclusoes, vencidas, alertas, alertaFila } =
+    const { recuperadas, aEncerrar, posses, correio, exclusoes, vencidas, alertas, alertaFila } =
       await banco.comoExecutor(async (transacao) => {
         const alvos = [...modulos.keys()].filter((id) => !parados.has(id));
         const tomada = await tomar(transacao, alvos, relogio.agora(), {
           ...doAgendador,
           revogacoes,
+          comDesistencia: [...modulos.keys()].filter(
+            (id) => "desistir" in (modulos.get(id)?.trabalho ?? {}),
+          ),
           conferirFila: fontes.diagnosticoDaFila?.conferir,
         });
         const nada: Vencidas = [];
@@ -431,6 +456,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         }
         return {
           recuperadas: tomada.recuperadas,
+          aEncerrar: tomada.aEncerrar,
           posses: ligadas,
           correio: tomada.correio,
           exclusoes: tomada.exclusoes,
@@ -451,7 +477,7 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
     if (fontes.enviarAlerta) {
       for (const alerta of alertas) await enviarComRepeticao(fontes.enviarAlerta, alerta, () => {});
     }
-    return { posses, correio, exclusoes };
+    return { aEncerrar, posses, correio, exclusoes };
   }
 
   /** Passada a previsão, quem opera é avisado uma vez, e o alvo continua desligado. */
@@ -670,16 +696,18 @@ export function criarExecutor(fontes: FontesDoExecutor): Executor {
         const noTeto = Date.parse(relogio.agora()) - inicio < LIMITES.reposicaoMs;
         const tomada = noTeto
           ? await reivindicar(parados, doAgendador)
-          : { posses: [], correio: false, exclusoes: false };
+          : { aEncerrar: [], posses: [], correio: false, exclusoes: false };
         vencido.correio ||= tomada.correio;
         vencido.exclusoes ||= tomada.exclusoes;
-        for (const posse of tomada.posses) {
-          const execucao: Promise<void> = rodar(posse).then(() => {
+        const acompanhar = (trabalho: Promise<void>) => {
+          const execucao: Promise<void> = trabalho.then(() => {
             emCurso.delete(execucao);
             vagaAberta = true;
           });
           emCurso.add(execucao);
-        }
+        };
+        for (const posse of tomada.aEncerrar) acompanhar(encerrar(posse));
+        for (const posse of tomada.posses) acompanhar(rodar(posse));
         // A vaga que abriu durante a tomada não espera o próximo trabalho terminar.
         if (vagaAberta) continue;
         if (!emCurso.size) return vencido;

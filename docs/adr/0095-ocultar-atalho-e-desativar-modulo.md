@@ -10,7 +10,7 @@
 - **Consultas não param.** Ler, baixar e excluir a conta continuam valendo com o módulo desativado.
 - **Recusa sem recibo, com o código `modulo_desativado`.** A fila do aparelho guarda o comando e envia se o módulo voltar.
 - **Trabalho na fila termina cancelado** ao desativar, sem efeito de fora. O que já começou confere a escolha antes de gravar e também termina cancelado.
-- **Cada módulo declara** em `desativacao` o que para, como pausa e como retoma. O registro do produto não aceita módulo sem declaração. Tarefas (sustenta o Painel), Conta, a cópia dos dados e as próprias escolhas não se desativam; a operação também não desliga as escolhas.
+- **Cada módulo declara** em `desativacao` o que para, como pausa e como retoma. O registro do produto não aceita módulo sem declaração. Tarefas (sustenta o Painel), Conta, a cópia dos dados e as próprias escolhas não se desativam; a operação também não desliga as escolhas nem o Painel, que é a tela inicial.
 - **Retomar não depende da fila antiga,** que a limpeza apaga: Avisos marca de novo o que ainda vai tocar, Finanças as repetições, e Conexões a renovação e a lista de calendários.
 - **O que segue mesmo desativado:** no Drive, o apagamento do que já foi excluído; em Conexões, apagar a cópia vencida e, com a conta em exclusão, a revogação.
 - **Cofre.** Não há o que pausar no serviço: a chave só existe na tela aberta, que fecha ao se chegar nos Ajustes.

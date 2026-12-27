@@ -29,7 +29,18 @@ O Cofre aparece para toda conta, com o aviso "Só para teste. Não guarde senha 
 Fora do ambiente de uso ele continua fechado até a revisão independente.
 
 Cada exclusão de conta é anotada em `exclusoes/exclusoes.jsonl`, na pasta do ambiente, fora do
-banco: restaurar uma cópia não apaga a anotação.
+banco: restaurar uma cópia não apaga a anotação. O pedido dá sete dias para desistir; vencidos,
+o agendador apaga a conta na visita seguinte.
+
+Em Ajustes, as conexões dizem que são um ensaio: tudo o que se conecta ali é simulado.
+
+## Agendador
+
+`uso:subir` liga, ao lado do serviço, o que faz o papel do agendador da hospedagem
+(`agendador.ts`): visita `/api/trabalhos` ao subir e a cada cinco minutos, com o segredo
+`CRON_SECRET` da pasta, e anota em `agendador.log` a visita que falhar. `uso:parar` o desliga.
+Com o computador dormindo não há visita; a limpeza diária, marcada para as 7h UTC, só roda se ele
+estiver ligado nessa hora.
 
 Segredos, arquivos do Drive, cópias e registros ficam numa pasta do dono, fora do repositório,
 que `uso:situacao` mostra. Os simuladores só ligam com `USO_LOCAL=1`, endereço desta máquina
@@ -37,7 +48,7 @@ que `uso:situacao` mostra. Os simuladores só ligam com `USO_LOCAL=1`, endereço
 a variável, a rota `/uso/` e o código da caixa.
 
 Limites: as concessões do Google simulado vivem na memória, e depois de reiniciar é preciso
-conectar de novo. Não há agendador: o que depende dele só roda quando alguém usa o sistema.
+conectar de novo.
 
 ## Atualizar e voltar de uma cópia
 

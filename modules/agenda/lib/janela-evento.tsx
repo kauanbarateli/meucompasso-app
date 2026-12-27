@@ -466,7 +466,7 @@ function FormularioDoCompromisso({
   const [naAgenda, setNaAgenda] = useState<
     "conferindo" | "existe" | "ausente" | "sem_resposta" | null
   >(null);
-  const comOferta = useRef(false);
+  const estaGuardado = useRef(false);
   const pendente = useRef<Operacao | null>(null);
   const [reservaExibida, setReservaExibida] = useState<ReturnType<typeof reservaPendente>>();
   const [falha, setFalha] = useState<string | null>(eventoExibido ? avisoDoEventoIncerto : null);
@@ -495,9 +495,14 @@ function FormularioDoCompromisso({
   );
   const rascunhoAlterado = () =>
     janela.modo !== "nova" && !comparar(original.current, rascunho.current);
-  // Com a oferta aberta, o que se escreve no evento novo não é guardado.
+  // Sem proteção, com a oferta aberta ou quando gravar falhou, fechar perderia o evento novo. O
+  // pedido sem recibo fica na memória, e reabrir o traz de volta.
   const escritoSemGuarda = () =>
-    janela.modo === "nova" && comOferta.current && !comparar(original.current, rascunho.current);
+    janela.modo === "nova" &&
+    dados.tipo === "evento" &&
+    !estaGuardado.current &&
+    !semRecibo &&
+    !comparar(original.current, rascunho.current);
   bloqueio.atual = () => emEnvio.current || rascunhoAlterado() || escritoSemGuarda();
   useProtegerRascunho(!comparar(original.current, dados));
 
@@ -561,7 +566,7 @@ function FormularioDoCompromisso({
     },
   });
 
-  comOferta.current = Boolean(protegido.oferta);
+  estaGuardado.current = protegido.guardado;
 
   bloqueio.pedirDescarte = () => {
     if ((rascunhoAlterado() || escritoSemGuarda()) && !emEnvio.current) mostrarDescarte(true);
@@ -569,17 +574,18 @@ function FormularioDoCompromisso({
 
   async function conferirNaAgenda() {
     setNaAgenda("conferindo");
+    let achado: "existe" | "ausente" | "sem_resposta" = "existe";
     try {
       await cliente.dados.consultar("detalheDoEvento", { id: identificadorDoEvento() });
-      setNaAgenda("existe");
     } catch (erro) {
       // Excluído responde como inexistente.
-      setNaAgenda(
+      achado =
         erro instanceof FalhaDeDados && erro.codigo === "nao_encontrado"
           ? "ausente"
-          : "sem_resposta",
-      );
+          : "sem_resposta";
     }
+    setNaAgenda(achado);
+    return achado;
   }
 
   function mudar(campos: Partial<Rascunho>) {
@@ -687,10 +693,17 @@ function FormularioDoCompromisso({
         (pendente.current && cliente.dados.enviar(pendente.current));
       if (!enviar) return;
       let recibo = await enviar;
-      // Recusado o evento que não está na Agenda: foi excluído, e o identificador não volta.
+      // Recusado, e não estava na Agenda: ou foi excluído, e o identificador não volta, ou outra
+      // aba o criou depois da conferência. Só o primeiro caso pede outro.
       if (recibo.result !== "applied" && pedidoDoEvento && naAgenda === "ausente") {
         const leu = lerEvento(dados, zona);
         if (leu.success) {
+          if ((await conferirNaAgenda()) !== "ausente") {
+            // O aviso da conferência diz o que houve, e o rascunho fica.
+            setEventoExibido(undefined);
+            setSemRecibo(false);
+            return;
+          }
           setNaAgenda(null);
           idDoEvento.current = cliente.ids.novo();
           pedidoDoEvento = prepararEvento(

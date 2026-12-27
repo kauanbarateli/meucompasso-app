@@ -153,6 +153,29 @@ it("recusa assinatura inválida sem criar registro nem trabalho", async () => {
   );
   expect(await contagens(p)).toMatchObject({ eventos: [], pendentes: [], trabalhos: [] });
 });
+// A rota não tem sessão (ADR 0107): quem pede não muda a resposta, e ela não conta o motivo.
+it("canal desconhecido e assinatura errada recebem a mesma resposta vazia, com ou sem cookie", async () => {
+  const p = await pessoa();
+  const canal = await canalPara(p);
+  const envio = canal.provedor.emitir({ evento: "um", tarefa: "tarefa", sequencia: 2 });
+  if (!envio) throw new Error("Canal sintético suspenso.");
+  const recusas = [
+    [{ ...envio, assinatura: "0".repeat(64) }, canal.id],
+    [envio, ambiente.novoId()],
+  ] as const;
+  const respostas: [number, string][] = [];
+  for (const cabecalhos of [{}, p.cabecalhos]) {
+    for (const [aviso, destino] of recusas) {
+      const chamada = pedido(aviso);
+      for (const [nome, valor] of Object.entries<string>(cabecalhos))
+        chamada.headers.set(nome, valor);
+      const resposta = await rota()(chamada, destino);
+      respostas.push([resposta.status, await resposta.text()]);
+    }
+  }
+  expect(respostas).toEqual(Array(4).fill([401, ""]));
+  expect(await contagens(p)).toMatchObject({ eventos: [], pendentes: [], trabalhos: [] });
+});
 it("três avisos iguais e um antigo criam uma única pista e um trabalho", async () => {
   const p = await pessoa();
   const canal = await canalPara(p);

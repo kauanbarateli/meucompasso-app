@@ -20,6 +20,13 @@ interface Tabelas {
     entity_id: string;
     opened_at: Date | string;
   };
+  shortcut_choices: {
+    owner_id: string;
+    combos: string;
+    version: number;
+    changed_at: Date | string;
+    changed_channel: string;
+  };
   jobs: { owner_id: string; kind: string; entity_type: string; status: string };
 }
 

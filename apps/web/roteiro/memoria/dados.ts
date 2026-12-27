@@ -123,6 +123,17 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const biblioteca = estado.biblioteca;
   const cenarioDaIa = sessionStorage.getItem("ajustes_ia_de_prova");
   const ajustesDeIa = ajustesDeIaDeProva(Boolean(cenarioDaIa));
+  let regraDeTranscricao: {
+    id: string;
+    calendar_id: string;
+    enabled: boolean;
+    version: number;
+  } | null = null;
+  const calendarioDeTranscricao = "00000000-0000-4000-8000-000000000601";
+  const vinculosDeTranscricao = new Map<
+    string,
+    { calendar_id: string; occurrence_key: string; version: number }
+  >();
   let dispositivosDeTranscricao = [
     {
       id: "a".repeat(43),
@@ -431,6 +442,30 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         if (cenarioDaIa === "sem_permissao")
           throw new FalhaDeDados("sem_permissao", "Sem permissão.");
         return structuredClone(ajustesDeIa);
+      }
+      if (nome === "regrasDeTranscricao")
+        return {
+          calendars: [
+            {
+              calendar_id: calendarioDeTranscricao,
+              name: "Trabalho sintético",
+              rule: structuredClone(regraDeTranscricao),
+              next: null,
+            },
+          ],
+        };
+      if (nome === "candidatosDeVinculoDeTranscricao") {
+        const documento = parametros?.id ?? "";
+        const candidatos = ["evento-a", "evento-b"].map((chave) => ({
+          calendar_id: calendarioDeTranscricao,
+          calendar_name: "Trabalho sintético",
+          occurrence_key: chave,
+          occurrence_version: "versao-sintetica",
+          title: `Reunião ${chave}`,
+          starts_at: "2026-03-16T14:00:00.000Z",
+          ends_at: "2026-03-16T15:00:00.000Z",
+        }));
+        return { link: vinculosDeTranscricao.get(documento) ?? null, candidates: candidatos };
       }
       if (nome === "conexoesDeTranscricao")
         return { devices: structuredClone(dispositivosDeTranscricao) };
@@ -784,7 +819,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
             parts: 1,
           };
         });
-        return { items, nextOffset: limite < quantidade ? limite : null };
+        return { revision: 1, items, nextOffset: limite < quantidade ? limite : null };
       }
       if (nome === "drive") {
         return (
@@ -835,6 +870,55 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (!feito) {
         const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
         const conflito = conflitoDeHorario(operacao);
+        let versaoDoVinculo: number | null = null;
+        if (
+          ["vincularTranscricaoAoEvento", "alterarVinculoDaTranscricao"].includes(operacao.command)
+        ) {
+          const anterior = vinculosDeTranscricao.get(operacao.entity_id);
+          const calendario = operacao.changes.calendar_id?.next;
+          const chave = operacao.changes.occurrence_key?.next;
+          if (
+            typeof calendario === "string" &&
+            typeof chave === "string" &&
+            (operacao.command === "vincularTranscricaoAoEvento"
+              ? !anterior
+              : anterior?.version === operacao.observed_version)
+          ) {
+            versaoDoVinculo = (anterior?.version ?? 0) + 1;
+            vinculosDeTranscricao.set(operacao.entity_id, {
+              calendar_id: calendario,
+              occurrence_key: chave,
+              version: versaoDoVinculo,
+            });
+          }
+        }
+        let versaoDaRegra: number | null = null;
+        if (
+          operacao.command === "criarRegraDeTranscricao" &&
+          operacao.changes.calendar_id?.next === calendarioDeTranscricao &&
+          !regraDeTranscricao
+        ) {
+          regraDeTranscricao = {
+            id: operacao.entity_id,
+            calendar_id: calendarioDeTranscricao,
+            enabled: operacao.changes.enabled?.next === true,
+            version: 1,
+          };
+          versaoDaRegra = 1;
+        }
+        if (
+          operacao.command === "alterarRegraDeTranscricao" &&
+          regraDeTranscricao?.id === operacao.entity_id &&
+          regraDeTranscricao.version === operacao.observed_version &&
+          typeof operacao.changes.enabled?.next === "boolean"
+        ) {
+          regraDeTranscricao = {
+            ...regraDeTranscricao,
+            enabled: operacao.changes.enabled.next,
+            version: regraDeTranscricao.version + 1,
+          };
+          versaoDaRegra = regraDeTranscricao.version;
+        }
         let versaoDoAparelho: number | null = null;
         if (controle.resumoDaReuniao && operacao.command === "gerarResumoDaReuniao") {
           controle.resumoDaReuniao = {
@@ -864,7 +948,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         const version =
           leitura || conflito !== null
             ? null
-            : (versaoDoAparelho ?? comandoDaIaDeProva(ajustesDeIa, operacao) ?? aplicar(operacao));
+            : (versaoDoVinculo ??
+              versaoDaRegra ??
+              versaoDoAparelho ??
+              comandoDaIaDeProva(ajustesDeIa, operacao) ??
+              aplicar(operacao));
         feito = {
           conteudo,
           recibo: leitura ?? {

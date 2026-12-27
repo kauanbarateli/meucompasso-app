@@ -932,8 +932,8 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO google_drive_items (owner_id, id, connection_id, external_id, created_at, changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), id, 'arquivo-da-copia', now(), now(), 'web'
          FROM connections WHERE owner_id = $1 AND service = 'google'`,
-    `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
-       SELECT owner_id, gen_random_uuid(), id, 'evento-da-copia', 'Evento sintético', '2026-03-16', '2026-03-17', now()
+    `INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at, attendees_verified)
+       SELECT owner_id, gen_random_uuid(), id, 'evento-da-copia', 'Evento sintético', '2026-03-16', '2026-03-17', now(), true
          FROM google_calendars WHERE owner_id = $1`,
     `INSERT INTO agenda_google_preferences (owner_id,version,own_visible,hidden_connections,categories,changed_at,changed_channel)
        SELECT owner_id, 2, true, ARRAY[id], '{"convite-sintetico":"work"}'::jsonb, now(), 'web' FROM connections WHERE owner_id = $1 LIMIT 1`,
@@ -941,9 +941,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT owner_id, id, gen_random_uuid(), 1, true, now(), 'pagina-sintetica', '[{"title":"Evento temporário"}]'::jsonb, now()
          FROM google_calendars WHERE owner_id = $1`,
     `INSERT INTO connection_requests
-       (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
+       (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at, finalidade)
        SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),
-              decode(repeat('34', 32), 'hex'), now(), now() + interval '10 minutes'
+              decode(repeat('34', 32), 'hex'), now(), now() + interval '10 minutes', 'fotos'
          FROM connections WHERE owner_id = $1`,
     `INSERT INTO connection_request_starts (owner_id, id, session_hash, created_at)
        SELECT owner_id, gen_random_uuid(), decode(repeat('34', 32), 'hex'), now()
@@ -991,11 +991,35 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     `INSERT INTO appearance
        (owner_id, theme, transparency, reduce_motion, version, changed_at, changed_channel)
      VALUES ($1, 'grafite', false, true, 2, now(), 'web')`,
+    `INSERT INTO shortcut_choices (owner_id, combos, version, changed_at, changed_channel)
+     VALUES ($1, '{"tarefas.nova":null}', 2, now(), 'web')`,
   ]) {
     await cenario.sql(origem.base, sql, [a]);
   }
 
   await semearTranscricao(origem.base, a as string);
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO meeting_calendar_rules (owner_id,id,calendar_id,enabled,changed_at,changed_channel)
+    SELECT owner_id,gen_random_uuid(),id,true,now(),'web' FROM google_calendars WHERE owner_id=$1 LIMIT 1`,
+    [a],
+  );
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO meeting_occurrence_refs
+    (owner_id,id,rule_id,rule_version,device_id,occurrence_key,occurrence_version,starts_at,ends_at,expires_at)
+    SELECT owner_id,gen_random_uuid(),id,version,repeat('a',43),'evento-sintetico','v1',now(),now(),now()+interval '30 days'
+    FROM meeting_calendar_rules WHERE owner_id=$1 LIMIT 1`,
+    [a],
+  );
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO meeting_event_links
+    (owner_id,document_id,calendar_id,occurrence_key,occurrence_version,starts_at,ends_at,changed_at,changed_channel)
+    SELECT t.owner_id,t.id,c.id,'evento-sintetico','v1',now(),now(),now(),'web'
+    FROM drive_transcripts t JOIN google_calendars c ON c.owner_id=t.owner_id WHERE t.owner_id=$1 LIMIT 1`,
+    [a],
+  );
 
   const catalogo = await cenario.sql<{ tabela: string }>(
     origem.base,

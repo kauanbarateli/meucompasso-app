@@ -422,6 +422,7 @@ export function criarClickupNoServidor(
               perdas: 0,
               descobrindo: false,
               esperando: false,
+              semResposta: false,
             };
           const itens = await contexto.banco
             .selectFrom("clickup_catalog")
@@ -474,9 +475,9 @@ export function criarClickupNoServidor(
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", conexao)
             .executeTakeFirst();
-          const espera = await contexto.banco
+          const esperas = await contexto.banco
             .selectFrom("jobs")
-            .select("id")
+            .select(["attempts", "error_type"])
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", conexao)
             .where("kind", "=", "clickup")
@@ -484,12 +485,15 @@ export function criarClickupNoServidor(
             .where("entity_type", "in", [CARREGAR, DESCOBRIR])
             .where("status", "=", "pending")
             .where("run_at", ">", contexto.agora)
-            .executeTakeFirst();
+            .execute();
           return {
             itens,
             situacoes,
             perdas: Number(perdas?.total ?? 0),
-            esperando: Boolean(espera),
+            // A espera que o ClickUp pede é um trabalho novo, sem tentativa e sem erro. A que tem
+            // tentativa feita é a fila repetindo o que falhou.
+            esperando: esperas.some((e) => e.attempts === 0 && e.error_type === null),
+            semResposta: esperas.some((e) => e.attempts > 0),
             cargas: cargas.map((c) => ({ ...c, quantidade: Number(c.quantidade) })),
             descobrindo: Boolean(descoberta),
           };
@@ -877,6 +881,6 @@ async function gravarPosicoesExternas(
     .execute();
 }
 
-export { registrarAvisoClickUp } from "./lib/avisos-persistidos.ts";
+export { faltaParaOAviso, registrarAvisoClickUp } from "./lib/avisos-persistidos.ts";
 export type { CanalParaRecebimento, FontesDoRecebimento } from "./lib/recebimento.ts";
 export { criarRecebedorDeAvisos } from "./lib/recebimento.ts";

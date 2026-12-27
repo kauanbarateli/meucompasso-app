@@ -1,6 +1,7 @@
 /** O que a janela mostra como uma lista só, para as setas atravessarem os grupos. */
+import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import type { RespostaDaBusca, RespostaDosRecentes } from "../contrato.ts";
-import type { Parte } from "../dominio.ts";
+import { casa, type Parte, palavrasDoTermo } from "../dominio.ts";
 
 export type Destino = { tela: string; parametro: string };
 
@@ -14,7 +15,8 @@ export type Opcao =
       trecho: readonly Parte[];
       origem: string | null;
     }
-  | { tipo: "mais"; chave: string; grupo: string; rotulo: string };
+  | { tipo: "mais"; chave: string; grupo: string; rotulo: string }
+  | { tipo: "comando"; chave: string; comando: ComandoDeTeclado; atalho: string | null };
 
 export type Grupo = { chave: string; titulo: string; opcoes: readonly Opcao[] };
 
@@ -65,4 +67,24 @@ export function grupoDosRecentes(resposta: RespostaDosRecentes): Grupo[] {
       })),
     },
   ];
+}
+
+/** Os comandos, todos sem texto escrito; com texto, os de nome que casa. */
+export function grupoDosComandos(
+  comandos: readonly ComandoDeTeclado[],
+  atalhos: ReadonlyMap<string, string | null>,
+  termo: string,
+): Grupo[] {
+  const termos = palavrasDoTermo(termo);
+  const opcoes = comandos
+    .filter((comando) => !termo || casa(termos, comando.nome))
+    .map(
+      (comando): Opcao => ({
+        tipo: "comando",
+        chave: `comando-${comando.id}`,
+        comando,
+        atalho: atalhos.get(comando.id) ?? null,
+      }),
+    );
+  return opcoes.length ? [{ chave: "comandos", titulo: "Comandos", opcoes }] : [];
 }

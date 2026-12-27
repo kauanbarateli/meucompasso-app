@@ -1,4 +1,5 @@
 /** O registro das telas do app de Mac: módulo novo entra com uma linha. */
+
 import {
   acaoDeReservarTempo,
   blocoDaAgenda,
@@ -8,6 +9,9 @@ import {
 import { AjustesDeIa } from "@app/assistente/interface";
 import { AjustesDeAvisos, AvisoNoEvento, avisoDaTarefa, SinoDeAvisos } from "@app/avisos/interface";
 import { Biblioteca, blocoDeLeituraAtual, ObrasDaNota } from "@app/biblioteca/interface";
+import { comandosDaCasca } from "@app/busca/dominio";
+import { AjustesDeAtalhos } from "@app/busca/interface";
+import { COMANDOS_DA_CAPTURA } from "@app/captura/dominio";
 import {
   AtalhoDePendentes,
   BotaoCapturar,
@@ -16,6 +20,7 @@ import {
   TelaCapturas,
 } from "@app/captura/interface";
 import { AlterarNoClickUp, buscaDoClickUp } from "@app/clickup/interface";
+import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { useCliente } from "@app/cliente/interface";
 import {
   AjustesDeAparencia,
@@ -29,7 +34,9 @@ import {
   usePessoaDoPerfil,
 } from "@app/conta/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
+import { COMANDOS_DOS_HABITOS } from "@app/habitos/dominio";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
+import { COMANDOS_DAS_NOTAS } from "@app/notas/dominio";
 import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
@@ -42,7 +49,9 @@ import {
   type SecaoDeAjustes,
   SeuDia,
   type TelaRegistrada,
+  useAreas,
 } from "@app/painel/interface";
+import { COMANDOS_DOS_PROJETOS } from "@app/projetos/dominio";
 import {
   blocoDeProjetos,
   campoDoProjeto,
@@ -50,7 +59,8 @@ import {
   ProjetosDoRegistro,
   TelaProjetos,
 } from "@app/projetos/interface";
-import { DispositivosDeTranscricao } from "@app/reunioes/interface";
+import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
+import { COMANDOS_DAS_TAREFAS } from "@app/tarefas/dominio";
 import {
   type AcaoRegistradaDaBarra,
   type AcaoRegistradaDaTarefa,
@@ -60,7 +70,14 @@ import {
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
-import { type ComponentProps, createContext, createElement, Fragment, useContext } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  createElement,
+  Fragment,
+  useContext,
+  useMemo,
+} from "react";
 import { AjustesDaCapturaNoMac } from "./ajustes-captura.tsx";
 import { AlertasDesteMac } from "./alertas.tsx";
 import { BaixarDadosNoMac } from "./baixar-dados.tsx";
@@ -213,6 +230,28 @@ const ConexoesNoMac = () => (
   </Bloco>
 );
 
+/** Os comandos que os módulos declaram. O Cofre não declara nenhum. */
+const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
+  ...COMANDOS_DA_CAPTURA,
+  ...COMANDOS_DAS_TAREFAS,
+  ...COMANDOS_DAS_NOTAS,
+  ...COMANDOS_DOS_PROJETOS,
+  ...COMANDOS_DOS_HABITOS,
+];
+
+/** Os que valem nesta casca, com as áreas que a conta deixa ligadas. */
+export function useComandosDaCasca(
+  telas: readonly TelaRegistrada[] = TELAS,
+): readonly ComandoDeTeclado[] {
+  const { desativadas } = useAreas();
+  return useMemo(
+    () => comandosDaCasca(COMANDOS_DECLARADOS, telas, desativadas),
+    [telas, desativadas],
+  );
+}
+
+const SecaoDeAtalhos = () => createElement(AjustesDeAtalhos, { comandos: useComandosDaCasca() });
+
 export const SECOES: readonly SecaoDeAjustes[] = [
   {
     id: "perfil",
@@ -233,6 +272,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: false,
     Secao: ConexoesNoMac,
+  },
+  {
+    id: "timbro",
+    modulo: "reunioes",
+    titulo: "Timbro",
+    icone: "permissao",
+    endereco: "/ajustes/timbro",
+    lugar: { coluna: "larga", ordem: 7 },
+    precisaDeInternet: true,
+    Secao: AjustesDeTranscricao,
   },
   {
     id: "dispositivos",
@@ -304,6 +353,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
     Secao: AjustesDeIa,
+  },
+  {
+    id: "atalhos",
+    modulo: "busca",
+    titulo: "Atalhos do teclado",
+    icone: "lista",
+    endereco: "/ajustes/atalhos",
+    lugar: { coluna: "larga", ordem: 7 },
+    precisaDeInternet: true,
+    Secao: SecaoDeAtalhos,
   },
   {
     id: "areas",

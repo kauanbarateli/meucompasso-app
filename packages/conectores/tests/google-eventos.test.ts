@@ -122,6 +122,12 @@ it("guarda somente os campos necessários de convidados e aceita só links segur
           originalStartTime: { date: "2026-09-30" },
           attendeesOmitted: true,
           attendees: [
+            { resource: true, displayName: "Sala sintética", email: "sala@exemplo.invalid" },
+            {
+              resource: true,
+              displayName: "Equipamento sintético",
+              email: "equipamento@exemplo.invalid",
+            },
             {
               self: true,
               email: "proprio@exemplo.invalid",
@@ -151,7 +157,7 @@ it("guarda somente os campos necessários de convidados e aceita só links segur
       {
         icalUid: "convite-sintetico",
         inicioOriginal: { dia: "2026-09-30" },
-        local: "Sala sintética",
+        local: "Sala sintética · Equipamento sintético",
         minhaResposta: "accepted",
         participantesIncompletos: true,
         participantes: [
@@ -161,6 +167,8 @@ it("guarda somente os campos necessários de convidados e aceita só links segur
       },
     ],
   });
+  expect(JSON.stringify(resultado)).not.toContain("sala@exemplo.invalid");
+  expect(JSON.stringify(resultado)).not.toContain("equipamento@exemplo.invalid");
   expect(JSON.stringify(resultado)).not.toContain("não guardar");
   expect(JSON.stringify(resultado)).not.toContain("proprio@exemplo.invalid");
   expect(JSON.stringify(resultado)).not.toContain("nome:senha");

@@ -416,6 +416,44 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     semDadoPessoal: "Um identificador do histórico do diário, comum a todas as contas.",
   },
   {
+    // A chave é a da linha que mudou: pode ser a conta ou o resumo de um endereço.
+    tabela: "recovery.changes",
+    colunas: colunas({
+      identificacao: "key",
+      tecnico: "seq schema_name table_name recorded_at",
+    }),
+    guarda:
+      "Que um registro mudou: onde, quando e a chave dele, que pode identificar a sua conta. Nunca o conteúdo.",
+    para: "Levar à cópia de segurança só o que mudou.",
+    prazo: "Até a cópia de segurança levar a mudança; aí é apagado.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "recovery.state",
+    colunas: colunas({ tecnico: "only_row last_point" }),
+    semDadoPessoal: "Até onde a cópia de segurança recebeu as mudanças.",
+  },
+  {
+    tabela: "recovery.origin",
+    colunas: colunas({ tecnico: "only_row id" }),
+    semDadoPessoal: "Um identificador do banco, para juntar as partes da mesma cópia.",
+  },
+  {
+    tabela: "recovery.copy_control",
+    colunas: colunas({ tecnico: "only_row protection_enabled configured" }),
+    semDadoPessoal: "Se a cópia de segurança está configurada e protegida.",
+  },
+  {
+    tabela: "recovery.copy_episodes",
+    colunas: colunas({ tecnico: "code active" }),
+    semDadoPessoal: "Se há um atraso ou um incidente da cópia em andamento.",
+  },
+  {
+    tabela: "recovery.copy_alerts",
+    colunas: colunas({ tecnico: "id code count observed_at" }),
+    semDadoPessoal: "Quantas vezes a cópia atrasou ou falhou, e quando.",
+  },
+  {
     tabela: "public.change_counters",
     colunas: colunas({ identificacao: "owner_id", tecnico: "version last_change" }),
     guarda: "A contagem de mudanças feitas na sua conta.",

@@ -208,13 +208,14 @@ export function criarBanco(configuracao: PoolConfig): Banco {
           ? transacao.setAccessMode("read only")
           : transacao;
       return comIsolamento.execute(async (transacao) => {
-        // Desarma o prazo herdado e arma o escolhido sem alterar a sessão compartilhada.
-        await sql`SET LOCAL transaction_timeout = 0`.execute(transacao);
         await sql`SET LOCAL ROLE app_person`.execute(transacao);
+        // O prazo herdado já corre: o zero o desarma, e o valor seguinte arma o escolhido, sem
+        // alterar a sessão compartilhada. Os dois vão na mesma ida, e o banco avalia em ordem.
         const configuracao = await sql<{ bloqueada: boolean }>`
             SELECT set_config('app.owner_id', ${titular}, true),
                    set_config('lock_timeout', '5s', true),
                    set_config('statement_timeout', '10s', true),
+                   set_config('transaction_timeout', '0', true),
                    set_config('transaction_timeout', ${retrato ? "10min" : prazoFila ? "3s" : prazoExportacao ? "30s" : "20s"}, true),
                    CASE WHEN ${retrato || leitura || exclusaoDaConta || autorizada} THEN false
                         ELSE recovery.write_blocked() END AS bloqueada

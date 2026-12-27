@@ -239,6 +239,7 @@ test("pula o primeiro acesso: cada área vazia diz o próximo passo", async ({ p
     await irAosAjustes(page);
     // No ambiente de uso há simuladores para conectar; nenhum vem conectado.
     await vazio(EM_USO ? "Nenhum serviço conectado." : "Ainda não há serviço para conectar.");
+    await expect(page.getByText("simuladas, sem conta de verdade")).toHaveCount(EM_USO ? 1 : 0);
     await vazio("A inteligência artificial está indisponível.");
     await vazio("Nenhum dispositivo de transcrição conectado.");
     await vazio(/Desligar cancela os próximos avisos/);

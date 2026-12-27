@@ -262,9 +262,13 @@ export function criarGerenciadorDeRascunhos(
     async atualizarDepoisDaSenha() {
       if (!deposito) return estado === "desligado";
       // Renovada a geração por outra aba, o gravado aqui não é regravado com a chave nova.
-      const emDia = (await capturarGeracaoDeRascunhos(fontes())) === geracao;
+      // A senha já mudou: armazenamento ou serviço que lancem contam como texto não regravado.
+      const emDia = await capturarGeracaoDeRascunhos(fontes()).then(
+        (atual) => atual === geracao,
+        () => false,
+      );
       const vez = ultimaAcao + 1;
-      const ok = await atualizar(false, true);
+      const ok = await atualizar(false, true).catch(() => false);
       // Sem a chave nova, o gravado com a antiga pode não abrir depois: deixa de prometer.
       if (!ok && vez === ultimaAcao && estado === "ligado") {
         estado = "indisponivel";

@@ -44,6 +44,7 @@ export const CLIENTES_NATIVOS_DELEGADOS = {
     capacidades: [
       { nome: "transcricoes.publicar", texto: "Publicar transcrições confirmadas" },
       { nome: "transcricoes.consultar", texto: "Consultar recibos das publicações" },
+      { nome: "transcricoes.ocorrencias", texto: "Ver reuniões dos calendários autorizados" },
       { nome: "transcricoes.retirar", texto: "Retirar publicações autorizadas" },
     ],
     naoEnvia: "Não envia áudio, gravações ou reuniões não confirmadas.",

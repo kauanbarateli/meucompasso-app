@@ -31,11 +31,12 @@ export const semEntrada = z.object({});
 
 export const pedidoDeAutorizacao = z.strictObject({
   reconectar: z.uuid().toLowerCase().optional(),
-  finalidade: z.enum(["drive", "drive_amplo"]).optional(),
+  finalidade: z.enum(["drive", "drive_amplo", "fotos"]).optional(),
 });
 
 /** Só vai num sentido: conectar é outro caminho. */
 export const desconexao = z.object({ connected: z.literal(false) });
+export const desligarFotos = z.object({ photos_enabled: z.literal(false) });
 export const desligarAgenda = z.object({ agenda_enabled: z.literal(false) });
 export const desligarDrive = z.object({ drive_enabled: z.literal(false) });
 
@@ -136,6 +137,18 @@ export const respostaEventosDoGoogle = z.array(
     recurrence: z.array(z.string()),
   }),
 );
+
+/** Só identificadores e posição: o endereço da pessoa não vai no pedido. */
+export const pedidoDeFotoDoParticipante = z.strictObject({
+  conexao: z.uuid(),
+  evento: z.uuid(),
+  indice: z.coerce.number().int().min(0).max(999),
+});
+export const respostaFotoDoParticipante = z.object({
+  foto: z
+    .object({ tipo: z.enum(["image/png", "image/jpeg"]), dados: z.base64().max(350_000) })
+    .nullable(),
+});
 
 export const pedidoDeArquivosGoogle = z.object({
   conexao: z.uuid().toLowerCase(),

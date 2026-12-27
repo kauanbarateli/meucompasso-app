@@ -17,6 +17,7 @@ import {
   type Retorno,
 } from "./lib/autorizacao.ts";
 import {
+  ajustarSincronizacaoDoCalendario,
   comandoDeEscolhaDeCalendarioDoGoogle,
   consultaDeCalendariosDoGoogle,
   publicarCalendariosDoGoogle,
@@ -34,7 +35,14 @@ import { consultaDeArquivosGoogle } from "./lib/consulta-drive.ts";
 import { consultaDeEventosDoGoogle } from "./lib/consulta-eventos-google.ts";
 
 export { contasGoogleParaAgenda, eventosGoogleParaAgenda } from "./lib/consulta-eventos-google.ts";
-export { calendariosGoogleLidos, eventosGoogleDoIntervalo } from "./lib/leitura-para-avisos.ts";
+export {
+  calendarioPodeFornecerTranscricao,
+  calendariosGoogleLidos,
+  calendariosParaTranscricao,
+  eventosGoogleDoCalendarioParaTranscricao,
+  eventosGoogleDoIntervalo,
+  travarCalendarioParaTranscricao,
+} from "./lib/leitura-para-avisos.ts";
 
 import { arquivoGoogleVinculavel } from "./lib/arquivo-google-vinculavel.ts";
 import {
@@ -48,6 +56,7 @@ import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
 import { comandoDesligarDrive } from "./lib/desligar-drive.ts";
 import { limparEventosVencidos } from "./lib/eventos-google.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
+import { comandoDesligarFotos, consultaDeFotoDoParticipante } from "./lib/fotos.ts";
 import { inventario } from "./lib/inventario.ts";
 import { permissoesDe, travarContas } from "./lib/linhas.ts";
 import { navegacaoDoDrive } from "./lib/navegacao-drive.ts";
@@ -77,6 +86,7 @@ export interface Conexoes {
   ): ReturnType<typeof concluirSeletorDrive>;
   /** Na etapa final de excluir a conta, agenda a revogação. Verdadeiro quando já não há conexão. */
   prepararExclusao(contexto: Contexto): Promise<boolean>;
+  ajustarCalendario(contexto: Contexto, calendario: Id): Promise<void>;
   geracaoDoConteudo: typeof geracaoDoConteudo;
   comAcessoDoConector(
     ler: Ler,
@@ -162,6 +172,7 @@ function definirModulo(fontes: FontesDoModulo) {
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),
       desligarAgendaDoGoogle: comandoDesligarAgenda,
+      desligarFotosDoGoogle: comandoDesligarFotos,
       desligarDriveDoGoogle: comandoDesligarDrive(fontes),
       registrarArquivoGoogle: registrarArquivoGoogle(fontes),
       escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle(fontes),
@@ -172,6 +183,7 @@ function definirModulo(fontes: FontesDoModulo) {
       navegarDriveGoogle: navegacaoDoDrive(fontes),
       calendariosDoGoogle: consultaDeCalendariosDoGoogle,
       eventosDoGoogle: consultaDeEventosDoGoogle(fontes),
+      fotoDoParticipante: consultaDeFotoDoParticipante(fontes),
     },
     trabalho: trabalhoDasConexoes(fontes),
     copia: [
@@ -207,6 +219,8 @@ export function criarConexoes(dados: FontesDasConexoes): Conexoes {
     abrirSeletorDrive: (pedido) => abrirSeletorDrive(fontes, pedido),
     concluirSeletorDrive: (pedido) => concluirSeletorDrive(fontes, pedido),
     prepararExclusao: (contexto) => prepararExclusao(fontes, contexto),
+    ajustarCalendario: (contexto, calendario) =>
+      ajustarSincronizacaoDoCalendario(fontes, contexto, calendario),
     geracaoDoConteudo,
     comAcessoDoConector: (ler, alvo, usar) =>
       comAcessoDoConector(fontes.segredos, ler, alvo, usar, fontes.exigirConector),

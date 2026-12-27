@@ -1,4 +1,12 @@
-import { DispositivosDeTranscricao } from "@app/reunioes/interface";
+import { comandosDaCasca } from "@app/busca/dominio";
+import { AjustesDeAtalhos } from "@app/busca/interface";
+import { COMANDOS_DA_CAPTURA } from "@app/captura/dominio";
+import type { ComandoDeTeclado } from "@app/cliente/comandos";
+import { COMANDOS_DOS_HABITOS } from "@app/habitos/dominio";
+import { COMANDOS_DAS_NOTAS } from "@app/notas/dominio";
+import { COMANDOS_DOS_PROJETOS } from "@app/projetos/dominio";
+import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
+import { COMANDOS_DAS_TAREFAS } from "@app/tarefas/dominio";
 
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
 
@@ -43,6 +51,7 @@ import {
   type SecaoDeAjustes,
   SeuDia,
   type TelaRegistrada,
+  useAreas,
 } from "@app/painel/interface";
 import {
   blocoDeProjetos,
@@ -59,7 +68,7 @@ import {
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
-import { type ComponentProps, createElement, Fragment } from "react";
+import { type ComponentProps, createElement, Fragment, useMemo } from "react";
 import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
@@ -204,6 +213,28 @@ export const CAPTURAS: TelaRegistrada = {
   icone: "lista",
   Tela: TelaDasCapturas,
 };
+/** Os comandos que os módulos declaram. O Cofre não declara nenhum. */
+const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
+  ...COMANDOS_DA_CAPTURA,
+  ...COMANDOS_DAS_TAREFAS,
+  ...COMANDOS_DAS_NOTAS,
+  ...COMANDOS_DOS_PROJETOS,
+  ...COMANDOS_DOS_HABITOS,
+];
+
+/** Os que valem nesta casca, com as áreas que a conta deixa ligadas. */
+export function useComandosDaCasca(
+  telas: readonly TelaRegistrada[] = TELAS,
+): readonly ComandoDeTeclado[] {
+  const { desativadas } = useAreas();
+  return useMemo(
+    () => comandosDaCasca(COMANDOS_DECLARADOS, telas, desativadas),
+    [telas, desativadas],
+  );
+}
+
+const SecaoDeAtalhos = () => createElement(AjustesDeAtalhos, { comandos: useComandosDaCasca() });
+
 export const SECOES: readonly SecaoDeAjustes[] = [
   {
     id: "perfil",
@@ -231,9 +262,19 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     titulo: "Excluir minha conta",
     icone: "lista",
     endereco: "/ajustes/excluir-conta",
-    lugar: { coluna: "larga", ordem: 5 },
+    lugar: { coluna: "larga", ordem: 10 },
     precisaDeInternet: true,
     Secao: ExcluirContaWeb,
+  },
+  {
+    id: "timbro",
+    modulo: "reunioes",
+    titulo: "Timbro",
+    icone: "permissao",
+    endereco: "/ajustes/timbro",
+    lugar: { coluna: "larga", ordem: 9 },
+    precisaDeInternet: true,
+    Secao: AjustesDeTranscricao,
   },
   {
     id: "dispositivos",
@@ -284,6 +325,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 6 },
     precisaDeInternet: true,
     Secao: AjustesDeIa,
+  },
+  {
+    id: "atalhos",
+    modulo: "busca",
+    titulo: "Atalhos do teclado",
+    icone: "lista",
+    endereco: "/ajustes/atalhos",
+    lugar: { coluna: "larga", ordem: 7 },
+    precisaDeInternet: true,
+    Secao: SecaoDeAtalhos,
   },
   {
     id: "areas",

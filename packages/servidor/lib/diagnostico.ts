@@ -65,7 +65,34 @@ const codigos = new Set([
   "previsao_vencida",
   "marcador_ausente",
   "revogacao_abandonada",
+  // Recusas do recebimento de transcrições: códigos estáveis, sem conteúdo.
+  "autorizacao_diferente",
+  "calendario_indisponivel",
+  "campo_desconhecido",
+  "chave_invalida",
+  "chave_json_duplicada",
+  "conteudo_diferente",
+  "drive_indisponivel",
+  "fala_duplicada",
+  "falante_duplicado",
+  "falante_inexistente",
+  "fora_da_duracao",
+  "lacuna_invalida",
+  "lista_grande",
+  "mensagem_invalida",
+  "ordem_invalida",
+  "outro_emissor",
+  "publicacao_retirada",
+  "retirada_indisponivel",
+  "revisao_antiga",
+  "revisao_indisponivel",
+  "sessao_diferente",
+  "tamanho_excedido",
+  "tempo_invertido",
 ]);
+
+/** Rotas de fora do registro de módulos: entram pelo nome fixo, como um comando ou consulta. */
+const ROTAS_DE_FORA = ["publicacaoDeTranscricao"] as const;
 
 const formato = z.strictObject({
   evento: z.enum([
@@ -83,6 +110,7 @@ const formato = z.strictObject({
   duracao_ms: z.int().nonnegative(),
   request_id: z.uuid(),
   contagem: z.int().nonnegative().optional(),
+  revisao: z.int().positive().optional(),
   falha: z
     .strictObject({ tipo: z.enum(tiposDeFalha), sqlstate: estadoDoBanco.nullable() })
     .optional(),
@@ -121,13 +149,17 @@ export function catalogoDeDiagnostico(modulos: readonly ModuloNoServidor[]): Cat
   const ids = modulos.map(({ id }) => id);
   return {
     modulo: new Set(ids),
-    comando: new Set(modulos.flatMap(({ comandos }) => Object.keys(comandos))),
-    consulta: new Set(
-      modulos.flatMap(({ consultas, privadas }) => [
+    comando: new Set([
+      ...modulos.flatMap(({ comandos }) => Object.keys(comandos)),
+      ...ROTAS_DE_FORA,
+    ]),
+    consulta: new Set([
+      ...modulos.flatMap(({ consultas, privadas }) => [
         ...Object.keys(consultas),
         ...Object.keys(privadas ?? {}),
       ]),
-    ),
+      ...ROTAS_DE_FORA,
+    ]),
     trabalho: new Set([...ids, ...Object.values(TRABALHOS_DO_SERVICO)]),
     interruptor: new Set([...ids, ...CONECTORES]),
     limpeza: new Set([
@@ -154,6 +186,7 @@ export function filtrarDiagnostico(
     duracao_ms,
     request_id,
     contagem,
+    revisao,
     falha,
     modulo,
     arquivo,
@@ -173,6 +206,7 @@ export function filtrarDiagnostico(
     duracao_ms,
     request_id,
     ...(contagem !== undefined && { contagem }),
+    ...(revisao !== undefined && { revisao }),
     ...(falha !== undefined && { falha: { tipo: falha.tipo, sqlstate: falha.sqlstate } }),
     ...(modulo !== undefined && { modulo }),
     ...(arquivo !== undefined && { arquivo }),

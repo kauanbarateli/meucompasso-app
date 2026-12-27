@@ -405,6 +405,8 @@ export function trabalhoDaConferencia(
         ...local.tarefa,
         titulo: tarefa.titulo,
         descricao: tarefa.descricao,
+        // Se o que veio agora cabe inteiro, a marca da carga deixa de valer.
+        cortada: undefined,
         markdown: tarefa.markdown,
         lista: tarefa.lista,
         situacao: tarefa.situacao,

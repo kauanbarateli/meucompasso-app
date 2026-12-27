@@ -5,6 +5,7 @@ import { fuso } from "@app/base/tempo";
 import {
   apagarCopiaDaConexao,
   criarClickupNoServidor,
+  faltaParaOAviso,
   registrarAvisoClickUp,
   retomarAvisosDaConexao,
 } from "@app/clickup/servidor";
@@ -20,7 +21,7 @@ import { criarSegredos } from "@app/servidor/segredos";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { criarRotaDeAvisosClickUp } from "../servidor/avisos-clickup.ts";
+import { criarRotaDeAvisosClickUp, rodarAteOAviso } from "../servidor/avisos-clickup.ts";
 
 const SEGUNDO = 1_000;
 const MIN = 60 * SEGUNDO;
@@ -35,6 +36,8 @@ let conexoes: ReturnType<typeof criarConexoes>;
 let foraDoAr = false;
 /** Verdadeiro: o serviço de canais falha. */
 let canalFora = false;
+/** Verdadeiro: nem se chega a usar o acesso da conta. */
+let acessoFora = false;
 const simulado = criarClickUpSimulado();
 const canais = criarServicoDeAvisosSimulado();
 const servico = {
@@ -61,6 +64,7 @@ const portas = {
     alvo: { conexao: Id; permissao: string },
     usar: (token: string, geracao: number) => Promise<void>,
   ) {
+    if (acessoFora) throw new Error("Acesso sintético indisponível.");
     const geracao = await ler((contexto) => conexoes.geracaoDoConteudo(contexto, alvo));
     const token = tokens.get(alvo.conexao);
     if (geracao === null || !token) return false;
@@ -98,6 +102,7 @@ beforeAll(async () => {
 beforeEach(() => {
   foraDoAr = false;
   canalFora = false;
+  acessoFora = false;
 });
 afterAll(() => ambiente?.fechar());
 
@@ -344,15 +349,85 @@ it("depois de um dia com o ClickUp fora do ar, a conferência volta sozinha", as
   expect((await conexaoDe(conexao)).updated_at).toEqual(antes);
   foraDoAr = false;
   simulado.registrar(token, dados(2));
-  await passar(DIA);
+  await passar(QUINZE);
   await assentar();
   expect(await cargas(p)).toBe(0);
   expect(await copia(p)).toBe(2);
 });
 
+it("com o serviço de canais fora do ar, a mudança ainda chega na conferência", async () => {
+  const { p, token } = await comTarefas(dados(1));
+  const canal = () =>
+    ambiente.comoAdmin(
+      "SELECT generation, health, checked_at FROM clickup_notice_channels WHERE owner_id = $1",
+      [p.titular],
+    );
+  const antes = await canal();
+  canalFora = true;
+  simulado.registrar(token, dados(2));
+  await passar(QUINZE);
+  await assentar();
+  expect(await copia(p)).toBe(2);
+  expect(await canal()).toEqual(antes);
+  const [falta, ...sobra] = await marcadas(p);
+  expect(sobra).toEqual([]);
+  expect(falta).toBeLessThanOrEqual(QUINZE);
+});
+
+it("a carga presa numa espera longa por falha é refeita na conferência", async () => {
+  const { p, token } = await comTarefas(dados(1));
+  foraDoAr = true;
+  await passar(QUINZE);
+  for (const espera of [1, 5, 15, 30, 60]) await passar(espera * MIN + SEGUNDO);
+  foraDoAr = false;
+  simulado.registrar(token, dados(2));
+  await passar(QUINZE);
+  await assentar();
+  expect(await cargas(p)).toBe(0);
+  expect(await copia(p)).toBe(2);
+});
+
+it("a espera que o ClickUp pediu não é encurtada pela conferência", async () => {
+  const { p, token } = await comTarefas(dados(1));
+  simulado.registrar(token, dados(2));
+  simulado.limitarProxima(token, 60 * 60);
+  await passar(QUINZE);
+  await executar();
+  const pedidos = simulado.quantidadeDePedidos();
+  await passar(QUINZE + MIN);
+  await assentar();
+  expect(simulado.quantidadeDePedidos()).toBe(pedidos);
+  expect(await copia(p)).toBe(1);
+});
+
+it("título e descrição grandes entram cortados e não prendem a lista", async () => {
+  const { p, token } = await comTarefas(dados(1));
+  const novas = dados(3);
+  simulado.registrar(token, {
+    ...novas,
+    tasks: novas.tasks.map((tarefa, i) =>
+      i === 1
+        ? { ...tarefa, name: `${"a".repeat(198)}😀fim`, description: "a".repeat(10_001) }
+        : tarefa,
+    ),
+  });
+  await passar(QUINZE);
+  await assentar();
+  expect(await copia(p)).toBe(3);
+  const [grande] = await ambiente.comoAdmin<{
+    content: { titulo: string; descricao: string; cortada?: boolean };
+  }>(
+    `SELECT content FROM clickup_task_access WHERE owner_id = $1 AND content->>'id' = 'tarefa-1'`,
+    [p.titular],
+  );
+  expect(grande?.content.cortada).toBe(true);
+  expect(grande?.content.titulo).toBe(`${"a".repeat(198)}…`);
+  expect(grande?.content.descricao).toHaveLength(10_000);
+});
+
 it("a conferência que a fila abandona é marcada de novo", async () => {
   const { p, token } = await comTarefas(dados(1));
-  canalFora = true;
+  acessoFora = true;
   await passar(QUINZE);
   for (const espera of ESPERAS_DA_FILA) await passar(espera * MIN + SEGUNDO);
   const desistidas = await contar(
@@ -362,7 +437,7 @@ it("a conferência que a fila abandona é marcada de novo", async () => {
   );
   expect(desistidas).toBeGreaterThan(0);
   expect(await marcadas(p)).toHaveLength(1);
-  canalFora = false;
+  acessoFora = false;
   simulado.registrar(token, dados(2));
   await passar(DIA);
   await assentar();
@@ -445,6 +520,49 @@ it("um aviso logo depois de uma carga espera o intervalo mínimo", async () => {
   await passar(MIN);
   await assentar();
   expect(await copia(p)).toBe(2);
+});
+
+it("o segundo aviso em menos de um minuto é atendido sem esperar outro uso", async () => {
+  const { p, token, canal } = await comTarefas(dados(1));
+  await passar(QUINZE);
+  await executar();
+  simulado.registrar(token, dados(2));
+  expect(await avisar(p, canal, "logo-em-seguida", 1)).toBe("gravado");
+  const esperas: number[] = [];
+  await rodarAteOAviso(
+    {
+      canal,
+      falta: () =>
+        ambiente.banco.comoPessoa(p.titular, (banco) => faltaParaOAviso(contexto(banco, p), canal)),
+    },
+    executar,
+    async (ms) => {
+      esperas.push(ms);
+      ambiente.relogio.avancar(ms);
+    },
+  );
+  await executar();
+  expect(esperas.length).toBeGreaterThan(0);
+  expect(Math.max(...esperas)).toBeLessThanOrEqual(MIN);
+  expect(await copia(p)).toBe(2);
+});
+
+it("uma queda não é apresentada como pedido de espera", async () => {
+  const { p, conexao } = await comTarefas(dados(1));
+  foraDoAr = true;
+  await passar(QUINZE);
+  await executar();
+  const catalogo = await p.consulta("catalogoClickUp", { conexao });
+  expect(catalogo.corpo.data).toMatchObject({ esperando: false, semResposta: true });
+});
+
+it("o limite do ClickUp é apresentado como pedido de espera", async () => {
+  const { p, conexao, token } = await comTarefas(dados(1));
+  simulado.limitarProxima(token, 60 * 60);
+  await passar(QUINZE);
+  await executar();
+  const catalogo = await p.consulta("catalogoClickUp", { conexao });
+  expect(catalogo.corpo.data).toMatchObject({ esperando: true, semResposta: false });
 });
 
 it("aviso e marca saem depois de trinta dias", async () => {

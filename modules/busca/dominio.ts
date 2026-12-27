@@ -3,6 +3,8 @@
  * serviço e no Mac sem internet, que procura só na cópia local.
  */
 
+export * from "./lib/atalhos.ts";
+
 export const TAMANHO_DO_TERMO = 100;
 export const POR_GRUPO = 5;
 /** Quantos "Ver mais" traz de um grupo. */

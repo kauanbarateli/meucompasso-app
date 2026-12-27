@@ -262,7 +262,8 @@ async function apagarCopia(fontes: FontesDoModulo, contexto: Contexto, conexao: 
   const provedor = fontes.provedores.get(conexao.servico);
   if (!provedor && conexao.servico !== GOOGLE)
     return reagendar(fontes, contexto, conexao, APAGAR_COPIA);
-  if (conexao.servico === GOOGLE) await apagarNomesDeCalendariosDoGoogle(contexto, conexao.id);
+  if (conexao.servico === GOOGLE)
+    await apagarNomesDeCalendariosDoGoogle(fontes, contexto, conexao.id);
   await provedor?.apagarConteudo?.(contexto, { conexao: conexao.id, permissoes: null });
   await gravarConexao(contexto, conexao.id, { ...conexao, atualizadaEm: null }, "trabalho", {
     content_deleted_at: contexto.agora,
@@ -443,7 +444,6 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
             .select("id")
             .where("owner_id", "=", contexto.titular)
             .where("connection_id", "=", id)
-            .where("visible", "=", true)
             .execute();
           for (const escolhido of escolhidos)
             await planejarEventos(fontes, contexto, escolhido.id as Id);

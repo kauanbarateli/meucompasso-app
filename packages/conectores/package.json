@@ -19,6 +19,7 @@
     "./google/autorizacao": "./google/autorizacao.ts",
     "./google/calendarios": "./google/calendarios.ts",
     "./google/eventos": "./google/eventos.ts",
+    "./google/fotos": "./google/fotos.ts",
     "./google/simulador": "./google/simulador.ts",
     "./google/drive": "./google/drive.ts",
     "./google/simulador-drive": "./google/simulador-drive.ts",

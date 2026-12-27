@@ -625,7 +625,7 @@ enum RespostaDoContrato {
             "cargas": .lista(.objeto([
                 "workspace_id": .texto, "next_page": .inteiro, "quantidade": .inteiro,
             ])),
-            "descobrindo": .logico, "esperando": .logico,
+            "descobrindo": .logico, "esperando": .logico, "semResposta": .logico,
         ]),
         // A janela de alterar no ClickUp: só o serviço responde, e nada disto é guardado.
         "alteracaoClickUp": .objeto([
@@ -673,6 +673,7 @@ enum RespostaDoContrato {
                 "titulo": .texto,
             ])),
         ]),
+        "atalhos": .objeto(["combos": .texto, "version": .positivo]),
         "detalheDaTranscricao": .objeto([
             "title": .texto, "revision": .positivo, "startedAt": instante, "durationMs": .inteiro,
             "speakers": .lista(.objeto([
@@ -693,6 +694,7 @@ enum RespostaDoContrato {
                     "gapKind": .um(["missing", "interrupted"]),
                 ]),
             ])),
+            "revision": .positivo,
             "nextOffset": .nulavel(.inteiro),
         ]),
         "cadernos": .objeto(["items": .lista(caderno), "quick_total": .inteiro, "total": .inteiro]),
@@ -701,6 +703,26 @@ enum RespostaDoContrato {
         "notasExcluidas": .objeto(["items": .lista(notaExcluida), "mais": .logico]),
         "versoesDaNota": versoesDaNota,
         "sobrasDeVersoes": .objeto(["items": .lista(sobraDeVersao)]),
+        "candidatosDeVinculoDeTranscricao": .objeto([
+            "link": .nulavel(.objeto([
+                "calendar_id": identificador, "occurrence_key": .texto, "version": .positivo,
+            ])),
+            "candidates": .lista(.objeto([
+                "calendar_id": identificador, "calendar_name": .texto,
+                "occurrence_key": .texto, "occurrence_version": .texto, "title": .texto,
+                "starts_at": instante, "ends_at": instante,
+            ])),
+        ]),
+        "regrasDeTranscricao": .objeto([
+            "calendars": .lista(.objeto([
+                "calendar_id": identificador, "name": .texto,
+                "next": .nulavel(.objeto(["title": .texto, "starts_at": instante])),
+                "rule": .nulavel(.objeto([
+                    "id": identificador, "calendar_id": identificador,
+                    "enabled": .logico, "version": .positivo,
+                ])),
+            ])),
+        ]),
         "conexoesDeTranscricao": .objeto([
             "devices": .lista(.objeto([
                 "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
@@ -925,6 +947,10 @@ enum RespostaDoContrato {
                                    opcionais: ["google": estadoGoogle, "google_series_pending": .logico, "unsupported_time_zone": .logico]),
         "agendaDoPainel": .objeto(resumoDaAgenda, opcionais: ["google": estadoGoogle]),
         "eventosDoGoogle": .lista(eventoGoogle),
+        "fotoDoParticipante": .objeto(["foto": .nulavel(.objeto([
+            "tipo": .um(["image/png", "image/jpeg"]),
+            "dados": .como("[A-Za-z0-9+/]{1,349998}={0,2}"),
+        ]))]),
         "agendaDoSeuDia": .objeto(resumoDaAgenda),
         "detalheDoEvento": .objeto([
             "version": .positivo, "exceptions_version": .inteiro,

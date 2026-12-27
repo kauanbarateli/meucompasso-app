@@ -16,7 +16,7 @@ O cliente nativo delegado pede somente as capacidades de transcrição e cada co
 Uma correção substitui o texto no mesmo documento, com a revisão seguinte
 ([ADR 0108](../../docs/adr/0108-republicacao-de-transcricao.md)): revisão antiga
 é recusada antes de o emissor ser conferido, outro aparelho precisa confirmar a
-troca, e `descartarDerivados` é o único ponto em que o derivado perde a validade.
+troca, e `apagarDerivadosDaTranscricao` elimina os derivados na mesma transação da revisão.
 
 A transação grava documento, chave de entrega e trabalho pendente de indexação
 sob a trava do titular. O texto fica no Drive. O recibo leva só o estado e os
@@ -43,4 +43,11 @@ Cada PUT de transcrição consome um passo. `sessao_expirada`, `limite` e
 entregar o recibo. Depois do roteiro, todos os pedidos seguem para o serviço.
 O proxy reaproveita a credencial da instalação sintética.
 
+## Regra de envio por calendário
+
+A pessoa autoriza o envio por calendário em Ajustes, independentemente da escolha de exibição na Agenda. A fonte da Agenda entra pela montagem; sua confirmação informa somente existência e versão da ocorrência. A referência opaca pertence à conta e ao aparelho, vence até trinta dias após o fim e é conferida junto à regra ao autorizar e novamente ao gravar. Regra desligada ou ocorrência alterada impede a gravação; o que já chegou permanece no Drive.
+
+`GET /v1/timbro/occurrences` exige a capacidade `transcricoes.ocorrencias`, separada da publicação. Uma instalação pareada antes da capacidade nova precisa receber a autorização atualizada. Na leitura, a pessoa pode escolher explicitamente um dos eventos próximos para vincular uma transcrição manual; horário e título não criam o vínculo por si.
+
+As provas incluem `modules/reunioes/tests/calendario.test.ts`, `modules/agenda/tests/para-transcricao.test.ts`, `apps/web/tests/pareamento-timbro.banco.test.ts`, `apps/web/tests/leitura-transcricao.banco.test.ts` e os roteiros de Ajustes e leitura. A segurança depende também da integração e das provas com banco, não só da regra pura.
 O registro de derivados vincula conteúdo ao titular, à transcrição, ao tipo e à revisão. A porta `apagarDerivadosDaTranscricao` invalida todos os derivados na transação da revisão; a exclusão da origem também os elimina. O resumo usa a autorização por fonte e a reserva do Assistente. A geração sintética roda em trabalho separado do indexador e não repete chamada de custo incerto. Os textos não entram em diagnóstico. As provas estão em `modules/reunioes/tests/resumo.test.ts`, `apps/web/tests/resumo-reuniao.banco.test.ts` e `apps/web/tests/derivados-de-reuniao.banco.test.ts`.

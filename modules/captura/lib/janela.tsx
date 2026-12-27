@@ -99,7 +99,9 @@ export function JanelaDeCaptura({
   /** Os textos que esta janela já mandou gravar: um deles na captura guardada é obra daqui. */
   const enviados = useRef(new Set<string>());
   const jaHavia = useRef<string | null>(null);
+  /** Lendo a captura guardada: o que se digitasse agora ficaria fora do que vai ser gravado. */
   const conferindo = useRef(false);
+  const [aConferir, setAConferir] = useState(false);
   const [, redesenhar] = useState(0);
   /** Deixa como está a captura destes identificadores: o texto daqui vira outra. */
   const outraCaptura = () => {
@@ -173,7 +175,7 @@ export function JanelaDeCaptura({
   const { fechar, finalizar } = useHistoricoDoDialogo({
     dialogoRef,
     // Lido na hora do pedido: salvo, o fechamento vem antes de a janela se redesenhar.
-    segurar: () => noAr.current || (sujoAgora.current && !feito.current),
+    segurar: () => noAr.current || conferindo.current || (sujoAgora.current && !feito.current),
     // Com texto por salvar, o Esc e o Voltar do navegador chegam aqui, e não à tecla da janela.
     aoImpedirVolta: () => voltar(),
     aoFechar() {
@@ -182,7 +184,7 @@ export function JanelaDeCaptura({
     },
   });
   const pedirFechamento = () => {
-    if (noAr.current) return;
+    if (noAr.current || conferindo.current) return;
     if (sujoAgora.current) perguntar();
     else fechar();
   };
@@ -207,7 +209,7 @@ export function JanelaDeCaptura({
 
   /** Escape volta um passo; no texto, pede para fechar. */
   function voltar() {
-    if (noAr.current) return;
+    if (noAr.current || conferindo.current) return;
     if (perguntando) setPerguntando(false);
     else if (escolhendo && modo.tipo !== "converter") setEscolhendo(false);
     else if (escolhendo && destino) setEscolhendo(false);
@@ -247,6 +249,7 @@ export function JanelaDeCaptura({
       // a captura já criada, e criar de novo seria recusado.
       if (enviado.current !== texto && (retomado.current || enviado.current !== null)) {
         conferindo.current = true;
+        setAConferir(true);
         try {
           guardada = await capturaGuardada(porta, identificadores().captura);
           ausente = !guardada;
@@ -265,6 +268,7 @@ export function JanelaDeCaptura({
           }
         } finally {
           conferindo.current = false;
+          setAConferir(false);
         }
       }
       if (guardada && enviado.current === null) jaHavia.current ??= guardada.text;
@@ -479,6 +483,7 @@ export function JanelaDeCaptura({
                 ref={campo}
                 rows={5}
                 value={texto}
+                readOnly={aConferir}
                 aria-invalid={erro?.campo === "texto" || undefined}
                 aria-describedby={erro?.campo === "texto" ? `${base}-texto-erro` : undefined}
                 onChange={(evento) => {
@@ -495,12 +500,18 @@ export function JanelaDeCaptura({
           )}
           {modo.tipo !== "editar" && destinos.length > 0 && (
             <div className="captura-destino">
-              <Botao variante="texto" ref={linhaDoDestino} onClick={() => setEscolhendo(true)}>
+              <Botao
+                variante="texto"
+                ref={linhaDoDestino}
+                disabled={aConferir}
+                onClick={() => setEscolhendo(true)}
+              >
                 {destino ? `Destino: ${destino.tipo.rotulo}` : "Escolher destino"}
               </Botao>
               {destino && modo.tipo === "nova" && (
                 <Botao
                   variante="texto"
+                  disabled={aConferir}
                   onClick={() => {
                     setDestino(null);
                     linhaDoDestino.current?.focus();
@@ -512,7 +523,7 @@ export function JanelaDeCaptura({
             </div>
           )}
           {destino && destino.tipo.campos.length > 0 && (
-            <fieldset className="captura-campos">
+            <fieldset className="captura-campos" disabled={aConferir}>
               <legend>{destino.tipo.rotulo}</legend>
               <p>O texto fica guardado na captura.</p>
               {destino.tipo.campos.map((definicao) => (
@@ -563,7 +574,7 @@ export function JanelaDeCaptura({
           <Botao
             type="submit"
             variante="principal"
-            carregando={enviando}
+            carregando={enviando || aConferir}
             disabled={modo.tipo === "converter" && !destino}
           >
             {modo.tipo === "converter" ? "Converter" : "Salvar"}

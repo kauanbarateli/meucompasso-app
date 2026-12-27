@@ -980,7 +980,13 @@ export function Estrutura({
           <MenuLateral
             titulo={nome}
             marca={marca}
-            busca={busca && <FronteiraDaParte reserva={null}>{busca}</FronteiraDaParte>}
+            busca={
+              // No primeiro acesso ainda não há o que buscar.
+              busca &&
+              endereco !== "/primeiro-acesso" && (
+                <FronteiraDaParte reserva={null}>{busca}</FronteiraDaParte>
+              )
+            }
             rotuloNavegacao="Navegação principal"
             navegacao={LinkDoMenu}
             itens={noMenu.map((tela) => ({

@@ -1,9 +1,14 @@
 /** O aviso antes de compromisso, pela API e pela fila, com o relógio controlado (MC28-05). */
 import { respostaCentral } from "@app/avisos/contrato";
 import { fuso } from "@app/base/tempo";
+import {
+  eventosGoogleDoCalendarioParaTranscricao,
+  eventosGoogleDoIntervalo,
+} from "@app/conexoes/servidor";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
+import { sql } from "kysely";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
@@ -391,4 +396,105 @@ it("quem só lê a agenda vê a hora, e não o título", async () => {
 
   expect(lida).toMatchObject({ proximos: [{ titulo: "Compromisso às 15h" }] });
   expect(JSON.stringify(lida)).not.toContain("Revisão sintética");
+});
+
+it("a leitura de transcrição não usa a visibilidade da Agenda e isola a conta", async () => {
+  const { calendario, conexao } = await contaGoogle(a, "conta-sintetica");
+  await convite(a, calendario);
+  await ambiente.comoAdmin(
+    "UPDATE google_calendars SET visible = false WHERE owner_id = $1 AND id = $2",
+    [a.titular, calendario],
+  );
+  const ler = (pessoa: Pessoa) =>
+    ambiente.banco.lerComoPessoa(pessoa.titular, async (banco) => {
+      const contexto = {
+        banco,
+        titular: pessoa.titular,
+        agora: ambiente.relogio.agora(),
+        fuso: fuso("America/Sao_Paulo"),
+      };
+      return {
+        avisos: await eventosGoogleDoIntervalo(contexto, AS_9H50, "2026-03-17T14:30:00.000Z"),
+        transcricao: await eventosGoogleDoCalendarioParaTranscricao(
+          contexto,
+          calendario,
+          AS_9H50,
+          "2026-03-17T14:30:00.000Z",
+        ),
+      };
+    });
+  expect((await ler(a)).avisos).toEqual([]);
+  expect((await ler(a)).transcricao).toHaveLength(1);
+  expect((await ler(b)).transcricao).toEqual([]);
+  await ambiente.comoAdmin(
+    "UPDATE connection_permissions SET disabled_at = now() WHERE owner_id = $1 AND connection_id = $2",
+    [a.titular, conexao],
+  );
+  expect((await ler(a)).transcricao).toEqual([]);
+});
+
+it("regras de transcrição e suas referências são isoladas pelo titular", async () => {
+  const { calendario } = await contaGoogle(a, "regra-sintetica");
+  const regra = ambiente.novoId();
+  const referencia = ambiente.novoId();
+  await ambiente.comoAdmin(
+    "INSERT INTO meeting_calendar_rules (owner_id,id,calendar_id,enabled,changed_at) VALUES ($1,$2,$3,true,now())",
+    [a.titular, regra, calendario],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_occurrence_refs (owner_id,id,rule_id,rule_version,device_id,occurrence_key,occurrence_version,starts_at,ends_at,expires_at)
+     VALUES ($1,$2,$3,1,$4,'ocorrencia-sintetica','versao-sintetica',now(),now(),now() + interval '30 days')`,
+    [a.titular, referencia, regra, "a".repeat(43)],
+  );
+  const ler = (pessoa: Pessoa) =>
+    ambiente.banco.lerComoPessoa(pessoa.titular, async (banco) => ({
+      regras: (await sql`SELECT id FROM meeting_calendar_rules`.execute(banco)).rows,
+      referencias: (await sql`SELECT id FROM meeting_occurrence_refs`.execute(banco)).rows,
+    }));
+  expect(await ler(a)).toEqual({ regras: [{ id: regra }], referencias: [{ id: referencia }] });
+  expect(await ler(b)).toEqual({ regras: [], referencias: [] });
+  await ambiente.comoAdmin("DELETE FROM google_calendars WHERE owner_id=$1 AND id=$2", [
+    a.titular,
+    calendario,
+  ]);
+  expect(await ler(a)).toEqual({ regras: [], referencias: [] });
+});
+
+it("a regra começa desligada e só o titular pode autorizar ou desligar o envio", async () => {
+  const { calendario } = await contaGoogle(a, "regra-de-envio-sintetica");
+  await ambiente.comoAdmin(
+    "UPDATE google_calendars SET name='Calendário sintético' WHERE owner_id=$1 AND id=$2",
+    [a.titular, calendario],
+  );
+  const regra = ambiente.novoId();
+  const criar = await a.comando("criarRegraDeTranscricao", {
+    entity_id: regra,
+    changes: { calendar_id: { next: calendario }, enabled: { next: false } },
+  });
+  expect(criar.corpo.receipt.result).toBe("applied");
+  const consulta = await a.consulta("regrasDeTranscricao");
+  expect(consulta.corpo.data.calendars).toContainEqual(
+    expect.objectContaining({
+      calendar_id: calendario,
+      rule: expect.objectContaining({ id: regra, enabled: false, version: 1 }),
+    }),
+  );
+  const tentativa = await b.comando("alterarRegraDeTranscricao", {
+    entity_id: regra,
+    observed_version: 1,
+    changes: { enabled: { seen: false, next: true } },
+  });
+  expect(tentativa.corpo.receipt.code).toBe("nao_encontrado");
+  const ligar = await a.comando("alterarRegraDeTranscricao", {
+    entity_id: regra,
+    observed_version: 1,
+    changes: { enabled: { seen: false, next: true } },
+  });
+  expect(ligar.corpo.receipt.result).toBe("applied");
+  const desligar = await a.comando("alterarRegraDeTranscricao", {
+    entity_id: regra,
+    observed_version: 2,
+    changes: { enabled: { seen: true, next: false } },
+  });
+  expect(desligar.corpo.receipt.result).toBe("applied");
 });

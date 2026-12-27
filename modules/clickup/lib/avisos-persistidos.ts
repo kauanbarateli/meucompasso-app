@@ -6,6 +6,7 @@ import { desativadoPelaPessoa } from "@app/servidor/interruptores";
 import type { Ler } from "@app/servidor/modulo";
 import { agendar, type Contexto, travarContadorDeMudancas } from "@app/servidor/modulo";
 import type { Segredos } from "@app/servidor/segredos";
+import { DESCOBRIR } from "./descoberta.ts";
 import {
   type AutorizarPersistencia,
   CONSULTAR_TAREFAS,
@@ -108,6 +109,24 @@ export async function registrarAvisoClickUp(
   return "gravado";
 }
 
+/** Quanto falta para a conferência de um aviso que o intervalo entre cargas adiou. */
+export async function faltaParaOAviso(
+  { banco, titular, agora }: Pick<Contexto, "banco" | "titular" | "agora">,
+  canal: Id,
+): Promise<number | null> {
+  const marcada = await banco
+    .selectFrom("jobs")
+    .select("run_at")
+    .where("owner_id", "=", titular)
+    .where("kind", "=", "clickup")
+    .where("entity_type", "=", CONFERIR_AVISO)
+    .where("entity_id", "=", canal)
+    .where("status", "=", "pending")
+    .where("run_at", ">", agora)
+    .executeTakeFirst();
+  return marcada ? new Date(marcada.run_at as Date).getTime() - Date.parse(agora) : null;
+}
+
 export const CONFERIR_PERIODICA = "conferirPeriodicaClickUp";
 const INTERVALO_SIMULADO_MS = 15 * 60_000;
 /** Com a conexão parada a espera cresce até um dia: o canal não morre e o banco descansa. */
@@ -135,7 +154,8 @@ export interface FontesDosCanais {
   segredos: Segredos;
   servico: ServicoDosCanais;
 }
-type CanalPreparado = { geracao: number; segredo: Uint8Array } | null;
+/** Sem segredo, o serviço de canais falhou: a conferência segue sem tocar no canal. */
+type CanalPreparado = { geracao: number; segredo: Uint8Array | null } | null;
 export function trabalhoDosAvisos(
   ids: GeradorDeIds,
   portas: PortasDaCarga,
@@ -158,9 +178,15 @@ export function trabalhoDosAvisos(
         ler,
         { conexao: canal.connection_id as Id, permissao: CONSULTAR_TAREFAS },
         async (_acesso, geracao) => {
-          const resposta = await canais.servico.assegurar(alvo.id, AbortSignal.timeout(10_000));
-          if (resposta.segredo.byteLength < 32) throw new Error("Canal indisponível.");
-          resultado.valor = { geracao, segredo: resposta.segredo };
+          resultado.valor = { geracao, segredo: null };
+          // A conferência existe para quando os avisos faltam: sem o canal, ela segue.
+          try {
+            const resposta = await canais.servico.assegurar(alvo.id, AbortSignal.timeout(10_000));
+            if (resposta.segredo.byteLength >= 32)
+              resultado.valor = { geracao, segredo: resposta.segredo };
+          } catch {
+            // A próxima conferência pede o canal de novo.
+          }
         },
       );
       return resultado.valor;
@@ -223,39 +249,12 @@ export function trabalhoDosAvisos(
       }
       if (periodica) {
         if (!canais || preparado?.geracao !== geracaoAtual) return voltar(parada);
-        // A geração foi conferida acima. Guardar a chave não muda a lista: a conexão não é
-        // marcada como atualizada.
-        const anterior = await canais.segredos.ler(banco, titular, alvo.id);
-        const chaveAnterior =
-          anterior &&
-          typeof anterior === "object" &&
-          "chave" in anterior &&
-          typeof anterior.chave === "string"
-            ? anterior.chave
-            : null;
-        const chaveNova = Buffer.from(preparado.segredo).toString("base64");
-        if (chaveAnterior && chaveAnterior !== chaveNova) {
-          await banco
-            .deleteFrom("clickup_notice_events")
-            .where("owner_id", "=", titular)
-            .where("channel_id", "=", alvo.id)
-            .execute();
-          await banco
-            .deleteFrom("clickup_notice_watermarks")
-            .where("owner_id", "=", titular)
-            .where("channel_id", "=", alvo.id)
-            .execute();
-        }
-        await canais.segredos.guardar(banco, titular, alvo.id, {
-          tipo: "aviso_clickup",
-          chave: chaveNova,
-        });
-        await banco
-          .updateTable("clickup_notice_channels")
-          .set({ generation: geracaoAtual, health: "active", checked_at: agora })
-          .where("owner_id", "=", titular)
-          .where("id", "=", alvo.id)
-          .execute();
+        if (preparado.segredo)
+          await guardarCanal(contexto, canais.segredos, {
+            canal: alvo.id,
+            geracao: geracaoAtual,
+            segredo: preparado.segredo,
+          });
       } else if (geracaoAtual !== canal.generation) return;
       const pendente = await banco
         .selectFrom("clickup_notice_pending")
@@ -270,7 +269,7 @@ export function trabalhoDosAvisos(
         .innerJoin("jobs as j", (juntar) =>
           juntar.onRef("j.owner_id", "=", "l.owner_id").onRef("j.entity_id", "=", "l.id"),
         )
-        .select("l.id")
+        .select(["l.id", "l.started_at", "j.id as trabalho", "j.status", "j.attempts", "j.run_at"])
         .where("l.owner_id", "=", titular)
         .where("l.connection_id", "=", conexao)
         .where("l.workspace_id", "=", canal.workspace_id)
@@ -278,7 +277,8 @@ export function trabalhoDosAvisos(
         .where("j.entity_type", "=", CARREGAR)
         .where("j.status", "in", ["pending", "running"])
         .executeTakeFirst();
-      if (carga) return voltar(ESPERA_DA_CARGA_MS);
+      if (carga && !(await paradaPorFalha(contexto, conexao, carga)))
+        return voltar(ESPERA_DA_CARGA_MS);
       const listas = await banco
         .selectFrom("clickup_catalog")
         .select("external_id")
@@ -291,7 +291,8 @@ export function trabalhoDosAvisos(
       if (listas.length) {
         const falta = await faltaDoIntervalo(contexto, conexao);
         if (falta > 0) return voltar(falta);
-        const cargaId = ids.novo();
+        // A carga parada é refeita com o mesmo nome, para o trabalho dela continuar sendo um só.
+        const cargaId = (carga?.id as Id | undefined) ?? ids.novo();
         const iniciada = await iniciarCargaPersistida(
           contexto,
           portas,
@@ -304,7 +305,8 @@ export function trabalhoDosAvisos(
           },
         );
         if (!iniciada) return voltar(parada);
-        await agendarCarga(contexto, ids, cargaId, conexao);
+        if (carga) await anteciparTrabalho(contexto, carga.trabalho as Id);
+        else await agendarCarga(contexto, ids, cargaId, conexao);
       } else await retirarEspacoDaCopia(contexto, conexao, canal.workspace_id);
       await banco
         .deleteFrom("clickup_notice_pending")
@@ -314,6 +316,85 @@ export function trabalhoDosAvisos(
       if (periodica) await voltar(INTERVALO_SIMULADO_MS);
     },
   };
+}
+
+/**
+ * A geração já foi conferida por quem chama. Guardar a chave não muda a lista: a conexão não é
+ * marcada como atualizada. Chave trocada leva junto o que se contou com a anterior.
+ */
+async function guardarCanal(
+  { banco, titular, agora }: Contexto,
+  segredos: Segredos,
+  { canal, geracao, segredo }: { canal: Id; geracao: number; segredo: Uint8Array },
+) {
+  const anterior = await segredos.ler(banco, titular, canal);
+  const chaveAnterior =
+    anterior &&
+    typeof anterior === "object" &&
+    "chave" in anterior &&
+    typeof anterior.chave === "string"
+      ? anterior.chave
+      : null;
+  const chaveNova = Buffer.from(segredo).toString("base64");
+  if (chaveAnterior && chaveAnterior !== chaveNova) {
+    await banco
+      .deleteFrom("clickup_notice_events")
+      .where("owner_id", "=", titular)
+      .where("channel_id", "=", canal)
+      .execute();
+    await banco
+      .deleteFrom("clickup_notice_watermarks")
+      .where("owner_id", "=", titular)
+      .where("channel_id", "=", canal)
+      .execute();
+  }
+  await segredos.guardar(banco, titular, canal, { tipo: "aviso_clickup", chave: chaveNova });
+  await banco
+    .updateTable("clickup_notice_channels")
+    .set({ generation: geracao, health: "active", checked_at: agora })
+    .where("owner_id", "=", titular)
+    .where("id", "=", canal)
+    .execute();
+}
+
+/**
+ * Parada é a carga que só espera porque falhou: depois de uma queda, a fila a deixa horas na
+ * espera, com "Atualizar agora" desligado. A espera que o ClickUp pediu é de um trabalho ainda
+ * não tentado, e vale para a conta inteira. Uma carga só é refeita passado um intervalo, para
+ * a conferência não atropelar as primeiras repetições da fila.
+ */
+async function paradaPorFalha(
+  { banco, titular, agora }: Contexto,
+  conexao: Id,
+  carga: { status: string; attempts: number; run_at: Date | null; started_at: Date },
+) {
+  const momento = Date.parse(agora);
+  if (carga.status !== "pending" || carga.attempts === 0) return false;
+  if (!carga.run_at || carga.run_at.getTime() <= momento) return false;
+  if (momento - carga.started_at.getTime() < INTERVALO_SIMULADO_MS) return false;
+  const pedida = await banco
+    .selectFrom("jobs")
+    .select("id")
+    .where("owner_id", "=", titular)
+    .where("connection_id", "=", conexao)
+    .where("kind", "=", "clickup")
+    .where("entity_type", "in", [CARREGAR, DESCOBRIR])
+    .where("status", "=", "pending")
+    .where("attempts", "=", 0)
+    .where("error_type", "is", null)
+    .where("run_at", ">", agora)
+    .executeTakeFirst();
+  return !pedida;
+}
+
+async function anteciparTrabalho({ banco, titular, agora }: Contexto, trabalho: Id) {
+  await banco
+    .updateTable("jobs")
+    .set((e) => ({ run_at: agora, version: e("version", "+", 1) }))
+    .where("owner_id", "=", titular)
+    .where("id", "=", trabalho)
+    .where("status", "=", "pending")
+    .execute();
 }
 
 /** Os avisos repetidos e atrasados deixam de importar depois de trinta dias. */

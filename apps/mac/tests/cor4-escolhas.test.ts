@@ -92,7 +92,47 @@ it("uma recusa que só pode ser descartada não manda tentar de novo", () => {
     ],
   };
   expect(escolhasDaFila(visao).conflitos).toMatchObject([
-    { acaoDaFila: "recusa", aviso: "Valor inválido" },
+    { acaoDaFila: "recusa", aviso: "Valor inválido." },
   ]);
   expect(JSON.stringify(escolhasDaFila(visao))).not.toContain("Tente de novo");
+});
+
+it.each([
+  ["Confira os campos e tente de novo.", "Confira os campos."],
+  ["Valor inválido. Tente de novo.", "Valor inválido."],
+])("a recusa retira a orientação de reenvio inteira: %s", async (mensagem, aviso) => {
+  const { escolhasDosProjetos } = await import("../pacote/escolhas-da-fila.ts");
+  for (const command of ["editarTarefa", "editarProjeto"]) {
+    const visao: Visao = {
+      registros: [],
+      pendencias: [
+        {
+          operationId: "edicao",
+          entityId: "id-sintetico",
+          command,
+          estado: "corrigir",
+          criadaEm: "2026-12-27T12:00:00.000Z",
+          changes: {},
+          recusa: null,
+          atual: { version: 2, epoca: "1", fields: { title: "Tarefa", name: "Projeto" } },
+          recibo: {
+            contract: "sync/v1",
+            operation_id: "edicao",
+            entity_id: "id-sintetico",
+            result: "rejected",
+            code: "invalido",
+            message: mensagem,
+            version: null,
+            change_number: null,
+            recorded_at: "2026-12-27T12:00:00.000Z",
+            conflicts: [],
+            last_change: null,
+          },
+        },
+      ],
+    };
+    const cartoes =
+      command === "editarProjeto" ? escolhasDosProjetos(visao) : escolhasDaFila(visao).conflitos;
+    expect(cartoes).toMatchObject([{ acaoDaFila: "recusa", aviso }]);
+  }
 });

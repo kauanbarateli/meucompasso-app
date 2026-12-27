@@ -1015,6 +1015,9 @@ importers:
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
+      '@app/conexoes':
+        specifier: workspace:*
+        version: link:../conexoes
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente

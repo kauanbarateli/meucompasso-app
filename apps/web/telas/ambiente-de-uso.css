@@ -1,4 +1,5 @@
-.aviso-do-cofre-de-teste {
+.aviso-do-cofre-de-teste,
+.aviso-de-ensaio-das-conexoes {
   margin: var(--mc-space-16) 0 0;
   padding: var(--mc-space-12);
   border: var(--mc-stroke-1) solid var(--mc-texto-apoio);

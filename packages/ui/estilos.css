@@ -310,6 +310,20 @@ body {
   background: transparent;
 }
 
+/* Em espera até o código chegar. A aparência só muda se demorar, para a carga rápida não piscar. */
+.botao[data-antes-da-carga]:not([aria-pressed="true"]) {
+  cursor: progress;
+  animation: botao-em-espera var(--mc-duracao-dialogo) var(--mc-curva-andamento)
+    var(--mc-duracao-andamento) forwards;
+}
+
+@keyframes botao-em-espera {
+  to {
+    color: var(--mc-texto-discreto);
+    background: var(--mc-superficie-botao);
+  }
+}
+
 .botao:is(:hover, [data-exemplo="cursor"]):not(:disabled):not([aria-disabled="true"]) {
   text-decoration: underline;
 }
@@ -909,6 +923,25 @@ button.item-lista-conteudo {
 }
 
 :root[data-mc-reduzir-movimento] .icone--girar {
+  animation: none;
+}
+
+/* A caixa marcada antes da carga: tracejada e girando até a marcação ser enviada. */
+.selecao input[data-clique-guardado] {
+  border: var(--mc-stroke-1) dashed var(--mc-controle-caixa);
+  border-radius: var(--mc-radius-10);
+  box-shadow: none;
+  cursor: progress;
+  animation: girar var(--mc-duracao-andamento) var(--mc-curva-andamento) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selecao input[data-clique-guardado] {
+    animation: none;
+  }
+}
+
+:root[data-mc-reduzir-movimento] .selecao input[data-clique-guardado] {
   animation: none;
 }
 

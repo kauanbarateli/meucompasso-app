@@ -291,6 +291,8 @@ test("a abertura seguinte mantém o próprio horário e devolve o foco ao segund
     window.addEventListener("popstate", () => queueMicrotask(() => abrir?.click()), { once: true });
   }, segundaOrigem);
   await janela.getByRole("button", { name: "Cancelar", exact: true }).click();
+  // Sem proteção, o que foi escrito se perderia: a janela pergunta antes.
+  await janela.getByRole("button", { name: "Descartar", exact: true }).click();
   await expect(janela.getByLabel("Horário", { exact: true })).toHaveValue("09:00");
   await expect(janela.getByLabel("Título", { exact: true })).toHaveValue("");
   await janela.getByRole("button", { name: "Cancelar", exact: true }).click();

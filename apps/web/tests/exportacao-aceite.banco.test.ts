@@ -275,7 +275,25 @@ const PROJECOES = [
     omitidas: {
       owner_id: VINCULO_INTERNO,
       digest: "Resumo técnico usado para identificar reenvios.",
+      occurrence_ref: "Referência transitória usada para validar a ocorrência.",
     },
+  },
+  {
+    modulo: "reunioes",
+    tipo: "regras_de_transcricao_por_calendario",
+    tabela: "public.meeting_calendar_rules",
+    omitidas: { owner_id: VINCULO_INTERNO, changed_channel: "Canal técnico da última alteração." },
+  },
+  {
+    modulo: "reunioes",
+    tipo: "vinculos_de_reunioes",
+    tabela: "public.meeting_event_links",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      document_id: "Identificador da transcrição, representado como id.",
+      changed_channel: "Canal técnico da última alteração.",
+    },
+    complementares: ["id"],
   },
   {
     modulo: "reunioes",
@@ -311,6 +329,7 @@ const TABELAS_TECNICAS = {
   "public.clickup_loads": "Andamento de uma carga ainda não concluída.",
   "public.clickup_load_items": "Páginas temporárias, ainda não publicadas, de uma carga.",
   "public.meeting_delivery_keys": "Chaves técnicas de repetição e recibos de envio.",
+  "public.meeting_occurrence_refs": "Referências transitórias vinculadas à instalação.",
   "public.connection_requests": "Autorização transitória com marcas internas de estado e sessão.",
   "public.connection_request_starts": "Contagem de abuso por sessão, que vale por minutos.",
   "public.connection_revocations": "Fila técnica de revogação dos acessos.",
@@ -338,6 +357,7 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
       "public.appearance",
+      "public.shortcut_choices",
       "public.connection_permissions",
       "public.account_profiles",
       "public.habits",
@@ -670,6 +690,20 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       instanteDaConclusao,
     ],
   );
+  for (const [titular, calendario] of [
+    [pessoa.titular, calendarioA],
+    [outra.titular, calendarioB],
+  ] as const) {
+    await ambiente.comoAdmin(
+      "INSERT INTO meeting_calendar_rules (owner_id,id,calendar_id,enabled,changed_at,changed_channel) VALUES ($1,$2,$3,true,now(),'web')",
+      [titular, ambiente.novoId(), calendario],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO meeting_event_links (owner_id,document_id,calendar_id,occurrence_key,occurrence_version,starts_at,ends_at,changed_at,changed_channel)
+       SELECT owner_id,id,$2,'evento-sintetico','v1',now(),now(),now(),'web' FROM drive_transcripts WHERE owner_id=$1 LIMIT 1`,
+      [titular, calendario],
+    );
+  }
   await ambiente.comoAdmin(
     `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_day,end_day,changed_at)
      VALUES ($1,$3,$5,'evento-a','Evento sintético de A','2026-03-16','2026-03-17',$7),
@@ -705,25 +739,6 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     "INSERT INTO clickup_task_links (owner_id, id, workspace_id, external_id) VALUES ($1, $2, 'espaco', 'externa')",
     [pessoa.titular, externa],
   );
-  const canalDeAvisos = ambiente.novoId();
-  await ambiente.comoAdmin(
-    "INSERT INTO clickup_notice_channels (owner_id, id, connection_id, workspace_id, generation, health) VALUES ($1, $2, $3, 'espaco-sintetico-de-aviso', 1, 'active')",
-    [pessoa.titular, canalDeAvisos, conexaoA],
-  );
-  await ambiente.comoAdmin(
-    "INSERT INTO clickup_notice_losses (owner_id, task_id, connection_id, lost_at) VALUES ($1, $2, $3, now())",
-    [pessoa.titular, externa, conexaoA],
-  );
-  await ambiente.comoAdmin(
-    "INSERT INTO clickup_notice_events (owner_id, channel_id, event_id, task_id, sequence, received_at) VALUES ($1, $2, 'aviso-sintetico', 'tarefa-sintetica', 1, now())",
-    [pessoa.titular, canalDeAvisos],
-  );
-  for (const tabela of ["clickup_notice_watermarks", "clickup_notice_pending"]) {
-    await ambiente.comoAdmin(
-      `INSERT INTO ${tabela} (owner_id, channel_id, task_id, sequence) VALUES ($1, $2, 'tarefa-sintetica', 1)`,
-      [pessoa.titular, canalDeAvisos],
-    );
-  }
   await ambiente.comoAdmin(
     "INSERT INTO clickup_task_access (owner_id, task_id, connection_id, content) VALUES ($1, $2, $3, '{}'::jsonb)",
     [pessoa.titular, externa, conexaoA],
@@ -1200,6 +1215,18 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
         "activity_private.test_accounts",
         "activity_private.action_series",
         "activity_private.active_people_daily",
+      ],
+    },
+    {
+      motivo:
+        "Controle técnico da cópia de segurança: chaves do que mudou, sem conteúdo, e avisos.",
+      tabelas: [
+        "recovery.changes",
+        "recovery.state",
+        "recovery.origin",
+        "recovery.copy_control",
+        "recovery.copy_episodes",
+        "recovery.copy_alerts",
       ],
     },
   ];

@@ -69,12 +69,12 @@
 }
 
 .painel-cabecalho:has(.perfis-controles) h1 {
-  margin-top: var(--mc-space-40);
+  margin-top: var(--mc-space-48);
 }
 .perfis-controles {
   position: absolute;
   z-index: 2;
-  top: var(--mc-space-16);
+  top: var(--mc-size-19);
   left: var(--mc-space-34);
 }
 

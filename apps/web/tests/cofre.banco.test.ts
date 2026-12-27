@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import vetores from "../../../docs/provas/PR-08/vetores/cofre-v1.json" with { type: "json" };
 import { mac } from "../../../packages/servidor/tests/aparelhos-apoio.ts";
+import { CAPACIDADES_DOS_APLICATIVOS } from "../servidor/aplicativos.ts";
 import { CONTA } from "../servidor/montagem.ts";
 
 const lista = new Set<string>();
@@ -18,6 +19,7 @@ beforeAll(async () => {
   ambiente = await abrirAmbiente({
     modulos: [criarCofreNoServidor((titular) => lista.has(titular))],
     conta: CONTA,
+    capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
   });
   [a, b, fora] = await Promise.all([ambiente.pessoa(), ambiente.pessoa(), ambiente.pessoa()]);
   lista.add(a.titular);

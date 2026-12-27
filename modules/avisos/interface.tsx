@@ -3,7 +3,16 @@
 /** O sino com a Central, o aviso da tarefa, os Ajustes e a prévia da troca de fuso. */
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useDepoisDeEnviar } from "@app/cliente/interface";
-import { Bloco, Botao, CampoEscolha, Esqueleto, Icone, Selecao, TelaEstado } from "@app/ui";
+import {
+  Bloco,
+  Botao,
+  CampoEscolha,
+  Esqueleto,
+  Icone,
+  Selecao,
+  TelaEstado,
+  useCliqueAntesDaCarga,
+} from "@app/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { respostaCentral, respostaPreferencias, respostaPrevia } from "./contrato.ts";
 import { ANTECEDENCIAS_DE_COMPROMISSO, type AntecedenciaDeCompromisso } from "./dominio.ts";
@@ -71,12 +80,16 @@ export function SinoDeAvisos({ enderecoDoItem }: { enderecoDoItem: EnderecoDoIte
   const consulta = useConsulta("centralDeAvisos", { validar: lerCentral, mudaComDia: false });
   const { revalidar } = consulta;
   const [aberta, setAberta] = useState<HTMLElement | null>(null);
+  const sino = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(sino, "avisos");
   const horas = (consulta.dados?.proximos ?? []).map(({ devido }) => Date.parse(devido));
   useLerNaHora(horas.length ? Math.min(...horas) : null, revalidar);
   const naoVistos = consulta.dados?.naoVistos ?? 0;
   return (
     <>
       <Botao
+        ref={sino}
+        {...antesDaCarga}
         variante="texto"
         className="botao-icone avisos-sino"
         aria-label={

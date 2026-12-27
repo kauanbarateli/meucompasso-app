@@ -33,6 +33,15 @@ export interface ConflitoParaResolver extends ConflitoNaFila {
 
 const PARADAS = new Set(["conflito", "corrigir", "atencao", "conferir", "defeito"]);
 
+/** A única ação do cartão é descartar; uma orientação de reenvio seria enganosa. */
+function avisoSemReenvio(mensagem: string | null): string | undefined {
+  const aviso = mensagem
+    ?.replace(/\s+e\s+tente de novo[.!?]?/gi, ".")
+    .replace(/(?:^|(?<=[.!?])\s+)tente de novo[.!?]?/gi, "")
+    .trim();
+  return aviso || undefined;
+}
+
 export function escolhasDaFila(visao: Visao): {
   conflitos: ConflitoParaResolver[];
   rascunhos: RascunhoNaFila[];
@@ -111,9 +120,7 @@ export function escolhasDaFila(visao: Visao): {
     }
     if (primeira.estado === "corrigir" && primeira.recibo && primeira.command !== "criarTarefa") {
       const titulo = primeira.atual?.fields.title;
-      const aviso = primeira.recibo.message
-        ?.replace(/(?:[.!?]\s*)?Tente de novo[.!]?/gi, "")
-        .trim();
+      const aviso = avisoSemReenvio(primeira.recibo.message);
       conflitos.push({
         id,
         titulo: typeof titulo === "string" ? titulo : "Tarefa",
@@ -453,9 +460,7 @@ export function escolhasDosProjetos(visao: Visao): ConflitoParaResolver[] {
       ];
     }
     if (primeira.estado === "corrigir" && primeira.recibo) {
-      const aviso = primeira.recibo.message
-        ?.replace(/(?:[.!?]\s*)?Tente de novo[.!]?/gi, "")
-        .trim();
+      const aviso = avisoSemReenvio(primeira.recibo.message);
       return [{ ...comum, campos: [], acaoDaFila: "recusa", ...(aviso && { aviso }) }];
     }
     if (primeira.estado !== "conflito" || !primeira.recibo) return [];

@@ -201,6 +201,10 @@
   position: relative;
   height: var(--mc-altura-faixa-painel);
 }
+/* O quadro com perfis reserva uma faixa mais alta para os controles e a saudação. */
+.painel-cabecalho:has(.perfis-controles) {
+  height: var(--mc-altura-faixa-com-perfis);
+}
 .painel-cabecalho h1 {
   margin: 0;
   font: var(--mc-type-painel);
@@ -320,6 +324,12 @@
   height: var(--mc-altura-foto-capa);
   background: var(--mc-capa-nevoa);
   opacity: calc(var(--opacidade-capa) * 1);
+}
+.painel-cabecalho:has(.perfis-controles):not(.painel-cabecalho--capa) .painel-foto {
+  height: var(--mc-altura-foto-com-perfis);
+}
+.painel-cabecalho:has(.perfis-controles)::before {
+  height: var(--mc-altura-faixa-com-perfis);
 }
 .painel-cabecalho--capa h1,
 .painel-cabecalho--capa p {

@@ -13,10 +13,12 @@ let google: ReturnType<typeof criarGoogleSimulado>;
 let foraDoAr: boolean;
 /** Uma resposta que o serviço não consegue gravar: horário sem fuso nenhum. */
 let ilegivel: boolean;
+let autorizados: Set<string>;
 
 beforeEach(async () => {
   foraDoAr = false;
   ilegivel = false;
+  autorizados = new Set();
   google = criarGoogleSimulado({
     endereco: "https://google.exemplo.invalid/consentimento",
     calendarios: () => [
@@ -38,13 +40,17 @@ beforeEach(async () => {
           },
     ],
   });
-  bancada = await montarBancada(undefined, [
-    provedorDoGoogle(google, async (pedido) =>
-      foraDoAr && new URL(pedido.url).pathname.endsWith("/calendars/trabalho/events")
-        ? new Response(null, { status: 503 })
-        : google.transportar(pedido),
-    ),
-  ]);
+  bancada = await montarBancada(
+    undefined,
+    [
+      provedorDoGoogle(google, async (pedido) =>
+        foraDoAr && new URL(pedido.url).pathname.endsWith("/calendars/trabalho/events")
+          ? new Response(null, { status: 503 })
+          : google.transportar(pedido),
+      ),
+    ],
+    async (contexto, calendario) => autorizados.has(`${contexto.titular}:${calendario}`),
+  );
 });
 afterEach(() => bancada?.fechar());
 
@@ -193,4 +199,40 @@ it("reconectar recomeça na hora só os calendários daquela conta", async () =>
   expect(await espera(pessoa, primeira.trabalho)).toBe(0);
   expect((await situacao(pessoa, segunda.trabalho))?.falhas).toBe(3);
   expect(await espera(pessoa, segunda.trabalho)).toBe(15);
+});
+
+it("calendário autorizado continua sincronizado ao ficar oculto", async () => {
+  const pessoa = await bancada.pessoa();
+  const { pessoal } = await conectar(pessoa);
+  await bancada.executor.executar();
+  autorizados.add(`${pessoa.titular}:${pessoal}`);
+  const resposta = await bancada.api.tratar(
+    new Request("http://localhost:3000/api/v1/comandos", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+        cookie: pessoa.cookie,
+        "x-app-account": pessoa.titular,
+      },
+      body: JSON.stringify({
+        contract: "sync/v1",
+        operation_id: bancada.ambiente.novoId(),
+        entity_id: pessoal,
+        command: "escolherCalendarioDoGoogle",
+        after: null,
+        observed_version: 2,
+        created_at: bancada.ambiente.relogio.agora(),
+        changes: { visible: { seen: true, next: false } },
+      }),
+    }),
+  );
+  expect((await resposta.json()).receipt.result).toBe("applied");
+  const eventos = await linhas<{ id: string }>(
+    "SELECT id FROM google_events WHERE owner_id=$1 AND calendar_id=$2",
+    [pessoa.titular, pessoal],
+  );
+  expect(eventos.length).toBeGreaterThan(0);
+  await bancada.executor.executar();
+  expect((await situacao(pessoa, pessoal))?.lido).toBe(true);
 });

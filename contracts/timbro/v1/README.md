@@ -27,7 +27,7 @@ início e podem ter duração zero. Os tempos se referem à duração declarada.
 | `fora_da_duracao` | Uma fala passa do fim da reunião. |
 | `ordem_invalida` | O início de uma fala antecede o início da anterior. |
 | `lacuna_invalida` | Uma lacuna está invertida, fora da duração ou fora de ordem. |
-| `calendario_indisponivel` | A autorização por calendário aguarda TB02-06. |
+| `calendario_indisponivel` | A regra, a ocorrência ou a instalação não permitem o envio, ou a referência venceu. |
 
 O serviço recusa chaves JSON repetidas com `chave_json_duplicada` (400).
 Outras recusas do serviço incluem `chave_invalida` para chave ausente ou fora
@@ -51,7 +51,7 @@ por fala. Uma lista acima do teto recebe 422 com `lista_grande`.
 | 409 | `autorizacao_diferente` | O identificador da publicação volta com outra sessão, aviso, revisão, instalação ou troca. |
 | 409 | `revisao_antiga` | A revisão não é maior que a atual e a chave não é a de uma entrega concluída. A resposta leva `currentRevision`. |
 | 409 | `outro_emissor` | Outra instalação publicou a revisão atual; é preciso confirmar a troca. |
-| 409 | `revisao_indisponivel` | A revisão pedida não é a primeira nem a seguinte à atual. |
+| 409 | `revisao_indisponivel` | A revisão pedida não é a primeira nem a seguinte à atual. A resposta leva `currentRevision` (zero se nada foi recebido), de onde o aplicativo volta a contar depois de uma cópia restaurada. |
 | 409 | `drive_indisponivel` | O Drive não tem destino disponível. A resposta orienta como liberar espaço. |
 | 410 | `publicacao_retirada` | A cópia foi excluída definitivamente. |
 
@@ -72,3 +72,5 @@ recebe 403 antes da leitura do corpo.
 A consulta `GET /v1/timbro/account` devolve o nome da conta ligada, e-mail mascarado, último recebimento deste cliente e versões do contrato aceitas. A credencial vem do pareamento nativo e é invalidada ao encerrar o aparelho.
 
 O código `conta_suspensa` indica que o cliente deve interromper os envios e manter as pendências até a conta voltar a ficar disponível.
+
+A consulta `GET /v1/timbro/occurrences` exige `transcricoes.ocorrencias` e entrega reuniões em andamento e nas próximas 24 horas apenas de regras ativas. A referência é opaca, vinculada à instalação e expira até trinta dias depois do fim. O cliente usa o título somente para reconhecimento e não o guarda. O serviço confere regra, versão, ocorrência e instalação na autorização e de novo na gravação.

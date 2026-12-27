@@ -37,6 +37,8 @@ const WEB = fileURLToPath(new URL("../../apps/web/", import.meta.url));
 const NEXT = join(WEB, "node_modules/next/dist/bin/next");
 const pasta = pastaDeUso();
 const PROCESSO = join(pasta, "servico.pid");
+const AGENDADOR = join(pasta, "agendador.pid");
+const VISITAS = fileURLToPath(new URL("./agendador.ts", import.meta.url));
 const ATUAL = join(pasta, "compilacao-atual");
 const [UMA, OUTRA] = [".next-uso", ".next-uso-b"];
 const atual = () => (existsSync(ATUAL) ? readFileSync(ATUAL, "utf8") : UMA);
@@ -67,13 +69,15 @@ function exigirSemArquivoDeAmbiente() {
   }
 }
 
-function processoNoAr(): number | null {
-  if (!existsSync(PROCESSO)) return null;
-  const pid = Number(readFileSync(PROCESSO, "utf8"));
+function processoNoAr(arquivo = PROCESSO, marca = "next"): number | null {
+  if (!existsSync(arquivo)) return null;
+  const pid = Number(readFileSync(arquivo, "utf8"));
   const comando = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" });
   // O número pode ter sido reaproveitado depois de reiniciar o computador.
-  return comando.status === 0 && comando.stdout.includes("next") ? pid : null;
+  return comando.status === 0 && comando.stdout.includes(marca) ? pid : null;
 }
+
+const agendadorNoAr = () => processoNoAr(AGENDADOR, "agendador.ts");
 
 const ocupada = (porta: number) =>
   new Promise<boolean>((resolver) => {
@@ -158,14 +162,30 @@ async function ligarServico() {
   filho.unref();
   for (let vez = 0; vez < 120 && filho.exitCode === null; vez += 1) {
     const resposta = await fetch(`${ORIGEM}/entrar`).catch(() => null);
-    if (resposta?.ok) return;
+    if (resposta?.ok) return ligarAgendador(Number(filho.pid));
     await new Promise((pronto) => setTimeout(pronto, 500));
   }
   await desligarServico();
   throw new Parada(`O serviço não respondeu. O motivo está em ${registro}`);
 }
 
+/** Visita o serviço na hora em que sobe e depois de tempos em tempos. */
+function ligarAgendador(servico: number) {
+  const saida = openSync(join(pasta, "agendador.log"), "a", 0o600);
+  const filho = spawn(process.execPath, [VISITAS, String(servico)], {
+    env: ambienteDoServico(pasta),
+    detached: true,
+    stdio: ["ignore", saida, saida],
+  });
+  closeSync(saida);
+  writeFileSync(AGENDADOR, String(filho.pid), { mode: 0o600 });
+  filho.unref();
+}
+
 async function desligarServico() {
+  const visitas = agendadorNoAr();
+  if (visitas) process.kill(visitas, "SIGTERM");
+  rmSync(AGENDADOR, { force: true });
   const pid = processoNoAr();
   if (pid) {
     process.kill(pid, "SIGTERM");
@@ -199,7 +219,11 @@ async function ligarTudo(migrando: boolean) {
 async function subir() {
   exigirSemArquivoDeAmbiente();
   exigirDocker();
-  if (processoNoAr()) return console.log(`Já está no ar em ${ORIGEM}.`);
+  const noAr = processoNoAr();
+  if (noAr) {
+    if (!agendadorNoAr()) ligarAgendador(noAr);
+    return console.log(`Já está no ar em ${ORIGEM}.`);
+  }
   await exigirPortasLivres();
   if (!existsSync(compilado(atual()))) compilar(atual());
   // Depois da primeira vez, só o `atualizar` migra: é ele que copia antes.
@@ -218,6 +242,7 @@ function situacao() {
   exigirDocker();
   console.log(processoNoAr() ? `Serviço no ar em ${ORIGEM}.` : "Serviço parado.");
   console.log(meu().endereco() ? "Banco no ar." : "Banco parado.");
+  console.log(agendadorNoAr() ? "Agendador no ar." : "Agendador parado.");
   console.log(`Dados e registros em ${pasta}`);
 }
 

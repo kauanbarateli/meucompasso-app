@@ -68,6 +68,11 @@ const PUBLICAS: Record<string, string> = {
 
 const NAO_ENCONTRADAS = ["/api", "/api/[...caminho]"];
 
+/** Quem chama é outro serviço, sem sessão de pessoa: a prova é outra, e cookie não vale nada. */
+const DE_FORA: Record<string, string> = {
+  "/api/webhooks/clickup/[canal]": "é o ClickUp que chama, e a prova é a assinatura (ADR 0107)",
+};
+
 const ARQUIVOS = import.meta.glob<Record<string, unknown>>("../app/**/{page,route}.{ts,tsx}");
 
 const enderecoDe = (arquivo: string) =>
@@ -79,8 +84,10 @@ const PARTE_SINTETICA = `${EXPORTACAO}/${ARQUIVO_SINTETICO}/1`;
 const POR_CAMINHO: Record<string, readonly string[]> = {
   "/api/v1/exportacao/[[...parte]]": [EXPORTACAO, PARTE_SINTETICA],
   "/oauth/[...caminho]": CAMINHOS_DA_AUTORIZACAO,
-  "/api/v1/timbro/[...caminho]": CAMINHOS_DO_TIMBRO.map(
-    (prefixo) => `${prefixo}/${ARQUIVO_SINTETICO}`,
+  "/api/v1/timbro/[...caminho]": CAMINHOS_DO_TIMBRO.map((prefixo) =>
+    prefixo.endsWith("/account") || prefixo.endsWith("/occurrences")
+      ? prefixo
+      : `${prefixo}/${ARQUIVO_SINTETICO}`,
   ),
   "/api/v1/arquivos/[...caminho]": CAMINHOS_DE_ARQUIVOS.map((caminho) =>
     caminho.replace("[id]", ARQUIVO_SINTETICO),
@@ -94,7 +101,10 @@ const rotas = Object.entries(ARQUIVOS).flatMap(([arquivo, carregar]) => {
   return enderecos.map((cada) => ({ endereco: cada, arquivo, carregar }));
 });
 const privadas = rotas.filter(
-  ({ endereco }) => !Object.hasOwn(PUBLICAS, endereco) && !NAO_ENCONTRADAS.includes(endereco),
+  ({ endereco }) =>
+    !Object.hasOwn(PUBLICAS, endereco) &&
+    !Object.hasOwn(DE_FORA, endereco) &&
+    !NAO_ENCONTRADAS.includes(endereco),
 );
 
 let ambiente: Ambiente;
@@ -125,6 +135,7 @@ it("a descoberta enxerga as rotas, e a lista de públicas não tem sobra", () =>
   const enderecos = rotas.map(({ endereco }) => endereco);
   expect(enderecos).toEqual(expect.arrayContaining(["/", "/api/v1/comandos", "/oauth/aceite"]));
   expect(Object.keys(PUBLICAS).filter((publica) => !enderecos.includes(publica))).toEqual([]);
+  expect(Object.keys(DE_FORA).filter((livre) => !enderecos.includes(livre))).toEqual([]);
   expect(NAO_ENCONTRADAS.filter((endereco) => !enderecos.includes(endereco))).toEqual([]);
 });
 
@@ -269,6 +280,36 @@ describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
   });
 });
 
+// Canal desconhecido e assinatura errada são provados em `clickup-avisos.banco.test.ts`.
+it.each(rotas.filter(({ endereco }) => Object.hasOwn(DE_FORA, endereco)))(
+  "a rota de fora $endereco responde igual com e sem sessão, sem corpo",
+  async ({ carregar }) => {
+    const { POST } = (await carregar()) as {
+      POST: (pedido: Request, contexto: object) => Promise<Response>;
+    };
+    const pessoa = await ambiente.pessoa();
+    const canal = ambiente.novoId();
+    const chamar = async (cabecalhos: Record<string, string>) => {
+      const resposta = await POST(
+        new Request(`${ORIGEM}/api/webhooks/clickup/${canal}`, {
+          method: "POST",
+          headers: cabecalhos,
+          body: "{}",
+        }),
+        { params: Promise.resolve({ canal }) },
+      );
+      return [resposta.status, await resposta.text()];
+    };
+
+    const sem = await chamar({});
+
+    // Sem o provedor ligado, a rota não existe (404); ligado, o canal inventado é recusado (401).
+    expect([401, 404]).toContain(sem[0]);
+    expect(sem[1]).toBe("");
+    expect(await chamar({ origin: ORIGEM, ...pessoa.cabecalhos })).toEqual(sem);
+  },
+);
+
 /**
  * A trava do aceite (ADR 0026) nas mesmas rotas: tela ou rota nova com sessão já nasce presa, e
  * só sai quem entrar aqui, com o motivo.
@@ -276,6 +317,7 @@ describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
 const { "/oauth/aceite": _presaPelaTrava, ...PUBLICAS_SEM_TRAVA } = PUBLICAS;
 const SEM_TRAVA: Record<string, string> = {
   ...PUBLICAS_SEM_TRAVA,
+  ...DE_FORA,
   "/oauth/entrada": "só abre a sessão: a tela seguinte é a de autorização, que é presa",
   "/oauth/oauth2/authorize": "não mostra nada da pessoa: encaminha para a tela presa",
   "/oauth/oauth2/token": "troca e renovação seguem, e o token só recebe aceite_pendente",

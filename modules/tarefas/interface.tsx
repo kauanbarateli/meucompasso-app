@@ -9,7 +9,16 @@ import {
   type Operacao,
 } from "@app/cliente/dados";
 import { useCliente, useConsulta, useDiaDeHoje } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, ItemLista, Lista, TelaEstado } from "@app/ui";
+import {
+  Bloco,
+  Botao,
+  Esqueleto,
+  Icone,
+  ItemLista,
+  Lista,
+  TelaEstado,
+  useCliqueAntesDaCarga,
+} from "@app/ui";
 import {
   createContext,
   type MouseEvent,
@@ -515,6 +524,7 @@ export function TarefasDeHoje() {
     acoesExtras,
   } = useTarefasDeHoje();
   const bloqueada = somenteLeitura && !escrita;
+  const antesDaCarga = useCliqueAntesDaCarga(adicionar, "adicionar-tarefa");
   function abrirNoPainel(id: Tarefa["id"]) {
     navegacao.irPara("/tarefas");
     const endereco = new URL(location.href);
@@ -530,6 +540,7 @@ export function TarefasDeHoje() {
       aria-describedby={bloqueada ? motivoIndisponivel : undefined}
       disabled={bloqueada}
       onClick={criarNoPainel}
+      {...antesDaCarga}
     >
       <Icone nome="mais" />
     </Botao>
@@ -600,6 +611,7 @@ export function TarefasDeHoje() {
               disabled={bloqueada}
               aria-describedby={bloqueada ? motivoIndisponivel : undefined}
               onClick={criarNoPainel}
+              {...antesDaCarga}
             >
               Adicionar tarefa
             </Botao>
@@ -627,6 +639,8 @@ export function TarefasDeHoje() {
                 );
               return (
                 <ItemLista
+                  comandoDaCaixa="tarefas.concluir"
+                  {...(!bloqueada && { chaveAntesDaCarga: `marcar-tarefa:${tarefa.id}` })}
                   key={tarefa.id}
                   compacta
                   titulo={tarefa.title}

@@ -4,7 +4,11 @@ import { ProvedorDoCliente } from "@app/cliente/interface";
 import { AvisoDeEmailPendente } from "@app/conta/interface";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { AmbienteDeUso, AvisoDoCofreDeTeste } from "../telas/ambiente-de-uso.tsx";
+import {
+  AmbienteDeUso,
+  AvisoDeEnsaioDasConexoes,
+  AvisoDoCofreDeTeste,
+} from "../telas/ambiente-de-uso.tsx";
 
 vi.mock("@app/cliente/interface", async (importar) => ({
   ...(await importar<typeof import("@app/cliente/interface")>()),
@@ -63,5 +67,20 @@ describe("aviso de e-mail por confirmar", () => {
   it("fora dele, não fala em caixa nenhuma", () => {
     expect(aviso(false)).toContain("Confirme seu e-mail.");
     expect(aviso(false)).not.toContain("/uso/caixa");
+  });
+});
+
+describe("conexões no ambiente de uso", () => {
+  const linha = "sem conta de verdade";
+  const conexoes = (ligado: boolean) =>
+    renderToStaticMarkup(
+      <AmbienteDeUso ligado={ligado}>
+        <AvisoDeEnsaioDasConexoes />
+      </AmbienteDeUso>,
+    );
+
+  it("diz que é um ensaio só no ambiente de uso", () => {
+    expect(conexoes(true)).toContain(linha);
+    expect(conexoes(false)).toBe("");
   });
 });

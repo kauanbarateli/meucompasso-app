@@ -45,6 +45,9 @@ function representavel(valor: unknown, niveis: number): boolean {
   );
 }
 
+const ID_DO_COMANDO = /^[a-z]{1,30}\.[a-z0-9_-]{1,40}$/;
+const COMBINACAO = /^(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:Meta\+)?[A-Za-z0-9]{1,12}$/;
+
 const texto = (valor: unknown, formato: RegExp) => typeof valor === "string" && formato.test(valor);
 const campos = (valor: Objeto, esperados: string[]) =>
   Object.keys(valor).length === esperados.length &&
@@ -72,9 +75,11 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
   resumoDaReuniao: { id: ID },
   // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
   buscar: { termo: /^[\s\S]{1,100}$/, grupo: /^[a-z0-9_]{1,40}$/ },
+  fotoDoParticipante: { conexao: ID, evento: ID, indice: /^(?:0|[1-9][0-9]{0,2})$/ },
   procurarNoClickUp: { termo: /^[\s\S]{2,200}$/u, continuar: /^[A-Za-z0-9_-]{1,2000}$/ },
   tarefaNoClickUp: { identificador: /^[A-Za-z0-9_-]{1,64}$/, conexao: ID },
   eventosDoGoogle: { conexao: ID, atualizar: /^(?:true|false)$/ },
+  candidatosDeVinculoDeTranscricao: { id: ID },
   detalheDaTranscricao: { id: ID },
   trechosDaTranscricao: { id: ID, offset: /^(?:0|[1-9][0-9]{0,5})$/ },
   avisoDoItem: { tipo: /^[a-z]{1,40}$/, id: ID },
@@ -115,11 +120,13 @@ const OBRIGATORIOS: Record<string, readonly string[]> = {
   procurarNoClickUp: ["termo"],
   tarefaNoClickUp: ["identificador"],
   eventosDoGoogle: ["conexao"],
+  fotoDoParticipante: ["conexao", "evento", "indice"],
   avisoDoItem: ["tipo", "id"],
   itensDoProjeto: ["id"],
   projetosDoRegistro: ["tipo", "alvo"],
   registrosVinculaveis: ["id"],
   historicoDeLeitura: ["id"],
+  candidatosDeVinculoDeTranscricao: ["id"],
   resumoDaReuniao: ["id"],
   detalheDaTranscricao: ["id"],
   trechosDaTranscricao: ["id"],
@@ -255,6 +262,24 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   }
   if (mensagem.type === "ajustesDaCaptura") {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "comandos") {
+    const lista = mensagem.commands;
+    const valida =
+      campos(mensagem, ["contract", "type", "commands"]) &&
+      Array.isArray(lista) &&
+      lista.length <= 60 &&
+      lista.every(
+        (um) =>
+          objeto(um) &&
+          campos(um, ["id", "name", "shortcut"]) &&
+          texto(um.id, ID_DO_COMANDO) &&
+          typeof um.name === "string" &&
+          um.name.length > 0 &&
+          [...um.name].length <= 80 &&
+          (um.shortcut === null || texto(um.shortcut, COMBINACAO)),
+      );
+    return valida ? { mensagem } : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "resumoDaBarra") {
     const proximo = mensagem.next;
@@ -440,12 +465,30 @@ export interface CanalDaPonte {
 /** O canal que o app põe na página. */
 export function canalDoApp(): CanalDaPonte {
   return {
-    async postMessage(mensagem) {
+    async postMessage(mensagem, opcoes) {
       const { webkit } = globalThis as {
         webkit?: { messageHandlers?: { ponte?: CanalDaPonte } };
       };
       if (!webkit?.messageHandlers?.ponte) throw new Error("Fora do app.");
-      return webkit.messageHandlers.ponte.postMessage(mensagem);
+      const sinal = opcoes?.sinal;
+      sinal?.throwIfAborted();
+      const resposta = webkit.messageHandlers.ponte.postMessage(mensagem);
+      if (!sinal) return resposta;
+      return new Promise((resolver, recusar) => {
+        const cancelar = () => recusar(new Error("Leitura cancelada."));
+        sinal.addEventListener("abort", cancelar, { once: true });
+        resposta.then(
+          (valor) => {
+            sinal.removeEventListener("abort", cancelar);
+            resolver(valor);
+          },
+          (erro) => {
+            sinal.removeEventListener("abort", cancelar);
+            recusar(erro);
+          },
+        );
+        if (sinal.aborted) cancelar();
+      });
     },
   };
 }

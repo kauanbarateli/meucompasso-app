@@ -48,6 +48,7 @@ describe("ambiente de uso", () => {
 
     expect(completos).toMatchObject(antigos);
     expect(completos.EMAIL_SEGREDO).toMatch(/^1:[0-9a-f]{64}$/);
+    expect(completos.CRON_SECRET).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.parse(readFileSync(join(pasta, "segredos.json"), "utf8"))).toEqual(completos);
   });
 

@@ -27,12 +27,15 @@ public final class Casca: NSObject {
     var aoBloquearCaptura: (@MainActor () -> Void)?
     var abrirEntradaDaCaptura: (@MainActor () -> Void)?
     var abrirAjustesDaCaptura: (@MainActor () -> Void)?
+    var aoMudarComandos: (@MainActor ([ComandoDoMenu]) -> Void)?
     func bloquearResumoDaBarra() {
         aoBloquearCaptura?()
         geracaoDoResumo += 1
         resumoBloqueado = true
         resumoDaBarra = nil
         aoMudarResumoDaBarra?(nil)
+        // Trocada a conta, o menu não guarda o que a anterior oferecia.
+        aoMudarComandos?([])
     }
     @discardableResult
     func receberResumoDaBarra(_ resumo: ResumoDaBarra) -> Bool {
@@ -417,6 +420,10 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(.resumoDaBarra(let resumo)):
             guard quemPediu === webView, receberResumoDaBarra(resumo)
             else { return recusar(.campoInvalido) }
+            return (Ponte.resposta(.dados(Data("null".utf8))), nil)
+        case .success(.comandos(let comandos)):
+            guard quemPediu === webView, !terminandoSaida else { return recusar(.origemRecusada) }
+            aoMudarComandos?(comandos)
             return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.atualizacao(let pedido)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }

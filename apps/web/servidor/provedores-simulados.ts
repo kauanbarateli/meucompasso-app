@@ -1,6 +1,7 @@
 import { apagarCopiaDaConexao } from "@app/clickup/servidor";
 import { criarClickUpSimulado } from "@app/conectores/clickup/simulador";
 import { criarServicoDeAvisosSimulado } from "@app/conectores/clickup/simulador-de-avisos";
+import { ESCOPO_FOTOS_SIMULADO } from "@app/conectores/google/fotos";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
 import { type Provedor, provedorDoGoogle } from "@app/conexoes/servidor";
@@ -43,6 +44,23 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
   }));
   const google = criarGoogleSimulado({
     endereco: `${origem}/simulacao-conexoes/google`,
+    contatos: (identidade) =>
+      identidade === "conta-1"
+        ? [
+            {
+              nome: "Pessoa sintética",
+              enderecos: ["pessoa@exemplo.invalid"],
+              padrao: false,
+              tipo: "image/png",
+              imagem: Uint8Array.from(
+                Buffer.from(
+                  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+                  "base64",
+                ),
+              ),
+            },
+          ]
+        : [],
     calendarios: (identidade) =>
       identidade === "conta-1"
         ? [
@@ -136,7 +154,21 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
   };
   return [
     ...genericos,
-    { ...provedorDoGoogle(google, google.transportar), autorizador: google },
+    {
+      ...provedorDoGoogle(google, google.transportar),
+      autorizador: google,
+      permissoes: [
+        ...provedorDoGoogle(google, google.transportar).permissoes,
+        {
+          id: "consultar_fotos",
+          nome: "Fotos dos participantes",
+          escopos: [ESCOPO_FOTOS_SIMULADO],
+          acesso: "consultar" as const,
+          opcional: true,
+        },
+      ],
+      buscarFoto: google.buscarFoto,
+    },
     clickup,
   ];
 }

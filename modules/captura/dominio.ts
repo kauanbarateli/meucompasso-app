@@ -1,4 +1,5 @@
 /** Regras da captura: o texto guardado, a situação dele e o título que sai dele. */
+import type { ComandoDeTeclado } from "@app/base/comandos";
 
 export interface Destino {
   type: string;
@@ -36,3 +37,14 @@ export function tituloDoTexto(texto: string, limite: number): { titulo: string; 
   }
   return { titulo: linha, inteiro: linha === texto.trim() };
 }
+
+/** Os comandos pelo teclado desta área. */
+export const COMANDOS_DA_CAPTURA: readonly ComandoDeTeclado[] = [
+  {
+    id: "captura.capturar",
+    modulo: "captura",
+    nome: "Capturar",
+    icone: "mais",
+    atalho: "Alt+Shift+KeyC",
+  },
+];

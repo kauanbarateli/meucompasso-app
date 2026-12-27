@@ -1,6 +1,6 @@
 /**
  * Retomar um rascunho nunca grava por cima de algo que mudou depois dele (revisão do MC02-08,
- * R1 a R4), e a troca de senha que não se sabe se entrou.
+ * R1 a R4), a troca de senha que não se sabe se entrou e o que a revisão deixou para depois.
  */
 import type { BrowserContext, Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
@@ -185,6 +185,96 @@ test("R4 Novo evento com oferta aberta: Esc com texto novo pergunta antes", asyn
   await expect(nova).toBeHidden();
   // O rascunho oferecido continua guardado.
   await expect((await novoEvento(volta)).getByText(OFERTA)).toBeVisible();
+});
+
+test("sem proteção, Esc no evento novo escrito pergunta antes", async ({ page }) => {
+  await entrar(page, await criarConta());
+  const nova = await novoEvento(page);
+  await page.keyboard.press("Escape");
+  await expect(nova).toBeHidden();
+  await page.getByRole("button", { name: "Novo evento" }).first().click();
+  await nova.getByLabel("Título", { exact: true }).fill("Texto sem proteção");
+  await page.keyboard.press("Escape");
+  await expect(nova.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+  await nova.locator(".agenda-confirmacao").getByRole("button", { name: "Descartar" }).click();
+  await expect(nova).toBeHidden();
+});
+
+test("captura retomada: enquanto confere, nada se digita e a janela fica", async ({
+  page,
+  context,
+}) => {
+  await pessoaComEscolha(page);
+  const volta = await capturaSemRecibo(page, context);
+  const reaberta = await capturar(volta);
+  await reaberta.getByRole("button", { name: "Continuar", exact: true }).click();
+  let liberar = () => {};
+  const espera = new Promise<void>((pronto) => {
+    liberar = pronto;
+  });
+  await volta.route("**/api/v1/consultas/capturas**", async (rota) => {
+    await espera;
+    await rota.continue();
+  });
+  const salvar = reaberta.getByRole("button", { name: "Salvar", exact: true });
+  await salvar.click();
+  await expect(reaberta.getByLabel("O que você quer guardar?")).toHaveAttribute("readonly");
+  await expect(salvar).toHaveAttribute("aria-busy", "true");
+  await volta.keyboard.press("Escape");
+  await expect(reaberta).toBeVisible();
+  liberar();
+  await expect(reaberta).toBeHidden();
+  await expect(itens(volta)).toHaveText(["Ideia sintética"]);
+});
+
+test("duas abas com o mesmo rascunho de evento criam um evento só", async ({ page, context }) => {
+  await pessoaComEscolha(page);
+  const antiga = await novoEvento(page);
+  await antiga.getByLabel("Título", { exact: true }).fill("Evento sintético");
+  await expect(antiga.getByText(PROTEGIDO)).toBeVisible();
+  await page.close({ runBeforeUnload: false });
+  const retomar = async (aba: Page) => {
+    const nova = await novoEvento(aba);
+    const conferida = aba.waitForResponse((r) => r.url().includes("/consultas/detalheDoEvento"));
+    await nova.getByRole("button", { name: "Continuar", exact: true }).click();
+    await conferida;
+    return nova;
+  };
+  const primeira = await context.newPage();
+  const naPrimeira = await retomar(primeira);
+  const segunda = await context.newPage();
+  const naSegunda = await retomar(segunda);
+  await naSegunda.getByRole("button", { name: "Salvar compromisso" }).click();
+  await expect(naSegunda).toBeHidden();
+  await naPrimeira.getByRole("button", { name: "Salvar compromisso" }).click();
+  await expect(naPrimeira.getByText(JA_NA_AGENDA)).toBeVisible();
+  await expect(eventos(segunda)).toHaveCount(1);
+});
+
+test("senha trocada e armazenamento que lança: a tela avisa e o botão volta", async ({
+  page,
+  context,
+}) => {
+  const pessoa = await pessoaComEscolha(page);
+  await tarefaGuardada(context);
+  await page.goto("/ajustes/perfil");
+  await expect(page.getByLabel("Este navegador é meu")).toBeChecked();
+  await page.route("**/api/trocar-senha", async (rota) => {
+    await page.evaluate(() => {
+      const original = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (chave) {
+        if (chave === "rascunhos-geracao")
+          throw new DOMException("Armazenamento sintético indisponível", "SecurityError");
+        return original.call(this, chave);
+      };
+    });
+    await rota.continue();
+  });
+  await trocarSenha(page, pessoa.senha);
+  await expect(page.getByText(/rascunhos antigos podem ter se perdido/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Trocar a senha" })).not.toHaveAttribute(
+    "aria-busy",
+  );
 });
 
 async function tarefaGuardada(context: BrowserContext) {

@@ -70,18 +70,34 @@ export function criarDadosHttp(
 
   return {
     conta,
-    async consultar(nome, parametros) {
+    async consultar(nome, parametros, opcoes) {
       if (CONSULTAS_NO_CORPO.has(nome)) {
         const resposta = await pedir(`/api/v1/consultas/${nome}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(parametros ?? {}),
-          ...(CONSULTAS_DE_FORA.has(nome) && { signal: AbortSignal.timeout(ESPERA_DE_FORA) }),
+          ...(opcoes?.sinal
+            ? {
+                signal: AbortSignal.any([
+                  opcoes.sinal,
+                  AbortSignal.timeout(CONSULTAS_DE_FORA.has(nome) ? ESPERA_DE_FORA : ESPERA),
+                ]),
+              }
+            : CONSULTAS_DE_FORA.has(nome)
+              ? { signal: AbortSignal.timeout(ESPERA_DE_FORA) }
+              : {}),
         });
         return resposta.data;
       }
       const busca = parametros ? `?${new URLSearchParams(parametros)}` : "";
-      return (await pedir(`/api/v1/consultas/${nome}${busca}`)).data;
+      return (
+        await pedir(
+          `/api/v1/consultas/${nome}${busca}`,
+          opcoes?.sinal
+            ? { signal: AbortSignal.any([opcoes.sinal, AbortSignal.timeout(ESPERA)]) }
+            : {},
+        )
+      ).data;
     },
     async consultarComCorpo(nome, entrada) {
       if (!/^[a-z]+(?:\/[a-z]+)*$/.test(nome))

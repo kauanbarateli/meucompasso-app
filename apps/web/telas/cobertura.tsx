@@ -28,6 +28,25 @@ const PREPARAR = `(function () {
       }
     }, true);
   }
+  // Clique num controle que ainda não ligou fica guardado, e a peça o repete quando o código chega
+  // (\`useCliqueAntesDaCarga\`, em @app/ui). Entre os botões vale o último, e outro botão ou link
+  // desiste. Cada caixa guarda a marcação pedida, sem desistir por cliques noutro lugar.
+  window.addEventListener("click", function (evento) {
+    var alvo = evento.target.closest && evento.target.closest("a[href],button,input[type=checkbox]");
+    if (!alvo) return;
+    var chave = alvo.getAttribute("data-antes-da-carga");
+    if (alvo.type === "checkbox") {
+      if (chave === null) return;
+      // Aqui a caixa já mostra o que foi pedido; anular o clique a devolve ao que era.
+      (window.__appMarcasGuardadas || (window.__appMarcasGuardadas = {}))[chave] = alvo.checked;
+      alvo.setAttribute("data-clique-guardado", "");
+    } else {
+      window.__appCliqueGuardado = chave;
+      if (chave === null) return;
+    }
+    evento.preventDefault();
+    evento.stopPropagation();
+  }, true);
   var tela = document.currentScript.parentElement;
   var cobrir = function () {
     var telas = document.querySelectorAll("[data-com-conta]");

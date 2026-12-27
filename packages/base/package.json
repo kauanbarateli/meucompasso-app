@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./comandos": "./comandos.ts",
     "./dinheiro": "./dinheiro.ts",
     "./erros": "./erros.ts",
     "./gerador-de-ids": "./gerador-de-ids.ts",

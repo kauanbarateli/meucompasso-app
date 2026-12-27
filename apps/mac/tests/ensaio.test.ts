@@ -368,6 +368,7 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       "Editar",
       "Visualizar",
       "Ir",
+      "Comandos",
       "Janela",
     ]);
     expect(await app.texto()).not.toContain("Sem internet");

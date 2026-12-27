@@ -1,17 +1,10 @@
 /** Capturar de qualquer tela: a janela, o atalho e o aviso com Desfazer. */
 
+import { useComando } from "@app/cliente/comandos";
 import type { Comando } from "@app/cliente/dados";
 import { useCliente, useRevalidar } from "@app/cliente/interface";
-import { Botao, Icone } from "@app/ui";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Botao, Icone, useCliqueAntesDaCarga } from "@app/ui";
+import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 import { respostaCapturas } from "../contrato.ts";
 import { CONSULTAS, desfazerConversao, editar, excluir } from "./comandos.ts";
 import { avisoDeJaConvertida, type DestinoNaTela, destinoQueJaHavia } from "./destinos.ts";
@@ -94,10 +87,6 @@ function avisoDoFeito(feito: Feito, texto: string | null, origem: HTMLElement | 
   };
 }
 
-const escrevendo = (alvo: EventTarget | null) =>
-  alvo instanceof HTMLElement &&
-  (alvo.isContentEditable || alvo.matches("input, textarea, select"));
-
 export function ProvedorDeCaptura({
   destinos,
   flutuante = false,
@@ -115,6 +104,8 @@ export function ProvedorDeCaptura({
   } | null>(null);
   const [aviso, setAviso] = useState<(Aviso & { numero: number }) | null>(null);
   const numeros = useRef(0);
+  const botaoFlutuante = useRef<HTMLButtonElement>(null);
+  const antesDaCarga = useCliqueAntesDaCarga(botaoFlutuante, "capturar");
   const revalidar = useRevalidar();
   const { dados: porta, navegacao } = useCliente();
   const { emOrdem, enviando } = useEnvio();
@@ -127,18 +118,7 @@ export function ProvedorDeCaptura({
   }, []);
   const avisar = useCallback((novo: Aviso) => setAviso({ ...novo, numero: ++numeros.current }), []);
 
-  // Só dentro do aplicativo e só fora de um campo; com uma janela aberta, ela é quem manda.
-  useEffect(() => {
-    const atalho = (evento: globalThis.KeyboardEvent) => {
-      if (!evento.altKey || !evento.shiftKey || evento.ctrlKey || evento.metaKey) return;
-      if (evento.code !== "KeyC" || evento.repeat || escrevendo(evento.target)) return;
-      if (document.querySelector("dialog[open]")) return;
-      evento.preventDefault();
-      abrir();
-    };
-    document.addEventListener("keydown", atalho);
-    return () => document.removeEventListener("keydown", atalho);
-  }, [abrir]);
+  useComando("captura.capturar", () => abrir());
 
   /** O aviso diz o destino que a captura tem, e não o que acabou de ser escolhido. */
   async function avisarDoFeito(feito: Feito, antes: string | null, origem: HTMLElement | null) {
@@ -187,8 +167,9 @@ export function ProvedorDeCaptura({
       {children}
       {flutuante && (
         <Botao
+          ref={botaoFlutuante}
+          {...antesDaCarga}
           className="captura-flutuante"
-          aria-keyshortcuts="Alt+Shift+C"
           onClick={(evento) => abrir({ tipo: "nova" }, evento.currentTarget)}
         >
           <Icone nome="mais" /> Capturar

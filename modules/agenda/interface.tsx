@@ -29,6 +29,7 @@ export {
 } from "./lib/no-mac.tsx";
 
 import { filtrosIguais, mascararFiltro, useMascaraDoFiltro } from "./lib/mascara-filtro.ts";
+import { Participantes } from "./lib/participantes.tsx";
 import { HorariosJaReservados, useReservasDaTarefa } from "./lib/reservas-da-tarefa.tsx";
 import {
   avisoDaReservaIncerta,
@@ -310,6 +311,7 @@ function AgendaDoPainel() {
                     }
                   >
                     <strong>{ocorrencia.title}</strong>
+                    <Participantes ocorrencia={ocorrencia as HorarioDaSemana} limite={3} />
                     <span>
                       {ocorrencia.external.sources
                         .map((origem) => origem.connection_label)
