@@ -30,3 +30,9 @@ export const CLIENTES_NATIVOS_DELEGADOS = {
     naoEnvia: "Não envia áudio, gravações ou reuniões não confirmadas.",
   },
 } as const;
+
+/** As mesmas definições valem para a rota OAuth e para a API montada. */
+export const OPCOES_DOS_CLIENTES = {
+  capacidadesDosAplicativos: CAPACIDADES_DOS_APLICATIVOS,
+  clientesNativosDelegados: CLIENTES_NATIVOS_DELEGADOS,
+} as const;

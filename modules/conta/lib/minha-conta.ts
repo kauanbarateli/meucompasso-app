@@ -24,9 +24,10 @@ export const minhaConta: Consulta<object, Linhas> = {
         declined_timezones: string[];
       }
     >`
-      SELECT p.name, p.email, a.version, a.timezone, a.declined_timezones
-      FROM current_owner_profile() p
-      JOIN accounts a ON a.owner_id = ${titular}`.execute(banco);
+      SELECT COALESCE(p.display_name, i.name) AS name, i.email, a.version, a.timezone, a.declined_timezones
+      FROM current_owner_profile() i
+      JOIN accounts a ON a.owner_id = ${titular}
+      LEFT JOIN account_profiles p ON p.owner_id = a.owner_id`.execute(banco);
     const linha = rows[0];
     if (!linha) return { perfil: undefined, fuso };
     const { name, email, ...conta } = linha;
