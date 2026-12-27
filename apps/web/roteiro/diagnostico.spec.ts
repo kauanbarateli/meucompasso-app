@@ -2,8 +2,7 @@ import { instante } from "@app/base/tempo";
 import { criarBanco } from "@app/servidor/banco";
 import { criarGuardaDiagnostica } from "@app/servidor/diagnostico";
 import { exigirBancoLocal } from "@app/testes/banco-local";
-import { ENDERECOS_REGISTRADOS } from "../telas/enderecos.ts";
-import { SECOES } from "../telas/painel.ts";
+import { ENDERECOS_DAS_SECOES, ENDERECOS_REGISTRADOS } from "../telas/enderecos.ts";
 import { telaDoDiagnostico } from "../telas/telas-do-diagnostico.ts";
 import { criarConta, expect, test } from "./casca.ts";
 
@@ -29,7 +28,7 @@ test("os marcadores das telas registradas ficam fora do diagnóstico armazenado"
     ];
     const privadas = [
       ...ENDERECOS_REGISTRADOS,
-      ...SECOES.map(({ endereco }) => endereco),
+      ...Object.values(ENDERECOS_DAS_SECOES),
       "/primeiro-acesso",
     ];
     const conferir = async (endereco: string) => {
