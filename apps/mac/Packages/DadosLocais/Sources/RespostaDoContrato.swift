@@ -227,6 +227,12 @@ enum RespostaDoContrato {
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
+        "conexoesDeTranscricao": .objeto([
+            "devices": .lista(.objeto([
+                "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
+                "last_contact_at": instante, "last_received_at": .nulavel(instante),
+            ])),
+        ]),
         "situacaoDoCofre": .alternativas([
             .objeto(["state": .um(["empty"])]),
             .objeto([

@@ -107,6 +107,15 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const biblioteca = estado.biblioteca;
   const cenarioDaIa = sessionStorage.getItem("ajustes_ia_de_prova");
   const ajustesDeIa = ajustesDeIaDeProva(Boolean(cenarioDaIa));
+  let dispositivosDeTranscricao = [
+    {
+      id: "a".repeat(43),
+      name: "Aparelho sintético",
+      app_version: "0.1.0",
+      last_contact_at: "2026-03-16T14:00:00Z",
+      last_received_at: null as string | null,
+    },
+  ];
   if (cenarioDaIa === "teto_atingido") ajustesDeIa.status = cenarioDaIa;
   const guardar = () => sessionStorage.setItem(CHAVE, JSON.stringify(estado));
   guardar();
@@ -368,6 +377,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           throw new FalhaDeDados("sem_permissao", "Sem permissão.");
         return structuredClone(ajustesDeIa);
       }
+      if (nome === "conexoesDeTranscricao")
+        return { devices: structuredClone(dispositivosDeTranscricao) };
       if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
       if (nome === "exemploOutra") return { pronto: true };
       if (nome === "exemploExpiracao") {
@@ -525,10 +536,18 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (!feito) {
         const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
         const conflito = conflitoDeHorario(operacao);
+        let versaoDoAparelho: number | null = null;
+        if (operacao.command === "encerrarConexaoDeTranscricao") {
+          const id = operacao.changes.device_id?.next;
+          if (dispositivosDeTranscricao.some((item) => item.id === id)) {
+            dispositivosDeTranscricao = dispositivosDeTranscricao.filter((item) => item.id !== id);
+            versaoDoAparelho = 1;
+          }
+        }
         const version =
           leitura || conflito !== null
             ? null
-            : (comandoDaIaDeProva(ajustesDeIa, operacao) ?? aplicar(operacao));
+            : (versaoDoAparelho ?? comandoDaIaDeProva(ajustesDeIa, operacao) ?? aplicar(operacao));
         feito = {
           conteudo,
           recibo: leitura ?? {

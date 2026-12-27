@@ -34,6 +34,7 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 - **Identificador usado não volta.** `criar` recusa um `entity_id` que o titular já teve naquele tipo, mesmo excluído: a versão voltaria a 1, e um pedido atrasado acertaria o registro novo. A prova está em `used_identifiers`, que guarda só titular, tipo e identificador e não tem prazo; o diário, sim.
 - **`after` é do mesmo registro.** Tipo e identificador têm de bater. O cliente não se compara, porque quem entra de novo no Mac recebe outro `client_id`.
 - **Excluir com `after` só passa se a operação citada partiu do que a pessoa via.** Juntar mudança alheia, nela ou antes na cadeia, dá conflito.
+- **Clientes nativos delegados** recebem apenas as capacidades configuradas pela casca e continuam fora do acesso de primeira parte. A revalidação de gravação mantém a concessão e o aparelho ativos sob bloqueio até confirmar.
 - **O que o cliente autorizado pode é conferido a cada pedido**, na concessão da pessoa: as capacidades que valem são as atuais que ela também aceitou. O token não as carrega. Cookie e `Bearer` juntos são recusados. Decisão e limites no [ADR 0019](../../docs/adr/0019-autorizacao-unica-de-clientes.md).
 - **Campos de outro módulo.** Uma leitura pode usar `Contexto.temCapacidade` para esconder um campo de outro módulo. A própria operação continua exigindo a capacidade com que foi registrada.
 - **Número fora da faixa não entra.** `1e999` é recusado na leitura do pedido, sem recibo.

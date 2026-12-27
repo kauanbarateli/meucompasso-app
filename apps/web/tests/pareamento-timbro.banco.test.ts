@@ -233,7 +233,82 @@ it("o cliente nativo não pode pedir escopo adicional", async () => {
     ambiente.relogio.agora(),
   );
   const destino = resposta.headers.get("location");
+  expect(destino ? new URL(destino, ORIGEM).pathname : "").not.toBe("/oauth/aceite");
+});
+
+it("devolve só o resumo da conta ligada e encerra a consulta ao desligar", async () => {
+  const pessoa = await ambiente.pessoa();
+  const conectado = await conectar(pessoa);
+  const { criarApiDoTimbro } = await import("@app/reunioes/servidor");
+  const api = criarApiDoTimbro({ ...ambiente.fontes, sessoes: conectado.identidade });
+  const pedir = () =>
+    api.tratar(
+      new Request(`${ORIGEM}/api/v1/timbro/account`, {
+        headers: { authorization: `Bearer ${conectado.acesso}` },
+      }),
+    );
+  const resposta = await pedir();
+  expect(resposta.status).toBe(200);
+  expect(await resposta.json()).toEqual({
+    name: "Pessoa Sintética",
+    email: expect.stringMatching(/^[^@]\*\*\*@\*\*\*$/),
+    lastReceivedAt: null,
+    acceptedContractVersions: [1],
+  });
+  const publicacao = ambiente.novoId();
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at)
+     VALUES ($1, $2, $3, 'timbro', '1', now())`,
+    [pessoa.titular, publicacao, ambiente.novoId()],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+     VALUES ($1, 'timbro', $2, $3, '2026-03-16T13:30:00Z')`,
+    [pessoa.titular, ambiente.novoId(), publicacao],
+  );
+  expect(await (await pedir()).json()).toMatchObject({
+    lastReceivedAt: "2026-03-16T13:30:00.000Z",
+  });
   expect(
-    resposta.ok && destino && new URL(destino, ORIGEM).pathname === "/oauth/aceite",
-  ).toBeFalsy();
+    await conectado.identidade.aparelhos.encerrar(pessoa.titular, "timbro", conectado.aparelho),
+  ).toBe(true);
+  expect((await pedir()).status).toBe(401);
+});
+
+it("mostra só a conexão da conta e encerra sem apagar transcrições", async () => {
+  const a = await ambiente.pessoa();
+  const b = await ambiente.pessoa();
+  const primeira = await conectar(a);
+  const segunda = await conectar(b);
+  const documento = ambiente.novoId();
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_entries (owner_id, id, name, modified_at, channel) VALUES ($1, $2, 'Reunião sintética', now(), 'timbro')",
+    [a.titular, documento],
+  );
+  await ambiente.comoAdmin(
+    "INSERT INTO drive_transcripts (owner_id, id, content, stored_size) VALUES ($1, $2, '{}'::jsonb, 2)",
+    [a.titular, documento],
+  );
+  const listaA = await a.consulta("conexoesDeTranscricao");
+  expect(listaA.status).toBe(200);
+  expect(listaA.corpo.data.devices).toEqual([
+    expect.objectContaining({ id: primeira.aparelho, name: "Aparelho sintético" }),
+  ]);
+  expect(JSON.stringify(listaA.corpo)).not.toContain(segunda.aparelho);
+  const recusa = await b.comando("encerrarConexaoDeTranscricao", {
+    changes: { device_id: { next: primeira.aparelho } },
+  });
+  expect(recusa.corpo.receipt.code).toBe("nao_encontrado");
+  const resultado = await a.comando("encerrarConexaoDeTranscricao", {
+    changes: { device_id: { next: primeira.aparelho } },
+  });
+  expect(resultado.corpo.receipt.result).toBe("applied");
+  const pedido = new Request(`${ORIGEM}/api/v1/timbro/account`, {
+    headers: { authorization: `Bearer ${primeira.acesso}` },
+  });
+  expect(await primeira.identidade.sessaoDe(pedido, ambiente.relogio.agora())).toBeNull();
+  expect(
+    await ambiente.comoAdmin("SELECT id FROM drive_transcripts WHERE owner_id = $1", [a.titular]),
+  ).toEqual([{ id: documento }]);
+  expect((await b.consulta("conexoesDeTranscricao")).corpo.data.devices).toHaveLength(1);
 });

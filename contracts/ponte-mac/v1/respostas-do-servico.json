@@ -4341,5 +4341,37 @@
         "last_change": null
       }
     }
+  },
+  {
+    "caso": "a ponte entrega a conexão de transcrição sem campos extras",
+    "consulta": "conexoesDeTranscricao",
+    "status": 200,
+    "servico": {
+      "data": {
+        "devices": [
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Aparelho sintético",
+            "app_version": "0.1.0",
+            "last_contact_at": "2026-03-16T14:00:00Z",
+            "last_received_at": null,
+            "extra": "descartar"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "devices": [
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Aparelho sintético",
+            "app_version": "0.1.0",
+            "last_contact_at": "2026-03-16T14:00:00Z",
+            "last_received_at": null
+          }
+        ]
+      }
+    }
   }
 ]
