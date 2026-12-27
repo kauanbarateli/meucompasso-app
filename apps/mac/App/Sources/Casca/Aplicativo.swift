@@ -56,10 +56,16 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         #endif
 
         let ligacao = ligar(abrirExterno: abrirExterno)
+        let copia = (ligacao.servico as? ClienteDaAPI).map {
+            let identificador = pacoteDoApp.bundleIdentifier ?? Identidade.identificador
+            return CopiaNoMac(cliente: $0, pasta: pastaDeDados().appendingPathComponent("copias", isDirectory: true),
+                              chaveiro: Chaveiro(servico: identificador + ".dados"))
+        }
+        let servico = copia.map { $0 as any Servico } ?? ligacao.servico
         let casca = Casca(
             pacote: Pacote(raiz: recursos.appendingPathComponent("pacote")),
-            servico: ligacao.servico, entrada: ligacao.entrada, aceite: ligacao.aceite,
-            abrirExterno: abrirExterno)
+            servico: servico, entrada: ligacao.entrada, aceite: ligacao.aceite,
+            copia: copia, abrirExterno: abrirExterno)
         if let cliente = ligacao.servico as? ClienteDaAPI,
             let origem = texto("OrigemDoArmazenamento"), let bucket = texto("BucketDoArmazenamento")
         {
@@ -183,7 +189,8 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             origem: endereco,
             aparelho: Aparelho(nome: Host.current().localizedName ?? "Mac", versao: versao),
             cofre: chaveiro, abrir: { url in await abrirExterno(url) },
-            voltou: { [weak self] in await self?.voltarParaAFrente() }, aoReceber: aoReceber)
+            voltou: { [weak self] in await self?.voltarParaAFrente() }, aoReceber: aoReceber,
+            aoRetomarLeitura: { [weak self] in await self?.revalidarLeituras() })
         guard let cliente = ClienteDaAPI(origem: endereco, portador: acesso, versoes: versoes) else {
             return semServico
         }
@@ -198,6 +205,10 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    private func revalidarLeituras() {
+        casca?.webView.evaluateJavaScript("window.dispatchEvent(new Event('focus'))", completionHandler: nil)
+    }
+
     private func apagarDados() async {
         let dados = WKWebsiteDataStore.default()
         await dados.removeData(
@@ -206,6 +217,10 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             UserDefaults.standard.removePersistentDomain(forName: identificador)
         }
         for item in Acesso.itensDoCofre { try? chaveiro.apagar(item) }
+        if let identificador = pacoteDoApp.bundleIdentifier {
+            let chavesDosDados = Chaveiro(servico: identificador + ".dados")
+            for item in (try? chavesDosDados.nomes()) ?? [] { try? chavesDosDados.apagar(item) }
+        }
         try? FileManager.default.removeItem(at: pastaDeDados())
         print("dados apagados")
         exit(0)

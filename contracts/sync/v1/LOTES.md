@@ -7,7 +7,7 @@ A parte da sincronização no contrato. O envelope do comando, o recibo e a recu
 | `POST /api/v1/sync/lote` | `lote.schema.json`: comandos na ordem da fila | `lote-resposta.schema.json`: um recibo ou uma recusa por comando, ou a recusa do pedido inteiro |
 | `POST /api/v1/sync/recebimento` | `recebimento.schema.json`: mudanças a partir de um cursor | `recebimento-resposta.schema.json`: página de mudanças, cursor vencido ou recusa |
 
-As duas rotas são a proposta deste contrato dentro de `/api/v1/sync/…`. Ainda não há serviço atrás delas.
+A rota de recebimento serve a cópia de tarefas. A anotação `x-copia` do pedido liga a fonte à consulta que define a capacidade e à visão de dados do servidor. A rota de envio em lote continua prevista no contrato.
 
 ## Envio
 
@@ -28,7 +28,7 @@ Vem em `{ "request_id", "error" }`, sem recibo nenhum: nada do lote foi tratado.
 | `invalido` | Corta o lote ao meio até achar o comando que derruba o pedido. Ele vira "precisa de atenção" |
 | `indisponivel`, inclusive por época diferente, e qualquer outro | Guarda tudo e tenta mais tarde |
 
-No recebimento valem a primeira e a última linha.
+No recebimento valem a primeira e a última linha. `aceite_pendente` também pausa a leitura e preserva a cópia local.
 
 ## Recusa de um comando, sem recibo
 
@@ -61,14 +61,14 @@ O identificador só protege enquanto há recibo. O servidor o guarda por 90 dias
 
 ## Recebimento
 
-- **Cursor.** É opaco para o cliente e leva a época do diário. `null` pede a carga completa.
+- **Cursor.** É opaco para o cliente. Leva a época do diário, a posição de avanço e a cabeça vista quando a página foi lida. O servidor verifica a linha daquela cabeça pelo identificador da operação e pelo horário, ou pela ausência da linha. `null` pede a carga completa.
 - **`fields` traz o registro inteiro**, com todos os campos do tipo, e não só os que mudaram. O cliente substitui o registro, não junta.
 - **Página.** Até 500 registros e até 700 KB, o que vier primeiro, como limites de partida. Um registro sozinho sempre cabe. Cada registro aparece no máximo uma vez por página, com o estado mais novo. `has_more` diz se há outra.
 - **Página atrasada.** A resposta só vale se nenhuma outra página entrou no cliente desde o pedido. Comparar o cursor não basta: o nulo se repete a cada carga completa.
-- **Carga completa.** Vem com `snapshot: true`, em páginas. O cliente a junta à parte e só troca a cópia na última. Depois continua pelo diário, do ponto em que a carga começou.
-- **Cursor vencido.** O diário já foi podado ou a época mudou. O cliente refaz a carga sem tocar nas pendências.
+- **Carga completa.** Vem com `snapshot: true`, em páginas. O cliente aplica os registros e as exclusões da página à carga em andamento. Em uma carga de várias páginas, o servidor fecha a fotografia pelo diário desde o ponto de partida, ainda com `snapshot: true`. A última página publica a cópia conferida. A busca seguinte continua pelo diário desse ponto.
+- **Cursor vencido.** A cabeça vista ficou à frente do diário, a linha que a representa mudou, houve um buraco na numeração ou a época mudou. O cliente refaz a carga sem tocar nas pendências. Uma cabeça que já estava sem linha continua válida enquanto essa condição e a numeração forem preservadas.
 - **Exclusão.** Chega como mudança `delete`, sem campos.
 
 ## Época
 
-Muda quando o servidor é restaurado. O cliente a lê de toda página. Ao ver uma nova, o que tinha recibo e ainda não aparecia na cópia volta a ser enviado, com a mesma operação, e a exclusão que esperava pede conferência.
+O UUID da época permite forçar uma carga nova. O servidor também detecta a volta do diário pela cabeça vista, mesmo quando a época é a mesma. O cliente lê a época de toda página. Ao ver uma nova, o que tinha recibo e ainda não aparecia na cópia volta a ser enviado, com a mesma operação, e a exclusão que esperava pede conferência.

@@ -3,17 +3,25 @@
  * pastas da aplicação: tela ou rota nova já nasce coberta, e só sai da regra quem entrar na
  * lista de públicas, com o motivo.
  */
+
+import { fuso } from "@app/base/tempo";
 import { CAMINHOS_DO_TIMBRO } from "@app/reunioes/servidor";
 import { CAMINHOS_DE_ARQUIVOS } from "@app/servidor/arquivos";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { CONTA, MODULOS } from "../servidor/montagem.ts";
+import { CONTA, MODULOS, montagem } from "../servidor/montagem.ts";
 import { CAMINHOS_DA_AUTORIZACAO } from "../servidor/oauth.ts";
 import { PaginaPublica } from "../telas/conheca/pagina-publica.tsx";
 
 let cookie: string | null = null;
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(cookie ? { cookie } : {}),
+}));
+
+vi.mock("next/server.js", async (original) => ({
+  ...(await original<typeof import("next/server.js")>()),
+  // O pedido é exercitado no processo, e a prova aciona o executor montado explicitamente.
+  after: vi.fn(),
 }));
 
 const PUBLICAS: Record<string, string> = {
@@ -32,6 +40,8 @@ const PUBLICAS: Record<string, string> = {
   "/api/nova-senha": "o link de uso único autoriza definir a senha sem sessão",
   "/api/entrar": "abre a sessão",
   "/api/conta": "cria a conta e abre a sessão",
+  "/api/saude":
+    "diz só a versão no ar, para quem publica e vigia; o banco fica em /api/saude/banco",
   "/oauth/aceite": "exige pedido assinado e sessão, que a biblioteca confere",
   "/oauth/entrada": "é a entrada de quem chega por outro aplicativo",
   "/oauth/oauth2/authorize": "só encaminha para a entrada ou para a tela de autorização",
@@ -47,7 +57,10 @@ const enderecoDe = (arquivo: string) =>
   arquivo.replace("../app", "").replace(/\/(page|route)\.tsx?$/, "") || "/";
 
 const ARQUIVO_SINTETICO = "0190c3f4-7b1a-7000-8000-000000000001";
+const EXPORTACAO = "/api/v1/exportacao";
+const PARTE_SINTETICA = `${EXPORTACAO}/${ARQUIVO_SINTETICO}/1`;
 const POR_CAMINHO: Record<string, readonly string[]> = {
+  "/api/v1/exportacao/[[...parte]]": [EXPORTACAO, PARTE_SINTETICA],
   "/oauth/[...caminho]": CAMINHOS_DA_AUTORIZACAO,
   "/api/v1/timbro/[...caminho]": CAMINHOS_DO_TIMBRO.map(
     (prefixo) => `${prefixo}/${ARQUIVO_SINTETICO}`,
@@ -156,7 +169,9 @@ describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
           expect(await resposta.text()).toBe("");
           continue;
         }
-        const metodoInexistente = endereco === "/api/v1/consultas/[nome]" && metodo !== "GET";
+        const metodoInexistente =
+          (endereco === "/api/v1/consultas/[nome]" || endereco === PARTE_SINTETICA) &&
+          metodo !== "GET";
         expect([metodo, resposta.status]).toEqual([metodo, metodoInexistente ? 404 : 401]);
         const corpo = await resposta.text();
         if (corpo) expect(JSON.parse(corpo)).not.toHaveProperty("data");
@@ -211,9 +226,13 @@ const SEM_TRAVA: Record<string, string> = {
   "/oauth/oauth2/authorize": "não mostra nada da pessoa: encaminha para a tela presa",
   "/oauth/oauth2/token": "troca e renovação seguem, e o token só recebe aceite_pendente",
   "/aceite": "é a tela do aceite",
+  "/aceite/baixar-dados": "permite à pessoa abrir a sua cópia enquanto decide sobre o texto",
+  [EXPORTACAO]: "permite à pessoa pedir e consultar a sua cópia com aceite pendente",
+  [PARTE_SINTETICA]: "permite à pessoa baixar a sua própria parte com aceite pendente",
   "/api/aceite": "é onde se aceita",
   "/api/sair": "quem não aceita precisa conseguir sair",
   "/api/trabalhos": "é do agendador, sem sessão de pessoa",
+  "/api/saude/banco": "é de quem publica e vigia: pede o segredo de saúde e não lê dado de pessoa",
 };
 // Endereço desconhecido responde 404 a qualquer um: não há o que prender.
 const travadas = rotas.filter(
@@ -230,6 +249,63 @@ describe("com sessão e texto por aceitar", () => {
   it("a lista de exceções da trava não tem sobra", () => {
     const enderecos = rotas.map(({ endereco }) => endereco);
     expect(Object.keys(SEM_TRAVA).filter((livre) => !enderecos.includes(livre))).toEqual([]);
+  });
+
+  it("abre a tela de baixar dados do titular mesmo com aceite pendente", async () => {
+    cookie = pessoa.cookie;
+    const rota = privadas.find(({ endereco }) => endereco === "/aceite/baixar-dados");
+    if (!rota) throw new Error("Tela da cópia ausente do registro de rotas privadas.");
+    const { default: Pagina } = (await rota.carregar()) as {
+      default: () => Promise<{ type: unknown }>;
+    };
+    expect((await Pagina()).type).toBe("main");
+  });
+
+  it("pede, consulta e baixa uma parte real com aceite pendente, sempre pelo titular", async () => {
+    const email = `${ambiente.novoId()}@exemplo.invalid`;
+    const senha = "Frase sintética para a prova da cópia";
+    const titular = await ambiente.identidade.criarAcesso({
+      nome: "Pessoa sintética",
+      email,
+      senha,
+    });
+    await ambiente.banco.comoPessoa(titular, (banco) =>
+      CONTA.criar(banco, { titular, fuso: fuso("America/Sao_Paulo") }, ambiente.relogio.agora()),
+    );
+    const sessao = await ambiente.identidade.entrar({ email, senha });
+    const cabecalhos = { cookie: sessao, "x-app-account": titular };
+    const rota = privadas.find(({ endereco }) => endereco === EXPORTACAO);
+    if (!rota) throw new Error("API da cópia ausente do registro de rotas privadas.");
+    const { GET, POST } = (await rota.carregar()) as {
+      GET: (pedido: Request) => Promise<Response>;
+      POST: (pedido: Request) => Promise<Response>;
+    };
+    const pedido = await POST(
+      new Request(`${ORIGEM}${EXPORTACAO}`, {
+        method: "POST",
+        headers: { ...cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify({ password: senha }),
+      }),
+    );
+    expect(pedido.status).toBe(200);
+    expect(await pedido.json()).toMatchObject({ data: { status: "preparing" } });
+    await montagem().executor.executar();
+
+    const resposta = await GET(new Request(`${ORIGEM}${EXPORTACAO}`, { headers: cabecalhos }));
+    expect(resposta.status).toBe(200);
+    const { data } = (await resposta.json()) as {
+      data: { status: string; parts: { url: string }[] };
+    };
+    expect(data.status).toBe("ready");
+    const parte = data.parts[0]?.url;
+    if (!parte) throw new Error("A parte da cópia sintética está ausente.");
+    const arquivo = await GET(new Request(`${ORIGEM}${parte}`, { headers: cabecalhos }));
+    expect(arquivo.status).toBe(200);
+    expect(arquivo.headers.get("content-type")).toBe("application/x-tar");
+    await arquivo.arrayBuffer();
+    expect(
+      (await GET(new Request(`${ORIGEM}${parte}`, { headers: pessoa.cabecalhos }))).status,
+    ).toBe(404);
   });
 
   it.each(travadas.filter(({ arquivo }) => arquivo.endsWith("page.tsx")))(

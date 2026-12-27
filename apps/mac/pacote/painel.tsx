@@ -9,6 +9,7 @@ import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
   Painel,
+  type ReferenciaDaLeitura,
   type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
@@ -19,11 +20,24 @@ import {
   ListaDeTarefas,
 } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
-import { createElement } from "react";
+import { createContext, createElement, useContext } from "react";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
 
+const ReferenciaDoPainel = createContext<ReferenciaDaLeitura | null>(null);
+export const ProvedorDaReferenciaDoPainel = ReferenciaDoPainel.Provider;
+
+const acompanhamento = blocoDeTarefasDeHoje.acompanhamento;
 export const BLOCOS: readonly BlocoDoPainel[] = [
-  blocoDeTarefasDeHoje,
+  {
+    ...blocoDeTarefasDeHoje,
+    acompanhamento: {
+      ...acompanhamento,
+      useLeitura() {
+        const referencia = useContext(ReferenciaDoPainel);
+        return { ...acompanhamento.useLeitura(), referencia };
+      },
+    },
+  },
   blocoDeHabitos,
   blocoDoDriveNoMac,
   blocoDeLeituraAtual,

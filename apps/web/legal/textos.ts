@@ -19,6 +19,9 @@ export const TEXTOS: Record<Documento, readonly VersaoDeTexto[]> = {
 export const versaoAtual = (documento: Documento): VersaoDeTexto =>
   TEXTOS[documento].at(-1) as VersaoDeTexto;
 
+export const pendenciasDePublicacao = (textos = TEXTOS): string[] =>
+  Object.values(textos).flatMap((versoes) => versoes.at(-1)?.pendenciasDePublicacao ?? []);
+
 /** O número atual de cada texto: é o que o cadastro pede que se aceite. */
 export const textosAtuais = (): Record<string, number> =>
   Object.fromEntries(

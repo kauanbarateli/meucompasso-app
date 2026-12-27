@@ -7,7 +7,7 @@ podem se sobrepor e uma lacuna pode ter duração zero.
 - `dominio.ts` confere identidades e ordem na linha do tempo.
 - `contrato.ts` confere a forma dos pedidos e expõe códigos estáveis.
 - `servidor.ts` oferece as rotas de autorização, consulta e recebimento, e
-  declara exportação, exclusão e inventário. A credencial usa
+  declara exportação paginada das publicações, exclusão e inventário. A credencial usa
   `transcricoes.publicar` e só alcança publicações da própria conta e cliente.
 
 A transação grava documento, chave de entrega e trabalho pendente de indexação

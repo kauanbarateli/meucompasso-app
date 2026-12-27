@@ -14,6 +14,7 @@ import { habitosNoServidor } from "@app/habitos/servidor";
 import { reunioesNoServidor } from "@app/reunioes/servidor";
 import { type Api, criarApi, type FontesDaApi, recusarPorVersao } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
+import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { criarSegredos, lerChaves } from "@app/servidor/segredos";
@@ -21,6 +22,7 @@ import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
 // Com a extensão, o Node sem o Next também resolve: o roteiro da autorização monta a rota.
 import { after } from "next/server.js";
+import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { exigidos } from "../legal/textos.ts";
 import { CAPACIDADES_DOS_APLICATIVOS } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
@@ -41,6 +43,7 @@ export const MODULOS = [
   bibliotecaNoServidor,
   arquivosNoServidor,
   reunioesNoServidor,
+  moduloDosPacotes,
   moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
   moduloDoAssistente({
     fontes: [
@@ -84,6 +87,7 @@ function exigirAmbiente(nome: string): string {
 
 interface Montagem {
   api: Api;
+  apiDeExportacao: ReturnType<typeof criarApiDeExportacao>;
   fontes: FontesDaApi & { armazenamento?: ArmazenamentoDaWeb["porta"] };
   armazenamento: ArmazenamentoDaWeb | undefined;
   /**
@@ -122,6 +126,7 @@ function montar(): Montagem {
   const chaves = process.env.CONEXOES_CHAVES ? lerChaves(process.env.CONEXOES_CHAVES) : null;
   const simulados =
     process.env.NODE_ENV !== "production" && chaves ? provedoresDeDesenvolvimento(origem) : [];
+  const aceitesExigidos = exigidos();
   const reais = chaves
     ? provedoresConfigurados(
         process.env,
@@ -132,7 +137,7 @@ function montar(): Montagem {
   const conexoes = criarConexoes({
     banco,
     conta: CONTA,
-    aceitesExigidos: exigidos(),
+    aceitesExigidos,
     provedores: [
       ...simulados.filter((p) => !reais.some((real) => real.servico === p.servico)),
       ...reais,
@@ -154,20 +159,8 @@ function montar(): Montagem {
       }),
     }),
   ]);
-  const executor = criarExecutor({
-    // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
-    // Cabem os cinco de cada módulo e a tomada.
-    banco: bancoDoExecutor,
-    conta: CONTA,
-    modulos,
-    relogio,
-    ids,
-    chave,
-    registrar,
-    ...(armazenamento && { armazenamento: armazenamento.porta }),
-  });
-  const fontes = {
-    aceitesExigidos: exigidos(),
+  const fontes: Montagem["fontes"] = {
+    aceitesExigidos,
     banco,
     sessoes: identidade,
     conta: CONTA,
@@ -181,10 +174,27 @@ function montar(): Montagem {
     ...(armazenamento && { armazenamento: armazenamento.porta }),
     versoesMinimas: VERSOES_MINIMAS,
   };
+  const exportacao = criarExportacao(fontes, {
+    exclusoes: FORA_DA_EXPORTACAO,
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
+  });
+  const executor = criarExecutor({
+    // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
+    // Cabem os cinco de cada módulo e a tomada.
+    banco: bancoDoExecutor,
+    conta: CONTA,
+    modulos: comConfigurados(modulos, [exportacao.modulo]),
+    relogio,
+    ids,
+    chave,
+    registrar,
+    ...(armazenamento && { armazenamento: armazenamento.porta }),
+  });
+  const apiDeExportacao = criarApiDeExportacao(fontes, identidade, exportacao);
   const api = criarApi(fontes);
   const apiDaPintura = (sessao: Sessao) =>
     criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
-  const rotasDeConexao = criarRotasDeConexao({ ...fontes, conexoes });
+  const rotasDeConexao = criarRotasDeConexao({ ...fontes, aceitesExigidos, conexoes });
   const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
   const enviarEmail: EnviarEmail | undefined = caixaDeEmail
     ? (mensagem) => {
@@ -211,6 +221,7 @@ function montar(): Montagem {
     : undefined;
   return {
     api,
+    apiDeExportacao,
     fontes,
     apiDaPintura,
     executor,

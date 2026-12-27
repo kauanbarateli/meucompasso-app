@@ -17,6 +17,8 @@ enum RespostaDoContrato {
         "sem_sessao": "Entre de novo para continuar.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "aceite_pendente": "Há um texto novo para aceitar.",
+        "conta_suspensa": "A conta está suspensa.",
+        "conta_excluida": "A conta foi excluída.",
         "nao_encontrado": "Registro não encontrado.",
         "conflito_de_recibo": "Esta operação já foi enviada com outro conteúdo.",
         "operacao_anterior_desconhecida": "Envie antes a alteração anterior e tente de novo.",
@@ -133,11 +135,18 @@ enum RespostaDoContrato {
 
     private static let camposDaTarefa: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
-        "due_on": .nulavel(dia), "status": .um(["open", "in_progress", "paused", "done", "cancelled"]),
+        "due_on": .nulavel(dia), "status": .um(TarefaEmCopia.situacoesConhecidas),
     ]
     /// A conclusão falta no detalhe de quem não concluiu.
     private static let tarefa = Formato.objeto(
         camposDaTarefa, opcionais: ["due_time": .nulavel(hora), "completed_at": .nulavel(instante)])
+    /// Só a lista leva a posição: é por ela que o Quadro guarda a ordem dos cartões.
+    private static let tarefaDaLista = Formato.objeto(
+        camposDaTarefa,
+        opcionais: [
+            "due_time": .nulavel(hora), "completed_at": .nulavel(instante),
+            "position": .nulavel(.como("[0-9a-f]{32}")),
+        ])
     private static let tarefaDeHoje = Formato.objeto(
         camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 },
         opcionais: ["due_time": .nulavel(hora)])
@@ -240,7 +249,7 @@ enum RespostaDoContrato {
             "concluidas": .inteiro,
         ]),
         "detalheDaTarefa": .nulavel(tarefa),
-        "listaDeTarefas": .objeto(["tarefas": .lista(tarefa)]),
+        "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
         "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
         "agendaDoPainel": .objeto(resumoDaAgenda),

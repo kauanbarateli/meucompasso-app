@@ -129,6 +129,8 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
       GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT USAGE ON SCHEMA sync_meta TO ${papel};
+      GRANT SELECT ON sync_meta.journal_epoch TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
       GRANT UPDATE ON recovery.state TO ${papel};
       GRANT DELETE ON recovery.changes TO ${papel};
@@ -285,7 +287,7 @@ it.each(["trecho", "resumo da completa", "lista de arquivos", "pg_dump"] as cons
           "SELECT seq::text FROM recovery.changes ORDER BY recovery.changes.seq",
         );
       const anterior = await lerTrilha();
-      const ultimaTabela = '"storage_private"."removal_queue"';
+      const ultimaTabela = '"sync_meta"."journal_epoch"';
       const noDump = etapa === "pg_dump";
 
       const tabela = etapa === "lista de arquivos" ? "public.stored_versions" : "public.tasks";
@@ -336,6 +338,47 @@ it.each(["trecho", "resumo da completa", "lista de arquivos", "pg_dump"] as cons
       expect(numeroDoUltimoPonto(armazem)).toBe(1);
       expect(armazem.listar("pontos/")).toHaveLength(1);
       expect(await lerTrilha()).toEqual(anterior);
+    } finally {
+      await fechar();
+    }
+  },
+);
+
+it.each(["USAGE ON SCHEMA sync_meta", "SELECT ON sync_meta.journal_epoch"] as const)(
+  "a cópia preserva o ponto sem %s e retoma ao devolver o acesso à época",
+  async (acesso) => {
+    const origem = await cenario.origem();
+    const { servidor, admin, papel, fechar } = await leitorDaCopia(origem);
+    const { armazem } = destino();
+    const rodar = (minutos: number) =>
+      copiar({
+        origem: servidor,
+        armazem,
+        armazenamento: cenario.arquivos,
+        agora: () => DEPOIS(minutos),
+        completa: true,
+      });
+    try {
+      const anterior = await rodar(0);
+      await admin.query("UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
+      const trilha = () =>
+        cenario.sql(origem.base, "SELECT seq::text FROM recovery.changes ORDER BY seq");
+      const pendentes = await trilha();
+      expect(pendentes.length).toBeGreaterThan(0);
+
+      await admin.query(`REVOKE ${acesso} FROM ${papel}`);
+      await expect(rodar(5)).rejects.toMatchObject({
+        code: "42501",
+        tabela: "sync_meta.journal_epoch",
+      });
+      expect(numeroDoUltimoPonto(armazem)).toBe(anterior.ponto);
+      expect(await trilha()).toEqual(pendentes);
+
+      await admin.query(`GRANT ${acesso} TO ${papel}`);
+      const nova = await rodar(6);
+      expect(nova.ponto).toBeGreaterThan(anterior.ponto);
+      expect(numeroDoUltimoPonto(armazem)).toBe(nova.ponto);
+      expect(await trilha()).toEqual([]);
     } finally {
       await fechar();
     }
@@ -486,6 +529,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     email: "a@exemplo.invalid",
     conteudo: pdf("catálogo"),
   });
+  // A migração já fornece a única linha da época. A atualização viaja no trecho.
+  await cenario.sql(origem.base, "UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
+
   // As tabelas que a API desse ensaio não aciona ainda precisam de um exemplar.
   for (const sql of [
     `INSERT INTO identity.jwks ("publicKey", "privateKey", "createdAt")
@@ -515,6 +561,13 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          (owner_id, id, kind, provider, connection_id, content, changed_channel, changed_at, proposed_at)
        SELECT owner_id, gen_random_uuid(), 'enviar', 'simulado', gen_random_uuid(), '{}', 'web', now(), now()
          FROM accounts LIMIT 1`,
+    `INSERT INTO account_exports (owner_id, id, requested_at, source_plan)
+       SELECT owner_id, gen_random_uuid(), now(), ARRAY['identidade:perfil'] FROM accounts LIMIT 1`,
+    `INSERT INTO account_export_files (owner_id, export_id, attempt_id, kind, source, position, size)
+       SELECT owner_id, id, gen_random_uuid(), 'fragment', 0, 1, 1 FROM account_exports LIMIT 1`,
+    `INSERT INTO account_export_file_plan (owner_id, export_id, position, metadata)
+       SELECT owner_id, id, 1, '{"name":"arquivo sintético"}' FROM account_exports LIMIT 1`,
+
     `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
          changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), 'tarefas', 'prova', TRUE, 1, now(), 'web'

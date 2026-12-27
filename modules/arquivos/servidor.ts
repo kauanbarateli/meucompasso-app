@@ -5,6 +5,7 @@ import type { ArmazenamentoDeArquivos } from "@app/conectores/armazenamento";
 import type { Banco } from "@app/servidor/banco";
 import {
   type Alteracao,
+  CANAIS,
   type Campos,
   type Canal,
   type ComandoComImpedimento,
@@ -13,6 +14,7 @@ import {
   definirServidor,
   type Entidade,
   type Impedimento,
+  parteDaContaPorId,
   type Trabalho,
   type Transacao,
 } from "@app/servidor/modulo";
@@ -32,6 +34,7 @@ import {
   ITENS_POR_PASTA,
   itensParaExcluir,
   itensParaRestaurar,
+  PROFUNDIDADE_MAXIMA,
   verificarDestino,
 } from "./dominio.ts";
 
@@ -526,6 +529,100 @@ const inventarioDeTranscricoes: DeclaracaoDeTabela = {
   prazo: "Enquanto estiver no Drive. A lixeira é limpa após trinta dias ou quando você a esvazia.",
   recebe: ["hospedagem", "banco"],
 };
+const itensNaCopia = parteDaContaPorId(
+  "itens-do-drive",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("drive_entries")
+      .select([
+        "id",
+        "parent_id",
+        "object_id",
+        "name",
+        "version",
+        "modified_at",
+        "channel",
+        "trash_id",
+        "deleted_at",
+        sql<string>`coalesce((
+          WITH RECURSIVE pastas AS (
+            SELECT p.id, p.parent_id, p.name, 1 AS nivel
+            FROM drive_entries p
+            WHERE p.owner_id = drive_entries.owner_id AND p.id = drive_entries.parent_id
+            UNION ALL
+            SELECT p.id, p.parent_id, p.name, caminho.nivel + 1
+            FROM drive_entries p JOIN pastas caminho ON p.id = caminho.parent_id
+            WHERE p.owner_id = drive_entries.owner_id AND caminho.nivel < ${PROFUNDIDADE_MAXIMA}
+          )
+          SELECT string_agg(name, ' / ' ORDER BY nivel DESC) FROM pastas
+        ), 'Raiz do Drive')`.as("folder_path"),
+        sql<string | null>`CASE WHEN EXISTS (
+          SELECT 1 FROM drive_transcripts t WHERE t.owner_id = drive_entries.owner_id AND t.id = drive_entries.id
+        ) THEN 'timbro' ELSE origin END`.as("origin"),
+        sql<string>`CASE WHEN object_id IS NULL AND NOT EXISTS (
+          SELECT 1 FROM drive_transcripts t WHERE t.owner_id = drive_entries.owner_id AND t.id = drive_entries.id
+        ) THEN 'folder' ELSE 'file' END`.as("kind"),
+      ])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    data: "modified_at",
+    leitura: {
+      titulo: "Organização do Drive",
+      arquivo: "organizacao-do-drive",
+      omitir: ["parent_id", "trash_id"],
+      campos: {
+        name: { rotulo: "Nome atual" },
+        folder_path: { rotulo: "Pasta" },
+        object_id: { rotulo: "Arquivo", formato: "arquivo-da-copia" },
+        kind: {
+          rotulo: "Tipo",
+          codigos: ["folder", "file"],
+          valores: { folder: "Pasta", file: "Arquivo" },
+        },
+        origin: {
+          rotulo: "Origem",
+          codigos: [ORIGEM_ENVIO, "timbro"],
+          valores: { [ORIGEM_ENVIO]: "Envio de arquivo", timbro: "Transcrição" },
+        },
+        modified_at: { rotulo: "Alterado em", formato: "instante" },
+        deleted_at: { rotulo: "Exclusão", formato: "instante" },
+        channel: {
+          rotulo: "Canal da alteração",
+          codigos: CANAIS,
+          valores: {
+            web: "Navegador",
+            mac: "App do Mac",
+            timbro: "Timbro",
+            assistente: "Assistente",
+            agente: "Agente",
+            trabalho: "Trabalho em segundo plano",
+          },
+        },
+      },
+    },
+  },
+);
+
+const transcricoesNaCopia = parteDaContaPorId(
+  "transcricoes",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("drive_transcripts")
+      .select(["id", "version", "content", "stored_size"])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    leitura: {
+      titulo: "Transcrições de reuniões",
+      arquivo: "transcricoes-de-reunioes",
+      campos: {
+        content: { rotulo: "Transcrição autorizada" },
+        stored_size: { rotulo: "Tamanho em bytes" },
+      },
+    },
+  },
+);
 
 export function criarArquivosNoServidor(opcoes?: {
   disponivel?: boolean;
@@ -535,6 +632,10 @@ export function criarArquivosNoServidor(opcoes?: {
   return definirServidor({
     id: "arquivos",
     inventario: [...inventario, inventarioDeTranscricoes],
+    rotulosDeCapacidade: {
+      [LER]: "Ler o Drive",
+      [ESCREVER]: "Organizar e alterar arquivos e pastas",
+    },
     finalidadesDeArquivo: {
       drive_pdf: { ...FINALIDADES_DRIVE.drive_pdf, lerEntrada: lerEntradaDeArquivo },
       drive_imagem: { ...FINALIDADES_DRIVE.drive_imagem, lerEntrada: lerEntradaDeArquivo },
@@ -567,6 +668,8 @@ export function criarArquivosNoServidor(opcoes?: {
       },
     },
     dadosDaConta: {
+      // As versões e os bytes já entram pela guarda comum. Aqui saem a organização e os vínculos.
+      partes: [itensNaCopia, transcricoesNaCopia],
       async exportar(contexto: Contexto) {
         const drive = await carregarDrive(contexto);
         const { banco, titular } = contexto;
