@@ -1,8 +1,12 @@
-provas/foco-tipos-diagnostico (42c6662b831a987d343ce0ba6c242d6a114c91fe): VERMELHO
+provas/foco-tipos-diagnostico (7e19fd4ad73cdc12ff48331de9e5ef47872ca39d): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 22 s
+tipos: failure, 24 s
   $ tsc -b
+  apps/web/tests/marcadores-do-diagnostico.test.ts(30,51): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'PropertyKey'.
+    Type 'undefined' is not assignable to type 'PropertyKey'.
+  apps/web/tests/rota-privada.banco.test.ts(146,34): error TS2741: Property 'contadores' is missing in type '{ tratar: (pedido: Request) => Promise<Response>; }' but required in type 'Api'.
+  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
   apps/mac/pacote/casca.tsx:1:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Sort these imports.
@@ -44,7 +48,3 @@ tipos: failure, 22 s
        3  3 │   let banco: Banco | undefined;
   apps/web/roteiro/memoria/principal.tsx:2:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━
     × Sort these imports.
-      1 │ import "@app/ui/estilos.css";
-    > 2 │ import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
-        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    > 3 │ import { fuso, instante } from "@app/base/tempo";
