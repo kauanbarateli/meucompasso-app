@@ -1,4 +1,4 @@
-provas/so-mac-swift-m15-janela (75fc876f384e985bf8c6065bcb96a1852e531c98): VERMELHO
-minutos: 0
+provas/so-mac-swift-m15-janela (ac26f2e350030d6c707baa3c6dc7de7da36fd1c0): VERDE
+minutos: 2
 Só o Mac (swift): o Linux não rodou nesta rodada
-sem relatório: swift (não rodou: em geral, faltou máquina da Apple; mande de novo)
+swift: success, 79 s, 141 passaram, 0 falharam, 2 pulados
