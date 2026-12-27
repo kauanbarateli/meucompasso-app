@@ -16,7 +16,13 @@ export default defineConfig<OpcoesDoRoteiro>({
   workers: 1,
   fullyParallel: false,
   forbidOnly: true,
-  use: { baseURL, casca: "next", locale: "pt-BR", viewport: { width: 1440, height: 900 } },
+  use: {
+    baseURL,
+    casca: "next",
+    locale: "pt-BR",
+    timezoneId: "America/Sao_Paulo",
+    viewport: { width: 1440, height: 900 },
+  },
   projects: [
     { name: "senha-chromium" },
     { name: "senha-safari", use: { ...devices["Desktop Safari"] } },
