@@ -1,0 +1,120 @@
+{
+  "preparo": {
+    "server_version": "18.7 (70668ff2)",
+    "acessoMs": 3573,
+    "migracaoMs": 2955,
+    "ligadosNoModelo": [],
+    "esperaMs": 60,
+    "copiasDoModeloMs": [
+      332,
+      99,
+      99
+    ],
+    "papeis": [
+      {
+        "rolname": "app_migrator",
+        "rolsuper": false,
+        "rolbypassrls": true,
+        "rolcreatedb": false,
+        "rolcreaterole": true
+      },
+      {
+        "rolname": "app_person",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolcreatedb": false,
+        "rolcreaterole": false
+      },
+      {
+        "rolname": "app_service",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolcreatedb": false,
+        "rolcreaterole": false
+      },
+      {
+        "rolname": "postgres",
+        "rolsuper": false,
+        "rolbypassrls": true,
+        "rolcreatedb": true,
+        "rolcreaterole": true
+      }
+    ]
+  },
+  "sono": {
+    "idaEVoltaMs": 58,
+    "tarefasNaLista": "de 20 a 32",
+    "ciclos": [
+      {
+        "ciclo": 1,
+        "dormiu": true,
+        "primeiroMs": 2170,
+        "conexaoNovaMs": 949,
+        "consultaMs": [
+          476,
+          479,
+          479,
+          474,
+          475
+        ],
+        "gravacaoMs": [
+          915,
+          893,
+          891
+        ],
+        "bytesPorConsulta": 3271,
+        "bytesPorGravacao": 2113
+      },
+      {
+        "ciclo": 2,
+        "dormiu": true,
+        "primeiroMs": 2055,
+        "conexaoNovaMs": 932,
+        "consultaMs": [
+          474,
+          476,
+          481,
+          476,
+          478
+        ],
+        "gravacaoMs": [
+          915,
+          895,
+          909
+        ],
+        "bytesPorConsulta": 3607,
+        "bytesPorGravacao": 2113
+      },
+      {
+        "ciclo": 3,
+        "dormiu": true,
+        "primeiroMs": 1641,
+        "conexaoNovaMs": 889,
+        "consultaMs": [
+          467,
+          459,
+          460,
+          463,
+          462
+        ],
+        "gravacaoMs": [
+          881,
+          867,
+          875
+        ],
+        "bytesPorConsulta": 3943,
+        "bytesPorGravacao": 2113
+      }
+    ]
+  },
+  "consumo": {
+    "acordadoPrevistoS": 1398,
+    "computacaoPrevistaS": 350,
+    "neon": {
+      "computacao_s": 111,
+      "ativo_s": 436,
+      "saida_bytes": 0,
+      "atrasoMin": 0
+    }
+  }
+}
