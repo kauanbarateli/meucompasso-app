@@ -27,6 +27,7 @@ enum RespostaDoContrato {
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
         "sem_permissao": "Este acesso não permite essa ação.",
+        "dia_sem_marca": "Este dia não recebe marca.",
         "nome_repetido": "Já existe um item com este nome na pasta.",
         "pasta_cheia": "A pasta está cheia.",
         "destino_invalido": "O destino escolhido não está disponível.",
@@ -132,11 +133,14 @@ enum RespostaDoContrato {
 
     private static let camposDaTarefa: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
-        "due_on": .nulavel(dia), "status": .um(["open", "done"]),
+        "due_on": .nulavel(dia), "status": .um(["open", "in_progress", "paused", "done", "cancelled"]),
     ]
-    private static let tarefa = Formato.objeto(camposDaTarefa)
+    /// A conclusão falta no detalhe de quem não concluiu.
+    private static let tarefa = Formato.objeto(
+        camposDaTarefa, opcionais: ["due_time": .nulavel(hora), "completed_at": .nulavel(instante)])
     private static let tarefaDeHoje = Formato.objeto(
-        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 })
+        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 },
+        opcionais: ["due_time": .nulavel(hora)])
 
     private static let hora = Formato.como("([01][0-9]|2[0-3]):[0-5][0-9]")
     private static let baseDoHorario = ["date": dia, "time_zone": fuso]
@@ -190,6 +194,13 @@ enum RespostaDoContrato {
         "page": .nulavel(.inteiro), "minutes": .nulavel(.positivo),
     ])
 
+    private static let iconeDoHabito = Formato.um(["target", "steps", "book", "graduation", "sprout", "flame"])
+    private static let habito = Formato.objeto([
+        "id": identificador, "version": .positivo, "nome": .texto, "icone": iconeDoHabito, "inicio": dia,
+        "metas": .lista(.objeto(["desde": dia, "vezes": .positivo])),
+        "paradas": .lista(.objeto(["motivo": .um(["pausa", "arquivo"]), "de": dia, "ate": .nulavel(dia)])),
+        "marcas": .lista(dia),
+    ])
     private static let politicaDaIa = Formato.como(#"[\s\S]{1,120}"#)
     private static let fonteDaIa = Formato.objeto([
         "source": .alternativas([
@@ -214,6 +225,16 @@ enum RespostaDoContrato {
             ])),
             "total_bytes": .inteiro, "trash_bytes": .inteiro,
         ], opcionais: ["uploads_available": .logico]),
+        "rotinaDeHabitos": .objeto(["hoje": dia, "fuso": fuso, "habitos": .lista(habito)]),
+        "listaDeHabitos": .objeto([
+            "habitos": .lista(.objeto([
+                "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            ]))
+        ]),
+        "detalheDoHabito": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            "weekly_target": .inteiro, "paused": .logico, "archived": .logico,
+        ])),
         "tarefasDeHoje": .objeto([
             "hoje": dia, "fuso": fuso, "tarefas": .lista(tarefaDeHoje), "abertas": .inteiro,
             "concluidas": .inteiro,

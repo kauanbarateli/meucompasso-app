@@ -55,6 +55,30 @@ const ENTIDADES = [
     ],
   },
   {
+    tipo: "habito",
+    tabela: "habits",
+    criar: "criarHabito",
+    editar: "editarHabito",
+    /** Hábito não se exclui: arquiva-se. */
+    excluir: null,
+    detalhe: "detalheDoHabito",
+    lista: "listaDeHabitos",
+    campo: "name",
+    valor: (titulo: string) => titulo,
+    parametrosDaLista: {},
+    listaVazia: { habitos: [] },
+    camposDeExclusao: {},
+    resto: { weekly_target: { next: 3 }, icon: { next: "target" } },
+    proprios: [
+      { comando: "pausarHabito", changes: { paused: { seen: false, next: true } } },
+      { comando: "retomarHabito", changes: { paused: { seen: true, next: false } } },
+      { comando: "arquivarHabito", changes: { archived: { seen: false, next: true } } },
+      { comando: "desarquivarHabito", changes: { archived: { seen: true, next: false } } },
+      { comando: "marcarDia", changes: { day_2026_03_16: { seen: false, next: true } } },
+      { comando: "desmarcarDia", changes: { day_2026_03_16: { seen: true, next: false } } },
+    ],
+  },
+  {
     tipo: "evento",
     tabela: "agenda_events",
     criar: "criarEvento",
@@ -225,16 +249,20 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
       observed_version: 1,
       changes: { [entidade.campo]: { seen: entidade.valor("De A"), next: entidade.valor("De B") } },
     });
-    const exclusao = await b.comando(entidade.excluir, {
-      entity_id: id,
-      observed_version: 1,
-      changes: entidade.camposDeExclusao,
-    });
+    const exclusao = entidade.excluir
+      ? [
+          await b.comando(entidade.excluir, {
+            entity_id: id,
+            observed_version: 1,
+            changes: entidade.camposDeExclusao,
+          }),
+        ]
+      : [];
     const proprios = [];
     for (const { comando, changes } of entidade.proprios) {
       proprios.push(await b.comando(comando, { entity_id: id, observed_version: 1, changes }));
     }
-    return [...consultas, edicao, exclusao, ...proprios].map(({ status, corpo }) => {
+    return [...consultas, edicao, ...exclusao, ...proprios].map(({ status, corpo }) => {
       const { request_id: _pedido, receipt, ...resto } = corpo;
       const { operation_id: _operacao, entity_id: _registro, ...recibo } = receipt ?? {};
       return { status, ...resto, recibo };
@@ -257,7 +285,11 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
             },
           ]
         : []),
-      ...[entidade.editar, entidade.excluir, ...entidade.proprios].map(() => ({
+      ...[
+        entidade.editar,
+        ...(entidade.excluir ? [entidade.excluir] : []),
+        ...entidade.proprios,
+      ].map(() => ({
         status: 200,
         recibo: expect.objectContaining({ result: "rejected", code: "nao_encontrado" }),
       })),
@@ -284,6 +316,7 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
       }
       const { data } = (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo;
       if (entidade.tipo === "reserva") return data.schedule;
+      if (entidade.tipo === "habito") return data.name;
       return (entidade.tipo === "evento" ? data.definition : data).title;
     };
     expect(await valorDoDetalhe(b)).toEqual(entidade.valor("De B"));
@@ -477,6 +510,24 @@ describe("toda tabela com dado de pessoa", () => {
           VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x', ${ambiente.novoId()}, '{}',
             now(), now(), 'web')`.execute(banco),
     );
+    // A marca e a pausa só nascem por comando do próprio titular.
+    const habitoDeA = ambiente.novoId();
+    for (const [comando, dados] of [
+      [
+        "criarHabito",
+        {
+          changes: { name: { next: "De A" }, weekly_target: { next: 3 }, icon: { next: "target" } },
+        },
+      ],
+      [
+        "marcarDia",
+        { observed_version: 1, changes: { day_2026_03_16: { seen: false, next: true } } },
+      ],
+      ["pausarHabito", { observed_version: 2, changes: { paused: { seen: false, next: true } } }],
+    ] as const) {
+      const feito = await a.comando(comando, { entity_id: habitoDeA, ...dados });
+      expect(feito.corpo.receipt.result).toBe("applied");
+    }
     const conexao = ambiente.novoId();
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,

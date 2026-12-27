@@ -487,6 +487,15 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM accounts LIMIT 1`,
     `INSERT INTO storage_private.removal_queue (storage_key, remove_after)
        VALUES (gen_random_uuid(), now() + interval '1 day')`,
+    `INSERT INTO habits (owner_id, id, name, started_on, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Hábito sintético', '2026-03-18', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO habit_goals (owner_id, habit_id, effective_from, weekly_target)
+       SELECT owner_id, id, '2026-03-16', 3 FROM habits`,
+    `INSERT INTO habit_marks (owner_id, habit_id, marked_on, created_at)
+       SELECT owner_id, id, '2026-03-18', now() FROM habits`,
+    `INSERT INTO habit_pauses (owner_id, habit_id, reason, starts_on)
+       SELECT owner_id, id, 'pause', '2026-03-19' FROM habits`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
        WHERE name = (SELECT min(name) FROM migrations.applied)`,
   ]) {
