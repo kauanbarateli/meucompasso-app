@@ -1,0 +1,4 @@
+provas/foco-chave-telas-509 (e3bc7f4cf4b40d40af6d7adec0c7e901b4af54cc): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 186 s, 124 passaram, 0 falharam, 44 pulados
