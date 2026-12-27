@@ -1,0 +1,9 @@
+provas/so-mac-swift-sync-tipos (d3220643280d1c8b2fe934fc3f8560e178ba9ff8): VERMELHO
+minutos: 2
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 63 s
+  error: SwiftCompile normal arm64 failed with a nonzero exit code. Command line:     cd apps
+  apps/mac/Packages/DadosLocais/Sources/RecebimentoDaCopia.swift:106:24: [1;31merror: [1;39mstatic property 'formatos' is not concurrency-safe because non-'Sendable' type '[String : (TarefaEmCopia) -> Bool]' may have shared mutable state[0;0m [#]8;;https://docs.swift.org/compiler/documentation/dia
+  [0;36m|[0;0m                        `- [1;31merror: [1;39mstatic property 'formatos' is not concurrency-safe because non-'Sendable' type '[String : (TarefaEmCopia) -> Bool]' may have shared mutable state[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/mutable-global-variab
+  error: Build failed
+  error: fatalError
