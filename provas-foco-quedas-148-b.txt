@@ -1,0 +1,49 @@
+provas/foco-quedas-148-b (5112d0d8db8db3d6730cce893f895e8de86d82a5): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 66 s, 351 passaram, 21 falharam, 0 pulados
+  1x os arquivos que a checagem lê deixam de fora toda pasta gerada, em qualquer nível ⇒ AssertionError: expected [ 'apps/mac/.next-uso*/saida.o', …(1) ] to deeply equal [ 'apps/mac/pacote/casca.ts' ] at /home/runner/work/meucompasso-app/meucompasso-app/config/fronteiras/tests/arquivos.test.ts:32:34 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta ⇒ AssertionError: expected [ 'abrirCofrePorRecuperacao', …(150) ] to deeply equal [ 'abrirCofrePorRecuperacao', …(150) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:22:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x cada página e seção registrada tem uma tela coberta pelo diagnóstico ⇒ AssertionError: Sem diagnóstico: /conta-suspensa, /ajustes/excluir-conta, /ajustes/timbro: expected [ '/conta-suspensa', …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/marcadores-do-diagnostico.test.ts:36:65 at file:///home/runner/work/meucompasso-app/m
+  1x reserva operações sem capacidade delegável ao Cofre ⇒ AssertionError: expected [ 'configurarCofre', …(4) ] to deeply equal [ 'configurarCofre', …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/operacoes-de-aplicativo.test.ts:9:41 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types
+  1x a política de agora termina na lista completa, com cada dado do inventário: o que é, para quê e até quando ⇒ AssertionError: expected [ Array(129) ] to deep equally contain { …(3) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:56:62 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x invalido sem recibo vira precisa de atenção, com a mensagem, e a pessoa decide ⇒ AssertionError: expected '019ca945-0a00-7065-a9c6-b94ee66cb895' to be '019ca945-0a00-7abb-9f2f-0a0bd2eb645e' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/sync/tests/recusa.test.ts:110:50 at process.processTicksAndRejections (node:internal/process/task_queues:10
+  1x a elegibilidade do endereço confirmado respeita conta e supressão ⇒ error: permission denied for table accounts at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app
+  1x encontrar sem trazer entre 201 itens, acha a última pelo título e pelo identificador, e nada é gravado ⇒ AssertionError: expected null to match object { titulo: 'Etapa 200' } at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/index.D5jWOaq
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(92) ] to deeply equal [ …(97) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:354:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.
+  1x a abertura acrescenta no máximo uma ida ao banco ⇒ AssertionError: antes: 8; depois: 10: expected 10 to be 9 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/painel-custo.banco.test.ts:52:69 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucom
+  1x sem cookie a rota /api/conexoes/google/seletor/retorno recusa todos os métodos ⇒ AssertionError: expected [ 'GET', 303 ] to deeply equal [ 'GET', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:235:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x com cookie inventado a rota /api/conexoes/google/seletor/retorno recusa todos os métodos ⇒ AssertionError: expected [ 'GET', 303 ] to deeply equal [ 'GET', 401 ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/privadas.banco.test.ts:235:43 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x com sessão e texto por aceitar a rota /api/conexoes/google/seletor/autorizar responde aceite_pendente em todos os métodos ⇒ AssertionError: expected [ 'POST', 503, { error: { …(2) } } ] to match object [ 'POST', 403, …(1) ] (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x com sessão e texto por aceitar a rota /api/conexoes/google/seletor/retorno responde aceite_pendente em todos os métodos ⇒ SyntaxError: Unexpected end of JSON input at JSON.parse (<anonymous>) at parseJSONFromBytes (node:internal/deps/undici/undici:3226:19) at successSteps (node:internal/deps/undici/undici:7169:27) at consumeBody (node:internal/deps/undici/undici:7175:9) at Response.json (node:internal/deps/undici/undic
+  1x tudo ou nada o que uma migração define só para si não vale na seguinte ⇒ error: table public.ficou_no_lugar has no primary key at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async migrar (/home/runner/work/meucompasso-a
+  1x só envia quem ainda tem a posse do trabalho retomado depois de a oitava posse vencer: não grava nem chama ⇒ AssertionError: expected { status: 'proposed', called_at: null } to deeply equal { Object (status, called_at) } at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/operacoes-corridas.banco.test.ts:194:31 at process.processTicksAndRejections (node:internal/process/task_queues
+  1x calendário autorizado continua sincronizado ao ficar oculto ⇒ TypeError: Cannot read properties of undefined (reading 'result') at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/calendarios-independentes.banco.test.ts:230:42 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wo
+  1x os eventos vão para a cópia só do titular e saem dela quando a conta é desconectada ⇒ TypeError: Cannot read properties of undefined (reading 'result') at comandar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/google-na-copia.banco.test.ts:86:18) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meuc
+  1x o calendário que deixa de aparecer leva os eventos para fora da cópia ⇒ TypeError: Cannot read properties of undefined (reading 'result') at comandar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/google-na-copia.banco.test.ts:86:18) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meuc
+  1x o calendário oculto para transcrição sai da cópia e volta ao ser exibido ⇒ TypeError: Cannot read properties of undefined (reading 'result') at comandar (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/google-na-copia.banco.test.ts:86:18) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meuc
+  1x G10 · corridas sorteadas: nada vivo, nada duplicado, nenhum erro do banco ⇒ AssertionError: expected { vivas: +0, rejeitados: [], …(2) } to deeply equal { vivas: +0, rejeitados: [], …(2) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/conexoes/sonda-rev3.banco.test.ts:393:75 at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+  diferença: +   "apps/mac/.next-uso*/saida.o",
+  diferença: +   "atalhos",
+  diferença: -   "atalhos",
+  diferença: -   "salvarAtalhos",
+  diferença: +   "salvarAtalhos",
+  diferença: - []
+  diferença: + [
+  diferença: +   "/conta-suspensa",
+  diferença: +   "/ajustes/excluir-conta",
+  diferença: +   "/ajustes/timbro",
+  diferença: + ]
+  diferença: +   "criarItemDoCofre",
+  diferença: +   "editarItemDoCofre",
+  diferença: -   "public.clickup_notice_channels",
+  diferença: -   "public.clickup_notice_events",
+  diferença: -   "public.clickup_notice_losses",
+  diferença: -   "public.clickup_notice_pending",
+  diferença: -   "public.clickup_notice_watermarks",
+  diferença: - 9
+  diferença: + 10
+  diferença: -   401,
+  diferença: +   303,
+  diferença: -   403,
+  diferença: +   503,
