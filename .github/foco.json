@@ -1,1 +1,1 @@
-{"roteiros": ["cor4-foco.spec.ts", "agenda.spec.ts"], "projetos": ["next", "memoria", "safari"], "vezes": 1, "testes": ["modules/agenda/tests"]}
+{"roteiros": ["cor4-foco.spec.ts", "exportacao.spec.ts", "agenda.spec.ts"], "projetos": ["next", "memoria", "safari"], "vezes": 1, "testes": ["modules/agenda/tests"]}
