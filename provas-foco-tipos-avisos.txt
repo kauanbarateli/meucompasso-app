@@ -1,30 +1,4 @@
-provas/foco-tipos-avisos (e3d6ae72cec5b0641d132bd07786bd576c673e3e): VERMELHO
+provas/foco-tipos-avisos (3a11ae56f5b338b80cc40cfda27350952f4ee38e): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 19 s
-  $ tsc -b
-  $ biome check --error-on-warnings .
-  Checked 1131 files in 792ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  ✖ tokens-visuais: modules/avisos/lib/avisos.css → line-height
-    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
-  ✖ tokens-visuais: modules/avisos/lib/avisos.css → margin
-    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
-  ✖ tokens-visuais: modules/avisos/lib/avisos.css → border-top
-    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
-  ✖ tokens-visuais: modules/avisos/lib/avisos.css → font-weight
-    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
-  ✖ tokens-visuais: modules/avisos/lib/avisos.css → outline
-    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
-  ✖ tokens-visuais: modules/avisos/lib/avisos.css → outline-offset
-    Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.
-  6 violação(ões) de fronteira.
-  [ELIFECYCLE] Command failed with exit code 1.
+tipos: success, 23 s
