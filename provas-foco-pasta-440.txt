@@ -1,0 +1,4 @@
+provas/foco-pasta-440 (d8bf31dac56269c3a6179037814499bb228baa98): VERDE
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 245 s, 52 passaram, 0 falharam, 56 pulados
