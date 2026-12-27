@@ -7,6 +7,7 @@ import { useHistoricoDoDialogo, useJanelaAberta } from "@app/cliente/interface";
 import { useMinhaConta } from "@app/conta/interface";
 import { RascunhoRecuperado, ResolverConflito } from "@app/tarefas/interface";
 import {
+  avisoSemServico,
   Botao,
   Dialogo,
   DialogoCabecalho,
@@ -14,22 +15,22 @@ import {
   DialogoRodape,
   Icone,
   type NomeIcone,
+  servicoDesteMac,
+  tituloSemServico,
 } from "@app/ui";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { CapturaPresaNaFila } from "./captura-presa.tsx";
 import type { EnvioNaTela, ResumoDoEnvio, SituacaoDoEnvio, TipoDaFila } from "./envio.ts";
-import { SERVICO_PARADO, servicoDesteMac } from "./servico-local.ts";
 
-const rotulos: Record<SituacaoDoEnvio, string> = {
+const rotulos: Record<Exclude<SituacaoDoEnvio, "sem_internet">, string> = {
   em_dia: "Tudo enviado",
-  sem_internet: "Sem internet",
   enviando: "Enviando",
   esperando: "Esperando para enviar",
   precisa_de_voce: "Precisa de você",
 };
 
 const rotulo = (situacao: SituacaoDoEnvio) =>
-  situacao === "sem_internet" && servicoDesteMac() ? SERVICO_PARADO : rotulos[situacao];
+  situacao === "sem_internet" ? tituloSemServico("Sem internet") : rotulos[situacao];
 
 const icones: Record<SituacaoDoEnvio, NomeIcone> = {
   em_dia: "marcado",
@@ -50,13 +51,10 @@ const contadas = (n: number) => (n === 1 ? "1 mudança" : `${n} mudanças`);
 export function fraseDoEnvio({ situacao, esperando }: ResumoDoEnvio): string {
   const espera = esperando === 1 ? "espera" : "esperam";
   if (situacao === "sem_internet") {
-    if (servicoDesteMac())
-      return esperando
-        ? `${contadas(esperando)} ${espera} o serviço deste Mac ligar.`
-        : `${SERVICO_PARADO}. Nada espera para sair.`;
-    return esperando
-      ? `${contadas(esperando)} ${espera} a internet.`
-      : "Sem internet. Nada espera para sair.";
+    if (!esperando)
+      return avisoSemServico("Sem internet. Nada espera para sair.", "Nada espera para sair.");
+    const oque = servicoDesteMac() ? "o serviço deste Mac ligar" : "a internet";
+    return `${contadas(esperando)} ${espera} ${oque}.`;
   }
   if (situacao === "enviando") return `Enviando ${contadas(esperando)}.`;
   if (situacao === "esperando") return `${contadas(esperando)} ${espera} para sair.`;

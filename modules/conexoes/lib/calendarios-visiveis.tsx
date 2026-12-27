@@ -1,7 +1,7 @@
 import type { Fuso } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, Esqueleto, Lista, Selecao } from "@app/ui";
+import { avisoSemServico, Botao, Esqueleto, Lista, Selecao } from "@app/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { respostaCalendariosDoGoogle } from "../contrato.ts";
 
@@ -60,7 +60,7 @@ export function CalendariosVisiveis({
       if (leitura === ultimaLeitura.current)
         avisarFalhaDaLeitura(
           erro instanceof FalhaDeDados && erro.codigo === "sem_resposta"
-            ? "Sem resposta. Confira a conexão com a internet."
+            ? avisoSemServico("Sem resposta. Confira a conexão com a internet.")
             : "Não foi possível carregar os calendários.",
         );
     }

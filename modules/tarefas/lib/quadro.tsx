@@ -574,16 +574,19 @@ function Cartao({
         data-movendo={movendo || undefined}
       >
         <div className="quadro-cartao-topo">
-          <input
-            type="checkbox"
-            aria-label={`Selecionar ${tarefa.title}`}
-            checked={selecao.escolhidos.has(tarefa.id)}
-            onChange={() => {}}
-            onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
-            onClick={(evento) =>
-              selecao.escolher(tarefa.id, { intervalo: evento.shiftKey, adicionar: true })
-            }
-          />
+          <span className="tarefas-selecionar">
+            <Selecao
+              somenteCaixa
+              superficie="janela"
+              rotulo={`Selecionar ${tarefa.title}`}
+              checked={selecao.escolhidos.has(tarefa.id)}
+              onChange={() => {}}
+              onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
+              onClick={(evento) =>
+                selecao.escolher(tarefa.id, { intervalo: evento.shiftKey, adicionar: true })
+              }
+            />
+          </span>
           {!tarefa.source ? (
             <Selecao
               data-comando="tarefas.concluir"

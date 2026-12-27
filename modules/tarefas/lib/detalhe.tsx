@@ -3,6 +3,7 @@ import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
 import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   Dialogo,
@@ -337,7 +338,7 @@ export function Detalhe({
         ["sem_internet", "sem_resposta"].includes(falha.codigo)
       ) {
         setQuedaDeRede(true);
-        setErro("Sem resposta. Confira a conexão e tente de novo.");
+        setErro(avisoSemServico("Sem resposta. Confira a conexão e tente de novo."));
       } else {
         setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar a tarefa.");
       }

@@ -1,4 +1,5 @@
 /** O que separa o ambiente de uso de tudo o mais: portas, nomes, pasta, ambiente e segredos. */
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -172,4 +173,20 @@ export function comoVoltar({
     "pnpm uso:subir",
   ];
   return passos.map((passo) => `    ${passo}`).join(" &&\n");
+}
+
+const COMMIT = /^[0-9a-f]{40}$/;
+
+/** Anota de que commit a compilação saiu: é o que o serviço dela responde em `/api/saude`. */
+export function anotarVersao(compilacao: string, raiz: string) {
+  const { stdout } = spawnSync("git", ["-C", raiz, "rev-parse", "HEAD"], { encoding: "utf8" });
+  const commit = stdout?.trim() ?? "";
+  if (COMMIT.test(commit)) writeFileSync(join(compilacao, "commit"), commit);
+}
+
+/** Vazio numa compilação sem anotação: o serviço diz "desconhecida". */
+export function versaoDaCompilacao(compilacao: string): { APP_VERSAO?: string } {
+  const arquivo = join(compilacao, "commit");
+  const commit = existsSync(arquivo) ? readFileSync(arquivo, "utf8") : "";
+  return COMMIT.test(commit) ? { APP_VERSAO: commit } : {};
 }

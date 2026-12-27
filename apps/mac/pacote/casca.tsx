@@ -46,7 +46,14 @@ import {
   esquecerEnvios,
   ProvedorDeTarefas,
 } from "@app/tarefas/interface";
-import { Botao, TelaEstado } from "@app/ui";
+import {
+  avisoSemServico,
+  Botao,
+  COMO_LIGAR,
+  servicoDesteMac,
+  TelaEstado,
+  tituloSemServico,
+} from "@app/ui";
 import {
   Component,
   type ComponentProps,
@@ -95,7 +102,6 @@ import { ligarProjetosAoMotor } from "./projetos-do-motor.ts";
 import { relogioDoServico } from "./relogio.ts";
 import { resumoDaBarra } from "./resumo-da-barra.ts";
 import { TelaDeSaida } from "./saida.tsx";
-import { COMO_LIGAR, SERVICO_PARADO, servicoDesteMac } from "./servico-local.ts";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
 
@@ -118,9 +124,10 @@ const VOLTA_COM_A_CONEXAO = "O que depende do serviço volta quando a conexão v
 function situacao(falha: FalhaDaPonte | null) {
   switch (falha?.codigo) {
     case "sem_internet":
-      return servicoDesteMac()
-        ? { titulo: SERVICO_PARADO, descricao: COMO_LIGAR }
-        : { titulo: "Sem internet", descricao: VOLTA_COM_A_CONEXAO };
+      return {
+        titulo: tituloSemServico("Sem internet"),
+        descricao: servicoDesteMac() ? COMO_LIGAR : VOLTA_COM_A_CONEXAO,
+      };
     case "app_desatualizado":
       return { titulo: "Atualize o app", descricao: falha.mensagem };
     default:
@@ -1008,7 +1015,7 @@ function Aplicacao({
       window.dispatchEvent(new Event("focus"));
     } catch (erro) {
       if (erro instanceof FalhaDeDados && erro.codigo === "sem_resposta") {
-        setAvisoDoAceite("É preciso internet para conferir o aceite.");
+        setAvisoDoAceite(avisoSemServico("É preciso internet para conferir o aceite."));
       }
     } finally {
       conferindoAceite.current = false;
@@ -1037,7 +1044,7 @@ function Aplicacao({
             <>
               <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
               {/* O aviso da cópia fala das tarefas: o resto continua esperando o serviço. */}
-              <p>{VOLTA_COM_A_CONEXAO}</p>
+              <p>{avisoSemServico(VOLTA_COM_A_CONEXAO, "O resto volta junto com o serviço.")}</p>
             </>
           ) : (
             aviso && <TelaEstado {...aviso} icone="aviso" />

@@ -9,6 +9,7 @@ import {
   useJanelaComRascunho,
 } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Bloco,
   Botao,
   Campo,
@@ -147,7 +148,7 @@ export function useItensDaAgendaDoSeuDia() {
       leitura.erro instanceof FalhaDeDados && leitura.erro.codigo === "sem_permissao"
         ? "Você não tem acesso à Agenda."
         : faltaRespostaDaAgenda(leitura.erro)
-          ? "A Agenda precisa de internet para carregar os compromissos."
+          ? avisoSemServico("A Agenda precisa de internet para carregar os compromissos.")
           : "Não foi possível atualizar a Agenda.",
     itens,
     erro: leitura.erro,
@@ -195,7 +196,7 @@ function AgendaDoPainel() {
           {semPermissao
             ? "Você não tem acesso à Agenda."
             : semConexao
-              ? "A Agenda precisa de internet para carregar os compromissos."
+              ? avisoSemServico("A Agenda precisa de internet para carregar os compromissos.")
               : "Não foi possível ler a Agenda."}
         </p>
         {!semPermissao && (
@@ -260,7 +261,7 @@ function AgendaDoPainel() {
       {erro && (
         <p role="status">
           {semConexao
-            ? "A Agenda precisa de internet para atualizar."
+            ? avisoSemServico("A Agenda precisa de internet para atualizar.")
             : "Não foi possível atualizar a Agenda."}
         </p>
       )}
@@ -637,7 +638,7 @@ function JanelaDaReserva({
               <HorariosJaReservados leitura={leitura} aoContinuar={() => reservarOutro(true)} />
             </DialogoCorpo>
             <DialogoRodape>
-              <Botao variante="horizonte" onClick={fechar}>
+              <Botao variante="texto" className="dialogo-cancelar" onClick={fechar}>
                 Cancelar
               </Botao>
             </DialogoRodape>

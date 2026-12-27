@@ -1,4 +1,4 @@
-import { Botao } from "@app/ui";
+import { avisoSemServico, Botao } from "@app/ui";
 import { type CoordenadasDoRecorte, RecorteDeImagem } from "@app/ui/recorte-de-imagem";
 import { useEffect, useRef, useState } from "react";
 
@@ -93,7 +93,12 @@ export function RecorteNativo({
     if (!selecao.current || processando.current) return;
     if (portaAtual.current.semInternet) {
       definirPendente(recorte);
-      definirAviso("Sem internet. A imagem escolhida espera a conexão voltar.");
+      definirAviso(
+        avisoSemServico(
+          "Sem internet. A imagem escolhida espera a conexão voltar.",
+          "A imagem escolhida espera o serviço voltar.",
+        ),
+      );
       return;
     }
     processando.current = true;

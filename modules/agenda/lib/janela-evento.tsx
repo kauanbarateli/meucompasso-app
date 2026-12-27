@@ -3,6 +3,7 @@ import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/c
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
 import { AvisoDeRascunho, useRascunhoProtegido } from "@app/cliente/rascunhos-interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   CampoEscolha,
@@ -1104,7 +1105,7 @@ export function JanelaDaAgenda({
         if (vigente) {
           setErro(
             faltaRespostaDaAgenda(erro)
-              ? "A Agenda precisa de internet para abrir o compromisso."
+              ? avisoSemServico("A Agenda precisa de internet para abrir o compromisso.")
               : textoDaFalha(erro, "Não foi possível abrir o compromisso."),
           );
         }

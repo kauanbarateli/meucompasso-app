@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Janela de confirmação de uma operação externa, do pedido ao resultado. É só desenho: recebe tudo
- * por parâmetro, e quem fala com o servidor é o módulo que a usa. Os estilos entram por
- * `@app/ui/confirmacao.css`, depois de `@app/ui/estilos.css`.
- */
 import { type ReactNode, type Ref, useEffect, useId, useImperativeHandle, useRef } from "react";
 import {
   Botao,
@@ -15,6 +10,12 @@ import {
   Icone,
   type NomeIcone,
 } from "./interface.tsx";
+/**
+ * Janela de confirmação de uma operação externa, do pedido ao resultado. É só desenho: recebe tudo
+ * por parâmetro, e quem fala com o servidor é o módulo que a usa. Os estilos entram por
+ * `@app/ui/confirmacao.css`, depois de `@app/ui/estilos.css`.
+ */
+import { avisoSemServico } from "./servico-parado.ts";
 
 export interface ServicoDaConfirmacao {
   /** Como a pessoa conhece o serviço: "ClickUp", "Agenda". */
@@ -128,7 +129,10 @@ function recadoDe(
     return {
       icone: "offline",
       tom: "neutro",
-      texto: "Sem conexão. Nada é enviado agora nem fica na fila.",
+      texto: avisoSemServico(
+        "Sem conexão. Nada é enviado agora nem fica na fila.",
+        "Nada é enviado agora nem fica na fila.",
+      ),
     };
   switch (situacao.tipo) {
     case "proposta":

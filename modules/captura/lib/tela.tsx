@@ -1,7 +1,7 @@
 /** A página das capturas: pendentes, arquivadas e o que cada convertida virou. */
 import { type Comando, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useRevalidar } from "@app/cliente/interface";
-import { Botao, Esqueleto, TelaEstado } from "@app/ui";
+import { avisoSemServico, Botao, Esqueleto, TelaEstado, tituloSemServico } from "@app/ui";
 import { useRef, useState } from "react";
 import { type CapturaLida, respostaCapturas } from "../contrato.ts";
 import { BotaoCapturar } from "./botoes.tsx";
@@ -121,19 +121,30 @@ export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
       </header>
 
       {dados?.so_deste_aparelho && (
-        <p role="status">Sem internet: aqui aparece só o que foi capturado neste Mac.</p>
+        <p role="status">
+          {avisoSemServico(
+            "Sem internet: aqui aparece só o que foi capturado neste Mac.",
+            "Aqui aparece só o que foi capturado neste Mac.",
+          )}
+        </p>
       )}
       {!dados && !erro && <Esqueleto rotulo="Carregando capturas" />}
       {!dados && erro && (
         <TelaEstado
           titulo={
-            semPermissao ? "Sem permissão" : semInternet ? "Sem internet" : "Não foi possível abrir"
+            semPermissao
+              ? "Sem permissão"
+              : semInternet
+                ? tituloSemServico("Sem internet")
+                : "Não foi possível abrir"
           }
           descricao={
             semPermissao
               ? "Este acesso não pode ver as capturas."
               : semInternet
-                ? "As capturas guardadas no serviço aparecem quando a conexão voltar."
+                ? avisoSemServico(
+                    "As capturas guardadas no serviço aparecem quando a conexão voltar.",
+                  )
                 : "As capturas continuam guardadas."
           }
           icone={semPermissao ? "permissao" : semInternet ? "offline" : "erro"}

@@ -331,6 +331,10 @@
 .painel-cabecalho:has(.perfis-controles)::before {
   height: var(--mc-altura-faixa-com-perfis);
 }
+/* A névoa acompanha a altura da foto: mais curta, deixava uma faixa do céu sem véu. */
+.painel-cabecalho:has(.perfis-controles):not(.painel-cabecalho--capa)::before {
+  height: var(--mc-altura-foto-com-perfis);
+}
 .painel-cabecalho--capa h1,
 .painel-cabecalho--capa p {
   color: var(--mc-capa-texto);
@@ -532,8 +536,13 @@
   color: inherit;
   cursor: pointer;
 }
+/* O botão não herda a letra da página: sem isto sai a do navegador. */
+.seu-dia-lista button strong {
+  font: var(--mc-type-linha-forte);
+}
 .seu-dia-lista button span {
-  font: var(--mc-type-linha);
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
 }
 .seu-dia-lista :focus-visible {
   outline: var(--mc-foco-largura) solid var(--mc-controle-foco);

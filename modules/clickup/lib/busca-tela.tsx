@@ -5,6 +5,7 @@
 import { FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
 import { useCliente, useJanelaAberta } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   Dialogo,
@@ -25,7 +26,7 @@ import {
 } from "../contrato.ts";
 
 const FALHOU = "Não foi possível buscar agora. Tente de novo.";
-const SEM_INTERNET = "Sem internet. A busca no ClickUp precisa de internet.";
+const SEM_INTERNET = avisoSemServico("Sem internet. A busca no ClickUp precisa de internet.");
 /** O Mac diz o código; no navegador, a falta de resposta sem rede é a mesma coisa. */
 const semInternet = (erro: unknown) =>
   erro instanceof FalhaDeDados &&

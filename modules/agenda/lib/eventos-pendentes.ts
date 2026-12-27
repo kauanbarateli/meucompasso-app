@@ -5,6 +5,7 @@ import {
   type PortaDeDados,
   type Recibo,
 } from "@app/cliente/dados";
+import { avisoSemServico } from "@app/ui";
 import type { Rascunho } from "./edicao.ts";
 import { envioIncerto } from "./falhas-de-envio.ts";
 
@@ -16,8 +17,10 @@ interface PedidoDeEvento {
 // Uma criação sem recibo pertence ao cliente montado, mesmo quando a janela é fechada.
 const porConta = new WeakMap<PortaDeDados, PedidoDeEvento>();
 
-export const avisoDoEventoIncerto =
-  "Ainda não chegou a confirmação. A Agenda precisa de internet para enviar novamente.";
+export const avisoDoEventoIncerto = avisoSemServico(
+  "Ainda não chegou a confirmação. A Agenda precisa de internet para enviar novamente.",
+  "Ainda não chegou a confirmação.",
+);
 
 export function eventoPendente(dados: PortaDeDados) {
   return porConta.get(dados);

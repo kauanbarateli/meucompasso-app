@@ -1,7 +1,7 @@
 /** O arquivo fica só na memória desta janela e viaja no corpo da leitura ao serviço. */
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, Campo, CampoEscolha, Selecao } from "@app/ui";
+import { avisoSemServico, Botao, Campo, CampoEscolha, Selecao } from "@app/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   type ContaBancariaLida,
@@ -194,7 +194,7 @@ export function JanelaDeExtrato({
             : codigo === "sem_permissao" || codigo === "nao_encontrado"
               ? "Este acesso não permite conferir o extrato desta conta."
               : codigo === "sem_resposta" || codigo === "sem_internet"
-                ? "Sem conexão para conferir. Tente novamente quando voltar."
+                ? avisoSemServico("Sem conexão para conferir. Tente novamente quando voltar.")
                 : "Não foi possível conferir o arquivo. Confira o formato e tente novamente.",
         );
       }

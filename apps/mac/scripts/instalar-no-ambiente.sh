@@ -25,8 +25,8 @@ fi
 deste="$(git -C "$raiz" rev-parse HEAD)"
 git -C "$ambiente" merge-base --is-ancestor "$deste" HEAD 2>/dev/null ||
   parar_com "O ambiente está atrás deste app. Atualize o ambiente primeiro (git merge e pnpm uso:atualizar) e rode de novo."
-curl -fsS -m 15 -o /dev/null "http://localhost:$porta/entrar" ||
-  parar_com "O ambiente não respondeu em http://localhost:$porta. Ligue-o (pnpm uso:subir) e rode de novo."
+exigir_versao_no_ar "http://localhost:$porta" "$deste" "$ambiente"
+caminho="$(caminho_do_servico)"
 exigir_app_fechado
 
 trancar
@@ -69,26 +69,7 @@ cp -R "$dados/montagem/$arquivo.app" "$novo"
 mv "$novo" "$app"
 rm -rf "$anterior" "$registro"
 
-# O que liga o serviço, com um clique ou ao iniciar o Mac: abre o Docker, espera e sobe.
-{
-  echo '#!/bin/bash'
-  echo '# Gerado por instalar-no-ambiente.sh. Abre o Docker, espera e sobe o serviço deste Mac.'
-  printf 'export PATH=%q\n' "$PATH"
-  [ "${USO_PROVA:-}" != 1 ] || printf 'export USO_PROVA=1 USO_PASTA=%q\n' "$USO_PASTA"
-  printf 'cd %q || exit 1\n' "$ambiente"
-  cat <<'FIM'
-if ! docker info >/dev/null 2>&1; then
-  echo "Abrindo o Docker…"
-  open -g -a Docker
-  for _ in $(seq 1 90); do
-    docker info >/dev/null 2>&1 && break
-    sleep 2
-  done
-fi
-docker info >/dev/null 2>&1 || { echo "O Docker não respondeu. Abra o Docker e tente de novo."; exit 1; }
-pnpm -s uso:subir
-FIM
-} >"$dados/ligar.sh"
+escrever_ligar "$dados/ligar.sh" "$ambiente" "$caminho"
 printf '#!/bin/bash\nexec /bin/bash %q\n' "$dados/ligar.sh" >"$atalho"
 chmod 755 "$dados/ligar.sh" "$atalho"
 

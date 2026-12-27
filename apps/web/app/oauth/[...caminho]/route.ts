@@ -1,6 +1,6 @@
 import { instante } from "@app/base/tempo";
 import { type Banco, comPrazoDaCopia, criarBanco } from "@app/servidor/banco";
-import { criarIdentidade, type Identidade } from "@app/servidor/identidade";
+import { criarIdentidade, type Identidade, ligacoesDaEntrada } from "@app/servidor/identidade";
 import { antesDoAceite } from "../../../servidor/aceite.ts";
 import { OPCOES_DOS_CLIENTES } from "../../../servidor/aplicativos.ts";
 import { cadastroAberto } from "../../../servidor/cadastro.ts";
@@ -81,7 +81,7 @@ async function entradaProtegida(pedido: Request): Promise<Response> {
       );
     if (reserva.situacao === "desafio") {
       const { token, pergunta } = reserva.desafio;
-      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Entrar</title><main><h1>Entrar</h1><p role="alert">Resolva o desafio para continuar.</p><form method="post"><label>E-mail <input type="email" name="email" autocomplete="username" value="${escapar(email)}" required></label><label>Senha <input type="password" name="senha" autocomplete="current-password" required></label><input type="hidden" name="desafio-token" value="${escapar(token)}"><label>${escapar(pergunta)} <input name="desafio-resposta" autocomplete="off" required></label><button>Entrar</button></form></main></html>`;
+      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Entrar</title><main><h1>Entrar</h1><p role="alert">Resolva o desafio para continuar.</p><form method="post"><label>E-mail <input type="email" name="email" autocomplete="username" value="${escapar(email)}" required></label><label>Senha <input type="password" name="senha" autocomplete="current-password" required></label><input type="hidden" name="desafio-token" value="${escapar(token)}"><label>${escapar(pergunta)} <input name="desafio-resposta" autocomplete="off" required></label><button>Entrar</button></form>${ligacoesDaEntrada(pedido, cadastroAberto())}</main></html>`;
       return new Response(html, { status: 429, headers: cabecalhos });
     }
     const resposta = await obterIdentidade().tratarEntrada(pedido);

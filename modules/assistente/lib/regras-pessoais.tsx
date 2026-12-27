@@ -4,7 +4,7 @@
 import { fuso, instante, paredeDe } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useMemoriaDaConta } from "@app/cliente/interface";
-import { Bloco, Botao, Campo, CampoEscolha, Esqueleto, Selecao } from "@app/ui";
+import { avisoSemServico, Bloco, Botao, Campo, CampoEscolha, Esqueleto, Selecao } from "@app/ui";
 import { useRef, useState } from "react";
 import {
   type PreviaDaRegra,
@@ -20,7 +20,9 @@ type Execucao = Regra["runs"][number];
 type Item = Execucao["items"][number];
 type Comando = Parameters<typeof criarOperacao>[0];
 
-const SEM_RESPOSTA = "Sem resposta. Confira a conexão com a internet e tente de novo.";
+const SEM_RESPOSTA = avisoSemServico(
+  "Sem resposta. Confira a conexão com a internet e tente de novo.",
+);
 const SITUACAO = {
   ativa: "Ligada",
   desligada: "Desligada",

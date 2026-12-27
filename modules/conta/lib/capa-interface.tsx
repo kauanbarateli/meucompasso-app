@@ -1,6 +1,6 @@
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useJanelaAberta } from "@app/cliente/interface";
-import { Botao, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
+import { avisoSemServico, Botao, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
 import { type FocoDaCapa, RecorteDaCapa } from "@app/ui/recorte-de-imagem";
 import {
   createContext,
@@ -139,7 +139,12 @@ export function AjusteDaCapa() {
         foco,
       );
     } catch {
-      definirErro("A capa foi aplicada, mas a miniatura não ficou disponível sem internet.");
+      definirErro(
+        avisoSemServico(
+          "A capa foi aplicada, mas a miniatura não ficou disponível sem internet.",
+          "A capa foi aplicada, mas a miniatura ainda não chegou.",
+        ),
+      );
     }
     dialogo.current?.close();
   }

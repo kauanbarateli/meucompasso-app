@@ -6,7 +6,7 @@
  */
 import { criarOperacao, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Botao } from "@app/ui";
+import { avisoSemServico, Botao } from "@app/ui";
 import { useId, useRef, useState } from "react";
 
 interface Ligacao {
@@ -62,7 +62,7 @@ export function HabitoDoCurso({ curso }: { curso: string }) {
     } catch (causa) {
       setErro(
         causa instanceof FalhaDeDados && causa.codigo === "sem_internet"
-          ? "Para mudar, é preciso internet."
+          ? avisoSemServico("Para mudar, é preciso internet.")
           : "Não foi possível salvar a escolha. Tente de novo.",
       );
     } finally {
@@ -111,7 +111,7 @@ export function HabitoDoCurso({ curso }: { curso: string }) {
         (habitos.erro ? (
           <p role="alert">
             {habitos.erro instanceof FalhaDeDados && habitos.erro.codigo === "sem_internet"
-              ? "Para ligar este curso a um hábito, é preciso internet."
+              ? avisoSemServico("Para ligar este curso a um hábito, é preciso internet.")
               : "Não foi possível carregar os hábitos."}{" "}
             <Botao variante="texto" onClick={habitos.tentarDeNovo}>
               Tentar novamente

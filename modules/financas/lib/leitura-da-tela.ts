@@ -1,11 +1,13 @@
 /** O que a tela diz quando não dá para mostrar. Sem internet, nenhum valor guardado aparece. */
+
 import { FalhaDeDados } from "@app/cliente/dados";
+import { avisoSemServico } from "@app/ui";
 
 export const semInternet = (erro: unknown) =>
   erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
 
 export function motivoDaFalha(erro: unknown): string {
-  if (semInternet(erro)) return "Finanças precisa de internet.";
+  if (semInternet(erro)) return avisoSemServico("Finanças precisa de internet.");
   if (erro instanceof FalhaDeDados && erro.codigo === "nao_encontrado") {
     return "Esta conta a pagar não está mais disponível.";
   }

@@ -9,7 +9,7 @@ import {
   useRevalidar,
 } from "@app/cliente/interface";
 import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
-import { Botao, Esqueleto, Icone, type NomeIcone, TelaEstado } from "@app/ui";
+import { avisoSemServico, Botao, Esqueleto, Icone, type NomeIcone, TelaEstado } from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
 import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
@@ -212,7 +212,10 @@ export function TelaNotas({
       if (nota?.content == null) {
         setFalha(
           nota
-            ? "Esta nota não abre sem internet ou não pôde ser lida."
+            ? avisoSemServico(
+                "Esta nota não abre sem internet ou não pôde ser lida.",
+                "A nota não abre agora.",
+              )
             : "Esta nota não existe mais.",
         );
         revalidar(["notas"]);

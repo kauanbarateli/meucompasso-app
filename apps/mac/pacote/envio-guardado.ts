@@ -3,9 +3,11 @@
  * antes de ir à rede: fechar o app no meio não perde o texto, e o reenvio leva a mesma operação,
  * que o serviço não aplica duas vezes.
  */
+
 import { FalhaDeDados, FalhaGuardadaNaFila, type PortaDeDados } from "@app/cliente/dados";
 import type { Motor, Visao } from "@app/sync/motor";
 import { type Catalogo, type Comando, LIMITES } from "@app/sync/protocolo";
+import { avisoSemServico } from "@app/ui";
 
 const SEM_SERVICO = new Set(["indisponivel", "sem_internet", "sem_resposta"]);
 /** O serviço já respondeu que não: sozinha, a operação não sai mais. */
@@ -157,7 +159,10 @@ export function criarEnvioGuardado({
       if (!semServico(erro)) throw erro;
       throw new FalhaDeDados(
         "sem_armazem",
-        "Sem internet, e este Mac não conseguiu guardar. Copie o texto antes de fechar a janela.",
+        avisoSemServico(
+          "Sem internet, e este Mac não conseguiu guardar. Copie o texto antes de fechar a janela.",
+          "Este Mac não conseguiu guardar. Copie o texto antes de fechar a janela.",
+        ),
       );
     }
   }

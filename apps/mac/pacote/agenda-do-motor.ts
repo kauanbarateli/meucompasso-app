@@ -20,6 +20,7 @@ import {
 import type { Relogio } from "@app/base/relogio";
 import { FalhaDeDados, type PortaDeDados, type Recibo } from "@app/cliente/dados";
 import type { Visao } from "@app/sync/motor";
+import { avisoSemServico } from "@app/ui";
 import type { criarSincronizacaoDoMac } from "./sincronizacao.ts";
 
 const CONSULTAS_LOCAIS = new Set([
@@ -94,7 +95,7 @@ export function ligarAgendaAoMotor<Porta extends PortaDeDados>(
       leitura = await lerLocal(nome, parametros);
     } catch (erro) {
       if (erro instanceof AgendaForaDaCopia && semRede())
-        throw new FalhaDeDados("sem_internet", erro.message);
+        throw new FalhaDeDados("sem_internet", avisoSemServico(erro.message));
       return;
     }
     if (aceitaDadosLocais()) return leitura;
@@ -146,7 +147,10 @@ export function ligarAgendaAoMotor<Porta extends PortaDeDados>(
       const local = comandoParaAFila(operacao, visao);
       if (!local) {
         if (naFila) return base.enviar(operacao);
-        throw new FalhaDeDados("sem_internet", "Esta mudança precisa de internet.");
+        throw new FalhaDeDados(
+          "sem_internet",
+          avisoSemServico("Esta mudança precisa de internet."),
+        );
       }
       await motor.registrar(local);
       await atualizar();

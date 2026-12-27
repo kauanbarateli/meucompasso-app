@@ -85,7 +85,7 @@ export function AjustesDeAgentes() {
       ) : consulta.dados.agents.length === 0 ? (
         <p>Nenhum agente conectado.</p>
       ) : (
-        <ul>
+        <ul className="lista">
           {consulta.dados.agents.map((item) => (
             <li key={item.client_id}>
               <strong>{item.name}</strong>

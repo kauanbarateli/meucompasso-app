@@ -14,6 +14,7 @@ import "./baixar-dados.css";
 
 export interface EstadoDoPacote {
   status: "empty" | "preparing" | "ready" | "expired" | "failed";
+  requested_at?: string | null;
   expires_at: string | null;
   exclusions?: readonly string[];
   parts: { number: number; url: string }[];
@@ -48,6 +49,8 @@ export function BaixarMeusDados({
   const enviandoAgora = useRef(false);
   const pedidoConcluido = useRef(false);
   const botaoPedir = useRef<HTMLButtonElement>(null);
+  const preparando = useRef(false);
+  preparando.current = estado?.status === "preparing";
 
   const atualizar = useCallback(async () => {
     lendoAgora.current?.abort();
@@ -63,33 +66,83 @@ export function BaixarMeusDados({
     } catch (erro) {
       if (!chamada.signal.aborted) {
         setFalha(mensagemDe(erro, "Não foi possível carregar o pedido."));
-        setEstado(undefined);
+        setEstado((anterior) => (anterior?.status === "preparing" ? anterior : undefined));
       }
     } finally {
-      if (!chamada.signal.aborted) setLendo(false);
+      if (lendoAgora.current === chamada) {
+        lendoAgora.current = null;
+        setLendo(false);
+      }
     }
   }, [porta]);
 
   useEffect(() => {
-    void atualizar();
-    window.addEventListener("focus", atualizar);
-    window.addEventListener("online", atualizar);
+    const aoRetomar = () => {
+      if (
+        document.visibilityState === "visible" &&
+        !enviandoAgora.current &&
+        (!lendoAgora.current || lendoAgora.current.signal.aborted)
+      )
+        void atualizar();
+    };
+    const aoMudarVisibilidade = () => {
+      if (document.visibilityState !== "visible") {
+        lendoAgora.current?.abort();
+        return;
+      }
+      if (!preparando.current) aoRetomar();
+    };
+    aoRetomar();
+    window.addEventListener("focus", aoRetomar);
+    window.addEventListener("online", aoRetomar);
+    document.addEventListener("visibilitychange", aoMudarVisibilidade);
     return () => {
       lendoAgora.current?.abort();
-      window.removeEventListener("focus", atualizar);
-      window.removeEventListener("online", atualizar);
+      window.removeEventListener("focus", aoRetomar);
+      window.removeEventListener("online", aoRetomar);
+      document.removeEventListener("visibilitychange", aoMudarVisibilidade);
     };
   }, [atualizar]);
 
   useEffect(() => {
     if (estado?.status !== "preparing") return;
-    let leituras = 0;
-    const reler = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      if (++leituras >= 12) window.clearInterval(reler);
-      void atualizar();
-    }, 5_000);
-    return () => window.clearInterval(reler);
+    let ativo = true;
+    let geracao = 0;
+    let espera = 5_000;
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    const agendar = () => {
+      if (!ativo || document.visibilityState !== "visible") return;
+      temporizador = setTimeout(() => {
+        const atual = ++geracao;
+        void atualizar().finally(() => {
+          if (!ativo || atual !== geracao) return;
+          espera = Math.min(espera * 2, 30_000);
+          agendar();
+        });
+      }, espera);
+    };
+    const aoMudarVisibilidade = () => {
+      geracao++;
+      clearTimeout(temporizador);
+      if (document.visibilityState !== "visible") {
+        lendoAgora.current?.abort();
+        setLendo(false);
+        return;
+      }
+      espera = 5_000;
+      const atual = geracao;
+      void atualizar().finally(() => {
+        if (ativo && atual === geracao) agendar();
+      });
+    };
+    document.addEventListener("visibilitychange", aoMudarVisibilidade);
+    agendar();
+    return () => {
+      ativo = false;
+      geracao++;
+      clearTimeout(temporizador);
+      document.removeEventListener("visibilitychange", aoMudarVisibilidade);
+    };
   }, [atualizar, estado?.status]);
 
   async function confirmar(evento: FormEvent<HTMLFormElement>) {
@@ -126,6 +179,13 @@ export function BaixarMeusDados({
           timeZone: fuso,
         }).format(new Date(estado.expires_at))
       : null;
+  const desde = estado?.requested_at
+    ? new Intl.DateTimeFormat("pt-BR", {
+        dateStyle: "long",
+        timeStyle: "short",
+        timeZone: fuso ?? "UTC",
+      }).format(new Date(estado.requested_at))
+    : null;
   const podePedir = estado && ["empty", "expired", "failed"].includes(estado.status);
 
   return (
@@ -135,7 +195,17 @@ export function BaixarMeusDados({
         <div role="status" aria-atomic="true">
           {!estado && !falha && <p>Carregando a situação do pedido…</p>}
           {estado?.status === "preparing" && (
-            <p>Preparando a sua cópia. Você pode voltar mais tarde.</p>
+            <p>
+              Preparando a sua cópia
+              {desde && (
+                <>
+                  {" "}
+                  desde <time dateTime={estado.requested_at ?? undefined}>{desde}</time>
+                  {!fuso && " (UTC)"}
+                </>
+              )}
+              . Você pode fechar esta página; a cópia continua sendo preparada.
+            </p>
           )}
           {estado?.status === "ready" && (
             <p>
@@ -152,7 +222,10 @@ export function BaixarMeusDados({
             <p>O prazo para baixar a cópia venceu. Você pode pedir outra.</p>
           )}
           {estado?.status === "failed" && (
-            <p>Não foi possível preparar a sua cópia. Você pode pedir outra.</p>
+            <p>
+              Não foi possível preparar a sua cópia. Seus dados não foram perdidos. Você pode pedir
+              outra.
+            </p>
           )}
         </div>
         {falha && <p role="alert">{falha}</p>}

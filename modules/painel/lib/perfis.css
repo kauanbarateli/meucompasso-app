@@ -18,8 +18,9 @@
   justify-content: space-between;
   gap: var(--mc-space-12);
 }
-.perfis-janela fieldset,
+.perfis-comecar,
 .perfis-rodape {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: var(--mc-space-9);
@@ -44,9 +45,7 @@
   text-align: left;
   cursor: pointer;
 }
-.perfis-lista button:focus-visible,
-.perfis-janela input:focus-visible,
-.perfis-janela select:focus-visible {
+.perfis-lista button:focus-visible {
   outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
   outline-offset: var(--mc-foco-distancia);
 }

@@ -8,6 +8,7 @@ import { type Centavos, formatarReais } from "@app/base/dinheiro";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Bloco,
   Botao,
   Dialogo,
@@ -32,7 +33,9 @@ export type JanelaDaOrigem = (pedido: {
 }) => ReactNode;
 
 const CONSULTA = "propostasDoAssistente";
-const SEM_RESPOSTA = "Sem resposta. Confira a conexão com a internet e tente de novo.";
+const SEM_RESPOSTA = avisoSemServico(
+  "Sem resposta. Confira a conexão com a internet e tente de novo.",
+);
 const QUEM: Record<string, string> = {
   "agente-claude-code": "Proposta pelo Claude Code",
   "agente-codex": "Proposta pelo Codex",

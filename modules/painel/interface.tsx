@@ -11,6 +11,7 @@ import {
   useRegistrarConsultaDoBloco,
 } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Bloco,
   Botao,
   Icone,
@@ -322,7 +323,7 @@ function Ajustes({
                   {semInternet && precisaDeInternet ? (
                     <TelaEstado
                       titulo={titulo}
-                      descricao="Esta seção precisa de internet."
+                      descricao={avisoSemServico("Esta seção precisa de internet.")}
                       icone="offline"
                     />
                   ) : (

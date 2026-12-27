@@ -16,6 +16,7 @@ import {
   tarefasDeHoje,
   tarefasDoSeuDia,
 } from "@app/tarefas/local";
+import { avisoSemServico } from "@app/ui";
 import { useEffect, useState } from "react";
 
 const CONTRATO = "ponte-mac/v1";
@@ -177,7 +178,10 @@ export function canalComCopia(
           const capa = await lerCapaDaCopia(canal, conta);
           if (!podeLerCopia() || contaAtual !== conta) return resposta;
           const local = { contract: CONTRATO, ok: true, data: capa.resposta };
-          respostasLocais.set(local, { codigo: "sem_internet", mensagem: "Sem internet." });
+          respostasLocais.set(local, {
+            codigo: "sem_internet",
+            mensagem: avisoSemServico("Sem internet."),
+          });
           return local;
         } catch {
           return resposta;
@@ -220,7 +224,9 @@ export function canalComCopia(
         respostasLocais.set(local, {
           codigo: "sem_internet",
           mensagem:
-            typeof resposta.error.message === "string" ? resposta.error.message : "Sem internet.",
+            typeof resposta.error.message === "string"
+              ? resposta.error.message
+              : avisoSemServico("Sem internet."),
         });
         return local;
       } catch (erro) {

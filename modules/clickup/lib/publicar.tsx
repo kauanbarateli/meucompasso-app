@@ -9,6 +9,7 @@ import {
   useMemoriaDaConta,
 } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   CampoEscolha,
@@ -253,11 +254,17 @@ function Janela({
     (erro?: unknown) =>
       definirErro(
         erro instanceof FalhaDeDados && erro.codigo === "sem_internet"
-          ? "Sem internet. Conecte-se para continuar; seu texto continua aqui."
+          ? avisoSemServico(
+              "Sem internet. Conecte-se para continuar; seu texto continua aqui.",
+              "Seu texto continua aqui.",
+            )
           : // A recusa do serviço diz o motivo, e não é falta de conexão.
             erro instanceof NaoAplicado && erro.recibo.message
             ? erro.recibo.message
-            : "Não foi possível falar com o serviço. Confira a conexão e tente de novo; seu texto continua aqui.",
+            : avisoSemServico(
+                "Não foi possível falar com o serviço. Confira a conexão e tente de novo; seu texto continua aqui.",
+                "Seu texto continua aqui.",
+              ),
       ),
     [],
   );

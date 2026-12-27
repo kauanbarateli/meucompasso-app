@@ -245,7 +245,9 @@ it("atende dois pedidos concorrentes com um pacote, separa as partes e recusa ou
   expect([primeira.status, segunda.status]).toEqual([200, 200]);
   const p = await primeira.json();
   expect(await segunda.json()).toEqual(p);
-  expect(p).toMatchObject({ data: { status: "preparing" } });
+  expect(p).toMatchObject({
+    data: { status: "preparing", requested_at: ambiente.relogio.agora() },
+  });
   await executor.executar();
   const interrompida = await enviar(caminho, a);
   expect(await interrompida.json()).toMatchObject({

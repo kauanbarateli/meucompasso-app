@@ -137,7 +137,7 @@ export async function parearEPublicar(page: Page) {
         publicationId,
         revision: 1,
         title: "Reunião sintética do percurso",
-        startedAt: "2026-03-18T12:00:00Z",
+        startedAt: new Date().toISOString(),
         durationMs: 15000,
         speakers: [{ id: "s1", label: "Pessoa sintética", labelStatus: "confirmed" }],
         utterances: [
@@ -313,6 +313,7 @@ export async function prepararBuscaEReuniao(page: Page) {
 
 export async function abrirReuniao(page: Page) {
   await page.goto("/drive");
+  await page.getByRole("link", { name: "Reuniões", exact: true }).click();
   await botao(page, "Reunião sintética do percurso").click();
   await expect(page.getByRole("heading", { name: "Reunião sintética do percurso" })).toBeVisible();
 }

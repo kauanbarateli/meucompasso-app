@@ -62,6 +62,7 @@ test("pede a cópia com teclado e mostra o prazo e as partes numeradas", async (
       json: {
         data: {
           status: estado,
+          requested_at: estado === "empty" ? null : "2026-03-18T14:00:00Z",
           expires_at: estado === "ready" ? "2027-03-23T14:00:00Z" : null,
           parts:
             estado === "ready"
@@ -97,6 +98,11 @@ test("pede a cópia com teclado e mostra o prazo e as partes numeradas", async (
   await senha.fill("Frase sintética do roteiro");
   await senha.press("Enter");
   await expect(secao.getByRole("status")).toContainText("Preparando");
+  await expect(secao.getByRole("status")).toContainText("Você pode fechar esta página");
+  await expect(secao.getByRole("status").locator("time")).toHaveAttribute(
+    "datetime",
+    "2026-03-18T14:00:00Z",
+  );
   await expect(page.getByRole("dialog")).not.toBeVisible();
   const retorno = secao.getByRole("status").locator("..");
   await expect(retorno).toBeFocused();
@@ -160,6 +166,7 @@ test("mostra falha da preparação e permite pedir outra cópia", async ({ page,
   await abrirAjustesDaCopia(page, casca);
   const secao = secaoDaCopia(page);
   await expect(secao.getByRole("status")).toContainText("Não foi possível preparar a sua cópia");
+  await expect(secao.getByRole("status")).toContainText("Seus dados não foram perdidos");
   await expect(secao.getByRole("button", { name: "Pedir uma cópia" })).toBeVisible();
   await capturar(page, secao, "07-falha-na-preparacao");
 });
@@ -206,4 +213,89 @@ test("aguarda o fuso da conta para mostrar o prazo", async ({ page, casca }) => 
   await expect(secao.getByRole("link", { name: "Baixar cópia" })).toBeVisible();
   await expect(secao.getByRole("status")).toContainText("Sua cópia está pronta.");
   await expect(secao.locator("time")).toHaveCount(0);
+});
+
+test("a cópia fica pronta mesmo depois de mais de um minuto", async ({ page, app, casca }) => {
+  let leituras = 0;
+  let pronta = false;
+  await page.route("**/api/v1/exportacao", async (rota) => {
+    leituras++;
+    await rota.fulfill({
+      json: {
+        data: {
+          status: pronta ? "ready" : "preparing",
+          requested_at: "2026-03-18T14:00:00Z",
+          expires_at: pronta ? "2027-03-23T14:00:00Z" : null,
+          parts: pronta
+            ? [{ number: 1, url: "/api/v1/exportacao/01a5f3c0-0000-7000-8000-000000000000/1" }]
+            : [],
+        },
+      },
+    });
+  });
+  await app.abrir();
+  await page.clock.install();
+  await abrirAjustesDaCopia(page, casca);
+  const secao = secaoDaCopia(page);
+  await expect(secao.getByRole("status")).toContainText("Preparando");
+  for (const espera of [5_000, 10_000, 20_000, 30_000]) {
+    const antes = leituras;
+    await page.clock.runFor(espera);
+    await expect.poll(() => leituras).toBeGreaterThan(antes);
+    await expect(secao.getByRole("button", { name: "Atualizar situação" })).toBeEnabled();
+  }
+  pronta = true;
+  await page.clock.runFor(30_000);
+  await expect(secao.getByRole("status")).toContainText("Sua cópia está pronta.");
+  await expect(secao.getByRole("link", { name: "Baixar cópia" })).toBeVisible();
+  const concluidas = leituras;
+  await page.clock.runFor(90_000);
+  expect(leituras).toBe(concluidas);
+});
+
+test("pausa as consultas com a aba escondida e relê quando ela volta", async ({
+  page,
+  app,
+  casca,
+}) => {
+  let leituras = 0;
+  let pronta = false;
+  await page.route("**/api/v1/exportacao", async (rota) => {
+    leituras++;
+    await rota.fulfill({
+      json: {
+        data: {
+          status: pronta ? "ready" : "preparing",
+          requested_at: "2026-03-18T14:00:00Z",
+          expires_at: null,
+          parts: [],
+        },
+      },
+    });
+  });
+  await app.abrir();
+  await page.clock.install();
+  await abrirAjustesDaCopia(page, casca);
+  const secao = secaoDaCopia(page);
+  await expect(secao.getByRole("status")).toContainText("Preparando");
+  await expect(secao.getByRole("button", { name: "Atualizar situação" })).toBeEnabled();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("online"));
+  });
+  const escondida = leituras;
+  await page.clock.runFor(90_000);
+  expect(leituras).toBe(escondida);
+  pronta = true;
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(secao.getByRole("status")).toContainText("Sua cópia está pronta.");
+  await expect.poll(() => leituras).toBe(escondida + 1);
 });

@@ -1,5 +1,6 @@
 import { type Comando, criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
+import { avisoSemServico } from "@app/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LIMITES,
@@ -29,7 +30,7 @@ export function erroDeLeitura(erro: unknown) {
     if (erro.codigo === "sem_permissao") return "Você não tem permissão para acessar a Biblioteca.";
     if (erro.codigo === "sem_sessao") return "Entre de novo para acessar a Biblioteca.";
     if (erro.codigo === "sem_resposta")
-      return "A Biblioteca precisa de internet. Confira a conexão.";
+      return avisoSemServico("A Biblioteca precisa de internet. Confira a conexão.");
   }
   return "Não foi possível carregar a Biblioteca.";
 }

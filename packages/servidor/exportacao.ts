@@ -39,6 +39,7 @@ interface Pedido {
   id: Id;
   version: number;
   status: "preparing" | "ready" | "expired" | "failed";
+  requested_at: Date;
   expires_at: Date | null;
   source_plan: string[];
   next_source: number;
@@ -177,7 +178,7 @@ async function pedidoDe(banco: Transacao, titular: Id, agora: Instante, id?: Id,
     SELECT id, version,
       CASE WHEN status = 'preparing' AND NOT ${montagemViva(agora)}
         THEN 'failed' ELSE status END AS status,
-      expires_at, source_plan, next_source, last_source, last_fragment, last_part,
+      requested_at, expires_at, source_plan, next_source, last_source, last_fragment, last_part,
       file_total, file_snapshot_at, file_timezone, file_cursor, file_skipped, file_fragment, file_page
     FROM account_exports p WHERE owner_id = ${titular}
       ${id ? sql`AND id = ${id}` : sql``}

@@ -1,6 +1,6 @@
 import { criarOperacao, FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
 import { useCliente, useConsulta, useJanelaComRascunho } from "@app/cliente/interface";
-import { Botao, Dialogo, Icone, PerguntaDeDescarte } from "@app/ui";
+import { Botao, Campo, CampoEscolha, Dialogo, Icone, PerguntaDeDescarte, Selecao } from "@app/ui";
 import {
   createContext,
   type ReactNode,
@@ -319,7 +319,12 @@ export function ProvedorDePerfis({
         >
           <header>
             <h2>{janela === "escolher" ? "Perfis do painel" : "Personalizar painel"}</h2>
-            <Botao variante="texto" onClick={() => fechar()} aria-label="Fechar">
+            <Botao
+              variante="texto"
+              className="botao-icone dialogo-fechar"
+              onClick={() => fechar()}
+              aria-label="Fechar"
+            >
               <Icone nome="fechar" tamanho={18} />
             </Botao>
           </header>
@@ -364,8 +369,9 @@ export function ProvedorDePerfis({
                   Novo perfil
                 </Botao>
                 {criando && (
-                  <fieldset>
-                    <legend>Começar com</legend>
+                  // biome-ignore lint/a11y/useSemanticElements: o fieldset traria a moldura do navegador.
+                  <div className="perfis-comecar" role="group" aria-labelledby="perfis-comecar">
+                    <span id="perfis-comecar">Começar com</span>
                     <Botao
                       variante="contorno"
                       disabled={ocupado || sujo}
@@ -387,16 +393,15 @@ export function ProvedorDePerfis({
                     >
                       Copiar o atual
                     </Botao>
-                  </fieldset>
+                  </div>
                 )}
-                <label>
-                  Nome do perfil{" "}
-                  <input
-                    value={rascunho.nome}
-                    maxLength={80}
-                    onChange={(e) => setRascunho({ ...rascunho, nome: e.currentTarget.value })}
-                  />
-                </label>
+                <Campo
+                  id="perfis-nome-do-perfil"
+                  rotulo="Nome do perfil"
+                  value={rascunho.nome}
+                  maxLength={80}
+                  onChange={(e) => setRascunho({ ...rascunho, nome: e.currentTarget.value })}
+                />
                 <h3>Blocos</h3>
                 <ol className="perfis-blocos">
                   {opcoesDosBlocos(rascunho, registros).map((bloco) => (
@@ -408,36 +413,34 @@ export function ProvedorDePerfis({
                         <span>Indisponível</span>
                       ) : (
                         <>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={bloco.visivel}
-                              onChange={(e) =>
-                                setRascunho(
-                                  alterarBloco(rascunho, registros, bloco.id, {
-                                    visivel: e.currentTarget.checked,
-                                  }),
-                                )
-                              }
-                            />{" "}
-                            Mostrar
-                          </label>
-                          <label>
-                            Tamanho{" "}
-                            <select
-                              value={bloco.tamanho}
-                              onChange={(e) =>
-                                setRascunho(
-                                  alterarBloco(rascunho, registros, bloco.id, {
-                                    tamanho: e.currentTarget.value as "larga" | "estreita",
-                                  }),
-                                )
-                              }
-                            >
-                              <option value="larga">Largo</option>
-                              <option value="estreita">Estreito</option>
-                            </select>
-                          </label>
+                          <Selecao
+                            rotulo="Mostrar"
+                            superficie="janela"
+                            checked={bloco.visivel}
+                            onChange={(e) =>
+                              setRascunho(
+                                alterarBloco(rascunho, registros, bloco.id, {
+                                  visivel: e.currentTarget.checked,
+                                }),
+                              )
+                            }
+                          />
+                          <CampoEscolha
+                            id={`perfis-tamanho-${bloco.id}`}
+                            rotulo="Tamanho"
+                            variante="linha"
+                            value={bloco.tamanho}
+                            onChange={(e) =>
+                              setRascunho(
+                                alterarBloco(rascunho, registros, bloco.id, {
+                                  tamanho: e.currentTarget.value as "larga" | "estreita",
+                                }),
+                              )
+                            }
+                          >
+                            <option value="larga">Largo</option>
+                            <option value="estreita">Estreito</option>
+                          </CampoEscolha>
                           {(["subir", "descer"] as const).map((direcao) => (
                             <Botao
                               key={direcao}

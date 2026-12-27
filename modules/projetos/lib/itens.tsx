@@ -1,6 +1,6 @@
 /** "Itens ligados": o que o projeto reúne, por tipo, com o caminho até o original. */
 import { useJanelaAberta } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, type NomeIcone } from "@app/ui";
+import { Bloco, Botao, Esqueleto, Icone, type NomeIcone, tituloSemServico } from "@app/ui";
 import { useState } from "react";
 import { useAbrirDestino } from "./abrir.ts";
 import { type GrupoDeItens, type ItemLigado, useItens } from "./consultar.ts";
@@ -11,7 +11,7 @@ import { AvisoDeFalha } from "./pecas.tsx";
 const MOTIVOS = {
   excluido: "Excluído",
   sem_acesso: "Sem acesso",
-  sem_internet: "Precisa de internet",
+  sem_internet: tituloSemServico("Precisa de internet"),
 } as const;
 
 export function ItensLigados({ projeto, arquivado }: { projeto: string; arquivado: boolean }) {

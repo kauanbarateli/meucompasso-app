@@ -28,6 +28,7 @@ import {
   ANOTACAO,
   ambienteBase,
   ambienteDoServico,
+  anotarVersao,
   BASE,
   comoVoltar,
   dependenciasEmDia,
@@ -36,6 +37,7 @@ import {
   PORTA_DO_BANCO,
   PROJETO,
   pastaDeUso,
+  versaoDaCompilacao,
 } from "./regras.ts";
 import {
   aplicarSenhas,
@@ -216,6 +218,7 @@ function compilar(destino: string) {
     throw new Parada(`A compilação falhou e nada mudou. O motivo está em ${registro}`);
   }
   gravar(listaDe(destino), JSON.stringify(pedidas));
+  anotarVersao(join(WEB, destino), RAIZ);
   rmSync(compilando(destino));
 }
 
@@ -266,7 +269,11 @@ async function ligarServico() {
   const saida = openSync(registro, "a", 0o600);
   const filho = spawn(process.execPath, [NEXT, "start", "-H", "localhost", "-p", String(PORTA)], {
     cwd: WEB,
-    env: { ...ambienteDoServico(pasta), USO_DIST: atual() },
+    env: {
+      ...ambienteDoServico(pasta),
+      ...versaoDaCompilacao(join(WEB, atual())),
+      USO_DIST: atual(),
+    },
     detached: true,
     stdio: ["ignore", saida, saida],
   });

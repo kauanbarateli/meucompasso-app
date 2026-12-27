@@ -474,7 +474,7 @@ export function DispositivosDeTranscricao() {
       ) : consulta.dados.devices.length === 0 ? (
         <p>Nenhum dispositivo de transcrição conectado.</p>
       ) : (
-        <ul>
+        <ul className="lista">
           {consulta.dados.devices.map((item) => (
             <li key={item.id}>
               <strong>{item.name}</strong>

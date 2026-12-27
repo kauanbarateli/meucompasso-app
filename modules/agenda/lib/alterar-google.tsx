@@ -5,6 +5,7 @@ import { type Fuso, instanteDaParede } from "@app/base/tempo";
 import { type Comando, criarOperacao, type Operacao as Envelope } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   CampoEscolha,
@@ -627,7 +628,11 @@ export function AlterarGoogle({
           </DialogoCorpo>
         )}
         <DialogoCorpo hidden={protecao.perguntando}>
-          {semRede && <p role="status">Sem internet. Para alterar no Google, conecte-se.</p>}
+          {semRede && (
+            <p role="status">
+              {avisoSemServico("Sem internet. Para alterar no Google, conecte-se.")}
+            </p>
+          )}
           {erro && <p role="alert">{erro}</p>}
           {semAntes && !origemMudou && (
             <p>

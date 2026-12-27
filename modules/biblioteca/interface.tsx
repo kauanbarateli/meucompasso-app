@@ -11,6 +11,7 @@ import {
   Lista,
   PilhaAvisos,
   TelaEstado,
+  tituloSemServico,
 } from "@app/ui";
 import {
   type ComponentType,
@@ -69,7 +70,13 @@ function FalhaNaBiblioteca({ erro, reler }: { erro: unknown; reler: () => void }
   const semRede = erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
   return (
     <TelaEstado
-      titulo={proibido ? "Sem permissão" : semRede ? "Sem conexão" : "Biblioteca indisponível"}
+      titulo={
+        proibido
+          ? "Sem permissão"
+          : semRede
+            ? tituloSemServico("Sem conexão")
+            : "Biblioteca indisponível"
+      }
       icone={proibido ? "permissao" : semRede ? "offline" : "erro"}
       descricao={erroDeLeitura(erro)}
     >

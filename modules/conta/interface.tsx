@@ -445,7 +445,7 @@ function DialogoDoPerfil({
         <Botao
           type="button"
           variante="texto"
-          className="botao-icone"
+          className="botao-icone dialogo-fechar"
           aria-label="Fechar"
           onClick={protecao.fechar}
           disabled={ocupado}
@@ -675,7 +675,7 @@ function DialogoDoAtalho({
         <Botao
           type="button"
           variante="texto"
-          className="botao-icone"
+          className="botao-icone dialogo-fechar"
           aria-label="Fechar"
           onClick={protecao.fechar}
           disabled={ocupado}

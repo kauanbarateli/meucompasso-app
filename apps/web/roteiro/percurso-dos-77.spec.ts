@@ -14,6 +14,7 @@ import {
   prepararBuscaEReuniao,
   prepararCofre,
 } from "./percurso-integracoes.ts";
+import { observarPagina } from "./percurso-observacao.ts";
 import {
   corpoSintetico,
   dependenciasDoQuadro,
@@ -23,7 +24,7 @@ import {
   tentarFotografia,
 } from "./percurso-rodar.ts";
 
-const TITULO = "Tarefa sintética do percurso";
+const TITULO = "Enviar proposta de identidade visual";
 const botao = (page: Page, nome: string) => page.getByRole("button", { name: nome, exact: true });
 const janela = (page: Page, nome: string) => page.getByRole("dialog", { name: nome, exact: true });
 
@@ -31,9 +32,12 @@ const janela = (page: Page, nome: string) => page.getByRole("dialog", { name: no
 async function fotografar(
   page: Page,
   quadro: QuadroDoPercurso,
+  observacao: ReturnType<typeof observarPagina>,
   registrar: (motivo: string) => void,
 ) {
   if (process.env.CAPTURAS !== "1") return;
+  await observacao.aguardarPronta();
+  await observacao.lerPainelDoNext();
   let anterior: { tema: string | null; escuro: boolean; movimento: boolean } | undefined;
   const tamanho = page.viewportSize();
   try {
@@ -56,19 +60,20 @@ async function fotografar(
     for (const tema of ["claro", "grafite"] as const) {
       for (const largura of [1440, 320]) {
         await tentarFotografia(
-          () =>
-            test.step(
+          async () => {
+            await page.emulateMedia({
+              colorScheme: tema === "claro" ? "light" : "dark",
+              reducedMotion: "reduce",
+            });
+            await page.evaluate(
+              (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
+              tema,
+            );
+            await page.setViewportSize({ width: largura, height: 900 });
+            await observacao.aguardarPronta();
+            await test.step(
               `Foto ${tema} ${largura}`,
               async () => {
-                await page.emulateMedia({
-                  colorScheme: tema === "claro" ? "light" : "dark",
-                  reducedMotion: "reduce",
-                });
-                await page.evaluate(
-                  (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
-                  tema,
-                );
-                await page.setViewportSize({ width: largura, height: 900 });
                 await capturarParaAprovacao(
                   page,
                   {
@@ -80,13 +85,47 @@ async function fotografar(
                     tema,
                     largura,
                   },
-                  { timeout: 4_500 },
+                  { timeout: 4_500, style: "nextjs-portal { visibility: hidden !important; }" },
                 );
               },
               { timeout: 5_000 },
-            ),
+            );
+          },
           (motivo) => registrar(`foto ${tema} ${largura} · ${motivo}`),
         );
+        if (
+          (tema === "claro" &&
+            largura === 1440 &&
+            ["/", "/financas", "/projetos", "/estudos"].includes(quadro.endereco)) ||
+          (tema === "claro" && largura === 1440 && quadro.endereco.startsWith("/ajustes"))
+        ) {
+          await tentarFotografia(
+            () =>
+              test.step(
+                "Foto da página inteira",
+                () =>
+                  capturarParaAprovacao(
+                    page,
+                    {
+                      ticket: quadro.ticket,
+                      ...referenciaDoQuadro(quadro.no),
+                      titulo: quadro.nome,
+                      tela: `quadro-${quadro.no}`,
+                      estado: "percurso-pagina-inteira",
+                      tema,
+                      largura,
+                    },
+                    {
+                      fullPage: true,
+                      timeout: 4_500,
+                      style: "nextjs-portal { visibility: hidden !important; }",
+                    },
+                  ),
+                { timeout: 5_000 },
+              ),
+            (motivo) => registrar(`foto página inteira · ${motivo}`),
+          );
+        }
       }
     }
   } finally {
@@ -114,25 +153,48 @@ async function fotografar(
 
 type Preparar = (nome: string, executar: () => Promise<void>) => Promise<void>;
 
+/** Dias civis acompanham o dia da conta, sem fixar março nas capturas. */
+async function diaDoPercurso(page: Page, deslocamento = 0): Promise<string> {
+  return page.evaluate((dias) => {
+    const hoje = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const [ano, mes, dia] = hoje.split("-").map(Number);
+    return new Date(Date.UTC(ano ?? 0, (mes ?? 1) - 1, (dia ?? 1) + dias))
+      .toISOString()
+      .slice(0, 10);
+  }, deslocamento);
+}
+
 async function prepararDados(page: Page, executar: Preparar) {
   let projetoId: string | undefined;
   await executar("tarefas", async () => {
     await page.goto("/tarefas");
     await botao(page, "Adicionar tarefa").click();
     const tarefa = janela(page, "Nova tarefa");
-    await tarefa.getByLabel("O que você precisa fazer?").fill("Tarefa concluída sintética");
+    await tarefa.getByLabel("O que você precisa fazer?").fill("Separar referências de marca");
     await tarefa.getByRole("button", { name: "Salvar tarefa" }).click();
     await janela(page, "Tarefa salva").getByRole("button", { name: "Voltar às tarefas" }).click();
-    await page.getByRole("checkbox", { name: "Concluir Tarefa concluída sintética" }).click();
+    await page.getByRole("checkbox", { name: "Concluir Separar referências de marca" }).click();
     await expect(
-      page.getByRole("checkbox", { name: "Reabrir Tarefa concluída sintética" }),
+      page.getByRole("checkbox", { name: "Reabrir Separar referências de marca" }),
     ).toBeChecked();
+    for (const titulo of ["Revisar os custos da campanha", "Revisar o capítulo de tipografia"]) {
+      await botao(page, "Adicionar tarefa").click();
+      const nova = janela(page, "Nova tarefa");
+      await nova.getByLabel("O que você precisa fazer?").fill(titulo);
+      await nova.getByRole("button", { name: "Salvar tarefa" }).click();
+      await janela(page, "Tarefa salva").getByRole("button", { name: "Voltar às tarefas" }).click();
+    }
   });
   await executar("projetos", async () => {
     await page.goto("/projetos");
     await botao(page, "Novo projeto").click();
     const projeto = janela(page, "Novo projeto");
-    await projeto.getByLabel("Nome do projeto").fill("Projeto sintético do percurso");
+    await projeto.getByLabel("Nome do projeto").fill("Aurora");
     const [envioDoProjeto] = await Promise.all([
       page.waitForRequest(
         (pedido) =>
@@ -143,19 +205,19 @@ async function prepararDados(page: Page, executar: Preparar) {
       projeto.getByRole("button", { name: "Salvar", exact: true }).click(),
     ]);
     projetoId = envioDoProjeto.postDataJSON().entity_id as string;
-    await expect(
-      page.getByRole("heading", { name: "Projeto sintético do percurso" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Aurora" })).toBeVisible();
     await botao(page, "Nova tarefa").click();
     const tarefaDoProjeto = janela(page, "Nova tarefa");
-    await tarefaDoProjeto.getByLabel("Tarefa", { exact: true }).fill("Tarefa sintética do projeto");
+    await tarefaDoProjeto
+      .getByLabel("Tarefa", { exact: true })
+      .fill("Conferir os textos da campanha");
     await tarefaDoProjeto.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(tarefaDoProjeto).toHaveCount(0);
     await page.goto("/tarefas");
-    await botao(page, "Tarefa concluída sintética").click();
+    await botao(page, "Separar referências de marca").click();
     const concluida = janela(page, "Detalhes da tarefa");
     const escolha = concluida.getByLabel("Projeto", { exact: true });
-    await escolha.selectOption({ label: "Projeto sintético do percurso" });
+    await escolha.selectOption({ label: "Aurora" });
     await expect(escolha).toHaveValue(projetoId ?? "");
     await concluida.getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(concluida).toBeHidden();
@@ -181,10 +243,10 @@ async function prepararDados(page: Page, executar: Preparar) {
     await page.goto("/biblioteca");
     await botao(page, "Adicionar livro").click();
     const livro = janela(page, "Adicionar livro");
-    await livro.getByLabel("Título").fill("Livro sintético do percurso");
+    await livro.getByLabel("Título").fill("Design para todos");
     await livro.getByLabel("Autor", { exact: true }).fill("Autoria sintética");
-    await livro.getByLabel("Página atual").fill("1");
-    await livro.getByLabel("Total de páginas").fill("10");
+    await livro.getByLabel("Página atual").fill("84");
+    await livro.getByLabel("Total de páginas").fill("240");
     await livro.getByRole("button", { name: "Adicionar ao painel" }).click();
     await expect(livro).toHaveCount(0);
     await botao(page, "Adicionar filme ou série").click();
@@ -235,8 +297,8 @@ async function prepararDados(page: Page, executar: Preparar) {
     await page.locator("summary", { hasText: "Criar" }).click();
     await botao(page, "Conta a pagar").click();
     const conta = janela(page, "Adicionar conta");
-    await conta.getByLabel("Nome da conta").fill("Conta sintética do percurso");
-    await conta.getByLabel("Valor em R$").fill("0,01");
+    await conta.getByLabel("Nome da conta").fill("Energia elétrica");
+    await conta.getByLabel("Valor em R$").fill("148,00");
     const hoje = await test.step(
       "Ler dia sintético",
       () =>
@@ -253,28 +315,36 @@ async function prepararDados(page: Page, executar: Preparar) {
     await conta.getByLabel("Vencimento").fill(hoje);
     await conta.getByRole("button", { name: "Salvar conta" }).click();
     await expect(conta).toHaveCount(0);
+    await page.locator("summary", { hasText: "Criar" }).click();
+    await botao(page, "Conta a pagar").click();
+    const internet = janela(page, "Adicionar conta");
+    await internet.getByLabel("Nome da conta").fill("Internet");
+    await internet.getByLabel("Valor em R$").fill("119,90");
+    await internet.getByLabel("Vencimento").fill(await diaDoPercurso(page, 2));
+    await internet.getByRole("button", { name: "Salvar conta" }).click();
+    await expect(internet).toHaveCount(0);
   });
   await executar("estudos", async () => {
     await page.goto("/estudos");
     await botao(page, "Novo curso").click();
     const curso = janela(page, "Novo curso");
-    await curso.getByLabel("Nome do curso").fill("Curso sintético do percurso");
+    await curso.getByLabel("Nome do curso").fill("Pós em Design");
     await curso.getByLabel("Criar caderno").uncheck();
     await curso.getByRole("button", { name: "Criar", exact: true }).click();
     await expect(page.getByText("Sem aulas", { exact: true })).toBeVisible();
     await botao(page, "Nova matéria").click();
     const materia = janela(page, "Nova matéria");
-    await materia.getByLabel("Nome da matéria").fill("Matéria sintética");
+    await materia.getByLabel("Nome da matéria").fill("Tipografia");
     await materia.getByRole("button", { name: "Salvar", exact: true }).click();
-    await botao(page, "Adicionar aulas a Matéria sintética").click();
+    await botao(page, "Adicionar aulas a Tipografia").click();
     const aulas = janela(page, "Adicionar aulas");
-    await aulas.getByLabel("Quantidade").fill("2");
+    await aulas.getByLabel("Quantidade").fill("6");
     await aulas.getByRole("button", { name: "Adicionar", exact: true }).click();
-    await expect(page.getByText("0 de 2 aulas").first()).toBeVisible();
+    await expect(page.getByText("0 de 6 aulas").first()).toBeVisible();
   });
   for (const [projetoNome, tipo, titulo] of [
-    ["Projeto sintético com nota", "nota", "Nota sintética do percurso"],
-    ["Projeto sintético de estudos", "curso", "Curso sintético do percurso"],
+    ["Estúdio Norte", "nota", "Nota sintética do percurso"],
+    ["Pós em Design", "curso", "Pós em Design"],
   ] as const) {
     await executar(tipo === "nota" ? "vínculo com nota" : "vínculo com curso", async () => {
       await page.goto("/projetos");
@@ -305,10 +375,12 @@ async function prepararTarefaDeEstudo(page: Page, projeto: string) {
   const sessao = "00000000-0000-4000-8000-000000000101";
   const curso = "00000000-0000-4000-8000-000000000201";
   const materia = "00000000-0000-4000-8000-000000000301";
+  const hoje = await diaDoPercurso(page);
+  const prova = await diaDoPercurso(page, 34);
   const plano = {
     course_id: curso,
     subject_id: materia,
-    exam_on: "2027-01-30",
+    exam_on: prova,
     minutes_per_day: 60,
     weekdays: [1, 2, 3, 4, 5],
     from: 480,
@@ -317,7 +389,7 @@ async function prepararTarefaDeEstudo(page: Page, projeto: string) {
     sessions: [
       {
         id: sessao,
-        date: "2026-12-27",
+        date: hoje,
         start: 600,
         minutes: 30,
         kind: "revisao_fim",
@@ -329,13 +401,13 @@ async function prepararTarefaDeEstudo(page: Page, projeto: string) {
     ],
   };
   const estadoDoCurso = {
-    name: "Curso sintético do percurso",
+    name: "Pós em Design",
     project_id: projeto,
     notebook_id: null,
     subjects: [
       {
         id: materia,
-        name: "Matéria sintética",
+        name: "Tipografia",
         subject: "Revisão sintética",
         status: "a_comecar",
         icon: "book",
@@ -522,7 +594,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
         .getByRole("button", { name: "Adicionar à Agenda" })
         .click();
       await botao(page, "Ver plano").click();
-      const plano = janela(page, "Plano de Matéria sintética");
+      const plano = janela(page, "Plano de Tipografia");
       await plano
         .locator("li[data-dia]")
         .first()
@@ -610,7 +682,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       break;
     }
     case "tarefa-concluida":
-      await botao(page, "Tarefa concluída sintética").click();
+      await botao(page, "Separar referências de marca").click();
       await expect(
         janela(page, "Detalhes da tarefa").getByRole("button", { name: "Reabrir", exact: true }),
       ).toBeVisible();
@@ -647,17 +719,17 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     case "projeto-aberto": {
       const nome =
         quadro.no === "21-1825"
-          ? "Projeto sintético com nota"
+          ? "Estúdio Norte"
           : quadro.no === "21-2138"
-            ? "Projeto sintético de estudos"
-            : "Projeto sintético do percurso";
+            ? "Pós em Design"
+            : "Aurora";
       await page.getByRole("button", { name: `Pasta ${nome}` }).click();
       await botao(page, `Abrir projeto ${nome}`).click();
       await expect(page.getByRole("heading", { name: nome, exact: true })).toBeVisible();
       if (quadro.no === "21-1825")
         await expect(page.getByText("Nota sintética do percurso").first()).toBeVisible();
       if (quadro.no === "21-2138")
-        await expect(page.getByText("Curso sintético do percurso").first()).toBeVisible();
+        await expect(page.getByText("Pós em Design").first()).toBeVisible();
       break;
     }
     case "novo-projeto":
@@ -674,10 +746,10 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       break;
     case "detalhe-conta":
       await page
-        .getByRole("button", { name: /Conta sintética do percurso/ })
+        .getByRole("button", { name: /Energia elétrica/ })
         .first()
         .click();
-      await expect(janela(page, "Conta sintética do percurso")).toBeVisible();
+      await expect(janela(page, "Energia elétrica")).toBeVisible();
       break;
     case "nova-conta":
       await page.locator("summary", { hasText: "Criar" }).click();
@@ -687,10 +759,11 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     case "extrato": {
       await botao(page, "Importar extrato").click();
       const extrato = janela(page, "Importar extrato");
+      const dataDoExtrato = (await diaDoPercurso(page)).split("-").reverse().join("/");
       await extrato.getByLabel("Arquivo do extrato").setInputFiles({
         name: "extrato-sintetico.csv",
         mimeType: "text/csv",
-        buffer: Buffer.from("Data;Descrição;Valor\n18/03/2026;Lançamento sintético;-0,01\n"),
+        buffer: Buffer.from(`Data;Descrição;Valor\n${dataDoExtrato};Lançamento sintético;-0,01\n`),
       });
       await extrato.getByRole("button", { name: "Ver prévia" }).click();
       await expect(extrato.getByText("Lançamento sintético")).toBeVisible();
@@ -741,9 +814,9 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
       await expect(page.getByRole("heading", { name: "Estudos", exact: true })).toBeVisible({
         timeout: 10_000,
       });
-      await expect(
-        page.getByText("Curso sintético do percurso", { exact: true }).first(),
-      ).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText("Pós em Design", { exact: true }).first()).toBeVisible({
+        timeout: 10_000,
+      });
       await expect(page.getByRole("heading", { name: "Meta semanal", exact: true })).toBeVisible({
         timeout: 10_000,
       });
@@ -777,6 +850,16 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   page.setDefaultTimeout(10_000);
   page.setDefaultNavigationTimeout(10_000);
   const falhas: string[] = [];
+  const diagnosticos: string[] = [];
+  const mensagens = new Set<string>();
+  const registrarDiagnostico = (linha: string) => {
+    const mensagem = linha.split(" · ").slice(2).join(" · ");
+    if (mensagens.has(mensagem)) return;
+    mensagens.add(mensagem);
+    diagnosticos.push(linha);
+    console.info(`diagnóstico · ${linha}`);
+  };
+  const observacaoInicial = observarPagina(page, registrarDiagnostico);
   const preparacoes = new Map<string, string>();
   const respostasDaPreparacao: Response[] = [];
   page.on("response", (resposta) => {
@@ -857,9 +940,10 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
     await page.getByRole("checkbox", { name: /li e aceito/i }).check();
     await botao(page, "Criar conta").click();
     await expect(page.getByLabel("Título da tarefa")).toBeVisible();
+    await page.getByLabel("Título da tarefa").fill(TITULO);
   });
   if (!preparacoes.has("conta")) {
-    await fotografar(page, primeiro, (motivo) =>
+    await fotografar(page, primeiro, observacaoInicial, (motivo) =>
       falha(`${primeiro.no} · ${primeiro.nome}`, motivo),
     );
   } else {
@@ -872,7 +956,9 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
     await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
   });
   if (!preparacoes.has("primeira tarefa")) {
-    await fotografar(page, painel, (motivo) => falha(`${painel.no} · ${painel.nome}`, motivo));
+    await fotografar(page, painel, observacaoInicial, (motivo) =>
+      falha(`${painel.no} · ${painel.nome}`, motivo),
+    );
   } else {
     falha(`${painel.no} · ${painel.nome}`, "A preparação da primeira tarefa falhou.");
   }
@@ -901,6 +987,8 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
       if (motivo) falha(descricao, `preparação ${dependencia}: ${motivo}`);
     }
     let pagina: Page | undefined;
+    let observacao: ReturnType<typeof observarPagina> | undefined;
+    let fotografou = false;
     let limpar = async () => {};
     await executarQuadro(
       async () => {
@@ -908,6 +996,7 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
           timeout: 10_000,
         });
         const atual = pagina;
+        observacao = observarPagina(atual, registrarDiagnostico);
         atual.setDefaultTimeout(10_000);
         atual.setDefaultNavigationTimeout(10_000);
         if (process.env.CAPTURAS === "1") {
@@ -936,7 +1025,8 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
           },
           { timeout: 60_000 },
         );
-        await fotografar(atual, quadro, (motivo) => falha(descricao, motivo));
+        await fotografar(atual, quadro, observacao, (motivo) => falha(descricao, motivo));
+        fotografou = true;
         await test.step(
           `Conferir ação ${descricao}`,
           async () => {
@@ -945,7 +1035,7 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
                 .getByRole("button", { name: "Ver projeto" })
                 .click();
               await expect(
-                atual.getByRole("heading", { name: "Projeto sintético do percurso", exact: true }),
+                atual.getByRole("heading", { name: "Aurora", exact: true }),
               ).toBeVisible();
             }
             if (quadro.acao === "evento-reuniao") {
@@ -987,6 +1077,8 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
             `Limpar ${descricao}`,
             async () => {
               try {
+                if (observacao && !fotografou && pagina && !pagina.isClosed())
+                  await observacao.lerPainelDoNext();
                 if (pagina && !pagina.isClosed() && quadro.acao === "valores-ocultos") {
                   const mostrar = botao(pagina, "Mostrar valores");
                   if (await mostrar.isVisible()) await mostrar.click({ timeout: 3_000 });
@@ -1009,6 +1101,12 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
       (fase, motivo) => falha(fase === "limpeza" ? `${descricao} · limpeza` : descricao, motivo),
     );
   }
+  await info.attach("diagnosticos-das-capturas.txt", {
+    body: Buffer.from(
+      diagnosticos.length ? diagnosticos.join("\n") : "Nenhum diagnóstico registrado.",
+    ),
+    contentType: "text/plain",
+  });
   await info.attach("falhas-do-percurso.txt", {
     body: Buffer.from(falhas.length ? falhas.join("\n") : "Nenhuma falha registrada."),
     contentType: "text/plain",

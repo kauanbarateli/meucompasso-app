@@ -28,6 +28,9 @@ function criarPorta(conta: string): PortaDoPacote {
     const dados = corpo.data;
     if (
       !["empty", "preparing", "ready", "expired", "failed"].includes(dados.status) ||
+      (dados.requested_at != null &&
+        (typeof dados.requested_at !== "string" ||
+          !Number.isFinite(Date.parse(dados.requested_at)))) ||
       (dados.expires_at !== null && !Number.isFinite(Date.parse(dados.expires_at))) ||
       (dados.exclusions !== undefined &&
         (!Array.isArray(dados.exclusions) ||

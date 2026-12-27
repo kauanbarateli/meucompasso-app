@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { caminhoDaCaptura } from "./capturas.ts";
 import { QUADROS } from "./percurso-dos-quadros.ts";
+import { limparDiagnostico, observarPagina } from "./percurso-observacao.ts";
 import {
   corpoSintetico,
   dependenciasDoQuadro,
@@ -111,4 +112,45 @@ test("o diagnóstico de resposta oculta credenciais e preserva o erro sintético
     ),
   ).toBe('{"error":"invalid_request","access_token":"[oculto]","email":"[oculto]"}');
   expect(corpoSintetico("<html><input value=segredo></html>")).toBe("[corpo HTML omitido]");
+});
+
+test("diagnóstico de erros não publica endereços nem credenciais", () => {
+  expect(
+    limparDiagnostico("falha https://exemplo.invalid/x pessoa@exemplo.invalid Bearer secreto"),
+  ).toBe("falha [endereço] [e-mail] Bearer [oculto]");
+});
+
+test("aguarda pedido e indicador antes de considerar a página pronta", async ({ page }) => {
+  let liberar: () => void = () => {};
+  const respostaLiberada = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  await page.route("https://exemplo.invalid/**", async (rota) => {
+    if (new URL(rota.request().url()).pathname === "/api/prova") {
+      await respostaLiberada;
+      await rota.fulfill({ json: { ok: true } });
+    } else await rota.fulfill({ contentType: "text/html", body: "<p>Carregando…</p>" });
+  });
+  const avisos: string[] = [];
+  const observacao = observarPagina(page, (aviso) => avisos.push(aviso));
+  await page.goto("https://exemplo.invalid/");
+  const pedido = page.waitForRequest("**/api/prova");
+  await page.evaluate(() => {
+    void fetch("/api/prova");
+  });
+  await pedido;
+  let terminou = false;
+  const pronta = observacao.aguardarPronta().then(() => {
+    terminou = true;
+  });
+  try {
+    await page.waitForTimeout(600);
+    expect(terminou).toBe(false);
+    await page.getByText("Carregando…").evaluate((elemento) => elemento.remove());
+  } finally {
+    liberar();
+  }
+  await pronta;
+  expect(terminou).toBe(true);
+  expect(avisos).toEqual([]);
 });

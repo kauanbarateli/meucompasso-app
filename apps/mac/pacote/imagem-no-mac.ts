@@ -1,6 +1,7 @@
 import { FalhaDeDados } from "@app/cliente/dados";
 import { type CanalDaPonte, type CapaDoProjetoNoMac, driveDoMac } from "@app/cliente/mac";
 import type { PortaDeRecorteNativo } from "@app/conta/interface";
+import { avisoSemServico } from "@app/ui";
 import type { CoordenadasDoRecorte } from "@app/ui/recorte-de-imagem";
 
 /** A transferência fica nativa: a página só acompanha seu identificador e sua situação. */
@@ -78,7 +79,12 @@ export function criarRecorteDoMac(
         if (estado.stage === "cancelada") throw new Error("O envio foi cancelado.");
         if (estado.stage === "falhou") {
           if (estado.error && ["sem_internet", "sem_resposta"].includes(estado.error.code)) {
-            avisar("Sem conexão com o serviço. A imagem espera a conexão voltar.");
+            avisar(
+              avisoSemServico(
+                "Sem conexão com o serviço. A imagem espera a conexão voltar.",
+                "A imagem espera o serviço voltar.",
+              ),
+            );
             repetir = true;
             continue;
           }

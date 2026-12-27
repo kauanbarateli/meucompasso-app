@@ -8,6 +8,7 @@ import {
 } from "@app/cliente/interface";
 import { criarOperacoesPrivadas } from "@app/cliente/privadas";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   Dialogo,
@@ -18,6 +19,7 @@ import {
   PerguntaDeDescarte,
   Selecao,
   TelaEstado,
+  tituloSemServico,
 } from "@app/ui";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -717,11 +719,15 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
       ) ? (
         <TelaEstado
           titulo={
-            semInternet ? "Sem internet" : situacao.erro ? "Cofre indisponível" : "Abrindo o Cofre"
+            semInternet
+              ? tituloSemServico("Sem internet")
+              : situacao.erro
+                ? "Cofre indisponível"
+                : "Abrindo o Cofre"
           }
           descricao={
             semInternet
-              ? "Conecte-se para continuar."
+              ? avisoSemServico("Conecte-se para continuar.")
               : situacao.erro
                 ? "Tente abrir o Cofre novamente."
                 : "Lendo a configuração."

@@ -5,6 +5,9 @@
 #   DADOS=pasta    onde ficam o recibo e o que liga o serviço
 . "$(dirname "${BASH_SOURCE[0]}")/comum.sh"
 
+# Com sudo, o app, o recibo e o item de início sairiam como do administrador, e não da pessoa.
+[ "$(id -u)" -ne 0 ] || { echo "Rode sem sudo. Nada foi feito." >&2; exit 1; }
+
 arquivo="$(ler "$identidade" arquivo)"
 dados="${DADOS:-$HOME/Library/Application Support/$(ler "$identidade" pastaDeDados)-instalacao}"
 dados="${dados%/}"
@@ -44,4 +47,53 @@ desligar_o_inicio() {
   # Com outra pasta de agentes, é prova: o launchd de quem usa o Mac não é chamado.
   [ -n "${PASTA_DE_AGENTES:-}" ] || launchctl bootout "gui/$(id -u)" "$instalado" 2>/dev/null || true
   rm -f "$instalado"
+}
+
+# O PATH de quem liga o serviço: o do Homebrew, a pasta do docker e as do sistema. Nada do resto do
+# terminal de quem instala, que pode ter pasta temporária. PASTA_DO_HOMEBREW é para prova.
+caminho_do_servico() {
+  local docker caminho programa
+  docker="$(command -v docker)" || parar_com "O docker não foi achado. Instale o Docker Desktop."
+  caminho="${PASTA_DO_HOMEBREW:-/opt/homebrew/bin}:$(dirname "$docker"):/usr/bin:/bin:/usr/sbin:/sbin"
+  for programa in node pnpm docker; do
+    PATH="$caminho" command -v "$programa" >/dev/null ||
+      parar_com "O $programa não está em $caminho. Instale-o pelo Homebrew."
+  done
+  echo "$caminho"
+}
+
+# A pasta do ambiente pode estar em dia e a compilação no ar, não: quem vale é o que o serviço
+# responde. Argumentos: origem, commit deste app, pasta do ambiente.
+exigir_versao_no_ar() {
+  local resposta no_ar
+  resposta="$(curl -fsS -m 15 "$1/api/saude")" ||
+    parar_com "O ambiente não respondeu em $1. Ligue-o (pnpm uso:subir) e rode de novo."
+  no_ar="$(plutil -extract versao raw -o - - <<<"$resposta" 2>/dev/null)" || no_ar=""
+  [[ "$no_ar" =~ ^[0-9a-f]{40}$ ]] && git -C "$3" merge-base --is-ancestor "$2" "$no_ar" 2>/dev/null ||
+    parar_com "O serviço no ar é de antes deste app (versão: ${no_ar:-não dita}). Rode pnpm uso:atualizar no ambiente e tente de novo."
+}
+
+# O que liga o serviço, com um clique ou ao iniciar o Mac. Chama o node direto: pelo pnpm, ele
+# poderia instalar pacotes sozinho na hora de entrar no Mac. Argumentos: arquivo, ambiente, PATH.
+escrever_ligar() {
+  {
+    echo '#!/bin/bash'
+    echo '# Gerado por instalar-no-ambiente.sh. Abre o Docker, espera e sobe o serviço deste Mac.'
+    echo '[ "$(id -u)" -ne 0 ] || { echo "Rode sem sudo."; exit 1; }'
+    printf 'export PATH=%q\n' "$3"
+    [ "${USO_PROVA:-}" != 1 ] || printf 'export USO_PROVA=1 USO_PASTA=%q\n' "$USO_PASTA"
+    printf 'cd %q || exit 1\n' "$2"
+    cat <<'FIM'
+if ! docker info >/dev/null 2>&1; then
+  echo "Abrindo o Docker…"
+  open -g -a Docker
+  for _ in $(seq 1 90); do
+    docker info >/dev/null 2>&1 && break
+    sleep 2
+  done
+fi
+docker info >/dev/null 2>&1 || { echo "O Docker não respondeu. Abra o Docker e tente de novo."; exit 1; }
+node infra/uso/comandos.ts subir
+FIM
+  } >"$1"
 }

@@ -1,6 +1,12 @@
-import { Botao, TelaEstado } from "@app/ui";
+import {
+  avisoSemServico,
+  Botao,
+  COMO_LIGAR,
+  servicoDesteMac,
+  TelaEstado,
+  tituloSemServico,
+} from "@app/ui";
 import { recuperarCopia, type SituacaoDaCopia } from "./dados-do-painel.ts";
-import { COMO_LIGAR, SERVICO_PARADO, servicoDesteMac } from "./servico-local.ts";
 
 export const MOTIVO_EDICAO_SEM_INTERNET = "motivo-edicao-sem-internet";
 
@@ -15,8 +21,8 @@ export function MotivoDaRestricao({ comFila = false }: { comFila?: boolean }) {
   return (
     <p id={MOTIVO_EDICAO_SEM_INTERNET}>
       {comFila
-        ? "Para criar pela Lista ou editar, conecte-se à internet."
-        : "É preciso internet para salvar."}
+        ? avisoSemServico("Para criar pela Lista ou editar, conecte-se à internet.")
+        : avisoSemServico("É preciso internet para salvar.")}
     </p>
   );
 }
@@ -37,7 +43,7 @@ export function AvisoDaCopia({
       }).format(new Date(estado.hora));
       return (
         <TelaEstado
-          titulo={servicoDesteMac() ? SERVICO_PARADO : "Sem internet"}
+          titulo={tituloSemServico("Sem internet")}
           descricao={`Dados de ${hora}. ${
             comFila
               ? "Você pode criar, concluir e reabrir tarefas no Painel."
@@ -88,7 +94,10 @@ export function AvisoDaCopia({
         return (
           <TelaEstado
             titulo="Preparando outra cópia"
-            descricao="A nova cópia das tarefas será preparada quando a conexão voltar."
+            descricao={avisoSemServico(
+              "A nova cópia das tarefas será preparada quando a conexão voltar.",
+              "A nova cópia das tarefas será preparada depois.",
+            )}
             icone="offline"
           />
         );
@@ -100,7 +109,10 @@ export function AvisoDaCopia({
               ? "A cópia deste Mac foi perdida"
               : "Preparando a cópia deste Mac"
           }
-          descricao="As tarefas ficam disponíveis para leitura depois que a cópia carregar pela internet."
+          descricao={avisoSemServico(
+            "As tarefas ficam disponíveis para leitura depois que a cópia carregar pela internet.",
+            "As tarefas ficam disponíveis para leitura depois que a cópia carregar.",
+          )}
           icone="offline"
         />
       );

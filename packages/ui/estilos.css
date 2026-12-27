@@ -328,6 +328,15 @@ body {
   text-decoration: underline;
 }
 
+/* Ligação sem estilo próprio usa a cor de ação, legível nos dois temas, e não o azul do navegador. */
+:where(a) {
+  color: var(--mc-acao-horizonte);
+}
+
+:where(a.botao) {
+  text-decoration: none;
+}
+
 :where(button, input, select, textarea, a, [role="button"]):is(
   :focus-visible,
   [data-exemplo="foco"]

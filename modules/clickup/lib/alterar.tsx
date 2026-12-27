@@ -13,6 +13,7 @@ import {
   useMemoriaDaConta,
 } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   CampoEscolha,
@@ -37,7 +38,9 @@ type Comando = Parameters<typeof criarOperacao>[0];
 /** De quanto em quanto tempo a janela pergunta enquanto espera a fila. */
 const INTERVALO = 2000;
 const SEM_SERVICO = "Não foi possível falar com o serviço. Tente de novo.";
-const SEM_INTERNET = "Sem internet. Para alterar no ClickUp, conecte-se e tente de novo.";
+const SEM_INTERNET = avisoSemServico(
+  "Sem internet. Para alterar no ClickUp, conecte-se e tente de novo.",
+);
 const motivoDaFalha = (erro: unknown) =>
   erro instanceof FalhaDeDados && erro.codigo === "sem_internet" ? SEM_INTERNET : SEM_SERVICO;
 const SEM_PERMISSAO =

@@ -1,7 +1,7 @@
 import { diaCivilDe, paredeDe } from "@app/base/tempo";
 import type { PortaDeDados } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Botao, Esqueleto } from "@app/ui";
+import { avisoSemServico, Botao, Esqueleto } from "@app/ui";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { respostaReservasDaTarefa } from "../contrato.ts";
@@ -35,7 +35,9 @@ export function useReservasDaTarefa(tarefa?: string) {
             tarefa,
             porta,
             falha: faltaRespostaDaAgenda(erro)
-              ? "A Agenda precisa de internet para conferir os horários já reservados."
+              ? avisoSemServico(
+                  "A Agenda precisa de internet para conferir os horários já reservados.",
+                )
               : "Não foi possível conferir os horários já reservados.",
           });
         }

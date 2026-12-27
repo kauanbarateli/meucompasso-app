@@ -7,7 +7,7 @@ import {
   useRevalidar,
 } from "@app/cliente/interface";
 import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
-import { Bloco, Botao, Esqueleto, Icone, Selecao, TelaEstado } from "@app/ui";
+import { avisoSemServico, Bloco, Botao, Esqueleto, Icone, Selecao, TelaEstado } from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
 import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
@@ -377,7 +377,14 @@ function Lidos({
       {selecao.escolhidos.size > 0 && (
         <div role="status">
           {selecao.escolhidos.size} projetos selecionados.
-          {semInternet && <p>Sem internet, as alterações entram na fila deste Mac.</p>}
+          {semInternet && (
+            <p>
+              {avisoSemServico(
+                "Sem internet, as alterações entram na fila deste Mac.",
+                "As alterações entram na fila deste Mac.",
+              )}
+            </p>
+          )}
           <Botao disabled={loteEmCurso} onClick={() => void arquivarSelecionados()}>
             Arquivar selecionados
           </Botao>

@@ -1,6 +1,6 @@
 /** O que as telas da Agenda precisam saber quando o Mac trabalha com a cópia. */
 import type { Fuso } from "@app/base/tempo";
-import { Botao } from "@app/ui";
+import { avisoSemServico, Botao } from "@app/ui";
 import { createContext, type ReactNode, useContext, useState, useSyncExternalStore } from "react";
 
 export interface MudancaPresa {
@@ -60,8 +60,9 @@ export function useAgendaNoMac() {
 }
 
 /** A frase de quem não pode mudar um compromisso do Google agora. */
-export const GOOGLE_SEM_INTERNET =
-  "Sem internet, os compromissos do Google são só para leitura. Volte a conectar para mudar.";
+export const GOOGLE_SEM_INTERNET = avisoSemServico(
+  "Sem internet, os compromissos do Google são só para leitura. Volte a conectar para mudar.",
+);
 
 export function AvisoDaAgendaNoMac({ fuso }: { fuso: Fuso }) {
   const { semInternet, copiadoEm, presas, escrita } = useAgendaNoMac();
@@ -94,7 +95,7 @@ export function AvisoDaAgendaNoMac({ fuso }: { fuso: Fuso }) {
     <div className="agenda-aviso">
       {semInternet && (
         <p role="status">
-          Sem internet.{" "}
+          {avisoSemServico("Sem internet.")}{" "}
           {copiadoEm
             ? `Os compromissos do Google são os da cópia de ${quando.format(new Date(copiadoEm))}.`
             : "Os compromissos do Google são os da última cópia."}

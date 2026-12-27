@@ -8,6 +8,7 @@ import {
   useProtegerRascunho,
 } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Bloco,
   Botao,
   Campo,
@@ -426,7 +427,7 @@ export function TelaDoDrive({
     return (
       <TelaEstado
         titulo="Drive"
-        descricao="Conecte-se à internet para acessar o Drive no Mac."
+        descricao={avisoSemServico("Conecte-se à internet para acessar o Drive no Mac.")}
         icone="offline"
       />
     );

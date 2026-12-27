@@ -405,6 +405,16 @@ async function sessaoAberta(resposta: Response): Promise<SessaoAberta> {
   return { titular: identificador(user.id), cookies: cookiesDaEntrada(resposta) };
 }
 
+/** Ligações fixas da entrada: nada do pedido pendente segue para o cadastro nem para a recuperação. */
+export function ligacoesDaEntrada(pedido: Request, criarConta: boolean) {
+  // "origem=app" é o que faz a web mandar voltar ao aplicativo: só o app do Mac.
+  const doMac = new URL(pedido.url).searchParams.get("client_id") === "app-mac";
+  const criar = criarConta
+    ? `<p><a href="/criar-conta${doMac ? "?origem=app" : ""}" rel="noreferrer">Criar conta</a></p>`
+    : "";
+  return `${criar}<p><a href="/recuperar-senha" rel="noreferrer">Esqueci a senha</a></p>`;
+}
+
 export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
   const opcoes = opcoesDeLogin(fontes);
   const nativoDelegado = (cliente: unknown) =>
@@ -798,12 +808,9 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       };
       if (pedido.method === "GET") {
-        // Ligações fixas: nada do pedido pendente segue para o cadastro nem para a recuperação.
-        const criar = fontes.criarContaNaEntrada?.()
-          ? '<p><a href="/criar-conta?origem=app">Criar conta</a></p>'
-          : "";
+        const ligacoes = ligacoesDaEntrada(pedido, fontes.criarContaNaEntrada?.() === true);
         return new Response(
-          `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Entrar</title><main><h1>Entrar</h1><form method="post"><label>E-mail <input type="email" name="email" autocomplete="username" required></label><label>Senha <input type="password" name="senha" autocomplete="current-password" required></label><button>Entrar</button></form>${criar}<p><a href="/recuperar-senha">Esqueci a senha</a></p></main></html>`,
+          `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Entrar</title><main><h1>Entrar</h1><form method="post"><label>E-mail <input type="email" name="email" autocomplete="username" required></label><label>Senha <input type="password" name="senha" autocomplete="current-password" required></label><button>Entrar</button></form>${ligacoes}</main></html>`,
           { headers: cabecalhos },
         );
       }
@@ -925,6 +932,16 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
           !timingSafeEqual(Buffer.from(recebida, "hex"), Buffer.from(assinatura, "hex"))
         )
           return new Response("As capacidades mudaram; revise o pedido", { status: 409 });
+        // Nada é respondido nem gravado: sai da sessão do navegador e volta à entrada do mesmo
+        // pedido assinado.
+        if (corpo.get("outra_conta") === "sim") {
+          const volta = new Headers({
+            location: `${fontes.origem}/oauth/entrada?${consulta}`,
+            "cache-control": "no-store",
+          });
+          for (const cookie of await portas.sair(pedido)) volta.append("set-cookie", cookie);
+          return new Response(null, { status: 303, headers: volta });
+        }
         const aceitou = corpo.get("aceitar") === "sim";
         // Do agente, a concessão é o que a pessoa marcou, entre o que foi oferecido.
         const marcadas = new Set(corpo.getAll("capacidade"));
@@ -1011,7 +1028,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
         : `<p>Capacidades: ${escapar(capacidadesPedidas.map(textoDe).join(", "))}</p>`;
       const titulo = nativo ? "Autorizar aplicativo" : "Autorizar cliente";
       const naoEnvia = delegado ? `<p>${escapar(delegado.naoEnvia)}</p>` : "";
-      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${titulo}</title><main><h1>${titulo}</h1>${quemPede}<p>Conta: ${conta} (${email})</p>${deFora ? "" : capacidades}${naoEnvia}${tambemAbre}${acessoPersistente}<form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}">${deFora ? capacidades : ""}<button name="aceitar" value="sim">Aceitar</button><button name="aceitar" value="nao">Recusar</button></form></main></html>`;
+      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${titulo}</title><main><h1>${titulo}</h1>${quemPede}<p>Conta: ${conta} (${email})</p><form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}"><button name="outra_conta" value="sim">Usar outra conta</button></form>${deFora ? "" : capacidades}${naoEnvia}${tambemAbre}${acessoPersistente}<form method="post"><input type="hidden" name="permissoes_assinatura" value="${assinatura}">${deFora ? capacidades : ""}<button name="aceitar" value="sim">Aceitar</button><button name="aceitar" value="nao">Recusar</button></form></main></html>`;
       // O navegador aplica form-action também ao 303: sem a origem do retorno, ele o bloqueia.
       const origemRetorno = ["http:", "https:"].includes(retorno.protocol)
         ? retorno.origin

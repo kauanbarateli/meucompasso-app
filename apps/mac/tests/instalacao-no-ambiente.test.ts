@@ -2,8 +2,17 @@
  * Instalar, ligar sozinho e remover o app ligado ao ambiente de uso, em pastas de prova. Nada é
  * montado, o launchd não é chamado e o destino de quem usa o Mac não é tocado.
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -79,7 +88,7 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
     expect(existsSync(em("dados"))).toBe(false);
   });
 
-  it("liga sozinho só quando se pede, e o remover leva só o que é desta instalação", () => {
+  it("liga sozinho só quando se pede; o remover orienta antes e leva só o que é desta instalação", () => {
     const app = instalado();
     const agente = em("agentes", "br.organizacaopessoal.mac.x000000000000.servico.plist");
     // Fora do destino de sempre, o identificador sai do caminho: o teste usa o mesmo cálculo.
@@ -92,7 +101,14 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
     expect(rodar("inicio.sh", ["instalar"]).status).toBe(0);
     expect(readFileSync(proprio, "utf8")).toBe("agente sintético");
 
-    const saida = rodar("remover-do-ambiente.sh");
+    // Sem dizer que saiu da conta, só a orientação: nada muda.
+    const antes = rodar("remover-do-ambiente.sh");
+    expect(antes.status).toBe(0);
+    for (const frase of ["Sair da conta…", "Chaveiro", "lista de aparelhos", "--ja-sai"])
+      expect(antes.stdout).toContain(frase);
+    expect(existsSync(app)).toBe(true);
+
+    const saida = rodar("remover-do-ambiente.sh", ["--ja-sai"]);
     expect(saida.stderr).toBe("");
     expect(saida.status).toBe(0);
     for (const caminho of [app, proprio, em("Aplicativos", "Ligar o serviço.command"), em("dados")])
@@ -103,9 +119,100 @@ describe.skipIf(process.platform !== "darwin")("app ligado ao ambiente, no Mac",
   it("não remove um app que o recibo não reconhece", () => {
     const app = instalado();
     writeFileSync(join(app, "Contents/Resources/recibo"), "de outra instalação");
-    const saida = rodar("remover-do-ambiente.sh");
+    const saida = rodar("remover-do-ambiente.sh", ["--ja-sai"]);
     expect(saida.status).toBe(1);
     expect(saida.stderr).toContain("não bate com o recibo");
     expect(existsSync(app)).toBe(true);
+  });
+
+  /** Um executável de mentira, para o que o script procura no PATH. */
+  function falso(pastaDele: string, nome: string, corpo = "exit 0") {
+    mkdirSync(em(pastaDele), { recursive: true });
+    writeFileSync(em(pastaDele, nome), `#!/bin/sh\n${corpo}\n`);
+    chmodSync(em(pastaDele, nome), 0o755);
+  }
+  /** Uma função de comum-ambiente.sh, com o PATH pedido. */
+  const funcao = (chamada: string, mais: Record<string, string> = {}) =>
+    spawnSync("bash", ["-c", `. "${SCRIPTS}comum-ambiente.sh"; ${chamada}`], {
+      encoding: "utf8",
+      env: { ...process.env, ...ambiente, ...mais },
+    });
+
+  it("recusa rodar com sudo, nos três scripts", () => {
+    falso("raiz", "id", "echo 0");
+    for (const [script, args] of [
+      ["instalar-no-ambiente.sh", []],
+      ["inicio.sh", ["instalar"]],
+      ["remover-do-ambiente.sh", ["--ja-sai"]],
+    ] as const) {
+      const saida = rodar(script, [...args], { PATH: `${em("raiz")}:${process.env.PATH}` });
+      expect(saida.stderr, script).toContain("Rode sem sudo");
+      expect(saida.status).toBe(1);
+    }
+  });
+
+  it("liga o serviço com um PATH curto e pelo node, sem o pnpm instalar nada", () => {
+    for (const nome of ["node", "pnpm"]) falso("brew", nome);
+    falso("doca", "docker");
+    const terminal = {
+      PATH: `${em("temporaria-do-terminal")}:${em("doca")}:/usr/bin:/bin`,
+      PASTA_DO_HOMEBREW: em("brew"),
+    };
+    const caminho = funcao("caminho_do_servico", terminal).stdout.trim();
+    expect(caminho).toBe(`${em("brew")}:${em("doca")}:/usr/bin:/bin:/usr/sbin:/sbin`);
+    expect(funcao(`escrever_ligar "${em("ligar.sh")}" /ambiente "${caminho}"`).status).toBe(0);
+    const ligar = readFileSync(em("ligar.sh"), "utf8");
+    expect(ligar).toContain("node infra/uso/comandos.ts subir\n");
+    expect(ligar).not.toContain("pnpm");
+    expect(ligar).not.toContain("temporaria-do-terminal");
+    expect(ligar).toContain("Rode sem sudo");
+
+    rmSync(em("brew", "pnpm"));
+    const semPnpm = funcao("caminho_do_servico", terminal);
+    expect(semPnpm.status).toBe(1);
+    expect(semPnpm.stderr).toContain("O pnpm não está em");
+  });
+
+  it("confere a versão que o serviço responde, e não só a pasta", async () => {
+    mkdirSync(em("ambiente"));
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-C", em("ambiente"), "-c", "user.name=p", "-c", "user.email=p@p", ...args],
+        { encoding: "utf8" },
+      ).trim();
+    git("init", "-q");
+    const commit = (texto: string) => {
+      git("commit", "-q", "--allow-empty", "-m", texto);
+      return git("rev-parse", "HEAD");
+    };
+    const [velho, doApp] = [commit("velho"), commit("do app")];
+    let noAr = velho;
+    const servico = createServer((_, resposta) => resposta.end(JSON.stringify({ versao: noAr })));
+    await new Promise<void>((pronto) => servico.listen(0, "127.0.0.1", pronto));
+    const { port } = servico.address() as { port: number };
+    // Sem travar este processo: é ele que responde.
+    const conferir = () =>
+      new Promise<{ status: number | null; erro: string }>((pronto) => {
+        const chamada = `exigir_versao_no_ar http://127.0.0.1:${port} ${doApp} "${em("ambiente")}"`;
+        const filho = spawn("bash", ["-c", `. "${SCRIPTS}comum-ambiente.sh"; ${chamada}`], {
+          env: { ...process.env, ...ambiente },
+        });
+        let erro = "";
+        filho.stderr.on("data", (parte) => (erro += parte));
+        filho.on("close", (status) => pronto({ status, erro }));
+      });
+    try {
+      for (const antiga of [velho, "desconhecida"]) {
+        noAr = antiga;
+        const recusa = await conferir();
+        expect(recusa.status, antiga).toBe(1);
+        expect(recusa.erro).toContain("O serviço no ar é de antes deste app");
+      }
+      noAr = doApp;
+      expect(await conferir()).toEqual({ status: 0, erro: "" });
+    } finally {
+      servico.close();
+    }
   });
 });

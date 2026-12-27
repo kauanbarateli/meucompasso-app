@@ -2,7 +2,7 @@
 import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import { avisoSemServico, Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import { type KeyboardEvent, useRef, useState } from "react";
 import {
   combinacaoDe,
@@ -37,7 +37,10 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
           codigo === "sem_permissao"
             ? "Você não tem permissão para mudar os atalhos."
             : codigo === "sem_resposta"
-              ? "Trocar atalhos precisa de internet. Valem os de fábrica."
+              ? avisoSemServico(
+                  "Trocar atalhos precisa de internet. Valem os de fábrica.",
+                  "Valem os de fábrica.",
+                )
               : "Não foi possível carregar os atalhos."
         }
         icone={codigo === "sem_resposta" ? "offline" : "erro"}

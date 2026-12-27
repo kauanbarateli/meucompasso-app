@@ -2,7 +2,9 @@
  * O que o app do Mac entrega às telas de hábitos: a marca passa pela fila dele. No navegador não
  * há nada disto, e as telas falam direto com o serviço.
  */
+
 import type { DiaCivil } from "@app/base/tempo";
+import { avisoSemServico } from "@app/ui";
 import { createContext, type ReactNode, useContext, useMemo, useSyncExternalStore } from "react";
 import type { DiaConfirmado } from "../dominio.ts";
 
@@ -37,7 +39,7 @@ export interface EscritaDeHabitosNoMac {
   recolherConfirmados(): DiaConfirmado[];
 }
 
-export const PRECISA_DE_INTERNET = "É preciso internet para salvar.";
+export const PRECISA_DE_INTERNET = avisoSemServico("É preciso internet para salvar.");
 
 const NoMac = createContext<{
   escrita?: EscritaDeHabitosNoMac | undefined;

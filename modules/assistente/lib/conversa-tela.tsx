@@ -2,14 +2,16 @@
 
 import { criarOperacao, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Botao, Esqueleto } from "@app/ui";
+import { avisoSemServico, Botao, Esqueleto } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { type ConversaNaTela, respostaDasConversas, voltaDaPerguntaLivre } from "../contrato.ts";
 import { AcoesPropostas, type JanelaDaOrigem } from "./propostas-tela.tsx";
 import { depoisDaPergunta, fontesDaResposta } from "./situacao-da-pergunta.ts";
 
 const HISTORICO = "conversasDoAssistente";
-const SEM_RESPOSTA = "Sem resposta. Confira a conexão com a internet e tente de novo.";
+const SEM_RESPOSTA = avisoSemServico(
+  "Sem resposta. Confira a conexão com a internet e tente de novo.",
+);
 
 type Ir = (endereco: string) => void;
 

@@ -2,10 +2,9 @@
  * A entrada pelo navegador do sistema, e o que aparece enquanto ela não vale.
  */
 import type { acessoDoMac } from "@app/cliente/mac";
-import { Botao, TelaEstado } from "@app/ui";
+import { avisoSemServico, Botao, COMO_LIGAR, servicoDesteMac, TelaEstado } from "@app/ui";
 import { type ComponentProps, useEffect } from "react";
 import { useFocoNoTitulo } from "./foco.ts";
-import { COMO_LIGAR, SERVICO_PARADO, servicoDesteMac } from "./servico-local.ts";
 
 type PortaDoAcesso = ReturnType<typeof acessoDoMac>;
 type Acesso = Awaited<ReturnType<PortaDoAcesso["situacao"]>>;
@@ -22,16 +21,17 @@ function Situacao(props: ComponentProps<typeof TelaEstado>) {
   );
 }
 
-const AVISOS: Record<NonNullable<Acesso["aviso"]>, string> = {
+const AVISOS: Record<Exclude<NonNullable<Acesso["aviso"]>, "sem_internet">, string> = {
   recusada: "Você não autorizou o acesso. Nada mudou.",
   vencida: "O pedido de entrada venceu.",
-  sem_internet: "Sem internet. Confira a conexão e tente de novo.",
   falhou: "Não foi possível entrar. Tente de novo.",
 };
 
 /** Com o serviço neste Mac, a falha de rede é o serviço parado. */
 export const avisoDe = (nome: NonNullable<Acesso["aviso"]>) =>
-  servicoDesteMac() && nome === "sem_internet" ? `${SERVICO_PARADO}. ${COMO_LIGAR}` : AVISOS[nome];
+  nome === "sem_internet"
+    ? avisoSemServico("Sem internet. Confira a conexão e tente de novo.")
+    : AVISOS[nome];
 
 /** A entrada pelo navegador do sistema, e o que acontece enquanto ela não vale. */
 export function Entrada({

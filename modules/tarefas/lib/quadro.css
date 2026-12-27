@@ -200,3 +200,23 @@
     min-height: 130px;
   }
 }
+
+@media (min-width: 721px) and (hover: hover) {
+  .quadro-cartao {
+    position: relative;
+  }
+  .quadro-cartao-topo {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .quadro-cartao .tarefas-selecionar {
+    position: absolute;
+    /* No canto, meio para fora, sem cobrir a caixa de concluir nem a alça. */
+    inset-block-start: calc(-1 * var(--mc-space-8));
+    inset-inline-start: calc(-1 * var(--mc-space-8));
+    opacity: 0;
+  }
+  .quadro-cartao:is(:hover, :focus-within) .tarefas-selecionar,
+  .tarefas-lista:has(.tarefas-selecionar input:checked) .quadro-cartao .tarefas-selecionar {
+    opacity: 1;
+  }
+}

@@ -1417,11 +1417,11 @@ jobs:
               for (const spec of grupo.specs) {
                 for (const teste of spec.tests) {
                   for (const anexo of teste.results?.at(-1)?.attachments ?? []) {
-                    if (anexo.name !== "falhas-do-percurso.txt") continue;
+                    if (!["falhas-do-percurso.txt", "diagnosticos-das-capturas.txt"].includes(anexo.name)) continue;
                     const texto = anexo.body
                       ? Buffer.from(anexo.body, "base64").toString("utf8")
                       : readFileSync(anexo.path, "utf8");
-                    writeFileSync(join(RUNNER_TEMP, "falhas-do-percurso.txt"), texto);
+                    writeFileSync(join(RUNNER_TEMP, anexo.name), texto);
                   }
                   if (teste.status !== "unexpected") continue;
                   const nome = `[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`.replace(/\s+/g, " ");
@@ -1440,6 +1440,8 @@ jobs:
           writeFileSync("saida/lista.txt", `${[...linhas, ...pngs].join("\n")}\n`);
           const falhas = join(RUNNER_TEMP, "falhas-do-percurso.txt");
           if (existsSync(falhas)) copyFileSync(falhas, "saida/falhas-do-percurso.txt");
+          const diagnosticos = join(RUNNER_TEMP, "diagnosticos-das-capturas.txt");
+          if (existsSync(diagnosticos)) copyFileSync(diagnosticos, "saida/diagnosticos-das-capturas.txt");
           FIM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

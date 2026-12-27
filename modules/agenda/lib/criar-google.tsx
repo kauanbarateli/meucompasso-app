@@ -4,6 +4,7 @@ import { type Fuso, instanteDaParede } from "@app/base/tempo";
 import { criarOperacao, type Operacao } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   CampoEscolha,
@@ -409,7 +410,11 @@ export function CriarGoogle({
           </DialogoCorpo>
         )}
         <DialogoCorpo hidden={protecao.perguntando}>
-          {semRede && <p role="status">Sem internet. Para criar no Google, conecte-se.</p>}
+          {semRede && (
+            <p role="status">
+              {avisoSemServico("Sem internet. Para criar no Google, conecte-se.")}
+            </p>
+          )}
           {erro && <p role="alert">{erro}</p>}
           <fieldset disabled={Boolean(pendente.current)}>
             {lista?.length === 0 && <p>Não há agenda própria conectada e visível.</p>}

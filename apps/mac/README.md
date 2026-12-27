@@ -88,14 +88,17 @@ O app de verdade, sem "(teste)", ligado ao [ambiente de uso](../../infra/uso/REA
 ```sh
 AMBIENTE=<pasta de onde o ambiente roda> bash apps/mac/scripts/instalar-no-ambiente.sh   # instala ou atualiza
 bash apps/mac/scripts/inicio.sh instalar          # só com o sim do responsável: liga o serviço ao entrar no Mac
-bash apps/mac/scripts/remover-do-ambiente.sh      # tira o app, o atalho e o início automático
+bash apps/mac/scripts/remover-do-ambiente.sh      # diz o que fazer antes, sem mudar nada
+bash apps/mac/scripts/remover-do-ambiente.sh --ja-sai   # tira o app, o atalho e o início automático
 ```
 
-- **Primeiro o ambiente, depois o app.** O app recusa resposta a que falta um campo que ele conhece. O instalador recusa um ambiente que não tenha o mesmo código do app, e o que não responda.
+Nenhum deles roda com `sudo`.
+
+- **Primeiro o ambiente, depois o app.** O app recusa resposta a que falta um campo que ele conhece. O instalador recusa um ambiente que não tenha o mesmo código do app, o que não responda e o que **no ar** ainda seja de antes: ele lê o commit em `/api/saude`, que o ambiente grava ao compilar.
 - **Serviço novo demais** para o app: quando o serviço passa a exigir outra versão ou contrato, o app mostra **Atualize o app** e guarda o que não foi enviado.
 - **Criar conta** aparece na entrada do app e na tela de entrada da autorização. A conta nasce no navegador, e o primeiro acesso termina mandando voltar ao aplicativo. O pedido de entrada pendente não passa pelo cadastro: depois dele, a pessoa clica em Entrar outra vez.
-- **Ligar o serviço.** O instalador deixa ao lado do app o `Ligar o serviço.command`: abre o Docker, espera e roda `uso:subir`. Sem resposta do serviço, o app diz que ele está parado e manda abrir esse atalho, em vez de "Sem internet". O início automático é um LaunchAgent gerado na pasta da instalação; só `inicio.sh instalar` o coloca nos itens de início.
-- **Remover** não toca no ambiente, no banco, na conta nem no app de teste. A cópia e o acesso guardados pelo app continuam em `~/Library/Containers/<identificador>`.
+- **Ligar o serviço.** O instalador deixa ao lado do app o `Ligar o serviço.command`: abre o Docker, espera e sobe o serviço pelo `node`, sem o `pnpm`, que poderia instalar pacotes sozinho. O PATH dele é só o do Homebrew, a pasta do `docker` e as do sistema. Sem resposta do serviço, o app diz que ele está parado e manda abrir esse atalho, em vez de "Sem internet". O início automático é um LaunchAgent gerado na pasta da instalação; só `inicio.sh instalar` o coloca nos itens de início.
+- **Remover** não toca no ambiente, no banco, na conta nem no app de teste. Antes, saia da conta no app (**Sair da conta…**): isso encerra o aparelho e apaga do Chaveiro o acesso e a chave da cópia. Sem sair, eles ficam, e o aparelho continua na conta até a troca da senha ou 30 dias sem contato. O número de instalação fica no Chaveiro de um jeito ou de outro, e a pasta `~/Library/Containers/<identificador>` só o macOS apaga.
 
 ## App de teste
 

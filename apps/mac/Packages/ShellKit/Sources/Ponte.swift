@@ -343,7 +343,7 @@ public enum Ponte {
 
     /// O que a pessoa lê quando o serviço é deste Mac e não responde: não é a internet.
     public static let servicoParado =
-        "O serviço deste Mac está parado. Abra “Ligar o serviço”, na pasta Aplicativos do seu usuário, e tente de novo."
+        "Serviço deste Mac parado. Abra “Ligar o serviço”, na pasta Aplicativos do seu usuário, e espere aparecer que está no ar."
 
     /// Troca a frase de "sem internet" da resposta, sozinha ou em lote. O código continua o mesmo:
     /// é por ele que o app usa a cópia e guarda na fila.

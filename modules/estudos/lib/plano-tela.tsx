@@ -16,7 +16,7 @@ import {
   useHistoricoDoDialogo,
   useJanelaAberta,
 } from "@app/cliente/interface";
-import { Botao, Dialogo } from "@app/ui";
+import { avisoSemServico, Botao, Dialogo } from "@app/ui";
 import {
   type FormEvent,
   type ReactNode,
@@ -375,8 +375,8 @@ export function AvisoDoPlanoNaExclusao({ cursoId }: { cursoId: string }) {
   if (lido === "falhou")
     return (
       <p>
-        Sem internet não dá para contar. Saem da agenda as sessões de estudo futuras que não estão
-        fixadas. {NAO_VOLTA}
+        {avisoSemServico("Sem internet não dá para contar.")} Saem da agenda as sessões de estudo
+        futuras que não estão fixadas. {NAO_VOLTA}
       </p>
     );
   const { plans, leaving, staying } = lido;

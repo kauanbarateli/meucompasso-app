@@ -14,7 +14,7 @@ import {
   useJanelaAberta,
   useProtegerRascunho,
 } from "@app/cliente/interface";
-import { Botao, Dialogo, Icone } from "@app/ui";
+import { avisoSemServico, Botao, Dialogo, Icone } from "@app/ui";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { estadoDoCurso } from "./contrato.ts";
@@ -325,7 +325,9 @@ function JanelaDeProjeto({
     <Janela titulo="Vincular projeto" fechar={fechar}>
       {!consulta.dados && !consulta.erro && <p role="status">Carregando projetos…</p>}
       {consulta.erro && (
-        <p role="alert">Não foi possível carregar projetos. Conecte-se e tente novamente.</p>
+        <p role="alert">
+          {avisoSemServico("Não foi possível carregar projetos. Conecte-se e tente novamente.")}
+        </p>
       )}
       {consulta.dados?.items.length === 0 && <p>Não há projetos disponíveis.</p>}
       <ul>

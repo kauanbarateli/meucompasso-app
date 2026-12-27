@@ -73,6 +73,11 @@ só o código, sem o bloco, rode antes:
 ```sh
 docker exec -u postgres uso-local-banco-1 sh -c 'cp "$PGDATA/pg_hba.conf.sem-senha" "$PGDATA/pg_hba.conf" && psql -U postgres -qc "SELECT pg_reload_conf()"'
 ```
+## Versão no ar
+
+`GET /api/saude` responde o commit de que a compilação em uso saiu, anotado ao compilar. É por ele
+que o instalador do app de Mac sabe se o serviço no ar já traz o app que vai instalar. Uma
+compilação sem a anotação responde `desconhecida`.
 
 ## Atualizar e voltar de uma cópia
 

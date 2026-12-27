@@ -9,6 +9,7 @@ import {
 import { useCliente, useJanelaAberta, useProtegerRascunho } from "@app/cliente/interface";
 import { executarLote, type TrabalhoDeLote } from "@app/cliente/lote";
 import {
+  avisoSemServico,
   Botao,
   CampoEscolha,
   Esqueleto,
@@ -438,7 +439,9 @@ export function ListaDeTarefas({
     return async () => {
       if (emEnvio.current.has(tarefa.id)) throw new Error("Aguarde a alteração em andamento.");
       if (tarefa.source && semRedeAtual.current)
-        throw new MovimentoRecusado("Esta origem precisa de internet para ordenar tarefas.");
+        throw new MovimentoRecusado(
+          avisoSemServico("Esta origem precisa de internet para ordenar tarefas."),
+        );
       if (!tarefa.source && usarFila(tarefa.id) && escritaLocal?.alterarLocal) {
         const origem = colunaDoQuadro(tarefa.status);
         if (!origem) throw new MovimentoRecusado("Essa tarefa não pode ser movida.");
@@ -1045,6 +1048,7 @@ export function ListaDeTarefas({
           <CampoEscolha
             id="filtro-origem"
             rotulo="Origem"
+            variante="linha"
             value={filtroOrigem}
             onChange={(evento) => setFiltroOrigem(evento.currentTarget.value)}
           >
@@ -1099,10 +1103,14 @@ export function ListaDeTarefas({
         </div>
       )}
       {selecao.escolhidos.size > 0 && (
-        <p role="status">
+        <div role="status" className="tarefas-lote">
           {selecao.escolhidos.size}{" "}
           {selecao.escolhidos.size === 1 ? "tarefa selecionada" : "tarefas selecionadas"}.
-          <Botao disabled={loteEmCurso || bloqueada} onClick={() => void concluirSelecionadas()}>
+          <Botao
+            variante="contorno"
+            disabled={loteEmCurso || bloqueada}
+            onClick={() => void concluirSelecionadas()}
+          >
             Concluir selecionadas
           </Botao>
           {quadroVisivel && (
@@ -1121,6 +1129,7 @@ export function ListaDeTarefas({
                 <option value="done">Concluídas</option>
               </CampoEscolha>
               <Botao
+                variante="contorno"
                 disabled={loteEmCurso || bloqueada || !destinoDoLote}
                 onClick={() => void moverSelecionadas()}
               >
@@ -1129,6 +1138,7 @@ export function ListaDeTarefas({
             </>
           )}
           <Botao
+            variante="contorno"
             disabled={loteEmCurso || bloqueada}
             onClick={(evento) => exclusaoEmLote.abrir(evento.currentTarget)}
           >
@@ -1144,7 +1154,7 @@ export function ListaDeTarefas({
           >
             Limpar seleção
           </Botao>
-        </p>
+        </div>
       )}
       {exclusaoEmLote.montar((acionador, fechar) => (
         <ConfirmarExclusao
@@ -1229,7 +1239,7 @@ export function ListaDeTarefas({
           selecao={selecao}
           motivoDeBloqueio={(tarefa) =>
             somenteLeitura && (bloqueada || Boolean(tarefa.source))
-              ? "Conecte-se à internet para mover tarefas."
+              ? avisoSemServico("Conecte-se à internet para mover tarefas.")
               : undefined
           }
           criar={criar}
@@ -1277,19 +1287,21 @@ export function ListaDeTarefas({
                 {itens.slice(0, quantidade).map((tarefa) => (
                   <li className="tarefas-linha" data-situacao={tarefa.status} key={tarefa.id}>
                     <div className="tarefas-nome">
-                      <input
-                        type="checkbox"
-                        aria-label={`Selecionar ${tarefa.title}`}
-                        checked={selecao.escolhidos.has(tarefa.id)}
-                        onChange={() => {}}
-                        onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
-                        onClick={(evento) =>
-                          selecao.escolher(tarefa.id, {
-                            intervalo: evento.shiftKey,
-                            adicionar: true,
-                          })
-                        }
-                      />
+                      <span className="tarefas-selecionar">
+                        <Selecao
+                          somenteCaixa
+                          rotulo={`Selecionar ${tarefa.title}`}
+                          checked={selecao.escolhidos.has(tarefa.id)}
+                          onChange={() => {}}
+                          onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
+                          onClick={(evento) =>
+                            selecao.escolher(tarefa.id, {
+                              intervalo: evento.shiftKey,
+                              adicionar: true,
+                            })
+                          }
+                        />
+                      </span>
                       {filtro !== "deleted" && tarefa.status !== "cancelled" && !tarefa.source && (
                         <Selecao
                           data-comando="tarefas.concluir"

@@ -385,3 +385,35 @@ it("origem desconhecida usa o teto geral e desafio, sem trancar a entrada", asyn
     vi.stubEnv("LIMITE_SENHA_GERAL_HORA", "1000");
   }
 });
+
+it("a entrada com desafio oferece as mesmas duas ligações", async () => {
+  vi.stubEnv("DESAFIO_SIMULADO", "sim");
+  const pessoa = await conta("203.0.113.161");
+  for (let indice = 0; indice < 11; indice++)
+    await entrar(
+      pedido("entrar", { email: pessoa.email, senha: ERRADA }, `198.51.101.${indice + 1}`),
+    );
+  const { GET, POST } = await import("../app/oauth/[...caminho]/route.ts");
+  const parametros = new URLSearchParams({
+    response_type: "code",
+    client_id: "app-mac",
+    redirect_uri: "http://127.0.0.1/retorno",
+    scope: "openid",
+    state: "estado-sintetico",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "S256",
+  });
+  const inicio = await GET(new Request(`${ORIGEM}/oauth/oauth2/authorize?${parametros}`));
+  const resposta = await POST(
+    new Request(new URL(inicio.headers.get("location") ?? "", ORIGEM), {
+      method: "POST",
+      headers: { origin: ORIGEM, "x-rede-confiavel": "203.0.113.162" },
+      body: new URLSearchParams({ email: pessoa.email, senha: SENHA }),
+    }),
+  );
+  expect(resposta.status).toBe(429);
+  const tela = await resposta.text();
+  expect(tela).toContain("Resolva o desafio");
+  expect(tela).toContain('<a href="/criar-conta?origem=app" rel="noreferrer">Criar conta</a>');
+  expect(tela).toContain('<a href="/recuperar-senha" rel="noreferrer">Esqueci a senha</a>');
+});

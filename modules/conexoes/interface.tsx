@@ -5,6 +5,7 @@ import { criarOperacao, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
 import {
   type Aviso,
+  avisoSemServico,
   Bloco,
   Botao,
   Dialogo,
@@ -771,7 +772,7 @@ export function ContasEConexoes(props: Propriedades) {
               {proibida
                 ? "Você não tem acesso às conexões nesta sessão."
                 : semRede
-                  ? "Sem resposta. Confira a conexão com a internet."
+                  ? avisoSemServico("Sem resposta. Confira a conexão com a internet.")
                   : "Não foi possível carregar as conexões."}
             </p>
             {!proibida && (

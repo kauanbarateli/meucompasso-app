@@ -1,4 +1,4 @@
-import { Botao } from "@app/ui";
+import { avisoSemServico, Botao } from "@app/ui";
 import { type CoordenadasDoRecorte, RecorteDeImagem } from "@app/ui/recorte-de-imagem";
 import { useEffect, useRef, useState } from "react";
 import type { ProjetoLido } from "./consultar.ts";
@@ -67,7 +67,7 @@ export function CapaNoMac({
     const escolhida = selecao.current;
     if (!escolhida || enviando) return;
     if (porta.semInternet) {
-      definirErro("Sem internet. Conecte-se para trocar a capa.");
+      definirErro(avisoSemServico("Sem internet. Conecte-se para trocar a capa."));
       return;
     }
     const atual = new AbortController();

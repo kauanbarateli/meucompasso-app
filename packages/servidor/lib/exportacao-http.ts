@@ -7,6 +7,7 @@ import { Recusa } from "./recusa.ts";
 interface SituacaoDaExportacao {
   id: Id;
   status: "preparing" | "ready" | "expired" | "failed";
+  requested_at: Date;
   expires_at: Date | null;
   last_part: number;
 }
@@ -137,7 +138,13 @@ export function criarApiDeExportacao(
             }))
           : [];
       return json({
-        data: { status, expires_at: vence, parts: partes, exclusions: exportacao.exclusoes },
+        data: {
+          status,
+          requested_at: encontrado?.requested_at ?? null,
+          expires_at: vence,
+          parts: partes,
+          exclusions: exportacao.exclusoes,
+        },
       });
     } catch (erro) {
       if (erro instanceof RecusaDaConfirmacaoDeSenha) {

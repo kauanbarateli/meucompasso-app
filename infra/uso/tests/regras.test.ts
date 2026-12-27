@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +7,7 @@ import { exigirBancoLocal } from "../../../packages/testes/banco-local.ts";
 import {
   alvo,
   ambienteDoServico,
+  anotarVersao,
   comoVoltar,
   dependenciasEmDia,
   PORTA,
@@ -13,6 +15,7 @@ import {
   PROJETO,
   pastaDeUso,
   segredos,
+  versaoDaCompilacao,
 } from "../regras.ts";
 
 const nova = () => join(mkdtempSync(join(tmpdir(), "uso-")), "pasta");
@@ -131,5 +134,24 @@ describe("antes de atualizar", () => {
     expect(passos.indexOf("--exit-on-error")).toBeLessThan(passos.indexOf("RENAME"));
     expect(passos).toContain("printf %s .next-uso >");
     expect(passos.endsWith("pnpm uso:subir")).toBe(true);
+  });
+});
+
+describe("versão que o serviço responde", () => {
+  it("é o commit de que a compilação saiu, e nada quando ela não o anotou", () => {
+    const compilacao = mkdtempSync(join(tmpdir(), "compilacao-"));
+    const raiz = mkdtempSync(join(tmpdir(), "repositorio-"));
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-C", raiz, "-c", "user.name=p", "-c", "user.email=p@p", ...args], {
+        encoding: "utf8",
+      }).trim();
+    expect(versaoDaCompilacao(compilacao)).toEqual({});
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "um");
+    anotarVersao(compilacao, raiz);
+    // O que veio depois não muda o que está compilado.
+    const compilado = git("rev-parse", "HEAD");
+    git("commit", "-q", "--allow-empty", "-m", "dois");
+    expect(versaoDaCompilacao(compilacao)).toEqual({ APP_VERSAO: compilado });
   });
 });

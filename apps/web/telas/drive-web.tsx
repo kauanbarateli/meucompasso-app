@@ -255,7 +255,9 @@ function DriveNoPainel() {
         <p>{erro ? "O uso do Drive está indisponível." : "Carregando o uso do Drive…"}</p>
       )}
       <p>
-        <a href={ENDERECOS.drive}>Abrir Drive</a>
+        <a className="botao botao--contorno" href={ENDERECOS.drive}>
+          Abrir Drive
+        </a>
       </p>
     </Bloco>
   );

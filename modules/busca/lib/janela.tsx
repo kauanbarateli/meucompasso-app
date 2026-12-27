@@ -4,6 +4,7 @@ import { alvoDoComando, type ComandoDeTeclado, pedirComando } from "@app/cliente
 import { criarOperacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   Dialogo,
@@ -169,9 +170,10 @@ export function JanelaDeBusca({
       ]
     : [];
   const fora = noAparelho && resposta?.fora?.length ? resposta.fora.join(" e ") : null;
-  const semRede = `Sem internet: procurando só no que está neste Mac.${
-    fora ? ` Ficam de fora: ${fora}.` : ""
-  }`;
+  const semRede = `${avisoSemServico(
+    "Sem internet: procurando só no que está neste Mac.",
+    "Procurando só no que está neste Mac.",
+  )}${fora ? ` Ficam de fora: ${fora}.` : ""}`;
   const frase =
     termo && resposta
       ? [quantidadeDeResultados(itens, haMais), ...(noAparelho ? [semRede] : []), ...avisos]
@@ -261,7 +263,7 @@ export function JanelaDeBusca({
         <div className="busca-vazio" role="alert">
           <p>
             {achado.motivo === "sem_internet"
-              ? "A busca precisa de internet."
+              ? avisoSemServico("A busca precisa de internet.")
               : achado.motivo === "sem_permissao"
                 ? "Este acesso não permite buscar."
                 : "Não foi possível buscar."}

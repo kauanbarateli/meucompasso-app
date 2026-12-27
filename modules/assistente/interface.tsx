@@ -3,7 +3,7 @@
 import { fuso, instante, paredeDe } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Lista } from "@app/ui";
+import { avisoSemServico, Bloco, Botao, Esqueleto, Lista } from "@app/ui";
 import { useRef, useState } from "react";
 import { type AjustesDaIa, fonteDoFormato, respostaAjustesDaIa } from "./contrato.ts";
 import { chaveDaFonte } from "./dominio.ts";
@@ -17,7 +17,9 @@ const SITUACOES = {
   teto_atingido: "O limite mensal foi atingido. Você pode continuar usando as outras áreas.",
   disponivel: null,
 };
-const SEM_RESPOSTA = "Sem resposta. Confira a conexão com a internet e tente de novo.";
+const SEM_RESPOSTA = avisoSemServico(
+  "Sem resposta. Confira a conexão com a internet e tente de novo.",
+);
 
 function renovacaoDoTeto({ renews_at, timezone }: AjustesDaIa) {
   if (!renews_at) return null;

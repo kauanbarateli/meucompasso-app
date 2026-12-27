@@ -991,3 +991,11 @@ export function TelaEstado({
     </section>
   );
 }
+
+export {
+  avisoSemServico,
+  COMO_LIGAR,
+  SERVICO_PARADO,
+  servicoDesteMac,
+  tituloSemServico,
+} from "./servico-parado.ts";
