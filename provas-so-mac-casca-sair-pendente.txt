@@ -1,4 +1,4 @@
-provas/so-mac-casca-sair-pendente (a536222475c8eb0c4d82804964a5d91d35f325ae): VERDE
-minutos: 2
+provas/so-mac-casca-sair-pendente (18af9667e0d98994cf5f6887fd4ff5d80c66c374): VERDE
+minutos: 3
 Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
-roteiro-mac-casca: success, 115 s, 66 passaram, 0 falharam, 0 pulados
+roteiro-mac-casca: success, 153 s, 67 passaram, 0 falharam, 0 pulados
