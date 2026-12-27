@@ -1,0 +1,9 @@
+provas/foco-leva-16 (9438832b570cabe3f5f68a60c0e13cb1a0ce7a47): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 56 s, 693 passaram, 3 falharam, 191 pulados
+  1x contaapagar sem o filtro do código, a política do banco ainda recusa a leitura ⇒ AssertionError: expected [ { oculto: false, …(8) }, null ] to deeply equal [ { oculto: false, …(7) }, null ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:663:22 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async fil
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_export_file_plan', …(49) ] to deeply equal [ 'account_export_file_plan', …(50) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:705:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at a
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: expected '42703' to match /^(42501|23505)$/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1035:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucompasso-app/meucompasso-app/a
+  diferença: +     "fuso": "UTC",
+  diferença: -   "google_event_loads",
