@@ -1,0 +1,4 @@
+provas/foco-leva-10-telas (655d573f5b40ac0b7c9a2fadafda504793458050): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 177 s, 131 passaram, 0 falharam, 45 pulados
