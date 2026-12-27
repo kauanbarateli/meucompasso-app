@@ -1,0 +1,37 @@
+provas/foco-tipos-leva-202 (74a9569d23be00d973572aca44cc51326b2315b4): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 35 s
+  $ tsc -b
+  apps/web/servidor/montagem.ts(881,5): error TS2353: Object literal may only specify known properties, and 'aoChegarTranscricao' does not exist in type 'Montagem'.
+  modules/assistente/tests/regras.test.ts(8,14): error TS2352: Conversion of type '{ nome: string; risco: RiscoDaAcao; modulos: string[]; }' to type 'ModeloDeRegra' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' 
+    Type '{ nome: string; risco: RiscoDaAcao; modulos: string[]; }' is missing the following properties from type 'ModeloDeRegra': titulo, descricao, fonte, escopo, and 9 more.
+  modules/tarefas/servidor.ts(202,3): error TS2322: Type 'boolean' is not assignable to type 'true'.
+  apps/web/app/api/v1/timbro/[...caminho]/route.ts(6,19): error TS2339: Property 'aoChegarTranscricao' does not exist on type 'Montagem'.
+  apps/web/servidor/montagem.ts(881,5): error TS2353: Object literal may only specify known properties, and 'aoChegarTranscricao' does not exist in type 'Montagem'.
+  modules/tarefas/servidor.ts(202,3): error TS2322: Type 'boolean' is not assignable to type 'true'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2071 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
