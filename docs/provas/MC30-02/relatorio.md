@@ -1,0 +1,39 @@
+# MC30-02 — relatório para decisão
+
+Base da matriz: `junta/leva-479`, com ClickUp simulado ligado; os resultados foram informados pelo Maestro. As referências e os casos acrescentados depois dessa medição ainda precisam de prova no GitHub.
+
+| Critério | Prova | Situação |
+|---|---|---|
+| Inventário e acesso entre contas | `inventario-mc30-02.test.ts` e `acesso-cruzado.banco.test.ts`: tabelas com amostra, consultas e comandos declarados. A tentativa alheia é comparada com ausente mesmo sem controle positivo; para contar uma consulta própria com identificador como positiva, o resultado deve diferir do ausente. | São 331 entradas e 331 tentativas alheias, sem vazamento observado; 191 têm controle positivo. A lista das 140 exclusões está no teste e aponta casos A/B; as referências novas aguardam prova conjunta. |
+| Rotas | `classificacao-rotas-mc30.test.ts` detecta rota não classificada; `evidencias-rotas-mc30.test.ts` liga famílias a arquivos e casos. Há pedidos reais nas famílias identidade, arquivos, comandos e consultas, conexões, Timbro e agentes. | Os casos citados têm os limites descritos na própria tabela; classificação não é execução nem prova de todos os parâmetros. |
+| Ponte do Mac | `apps/mac/tests/inventario-ponte-mc30.test.ts` associa todo tipo e ação do contrato a caminho Swift e caso existente; caminhos incluem serviço autenticado, lote, conta, entrada, cópia, Drive, imagens, alertas, resumo, saída e janela. | A verificação das referências é nova. Casos representativos exercitam a guarda indicada; não demonstram cada efeito de cada ação nem toda troca em voo. |
+| Falhas e retomada | `acesso-cruzado.banco.test.ts`, caso “uma consulta interrompida após a leitura não entrega dados parciais e pode ser repetida”; provas de comando, arquivos, trabalhos e exclusão nos testes correspondentes. | Há provas específicas de interrupção; efeitos de serviços externos são simulados. |
+| Diagnósticos | `acesso-cruzado.banco.test.ts`, “os diagnósticos da montagem não recebem título, nome, endereço ou valor enviados”. | Marcadores sintéticos cobrem a montagem exercitada, não todos os possíveis campos de todos os provedores. |
+| Exportação, exclusão e restauração | `exportacao-aceite.banco.test.ts`, `eliminacao-da-conta.banco.test.ts` e `infra/recuperacao/tests/banco.banco.test.ts`. | A restauração com todos os módulos passou na leva 402, segundo o resultado do Trilho. |
+| Cofre | `apps/web/tests/acesso-cruzado-cofre-privado.banco.test.ts` e `apps/web/roteiro/cofre-busca-assistente.spec.ts`. | Casos de banco e tela informados como verdes; a prova de tela cobre busca e assistente com Cofre aberto. |
+| Revogação | Casos e limites relacionados abaixo. | São provas de caminhos específicos, não de toda operação de cada fornecedor. |
+| Fornecedores e prazos | `apps/web/tests/fornecedores.test.ts`, `textos.test.ts`, `packages/servidor/inventario.ts` e testes de limpeza. | Confrontam conectores, política e prazos do código; retenção praticada por terceiros não foi medida. |
+| Carga com 25 pessoas | `docs/provas/MC29-03/carga.md`; ensaio local com 25 pessoas. | Perfil parcial: Painel, tarefas, notas, hábitos, cópia do Mac e extrato; não mediu Agenda, busca, uso comum de Finanças nem provedores fora do ar. No fornecedor real, não medido. |
+
+## Revogações e prazos
+
+| Revogação | Prova e limite do prazo |
+|---|---|
+| Sessão | `apps/web/tests/sessao.banco.test.ts`, “sair revoga o cookie anterior no próximo pedido e preserva a outra sessão”; 30 dias sem uso em `packages/servidor/identidade.ts:315`, limpeza de vencidos em `packages/servidor/inventario.ts`. |
+| Aparelho | `packages/servidor/tests/aparelhos.banco.test.ts`, “o Mac renova depois de a pessoa sair do navegador, e encerrar o aparelho o recusa na hora”; 30 dias sem uso em `packages/servidor/identidade.ts:369`. |
+| Timbro | `apps/web/tests/pareamento-timbro.banco.test.ts`, “isola a autorização por conta e revoga o aparelho mesmo no meio do envio”; usa acesso do aparelho. |
+| Agente e assistente | `apps/web/tests/agentes.banco.test.ts`, “a proposta espera a pessoa, e revogar a cancela e corta o acesso”; `apps/web/tests/assistente.banco.test.ts`, “revogar e autorizar de novo enquanto o provedor responde descarta a resposta anterior”, “revogar depois de começar a montar os trechos impede o envio” e “uma revogação antes da confirmação adiada descarta o resultado”. |
+| Google | `apps/web/tests/conexoes/eventos-google.banco.test.ts`, “uma conta revogada para de consultar enquanto a outra continua”; `apps/web/tests/conexoes/fotos-google.banco.test.ts`, “descarta resposta em voo ao desligar e remove o acesso ao desconectar”; remoção dos nomes sem autorização em `modules/conexoes/lib/inventario.ts`. |
+| ClickUp | `apps/web/tests/clickup-busca.banco.test.ts`, “acesso retirado da conta pede para reconectar, sem dizer que a tarefa sumiu”; permissões em `modules/conexoes/lib/inventario.ts` dependem da remoção ou mudança informada pelo serviço. |
+
+## Fora do saldo das matrizes e riscos
+
+Na prova `foco-volta-7`, com ClickUp simulado, **331 de 331 entradas** tiveram tentativa alheia, sem vazamento observado. Os controles positivos foram **83 de 100 consultas**, **5 de 20 consultas de fora ou pelo corpo** e **103 de 211 comandos**. Havia 36 criações com referência e 27 sem; as criações com referência são comparadas com identificador inexistente. Em `criarRascunhoGmail`, a exceção nominal permite guardar em B o que B digitou: o teste de envio recusa conexão e anexo de A como inexistentes, sem operação externa. Só o contador `change_number` de B é normalizado no recibo de criação aplicada.
+
+Na leva-481, a lista de exclusões correspondeu exatamente ao observado: entraram 17 e saíram duas. Seus casos apontados incluem provas próprias acrescentadas para consultas e as provas reais de ClickUp em `acesso-cruzado-clickup.banco.test.ts` e `clickup-alteracao.banco.test.ts`; a lista e suas referências passaram na leva-481. Os números mais antigos de 125 exclusões incluíam três casos em que a recusa vinha de dublês; os testes posteriores de ClickUp, cópia do Google pela porta real e Cofre foram informados verdes, sem que isso prove automaticamente todas as demais entradas.
+
+Os grupos rotina, guarda, Google e trabalho passaram, respectivamente, com 20/20, 11/11, 12/12 e 11/11, segundo o resultado recebido. A matriz de busca, vínculos e perguntas apontou 15 leituras sem controle na massa comum; as 15 e a ação de pagamento têm casos no arquivo `acesso-cruzado-leituras.banco.test.ts`, informados como 16/16. Duas listagens são vazias por desenho. Os trabalhos de finanças, avisos, reuniões, operações e conexões têm 26 casos A/B em `acesso-cruzado-trabalhos.banco.test.ts`, informados como 26/26 na leva-482; tipos sem caso continuam aparecendo no inventário. Uma referência a caso não significa que ele já passou na junção atual.
+
+O inventário em JSON das privadas, ações e módulos de trabalho aponta os casos e mantém pendentes os trabalhos sem caso próprio. O inventário une os tipos declarados em `acompanha` aos tipos agendados identificados nos casos; `acompanha` isoladamente não enumera todos os tipos agendados. As operações privadas percorridas apenas por sondas negativas não integram o saldo com controle positivo; uma recusa por entrada inválida não demonstra isolamento. A guarda de janela da ponte protege a entrega da resposta, e os testes citados não provam isoladamente todos os efeitos anteriores à resposta; a operação privada de copiar para a área de transferência tem caminho próprio na casca.
+
+A avaliação externa depende de decisão do responsável sobre autorização, orçamento e escopo. Se aprovada, é preciso contratar uma pessoa especialista independente e combinar as condições do ensaio. Nenhuma avaliação externa foi contratada ou medida nesta entrega.
