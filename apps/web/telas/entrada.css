@@ -104,3 +104,19 @@
   color: var(--mc-acao-horizonte);
   font: var(--mc-type-acao);
 }
+
+.entrada-recuperar {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mc-size-44);
+  margin-block: calc(-1 * var(--mc-space-8));
+}
+
+.conta-acoes-do-perfil {
+  margin-top: var(--mc-space-24);
+}
+
+.conta-acoes-do-perfil .entrada-formulario + .entrada-formulario {
+  margin-top: var(--mc-space-16);
+}

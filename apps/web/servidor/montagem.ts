@@ -2,10 +2,12 @@
 import { randomFillSync } from "node:crypto";
 import { criarAgendaNoServidor } from "@app/agenda/servidor";
 import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
+import { moduloDoAssistente } from "@app/assistente/servidor";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import type { Relogio } from "@app/base/relogio";
 import { instante } from "@app/base/tempo";
 import { bibliotecaNoServidor } from "@app/biblioteca/servidor";
+import { type EnviarEmail, simularEnvioDeEmail } from "@app/conectores/email";
 import { criarConexoes, moduloDeConexoes } from "@app/conexoes/servidor";
 import { contaNoServidor } from "@app/conta/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
@@ -38,6 +40,22 @@ export const MODULOS = [
   bibliotecaNoServidor,
   arquivosNoServidor,
   moduloDeConexoes({ provedores: [], segredos: criarSegredos(null), ids, registrar }),
+  moduloDoAssistente({
+    fontes: [
+      {
+        modulo: "tarefas",
+        titulo: "Tarefas",
+        dados: "Títulos, descrições e prazos das tarefas escolhidas.",
+      },
+      {
+        modulo: "biblioteca",
+        titulo: "Biblioteca",
+        dados: "Dados dos livros e dos registros de leitura escolhidos.",
+      },
+      { modulo: "arquivos", titulo: "Drive", dados: "Texto dos arquivos escolhidos." },
+    ],
+    conexoes: [],
+  }),
 ] as const;
 /** O app instalado mais antigo que o serviço ainda atende. Só muda aqui. */
 export const VERSOES_MINIMAS = { app: "0.1.0", contrato: 1 } as const;
@@ -75,6 +93,8 @@ interface Montagem {
   rotasDeConexao: ReturnType<typeof criarRotasDeConexao>;
   simulados: ReturnType<typeof provedoresDeDesenvolvimento>;
   identidade: Identidade;
+  caixaDeEmail: ReturnType<typeof simularEnvioDeEmail> | null;
+  enviarEmail?: EnviarEmail;
   banco: Banco;
   relogio: Relogio;
   origem: string;
@@ -153,12 +173,38 @@ function montar(): Montagem {
   const apiDaPintura = (sessao: Sessao) =>
     criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
   const rotasDeConexao = criarRotasDeConexao({ ...fontes, conexoes });
+  const caixaDeEmail = process.env.NODE_ENV === "production" ? null : simularEnvioDeEmail();
+  const enviarEmail: EnviarEmail | undefined = caixaDeEmail
+    ? (mensagem) => {
+        const entregar = async () => {
+          const inicio = performance.now();
+          let codigo = "enviado";
+          try {
+            await caixaDeEmail.enviar(mensagem);
+          } catch {
+            codigo = "envio_indisponivel";
+          }
+          registrar({
+            evento: "email",
+            tipo: mensagem.tipo,
+            duracao_ms: Math.round(performance.now() - inicio),
+            codigo,
+            contagem: 1,
+          });
+        };
+        // Os testes chamam o tratador diretamente, sem o ciclo de resposta do Next.
+        if (process.env.NODE_ENV === "test") setImmediate(() => void entregar());
+        else after(entregar);
+      }
+    : undefined;
   return {
     api,
     fontes,
     apiDaPintura,
     executor,
     identidade,
+    caixaDeEmail,
+    ...(enviarEmail && { enviarEmail }),
     banco,
     relogio,
     origem,

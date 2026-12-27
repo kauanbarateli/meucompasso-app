@@ -31,6 +31,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { EnviosDoMac } from "./drive.tsx";
 import { ACOES_DAS_TAREFAS, SECOES, TELAS } from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
 import "./casca.css";
@@ -501,7 +502,7 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
         </div>
         {cliente && (
           <ProvedorDoCliente {...cliente}>
-            <Telas {...registro} />
+            <EnviosDoMac><Telas {...registro} /></EnviosDoMac>
           </ProvedorDoCliente>
         )}
       </div>

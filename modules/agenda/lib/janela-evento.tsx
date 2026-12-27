@@ -40,6 +40,7 @@ import {
   horarioVisto,
   type JanelaAberta,
   lerEvento,
+  ocorrenciaAindaExiste,
   type Rascunho,
   type ReservaLida,
   rascunhoDaJanela,
@@ -787,7 +788,14 @@ export function JanelaDaAgenda({
     segurar: () => bloqueio.current.atual(),
     aoImpedirVolta: pedirDescarte,
     aoFechar() {
-      if (voltarAoNovoEvento.current && !document.querySelector("dialog[open]"))
+      const focoAtual = document.activeElement;
+      if (
+        voltarAoNovoEvento.current &&
+        !document.querySelector("dialog[open]") &&
+        (focoAtual === document.body ||
+          focoAtual === janela.acionador ||
+          focoAtual === focoAlternativo.current)
+      )
         focoAlternativo.current?.focus();
       if (edicaoIncerta.current) aoReler();
       aoFechar();
@@ -871,7 +879,14 @@ export function JanelaDaAgenda({
           <Icone nome="fechar" />
         </Botao>
       </DialogoCabecalho>
-      {detalhe ? (
+      {mostrarHorarioAtual &&
+      detalhe?.evento &&
+      janela.modo !== "nova" &&
+      !ocorrenciaAindaExiste(detalhe.evento.definition, janela.ocorrencia) ? (
+        <DialogoCorpo>
+          <p role="alert">Esta ocorrência não está mais disponível. Confira a semana atual.</p>
+        </DialogoCorpo>
+      ) : detalhe ? (
         <FormularioDoCompromisso
           id={id}
           janela={janela}
@@ -886,6 +901,8 @@ export function JanelaDaAgenda({
           }}
           aoReler={aoReler}
           aoConflitoDeMovimento={() => {
+            bloqueio.current.atual = () => false;
+            bloqueio.current.pedirDescarte = () => {};
             setMostrarHorarioAtual(true);
             setDetalhe(null);
             setTentativa((vez) => vez + 1);

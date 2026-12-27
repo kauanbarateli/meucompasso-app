@@ -15,6 +15,7 @@
   "dependencies": {
     "@app/agenda": "workspace:*",
     "@app/arquivos": "workspace:*",
+    "@app/assistente": "workspace:*",
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
     "@app/cliente": "workspace:*",

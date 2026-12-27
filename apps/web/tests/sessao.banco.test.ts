@@ -53,9 +53,11 @@ function navegador() {
   };
 }
 
-async function entrando() {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-03-16T14:00:00Z"));
+async function entrando(reiniciarRelogio = true) {
+  if (reiniciarRelogio) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-16T14:00:00Z"));
+  }
   const email = `${crypto.randomUUID()}@exemplo.invalid`;
   const senha = "senha-sintetica-local";
   const titular = await ambiente.identidade.criarAcesso({ nome: "Sintética", email, senha });
@@ -72,8 +74,9 @@ async function entrando() {
       body: JSON.stringify({ email, senha }),
     }),
   );
-  aba.guardar(resposta.headers.getSetCookie());
-  return aba;
+  const cookies = resposta.headers.getSetCookie();
+  aba.guardar(cookies);
+  return { ...aba, cookies };
 }
 
 /** Abrir a página: o que responde antes da pintura, e a pintura. */
@@ -98,16 +101,26 @@ describe("sessão de quem só abre a página", () => {
     }
   });
 
-  it("a pintura não gasta a renovação que ela não consegue entregar", async () => {
+  it("a primeira pintura só lê a sessão. A abertura da página é que renova o prazo", async () => {
     const aba = await entrando();
     depoisDe(2);
-    await consultarNaPagina("tarefasDeHoje", aba.cookie());
+    expect((await consultarNaPagina("tarefasDeHoje", aba.cookie())).situacao).toBe("pronta");
+    depoisDe(29);
+    expect((await consultarNaPagina("tarefasDeHoje", aba.cookie())).situacao).toBe("sem_sessao");
+  });
 
-    const antes = await proxy(new Request(`${ORIGEM}/`, { headers: { cookie: aba.cookie() } }));
+  it("uma renovação de A entregue depois da entrada de B não volta a sessão para A", async () => {
+    const aba = await entrando();
+    depoisDe(2);
+    const atrasada = await proxy(new Request(ORIGEM, { headers: { cookie: aba.cookie() } }));
 
-    expect(antes.headers.getSetCookie()).toEqual([
-      expect.stringMatching(/^better-auth\.session_token=.*Max-Age=2592000/),
-    ]);
+    const b = await entrando(false);
+    aba.guardar(b.cookies);
+    const atual = aba.cookie();
+    aba.guardar(atrasada.headers.getSetCookie());
+
+    expect(aba.cookie() === atual).toBe(true);
+    expect((await consultarNaPagina("tarefasDeHoje", aba.cookie())).situacao).toBe("pronta");
   });
 
   it("trinta dias sem abrir encerram a sessão", async () => {

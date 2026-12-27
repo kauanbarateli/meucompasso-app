@@ -7,7 +7,14 @@ import { useEffect, useRef, useState } from "react";
 import type { HabitoNaRotina, Rotina } from "../dominio.ts";
 import { EditarHabito, NovoHabito, useAbertura } from "./janelas.tsx";
 import { Mes } from "./mes.tsx";
-import { Avisos, CaixaDoDia, IconeDoHabito, type Marcar, SemLeitura } from "./pecas.tsx";
+import {
+  Avisos,
+  CaixaDoDia,
+  IconeDoHabito,
+  type Marcar,
+  Pendencias,
+  SemLeitura,
+} from "./pecas.tsx";
 import {
   comecaEm,
   diaAbreviado,
@@ -200,7 +207,8 @@ export function TelaHabitos() {
     abrir: editar,
     encerrar: encerrarEdicao,
   } = useAbertura<{ habito: HabitoNaRotina; acionador: HTMLElement }>();
-  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar } = useRotina();
+  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar, pendencias } =
+    useRotina();
   const desarquivar = useDesarquivar(revalidar);
   const focarArquivado = useFocoNoArquivado(Boolean(editando), rotina);
   const nada = rotina && !rotina.habitos.length && !rotina.arquivados.length;
@@ -238,6 +246,7 @@ export function TelaHabitos() {
             desatualizado={Boolean(erro)}
             tentarDeNovo={tentarDeNovo}
           />
+          <Pendencias {...pendencias} />
           {nada && (
             <TelaEstado
               titulo="Nenhum hábito ainda"

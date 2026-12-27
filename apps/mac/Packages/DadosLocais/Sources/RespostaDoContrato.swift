@@ -38,6 +38,9 @@ enum RespostaDoContrato {
         "invalido": "Confira os campos e tente de novo.",
         "nao_encontrado": "Registro não encontrado.",
         "versao_antiga": "Isto mudou em outro lugar. Confira e tente de novo.",
+        "fonte_indisponivel": "Esta fonte está indisponível.",
+        "politica_desatualizada": "As informações sobre o uso mudaram. Atualize os Ajustes para conferir.",
+        "fonte_existente": "Esta fonte já está nos Ajustes. Atualize a tela.",
         "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
         "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
         "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
@@ -79,11 +82,6 @@ enum RespostaDoContrato {
             case .nulo: return valor is NSNull ? valor : nil
             case .verdadeiro:
                 return Self.ehSimOuNao(valor) && (valor as? Bool) == true ? valor : nil
-            case .alternativas(let formatos):
-                for formato in formatos {
-                    if let lido = formato.ler(valor) { return lido }
-                }
-                return nil
             case .simples: return valor is String || valor is NSNumber || valor is NSNull ? valor : nil
             case .como(let expressao):
                 return (valor as? String).flatMap { texto in
@@ -96,6 +94,11 @@ enum RespostaDoContrato {
                 else { return nil }
                 let lidos = itens.compactMap(formato.ler)
                 return lidos.count == itens.count ? lidos : nil
+            case .alternativas(let formatos):
+                for formato in formatos {
+                    if let lido = formato.ler(valor) { return lido }
+                }
+                return nil
             case .objeto(let campos, let opcionais):
                 guard let objeto = valor as? [String: Any] else { return nil }
                 var lido: [String: Any] = [:]
@@ -130,11 +133,14 @@ enum RespostaDoContrato {
 
     private static let camposDaTarefa: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
-        "due_on": .nulavel(dia), "status": .um(["open", "done"]),
+        "due_on": .nulavel(dia), "status": .um(["open", "in_progress", "paused", "done", "cancelled"]),
     ]
-    private static let tarefa = Formato.objeto(camposDaTarefa)
+    /// A conclusão falta no detalhe de quem não concluiu.
+    private static let tarefa = Formato.objeto(
+        camposDaTarefa, opcionais: ["due_time": .nulavel(hora), "completed_at": .nulavel(instante)])
     private static let tarefaDeHoje = Formato.objeto(
-        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 })
+        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 },
+        opcionais: ["due_time": .nulavel(hora)])
 
     private static let hora = Formato.como("([01][0-9]|2[0-3]):[0-5][0-9]")
     private static let baseDoHorario = ["date": dia, "time_zone": fuso]
@@ -195,6 +201,17 @@ enum RespostaDoContrato {
         "paradas": .lista(.objeto(["motivo": .um(["pausa", "arquivo"]), "de": dia, "ate": .nulavel(dia)])),
         "marcas": .lista(dia),
     ])
+    private static let politicaDaIa = Formato.como(#"[\s\S]{1,120}"#)
+    private static let fonteDaIa = Formato.objeto([
+        "source": .alternativas([
+            .objeto(["module": .um(["tarefas", "biblioteca", "arquivos"])]),
+            .objeto(["connection_id": identificador]),
+        ]),
+        "label": .texto, "data": .texto, "authorized": .logico, "available": .logico,
+        "permission": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "enabled": .logico, "policy": politicaDaIa,
+        ])),
+    ])
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
@@ -248,6 +265,11 @@ enum RespostaDoContrato {
             "livros": .lista(livro), "leituraAtual": .nulavel(identificador), "semana": semanaDeLeitura,
         ]),
         "historicoDeLeitura": .nulavel(.objeto(["registros": .lista(registroDeLeitura), "mais": .logico])),
+        "ajustesDeIa": .objeto([
+            "status": .um(["indisponivel", "sem_teto", "teto_atingido", "disponivel"]),
+            "policy": .nulavel(politicaDaIa), "provider": .nulavel(.texto), "retention": .nulavel(.texto),
+            "renews_at": .nulavel(instante), "timezone": fuso, "sources": .lista(fonteDaIa),
+        ]),
     ]
 
     private static let recibo = Formato.objeto([

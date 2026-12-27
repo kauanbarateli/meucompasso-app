@@ -68,17 +68,10 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         }
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
-        NSApp.mainMenu = MenuPrincipal.montar(nome: nome, comVitrine: arquivoDeEnsaio != nil)
-
-        let janela = NSWindow(
-            contentRect: casca.webView.frame,
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        janela.title = nome
-        janela.contentMinSize = NSSize(width: 900, height: 600)
-        janela.isReleasedWhenClosed = false
-        janela.contentView = casca.webView
-        janela.center()
-        janela.setFrameAutosaveName("principal")
+        let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
+        let transparencia = janela.instalarAparencia(para: casca.webView)
+        NSApp.mainMenu = MenuPrincipal.montar(
+            nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia)
         self.janela = janela
         casca.abrir()
         #if ENSAIO

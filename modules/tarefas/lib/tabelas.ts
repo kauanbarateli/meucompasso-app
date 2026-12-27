@@ -3,6 +3,12 @@ import type { Generated, Kysely } from "kysely";
 import type { Situacao } from "../dominio.ts";
 
 interface Tabelas {
+  task_positions: {
+    owner_id: string;
+    task_id: string;
+    version: Generated<number>;
+    position: string;
+  };
   tasks: {
     owner_id: string;
     id: string;

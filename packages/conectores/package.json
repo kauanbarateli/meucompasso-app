@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ia": "./ia.ts",
+    "./simulador-ia": "./simulador-ia.ts",
     "./operacao": "./operacao.ts",
+    "./email": "./email.ts",
     "./simulador": "./simulador.ts",
     "./armazenamento": "./armazenamento.ts",
     "./autorizacao": "./autorizacao.ts",

@@ -1,5 +1,5 @@
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Envio } from "./envios.ts";
 
 export interface PortaNativaDeArquivos {
@@ -165,4 +165,10 @@ export function useEnviosNoMac(porta: PortaNativaDeArquivos | null, reler: () =>
       }
     },
   };
+}
+
+export const ContextoDeEnviosNoMac = createContext<ReturnType<typeof useEnviosNoMac> | null>(null);
+
+export function useEnviosNativosCompartilhados() {
+  return useContext(ContextoDeEnviosNoMac);
 }

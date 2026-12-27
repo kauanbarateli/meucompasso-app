@@ -27,12 +27,20 @@ import {
 } from "@app/agenda/dominio";
 import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
-import { diaCivil, diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
+import { diaCivil, diaCivilDe, type Fuso, instante, somarDias } from "@app/base/tempo";
 import { FalhaDeDados, type Operacao, type PortaDeDados, type Recibo } from "@app/cliente/dados";
-import { montarListaDeTarefas, montarTarefasDeHoje, type TarefaDoDia } from "@app/tarefas/dominio";
+import { movimentoDaTarefa } from "@app/tarefas/contrato";
+import {
+  montarListaDeTarefas,
+  montarTarefasDeHoje,
+  planejarOrdemNoQuadro,
+  situacaoDoMovimento,
+  type TarefaDoDia,
+} from "@app/tarefas/dominio";
 
 import { type DesfechoDoEnvio, recusaDeProva } from "../envios.ts";
 import { consultaBiblioteca, type EstadoDaBiblioteca, enviarBiblioteca } from "./biblioteca.ts";
+import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./dados-ia.ts";
 import { aplicarAoHabito, type HabitoEmMemoria } from "./habitos.ts";
 
 interface Estado {
@@ -57,6 +65,9 @@ export interface Controle {
   corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
   semSessaoDeProva: boolean;
   tarefasInvalidas: string | null;
+  falhaDeListar?: "sem_resposta" | "sem_permissao";
+  segurarLista: boolean;
+  soltarLista(): void;
   atrasoDasConsultas: number;
   /** Responde as perguntas por uma tarefa que ficaram esperando. */
   responderPerguntas(): void;
@@ -64,9 +75,14 @@ export interface Controle {
   consultas: number;
   consultasPorNome: Record<string, number>;
   enviosPorNome: Record<string, number>;
-  tarefaDeOntem(titulo: string): void;
+  tarefaDeOntem(
+    titulo: string,
+    dados?: { prazo?: "amanha" | "sem_data"; situacao?: TarefaDoDia["status"] },
+  ): void;
   /** Põe hábitos prontos, com passado, no que o serviço guarda. */
   comHabitos(habitos: HabitoEmMemoria[]): void;
+  /** Uma tarefa de hoje que já chega na situação pedida, como a que a web mudou. */
+  tarefaDaWeb(titulo: string, situacao: TarefaDoDia["status"], hora: string): void;
 }
 
 declare global {
@@ -87,6 +103,9 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   estado.habitos ??= [];
   estado.biblioteca ??= { livros: [], registros: [] };
   const biblioteca = estado.biblioteca;
+  const cenarioDaIa = sessionStorage.getItem("ajustes_ia_de_prova");
+  const ajustesDeIa = ajustesDeIaDeProva(Boolean(cenarioDaIa));
+  if (cenarioDaIa === "teto_atingido") ajustesDeIa.status = cenarioDaIa;
   const guardar = () => sessionStorage.setItem(CHAVE, JSON.stringify(estado));
   guardar();
   const hoje = () => diaCivilDe(relogio.agora(), estado.fuso);
@@ -94,6 +113,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   /** Ligado antes de recarregar: a pergunta por uma tarefa espera ser respondida. */
   let segurarPergunta = sessionStorage.getItem("segurar_pergunta") === "sim";
   const perguntas: (() => void)[] = [];
+  const leiturasDaLista: (() => void)[] = [];
 
   const controle: Controle = {
     responderPerguntas() {
@@ -118,21 +138,43 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     derrubarConsultas: sessionStorage.getItem("derrubar") === "sim",
     semSessaoDeProva: false,
     tarefasInvalidas,
-    atrasoDasConsultas: Number(sessionStorage.getItem("atraso") ?? 0),
-    comHabitos(habitos) {
-      estado.habitos.push(...habitos);
-      guardar();
+    segurarLista: false,
+    soltarLista() {
+      controle.segurarLista = false;
+      for (const ler of leiturasDaLista.splice(0)) ler();
     },
-    tarefaDeOntem(title) {
+    atrasoDasConsultas: Number(sessionStorage.getItem("atraso") ?? 0),
+    tarefaDaWeb(title, status, due_time) {
       estado.tarefas.push({
         id: crypto.randomUUID() as TarefaDoDia["id"],
         version: 1,
         title,
         description: "",
-        due_on: somarDias(hoje(), -1),
-        due_time: null,
-        status: "open",
+        due_on: hoje(),
+        due_time,
+        status,
         completed_at: null,
+      });
+      guardar();
+    },
+    comHabitos(habitos) {
+      estado.habitos.push(...habitos);
+      guardar();
+    },
+    tarefaDeOntem(title, { prazo, situacao = "open" } = {}) {
+      const ontem = somarDias(hoje(), -1);
+      estado.tarefas.push({
+        id: crypto.randomUUID() as TarefaDoDia["id"],
+        version: 1,
+        title,
+        description: "",
+        due_on: prazo === "sem_data" ? null : prazo === "amanha" ? somarDias(hoje(), 1) : ontem,
+        due_time: null,
+        status: situacao,
+        completed_at:
+          situacao === "done"
+            ? instante(new Date(Date.parse(relogio.agora()) - 86_400_000).toISOString())
+            : null,
       });
       guardar();
     },
@@ -279,6 +321,29 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       return ++atual.version;
     }
     if (atual.deleted_at) return null;
+    if (command === "moverTarefa") {
+      const movimento = movimentoDaTarefa.safeParse(novos);
+      if (!movimento.success) return null;
+      const { source_column, column, before_id } = movimento.data.board_move;
+      const status =
+        source_column === column ? atual.status : situacaoDoMovimento(atual.status, column);
+      if (!status) return null;
+      const chaves = new Map(
+        planejarOrdemNoQuadro(estado.tarefas, atual.id, {
+          coluna: column,
+          antesDe: before_id as TarefaDoDia["id"] | null,
+        }).map(({ id, position }) => [id, position]),
+      );
+      for (const tarefa of estado.tarefas) {
+        const position = chaves.get(tarefa.id);
+        if (position) tarefa.position = position;
+      }
+      if (status !== atual.status) {
+        atual.status = status;
+        atual.completed_at = status === "done" ? relogio.agora() : null;
+      }
+      return ++atual.version;
+    }
     const mudou = Object.entries(changes).some(([campo, { seen, next }]) => {
       const valor = atual[campo as keyof TarefaDoDia] ?? null;
       return valor !== seen && valor !== next;
@@ -296,6 +361,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "ajustesDeIa") {
+        if (cenarioDaIa === "sem_permissao")
+          throw new FalhaDeDados("sem_permissao", "Sem permissão.");
+        return structuredClone(ajustesDeIa);
+      }
       if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
       if (nome === "exemploOutra") return { pronto: true };
       if (nome === "exemploExpiracao") {
@@ -317,6 +387,14 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         if (tarefa && !tarefa.deleted_at) return structuredClone(tarefa);
       }
       if (nome === "listaDeTarefas") {
+        if (controle.segurarLista) await new Promise<void>((ler) => leiturasDaLista.push(ler));
+        if (controle.falhaDeListar)
+          throw new FalhaDeDados(
+            controle.falhaDeListar,
+            controle.falhaDeListar === "sem_permissao"
+              ? "Você não tem permissão para ver estas tarefas."
+              : SEM_RESPOSTA,
+          );
         const filtro = parametros?.status;
         const tarefas = estado.tarefas.filter((tarefa) =>
           filtro === "deleted"
@@ -442,7 +520,10 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (!feito) {
         const leitura = enviarBiblioteca(biblioteca, operacao, hoje());
         const conflito = conflitoDeHorario(operacao);
-        const version = leitura || conflito !== null ? null : aplicar(operacao);
+        const version =
+          leitura || conflito !== null
+            ? null
+            : (comandoDaIaDeProva(ajustesDeIa, operacao) ?? aplicar(operacao));
         feito = {
           conteudo,
           recibo: leitura ?? {

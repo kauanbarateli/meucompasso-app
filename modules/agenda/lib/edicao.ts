@@ -58,6 +58,16 @@ export interface Rascunho {
 
 export const comparar = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+export function ocorrenciaAindaExiste(
+  evento: EventoLido["definition"],
+  ocorrencia: HorarioDaSemana,
+) {
+  if (evento.recurrence && !ocorreEm(evento, ocorrencia.original_date)) return false;
+  return !evento.exceptions.some(
+    (excecao) => excecao.original_date === ocorrencia.original_date && excecao.replacement === null,
+  );
+}
+
 export function dadosDaOcorrencia(ocorrencia: HorarioDaSemana, evento: EventoLido): Compromisso {
   const { definition } = evento;
   const excecao = definition.exceptions.find(
@@ -291,10 +301,26 @@ export function editarComandoDeEvento(
   const vistos = quandoDoEvento(
     moveu && !base.recurrence ? { ...base, schedule: ocorrencia.schedule } : base,
   );
+  const alterouHorario =
+    !mesmoHorario(quando.schedule, acao === "mover" ? ocorrencia.schedule : original.schedule) ||
+    !comparar(quando.recurrence, base.recurrence);
+  const ocorrenciaAlterada =
+    Boolean(base.recurrence) &&
+    (!ocorreEm(base, ocorrencia.original_date) ||
+      base.exceptions.some(
+        (item) => item.original_date === ocorrencia.original_date && !item.replacement,
+      ) ||
+      !mesmoHorario(original.schedule, ocorrencia.schedule));
   const proximos = quandoDoEvento(
-    base.recurrence && quando.recurrence
-      ? reagendarSerie(base, acao === "mover" ? ocorrencia.schedule : original.schedule, quando)
-      : quando,
+    !alterouHorario || ocorrenciaAlterada
+      ? vistos
+      : base.recurrence && quando.recurrence
+        ? quando.schedule.date ===
+            (acao === "mover" ? ocorrencia.schedule.date : original.schedule.date) &&
+          comparar(quando.recurrence, base.recurrence)
+          ? { ...quando, schedule: { ...quando.schedule, date: base.schedule.date } }
+          : reagendarSerie(base, acao === "mover" ? ocorrencia.schedule : original.schedule, quando)
+        : quando,
   );
   const changes: Comando["changes"] = {};
   for (const campo of ["title", "location", "description", "category"] as const) {
@@ -308,7 +334,7 @@ export function editarComandoDeEvento(
     !comparar(vistos.recurrence, proximos.recurrence)
   )
     changes.quando = { seen: vistos, next: proximos };
-  if (moveu) changes.ocorrencia_vista = horarioVisto(ocorrencia);
+  if (moveu || base.recurrence) changes.ocorrencia_vista = horarioVisto(ocorrencia);
   if (changes.quando || base.recurrence) {
     changes.exceptions_version = { seen: evento.exceptions_version, next: null };
   }
