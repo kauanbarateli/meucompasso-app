@@ -1,0 +1,4 @@
+provas/foco-busca-447 (0067781c5a08c3eba6e6909dba67e57464e1dbaa): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 107 s, 24 passaram, 0 falharam, 0 pulados
