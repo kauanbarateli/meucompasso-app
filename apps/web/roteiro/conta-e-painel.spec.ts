@@ -176,10 +176,15 @@ for (const tema of ["light", "dark"] as const) {
     const janela = page.getByRole("dialog", { name: "Nova tarefa" });
     await janela.getByLabel("O que você precisa fazer?").fill("Organizar os próximos passos");
     await janela.getByRole("button", { name: "Salvar tarefa" }).click();
-    await expect(page.getByRole("dialog", { name: "Tarefa salva" })).toBeVisible();
+    const salva = page.getByRole("dialog", { name: "Tarefa salva" });
+    await expect(salva).toBeVisible();
     await page.getByRole("button", { name: "Voltar ao painel" }).click();
     await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
-    await expect(page.getByText("Organizar os próximos passos")).toBeVisible();
+    await expect(salva).toBeHidden();
+    const tarefas = page.getByRole("list", { name: "Tarefas de hoje", exact: true });
+    await expect(
+      tarefas.getByRole("checkbox", { name: "Organizar os próximos passos", exact: true }),
+    ).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.screenshot({ path: info.outputPath(`painel-${tema}.png`) });
     await page.getByRole("link", { name: /Minha conta/ }).click();

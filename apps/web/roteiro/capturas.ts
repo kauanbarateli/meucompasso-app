@@ -7,6 +7,7 @@ export async function conferirPixelsDaCaptura(
   atual: Buffer,
   referencia: Buffer,
   contexto: string,
+  deltaMaximo = 1,
 ) {
   const medidas = await page.evaluate(
     async ({ atual, referencia }) => {
@@ -47,6 +48,6 @@ export async function conferirPixelsDaCaptura(
   const diagnostico = `${contexto}: ${JSON.stringify(medidas)}`;
   expect(medidas.dimensoes.atual, diagnostico).toEqual(medidas.dimensoes.referencia);
   expect(medidas.alfaDiferente, diagnostico).toBe(0);
-  expect(medidas.maiorDelta, diagnostico).toBeLessThanOrEqual(1);
+  expect(medidas.maiorDelta, diagnostico).toBeLessThanOrEqual(deltaMaximo);
   expect(medidas.diferentes, diagnostico).toBeLessThanOrEqual(8);
 }

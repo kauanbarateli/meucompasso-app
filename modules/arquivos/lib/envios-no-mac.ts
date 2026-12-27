@@ -34,11 +34,19 @@ export function useEnviosNoMac(porta: PortaNativaDeArquivos | null, reler: () =>
   const relerAtual = useRef(reler);
   relerAtual.current = reler;
 
-  const atualizar = useCallback((chave: string, mudanca: Partial<Envio>) => {
-    definir((anteriores) =>
-      anteriores.map((linha) => (linha.chave === chave ? { ...linha, ...mudanca } : linha)),
-    );
-  }, []);
+  const atualizar = useCallback(
+    (chave: string, mudanca: Partial<Envio>, retirar?: "mensagem" | "falha") => {
+      definir((anteriores) =>
+        anteriores.map((linha) => {
+          if (linha.chave !== chave) return linha;
+          const atualizada = { ...linha, ...mudanca };
+          if (retirar) delete atualizada[retirar];
+          return atualizada;
+        }),
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!porta) return;
@@ -73,18 +81,22 @@ export function useEnviosNoMac(porta: PortaNativaDeArquivos | null, reler: () =>
               "copia_sem_resposta",
               "indisponivel",
             ].includes(estado.error?.code ?? ""),
-            item: estado.object_id,
+            ...(estado.object_id !== undefined && { item: estado.object_id }),
           });
           if (estado.object_id) relerAtual.current();
         } else {
-          atualizar(chave, {
-            progresso: estado.total ? Math.floor((estado.bytes / estado.total) * 100) : 0,
-            mensagem:
-              estado.stage === "aguardando"
-                ? "Aguardando vaga de cópia. O disco pode demorar a responder."
-                : undefined,
-            item: estado.object_id,
-          });
+          const aguarda = estado.stage === "aguardando";
+          atualizar(
+            chave,
+            {
+              progresso: estado.total ? Math.floor((estado.bytes / estado.total) * 100) : 0,
+              ...(aguarda && {
+                mensagem: "Aguardando vaga de cópia. O disco pode demorar a responder.",
+              }),
+              ...(estado.object_id !== undefined && { item: estado.object_id }),
+            },
+            aguarda ? undefined : "mensagem",
+          );
         }
       } catch (erro) {
         if (!parou && erro instanceof FalhaDeDados && erro.codigo !== "aguarde") {
@@ -113,7 +125,7 @@ export function useEnviosNoMac(porta: PortaNativaDeArquivos | null, reler: () =>
           ...(item && { object_id: item }),
         });
         definir((anteriores) => [
-          { chave, nome: arquivo.name, pasta, item, progresso: 0 },
+          { chave, nome: arquivo.name, pasta, progresso: 0, ...(item !== undefined && { item }) },
           ...anteriores,
         ]);
         consultas.current.add(chave);
@@ -123,12 +135,15 @@ export function useEnviosNoMac(porta: PortaNativaDeArquivos | null, reler: () =>
       if (!porta) return;
       try {
         await porta.iniciar({ transfer_id: chave, ...(nome && { name: nome }) });
-        atualizar(chave, {
-          ...(nome && { nome }),
-          falha: undefined,
-          nomeRepetido: false,
-          progresso: 0,
-        });
+        atualizar(
+          chave,
+          {
+            ...(nome && { nome }),
+            nomeRepetido: false,
+            progresso: 0,
+          },
+          "falha",
+        );
         consultas.current.add(chave);
       } catch (erro) {
         atualizar(chave, {

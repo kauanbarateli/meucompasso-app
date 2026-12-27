@@ -14,7 +14,7 @@ enum QuarentenaDoDrive {
     private static let agente = Bundle.main.bundleIdentifier ?? "Drive"
     private static let atributo = "com.apple.quarantine"
 
-    private static func marcar(_ endereco: URL) throws -> Data {
+    private static func marcar(_ endereco: URL) throws {
         var propriedades = URLResourceValues()
         propriedades.quarantineProperties = [
             kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload as String,
@@ -26,8 +26,7 @@ enum QuarentenaDoDrive {
             try arquivo.setResourceValues(propriedades)
             // Foundation grava a marca. A sua leitura pode consultar o diário que o sandbox
             // protege, por isso conferimos os bytes do atributo do próprio arquivo.
-            guard let marca = lerMarca(arquivo) else { throw Recusa.quarentena }
-            return marca
+            guard lerMarca(arquivo) != nil else { throw Recusa.quarentena }
         } catch {
             throw Recusa.quarentena
         }
@@ -82,9 +81,9 @@ enum QuarentenaDoDrive {
 
         do { try arquivos.copyItem(at: conferido, to: novo) }
         catch { throw Recusa.gravacao }
-        let marca: Data
-        do { marca = try marcar(novo) }
+        do { try marcar(novo) }
         catch { throw Recusa.volumeIncompativel }
+        guard let gravado = try inspecionar(novo) else { throw Recusa.gravacao }
 
         let original = try inspecionar(destino)
         if let escolha {
@@ -102,7 +101,7 @@ enum QuarentenaDoDrive {
             guard substituir, original.st_mode & S_IFMT == S_IFREG else { throw Recusa.destino }
             if renamex_np(novo.path, destino.path, UInt32(RENAME_SWAP)) == 0 {
                 let trocado = try? inspecionar(novo)
-                guard iguais(original, trocado), lerMarca(destino) == marca else {
+                guard iguais(original, trocado), iguais(gravado, try? inspecionar(destino)), lerMarca(destino) != nil else {
                     if renamex_np(novo.path, destino.path, UInt32(RENAME_SWAP)) != 0 {
                         preservarCopia = true
                         throw Recusa.restauracao
@@ -120,7 +119,9 @@ enum QuarentenaDoDrive {
             }
         } else {
             if renamex_np(novo.path, destino.path, UInt32(RENAME_EXCL)) == 0 {
-                guard lerMarca(destino) == marca else {
+                // A troca pode acrescentar flags à marca. A identidade vem do temporário
+                // que marcamos, e a leitura é feita novamente no destino escolhido.
+                guard iguais(gravado, try? inspecionar(destino)), lerMarca(destino) != nil else {
                     _ = renamex_np(destino.path, novo.path, UInt32(RENAME_EXCL))
                     throw Recusa.quarentena
                 }
@@ -144,7 +145,7 @@ enum QuarentenaDoDrive {
         guard rename(novo.path, destino.path) == 0 else { throw Recusa.volumeIncompativel }
         do {
             // Em certos volumes, a marca precisa ser escrita novamente após o rename comum.
-            _ = try marcar(destino)
+            try marcar(destino)
         } catch {
             guard rename(reserva.path, destino.path) == 0 else { throw Recusa.restauracao }
             throw Recusa.volumeIncompativel
@@ -157,19 +158,23 @@ enum QuarentenaDoDrive {
         if descritor < 0 { throw errno == EEXIST ? Recusa.destino : Recusa.volumeIncompativel }
         let saida = FileHandle(fileDescriptor: descritor, closeOnDealloc: true)
         defer { try? saida.close() }
-        var criado = stat()
-        guard fstat(descritor, &criado) == 0 else { throw Recusa.volumeIncompativel }
+        func aindaEMeu() -> Bool {
+            var criado = stat()
+            return fstat(descritor, &criado) == 0 && iguais(criado, try? inspecionar(destino))
+        }
         do {
-            let marca = try marcar(destino)
             let entrada = try FileHandle(forReadingFrom: novo)
             defer { try? entrada.close() }
             while let parte = try entrada.read(upToCount: 65_536), !parte.isEmpty {
                 try saida.write(contentsOf: parte)
             }
             try saida.synchronize()
-            guard iguais(criado, try inspecionar(destino)), lerMarca(destino) == marca else { throw Recusa.quarentena }
+            // FAT pode atribuir outra identidade após alocar os primeiros blocos.
+            guard aindaEMeu() else { throw Recusa.destino }
+            try marcar(destino)
+            guard aindaEMeu(), lerMarca(destino) != nil else { throw Recusa.quarentena }
         } catch {
-            if iguais(criado, try? inspecionar(destino)) { unlink(destino.path) }
+            if aindaEMeu() { unlink(destino.path) }
             throw Recusa.volumeIncompativel
         }
     }

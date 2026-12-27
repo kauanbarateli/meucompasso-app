@@ -22,6 +22,7 @@ env:
 #   provas/mac-<rótulo>-<commit>          Linux e Mac
 #   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
 #   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
+#   provas/so-mac-casca-<rótulo>          só a casca, numa máquina da Apple
 #   provas/so-mac-swift-m15-<rótulo>      só os testes do Swift, no macOS 15
 #   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
 #   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
@@ -492,7 +493,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-') && !startsWith(github.ref_name, 'provas/so-mac-casca-')) }}
     runs-on: ${{ startsWith(github.ref_name, 'provas/so-mac-swift-m15-') && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 20
     steps:
@@ -559,7 +560,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-') && !startsWith(github.ref_name, 'provas/so-mac-casca-')) }}
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -654,7 +655,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        projeto: [mac-chromium, mac-webkit, mac-casca]
+        projeto: ${{ fromJSON(startsWith(github.ref_name, 'provas/so-mac-casca-') && '["mac-casca"]' || '["mac-chromium","mac-webkit","mac-casca"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -943,8 +944,8 @@ jobs:
           for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
           const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
           const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
-          const escolha = /^provas\/so-mac-(swift|testes|roteiro)-/.exec(GITHUB_REF_NAME)?.[1];
-          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || nome.startsWith(escolha));
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro|casca)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || (escolha === "casca" ? nome === "roteiro-mac-casca" : nome.startsWith(escolha)));
           const comMac = pedeMac && COM_O_MAC === "sim";
           const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
           const verde =
@@ -965,7 +966,7 @@ jobs:
             linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
             linhas.push(...(uma.nomes ?? []).slice(0, 100).map((nome) => `  ${nome}`));
           }
-          linhas.push(...faltam.map((nome) => `sem relatório: ${nome}`));
+          linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
           for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
           linhas.push(...[...deve].map((nome) => `não rodou: ${nome}`));
           const quatro = GITHUB_REF_NAME.startsWith("provas/w4-");
@@ -1053,8 +1054,8 @@ jobs:
           for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
           const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
           const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
-          const escolha = /^provas\/so-mac-(swift|testes|roteiro)-/.exec(GITHUB_REF_NAME)?.[1];
-          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || nome.startsWith(escolha));
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro|casca)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || (escolha === "casca" ? nome === "roteiro-mac-casca" : nome.startsWith(escolha)));
           const comMac = pedeMac && COM_O_MAC === "sim";
           const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
           const verde =
@@ -1075,7 +1076,7 @@ jobs:
             linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
             linhas.push(...(uma.nomes ?? []).slice(0, 100).map((nome) => `  ${nome}`));
           }
-          linhas.push(...faltam.map((nome) => `sem relatório: ${nome}`));
+          linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
           for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
           linhas.push(...[...deve].map((nome) => `não rodou: ${nome}`));
           const quatro = GITHUB_REF_NAME.startsWith("provas/w4-");
