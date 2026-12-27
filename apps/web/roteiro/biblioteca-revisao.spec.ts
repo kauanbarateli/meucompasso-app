@@ -229,8 +229,33 @@ test("volta fecha só a janela e devolve o foco ao acionador", async ({ page, ap
   await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
 });
 
-const cobrirJanela = (page: Page, casca: "next" | "memoria", coberta: boolean) =>
-  page.evaluate(
+const noMac = () => test.info().project.name.startsWith("mac-");
+const simularAceiteNoMac = (page: Page, aceito: boolean) =>
+  page.evaluate((aceito) => {
+    if (!("ponteSimulada" in window)) throw new Error("Roteiro sem a ponte do Mac.");
+    const ponte = window.ponteSimulada as { pedirAceite(): void; aceitar(): void };
+    if (aceito) ponte.aceitar();
+    else {
+      ponte.pedirAceite();
+      window.dispatchEvent(new Event("focus"));
+    }
+  }, aceito);
+
+async function cobrirJanela(page: Page, casca: "next" | "memoria", coberta: boolean) {
+  if (noMac()) {
+    const conferir = page.getByRole("button", { name: "Já aceitei", exact: true });
+    if (coberta) {
+      await simularAceiteNoMac(page, false);
+      await expect(conferir).toBeVisible();
+      // O aceite já foi feito no navegador. A cobertura só sai quando a casca conferir.
+      await simularAceiteNoMac(page, true);
+    } else {
+      await conferir.click();
+      await expect(conferir).toHaveCount(0);
+    }
+    return;
+  }
+  await page.evaluate(
     ({ coberta, casca }) => {
       if (casca === "memoria") {
         if (coberta) sessionStorage.setItem("segurarJanelasDeProva", "sim");
@@ -251,6 +276,7 @@ const cobrirJanela = (page: Page, casca: "next" | "memoria", coberta: boolean) =
     },
     { coberta, casca },
   );
+}
 
 test("Corrigir protege alterações ao voltar, usar Escape e fechar", async ({ page, app }) => {
   await app.abrir();
@@ -336,6 +362,14 @@ test("aceite pendente oferece o link na janela de leitura", async ({ page, app, 
     });
   }
   await janela.getByRole("button", { name: "Salvar leitura" }).click();
+  if (noMac()) {
+    await expect(page.getByRole("button", { name: "Abrir o aceite no navegador" })).toBeVisible();
+    await expect(janela).toBeHidden();
+    await page.getByRole("button", { name: "Já aceitei", exact: true }).click();
+    await expect(janela).toBeVisible();
+    await expect(janela.getByLabel("Minutos lidos")).toHaveValue("20");
+    return;
+  }
   const aceite = janela.getByRole("link", { name: "Ler e aceitar os textos" });
   await expect(aceite).toHaveAttribute("href", "/aceite");
   await expect(aceite).toHaveAttribute("target", "_blank");
@@ -349,7 +383,7 @@ test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", 
   await app.abrir();
   await preparar(page);
   await botao(page, "Corrigir").click();
-  const janela = page.getByRole("dialog", { name: "Corrigir registro" });
+  const janela = page.getByRole("dialog", { name: "Corrigir registro", includeHidden: true });
   const pagina = janela.getByLabel("Página em que parou");
 
   await pagina.fill("90");
@@ -362,18 +396,29 @@ test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", 
   } finally {
     await liberar();
   }
-  await expect(page.getByText("Página 90 de 240")).toBeVisible();
-  await expect(janela).toBeVisible();
+  // Soltar o pedido só libera a rede. A casca ainda precisa estar coberta quando a tela recebe a leitura salva.
+  const paginaSalva = page.getByText("Página 90 de 240", { exact: true });
+  await expect(paginaSalva).toHaveCount(1);
+  await expect(janela).toHaveAttribute("open", "");
   await cobrirJanela(page, casca, false);
+  await expect(paginaSalva).toBeVisible();
+  await expect(janela).toBeVisible();
 
   await pagina.fill("96");
   await page.keyboard.press("Escape");
   await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
   await cobrirJanela(page, casca, true);
-  await janela.getByRole("button", { name: "Descartar", exact: true }).click();
-  await expect(pagina).toBeVisible();
+  const descartar = janela.getByRole("button", {
+    name: "Descartar",
+    exact: true,
+    includeHidden: true,
+  });
+  // No Mac o controle está coberto. Dispare a ação para conferir a trava de fechamento.
+  if (noMac()) await descartar.evaluate((botao: HTMLButtonElement) => botao.click());
+  else await descartar.click();
   await expect(pagina).toHaveValue("90");
   await cobrirJanela(page, casca, false);
+  await expect(pagina).toBeVisible();
 
   await pagina.fill("100");
   await page.keyboard.press("Escape");
@@ -439,9 +484,9 @@ test("registro salvo com a janela coberta deixa um formulário novo e vazio", as
   await app.abrir();
   await preparar(page);
   await botao(page, "Registrar leitura").click();
-  const janela = page.getByRole("dialog", { name: "Registrar leitura" });
+  const janela = page.getByRole("dialog", { name: "Registrar leitura", includeHidden: true });
   const minutos = janela.getByLabel("Minutos lidos");
-  const salvar = janela.getByRole("button", { name: "Salvar leitura" });
+  const salvar = janela.getByRole("button", { name: "Salvar leitura", includeHidden: true });
   const liberar = await app.segurarEnvio();
   await minutos.fill("7");
   try {
@@ -451,11 +496,15 @@ test("registro salvo com a janela coberta deixa um formulário novo e vazio", as
   } finally {
     await liberar();
   }
-  await expect(janela.getByRole("status")).toHaveText("Leitura registrada.");
+  await expect(janela.getByRole("status", { includeHidden: true })).toHaveText(
+    "Leitura registrada.",
+  );
   await expect(minutos).toHaveValue("");
   await expect(salvar).toBeDisabled();
-  await expect(page.getByText("7 min de leitura", { exact: true })).toBeVisible();
+  const leituraSalva = page.getByText("7 min de leitura", { exact: true });
+  await expect(leituraSalva).toHaveCount(1);
   await cobrirJanela(page, casca, false);
+  await expect(leituraSalva).toBeVisible();
   await minutos.fill("8");
   await salvar.click();
   await expect(janela).toBeHidden();

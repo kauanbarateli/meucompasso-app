@@ -60,19 +60,18 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             pacote: Pacote(raiz: recursos.appendingPathComponent("pacote")),
             servico: ligacao.servico, entrada: ligacao.entrada, aceite: ligacao.aceite,
             abrirExterno: abrirExterno)
+        if let cliente = ligacao.servico as? ClienteDaAPI,
+            let origem = texto("OrigemDoArmazenamento"), let bucket = texto("BucketDoArmazenamento")
+        {
+            casca.drive = DriveNoMac(cliente: cliente, origem: origem, bucket: bucket,
+                raiz: pastaDeDados().appendingPathComponent("transferencias", isDirectory: true))
+        }
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
-        NSApp.mainMenu = MenuPrincipal.montar(nome: nome, comVitrine: arquivoDeEnsaio != nil)
-
-        let janela = NSWindow(
-            contentRect: casca.webView.frame,
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        janela.title = nome
-        janela.contentMinSize = NSSize(width: 900, height: 600)
-        janela.isReleasedWhenClosed = false
-        janela.contentView = casca.webView
-        janela.center()
-        janela.setFrameAutosaveName("principal")
+        let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
+        let transparencia = janela.instalarAparencia(para: casca.webView)
+        NSApp.mainMenu = MenuPrincipal.montar(
+            nome: nome, comVitrine: arquivoDeEnsaio != nil, transparencia: transparencia)
         self.janela = janela
         casca.abrir()
         #if ENSAIO
@@ -87,6 +86,10 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if !hasVisibleWindows { janela?.makeKeyAndOrderFront(nil) }
         return true
+    }
+
+    public func applicationWillTerminate(_ notificacao: Notification) {
+        casca?.drive?.encerrar()
     }
 
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }

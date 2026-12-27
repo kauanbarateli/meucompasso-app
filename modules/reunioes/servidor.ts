@@ -5,8 +5,18 @@ import {
   registrarTranscricaoNoDrive,
   travarDrive,
 } from "@app/arquivos/servidor";
-import { contaComAceite, descreverFalha, type Diagnostico, type FontesDaApi, Recusa } from "@app/servidor/api";
-import { conferirClienteNaTransacao, IdentidadeOcupada, type Sessao } from "@app/servidor/identidade";
+import {
+  contaComAceite,
+  type Diagnostico,
+  descreverFalha,
+  type FontesDaApi,
+  Recusa,
+} from "@app/servidor/api";
+import {
+  conferirClienteNaTransacao,
+  IdentidadeOcupada,
+  type Sessao,
+} from "@app/servidor/identidade";
 import { agendar, type Contexto, definirServidor, type Transacao } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import {
@@ -232,10 +242,19 @@ export function criarApiDoTimbro(
             try {
               return await fontes.banco.comoPessoa(sessao.titular, async (banco) => {
                 const { fuso } = await contaComAceite(fontes, banco, sessao.titular);
-                const contexto = { banco, titular: sessao.titular, agora: fontes.relogio.agora(), fuso };
+                const contexto = {
+                  banco,
+                  titular: sessao.titular,
+                  agora: fontes.relogio.agora(),
+                  fuso,
+                };
                 await travarDrive(contexto);
                 const recusa = await conferirClienteNaTransacao(
-                  banco, pedido, sessao, CAPACIDADE_DE_PUBLICACAO, fontes.relogio.agora(),
+                  banco,
+                  pedido,
+                  sessao,
+                  CAPACIDADE_DE_PUBLICACAO,
+                  fontes.relogio.agora(),
                 );
                 if (recusa) throw new Recusa(recusa);
                 return acao(contexto);

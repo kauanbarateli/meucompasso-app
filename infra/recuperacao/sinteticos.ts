@@ -4,6 +4,7 @@
  */
 import { createHash, randomBytes, randomFillSync } from "node:crypto";
 import { exigidos } from "../../apps/web/legal/textos.ts";
+import { criarAgendaNoServidor } from "../../modules/agenda/servidor.ts";
 import { arquivosNoServidor } from "../../modules/arquivos/servidor.ts";
 import { bibliotecaNoServidor } from "../../modules/biblioteca/servidor.ts";
 import { contaNoServidor } from "../../modules/conta/servidor.ts";
@@ -263,6 +264,34 @@ export async function semearDriveELivro(
           edition: { next: null },
           page_count: { next: 240 },
           initial_page: { next: 84 },
+        },
+      },
+    ],
+  );
+}
+
+export async function semearAgenda(banco: BancoLocal, pessoa: { email: string; titular: string }) {
+  await comandosPelaApi(
+    banco,
+    pessoa,
+    [criarAgendaNoServidor(() => {})],
+    [
+      {
+        command: "criarEvento",
+        changes: {
+          title: { next: "Compromisso sintético" },
+          category: { next: "personal" },
+          quando: {
+            next: {
+              schedule: {
+                date: "2026-03-16",
+                time_zone: "America/Sao_Paulo",
+                time: "09:00",
+                duration_minutes: 30,
+              },
+              recurrence: null,
+            },
+          },
         },
       },
     ],

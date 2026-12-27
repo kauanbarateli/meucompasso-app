@@ -319,10 +319,10 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
 
   const campoDaTarefa = `document.querySelector("dialog input")`;
   const escreverNaJanela = async (texto: string) => {
-    await app.js(`
-      [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Adicionar tarefa")).click();
-      return true;
-    `);
+    // O painel diz "Adicionar tarefa" e a lista, "Nova tarefa", que só liga com o dia sabido.
+    const abrir = `[...document.querySelectorAll("button")].find((b) => !b.disabled && /(Adicionar|Nova) tarefa/.test(b.textContent))`;
+    await app.ate(abrir);
+    await app.js(`${abrir}.click(); return true;`);
     await app.ate(campoDaTarefa);
     // Pelo caminho do teclado, para a tela saber que há texto.
     await app.js(`
@@ -612,17 +612,23 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
 
     // Controle: a busca acha o que está nos arquivos.
     await app.ordem({ acao: "gravarMarca", valor: "controle-da-busca" });
-    const controle = await app.ordem<{ arquivos: string[]; lidos: number; entradas?: number }>({
-      acao: "procurar",
-      valor: "controle-da-busca",
-    });
-    expect(controle.arquivos).toContain("marca-de-ensaio.txt");
+    // Uma ordem para todos os valores: a resposta vem na mesma sequência.
+    const procurar = (valores: string[]) =>
+      app.ordem<{
+        achados: { arquivos: string[]; registros: number }[];
+        lidos: number;
+        entradas?: number;
+      }>({ acao: "procurar", valor: valores.join("\n") });
+    const controle = await procurar(["controle-da-busca"]);
+    expect(controle.achados[0]?.arquivos).toContain("marca-de-ensaio.txt");
     console.log(`arquivos lidos: ${controle.lidos}; entradas de registro: ${controle.entradas}`);
     expect(controle.entradas).toBeDefined();
 
     const segredos = [...servico.estado.segredos];
     expect(segredos.length).toBeGreaterThan(5);
-    for (const valor of segredos) {
+    const { achados } = await procurar(segredos);
+    expect(achados).toHaveLength(segredos.length);
+    for (const [i, valor] of segredos.entries()) {
       expect(pagina.includes(valor), "na página").toBe(false);
       expect(comArgumentos.includes(valor), "em argumento de processo").toBe(false);
       expect(
@@ -630,12 +636,8 @@ describe.skipIf(!PASTA)("entrar no Mac pelo navegador", { timeout: 90_000 }, () 
         "em endereço",
       ).toBe(false);
       expect(`${escrito}${app.escrito()}`.includes(valor), "na saída do app").toBe(false);
-      const achado = await app.ordem<{ arquivos: string[]; registros?: number }>({
-        acao: "procurar",
-        valor,
-      });
-      expect(achado.arquivos, "nos arquivos do app").toEqual([]);
-      expect(achado.registros ?? 0, "nos registros do processo").toBe(0);
+      expect(achados[i]?.arquivos, "nos arquivos do app").toEqual([]);
+      expect(achados[i]?.registros, "nos registros do processo").toBe(0);
     }
     console.log(`segredos procurados: ${segredos.length}`);
   });

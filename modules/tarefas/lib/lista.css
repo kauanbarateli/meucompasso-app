@@ -13,6 +13,11 @@
 .tarefas-topo h1 {
   margin: 0;
 }
+@media (min-width: 900px) {
+  .tarefas-lista[data-visao="quadro"] .tarefas-topo > .botao {
+    width: 177px;
+  }
+}
 .tarefas-barra {
   display: flex;
   align-items: center;

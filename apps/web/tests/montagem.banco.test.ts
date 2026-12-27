@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { aceitar } from "@app/conta/servidor";
 import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,6 +66,43 @@ describe("montagem do serviço", () => {
     expect(resposta.status).toBe(200);
     await expect(resposta.json()).resolves.toMatchObject({
       data: { conexoes: [], conectando: [] },
+    });
+  });
+
+  it("registra o Google só quando há configuração, sem consultar o provedor ao listar conexões", async () => {
+    vi.stubEnv("CONEXOES_CHAVES", `1:${randomBytes(32).toString("base64")}`);
+    vi.stubEnv("GOOGLE_CLIENT_ID", "cliente-sintetico");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "segredo-sintetico");
+    const transportar = vi.fn(() => Promise.reject(new Error("A montagem não fala com o Google.")));
+    vi.stubGlobal("fetch", transportar);
+    try {
+      const { chamar } = await montagemCom("app_service");
+      const resposta = await chamar("/api/v1/consultas/contasConectadas");
+      expect(resposta.status).toBe(200);
+      await expect(resposta.json()).resolves.toMatchObject({
+        data: { servicos: [{ servico: "google", nome: "Google", descricao: "Agenda" }] },
+      });
+      expect(transportar).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("entrega a IA indisponível e as fontes desligadas na montagem padrão", async () => {
+    const { chamar } = await montagemCom("app_service");
+    const resposta = await chamar("/api/v1/consultas/ajustesDeIa");
+    expect(resposta.status).toBe(200);
+    await expect(resposta.json()).resolves.toMatchObject({
+      data: {
+        provider: null,
+        retention: null,
+        status: "indisponivel",
+        sources: [
+          { source: { module: "tarefas" }, authorized: false },
+          { source: { module: "biblioteca" }, authorized: false },
+          { source: { module: "arquivos" }, authorized: false },
+        ],
+      },
     });
   });
 

@@ -74,6 +74,7 @@ export const conta = (id = "conta-1") => ({ id, rotulo: `${id}@exemplo.invalid` 
 
 export async function montarBancada(
   segredos: Segredos = criarSegredos(lerChaves(`1:${randomBytes(32).toString("base64")}`)),
+  adicionais: readonly Provedor[] = [],
 ): Promise<Bancada> {
   const ambiente = await abrirAmbiente({ modulos: [], conta: contaNoServidor });
   const agenda = criarProvedorSimulado({ endereco: "http://agenda.invalid/autorizar" });
@@ -111,6 +112,7 @@ export async function montarBancada(
       autorizador: tarefas,
       apagarConteudo,
     },
+    ...adicionais,
   ];
   const conexoes = criarConexoes({
     banco: ambiente.banco,

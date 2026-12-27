@@ -79,6 +79,11 @@ texto CFBundleShortVersionString "$(ler "$identidade" versao)"
 texto CFBundleVersion "$(ler "$identidade" compilacao)"
 texto LSMinimumSystemVersion "$(ler "$identidade" sistemaMinimo)"
 texto NSPrincipalClass NSApplication
+# A assinatura do pacote fixa o destino. O serviço nunca escolhe outra origem ou bucket.
+if [ -n "${ARMAZENAMENTO_ORIGEM:-}" ] && [ -n "${ARMAZENAMENTO_BUCKET:-}" ]; then
+  texto OrigemDoArmazenamento "$ARMAZENAMENTO_ORIGEM"
+  texto BucketDoArmazenamento "$ARMAZENAMENTO_BUCKET"
+fi
 plutil -insert NSHighResolutionCapable -bool true "$info"
 plutil -insert LSHasLocalizedDisplayName -bool true "$info"
 plutil -insert VersaoDoContrato -integer "$contrato" "$info"

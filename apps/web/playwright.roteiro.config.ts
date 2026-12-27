@@ -9,11 +9,12 @@ const MEMORIA = `http://127.0.0.1:${roteiroMemoria}`;
 const TELA = { width: 1440, height: 900 };
 const CHROMIUM_EM_PORTUGUES = { launchOptions: { args: ["--lang=pt-BR"] } };
 const capturasDoDrive = process.env.MC21_CAPTURAS === "1";
+const capturasDaIa = process.env.MC24_CAPTURAS === "1";
 const janelasDoDrive = "**/drive-janelas.spec.ts";
 
 // Antes de o Playwright subir os servidores; os trabalhadores releem este arquivo com eles no ar.
 if (process.env.TEST_WORKER_INDEX === undefined) {
-  await exigirPortasLivres(roteiroNext, roteiroMemoria);
+  await exigirPortasLivres(...(capturasDaIa ? [roteiroMemoria] : [roteiroNext, roteiroMemoria]));
 }
 
 export default defineConfig<OpcoesDoRoteiro>({
@@ -26,6 +27,7 @@ export default defineConfig<OpcoesDoRoteiro>({
   projects: [
     {
       name: "next",
+      testIgnore: "**/cor2-quadro.spec.ts",
       // A comparação visual deve existir mesmo se uma prova de janela reprovar.
       ...(capturasDoDrive && { teardown: "drive-janelas-chromium" }),
       use: { ...CHROMIUM_EM_PORTUGUES, baseURL: NEXT, casca: "next" },
@@ -61,9 +63,14 @@ export default defineConfig<OpcoesDoRoteiro>({
       name: "next-safari",
       testMatch: [
         "aceite.spec.ts",
+        "agenda.spec.ts",
+        "reserva.spec.ts",
+        "ajustes-ia.spec.ts",
         "cadastro.spec.ts",
+        "senha.spec.ts",
         "sessao-rascunho.spec.ts",
         "cobertura.spec.ts",
+        "politica.spec.ts",
         "historico-de-janela.spec.ts",
         "painel.spec.ts",
         "tela-estreita.spec.ts",
@@ -78,11 +85,15 @@ export default defineConfig<OpcoesDoRoteiro>({
     },
   ],
   webServer: [
-    {
-      command: `pnpm exec next start -H localhost -p ${roteiroNext}`,
-      url: `${NEXT}/entrar`,
-      reuseExistingServer: false,
-    },
+    ...(capturasDaIa
+      ? []
+      : [
+          {
+            command: `pnpm exec next start -H localhost -p ${roteiroNext}`,
+            url: `${NEXT}/entrar`,
+            reuseExistingServer: false,
+          },
+        ]),
     {
       command: `pnpm exec vite preview --config vite.roteiro.config.ts --host 127.0.0.1 --port ${roteiroMemoria}`,
       url: MEMORIA,

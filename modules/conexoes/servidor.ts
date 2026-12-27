@@ -1,5 +1,6 @@
 /** Contas conectadas: autorização, renovação, desconexão e o que entra em cada registro. */
 import type { Id } from "@app/base/identificadores";
+import type { CalendarioDoGoogle } from "@app/conectores/google/calendarios";
 import {
   type Contexto,
   definirServidor,
@@ -14,6 +15,11 @@ import {
   type Pedido,
   type Retorno,
 } from "./lib/autorizacao.ts";
+import {
+  comandoDeEscolhaDeCalendarioDoGoogle,
+  consultaDeCalendariosDoGoogle,
+  publicarCalendariosDoGoogle,
+} from "./lib/calendarios-google.ts";
 import { informarOcorrencia, type OcorrenciaDoConector, trabalhoDasConexoes } from "./lib/ciclo.ts";
 import { consultaDeContas } from "./lib/consulta.ts";
 import {
@@ -25,9 +31,10 @@ import {
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
-import { travarContas } from "./lib/linhas.ts";
+import { permissoesDe, travarContas } from "./lib/linhas.ts";
 
 export type { Fim, Pedido, Retorno } from "./lib/autorizacao.ts";
+export { provedorDoGoogle } from "./lib/calendarios-google.ts";
 export type { OcorrenciaDoConector } from "./lib/ciclo.ts";
 export type { AlvoDoConteudo } from "./lib/conteudo.ts";
 export type { FontesDasConexoes } from "./lib/fontes.ts";
@@ -54,6 +61,46 @@ export interface Conexoes {
     ocorrencia: OcorrenciaDoConector,
   ): Promise<boolean>;
   publicarConteudo: typeof publicarConteudo;
+  publicarCalendariosDoGoogle(
+    contexto: Contexto,
+    conexao: Id,
+    geracao: number,
+    calendarios: readonly CalendarioDoGoogle[],
+  ): Promise<boolean>;
+}
+
+/** Metadados para registrar uma autorização independente de IA, sem acesso à credencial. */
+export async function conexoesParaIa(
+  contexto: Contexto,
+  travar = false,
+): Promise<
+  readonly {
+    id: Id;
+    servico: string;
+    rotulo: string;
+    geracao: number;
+    permissoes: readonly string[];
+  }[]
+> {
+  const { banco, titular } = contexto;
+  let consulta = banco
+    .selectFrom("connections")
+    .select(["id", "service", "label", "generation"])
+    .where("owner_id", "=", titular)
+    .where("status", "=", "active")
+    .orderBy("id");
+  // Enquanto a decisão vale, desconectar e trocar os escopos esperam a mesma linha.
+  if (travar) consulta = consulta.forShare();
+  const linhas = await consulta.execute();
+  return Promise.all(
+    linhas.map(async (linha) => ({
+      id: linha.id as Id,
+      servico: linha.service as string,
+      rotulo: linha.label as string,
+      geracao: linha.generation as number,
+      permissoes: await permissoesDe(contexto, linha.id as Id),
+    })),
+  );
 }
 
 function fontesDoModulo(dados: CadastroDoModulo): FontesDoModulo {
@@ -68,8 +115,14 @@ function definirModulo(fontes: FontesDoModulo) {
   return definirServidor({
     id: "conexoes",
     inventario,
-    comandos: { desconectarServico: comandoDeDesconexao(fontes) },
-    consultas: { contasConectadas: consultaDeContas(fontes.provedores) },
+    comandos: {
+      desconectarServico: comandoDeDesconexao(fontes),
+      escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle,
+    },
+    consultas: {
+      contasConectadas: consultaDeContas(fontes.provedores),
+      calendariosDoGoogle: consultaDeCalendariosDoGoogle,
+    },
     trabalho: trabalhoDasConexoes(fontes),
     excluidos: {
       prazoEmDias: 0,
@@ -98,5 +151,7 @@ export function criarConexoes(dados: FontesDasConexoes): Conexoes {
     informarOcorrencia: (contexto, id, geracao, ocorrencia) =>
       informarOcorrencia(fontes, contexto, id, geracao, ocorrencia),
     publicarConteudo,
+    publicarCalendariosDoGoogle: (contexto, conexao, geracao, calendarios) =>
+      publicarCalendariosDoGoogle(fontes.ids, contexto, conexao, geracao, calendarios),
   };
 }

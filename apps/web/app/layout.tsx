@@ -1,4 +1,5 @@
 import { lerProduto } from "@app/base/produto";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import "@app/ui/estilos.css";
 import { MODULOS } from "../servidor/montagem.ts";
@@ -11,7 +12,10 @@ export const metadata = {
   description: descricaoDoSite(MODULOS.map((modulo) => modulo.id)),
 };
 
-export default function Raiz({ children }: { children: ReactNode }) {
+export default async function Raiz({ children }: { children: ReactNode }) {
+  // Toda página é montada a cada pedido: a política de conteúdo libera script pelo número do
+  // pedido, e uma página pronta desde a compilação não o teria. Vale também para a página nova.
+  await connection();
   return (
     <html lang="pt-BR">
       <body>{children}</body>

@@ -561,19 +561,28 @@ it("cobra aceite antes de conferir o tamanho, a chave ou qualquer byte do corpo"
     { "idempotency-key": ambiente.novoId() },
   ]) {
     let leituras = 0;
-    const corpo = new ReadableStream<Uint8Array>({
-      pull(controle) {
-        leituras++;
-        controle.enqueue(new TextEncoder().encode("{"));
-        controle.close();
+    const corpo = new ReadableStream<Uint8Array>(
+      {
+        pull(controle) {
+          leituras++;
+          controle.enqueue(new TextEncoder().encode("{"));
+          controle.close();
+        },
       },
-    }, { highWaterMark: 0 });
-    const resposta = await sobAceite.tratar(new Request(`${ORIGEM}/api/v1/timbro/transcripts/${id}`, {
-      method: "PUT",
-      headers: { authorization: `Bearer ${tokenA}`, "content-type": "application/json", ...variacao },
-      body: corpo,
-      duplex: "half",
-    } as RequestInit));
+      { highWaterMark: 0 },
+    );
+    const resposta = await sobAceite.tratar(
+      new Request(`${ORIGEM}/api/v1/timbro/transcripts/${id}`, {
+        method: "PUT",
+        headers: {
+          authorization: `Bearer ${tokenA}`,
+          "content-type": "application/json",
+          ...variacao,
+        },
+        body: corpo,
+        duplex: "half",
+      } as RequestInit),
+    );
     expect(await resposta.json()).toMatchObject({ code: "aceite_pendente" });
     expect(resposta.status).toBe(403);
     expect(leituras).toBe(0);
@@ -581,9 +590,24 @@ it("cobra aceite antes de conferir o tamanho, a chave ou qualquer byte do corpo"
 });
 
 it.each([
-  { mudanca: "revogação", sql: "UPDATE identity.authorized_client SET revoked_at = now() WHERE owner_id = $1 AND client_id = $2", status: 401, code: "sem_sessao" },
-  { mudanca: "retirada de capacidade", sql: "DELETE FROM identity.client_capability WHERE owner_id = $1 AND client_id = $2", status: 403, code: "sem_permissao" },
-  { mudanca: "fim da sessão", sql: 'DELETE FROM identity."session" WHERE "userId" = $1 AND $2::text IS NOT NULL', status: 401, code: "sem_sessao" },
+  {
+    mudanca: "revogação",
+    sql: "UPDATE identity.authorized_client SET revoked_at = now() WHERE owner_id = $1 AND client_id = $2",
+    status: 401,
+    code: "sem_sessao",
+  },
+  {
+    mudanca: "retirada de capacidade",
+    sql: "DELETE FROM identity.client_capability WHERE owner_id = $1 AND client_id = $2",
+    status: 403,
+    code: "sem_permissao",
+  },
+  {
+    mudanca: "fim da sessão",
+    sql: 'DELETE FROM identity."session" WHERE "userId" = $1 AND $2::text IS NOT NULL',
+    status: 401,
+    code: "sem_sessao",
+  },
 ])("recusa $mudanca antes de concluir um envio aberto", async ({ mudanca, sql, status, code }) => {
   const pessoa = await ambiente.pessoa();
   const cliente = `timbro-conferencia-${status}-${ambiente.novoId()}`;
@@ -591,35 +615,47 @@ it.each([
   const dados = await prepararTranscricao(token);
   const chave = ambiente.novoId();
   let mudou = false;
-  const corpo = new ReadableStream<Uint8Array>({
-    async pull(controle) {
-      await ambiente.comoAdmin(sql, [pessoa.titular, cliente]);
-      mudou = true;
-      controle.enqueue(new TextEncoder().encode(JSON.stringify(dados)));
-      controle.close();
+  const corpo = new ReadableStream<Uint8Array>(
+    {
+      async pull(controle) {
+        await ambiente.comoAdmin(sql, [pessoa.titular, cliente]);
+        mudou = true;
+        controle.enqueue(new TextEncoder().encode(JSON.stringify(dados)));
+        controle.close();
+      },
     },
-  }, { highWaterMark: 0 });
-  const resposta = await api.tratar(new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
-    method: "PUT",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": chave },
-    body: corpo,
-    duplex: "half",
-  } as RequestInit));
+    { highWaterMark: 0 },
+  );
+  const resposta = await api.tratar(
+    new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+      method: "PUT",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        "idempotency-key": chave,
+      },
+      body: corpo,
+      duplex: "half",
+    } as RequestInit),
+  );
   expect(mudou, mudanca).toBe(true);
   expect(resposta.status).toBe(status);
   expect(await resposta.json()).toMatchObject({ code });
-  expect(await ambiente.comoAdmin(
-    "SELECT id FROM drive_entries WHERE owner_id = $1",
-    [pessoa.titular],
-  )).toEqual([]);
-  expect(await ambiente.comoAdmin(
-    "SELECT document_id FROM meeting_publications WHERE owner_id = $1 AND id = $2",
-    [pessoa.titular, dados.publicationId],
-  )).toEqual([{ document_id: null }]);
-  expect(await ambiente.comoAdmin(
-    "SELECT id FROM meeting_delivery_keys WHERE owner_id = $1 AND id = $2",
-    [pessoa.titular, chave],
-  )).toEqual([]);
+  expect(
+    await ambiente.comoAdmin("SELECT id FROM drive_entries WHERE owner_id = $1", [pessoa.titular]),
+  ).toEqual([]);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT document_id FROM meeting_publications WHERE owner_id = $1 AND id = $2",
+      [pessoa.titular, dados.publicationId],
+    ),
+  ).toEqual([{ document_id: null }]);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT id FROM meeting_delivery_keys WHERE owner_id = $1 AND id = $2",
+      [pessoa.titular, chave],
+    ),
+  ).toEqual([]);
 });
 
 it("recusa pelo HTTP uma lista acima do limite e preserva a autorização", async () => {
@@ -630,15 +666,20 @@ it("recusa pelo HTTP uma lista acima do limite e preserva a autorização", asyn
   const resposta = await publicar({ ...dados, utterances: [falaComMarcas] });
   expect(resposta.status).toBe(422);
   expect(await resposta.json()).toMatchObject({ code: "lista_grande" });
-  expect(await (await enviar("GET", caminho(dados.publicationId), tokenA)).json())
-    .toMatchObject({ status: "authorized" });
+  expect(await (await enviar("GET", caminho(dados.publicationId), tokenA)).json()).toMatchObject({
+    status: "authorized",
+  });
 });
 
 it("diagnostica um 503 inesperado sem repetir o conteúdo do erro", async () => {
   const erro = Object.assign(new Error("mensagem sintética privada"), { code: "XX000" });
   const falha = criarApiDoTimbro({
     ...ambiente.fontes,
-    sessoes: { sessaoDe: async () => { throw erro; } },
+    sessoes: {
+      sessaoDe: async () => {
+        throw erro;
+      },
+    },
   });
   const resposta = await falha.tratar(new Request(`${ORIGEM}${caminho(ambiente.novoId())}`));
   expect(resposta.status).toBe(503);
@@ -671,22 +712,27 @@ it("recomeça a conferência quando a retirada de capacidade ainda disputa o blo
   const alteracao = await ambiente.banco.conexoes.connect();
   try {
     await alteracao.query("BEGIN");
-    await alteracao.query("DELETE FROM identity.client_capability WHERE owner_id = $1 AND client_id = $2", [
-      pessoa.titular, cliente,
-    ]);
+    await alteracao.query(
+      "DELETE FROM identity.client_capability WHERE owner_id = $1 AND client_id = $2",
+      [pessoa.titular, cliente],
+    );
     const inicio = performance.now();
-    const resposta = sobDisputa.tratar(new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
-      method: "PUT",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-        "idempotency-key": ambiente.novoId(),
-      },
-      body: JSON.stringify(dados),
-    }));
+    const resposta = sobDisputa.tratar(
+      new Request(`${ORIGEM}/api/v1/timbro/transcripts/${dados.sessionId}`, {
+        method: "PUT",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          "idempotency-key": ambiente.novoId(),
+        },
+        body: JSON.stringify(dados),
+      }),
+    );
     await Promise.race([
       tentativa.promise,
-      resposta.then(() => { throw new Error("A transação terminou sem devolver os bloqueios e tentar de novo."); }),
+      resposta.then(() => {
+        throw new Error("A transação terminou sem devolver os bloqueios e tentar de novo.");
+      }),
     ]);
     expect(performance.now() - inicio).toBeLessThan(1_500);
     await alteracao.query("COMMIT");
@@ -730,13 +776,20 @@ it("divide Reuniões por mês aos 400 itens e escolhe de novo após encher ou al
     return (await resposta.json()).documentId as string;
   };
   const entradas = async () =>
-    (await pessoa.consulta("drive")).corpo.data.items as { id: string; name: string; parent_id: string; trash_id: string | null }[];
+    (await pessoa.consulta("drive")).corpo.data.items as {
+      id: string;
+      name: string;
+      parent_id: string;
+      trash_id: string | null;
+    }[];
   const direto = await enviarReuniao();
   expect((await entradas()).find(({ id }) => id === direto)?.parent_id).toBe(raiz);
 
   const dois = await Promise.all([enviarReuniao(), enviarReuniao()]);
   const depois = await entradas();
-  const pastasDoMes = depois.filter(({ name, parent_id }) => name === "2026-12" && parent_id === raiz);
+  const pastasDoMes = depois.filter(
+    ({ name, parent_id }) => name === "2026-12" && parent_id === raiz,
+  );
   expect(pastasDoMes).toHaveLength(1);
   const mes = pastasDoMes[0]?.id;
   if (!mes) throw new Error("Faltou a pasta do mês.");
@@ -756,7 +809,8 @@ it("divide Reuniões por mês aos 400 itens e escolhe de novo após encher ou al
   const segunda = await pastaDo(await enviarReuniao());
   expect(segunda).toMatchObject({ name: "2026-12 (2)", parent_id: raiz });
   const renomeou = await pessoa.comando("editarItemDoDrive", {
-    entity_id: segunda.id, observed_version: 1,
+    entity_id: segunda.id,
+    observed_version: 1,
     changes: { name: { seen: segunda.name, next: "Arquivo sintético do mês" } },
   });
   expect(renomeou.corpo.receipt.result).toBe("applied");
@@ -765,7 +819,8 @@ it("divide Reuniões por mês aos 400 itens e escolhe de novo após encher ou al
   expect(recriada.id).not.toBe(segunda.id);
 
   const descartou = await pessoa.comando("excluirItemDoDrive", {
-    entity_id: recriada.id, observed_version: 1,
+    entity_id: recriada.id,
+    observed_version: 1,
   });
   expect(descartou.corpo.receipt.result).toBe("applied");
   const proxima = await pastaDo(await enviarReuniao());
@@ -784,6 +839,7 @@ it("orienta a liberar espaço se Reuniões estiver cheia e sem subpasta disponí
     code: "drive_indisponivel",
     message: "Libere espaço na pasta Reuniões no Drive e tente enviar novamente.",
   });
-  expect(await (await enviar("GET", caminho(dados.publicationId), token)).json())
-    .toMatchObject({ status: "authorized" });
+  expect(await (await enviar("GET", caminho(dados.publicationId), token)).json()).toMatchObject({
+    status: "authorized",
+  });
 });
