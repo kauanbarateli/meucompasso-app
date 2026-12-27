@@ -1,0 +1,11 @@
+provas/foco-sonda-sonda-mc28-03 (d0d4135af2235127a3a87d18f9ae3f70436f7cc0): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 32 s, 4 passaram, 3 falharam, 0 pulados
+  1x ACHADO 1: o cancelamento em um clique vale também em multipart/form-data (RFC 8058, 3.2) ⇒ AssertionError: expected { enabled: true, email_enabled: true } to deeply equal { enabled: true, email_enabled: false } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-mc28-03.banco.test.ts:114:17 at process.processTicksAndRejections (node:internal/process/task_queues:104:5
+  1x ACHADO 2: seis contas na mesma hora dão seis e-mails em até 45 minutos ⇒ AssertionError: expected 5 to be 6 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-mc28-03.banco.test.ts:126:44 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso
+  1x ACHADO 3: com avisos acumulados, a recuperação sai no primeiro passe ⇒ AssertionError: expected [ 'aviso', 'aviso', 'aviso', …(2) ] to include 'recuperacao' at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chun
+  diferença: -   "email_enabled": false,
+  diferença: +   "email_enabled": true,
+  diferença: - 6
+  diferença: + 5
