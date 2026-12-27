@@ -1,0 +1,45 @@
+provas/foco-tipos-leva-517 (57708ad05d014e0063357ba9a66c26fa3143b546): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  infra/uso/google.ts(197,9): error TS7034: Variable 'ligadas' implicitly has type 'any[]' in some locations where its type cannot be determined.
+  infra/uso/google.ts(199,35): error TS7005: Variable 'ligadas' implicitly has an 'any[]' type.
+  packages/conectores/google/envio-gmail.ts(155,11): error TS2322: Type '(pedido: PedidoExterno, sinal: AbortSignal) => Promise<{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | ... | ...>' is not assignable to type '(pedido: PedidoExterno, sin
+    Type 'Promise<{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | { motivo?: never; situacao: "limite_de_uso"; esperarSegundos: number; } | ...>' is not assignable to type 'Promise<RespostaExterna>'.
+      Type '{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | { motivo?: never; situacao: "limite_de_uso"; esperarSegundos: number; } | ...' is not assignable to type 'RespostaExterna'.
+        Type '{ motivo?: never; esperarSegundos?: never; situacao: "feito" | "sem_permissao"; }' is not assignable to type 'RespostaExterna'.
+  apps/web/tests/guarda-do-simulado.test.ts(154,10): error TS2532: Object is possibly 'undefined'.
+  packages/conectores/google/envio-gmail.ts(155,11): error TS2322: Type '(pedido: PedidoExterno, sinal: AbortSignal) => Promise<{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | ... | ...>' is not assignable to type '(pedido: PedidoExterno, sin
+    Type 'Promise<{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | { motivo?: never; situacao: "limite_de_uso"; esperarSegundos: number; } | ...>' is not assignable to type 'Promise<RespostaExterna>'.
+      Type '{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | { motivo?: never; situacao: "limite_de_uso"; esperarSegundos: number; } | ...' is not assignable to type 'RespostaExterna'.
+        Type '{ motivo?: never; esperarSegundos?: never; situacao: "feito" | "sem_permissao"; }' is not assignable to type 'RespostaExterna'.
+  packages/conectores/google/envio-gmail.ts(155,11): error TS2322: Type '(pedido: PedidoExterno, sinal: AbortSignal) => Promise<{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | ... | ...>' is not assignable to type '(pedido: PedidoExterno, sin
+    Type 'Promise<{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | { motivo?: never; situacao: "limite_de_uso"; esperarSegundos: number; } | ...>' is not assignable to type 'Promise<RespostaExterna>'.
+      Type '{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | { motivo?: never; situacao: "limite_de_uso"; esperarSegundos: number; } | ...' is not assignable to type 'RespostaExterna'.
+        Type '{ motivo?: never; esperarSegundos?: never; situacao: "feito" | "sem_permissao"; }' is not assignable to type 'RespostaExterna'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2312 files in 1819ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
