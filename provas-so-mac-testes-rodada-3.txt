@@ -1,0 +1,4 @@
+provas/so-mac-testes-rodada-3 (3bb9deae520d65880c66cce9dce71aa15b196afb): VERDE
+minutos: 10
+Só o Mac (testes-mac): o Linux não rodou nesta rodada
+testes-mac: success, 545 s, 134 passaram, 0 falharam, 54 pulados
