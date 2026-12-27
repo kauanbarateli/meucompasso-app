@@ -4,11 +4,12 @@
  */
 import type { Id } from "@app/base/identificadores";
 import type { Fuso, Instante } from "@app/base/tempo";
-import { sql, type Transaction } from "kysely";
+import { type SelectQueryBuilder, sql, type Transaction } from "kysely";
 import type { ZodType } from "zod";
 
 /** Por onde o comando entrou. Vem da sessão, nunca do pedido. */
-export type Canal = "web" | "mac" | "timbro" | "assistente" | "agente" | "trabalho";
+export const CANAIS = ["web", "mac", "timbro", "assistente", "agente", "trabalho"] as const;
+export type Canal = (typeof CANAIS)[number];
 
 /** Transação já no papel da pessoa. Cada módulo a vê com os tipos das próprias tabelas. */
 // biome-ignore lint/suspicious/noExplicitAny: o serviço não conhece as tabelas dos módulos.
@@ -91,10 +92,101 @@ export type Consulta<Entrada = unknown, Linhas = unknown> = AcessoDaOperacao & {
   montar(linhas: Linhas, entrada: Entrada): unknown;
 };
 
-export interface DadosDaConta {
-  exportar(contexto: Contexto): Promise<unknown>;
-  excluir(contexto: Contexto): Promise<void>;
+export type CampoDaCopia = {
+  rotulo: string;
+  formato?: "instante" | "dia" | "arquivos" | "arquivo-da-copia";
+} & (
+  | { valores?: never; codigos?: never }
+  | {
+      valores: Readonly<Record<string, string>>;
+      /** Códigos declarados pela regra do módulo, conferidos contra os rótulos. */
+      codigos: readonly string[];
+    }
+);
+
+export interface LeituraDaCopia {
+  titulo: string;
+  arquivo: string;
+  campos: Readonly<Record<string, CampoDaCopia>>;
+  omitir?: readonly string[];
 }
+
+/** Um tipo de registro da conta. Contagem e páginas usam o mesmo retrato da base. */
+export interface ParteDosDadosDaConta<Linha extends object = object> {
+  tipo: string;
+  leitura?: LeituraDaCopia;
+  contar(contexto: Contexto): Promise<number>;
+  ler(
+    contexto: Contexto,
+    depois: string | null,
+    limite: number,
+  ): Promise<{ linhas: readonly Linha[]; depois: string | null }>;
+}
+
+/** Para uma projeção do módulo filtrada pelo titular, com identificador único dentro da conta. */
+export function parteDaContaPorId<DB, TB extends keyof DB, Linha extends { id: string }>(
+  tipo: string,
+  consultar: (contexto: Contexto) => SelectQueryBuilder<DB, TB, Linha>,
+  coluna = "id",
+  opcoes: { data?: string; leitura?: LeituraDaCopia } = {},
+): ParteDosDadosDaConta<Linha> {
+  const id = sql.ref<string>(coluna);
+  const data = opcoes.data ? sql.ref(opcoes.data) : null;
+  return {
+    tipo,
+    ...(opcoes.leitura && { leitura: opcoes.leitura }),
+    async contar(contexto) {
+      const resultado = await consultar(contexto)
+        .clearSelect()
+        .clearOrderBy()
+        .select((e) => e.fn.countAll<string>().as("total"))
+        .executeTakeFirstOrThrow();
+      const contagem = "total" in resultado ? Number(resultado.total) : NaN;
+      if (!Number.isSafeInteger(contagem) || contagem < 0) throw new Error("Contagem inválida.");
+      return contagem;
+    },
+    async ler(contexto, depois, limite) {
+      if (!Number.isSafeInteger(limite + 1) || limite < 1) throw new Error("Limite inválido.");
+      const base = consultar(contexto).clearOrderBy();
+      let consulta = data ? base.orderBy(data).orderBy(id) : base.orderBy(id);
+      if (depois !== null) {
+        if (data) {
+          // Releia a data do cursor no mesmo retrato para conservar a precisão do banco.
+          const instante = base
+            .clearSelect()
+            .select(sql`${data}`.as("data"))
+            .where(id, "=", depois);
+          consulta = consulta.where(sql<boolean>`(${data}, ${id}) > ((${instante}), ${depois})`);
+        } else consulta = consulta.where(id, ">", depois);
+      }
+      const linhas = await consulta.limit(limite + 1).execute();
+      const haMais = linhas.length > limite;
+      if (haMais) linhas.pop();
+      return { linhas, depois: haMais ? (linhas.at(-1)?.id ?? null) : null };
+    },
+  };
+}
+
+export type DadosDaConta = { excluir(contexto: Contexto): Promise<void> } & (
+  | {
+      soNoAplicativo?: never;
+      /** Quando declaradas, a exportação lê estas partes no lugar de materializar exportar. */
+      partes?: readonly ParteDosDadosDaConta[];
+      /** Tipos paginados que complementam a projeção legada de um módulo. */
+      partesAdicionais?: readonly ParteDosDadosDaConta[];
+      exportar(contexto: Contexto): Promise<unknown>;
+      leitura?: Readonly<Record<string, LeituraDaCopia>>;
+    }
+  | {
+      /** Os registros exigem desbloqueio próprio e ficam fora da exportação geral. */
+      soNoAplicativo: true;
+      motivoDaExclusao: string;
+      leitura?: never;
+      partes?: never;
+      partesAdicionais?: never;
+      exportar?: never;
+    }
+);
 
 /** O registro que originou o trabalho. Só tipo e identificador: quem executa lê o estado. */
 export interface Alvo {
@@ -223,6 +315,8 @@ export interface FinalidadeDeArquivo {
 
 export interface ModuloNoServidor {
   id: string;
+  /** O que a pessoa autorizou outro aplicativo a fazer, em linguagem de gente. */
+  rotulosDeCapacidade?: Readonly<Record<string, string>>;
   /** Se faltar, segue o acesso usual. Se recusar o titular, suas operações ficam invisíveis. */
   liberado?(titular: Id): boolean;
   finalidadesDeArquivo?: Readonly<Record<string, FinalidadeDeArquivo>>;

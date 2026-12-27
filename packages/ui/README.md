@@ -31,10 +31,12 @@ Exemplo de janela nomeada, com retorno alternativo se a origem desaparecer:
 
 Se o gesto monta a janela, passe o `currentTarget` do evento como `acionador`. Passe `null` para devolver o foco diretamente ao alternativo. Para fechar, chame `close()` e desmonte em `onClose`, depois de o diálogo devolver o foco.
 
-`focoInicialRef` permite escolher outro foco inicial. Para seleção diretamente sobre Janela, use `superficie="janela"`; sobre Painel, o padrão.
+`focoInicialRef` permite escolher outro foco inicial. Ele vale só no momento da abertura: se a página estava coberta e o foco não pôde entrar, o primeiro foco seguinte é o que a pessoa escolher. Para seleção diretamente sobre Janela, use `superficie="janela"`; sobre Painel, o padrão.
 
 Para uma escolha dentro do texto, use `<CampoEscolha id="prazo" rotulo="Prazo" variante="linha">…</CampoEscolha>`: a tipografia é herdada e o rótulo fica disponível ao leitor de tela.
 
 Componentes não definem margem externa; a tela é responsável pelo espaçamento entre eles.
 
 No WebKit do macOS 13.3, sem `field-sizing`, a escolha em linha conserva a largura da opção mais longa.
+
+`useAdotarCampo` lê uma vez, antes da pintura, o valor ou a marcação já presentes em um controle referenciado e os entrega ao estado da tela. Ameaça: perder uma edição ou restauração feita antes de a interface ficar viva. Motivo: o estado inicial do React pode não refletir o DOM. Limite: o aceite de textos exige gesto da pessoa e não pode adotar uma marca restaurada; a tela deve tratá-lo separadamente. A peça não armazena nem registra valores.

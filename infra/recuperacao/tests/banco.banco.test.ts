@@ -10,6 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import transcricaoSintetica from "../../../contracts/timbro/v1/transcricao.exemplo.json" with {
+  type: "json",
+};
 import { conteiner } from "../../banco/conteiner.ts";
 import { semear } from "../../banco/sementes.ts";
 import { contextoDoEnsaio } from "../ambiente.ts";
@@ -126,6 +129,8 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
       GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT USAGE ON SCHEMA sync_meta TO ${papel};
+      GRANT SELECT ON sync_meta.journal_epoch TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
       GRANT UPDATE ON recovery.state TO ${papel};
       GRANT DELETE ON recovery.changes TO ${papel};
@@ -282,7 +287,7 @@ it.each(["trecho", "resumo da completa", "lista de arquivos", "pg_dump"] as cons
           "SELECT seq::text FROM recovery.changes ORDER BY recovery.changes.seq",
         );
       const anterior = await lerTrilha();
-      const ultimaTabela = '"storage_private"."removal_queue"';
+      const ultimaTabela = '"sync_meta"."journal_epoch"';
       const noDump = etapa === "pg_dump";
 
       const tabela = etapa === "lista de arquivos" ? "public.stored_versions" : "public.tasks";
@@ -333,6 +338,47 @@ it.each(["trecho", "resumo da completa", "lista de arquivos", "pg_dump"] as cons
       expect(numeroDoUltimoPonto(armazem)).toBe(1);
       expect(armazem.listar("pontos/")).toHaveLength(1);
       expect(await lerTrilha()).toEqual(anterior);
+    } finally {
+      await fechar();
+    }
+  },
+);
+
+it.each(["USAGE ON SCHEMA sync_meta", "SELECT ON sync_meta.journal_epoch"] as const)(
+  "a cópia preserva o ponto sem %s e retoma ao devolver o acesso à época",
+  async (acesso) => {
+    const origem = await cenario.origem();
+    const { servidor, admin, papel, fechar } = await leitorDaCopia(origem);
+    const { armazem } = destino();
+    const rodar = (minutos: number) =>
+      copiar({
+        origem: servidor,
+        armazem,
+        armazenamento: cenario.arquivos,
+        agora: () => DEPOIS(minutos),
+        completa: true,
+      });
+    try {
+      const anterior = await rodar(0);
+      await admin.query("UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
+      const trilha = () =>
+        cenario.sql(origem.base, "SELECT seq::text FROM recovery.changes ORDER BY seq");
+      const pendentes = await trilha();
+      expect(pendentes.length).toBeGreaterThan(0);
+
+      await admin.query(`REVOKE ${acesso} FROM ${papel}`);
+      await expect(rodar(5)).rejects.toMatchObject({
+        code: "42501",
+        tabela: "sync_meta.journal_epoch",
+      });
+      expect(numeroDoUltimoPonto(armazem)).toBe(anterior.ponto);
+      expect(await trilha()).toEqual(pendentes);
+
+      await admin.query(`GRANT ${acesso} TO ${papel}`);
+      const nova = await rodar(6);
+      expect(nova.ponto).toBeGreaterThan(anterior.ponto);
+      expect(numeroDoUltimoPonto(armazem)).toBe(nova.ponto);
+      expect(await trilha()).toEqual([]);
     } finally {
       await fechar();
     }
@@ -425,6 +471,41 @@ it("o diagnóstico da conferência aponta a tabela divergente", async () => {
   }
 });
 
+async function semearTranscricao(base: string, titular: string) {
+  await cenario.sql(
+    base,
+    `
+    WITH entrada AS (
+      INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+      VALUES ($1, gen_random_uuid(), 'Transcrição sintética da recuperação', now(), 'timbro')
+      RETURNING owner_id, id
+    ), documento AS (
+      INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+      SELECT owner_id, id, $2::jsonb, octet_length($2::text) FROM entrada
+      RETURNING owner_id, id
+    ), publicacao AS (
+      INSERT INTO meeting_publications
+        (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
+      SELECT owner_id, $3, $4, 'timbro-sintetico', 'manual', '1', now(), id,
+             decode(repeat('01', 32), 'hex')
+      FROM documento
+      RETURNING owner_id, client_id, id, document_id
+    ), trabalho AS (
+      INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+      SELECT owner_id, gen_random_uuid(), 'reunioes', 'transcricao', document_id, now() FROM publicacao
+    )
+    INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+    SELECT owner_id, client_id, gen_random_uuid(), id, now() FROM publicacao
+  `,
+    [
+      titular,
+      JSON.stringify(transcricaoSintetica),
+      transcricaoSintetica.publicationId,
+      transcricaoSintetica.sessionId,
+    ],
+  );
+}
+
 it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   const origem = await cenario.origem({ semear: false });
   const { armazem } = destino();
@@ -448,6 +529,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     email: "a@exemplo.invalid",
     conteudo: pdf("catálogo"),
   });
+  // A migração já fornece a única linha da época. A atualização viaja no trecho.
+  await cenario.sql(origem.base, "UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
+
   // As tabelas que a API desse ensaio não aciona ainda precisam de um exemplar.
   for (const sql of [
     `INSERT INTO identity.jwks ("publicKey", "privateKey", "createdAt")
@@ -477,6 +561,13 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          (owner_id, id, kind, provider, connection_id, content, changed_channel, changed_at, proposed_at)
        SELECT owner_id, gen_random_uuid(), 'enviar', 'simulado', gen_random_uuid(), '{}', 'web', now(), now()
          FROM accounts LIMIT 1`,
+    `INSERT INTO account_exports (owner_id, id, requested_at, source_plan)
+       SELECT owner_id, gen_random_uuid(), now(), ARRAY['identidade:perfil'] FROM accounts LIMIT 1`,
+    `INSERT INTO account_export_files (owner_id, export_id, attempt_id, kind, source, position, size)
+       SELECT owner_id, id, gen_random_uuid(), 'fragment', 0, 1, 1 FROM account_exports LIMIT 1`,
+    `INSERT INTO account_export_file_plan (owner_id, export_id, position, metadata)
+       SELECT owner_id, id, 1, '{"name":"arquivo sintético"}' FROM account_exports LIMIT 1`,
+
     `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
          changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), 'tarefas', 'prova', TRUE, 1, now(), 'web'
@@ -487,6 +578,15 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM accounts LIMIT 1`,
     `INSERT INTO storage_private.removal_queue (storage_key, remove_after)
        VALUES (gen_random_uuid(), now() + interval '1 day')`,
+    `INSERT INTO habits (owner_id, id, name, started_on, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Hábito sintético', '2026-03-18', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO habit_goals (owner_id, habit_id, effective_from, weekly_target)
+       SELECT owner_id, id, '2026-03-16', 3 FROM habits`,
+    `INSERT INTO habit_marks (owner_id, habit_id, marked_on, created_at)
+       SELECT owner_id, id, '2026-03-18', now() FROM habits`,
+    `INSERT INTO habit_pauses (owner_id, habit_id, reason, starts_on)
+       SELECT owner_id, id, 'pause', '2026-03-19' FROM habits`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
        WHERE name = (SELECT min(name) FROM migrations.applied)`,
   ]) {
@@ -494,13 +594,31 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   }
 
   // A cópia trata as credenciais como bytes opacos. Os bytes do ensaio são sintéticos.
+  const envelope = Buffer.alloc(61);
+  envelope[0] = 1;
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO vaults (
+       owner_id, id, vault_id, version, format, state, kdf, password_salt,
+       password_envelope, password_verifier_hash, recovery_envelope, recovery_verifier_hash,
+       key_proof_hash, pass_proof_hash, changed_at, changed_channel
+     ) VALUES ($1, gen_random_uuid(), gen_random_uuid(), 1, 1, 'unconfirmed', '{}',
+               $2, $3, $4, $3, $4, $4, $4, now(), 'web')`,
+    [a, Buffer.alloc(16), envelope, Buffer.alloc(32)],
+  );
   for (const sql of [
+    `INSERT INTO vault_retired_ids (owner_id, vault_id) VALUES ($1, gen_random_uuid())`,
     `INSERT INTO connections
        (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
-       VALUES ($1, gen_random_uuid(), 'agenda-simulada', 'conta-da-copia',
+       VALUES ($1, gen_random_uuid(), 'google', 'conta-da-copia',
                'Conta sintética para a cópia', now(), now(), 'web')`,
     `INSERT INTO connection_permissions (owner_id, connection_id, permission)
-       SELECT owner_id, id, 'ver' FROM connections WHERE owner_id = $1`,
+       SELECT owner_id, id, 'consultar_calendarios' FROM connections WHERE owner_id = $1`,
+    `INSERT INTO google_calendars
+       (owner_id, id, connection_id, external_id, name, visible, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), id, 'calendario-da-copia', 'Calendário sintético',
+              true, now(), 'web'
+         FROM connections WHERE owner_id = $1 AND service = 'google'`,
     `INSERT INTO connection_requests
        (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
        SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),
@@ -522,6 +640,8 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   ]) {
     await cenario.sql(origem.base, sql, [a]);
   }
+
+  await semearTranscricao(origem.base, a as string);
 
   const catalogo = await cenario.sql<{ tabela: string }>(
     origem.base,
@@ -1062,6 +1182,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
       email: "b@exemplo.invalid",
       titular: titularB,
     });
+    await semearTranscricao(origem.base, titularB);
     await copiar({
       origem: origem.servidor,
       armazem,
@@ -1119,6 +1240,7 @@ describe("exclusões e revogações posteriores à cópia", () => {
               (SELECT count(*) FROM identity.verification)::int AS links`,
     );
     expect(restam).toEqual([{ aparelhos: 0, aceites: 0, tokens: 0, links: 0 }]);
+    expect(await cenario.sql(base, "SELECT id FROM jobs WHERE kind = 'reunioes'")).toEqual([]);
     await expect(cenario.entrar(base, "b@exemplo.invalid")).rejects.toThrow();
   });
 

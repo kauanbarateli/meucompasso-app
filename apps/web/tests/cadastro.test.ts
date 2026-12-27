@@ -35,7 +35,11 @@ describe("o interruptor do cadastro", () => {
 
   /** Os textos de hoje como ficam depois da revisão jurídica. */
   const REVISADOS = {
-    privacidade: TEXTOS.privacidade.map((versao) => ({ ...versao, rascunho: false })),
+    privacidade: TEXTOS.privacidade.map((versao) => ({
+      ...versao,
+      rascunho: false,
+      pendenciasDePublicacao: [],
+    })),
     termos: TEXTOS.termos.map((versao) => ({ ...versao, rascunho: false })),
   };
 
@@ -48,6 +52,15 @@ describe("o interruptor do cadastro", () => {
     }
     expect(cadastroAberto(publicado), "os textos de hoje são rascunho").toBe(false);
     expect(cadastroAberto({ APP_ORIGEM: "http://localhost:3000" })).toBe(true);
+  });
+
+  it("fora de casa, não abre com pendências de publicação mesmo após a revisão", () => {
+    const publicado = { CADASTRO_ABERTO: "sim", APP_ORIGEM: "https://exemplo.com", ...RESPONDE };
+    const textos = {
+      ...REVISADOS,
+      privacidade: TEXTOS.privacidade.map((versao) => ({ ...versao, rascunho: false })),
+    };
+    expect(cadastroAberto(publicado, textos)).toBe(false);
   });
 
   it("fora de casa, não abre sem quem responde pelos dados e sem o contato", () => {

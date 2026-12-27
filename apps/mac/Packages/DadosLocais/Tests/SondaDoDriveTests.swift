@@ -103,7 +103,9 @@ final class SondaDoDriveTests: XCTestCase {
             if p.caminho.hasSuffix("/pedir") {
                 pedidos += 1
                 if pedidos == 2 { return .json(409, #"{"error":{"code":"envio_vencido","message":"x"}}"#) }
-                return .json(200, #"{"data":{"id":"\#(pedidos == 1 ? self.n1 : self.n2)","version_id":"\#(self.v)"}}"#)
+                let solicitado = p.campo("object_id")
+                let id = solicitado.isEmpty ? (pedidos == 1 ? self.n1 : self.n2) : solicitado
+                return .json(200, #"{"data":{"id":"\#(id)","version_id":"\#(self.v)"}}"#)
             }
             if p.caminho.hasSuffix("/comandos") {
                 if pedidos == 1 { return .semRede }

@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cofreLiberado } from "../servidor/montagem.ts";
 import { consultarNaPagina } from "../servidor/pagina.ts";
 import { PaginaComConta } from "../telas/cobertura.tsx";
 import { gerarMetadados, PaginaPublica } from "../telas/conheca/pagina-publica.tsx";
@@ -21,6 +22,7 @@ export default async function Pagina() {
         agora={pagina.agora}
         tarefasDeHoje={pagina.dados}
         minhaConta={pagina.minhaConta}
+        {...(cofreLiberado(pagina.conta) && { cofreLiberado: true })}
       />
     </PaginaComConta>
   );

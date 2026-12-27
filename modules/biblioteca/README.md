@@ -5,7 +5,7 @@ A Biblioteca cadastra livros e acompanha página e tempo de leitura, com conexã
 - `dominio.ts` calcula posição, percentual, tempo, semana e obra em destaque.
 - `contrato.ts` valida comandos e leituras.
 - `interface.tsx` oferece o bloco Leitura atual, a Biblioteca, os formulários e o histórico de leitura.
-- `servidor.ts` registra livros e leituras, corrige, exclui e desfaz a exclusão de um registro. Também exporta e exclui os dados da conta.
+- `servidor.ts` registra livros e leituras, corrige, exclui e desfaz a exclusão de um registro. Também exporta e exclui os dados da conta. A cópia pagina livros e registros, e a leitura do histórico mostra o título do livro.
 
 A página inicial opcional é o primeiro registro de leitura. O histórico ordena por dia civil e depois pela ordem de criação no banco. A obra em destaque é a do último registro ativo. Se ainda não há registros, a tela oferece o livro cadastrado por último. Alterar um registro não troca sua posição no histórico.
 

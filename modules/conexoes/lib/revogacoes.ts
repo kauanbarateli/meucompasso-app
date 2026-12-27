@@ -2,6 +2,7 @@ import type { Id } from "@app/base/identificadores";
 import { type Instante, instante } from "@app/base/tempo";
 import type { Banco } from "@app/servidor/banco";
 import type { Contexto, LeitorDeConta, Ler } from "@app/servidor/modulo";
+import { sql } from "kysely";
 import { z } from "zod";
 import { em, planejar, temTrabalhoVivo } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
@@ -44,10 +45,46 @@ function prazoDaExclusao(desde: Instante | null) {
   return desde ? em(desde, PRAZO_DE_REVOGACAO_NA_EXCLUSAO_DIAS * 24 * 60 * MINUTO_MS) : null;
 }
 
+/** Ordena pedidos e descartes antes de consultar todas as concessões Google. */
+export async function travarConcessoesGoogle({ banco }: NaConta) {
+  await sql`SELECT pg_advisory_xact_lock(1940641001, 1)`.execute(banco);
+}
+
+async function googleProtegido(
+  contexto: NaConta,
+  identidade: string | null,
+  pedido: Id | null = null,
+) {
+  await travarConcessoesGoogle(contexto);
+  const resultado = await sql<{
+    protegida: boolean;
+  }>`SELECT public.google_concessao_protegida(${identidade}, ${pedido}::uuid) AS protegida`.execute(
+    contexto.banco,
+  );
+  return resultado.rows[0]?.protegida !== false;
+}
+
+function anotarDescarte(
+  fontes: FontesDoModulo,
+  servico: string,
+  codigo:
+    | "concessao_protegida_descartada"
+    | "concessao_sem_identidade_descartada" = "concessao_protegida_descartada",
+) {
+  fontes.registrar({
+    evento: "conexao",
+    nome: servico,
+    codigo,
+    duracao_ms: 0,
+    contagem: 1,
+  });
+}
+
 export async function temConexaoProtegida(
-  { banco, titular }: NaConta,
+  { banco, titular, agora }: NaConta,
   { servico, identidade }: IdentidadeDaConcessao,
 ) {
+  if (servico === "google") return googleProtegido({ banco, titular, agora }, identidade);
   return Boolean(
     await banco
       .selectFrom("connections")
@@ -118,6 +155,10 @@ export async function destinarCredencial(
   destino: Destino,
 ) {
   if (destino.tipo === "revogar") {
+    if (conta.servico === "google" && (await temConexaoProtegida(contexto, conta))) {
+      anotarDescarte(fontes, conta.servico);
+      return;
+    }
     await guardarParaRevogar(fontes, contexto, conta, credencial);
     return;
   }
@@ -152,7 +193,12 @@ export async function compensarCredencial(
     tratada = await banco.comoPessoa(titular, async (transacao) => {
       const contexto = { banco: transacao, titular, agora };
       await travarContas(contexto);
-      if (!(await temConexaoProtegida(contexto, contaExterna))) {
+      const protegida = await temConexaoProtegida(contexto, contaExterna);
+      if (protegida && contaExterna.servico === "google") {
+        anotarDescarte(fontes, contaExterna.servico);
+        return true;
+      }
+      if (!protegida) {
         // Só nesta compensação a trava atravessa a chamada limitada ao provedor:
         // outra autorização não pode ligar esta identidade enquanto ele revoga.
         const provedor = fontes.provedores.get(contaExterna.servico);
@@ -218,6 +264,45 @@ export async function confirmarRevogacao(
   );
 }
 
+/** A origem pode revogar a concessão boa junto desta, inclusive durante uma reconexão. */
+export async function descartarConcessaoSemIdentidade(
+  fontes: FontesDoModulo,
+  contexto: Contexto,
+  provedor: Provedor,
+  credencial: Credencial,
+  pedido: Id,
+) {
+  await travarContas(contexto);
+  if (provedor.servico === "google") {
+    if (await googleProtegido(contexto, null, pedido)) {
+      anotarDescarte(fontes, provedor.servico, "concessao_sem_identidade_descartada");
+    } else if (!(await confirmarRevogacao(fontes, provedor, credencial))) {
+      anotarRevogacaoIncerta(fontes, provedor.servico);
+    }
+    return;
+  }
+  const ativa = await contexto.banco
+    .selectFrom("connections")
+    .select("id")
+    .where("owner_id", "=", contexto.titular)
+    .where("service", "=", provedor.servico)
+    .where("status", "=", "active")
+    .executeTakeFirst();
+  if (ativa) {
+    fontes.registrar({
+      evento: "conexao",
+      nome: provedor.servico,
+      codigo: "concessao_sem_identidade_descartada",
+      duracao_ms: 0,
+      contagem: 1,
+    });
+    return;
+  }
+
+  if (!(await confirmarRevogacao(fontes, provedor, credencial)))
+    anotarRevogacaoIncerta(fontes, provedor.servico);
+}
+
 async function apagar(
   fontes: FontesDoModulo,
   { banco, titular }: NaConta,
@@ -248,7 +333,7 @@ export async function prepararRevogacoesDaExclusao(fontes: FontesDoModulo, conte
 
 export type RevogacaoPreparada = {
   tipo: typeof REVOGAR_CONCESSAO;
-  resultado: "confirmada" | "incerta" | "conexao_protegida";
+  resultado: "confirmada" | "incerta" | "conexao_protegida" | "descartada";
 };
 
 export async function prepararRevogacao(
@@ -263,7 +348,8 @@ export async function prepararRevogacao(
       | undefined;
     if (!linha) return null;
     const prazo = prazoDaExclusao(await exclusaoDesde(contexto));
-    if (prazo && prazo <= contexto.agora) return { linha, credencial: null, protegida: false };
+    if (prazo && prazo <= contexto.agora)
+      return { linha, credencial: null, protegida: false, confirmada: null };
     const protegida = await temConexaoProtegida(contexto, {
       servico: linha.service,
       identidade: linha.external_id,
@@ -271,15 +357,27 @@ export async function prepararRevogacao(
     // A posse já é running. Se a troca venceu a trava do titular, esta leitura vê a
     // conexão que ela ativou. Se a fila venceu, a troca vê a posse e pede nova tentativa.
     const credencial = protegida ? null : await lerCredencial(fontes.segredos, contexto, id);
-    return { linha, credencial, protegida };
+    const provedor = fontes.provedores.get(linha.service);
+    const confirmada =
+      linha.service === "google" && credencial && provedor
+        ? await confirmarRevogacao(fontes, provedor, credencial)
+        : null;
+    return { linha, credencial, protegida, confirmada };
   });
   if (!alvo) return null;
   const provedor = fontes.provedores.get(alvo.linha.service);
   const confirmada =
-    provedor && alvo.credencial && (await confirmarRevogacao(fontes, provedor, alvo.credencial));
+    alvo.confirmada ??
+    (provedor && alvo.credencial && (await confirmarRevogacao(fontes, provedor, alvo.credencial)));
   return {
     tipo: REVOGAR_CONCESSAO,
-    resultado: alvo.protegida ? "conexao_protegida" : confirmada ? "confirmada" : "incerta",
+    resultado: alvo.protegida
+      ? alvo.linha.service === "google"
+        ? "descartada"
+        : "conexao_protegida"
+      : confirmada
+        ? "confirmada"
+        : "incerta",
   };
 }
 
@@ -298,8 +396,9 @@ export async function gravarRevogacao(
     .executeTakeFirst()) as LinhaDaRevogacao | undefined;
   if (!linha) return;
   const prazo = prazoDaExclusao(await exclusaoDesde(contexto));
-  if (resultado === "confirmada" || (prazo && prazo <= agora)) {
-    await apagar(fontes, contexto, linha, resultado === "confirmada");
+  if (resultado === "descartada") anotarDescarte(fontes, linha.service);
+  if (resultado === "confirmada" || resultado === "descartada" || (prazo && prazo <= agora)) {
+    await apagar(fontes, contexto, linha, resultado === "confirmada" || resultado === "descartada");
     return;
   }
   let espera = 360;

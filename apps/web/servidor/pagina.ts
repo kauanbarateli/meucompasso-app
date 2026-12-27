@@ -11,7 +11,11 @@ export type Pagina =
   /** Sem dado, a tela carrega de novo e mostra o erro com nova tentativa. */
   | { situacao: "pronta"; conta: string; agora: string; dados: unknown; minhaConta?: unknown };
 
-export async function consultarNaPagina(nome: string, cookie: string | null): Promise<Pagina> {
+export async function consultarNaPagina(
+  nome: string,
+  cookie: string | null,
+  permitir?: (titular: string) => boolean,
+): Promise<Pagina> {
   // Visitante: nem serviço montado, nem banco.
   if (!temCookieDeSessao(cookie)) return { situacao: "sem_sessao" };
   let conta: string;
@@ -24,7 +28,7 @@ export async function consultarNaPagina(nome: string, cookie: string | null): Pr
       instante(new Date().toISOString()),
       { renovar: false },
     );
-    if (!sessao) return { situacao: "sem_sessao" };
+    if (!sessao || (permitir && !permitir(sessao.titular))) return { situacao: "sem_sessao" };
     conta = sessao.titular;
     const api = apiDaPintura(sessao);
     const pedido = () => new Request(url, { headers: { cookie, "x-app-account": conta } });

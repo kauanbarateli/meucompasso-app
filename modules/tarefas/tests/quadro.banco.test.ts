@@ -20,7 +20,12 @@ const mover = (p: Pessoa, id: string, coluna: ColunaDoQuadro, antesDe: string | 
   p.comando("moverTarefa", {
     entity_id: id,
     observed_version: 1,
-    changes: { board_move: { seen: null, next: { column: coluna, before_id: antesDe } } },
+    changes: {
+      board_move: {
+        seen: null,
+        next: { source_column: "open", column: coluna, before_id: antesDe },
+      },
+    },
   });
 
 async function lerLista(p: Pessoa): Promise<Tarefa[]> {

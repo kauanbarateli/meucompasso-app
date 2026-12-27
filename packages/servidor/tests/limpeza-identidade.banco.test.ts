@@ -348,6 +348,7 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
     },
     { nome: "identity.oauthRefreshToken", codigo: "ok", contagem: 1 },
     { nome: "identity.answered_consent", codigo: "ok", contagem: 0 },
+    { nome: "identity.recovery_rate_limit", codigo: "ok", contagem: 0 },
     { nome: "identity.password_recovery", codigo: "ok", contagem: 0 },
     { nome: "identity.session", codigo: "ok", contagem: 0 },
     { nome: "identity.verification", codigo: "ok", contagem: 1 },
@@ -356,6 +357,20 @@ it("a falha em uma tabela não impede as outras, e o diagnóstico só conta", as
     { nome: "identity.oauthRefreshToken.copia", codigo: "ok", contagem: 0 },
   ]);
   expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("MARCADOR");
+});
+
+it("limpa só contadores de recuperação que passaram da folga", async () => {
+  await ambiente.comoAdmin(
+    `INSERT INTO identity.recovery_rate_limit (subject_hash, accepted_at, attempts, allowed, expires_at)
+     VALUES ($1, ARRAY[now()], 1, true, now() - interval '2 days'),
+            ($2, ARRAY[now()], 1, true, now() + interval '1 hour')`,
+    ["a".repeat(43), "b".repeat(43)],
+  );
+  await limpar();
+  const linhas = await ambiente.comoAdmin<{ subject_hash: string }>(
+    "SELECT subject_hash FROM identity.recovery_rate_limit ORDER BY subject_hash",
+  );
+  expect(linhas).toEqual([{ subject_hash: "b".repeat(43) }]);
 });
 
 const acessoSemConta = async (nome: string) => {

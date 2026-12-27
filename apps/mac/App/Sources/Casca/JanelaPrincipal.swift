@@ -5,11 +5,24 @@ import WebKit
 final class JanelaPrincipal: NSWindow {
     static let tamanhoMinimo = NSSize(width: 900, height: 600)
     private var moldura: MolduraDaJanela?
+    // Interruptor de ensaio não vai no app de quem usa.
     #if ENSAIO
-        // O roteiro pode conferir o foco sem tomar o teclado de quem usa o Mac.
-        var comoAtivaNoEnsaio = false
-        override var isKeyWindow: Bool { comoAtivaNoEnsaio || super.isKeyWindow }
-        override var isMainWindow: Bool { comoAtivaNoEnsaio || super.isMainWindow }
+        /// Só o ensaio liga, para conferir o foco sem tomar o teclado de quem usa o Mac. Desligado, a
+        /// resposta é a do AppKit.
+        nonisolated(unsafe) var comoAtivaNoEnsaio = false
+
+        // O WebKit pergunta isto fora de qualquer tarefa. Preso ao ator principal, o membro sobrescrito
+        // confere quem chama e derruba o app: por isso os dois ficam fora dele, e sem `super`.
+        nonisolated override var isKeyWindow: Bool { comoAtivaNoEnsaio || doAppKit("isKeyWindow") }
+        nonisolated override var isMainWindow: Bool { comoAtivaNoEnsaio || doAppKit("isMainWindow") }
+
+        /// A implementação do próprio AppKit, chamada direto.
+        private nonisolated func doAppKit(_ nome: String) -> Bool {
+            typealias Pergunta = @convention(c) (AnyObject, Selector) -> ObjCBool
+            let seletor = NSSelectorFromString(nome)
+            guard let original = class_getMethodImplementation(NSWindow.self, seletor) else { return false }
+            return unsafeBitCast(original, to: Pergunta.self)(self, seletor).boolValue
+        }
     #endif
 
     func instalarAparencia(para pagina: WKWebView) -> NSMenuItem? {

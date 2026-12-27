@@ -29,6 +29,8 @@ const irPara: Cliente["navegacao"]["irPara"] = (destino) => {
     navegarSemAvisoDeRascunho(() =>
       window.location.assign(destino === "entrada" ? "/entrar" : "/"),
     );
+  } else if (destino === "/cofre" || window.location.pathname === "/cofre") {
+    navegarSemAvisoDeRascunho(() => window.location.assign(destino));
   } else {
     window.history.pushState(null, "", destino);
   }
@@ -135,6 +137,8 @@ interface DaPintura {
   tarefasDeHoje: unknown;
   minhaConta?: unknown;
   enderecoInicial?: string;
+  cofre?: unknown;
+  cofreLiberado?: boolean;
 }
 
 /** As telas de quem entrou, com o que a primeira pintura já leu. */
@@ -143,6 +147,7 @@ function ComConta({
   agora,
   tarefasDeHoje,
   minhaConta,
+  cofre,
   enderecoInicial = "/",
   children,
 }: DaPintura & { children: ReactNode }) {
@@ -150,7 +155,10 @@ function ComConta({
   const [cliente] = useState(() => criarCliente(conta, agora, enderecoInicial));
   useEffect(() => observarCobertura(() => cliente.registroDeJanelas?.notificar()), [cliente]);
   return (
-    <ProvedorDoCliente {...cliente} iniciais={{ tarefasDeHoje, minhaConta }}>
+    <ProvedorDoCliente
+      {...cliente}
+      iniciais={{ tarefasDeHoje, minhaConta, situacaoDoCofre: cofre }}
+    >
       <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
       <VigiaDaSessao conta={conta} dados={cliente.dados} />
     </ProvedorDoCliente>
@@ -160,7 +168,7 @@ function ComConta({
 export function PainelWeb(pintura: DaPintura) {
   return (
     <ComConta {...pintura}>
-      <EstruturaDaCasca />
+      <EstruturaDaCasca abrirCofre={pintura.cofreLiberado === true} />
     </ComConta>
   );
 }
@@ -168,7 +176,10 @@ export function PainelWeb(pintura: DaPintura) {
 export function PrimeiroAcessoWeb(pintura: DaPintura) {
   return (
     <ComConta {...pintura} enderecoInicial="/primeiro-acesso">
-      <EstruturaDaCasca primeiroAcesso={<PrimeiroAcesso />} />
+      <EstruturaDaCasca
+        primeiroAcesso={<PrimeiroAcesso />}
+        abrirCofre={pintura.cofreLiberado === true}
+      />
     </ComConta>
   );
 }
@@ -236,6 +247,7 @@ async function criarConta(dados: DadosDoCadastro) {
 }
 
 export function CriarContaWeb(props: {
+  numero?: string | undefined;
   nome: string;
   frase: string | null;
   textos: Record<string, number>;
