@@ -8,6 +8,9 @@ Reúne registros pessoais em um painel e oferece formas diferentes de consultar 
 A identidade da pessoa no produto, responsável por suas preferências e vínculos.
 _Evitar_: usuário, perfil
 
+**Cópia dos dados**:
+O pacote que a pessoa pede em Ajustes para ler e guardar seus registros e arquivos. Fica disponível por sete dias depois de pronto e pode ser dividido em partes numeradas.
+
 **Sessão**:
 O acesso aberto depois da entrada. No navegador, vence após 30 dias sem uso. Sair encerra a sessão do navegador. Trocar a senha encerra as outras sessões e os aparelhos.
 
@@ -51,6 +54,19 @@ Tarefa retirada da lista e das contagens. Durante 30 dias, pode ser restaurada c
 **Tarefa atrasada**:
 Tarefa em aberto cujo prazo é anterior ao dia de hoje da pessoa.
 _Evitar_: vencida
+
+**Hábito**:
+Algo que a pessoa quer repetir, com um nome e uma meta de vezes por semana. Não se exclui: pode ser pausado e arquivado.
+
+**Marca**:
+O registro de que um hábito foi feito num dia. Há no máximo uma por hábito e dia.
+_Evitar_: check-in
+
+**Semana pausada**:
+Semana com algum dia parado e meta por cumprir. Não é falha nem sucesso.
+
+**Sequência**:
+Quantas semanas seguidas o hábito cumpriu a meta, sem contar as pausadas.
 
 ## Tempo
 

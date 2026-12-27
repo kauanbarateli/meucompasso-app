@@ -20,6 +20,8 @@ export const MOTIVOS = {
   "segredos-fora-do-lugar":
     "process e variável de ambiente só em apps/web, packages/servidor, config/, infra/, testes e raiz.",
   "nome-do-produto": "O nome do produto só aparece em produto.json e na documentação.",
+  "consulta-sem-leitura-local":
+    "Consulta disponível sem internet precisa de função exportada em local.ts.",
   "contrato-incompativel":
     "Exemplo publicado não muda; mudança em contracts/ que o quebra pede versão nova.",
   "tokens-visuais":

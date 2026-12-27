@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { pendenciasDePublicacao } from "./legal/textos.ts";
 import { verificarArmazenamentoReal } from "./servidor/configuracao-do-armazenamento.ts";
 
 const armazenamento = verificarArmazenamentoReal(process.env);
@@ -47,4 +48,13 @@ conferir(
 );
 for (const pasta of [estaticos, servidor]) {
   conferir(pasta, "segredo-simulado-", "O provedor simulado entrou na produção");
+}
+
+const pendencias = pendenciasDePublicacao();
+if (pendencias.length > 0) {
+  const campos = pendencias.join(", ");
+  if (process.env.COMPILACAO_DE_PROVA !== "1") {
+    throw new Error(`Publicação bloqueada por pendências nos textos: ${campos}.`);
+  }
+  console.warn(`Compilação de prova com pendências de publicação nos textos: ${campos}.`);
 }

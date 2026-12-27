@@ -31,7 +31,9 @@ A saída está em Ajustes, em Meu perfil, e na tela do aceite. O limite de tenta
 
 Com o texto já revisado, crie `legal/termos-2.ts` (ou `privacidade-2.ts`), registre em `legal/textos.ts` e o resumo em `tests/textos.test.ts`. Com `pedeNovoAceite: true`, na entrada seguinte a pessoa vai para `/aceite` e o serviço recusa o resto até aceitar.
 
-Fora do endereço local, o cadastro só abre com `CADASTRO_ABERTO=sim`, textos sem rascunho, `RESPONSAVEL_PELOS_DADOS` e `CONTATO_PARA_DADOS`.
+Fora do endereço local, o cadastro só abre com `CADASTRO_ABERTO=sim`, textos sem rascunho e sem pendências de publicação, `RESPONSAVEL_PELOS_DADOS` e `CONTATO_PARA_DADOS`.
+
+Ao revisar um texto, preencha os campos indicados em `pendenciasDePublicacao` e retire os marcadores correspondentes. O build padrão bloqueia a publicação enquanto houver pendências nas versões atuais. Com `COMPILACAO_DE_PROVA=1`, a verificação lista as pendências e permite concluir a compilação para ensaios. As conferências de segurança do compilado valem nos dois modos. O instalador local do Mac declara a compilação de prova junto com `SERVICO_AUTONOMO=1`.
 
 ## Sessão
 
@@ -45,6 +47,10 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 ## Agendamento
 
 `vercel.json` declara `/api/trabalhos` a cada 30 minutos, em `schedules`. A hospedagem manda `Authorization: Bearer <CRON_SECRET>`. No plano gratuito, o [limite](https://vercel.com/docs/schedules/limits) é de uma vez a cada 15 minutos, com até 15 de atraso; `schedules` está em beta. O formato antigo, `crons`, aceita [só uma vez por dia](https://vercel.com/docs/schedules) no gratuito e não serve. Nada foi publicado: confira de novo na publicação.
+
+`regions` põe as funções em São Paulo (`gru1`), junto do banco; o plano gratuito aceita [uma região](https://vercel.com/docs/functions/configuring-functions/region). `git.deploymentEnabled` desligado impede a publicação automática a cada envio: quem publica é o comando de [docs/operacao](../../docs/operacao/publicar.md), depois de conferir.
+
+`/api/saude` diz a versão no ar sem tocar no banco. `/api/saude/banco` consulta o banco e exige `SAUDE_SEGREDO`.
 
 ## Ambiente
 

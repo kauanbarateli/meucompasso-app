@@ -85,6 +85,8 @@ export interface Identidade extends VerificadorDeSessao {
   cadastrar(dados: { nome: string; email: string; senha: string }): Promise<SessaoAberta | null>;
   /** Nulo quando o e-mail e a senha não conferem. */
   abrirSessao(dados: { email: string; senha: string }): Promise<SessaoAberta | null>;
+  /** Confere a senha do cookie, sem renovar nem abrir sessão. Falso indica senha incorreta. */
+  confirmarSenha(pedido: Request, senha: string): Promise<boolean>;
   /** Encerra a sessão do cookie. Devolve os `Set-Cookie` que o apagam no navegador. */
   sair(pedido: Request): Promise<string[]>;
   /** Só para dados sintéticos. */
@@ -104,6 +106,23 @@ export interface Identidade extends VerificadorDeSessao {
     /** Todos os da conta, e o código ainda não trocado. Devolve quantos estavam ativos. */
     encerrarTodos(titular: Id): Promise<number>;
   };
+}
+
+const RECUSAS_DA_CONFIRMACAO = {
+  sem_sessao: "Entre de novo para continuar.",
+  canal_nao_permitido: "Confirme a senha pelo navegador.",
+  senha_longa: "A senha ultrapassa o limite permitido.",
+  indisponivel: "Não foi possível conferir a senha agora. Tente de novo.",
+} as const;
+
+export class RecusaDaConfirmacaoDeSenha extends Error {
+  readonly codigo: keyof typeof RECUSAS_DA_CONFIRMACAO;
+
+  constructor(codigo: keyof typeof RECUSAS_DA_CONFIRMACAO) {
+    super(RECUSAS_DA_CONFIRMACAO[codigo]);
+    this.codigo = codigo;
+    this.name = "RecusaDaConfirmacaoDeSenha";
+  }
 }
 
 export interface FontesDaIdentidade {
@@ -800,6 +819,42 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
       if (resposta.status === 401) return null;
       if (!resposta.ok) throw new Error("Não foi possível entrar.");
       return sessaoAberta(resposta);
+    },
+    async confirmarSenha(pedido, digitada) {
+      if (pedido.headers.has("authorization"))
+        throw new RecusaDaConfirmacaoDeSenha("canal_nao_permitido");
+      const cookie = pedido.headers.get("cookie");
+      if (!temCookieDeSessao(cookie)) throw new RecusaDaConfirmacaoDeSenha("sem_sessao");
+
+      const senha = naFormaGuardada(digitada);
+      let sessaoAusente = false;
+      try {
+        const { password } = await login.$context;
+        if (senha.length > password.config.maxPasswordLength)
+          throw new RecusaDaConfirmacaoDeSenha("senha_longa");
+
+        const sessao = {
+          headers: new Headers({ cookie }),
+          query: { disableRefresh: true, disableCookieCache: true },
+        };
+        const resposta = await login.api.verifyPassword({
+          ...sessao,
+          body: { password: senha },
+          asResponse: true,
+        });
+        if (resposta.ok) return true;
+        if (resposta.status === 400) {
+          const dados = (await resposta.json()) as { code?: string };
+          if (dados.code === "INVALID_PASSWORD") return false;
+        }
+        // O middleware sensível converge falha na leitura do banco e sessão ausente em 401.
+        // A leitura direta preserva a falha do banco, sem renovar a sessão.
+        if (resposta.status === 401) sessaoAusente = !(await login.api.getSession(sessao));
+      } catch (erro) {
+        if (erro instanceof RecusaDaConfirmacaoDeSenha) throw erro;
+        throw new RecusaDaConfirmacaoDeSenha("indisponivel");
+      }
+      throw new RecusaDaConfirmacaoDeSenha(sessaoAusente ? "sem_sessao" : "indisponivel");
     },
     async sair(pedido) {
       const resposta = await login.api.signOut({ headers: pedido.headers, asResponse: true });

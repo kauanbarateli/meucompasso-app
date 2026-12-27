@@ -15,8 +15,8 @@ import {
 } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import "./entrada.css";
-import fusos from "./fusos.json";
 import { CascaDaEntrada } from "./entrada.tsx";
+import fusos from "./fusos.json";
 
 const marcaAceite = { "data-protecao-aceite": "" };
 const ACEITE = `document.addEventListener("click",function(e){var c=e.target;if(e.isTrusted&&c instanceof HTMLInputElement&&c.name==="aceite")c.setAttribute("data-marcado-pela-pessoa","")},true);window.addEventListener("pagehide",function(){var c=document.querySelector('input[name="aceite"]');if(c)c.removeAttribute("data-marcado-pela-pessoa")});window.addEventListener("pageshow",function(){var c=document.querySelector('input[name="aceite"]');if(c&&!c.hasAttribute("data-marcado-pela-pessoa"))c.checked=false});`;

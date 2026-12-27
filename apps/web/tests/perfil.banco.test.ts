@@ -1,5 +1,6 @@
-import { contaNoServidor } from "@app/conta/servidor";
+import { contaNoServidor, excluirDoTitular } from "@app/conta/servidor";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
+import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 let ambiente: Ambiente;
@@ -57,24 +58,53 @@ it("recusa link inseguro e foto que não pertence à conta", async () => {
   expect((await a.consulta("perfilDaConta")).corpo.data.photo_id).toBeNull();
 });
 
-it("exporta o perfil e exclui só o da própria conta", async () => {
+it("exporta o perfil e remove somente perfil, atalhos e fotos do titular", async () => {
   const a = await ambiente.pessoa();
   const b = await ambiente.pessoa();
-  const perfil = (await a.consulta("perfilDaConta")).corpo.data;
-  await editar(a, perfil.id, perfil.version, {
-    name: { seen: perfil.name, next: "Nome Exportado" },
-  });
+  const objetos = [ambiente.novoId(), ambiente.novoId()];
+  for (const [indice, pessoa] of [a, b].entries()) {
+    const perfil = (await pessoa.consulta("perfilDaConta")).corpo.data;
+    const links = [
+      { type: "portfolio", url: `https://exemplo.invalid/${indice}` },
+      ...perfil.links.slice(1),
+    ];
+    expect(
+      (
+        await editar(pessoa, perfil.id, perfil.version, {
+          name: { seen: perfil.name, next: `Nome ${indice}` },
+          links: { seen: perfil.links, next: links },
+        })
+      ).corpo.receipt.result,
+    ).toBe("applied");
+    await ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
+      await sql`INSERT INTO stored_objects(owner_id, id, purpose, original_name, created_at)
+        VALUES (${pessoa.titular}, ${objetos[indice]}, 'foto_perfil', 'sintetico.png', now())`.execute(
+        banco,
+      );
+      await sql`UPDATE account_profiles SET photo_id = ${objetos[indice]} WHERE owner_id = ${pessoa.titular}`.execute(
+        banco,
+      );
+    });
+  }
   const exportado = await ambiente.banco.comoPessoa(a.titular, (banco) =>
     contaNoServidor.dadosDaConta.exportar({ banco, titular: a.titular } as never),
   );
-  expect(JSON.stringify(exportado)).toContain("Nome Exportado");
+  expect(JSON.stringify(exportado)).toContain("Nome 0");
+  expect(JSON.stringify(exportado)).toContain("https://exemplo.invalid/0");
   await ambiente.banco.comoPessoa(a.titular, (banco) =>
-    contaNoServidor.dadosDaConta.excluir({ banco, titular: a.titular } as never),
+    excluirDoTitular({ banco, titular: a.titular }),
   );
-  expect((await b.consulta("perfilDaConta")).corpo.data.id).toBe(b.titular);
-  const linhas = await ambiente.comoAdmin<{ owner_id: string }>(
-    "SELECT owner_id FROM account_profiles WHERE owner_id = $1",
-    [a.titular],
+  const restantes = await ambiente.comoAdmin<{ owner_id: string }>(
+    "SELECT owner_id FROM account_profiles WHERE owner_id IN ($1, $2)",
+    [a.titular, b.titular],
   );
-  expect(linhas).toHaveLength(0);
+  expect(restantes).toEqual([{ owner_id: b.titular }]);
+  const arquivos = await ambiente.comoAdmin<{ id: string }>(
+    "SELECT id FROM stored_objects WHERE id IN ($1, $2)",
+    objetos,
+  );
+  expect(arquivos).toEqual([{ id: objetos[1] }]);
+  expect((await b.consulta("perfilDaConta")).corpo.data.links[0].url).toBe(
+    "https://exemplo.invalid/1",
+  );
 });

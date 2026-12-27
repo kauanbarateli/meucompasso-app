@@ -913,6 +913,8 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     await criar(page);
     await page.reload();
     await expect(linhas(page)).toContainText("Hoje");
+    // Cada bloco lê uma vez, ao abrir e na virada.
+    await expect(page.getByText("Nenhum hábito ainda.")).toBeVisible();
     await expect(page.getByRole("list", { name: "Dias da semana" })).toBeVisible();
     const antes = await consultas(page);
 
@@ -924,6 +926,7 @@ test.describe("o Painel aberto vira o dia sozinho", () => {
     expect(await consultas(page)).toEqual({
       ...antes,
       tarefasDeHoje: (antes.tarefasDeHoje ?? 0) + 1,
+      rotinaDeHabitos: (antes.rotinaDeHabitos ?? 0) + 1,
       agendaDoPainel: (antes.agendaDoPainel ?? 0) + 1,
     });
   });
