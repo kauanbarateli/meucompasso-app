@@ -113,12 +113,30 @@ public struct CopiaPorTitular {
             throw FalhaDaCopia.titularInvalido
         }
         self.titular = titular
-        self.pasta = pasta.appendingPathComponent(titular, isDirectory: true)
+        self.pasta = pasta.appendingPathComponent(Self.nomeDaPasta(titular), isDirectory: true)
         self.chaves = chaves
+        try trazerPastaAntiga(de: pasta)
+    }
+
+    /// A pasta não leva o identificador da conta: quem lista o disco não o lê.
+    static func nomeDaPasta(_ titular: String) -> String {
+        SHA256.hash(data: Data("copia\u{0}\(titular)".utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Cópia criada antes, com o identificador no nome: muda de nome inteira, com a fila junto.
+    private func trazerPastaAntiga(de raiz: URL) throws {
+        let arquivos = FileManager.default
+        for (antiga, atual) in [(titular, pasta), (titular + ".excluindo", emExclusao)] {
+            let origem = raiz.appendingPathComponent(antiga, isDirectory: true)
+            guard arquivos.fileExists(atPath: origem.path), !arquivos.fileExists(atPath: atual.path)
+            else { continue }
+            try arquivos.moveItem(at: origem, to: atual)
+        }
     }
 
     private var emExclusao: URL {
-        pasta.deletingLastPathComponent().appendingPathComponent(titular + ".excluindo", isDirectory: true)
+        pasta.deletingLastPathComponent()
+            .appendingPathComponent(Self.nomeDaPasta(titular) + ".excluindo", isDirectory: true)
     }
     public var nomeDoFuso: String { "fuso." + titular }
 

@@ -1,4 +1,4 @@
-import DadosLocais
+@testable import DadosLocais
 import Foundation
 import XCTest
 
@@ -48,7 +48,7 @@ final class LeituraDoPainelTests: XCTestCase {
         }
         let antes = try await preparo.sincronizar()
         XCTAssertEqual(antes, .pronta)
-        let raiz = pasta.appendingPathComponent("conta-a")
+        let raiz = pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("conta-a"))
         let nome = try String(contentsOf: raiz.appendingPathComponent("atual"), encoding: .utf8)
         try FileManager.default.removeItem(at: raiz.appendingPathComponent(nome))
         XCTAssertTrue(try copia.perdeuCopiaPublicada())

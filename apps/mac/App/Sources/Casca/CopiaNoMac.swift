@@ -555,6 +555,28 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
 
 @MainActor
 enum ConfirmacaoDaCopia {
+    static func aparelhoNaLista(na janela: NSWindow?) async {
+        let alerta = NSAlert()
+        alerta.messageText = "Você saiu neste Mac"
+        alerta.informativeText = "O serviço não respondeu: este Mac continua na lista de aparelhos até ser encerrado em Ajustes."
+        alerta.addButton(withTitle: "Entendi")
+        guard let janela, janela.isVisible else {
+            alerta.runModal()
+            return
+        }
+        await alerta.beginSheetModal(for: janela)
+    }
+
+    static func saidaIncompleta(na janela: NSWindow?) async -> Bool {
+        let alerta = NSAlert()
+        alerta.messageText = "Não foi possível terminar de sair"
+        alerta.informativeText = "Parte dos dados da conta ainda está neste Mac. Nada é aberto até terminar."
+        alerta.addButton(withTitle: "Tentar de novo")
+        alerta.addButton(withTitle: "Encerrar")
+        guard let janela, janela.isVisible else { return alerta.runModal() == .alertFirstButtonReturn }
+        return await alerta.beginSheetModal(for: janela) == .alertFirstButtonReturn
+    }
+
     static func sair(pendencias: Int?, na janela: NSWindow?) async -> Bool {
         let alerta = NSAlert()
         alerta.messageText = "Sair da conta neste Mac?"

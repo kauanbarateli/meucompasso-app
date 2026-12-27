@@ -30,6 +30,21 @@ final class PastaTemporariaDoDriveTests: XCTestCase {
         }
     }
 
+    func testRecolherApagaASobraSemCriarPasta() throws {
+        let raiz = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: raiz) }
+        try PastaTemporariaDoDrive.recolher(raiz)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: raiz.path))
+        var anterior: PastaTemporariaDoDrive? = try PastaTemporariaDoDrive(raiz: raiz)
+        let sobra = try XCTUnwrap(anterior?.url)
+        anterior = nil
+
+        try PastaTemporariaDoDrive.recolher(raiz)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sobra.path))
+        XCTAssertEqual(try PastaTemporariaDoDrive.pastasDeProcesso(em: raiz), [])
+    }
+
     func testRecuperaPastaDepoisDeOutroProcessoMorrer() throws {
         let raiz = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: raiz) }
