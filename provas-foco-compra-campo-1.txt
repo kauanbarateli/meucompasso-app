@@ -1,0 +1,4 @@
+provas/foco-compra-campo-1 (06c0ac8c3256d337a376c9d8265f228ddf5b39ca): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 358 s, 20 passaram, 0 falharam, 0 pulados
