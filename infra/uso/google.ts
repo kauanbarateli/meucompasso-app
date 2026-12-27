@@ -1,0 +1,156 @@
+/**
+ * `pnpm uso:google`: as chaves do Google de verdade no ambiente de uso. São pedidas no terminal,
+ * guardadas na pasta do ambiente e entregues só ao serviço.
+ *
+ * - **Ameaça:** o segredo do cliente aparecer no histórico do terminal, num registro, numa
+ *   mensagem de erro ou numa cópia levada para fora da pasta.
+ * - **Limite:** o arquivo é do usuário (0600). Quem já roda como ele lê o arquivo e o ambiente do
+ *   processo do serviço, como com os outros segredos da pasta.
+ */
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
+
+export interface ChavesDoGoogle {
+  cliente: string;
+  segredo: string;
+}
+
+const CLIENTE = /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/;
+const SEGREDO = /^[A-Za-z0-9_-]{16,200}$/;
+
+const arquivoDoGoogle = (pasta: string) => join(pasta, "google.json");
+
+/** Uma frase para a pessoa. Nunca leva o que ela digitou nem o que o arquivo tem. */
+export class RecusaDoGoogle extends Error {}
+
+export function lerChavesDoGoogle(pasta: string): ChavesDoGoogle | null {
+  const arquivo = arquivoDoGoogle(pasta);
+  if (!existsSync(arquivo)) return null;
+  try {
+    const { cliente, segredo } = JSON.parse(readFileSync(arquivo, "utf8"));
+    if (CLIENTE.test(cliente) && SEGREDO.test(segredo)) return { cliente, segredo };
+  } catch {
+    // A mensagem do leitor de JSON repete um pedaço do conteúdo, que aqui é o segredo.
+  }
+  throw new RecusaDoGoogle(
+    `O arquivo ${arquivo} não pôde ser entendido. Rode \`pnpm uso:google --remover\` e ligue de novo.`,
+  );
+}
+
+function guardarChavesDoGoogle(pasta: string, chaves: ChavesDoGoogle) {
+  mkdirSync(pasta, { recursive: true, mode: 0o700 });
+  const arquivo = arquivoDoGoogle(pasta);
+  // Sobra de um comando cortado teria o modo dela, e não o desta gravação.
+  rmSync(`${arquivo}.novo`, { force: true });
+  writeFileSync(`${arquivo}.novo`, JSON.stringify(chaves), { mode: 0o600 });
+  renameSync(`${arquivo}.novo`, arquivo);
+}
+
+/** Os endereços de retorno que o serviço manda ao Google, como têm de estar cadastrados lá. */
+export const retornosDoGoogle = (origem: string): string[] =>
+  ["/api/conexoes/google/retorno", "/api/conexoes/google/seletor/retorno"].map(
+    (caminho) => new URL(caminho, origem).href,
+  );
+
+/** Uma linha do terminal; `null` quando a pessoa desiste. Escondida, nada do digitado aparece. */
+export function perguntarNoTerminal(
+  pergunta: string,
+  escondido: boolean,
+  entrada: NodeJS.ReadableStream = process.stdin,
+  saida: NodeJS.WritableStream = process.stdout,
+): Promise<string | null> {
+  let mudo = false;
+  const filtro = new Writable({
+    write(parte, _codificacao, pronto) {
+      if (!mudo) saida.write(parte);
+      pronto();
+    },
+  });
+  const leitor = createInterface({ input: entrada, output: filtro, terminal: true });
+  const desistencia = new AbortController();
+  leitor.once("SIGINT", () => desistencia.abort());
+  leitor.once("close", () => desistencia.abort());
+  const resposta = leitor.question(pergunta, { signal: desistencia.signal });
+  // A pergunta já saiu; daqui em diante, o que o leitor escreveria é o eco.
+  mudo = escondido;
+  return resposta
+    .then(
+      (texto) => texto.trim(),
+      () => null,
+    )
+    .finally(() => {
+      if (escondido) saida.write("\n");
+      leitor.close();
+    });
+}
+
+interface Comando {
+  pasta: string;
+  origem: string;
+  argumentos: readonly string[];
+  /** Há uma pessoa num terminal para responder. */
+  terminal: boolean;
+  perguntar(pergunta: string, escondido: boolean): Promise<string | null>;
+  dizer(frase: string): void;
+}
+
+async function responder({ perguntar }: Comando, pergunta: string, escondido: boolean) {
+  const resposta = await perguntar(pergunta, escondido);
+  if (resposta === null) throw new RecusaDoGoogle("Cancelado. Nada mudou.");
+  return resposta;
+}
+
+/** `true` quando as chaves mudaram e o serviço precisa ser religado. */
+export async function comandoDoGoogle(comando: Comando): Promise<boolean> {
+  const { pasta, origem, argumentos, terminal, dizer } = comando;
+  if (argumentos.length === 1 && argumentos[0] === "--remover") {
+    const arquivo = arquivoDoGoogle(pasta);
+    if (!existsSync(arquivo)) {
+      dizer("O Google já é o simulado.");
+      return false;
+    }
+    rmSync(arquivo);
+    rmSync(`${arquivo}.novo`, { force: true });
+    dizer("Chaves do Google apagadas: volta o simulador.");
+    dizer(
+      "Conta sua do Google ainda conectada passa a pedir reconexão e continua autorizada no Google: retire o acesso em https://myaccount.google.com/permissions",
+    );
+    return true;
+  }
+  if (argumentos.length > 0) {
+    throw new RecusaDoGoogle(
+      "A chave não vai por argumento: ficaria no histórico do terminal. Rode só `pnpm uso:google`, ou `pnpm uso:google --remover`. Se o segredo foi colado ali, gere outro no Google.",
+    );
+  }
+  if (!terminal) {
+    throw new RecusaDoGoogle("Rode num terminal: as chaves são coladas nele, e não vêm de fora.");
+  }
+
+  const cliente = await responder(comando, "ID do cliente do Google: ", false);
+  if (!CLIENTE.test(cliente)) {
+    throw new RecusaDoGoogle(
+      "Isso não é um ID de cliente: ele termina em .apps.googleusercontent.com. Nada mudou.",
+    );
+  }
+  const segredo = await responder(
+    comando,
+    "Segredo do cliente (não aparece ao colar; depois, Enter): ",
+    true,
+  );
+  if (!SEGREDO.test(segredo)) {
+    throw new RecusaDoGoogle(
+      "Isso não tem o formato de um segredo de cliente: copie-o inteiro, sem espaços. Nada mudou.",
+    );
+  }
+  guardarChavesDoGoogle(pasta, { cliente, segredo });
+
+  dizer("Chaves guardadas na pasta do ambiente, só para o seu usuário.");
+  dizer("No Google, o cliente (tipo Aplicativo da Web) precisa ter estes endereços de retorno:");
+  for (const endereco of retornosDoGoogle(origem)) dizer(endereco);
+  dizer(
+    "Conta do Google simulado já conectada passa a pedir reconexão, e nada dela vai ao Google. Ela não é uma conta sua: desconecte-a em Ajustes e conecte a verdadeira.",
+  );
+  return true;
+}
