@@ -6,10 +6,11 @@ import { simularRegistroDeExclusoes } from "@app/conectores/simulador-exclusoes"
 import { criarEliminacao } from "@app/servidor/eliminacao";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import transcricao from "../../../contracts/timbro/v1/transcricao.exemplo.json" with {
-  type: "json",
-};
 import { mac } from "../../../packages/servidor/tests/aparelhos-apoio.ts";
+import {
+  EXEMPLARES_COMPARTILHADOS,
+  semearTranscricao,
+} from "../../../packages/testes/tests/exemplares.ts";
 import { CAPACIDADES_DOS_APLICATIVOS } from "../servidor/aplicativos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 
@@ -27,23 +28,24 @@ afterAll(() => ambiente?.fechar());
 
 /**
  * Um envio sem publicação: objeto, chave e versão, ligados como o serviço liga. São três comandos
- * porque o gatilho da versão procura a chave, e num comando só ela ainda não estaria lá.
+ * numa transação só: o gatilho da versão procura a chave já gravada, e a referência da chave à
+ * versão só é cobrada no fim. Os valores vão no texto porque o driver não separa parâmetro em
+ * vários comandos; o titular é o identificador que o próprio teste gerou.
  */
-function envio(finalidade: string, nome: string) {
-  const objeto = `o.owner_id = $1 AND o.purpose = '${finalidade}' AND o.original_name = '${nome}'`;
-  return [
-    `INSERT INTO stored_objects (owner_id, id, purpose, original_name, created_at)
-       VALUES ($1, gen_random_uuid(), '${finalidade}', '${nome}', now())`,
-    `INSERT INTO stored_keys (owner_id, object_id, version_id, storage_key, kind)
-       SELECT o.owner_id, o.id, gen_random_uuid(), gen_random_uuid(), 'arrival'
-         FROM stored_objects o WHERE ${objeto}`,
-    `INSERT INTO stored_versions (owner_id, id, object_id, sequence, operation_id, original_name,
-         arrival_key, declared_size, declared_sha256, created_at, expires_at)
-       SELECT k.owner_id, k.version_id, k.object_id, 1, gen_random_uuid(), o.original_name,
-              k.storage_key, 1, decode(repeat('ab', 32), 'hex'), now(), now() + interval '10 minutes'
-         FROM stored_keys k JOIN stored_objects o ON o.owner_id = k.owner_id AND o.id = k.object_id
-        WHERE ${objeto}`,
-  ];
+function envio(titular: string, finalidade: string, nome: string) {
+  const objeto = `o.owner_id = '${titular}' AND o.purpose = '${finalidade}' AND o.original_name = '${nome}'`;
+  return `
+    INSERT INTO stored_objects (owner_id, id, purpose, original_name, created_at)
+      VALUES ('${titular}', gen_random_uuid(), '${finalidade}', '${nome}', now());
+    INSERT INTO stored_keys (owner_id, object_id, version_id, storage_key, kind)
+      SELECT o.owner_id, o.id, gen_random_uuid(), gen_random_uuid(), 'arrival'
+        FROM stored_objects o WHERE ${objeto};
+    INSERT INTO stored_versions (owner_id, id, object_id, sequence, operation_id, original_name,
+        arrival_key, declared_size, declared_sha256, created_at, expires_at)
+      SELECT k.owner_id, k.version_id, k.object_id, 1, gen_random_uuid(), o.original_name,
+             k.storage_key, 1, decode(repeat('ab', 32), 'hex'), now(), now() + interval '10 minutes'
+        FROM stored_keys k JOIN stored_objects o ON o.owner_id = k.owner_id AND o.id = k.object_id
+       WHERE ${objeto};`;
 }
 
 /** `$1` é o titular. */
@@ -67,8 +69,6 @@ const EXEMPLARES = [
   `INSERT INTO activity_private.useful_activity (owner_id, day, series)
      VALUES ($1, (now() AT TIME ZONE 'UTC')::date, repeat('a', 64)) ON CONFLICT DO NOTHING`,
   `INSERT INTO activity_private.test_accounts (owner_id) VALUES ($1)`,
-  ...envio("foto_perfil", "retrato-sintetico.png"),
-  ...envio("capa_painel", "capa-sintetica.png"),
   `UPDATE account_profiles p
       SET photo_id = (SELECT id FROM stored_objects WHERE owner_id = $1 AND purpose = 'foto_perfil'),
           panel_cover_id = (SELECT id FROM stored_objects WHERE owner_id = $1 AND purpose = 'capa_painel')
@@ -274,18 +274,8 @@ const EXEMPLARES = [
        description, amount_cents, occurrence, action)
      SELECT owner_id, id, account_id, 1, current_date, 'Descrição sintética', -100, 1, 'create'
        FROM statement_import_batches WHERE owner_id = $1`,
-  `INSERT INTO clickup_notice_channels (owner_id, id, connection_id, workspace_id, generation, health)
-     SELECT owner_id, gen_random_uuid(), id, 'espaco', 1, 'active'
-       FROM connections WHERE owner_id = $1 AND service = 'clickup'`,
-  `INSERT INTO clickup_notice_events (owner_id, channel_id, event_id, task_id, sequence, received_at)
-     SELECT owner_id, id, 'evento', 'tarefa', 1, now() FROM clickup_notice_channels WHERE owner_id = $1`,
-  `INSERT INTO clickup_notice_watermarks (owner_id, channel_id, task_id, sequence)
-     SELECT owner_id, id, 'tarefa', 1 FROM clickup_notice_channels WHERE owner_id = $1`,
-  `INSERT INTO clickup_notice_pending (owner_id, channel_id, task_id, sequence)
-     SELECT owner_id, id, 'tarefa', 1 FROM clickup_notice_channels WHERE owner_id = $1`,
-  `INSERT INTO clickup_notice_losses (owner_id, task_id, connection_id, lost_at)
-     SELECT l.owner_id, l.id, c.id, now() FROM clickup_task_links l JOIN connections c USING (owner_id)
-      WHERE l.owner_id = $1 AND c.service = 'clickup'`,
+  // Por último: apoiam-se nas conexões, no calendário e no vínculo do ClickUp de cima.
+  ...EXEMPLARES_COMPARTILHADOS,
 ];
 
 /** Sem titular por desenho: a fila de arquivos a remover e os clientes, que são do serviço. */
@@ -306,29 +296,12 @@ async function semear(pessoa: Pessoa) {
   });
   expect(criada.corpo.receipt.result).toBe("applied");
   await mac(ambiente).entrar(pessoa);
+  // Antes dos exemplares, que ligam o perfil a estes dois.
+  await ambiente.comoAdmin(envio(pessoa.titular, "foto_perfil", "retrato-sintetico.png"));
+  await ambiente.comoAdmin(envio(pessoa.titular, "capa_painel", "capa-sintetica.png"));
   for (const sql of EXEMPLARES) await ambiente.comoAdmin(sql, [pessoa.titular]);
-  // Os documentos do Drive e da reunião, ligados como a publicação os deixa.
-  await ambiente.comoAdmin(
-    `WITH entrada AS (
-       INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
-       VALUES ($1, gen_random_uuid(), 'Transcrição sintética', now(), 'timbro')
-       RETURNING owner_id, id
-     ), documento AS (
-       INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
-       SELECT owner_id, id, $2::jsonb, octet_length($2::text) FROM entrada
-       RETURNING owner_id, id
-     ), publicacao AS (
-       INSERT INTO meeting_publications
-         (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
-       SELECT owner_id, gen_random_uuid(), gen_random_uuid(), 'timbro-sintetico', 'manual', '1', now(),
-              id, decode(repeat('01', 32), 'hex')
-       FROM documento
-       RETURNING owner_id, client_id, id
-     )
-     INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
-     SELECT owner_id, client_id, gen_random_uuid(), id, now() FROM publicacao`,
-    [pessoa.titular, JSON.stringify(transcricao)],
-  );
+  // O documento do Drive e a reunião dele, ligados como a publicação os deixa.
+  await semearTranscricao((texto, valores) => ambiente.comoAdmin(texto, valores), pessoa.titular);
 }
 
 /** Toda tabela do banco, para varrer por texto: coluna nova ou tabela nova entra sozinha. */

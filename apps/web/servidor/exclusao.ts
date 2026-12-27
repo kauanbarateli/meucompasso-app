@@ -1,7 +1,7 @@
 import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import type { EnviarEmail } from "@app/conectores/email";
-import { Recusa } from "@app/servidor/api";
+import { contaComAceite, Recusa } from "@app/servidor/api";
 import { type Banco, desistirDaExclusao } from "@app/servidor/banco";
 import { modeloDeEmail } from "@app/servidor/email";
 import type { Identidade } from "@app/servidor/identidade";
@@ -23,6 +23,8 @@ export function criarApiDaExclusao(fontes: {
   origem: string;
   /** Sem registro de exclusões configurado, o pedido é recusado: o caminho é o contato. */
   exclusaoDisponivel: boolean;
+  /** A conta e os textos em vigor: pedir a exclusão fica preso ao aceite, desistir não. */
+  aceite: Parameters<typeof contaComAceite>[0];
   enviarEmail?: EnviarEmail;
 }) {
   const responder = (status: number, corpo: object) =>
@@ -49,7 +51,14 @@ export function criarApiDaExclusao(fontes: {
           });
         return responder(200, { data: { ok: true } });
       }
-      if (pedido.method !== "POST" || !temCorpoJson(pedido)) throw new Recusa("invalido");
+      if (pedido.method !== "POST") throw new Recusa("invalido");
+      // Antes do corpo: com texto por aceitar, o pedido nem é lido (ADR 0026).
+      await fontes.banco.comoPessoa(
+        titular,
+        (banco) => contaComAceite(fontes.aceite, banco, titular),
+        { exclusaoDaConta: true },
+      );
+      if (!temCorpoJson(pedido)) throw new Recusa("invalido");
       if (!fontes.exclusaoDisponivel)
         return responder(409, {
           error: {

@@ -68,6 +68,7 @@ import {
   ListaDeTarefas,
   useItensDeTarefasDoSeuDia,
 } from "@app/tarefas/interface";
+// novo-modulo: imports
 import { type ComponentProps, createElement, Fragment, useMemo } from "react";
 import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
@@ -316,6 +317,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     precisaDeInternet: true,
     Secao: AjustesDeAvisos,
   },
+  // novo-modulo: ajustes
   {
     id: "inteligencia-artificial",
     modulo: "assistente",
@@ -421,6 +423,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     icone: "biblioteca",
     Tela: TelaDaBiblioteca,
   },
+  // novo-modulo: telas
   {
     id: "drive",
     aceitaAssistente: true,

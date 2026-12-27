@@ -285,6 +285,8 @@ export function TelaDeTranscricao({
       {noTopo}
       <Resumo
         id={id}
+        revisao={cabecalho.revision}
+        atualizarTranscricao={() => tentar((valor) => valor + 1)}
         tempos={
           new Map(
             linhas.flatMap((linha) =>

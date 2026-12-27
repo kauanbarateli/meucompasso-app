@@ -161,6 +161,19 @@ describe("adaptador de dados do Mac", () => {
     expect(await falha(busca)).toEqual(["sem_internet", SEM_INTERNET.error.message]);
   });
 
+  it("as consultas do Gmail vão pela ponte sem cópia quando falta internet", async () => {
+    const ligada = await porta(ler("resposta.dados.exemplo.json"));
+    const exemplo = ler("pedido.pesquisar-gmail.exemplo.json");
+    await ligada.dados.consultar("pesquisarGmail", exemplo.params);
+    expect(ligada.enviadas).toEqual([exemplo]);
+    const semRede = await porta(SEM_INTERNET);
+    expect(
+      await falha(
+        semRede.dados.consultar("mensagemGmail", ler("pedido.mensagem-gmail.exemplo.json").params),
+      ),
+    ).toEqual(["sem_internet", SEM_INTERNET.error.message]);
+  });
+
   it("sem nenhum parâmetro, o pedido vai sem o campo, que a ponte recusaria vazio", async () => {
     const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
 

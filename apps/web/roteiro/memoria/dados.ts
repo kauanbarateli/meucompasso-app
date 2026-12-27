@@ -76,6 +76,7 @@ export interface Controle {
   googleArquivos?: unknown;
   googleNavegacao?: unknown;
   resumoDaReuniao?: ResumoDaReuniao;
+  falhaDoResumo?: boolean;
   falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
   proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
   corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
@@ -770,7 +771,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
       if (leitura !== undefined) return leitura;
-      if (nome === "resumoDaReuniao")
+      if (nome === "resumoDaReuniao") {
+        if (controle.falhaDoResumo) {
+          delete controle.falhaDoResumo;
+          throw new FalhaDeDados("sem_resposta", "Sem resposta.");
+        }
         return (
           controle.resumoDaReuniao ?? {
             revision: 1,
@@ -782,6 +787,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
             parts: null,
           }
         );
+      }
       if (nome === "detalheDaTranscricao" || nome === "trechosDaTranscricao") {
         const curta = "00000000-0000-4000-8000-000000000101";
         const longa = "00000000-0000-4000-8000-000000000102";

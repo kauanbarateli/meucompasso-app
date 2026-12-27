@@ -166,6 +166,8 @@ export default {
       paragrafos: [
         "A conexão guarda qual conta você autorizou e as permissões que recebeu. Os códigos usados para autorizar e manter o acesso ficam cifrados.",
         "Quando você desconecta, o aplicativo corta o acesso e tenta obter a confirmação do outro serviço. Os códigos de acesso ficam guardados enquanto essa confirmação estiver pendente.",
+        "Quando você autoriza as fotos separadamente, mostramos as fotos de participantes obtidas dos contatos daquela conta, somente nos eventos dela; sem correspondência única, mostramos iniciais. As imagens ficam só na memória da tela: não são guardadas nem entram na cópia dos dados.",
+        "A pesquisa no Gmail exige autorização separada para cada conta. Ela consulta a origem na hora e não guarda nem indexa o texto pesquisado, mensagens ou anexos. A leitura está restrita ao simulador nesta etapa; você pode desligá-la sem desligar a Agenda.",
       ],
     },
     {
@@ -286,15 +288,19 @@ export default {
             "A escolha e a chave vencem após trinta dias sem uso; a linha sai com a conta ou na limpeza em até 3 dias após vencer.",
         },
         {
-          nome: "A escolha de envio por calendário e referências opacas às ocorrências e instalações autorizadas.",
-          paraQue:
-            "Respeitar a escolha de quais reuniões podem ser enviadas e verificar cada envio.",
-          prazo:
-            "A escolha fica até a remoção do calendário ou da conta. Referências vencem até trinta dias após a reunião e são removidas com a regra ou a conta.",
+          nome: "A escolha de envio por calendário, situação e versão.",
+          paraQue: "Aplicar somente a escolha expressa da pessoa.",
+          prazo: "Até o calendário ser removido ou a conta ser excluída.",
         },
         {
-          nome: "O vínculo que você escolheu entre uma transcrição e uma ocorrência de calendário.",
-          paraQue: "Mostrar a reunião ligada ao evento escolhido.",
+          nome: "Referência opaca, instalação, ocorrência, versão e prazo de autorização.",
+          paraQue: "Confirmar a mesma ocorrência na autorização e no recebimento.",
+          prazo:
+            "Até a remoção da regra ou a exclusão da conta. A autorização vence até trinta dias após a reunião.",
+        },
+        {
+          nome: "A ligação escolhida entre uma transcrição e a ocorrência de um calendário.",
+          paraQue: "Mostrar a reunião ligada pela pessoa, sem inferir pelo título ou pelo horário.",
           prazo: "Até remover a transcrição, o calendário ou a conta.",
         },
         {
@@ -899,13 +905,6 @@ export default {
           paraQue: "Manter os eventos dos calendários escolhidos atualizados.",
           prazo:
             "Da janela iniciada doze meses atrás ao futuro. O que sai da janela é apagado na limpeza diária; quando não for possível confirmar o fim de uma série, ela fica até a próxima verificação. Desligar a Agenda apaga a cópia imediatamente.",
-        },
-        {
-          nome: "Fotos de participantes obtidas dos contatos da conta conectada, quando você autoriza as fotos separadamente.",
-          paraQue:
-            "Mostrar a foto somente nos eventos daquela conta conectada; quando não há correspondência única, mostramos iniciais.",
-          prazo:
-            "As imagens ficam apenas temporariamente na memória da tela; saem ao fechar, desligar as fotos ou desconectar. Não entram na cópia dos dados.",
         },
         {
           nome: "Em forma cifrada, os códigos de autorização e de acesso à conta no outro serviço.",

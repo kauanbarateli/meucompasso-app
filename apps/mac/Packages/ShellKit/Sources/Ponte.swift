@@ -149,6 +149,7 @@ public enum Ponte {
         "buscar": ["termo"],
         "itensDoProjeto": ["id"], "registrosVinculaveis": ["id"], "projetosDoRegistro": ["tipo", "alvo"],
         "procurarNoClickUp": ["termo"], "tarefaNoClickUp": ["identificador"],
+        "mensagemGmail": ["conta", "mensagem"],
         "candidatosDeVinculoDeTranscricao": ["id"],
     ]
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
@@ -156,11 +157,15 @@ public enum Ponte {
     private static let parametrosDasConsultas = [
         "arquivosGoogle": ["conexao": formatoDeIdentificador],
         "navegarDriveGoogle": ["conexao": formatoDeIdentificador, "pasta": "[A-Za-z0-9_-]{1,200}", "unidade": "[A-Za-z0-9_-]{1,200}", "nome": #"[\s\S]{1,200}"#, "pagina": #"[\s\S]{1,2000}"#, "listarUnidades": "true|false"],
-        "resumoDaReuniao": ["id": formatoDeIdentificador],
+        "resumoDaReuniao": ["id": formatoDeIdentificador, "estimate": "1"],
         // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
         "buscar": ["termo": "(?s:.{1,100})", "grupo": "[a-z0-9_]{1,40}"],
         "procurarNoClickUp": ["termo": #"[\s\S]{2,200}"#, "continuar": "[A-Za-z0-9_-]{1,2000}"],
         "tarefaNoClickUp": ["identificador": "[A-Za-z0-9_-]{1,64}", "conexao": formatoDeIdentificador],
+        "pesquisarGmail": ["texto": #"[\s\S]{1,200}"#, "remetente": #"[\s\S]{1,254}"#,
+            "depois": "[0-9]{4}-[0-9]{2}-[0-9]{2}", "antes": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+            "comAnexo": "true|false", "listar": "true", "contas": "[0-9a-f-]{36}(?:,[0-9a-f-]{36}){0,2}"],
+        "mensagemGmail": ["conta": formatoDeIdentificador, "mensagem": "[A-Za-z0-9_-]{1,200}"],
         "eventosDoGoogle": ["conexao": formatoDeIdentificador, "atualizar": "true|false"],
         "candidatosDeVinculoDeTranscricao": ["id": formatoDeIdentificador],
         "fotoDoParticipante": ["conexao": formatoDeIdentificador, "evento": formatoDeIdentificador, "indice": "0|[1-9][0-9]{0,2}"],

@@ -68,6 +68,9 @@ const PUBLICAS: Record<string, string> = {
 
 const NAO_ENCONTRADAS = ["/api", "/api/[...caminho]"];
 
+/** A volta do provedor é navegação: leva a uma tela, em vez de responder em JSON. */
+const VOLTAS = ["/api/conexoes/[servico]/retorno", "/api/conexoes/google/seletor/retorno"];
+
 /** Quem chama é outro serviço, sem sessão de pessoa: a prova é outra, e cookie não vale nada. */
 const DE_FORA: Record<string, string> = {
   "/api/webhooks/clickup/[canal]": "é o ClickUp que chama, e a prova é a assinatura (ADR 0107)",
@@ -223,7 +226,7 @@ describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
           { params: Promise.resolve({ nome: "tarefasDeHoje" }) },
         );
         // A consulta registrada só aceita GET; os outros métodos não chegam a executar uma consulta.
-        if (endereco === "/api/conexoes/[servico]/retorno" && metodo === "GET") {
+        if (VOLTAS.includes(endereco) && metodo === "GET") {
           expect(resposta.status).toBe(303);
           expect(resposta.headers.get("location")).toBe(new URL("/entrar", ORIGEM).href);
           expect(await resposta.text()).toBe("");
@@ -325,6 +328,8 @@ const SEM_TRAVA: Record<string, string> = {
   "/aceite/baixar-dados": "permite à pessoa abrir a sua cópia enquanto decide sobre o texto",
   [EXPORTACAO]: "permite à pessoa pedir e consultar a sua cópia com aceite pendente",
   [PARTE_SINTETICA]: "permite à pessoa baixar a sua própria parte com aceite pendente",
+  "/conta-suspensa":
+    "quem pediu a exclusão desiste sem aceitar texto novo; sem pedido, manda ao início, que é preso",
   "/api/aceite": "é onde se aceita",
   "/api/sair": "quem não aceita precisa conseguir sair",
   "/api/trabalhos": "é do agendador, sem sessão de pessoa",
@@ -361,6 +366,41 @@ describe("com sessão e texto por aceitar", () => {
       expect(resposta.status).toBe(403);
       expect(await resposta.json()).toMatchObject({ error: { code: "aceite_pendente" } });
     }
+  });
+
+  it("quem pediu a exclusão vê a tela e desiste sem aceitar o texto novo", async () => {
+    await ambiente.comoAdmin(
+      `UPDATE accounts SET deletion_requested_at = now(), deletion_due_at = now() + interval '7 days'
+       WHERE owner_id = $1`,
+      [pessoa.titular],
+    );
+    cookie = pessoa.cookie;
+    const carregar = (endereco: string) => {
+      const rota = privadas.find((r) => r.endereco === endereco);
+      if (!rota) throw new Error(`Rota ausente: ${endereco}.`);
+      return rota.carregar();
+    };
+    const { default: Pagina } = (await carregar("/conta-suspensa")) as {
+      default: () => Promise<{ props: { conta: string } }>;
+    };
+    expect((await Pagina()).props.conta).toBe(pessoa.titular);
+
+    const { DELETE } = (await carregar("/api/exclusao")) as {
+      DELETE: (pedido: Request) => Promise<Response>;
+    };
+    const resposta = await DELETE(
+      new Request(`${ORIGEM}/api/exclusao`, {
+        method: "DELETE",
+        headers: { origin: ORIGEM, ...pessoa.cabecalhos },
+      }),
+    );
+    expect(resposta.status).toBe(200);
+    expect(
+      await ambiente.comoAdmin(
+        "SELECT deletion_requested_at AS em FROM accounts WHERE owner_id = $1",
+        [pessoa.titular],
+      ),
+    ).toEqual([{ em: null }]);
   });
 
   it("a lista de exceções da trava não tem sobra", () => {
@@ -483,7 +523,7 @@ describe("com sessão e texto por aceitar", () => {
           expect(resposta.headers.get("location")).toMatch(/^\/aceite\?voltar=/);
           continue;
         }
-        if (endereco === "/api/conexoes/[servico]/retorno" && metodo === "GET") {
+        if (VOLTAS.includes(endereco) && metodo === "GET") {
           expect(resposta.status).toBe(303);
           expect(resposta.headers.get("location")).toBe(new URL("/aceite", ORIGEM).href);
           expect(await resposta.text()).toBe("");
@@ -497,6 +537,11 @@ describe("com sessão e texto por aceitar", () => {
             metodo !== (escritaDeArquivo ? "POST" : "GET"));
         if (inexistente) {
           expect([metodo, resposta.status]).toEqual([metodo, 404]);
+          continue;
+        }
+        // Desistir não depende de aceitar texto novo: sem pedido em aberto, não há o que desistir.
+        if (endereco === "/api/exclusao" && metodo === "DELETE") {
+          expect([metodo, resposta.status]).toEqual([metodo, 409]);
           continue;
         }
         expect([metodo, resposta.status, await resposta.json()]).toMatchObject([

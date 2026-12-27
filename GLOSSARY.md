@@ -196,3 +196,6 @@ Os arquivos e pastas excluídos que a conta ainda pode restaurar. Seus bytes con
 
 **Atalho pessoal**:
 Um endereço HTTPS que a pessoa configura para abrir fora do aplicativo a partir do rodapé do Painel.
+
+**Pesquisa no Gmail**:
+Leitura feita na hora nas contas Google escolhidas, sem indexar ou guardar mensagens. Exige permissão de leitura separada por conta.

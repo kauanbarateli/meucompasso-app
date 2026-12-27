@@ -57,3 +57,19 @@ export const TIPO_VINCULAVEL = {
   titulo: "Arquivos do Drive",
   icone: "arquivo",
 } as const;
+
+/** A pesquisa é entregue em POST, não vai ao endereço nem ao armazenamento local. */
+const listaDeContasGmail = z.string().regex(/^[0-9a-f-]{36}(?:,[0-9a-f-]{36}){0,2}$/);
+export const pedidoDePesquisaGmail = z.strictObject({
+  texto: z.string().min(1).max(200).optional(),
+  remetente: z.string().min(1).max(254).optional(),
+  depois: z.iso.date().optional(),
+  antes: z.iso.date().optional(),
+  comAnexo: z.enum(["true", "false"]).optional(),
+  listar: z.literal("true").optional(),
+  contas: listaDeContasGmail.optional(),
+});
+export const pedidoDeMensagemGmail = z.strictObject({
+  conta: z.uuid(),
+  mensagem: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
+});

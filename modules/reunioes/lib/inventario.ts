@@ -62,6 +62,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     colunas: {
       owner_id: "identificacao",
       id: "tecnico",
+      version: "tecnico",
       rule_id: "identificacao",
       rule_version: "tecnico",
       device_id: "identificacao",
@@ -73,7 +74,8 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
     },
     guarda: "Referência opaca, instalação, ocorrência, versão e prazo de autorização.",
     para: "Confirmar a mesma ocorrência na autorização e no recebimento.",
-    prazo: "Até a remoção da regra ou a exclusão da conta.",
+    prazo:
+      "Até a remoção da regra ou a exclusão da conta. A autorização vence até trinta dias após a reunião.",
     recebe: ["hospedagem", "banco"],
   },
   {

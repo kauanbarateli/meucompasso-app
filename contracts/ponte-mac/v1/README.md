@@ -48,7 +48,7 @@ A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJ
 | Consulta | Parâmetro | Formato |
 |---|---|---|
 | `detalheDaTarefa`, `detalheDoEvento`, `detalheDoHabito`, `detalheDaReserva`, `reservasDaTarefa` | `id` | identificador em minúsculas, 36 caracteres |
-| `resumoDaReuniao` | `id` | identificador da transcrição em minúsculas, obrigatório |
+| `resumoDaReuniao` | `id`, `estimate` | identificador da transcrição obrigatório; `estimate=1` pede também a previsão de custo |
 | `capturas` | `id`, `antes` | identificadores em minúsculas, opcionais: `id` traz só aquela captura; `antes`, a página de pendentes mais antigas que ela |
 | `detalheDaTarefa`, `detalheDoEvento`, `detalheDoHabito`, `detalheDaReserva`, `reservasDaTarefa`, `detalheDaConta`, `faturasDoCartao` | `id` | identificador em minúsculas, 36 caracteres |
 | `detalheDoProjeto`, `projetoDaTarefa` | `id` | identificador do projeto ou da tarefa |
@@ -155,5 +155,6 @@ A cópia aceita `capaLer` sem identificador de conta e `capaGuardar` com identif
 A operação privada local `copiarNoCofre` recebe apenas `{text}` (até 65.536 bytes UTF-8), não chama o serviço e não registra o texto. A resposta confirma somente a cópia. A casca agenda a limpeza após 30 segundos e a faz apenas se a contagem de mudanças da área de transferência continuar igual; a limpeza continua após sair da tela ou bloquear.
 A cada leitura de `escolhasDeModulos` que o serviço responde, o app guarda cifrados na cópia os identificadores das áreas desativadas. A cópia aceita `areasLer`, sem parâmetro, e responde `{"desativadas": [...]}`: é o que a busca respeita sem internet.
 
+`pesquisarGmail` e `mensagemGmail` usam POST com campos fechados, somente serviço e prazo longo. Não alimentam a cópia local; o conteúdo da mensagem já vem reduzido a texto isolado.
 A foto de participante é pedida por conexão, evento e posição, sem endereço; a resposta aceita somente imagem PNG ou JPEG limitada.
 As consultas `respostaProntaDeHoje` e `respostaProntaDeAvisos` passam pela ponte com o formato de resposta pronta, sem cópia local; sem rede, o assistente informa que precisa de internet.

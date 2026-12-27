@@ -44,6 +44,8 @@ export const CONSULTAS_NO_CORPO: ReadonlySet<string> = new Set([
   "navegarDriveGoogle",
   "procurarNoClickUp",
   "tarefaNoClickUp",
+  "pesquisarGmail",
+  "mensagemGmail",
 ]);
 
 /**
@@ -54,6 +56,8 @@ export const CONSULTAS_DE_FORA: ReadonlySet<string> = new Set([
   "navegarDriveGoogle",
   "procurarNoClickUp",
   "tarefaNoClickUp",
+  "pesquisarGmail",
+  "mensagemGmail",
 ]);
 
 export interface OpcoesDaConsulta {

@@ -135,6 +135,18 @@ export function criarRotasDeConexao({
     return new Response(null, { status: 303, headers });
   }
 
+  /** O que a pessoa resolve sai com o próprio código; `null` é falha nossa. */
+  function recusaDaPessoa(erro: unknown, headers: Headers) {
+    if (!(erro instanceof Recusa)) return null;
+    if (erro.codigo === "sem_sessao" || erro.codigo === "aceite_pendente")
+      return recusar(erro.codigo, headers);
+    if (erro.codigo !== "modulo_desligado" && erro.codigo !== "modulo_desativado") return null;
+    return Response.json(
+      { error: { code: erro.codigo, message: erro.message } },
+      { status: erro.status, headers },
+    );
+  }
+
   return {
     async abrirSeletorDrive(pedido: Request) {
       const headers = cabecalhos();
@@ -154,8 +166,8 @@ export function criarRotasDeConexao({
         });
         if (!endereco) return recusar("nao_encontrado", headers);
         return Response.json({ data: { endereco } }, { headers });
-      } catch {
-        return recusar("indisponivel", headers);
+      } catch (erro) {
+        return recusaDaPessoa(erro, headers) ?? recusar("indisponivel", headers);
       }
     },
     async retornoSeletorDrive(pedido: Request) {
@@ -193,7 +205,12 @@ export function criarRotasDeConexao({
           },
         });
         aviso = !resultado ? "selecao-indisponivel" : resultado.recusados ? "selecao-parcial" : "";
-      } catch {
+      } catch (erro) {
+        // A volta é navegação: quem falta entrar ou aceitar o texto vai para a tela disso.
+        if (erro instanceof Recusa) {
+          if (erro.codigo === "aceite_pendente") return irParaEntradaOuAceite("/aceite", headers);
+          if (erro.codigo === "sem_sessao") return irParaEntradaOuAceite("/entrar", headers);
+        }
         aviso = "selecao-indisponivel";
         /* O endereço do retorno não deve permanecer na tela em nenhuma falha. */
       }
@@ -221,19 +238,8 @@ export function criarRotasDeConexao({
         if (aberto.situacao !== "abrir") return recusar(aberto.situacao, headers);
         return Response.json({ data: { endereco: aberto.endereco } }, { headers });
       } catch (erro) {
-        if (
-          erro instanceof Recusa &&
-          (erro.codigo === "sem_sessao" || erro.codigo === "aceite_pendente")
-        )
-          return recusar(erro.codigo, headers);
-        if (
-          erro instanceof Recusa &&
-          (erro.codigo === "modulo_desligado" || erro.codigo === "modulo_desativado")
-        )
-          return Response.json(
-            { error: { code: erro.codigo, message: erro.message } },
-            { status: erro.status, headers },
-          );
+        const recusa = recusaDaPessoa(erro, headers);
+        if (recusa) return recusa;
         registrarFalha("autorizarConexao", inicio, erro);
         return recusar("indisponivel", headers);
       }

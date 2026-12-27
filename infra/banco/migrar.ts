@@ -58,6 +58,13 @@ export async function migrar(
     await conexao.query(`DO $$ BEGIN
       IF to_regprocedure('recovery.install()') IS NOT NULL THEN PERFORM recovery.install(); END IF;
     END $$`);
+    // A tabela com titular que chegou depois da exclusão: sem a permissão e a política do papel,
+    // a exclusão pararia nela.
+    await conexao.query(`DO $$ BEGIN
+      IF to_regprocedure('public.cobrir_exclusao()') IS NOT NULL THEN
+        PERFORM public.cobrir_exclusao();
+      END IF;
+    END $$`);
     // Aplicada depois da exclusão, a migração que cria a função a devolveria ao papel da pessoa,
     // que apagaria a própria conta sem senha e sem espera.
     await conexao.query(`DO $$ BEGIN

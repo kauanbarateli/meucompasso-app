@@ -31,13 +31,14 @@ export const semEntrada = z.object({});
 
 export const pedidoDeAutorizacao = z.strictObject({
   reconectar: z.uuid().toLowerCase().optional(),
-  finalidade: z.enum(["drive", "drive_amplo", "fotos"]).optional(),
+  finalidade: z.enum(["drive", "drive_amplo", "fotos", "gmail"]).optional(),
 });
 
 /** Só vai num sentido: conectar é outro caminho. */
 export const desconexao = z.object({ connected: z.literal(false) });
 export const desligarFotos = z.object({ photos_enabled: z.literal(false) });
 export const desligarAgenda = z.object({ agenda_enabled: z.literal(false) });
+export const desligarGmail = z.object({ gmail_enabled: z.literal(false) });
 export const desligarDrive = z.object({ drive_enabled: z.literal(false) });
 
 export const iconeDeServico = z.enum(["plug", "calendar-days", "mail"]);

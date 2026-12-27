@@ -47,7 +47,7 @@ export interface Pedido {
   servico: string;
   /** A conexão que tem de voltar com a mesma identidade. */
   reconectar?: Id | undefined;
-  finalidade?: "drive" | "drive_amplo" | "fotos" | undefined;
+  finalidade?: "drive" | "drive_amplo" | "fotos" | "gmail" | undefined;
 }
 
 export interface Retorno {
@@ -139,6 +139,8 @@ export async function iniciar(
     !provedor ||
     (finalidade && (servico !== GOOGLE || !reconectar)) ||
     (finalidade === "fotos" && !provedor.buscarFoto) ||
+    (finalidade === "gmail" &&
+      !provedor.permissoes.some((item) => item.id === "consultar_gmail")) ||
     (finalidade === "drive_amplo" &&
       !provedor.permissoes.some((item) => item.id === CONSULTAR_DRIVE_AMPLO))
   )
@@ -226,7 +228,8 @@ export async function iniciar(
               aberto.permissoesAnteriores.includes(permissao.id) ||
               (finalidade === "drive" && permissao.id === CONSULTAR_DRIVE) ||
               (finalidade === "drive_amplo" && permissao.id === CONSULTAR_DRIVE_AMPLO) ||
-              (finalidade === "fotos" && permissao.id === CONSULTAR_FOTOS),
+              (finalidade === "fotos" && permissao.id === CONSULTAR_FOTOS) ||
+              (finalidade === "gmail" && permissao.id === "consultar_gmail"),
           )
           .flatMap((permissao) => permissao.escopos),
       ),
@@ -288,7 +291,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
     }
     const guardado = (await fontes.segredos.ler(contexto.banco, titular, id)) as {
       verificador: string;
-      finalidade?: "drive" | "drive_amplo" | "fotos" | null;
+      finalidade?: "drive" | "drive_amplo" | "fotos" | "gmail" | null;
     };
     await fontes.segredos.apagar(contexto.banco, titular, id);
     return { id, alvo, verificador: guardado.verificador, finalidade: guardado.finalidade ?? null };
@@ -393,6 +396,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
         if (alvo.identidade !== identidade.identidade) return revogar("outra_identidade");
       }
       const fotosEmVigor = pedido.finalidade === "fotos" && aindaAberto.finalidade === "fotos";
+      const gmailEmVigor = pedido.finalidade === "gmail" && aindaAberto.finalidade === "gmail";
       const { concedidas, faltando } = permissoesConcedidas(provedor.permissoes, troca.escopos);
       if (!concedidas.length && !provedor.aceitaSomenteIdentidade) return revogar("sem_permissoes");
 
@@ -409,6 +413,11 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
       if (id && servico === GOOGLE && !pedido.alvo) {
         const anterior = await lerConexao(contexto, id);
         if (anterior && anterior.situacao !== "desconectada") return revogar("ja_conectado", id);
+      }
+      if (id && gmailEmVigor) {
+        const atuais = await permissoesDe(contexto, id);
+        if (atuais.some((permissao) => !concedidas.includes(permissao)))
+          return revogar("recusado", id);
       }
       if (id) {
         await travarDiario(contexto);
@@ -476,7 +485,8 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
               disabled_at:
                 ((pedido.finalidade === "drive" && permission === CONSULTAR_DRIVE) ||
                   (pedido.finalidade === "drive_amplo" && permission === CONSULTAR_DRIVE_AMPLO) ||
-                  (fotosEmVigor && permission === CONSULTAR_FOTOS)) &&
+                  (fotosEmVigor && permission === CONSULTAR_FOTOS) ||
+                  (gmailEmVigor && permission === "consultar_gmail")) &&
                 concedidas.includes(permission)
                   ? null
                   : (desligadas.find((linha) => linha.permission === permission)?.disabled_at ??
@@ -549,7 +559,8 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
           faltando.length ||
           (pedido.finalidade === "drive" && !concedidas.includes(CONSULTAR_DRIVE)) ||
           (pedido.finalidade === "drive_amplo" && !concedidas.includes(CONSULTAR_DRIVE_AMPLO)) ||
-          (fotosEmVigor && !concedidas.includes(CONSULTAR_FOTOS))
+          (fotosEmVigor && !concedidas.includes(CONSULTAR_FOTOS)) ||
+          (gmailEmVigor && !concedidas.includes("consultar_gmail"))
             ? "conectado_em_parte"
             : "conectado",
         conexao: id,

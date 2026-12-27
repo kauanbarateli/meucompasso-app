@@ -14,11 +14,12 @@ test("a casca e o motor em repouso contam as chamadas à ponte de rede por oito 
   await page.clock.runFor(8 * 60 * 60_000);
   const repouso = await page.evaluate(() => ({
     pedidos: [...window.ponteSimulada.pedidosDeRede],
+    consultas: [...window.ponteSimulada.consultas].sort(),
     precisaRenovar: window.ponteSimulada.precisaRenovar(),
   }));
   expect(
     repouso.pedidos.length,
-    `Chamadas pela ponte: ${repouso.pedidos.join(", ")}`,
+    `Chamadas pela ponte: ${repouso.pedidos.join(", ")}. Consultas: ${repouso.consultas.join(", ")}`,
   ).toBeLessThanOrEqual(12);
 
   // Uma renovação só é necessária se o acesso estiver próximo de vencer ao voltar a usar.

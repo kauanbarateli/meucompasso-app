@@ -22,6 +22,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 | `simulador-armazenamento.ts` | origem S3 sintética, com relógio e condição de sobrescrita configuráveis |
 | `google/autorizacao.ts` | consentimento, troca, renovação e confirmação de revogação por transporte recebido como parâmetro |
 | `google/calendarios.ts` | leitura paginada de calendários por transporte recebido como parâmetro |
+| `google/gmail.ts` | porta de pesquisa e leitura restrita, sem transporte real registrado |
+| `google/simulador-gmail.ts` | caixas sintéticas isoladas por credencial, com falha programável |
 | `google/eventos.ts` | leitura paginada de eventos e cursor por calendário |
 | `google/simulador.ts` | consentimento sintético, calendários, eventos e fotos pelas permissões realmente concedidas |
 | `google/fotos.ts` | correspondência exata e validação limitada de fotos sintéticas, sem rede |

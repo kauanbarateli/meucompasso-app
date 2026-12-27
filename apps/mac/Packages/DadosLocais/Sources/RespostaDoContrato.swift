@@ -60,6 +60,7 @@ enum RespostaDoContrato {
         "resumo_existente": "O resumo já está pronto ou em andamento.",
         "resumo_em_andamento": "Aguarde a geração terminar.",
         "custo_alterado": "O custo previsto mudou. Confira novamente.",
+        "teto_atingido": "O limite mensal da inteligência artificial foi atingido.",
         "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
         "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
         "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
@@ -592,7 +593,27 @@ enum RespostaDoContrato {
     ])
     private static let trechoComDestaque = Formato.lista(.objeto(["texto": .texto, "destaque": .logico]))
 
+    private static let anexoDoGmail = Formato.objeto([
+        "id": .texto, "nome": .texto, "tipo": .texto, "tamanho": .inteiro, "linkDoDrive": .nulavel(.texto),
+    ])
+    private static let resumoDoGmail = Formato.objeto([
+        "id": .texto, "assunto": .texto, "remetente": .texto, "data": .texto,
+        "anexos": .lista(anexoDoGmail),
+    ])
+
     static let consultas: [String: Formato] = [
+        "pesquisarGmail": .objeto([
+            "disponivel": .logico,
+            "resultados": .lista(.objeto([
+                "conta": identificador, "nome": .texto, "mensagens": .lista(resumoDoGmail),
+                "falha": .nulavel(.um(["sem_permissao", "indisponivel"])),
+            ])),
+        ]),
+        "mensagemGmail": .objeto([
+            "assunto": .texto, "remetente": .texto, "data": .texto, "documento": .texto,
+            "links": .lista(.texto), "anexos": .lista(anexoDoGmail),
+        ]),
+
         "resumoDaReuniao": .objeto([
             "revision": .positivo, "version": .nulavel(.positivo),
             "status": .um(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
@@ -838,6 +859,10 @@ enum RespostaDoContrato {
                 ]),
             ]),
         ]),
+        // Os calendários de uma conta do Google, para escolher quais aparecem (Ajustes).
+        "calendariosDoGoogle": .lista(.objeto(
+            ["id": identificador, "nome": .texto, "visible": .logico, "version": .positivo],
+            opcionais: ["carregando": .logico, "atrasadaDesde": .nulavel(instante)])),
         "contasConectadas": .objeto([
             "servicos": .lista(.objeto(["servico": .texto, "nome": .texto, "descricao": .texto], opcionais: ["icone": .um(["plug", "calendar-days", "mail"])])),
             "conectando": .lista(.objeto(["servico": .texto, "nome": .texto, "descricao": .texto], opcionais: ["icone": .um(["plug", "calendar-days", "mail"])])),

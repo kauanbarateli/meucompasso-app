@@ -178,7 +178,11 @@ const POLITICA_DO_ASSISTENTE = {
       titulo: "Biblioteca",
       dados: "Dados dos livros e dos registros de leitura escolhidos.",
     },
-    { modulo: "arquivos", titulo: "Drive", dados: "Texto dos arquivos escolhidos." },
+    {
+      modulo: "arquivos",
+      titulo: "Drive",
+      dados: "Texto dos arquivos escolhidos, incluindo transcrições de reuniões.",
+    },
   ],
   conexoes: [],
 } as const;
@@ -482,6 +486,25 @@ export function montar(
       emailConfirmado: emailConfirmadoDaConta,
     }),
     criarArquivosNoServidor({
+      gmail: {
+        habilitado: Boolean(simulados.find((item) => item.servico === "google")?.transporteGmail),
+        contas: async (contexto) =>
+          (await desativadoPelaPessoa(contexto, "conexoes"))
+            ? []
+            : (await conexoesParaIa(contexto))
+                .filter((item) => item.servico === "google")
+                .map((item) => ({ id: item.id, nome: item.rotulo })),
+        geracaoDoConteudo: conexoes.geracaoDoConteudo,
+        comAcessoDoConector: conexoes.comAcessoDoConector,
+        transporte: simulados.find((item) => item.servico === "google")?.transporteGmail ?? {
+          procurar: async () => {
+            throw new Error("Indisponível.");
+          },
+          abrir: async () => {
+            throw new Error("Indisponível.");
+          },
+        },
+      },
       disponivel: Boolean(armazenamento),
       ...(armazenamento && {
         banco: bancoDoExecutor,

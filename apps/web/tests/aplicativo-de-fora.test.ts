@@ -35,12 +35,13 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "apagarResumoDaReuniao",
     "arquivarProjeto",
     "arquivosGoogle",
+    // A troca de atalhos do teclado é preferência da pessoa nas telas do aplicativo (UX-01).
+    "atalhos",
     "autorizarFonteDaIa",
     "avisoDoItem",
     "bloquearCofre",
     "buscar",
     "buscasRecentes",
-    "atalhos",
     "calendariosDoGoogle",
     "cancelarOperacao",
     "candidatosDeVinculoDeTranscricao",
@@ -149,7 +150,6 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "recusarFuso",
     "refazerVinculo",
     "registrarAbertura",
-    "salvarAtalhos",
     "registrarAporte",
     "registrarArquivoGoogle",
     "registrosVinculaveis",
@@ -168,6 +168,8 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conex�
     "restaurarProjeto",
     // O resumo da reunião gasta inteligência artificial: pedir, ler e apagar é da pessoa (MC24-02).
     "resumoDaReuniao",
+    // Gravar os atalhos trocados vem junto de lê-los: preferência da pessoa (UX-01).
+    "salvarAtalhos",
     "situacaoDoCofre",
     "tarefasClickUp",
     "trechosDaTranscricao",

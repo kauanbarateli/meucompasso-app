@@ -1,6 +1,6 @@
 # Recuperar o banco e os arquivos
 
-O procedimento executável é um [ensaio local](../../infra/recuperacao/README.md) com dados sintéticos. A rotina de produção depende de OP-06 e OP-11 e será exercitada em MC29-04.
+O procedimento executável é um [ensaio local](../../infra/recuperacao/README.md) com dados sintéticos. A rotina de produção depende de OP-06 e OP-11. Para ensaiar a volta inteira, com as pessoas e o Mac, use o [exercício completo](#exercício-completo).
 
 ## Repetir o ensaio local
 
@@ -17,6 +17,33 @@ O procedimento executável é um [ensaio local](../../infra/recuperacao/README.m
 
 3. Na rotina parada, o primeiro comando deve recusar o ponto de 130 minutos. O segundo confirma a volta após aceitar esse atraso.
 4. Leia `aprovado`, `perdaDeDados` e `tempoForaDoAr`. `aprovado` indica que as conferências do cenário bateram, inclusive as recusas esperadas. `dentroDos60Minutos` informa se a volta respeitou a meta. Em caso de interrupção, repita o comando desde o início.
+
+## Exercício completo
+
+Um comando roda o erro de operação e a perda total do projeto e confere a volta ([ADR 0119](../adr/0119-exercicio-de-restauracao.md)). Quem repete não precisa conhecer o código.
+
+1. Ligue o Docker local, com a imagem do Postgres já baixada: o exercício não baixa nada. As portas 55051 e 55052 precisam estar livres.
+2. Na raiz do repositório, com as dependências instaladas, rode. Neste Mac, pela fila da máquina.
+
+   ```sh
+   node infra/recuperacao/exercicio.ts --alvo recuperacao-ensaio --saida relatorio.json
+   ```
+
+3. Saída 0: tudo conferido. Saída 1: alguma conferência falhou ou o exercício parou no meio. Saída 2: recusado, quase sempre porque o alvo já tem contêiner; não apague o que não é seu, escolha um sufixo (`recuperacao-ensaio-2`).
+4. No relatório, leia em cada item de `cenarios`: `conferencias` (a frase diz o que foi conferido e, na falha, onde), `ponto` (qual foi usado e a idade dele), `cronometro` (tempo de máquina de cada etapa, em milissegundos), `diferencas` (o que se perdeu por ser posterior ao ponto e o que a fila do Mac recuperou) e `modulos`.
+5. Guarde o relatório com a data. `repetirAte` diz até quando ele vale.
+
+| Conferência que falhou | O que olhar |
+|---|---|
+| Ponto com mais de 60 minutos | A frequência da cópia. Não aceite o atraso só para o exercício passar. |
+| Algo da conta excluída voltou | A lista de exclusões fora do banco: se a anotação aconteceu e se a tabela citada é apagada na reaplicação. |
+| Módulo diferente do ponto | As tabelas citadas. Módulo novo pode ter gatilho ou migração que a restauração não respeita. |
+| Tabela de módulo sem linha | Acrescente o exemplar em `packages/testes/tests/exemplares.ts`. |
+| Arquivo faltando | A lista de versões do ponto e o acervo. Sem os bytes, o ponto não serve. |
+| E-mail para sair ou ação externa repetida | Pare. Não religue o agendador de uma base restaurada até entender. |
+| Comando do Mac perdido ou duplicado | A época do diário e o recibo da operação. |
+
+O exercício não cobre o aplicativo do Mac instalado, o ambiente de ensaio de verdade nem o tempo de decidir e trocar endereços. Para um acervo que já exista, o comando pronto é o de baixo, que restaura em uma base isolada desta máquina. Ainda não há acervo do ambiente de ensaio: ele nasce com a rotina e o armazenamento de OP-06 e OP-11.
 
 ## Restaurar um acervo existente
 
@@ -45,7 +72,7 @@ O procedimento executável é um [ensaio local](../../infra/recuperacao/README.m
 1. Leia a contagem de linhas sem arquivo atual, versões antigas sem arquivo e arquivos sem linha por conta. Registre só identificadores e totais. `owner_id: null` indica que o inventário não conseguiu identificar a conta. Preserve as sobras para a limpeza autorizada.
 2. Confirme que exclusões e revogações seguem válidas e que uma sessão antiga falha. **Todas as sessões, tokens e códigos foram derrubados.** As pessoas entram de novo no navegador e em cada aparelho. Senha e e-mail trocados depois do ponto voltam ao valor anterior. Avise as pessoas afetadas e informe o ponto restaurado.
 3. Confira os trabalhos pendentes antes de religar o agendador. Avise que envios de arquivo interrompidos precisam ser enviados de novo.
-4. Faça uma cópia completa da base restaurada. A época do diário muda na restauração, e o aplicativo refaz a cópia local; o que ainda não tinha sido enviado continua na fila dele. Esse caminho ainda não foi exercitado com o aplicativo de verdade.
+4. Faça uma cópia completa da base restaurada. A época do diário muda na restauração, e o aplicativo refaz a cópia local; o que ainda não tinha sido enviado continua na fila dele. O [exercício completo](#exercício-completo) confere isso com o motor de sincronização; com o aplicativo instalado, ainda não foi exercitado.
 5. Os avisos já vencidos na hora da restauração não saem de novo por e-mail. Se algum não tinha saído antes da falha, ele continua só na central.
 
 ## O que falta para valer no serviço
@@ -54,7 +81,7 @@ O procedimento executável é um [ensaio local](../../infra/recuperacao/README.m
 2. O serviço anotar exclusões e revogações fora do banco, na hora.
 3. A rotina, o destino e os alertas (OP-11 e OP-06), com a retenção de 30 dias.
 4. O armazenamento real listar os arquivos com o inventário privado de chaves e titulares (OP-06).
-5. Um exercício no ambiente real, incluindo a publicação e o tempo completo até voltar a atender (MC29-04).
+5. Um exercício no ambiente real, incluindo a publicação e o tempo completo até voltar a atender. O local está no [exercício completo](#exercício-completo).
 
 ## Condição para abertura pública (OP-11)
 

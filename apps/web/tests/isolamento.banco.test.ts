@@ -341,6 +341,10 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   expect([...registradas].sort()).toEqual(
     [
       "aparencia",
+      // O arquivo escolhido no Google se prova em conexoes/drive-seletor.banco.test.ts.
+      "arquivoGoogle",
+      // Os atalhos têm o caso deles abaixo.
+      "atalhos_do_teclado",
       // A abertura pela busca se prova em busca.banco.test.ts, com duas pessoas.
       "busca_abertura",
       "calendarioDoGoogle",
@@ -360,8 +364,12 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       // Os perfis e a preferência do Google são isolados entre A e B nos casos abaixo.
       "perfis_painel",
       "preferencia_agenda_google",
+      // A regra por calendário se prova em aviso-de-compromisso.banco.test.ts, com duas pessoas.
+      "regraDeTranscricaoPorCalendario",
       // A consulta é isolada em resumo-reuniao.banco.test.ts; as tabelas são conferidas abaixo.
       "resumoDaReuniao",
+      // O vínculo com o evento se prova em leitura-transcricao.banco.test.ts, com duas pessoas.
+      "vinculoDeTranscricao",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,
@@ -1340,9 +1348,6 @@ describe("toda tabela com dado de pessoa", () => {
       ORDER BY 1
     `);
     expect(funcoes.map(({ nome }) => nome)).toEqual([
-      // O aviso do ClickUp chega sem sessão, num endereço com o identificador opaco do canal. Só
-      // o titular sai, e só para o serviço: o papel da pessoa não chama (ADR 0107).
-      "clickup_notice_owner",
       "conta_ativa_para_limpeza",
       "conta_ativa_para_renovacao",
       "conta_recuperavel",
@@ -1870,6 +1875,25 @@ describe("toda tabela com dado de pessoa", () => {
         INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
         VALUES (${a.titular}, 'cliente-sintetico', ${ambiente.novoId()}, ${publicacao}, now())
       `.execute(banco);
+      // A regra, a referência e o vínculo de calendário, sobre o calendário de A gravado acima.
+      const regra = ambiente.novoId();
+      await sql`
+        INSERT INTO meeting_calendar_rules (owner_id, id, calendar_id, changed_at)
+        SELECT owner_id, ${regra}, id, now() FROM google_calendars
+         WHERE owner_id = ${a.titular} LIMIT 1
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_occurrence_refs (owner_id, id, rule_id, rule_version, device_id,
+          occurrence_key, occurrence_version, starts_at, ends_at, expires_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${regra}, 1, ${"a".repeat(43)},
+          'ocorrencia-sintetica', 'v1', now(), now(), now())
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_event_links (owner_id, document_id, calendar_id, occurrence_key,
+          occurrence_version, starts_at, ends_at, changed_at, changed_channel)
+        SELECT owner_id, ${documento}, id, 'ocorrencia-sintetica', 'v1', now(), now(), now(), 'web'
+          FROM google_calendars WHERE owner_id = ${a.titular} LIMIT 1
+      `.execute(banco);
     });
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
@@ -1944,10 +1968,12 @@ describe("toda tabela com dado de pessoa", () => {
     });
     expect(aberta.corpo.receipt.result).toBe("applied");
     await semearClickUp(a);
+    // O caso dos atalhos, acima, já gravou os de A: vale a versão que está lá.
+    const atalhos = (await a.consulta("atalhos")).corpo.data;
     const trocados = await a.comando("salvarAtalhos", {
       entity_id: a.titular,
-      observed_version: 1,
-      changes: { combos: { seen: "{}", next: '{"tarefas.nova":null}' } },
+      observed_version: atalhos.version,
+      changes: { combos: { seen: atalhos.combos, next: '{"tarefas.nova":null}' } },
     });
     expect(trocados.corpo.receipt.result).toBe("applied");
     await semearExtrato(a);

@@ -158,36 +158,6 @@ const PROJECOES = [
   // ClickUp: saem os dados que a pessoa reconhece; o que está em andamento é técnico, abaixo.
   {
     modulo: "clickup",
-    tipo: "tarefasIndisponiveis",
-    tabela: "public.clickup_notice_losses",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
-    tipo: "canaisDeAviso",
-    tabela: "public.clickup_notice_channels",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
-    tipo: "avisosRecebidos",
-    tabela: "public.clickup_notice_events",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
-    tipo: "sequenciasDeAviso",
-    tabela: "public.clickup_notice_watermarks",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
-    tipo: "avisosPendentes",
-    tabela: "public.clickup_notice_pending",
-    omitidas: { owner_id: VINCULO_INTERNO },
-  },
-  {
-    modulo: "clickup",
     tipo: "posicoes",
     tabela: "public.clickup_task_positions",
     omitidas: {

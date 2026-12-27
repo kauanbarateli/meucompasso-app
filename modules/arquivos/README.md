@@ -34,3 +34,5 @@ de novo no envio seguinte. A criação da pasta e do documento usa a
 mesma trava, inclusive em dois envios simultâneos. Se Reuniões estiver
 cheia e as pastas do mês não tiverem espaço, o serviço pede à pessoa
 que libere espaço no Drive.
+
+A pesquisa do Gmail consulta somente o simulador habilitado na composição e não indexa nem guarda mensagens. Uma conta sem permissão ou indisponível não impede as demais. A abertura converte o corpo em texto num documento isolado; links HTTPS são mostrados fora da moldura. O pedido da permissão restrita é por conta em Conexões e começa desabilitado por configuração. A cópia de anexos aguarda a porta do MC22-02. Testes: `apps/web/tests/gmail.banco.test.ts`, `modules/arquivos/tests/gmail-seguranca.test.ts` e `pnpm --filter @app/web gmail:testar`.

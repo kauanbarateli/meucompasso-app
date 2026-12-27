@@ -37,6 +37,7 @@ import {
   useEnviosNativosCompartilhados,
   useEnviosNoMac,
 } from "./lib/envios-no-mac.ts";
+import { PesquisaGmail } from "./lib/pesquisa-gmail.tsx";
 import "./lib/drive.css";
 
 export type { PortaDeArquivos } from "./lib/envios.ts";
@@ -727,6 +728,7 @@ function DriveOnline({
           </div>
         )}
       </header>
+      {!lixeira && <PesquisaGmail />}
       {consulta.erro && (
         <p role="status">
           Não foi possível atualizar o Drive.{" "}

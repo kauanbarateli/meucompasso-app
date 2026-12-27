@@ -1,10 +1,12 @@
 /** A rota genérica é exercitada pelo serviço com duas contas sintéticas. */
 import { fuso } from "@app/base/tempo";
+import { simularRegistroDeExclusoes } from "@app/conectores/simulador-exclusoes";
 import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import { type Ambiente, ORIGEM, type Pessoa } from "../../testes/ambiente.ts";
 import { criarApi, Recusa } from "../api.ts";
+import { criarEliminacao } from "../eliminacao.ts";
 import { definirServidor, type Transacao } from "../modulo.ts";
 import { abrirAnotacoes, anotacoes, contaDeTeste } from "./apoio.ts";
 
@@ -707,9 +709,20 @@ it("excluir a conta apaga só os seus contadores, épocas e passes", async () =>
       await ambiente.comoAdmin(`SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [b.titular]),
     ).not.toHaveLength(0);
   }
-  await ambiente.banco.comoPessoa(a.titular, (banco) =>
-    sql`SELECT delete_current_account()`.execute(banco),
+  // A conta só sai pelo serviço de exclusão: o papel da pessoa não a apaga (ADR 0070).
+  await ambiente.comoAdmin(
+    `UPDATE accounts SET deletion_requested_at = $2::timestamptz - interval '8 days',
+       deletion_due_at = $2::timestamptz - interval '1 day' WHERE owner_id = $1`,
+    [a.titular, ambiente.relogio.agora()],
   );
+  const registros: string[] = [];
+  await criarEliminacao({
+    ...ambiente.fontes,
+    modulos: [modulo],
+    registrar: ({ nome, codigo }) => registros.push(`${nome}:${codigo}`),
+    registroDeExclusoes: simularRegistroDeExclusoes(),
+  }).executar();
+  expect(registros).toContain("exclusao_conta:ok");
   for (const tabela of tabelas) {
     expect(
       await ambiente.comoAdmin(`SELECT 1 FROM ${tabela} WHERE owner_id = $1`, [a.titular]),

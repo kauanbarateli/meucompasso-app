@@ -14,6 +14,14 @@ Monta uma origem sintética em ambiente descartável com banco e arquivos, copia
 
 O alvo é um **nome** (`recuperacao-ensaio`, com sufixo opcional). O Docker precisa usar seu contexto local canônico, `desktop-linux` no Mac com Docker Desktop ou `default` com o soquete padrão. Variáveis que trocam contexto ou endereço são recusadas. Os contêineres de 512 MB usam as portas 55051 e 55052. Um contêiner já presente é recusado. A remoção confere o ID criado e a marca aleatória gravada nele durante a rodada.
 
+## Exercício completo, em um comando
+
+```sh
+node infra/recuperacao/exercicio.ts --alvo recuperacao-ensaio [--tarefas 3000] [--saida <arquivo>]
+```
+
+Os dois cenários, erro de operação e perda total do projeto, com a conta excluída depois da cópia, a fila de trabalhos na base restaurada, as pessoas entrando de novo e o Mac refazendo a cópia sem perder o que esperava ([ADR 0119](../../docs/adr/0119-exercicio-de-restauracao.md)). O que cada conferência significa está no [roteiro](../../docs/operacao/recuperacao.md#exercício-completo). `packages/testes/tests/exemplares.ts` dá uma linha a cada tabela; `exercicio-mac.ts` é o motor do aplicativo contra o serviço; `exercicio-conferencia.ts` compara módulo a módulo.
+
 ## Restaurar um acervo que já existe
 
 ```sh

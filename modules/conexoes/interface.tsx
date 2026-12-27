@@ -109,7 +109,7 @@ interface Propriedades {
   autorizar?: (
     servico: string,
     reconectar?: string,
-    finalidade?: "fotos" | "drive" | "drive_amplo",
+    finalidade?: "fotos" | "drive" | "drive_amplo" | "gmail",
   ) => Promise<void>;
   voltar?: { conexao: string | null; resultado: Resultado };
   fuso: Fuso;
@@ -117,7 +117,7 @@ interface Propriedades {
   aviso?: ReactNode;
 }
 
-type Andamento = Servico | "desconexao" | "desligar_agenda" | "desligar_fotos";
+type Andamento = Servico | "desconexao" | "desligar_agenda" | "desligar_fotos" | "desligar_gmail";
 
 type Abertura = { numero: number; item: Item | null; acionador: HTMLElement };
 
@@ -155,7 +155,10 @@ function JanelaDeConexao({
   const emAndamento = useRef(false);
   const ocupado = andamento !== null;
   const autorizando =
-    andamento === "desconexao" || andamento === "desligar_agenda" || andamento === "desligar_fotos"
+    andamento === "desconexao" ||
+    andamento === "desligar_agenda" ||
+    andamento === "desligar_fotos" ||
+    andamento === "desligar_gmail"
       ? null
       : andamento;
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -205,7 +208,7 @@ function JanelaDeConexao({
   async function autorizarServico(
     servico: Servico,
     reconectar?: string,
-    finalidade?: "fotos" | "drive" | "drive_amplo",
+    finalidade?: "fotos" | "drive" | "drive_amplo" | "gmail",
   ) {
     if (!autorizar || emAndamento.current) return;
     marcarAndamento(servico);
@@ -272,6 +275,31 @@ function JanelaDeConexao({
       await revalidar();
     } catch {
       registrarFalha("Não foi possível desligar as fotos.");
+    } finally {
+      marcarAndamento(null);
+    }
+  }
+
+  async function desligarGmail(conexao: Item) {
+    if (emAndamento.current) return;
+    marcarAndamento("desligar_gmail");
+    registrarFalha(null);
+    try {
+      const operacao = criarOperacao(
+        {
+          command: "desligarGmailDoGoogle",
+          entity_id: conexao.id,
+          observed_version: conexao.version,
+          changes: { gmail_enabled: { seen: true, next: false } },
+        },
+        cliente,
+      );
+      const recibo = await cliente.dados.enviar(operacao);
+      if (recibo.result !== "applied")
+        registrarFalha(recibo.message ?? "Não foi possível desligar o Gmail.");
+      await revalidar();
+    } catch {
+      registrarFalha("Não foi possível desligar o Gmail.");
     } finally {
       marcarAndamento(null);
     }
@@ -440,6 +468,42 @@ function JanelaDeConexao({
                     )}
                   </section>
                 )}
+              {google &&
+                (() => {
+                  const permissao = item.permissoes.find((p) => p.id === "consultar_gmail");
+                  const servico = servicos.find((s) => s.servico === "google");
+                  if (!permissao)
+                    return (
+                      <p>Pesquisa no Gmail: permissão restrita indisponível nesta configuração.</p>
+                    );
+                  return (
+                    <div>
+                      <p>
+                        O Gmail usa uma permissão restrita e só funciona no simulador habilitado. As
+                        mensagens não são guardadas.
+                      </p>
+                      {permissao.concedida && !permissao.desligada ? (
+                        <Botao
+                          variante="contorno"
+                          disabled={ocupado}
+                          onClick={() => void desligarGmail(item)}
+                        >
+                          Desligar Gmail
+                        </Botao>
+                      ) : servico && autorizar ? (
+                        <Botao
+                          variante="contorno"
+                          disabled={ocupado}
+                          onClick={() => void autorizarServico(servico, item.id, "gmail")}
+                        >
+                          Autorizar Gmail nesta conta
+                        </Botao>
+                      ) : (
+                        <p>Abra Contas e conexões no navegador para autorizar.</p>
+                      )}
+                    </div>
+                  );
+                })()}
               {podeDesligarAgenda && (
                 <div>
                   <p>

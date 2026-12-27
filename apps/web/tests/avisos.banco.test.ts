@@ -357,12 +357,13 @@ it("a elegibilidade do endereço confirmado respeita conta e supressão", async 
       a.titular,
     ]);
     expect(await conferir()).toBe(true);
-    await conexao.query(
+    // As datas da exclusão só mudam pelas funções (ADR 0070): o teste as grava por fora.
+    await ambiente.comoAdmin(
       "UPDATE accounts SET deletion_requested_at = $2, deletion_due_at = $2::timestamptz + interval '7 days' WHERE owner_id = $1",
       [a.titular, ambiente.relogio.agora()],
     );
     expect(await conferir()).toBe(false);
-    await conexao.query(
+    await ambiente.comoAdmin(
       "UPDATE accounts SET deletion_requested_at = NULL, deletion_due_at = NULL WHERE owner_id = $1",
       [a.titular],
     );

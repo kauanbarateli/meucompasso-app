@@ -39,3 +39,24 @@ export async function apagarEventos(contexto: NaConta, onde: RawBuilder<unknown>
 export const eventosDosCalendarios = (contexto: NaConta, conexao: string) =>
   sql`e.calendar_id IN (SELECT id FROM google_calendars
     WHERE owner_id=${contexto.titular}::uuid AND connection_id=${conexao}::uuid)`;
+
+/**
+ * A referência a um arquivo sobrevive à conexão, sem ela. Solta aqui, antes de a conexão sair,
+ * porque o banco soltaria sozinho e a cópia não saberia.
+ */
+export async function soltarArquivosDoGoogle(contexto: NaConta, conexao: string) {
+  await travarDiario(contexto);
+  const soltos = await sql<{ id: string; version: number }>`
+    UPDATE google_drive_items SET connection_id = NULL, version = version + 1,
+      changed_at = ${contexto.agora}, changed_channel = 'trabalho'
+    WHERE owner_id = ${contexto.titular}::uuid AND connection_id = ${conexao}::uuid
+    RETURNING id, version`.execute(contexto.banco);
+  await anotarNoDiario(
+    contexto as unknown as Contexto,
+    soltos.rows.map(({ id, version }) => ({
+      tipo: "arquivoGoogle",
+      id: id as Id,
+      versao: Number(version),
+    })),
+  );
+}

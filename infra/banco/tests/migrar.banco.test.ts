@@ -38,7 +38,10 @@ describe("migrações", () => {
 describe("tudo ou nada", () => {
   it("desfaz também a migração que tinha dado certo antes da que falhou", async () => {
     const pasta = mkdtempSync(join(tmpdir(), "migracoes-"));
-    writeFileSync(join(pasta, "900000000001_entra.sql"), "CREATE TABLE public.entrou (id int)");
+    writeFileSync(
+      join(pasta, "900000000001_entra.sql"),
+      "CREATE TABLE public.entrou (id int PRIMARY KEY)",
+    );
     writeFileSync(join(pasta, "900000000002_falha.sql"), "SELECT 1/0");
 
     await expect(
@@ -55,7 +58,10 @@ describe("tudo ou nada", () => {
   it("o que uma migração define só para si não vale na seguinte", async () => {
     const pasta = mkdtempSync(join(tmpdir(), "migracoes-"));
     writeFileSync(join(pasta, "900000000003_define.sql"), "SET LOCAL search_path TO pg_temp");
-    writeFileSync(join(pasta, "900000000004_cria.sql"), "CREATE TABLE ficou_no_lugar (id int)");
+    writeFileSync(
+      join(pasta, "900000000004_cria.sql"),
+      "CREATE TABLE ficou_no_lugar (id int PRIMARY KEY)",
+    );
 
     await migrar(conexao, { tudoOuNada: true, pasta: pathToFileURL(pasta + sep) });
 

@@ -520,7 +520,45 @@ describe("o aceite dos textos", () => {
           AND has_table_privilege('app_person', c.confrelid, 'DELETE')`,
     );
 
-    const permitidos: { pai: string; filha: string; motivo: string }[] = [];
+    // Aceita só a filha que não fica na cópia de ninguém sem aviso. Nenhuma delas tem linha na
+    // lista de exclusões da cópia de segurança, que hoje só recebe contas.
+    const permitidos: { pai: string; filha: string; motivo: string }[] = [
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_derivatives",
+        motivo: "o derivado não sobrevive à transcrição; não tem linha própria no diário",
+      },
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_summary_state",
+        motivo: "o andamento é da transcrição; a saída é anotada pelo banco no diário",
+      },
+      {
+        pai: "drive_transcripts",
+        filha: "meeting_event_links",
+        motivo: "o vínculo é da transcrição; a saída é anotada pelo banco no diário",
+      },
+      {
+        pai: "google_calendars",
+        filha: "meeting_event_links",
+        motivo: "o vínculo aponta o calendário; a saída é anotada pelo banco no diário",
+      },
+      {
+        pai: "google_calendars",
+        filha: "meeting_calendar_rules",
+        motivo: "a regra não vale sem o calendário; a saída é anotada pelo banco no diário",
+      },
+      {
+        pai: "meeting_calendar_rules",
+        filha: "meeting_occurrence_refs",
+        motivo: "referência opaca e com prazo; não tem linha própria no diário",
+      },
+      {
+        pai: "connections",
+        filha: "google_drive_items",
+        motivo: "a referência fica, sem a conexão; Conexões a solta e anota antes",
+      },
+    ];
     for (const { pai, filha } of permitidos) {
       expect(caminhos).toContainEqual({ pai, filha });
     }

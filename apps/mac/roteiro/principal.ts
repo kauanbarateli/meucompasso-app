@@ -79,6 +79,8 @@ const ponteSimulada = {
   entrouOutraConta: false,
   pedidos: [] as string[],
   pedidosDeRede: [] as string[],
+  /** Os nomes das consultas, para a falha do consumo dizer quais saíram. */
+  consultas: [] as string[],
   precisaRenovar() {
     return Date.now() >= acessoSimuladoVence - 60_000;
   },
@@ -142,6 +144,7 @@ type Mensagem =
 
 async function atender(mensagem: Mensagem) {
   ponteSimulada.pedidos.push(mensagem.type);
+  if (mensagem.type === "consultar") ponteSimulada.consultas.push(mensagem.name);
   if (
     mensagem.type === "consultar" ||
     mensagem.type === "enviar" ||

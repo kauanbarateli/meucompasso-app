@@ -42,7 +42,9 @@ describe.skipIf(!(process.env.CI && process.env.USO_TESTE_COMPLETO))("subir de n
 
   it("guarda o que foi escrito ao parar, subir e atualizar, e apaga a conta vencida", async () => {
     expect(rodar("subir").stderr).toBe("");
-    await consultar("CREATE TABLE marca (texto text); INSERT INTO marca VALUES ('fica')");
+    await consultar(
+      "CREATE TABLE marca (texto text PRIMARY KEY); INSERT INTO marca VALUES ('fica')",
+    );
     expect(rodar("parar").status).toBe(0);
 
     expect(rodar("subir").status).toBe(0);

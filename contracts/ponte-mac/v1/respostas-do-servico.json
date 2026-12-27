@@ -11373,5 +11373,177 @@
         }
       }
     }
+  },
+  {
+    "caso": "pesquisa sintética de Gmail",
+    "consulta": "pesquisarGmail",
+    "status": 200,
+    "servico": {
+      "data": {
+        "resultados": [
+          {
+            "conta": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21",
+            "nome": "Conta sintética",
+            "mensagens": [
+              {
+                "id": "msg-sintetica",
+                "assunto": "Plano sintético",
+                "remetente": "pessoa@example.invalid",
+                "data": "2026-12-01",
+                "anexos": [
+                  {
+                    "id": "anexo-sintetico",
+                    "nome": "plano.pdf",
+                    "tipo": "application/pdf",
+                    "tamanho": 10,
+                    "linkDoDrive": null
+                  }
+                ]
+              }
+            ],
+            "falha": null
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "resultados": [
+          {
+            "conta": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21",
+            "nome": "Conta sintética",
+            "mensagens": [
+              {
+                "id": "msg-sintetica",
+                "assunto": "Plano sintético",
+                "remetente": "pessoa@example.invalid",
+                "data": "2026-12-01",
+                "anexos": [
+                  {
+                    "id": "anexo-sintetico",
+                    "nome": "plano.pdf",
+                    "tipo": "application/pdf",
+                    "tamanho": 10,
+                    "linkDoDrive": null
+                  }
+                ]
+              }
+            ],
+            "falha": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "mensagem sintética isolada",
+    "consulta": "mensagemGmail",
+    "status": 200,
+    "servico": {
+      "data": {
+        "assunto": "Plano sintético",
+        "remetente": "pessoa@example.invalid",
+        "data": "2026-12-01",
+        "documento": "<!doctype html><html><body><pre>Texto sintético</pre></body></html>",
+        "links": ["https://exemplo.invalid/"],
+        "anexos": [
+          {
+            "id": "anexo-sintetico",
+            "nome": "plano.pdf",
+            "tipo": "application/pdf",
+            "tamanho": 10,
+            "linkDoDrive": null
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "assunto": "Plano sintético",
+        "remetente": "pessoa@example.invalid",
+        "data": "2026-12-01",
+        "documento": "<!doctype html><html><body><pre>Texto sintético</pre></body></html>",
+        "links": ["https://exemplo.invalid/"],
+        "anexos": [
+          {
+            "id": "anexo-sintetico",
+            "nome": "plano.pdf",
+            "tipo": "application/pdf",
+            "tamanho": 10,
+            "linkDoDrive": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "calendários do Google de uma conta",
+    "consulta": "calendariosDoGoogle",
+    "status": 200,
+    "servico": {
+      "data": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Calendário sintético",
+          "visible": true,
+          "version": 1,
+          "carregando": false,
+          "atrasadaDesde": null
+        }
+      ]
+    },
+    "pagina": {
+      "dados": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "nome": "Calendário sintético",
+          "visible": true,
+          "version": 1,
+          "carregando": false,
+          "atrasadaDesde": null
+        }
+      ]
+    }
+  },
+  {
+    "caso": "recibo aplicado das escolhas e desligamentos do Google",
+    "comandos": [
+      "desconectarServico",
+      "desligarAgendaDoGoogle",
+      "desligarFotosDoGoogle",
+      "desligarDriveDoGoogle",
+      "escolherCalendarioDoGoogle"
+    ],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 2,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c02",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c01",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 2,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
   }
 ]

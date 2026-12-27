@@ -17,7 +17,7 @@ import {
   prepararListaDoGoogle,
   publicarCalendariosDoGoogle,
 } from "./calendarios-google.ts";
-import { travarDiario } from "./diario-google.ts";
+import { soltarArquivosDoGoogle, travarDiario } from "./diario-google.ts";
 import {
   desistirDosEventos,
   type EventosPreparados,
@@ -207,7 +207,10 @@ export async function encerrarRevogacao(
 ) {
   const { banco, titular } = contexto;
   await fontes.segredos.apagar(banco, titular, conexao.id);
-  if (conexao.servico === GOOGLE) await apagarCalendariosDoGoogle(contexto, conexao.id);
+  if (conexao.servico === GOOGLE) {
+    await apagarCalendariosDoGoogle(contexto, conexao.id);
+    await soltarArquivosDoGoogle(contexto, conexao.id);
+  }
   // Um retorno já em curso ainda precisa dar destino à credencial que o provedor emitir.
   await banco
     .updateTable("connection_requests")

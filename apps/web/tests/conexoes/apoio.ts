@@ -51,7 +51,7 @@ export interface Bancada {
     servico: string,
     reconectar?: Id,
     origem?: string,
-    finalidade?: "drive" | "drive_amplo" | "fotos",
+    finalidade?: "drive" | "drive_amplo" | "fotos" | "gmail",
   ): Promise<Response>;
   voltarNaApi(pessoa: Pessoa, servico: string, volta: string): Promise<Response>;
   abrirSeletorNaApi(pessoa: Pessoa, conexao: Id): Promise<Response>;
@@ -73,7 +73,7 @@ export interface Bancada {
     pessoa: Pessoa,
     servico: string,
     reconectar?: Id,
-    finalidade?: "drive" | "drive_amplo" | "fotos",
+    finalidade?: "drive" | "drive_amplo" | "fotos" | "gmail",
   ): Promise<string>;
   concluir(pessoa: Pessoa, servico: string, volta: string): ReturnType<Conexoes["concluir"]>;
   fechar(): Promise<void>;

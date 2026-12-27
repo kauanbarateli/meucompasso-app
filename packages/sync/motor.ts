@@ -1280,12 +1280,14 @@ export function criarMotor({
 
   /**
    * A mesma operação serve de novo enquanto o servidor não respondeu sobre ela e nada no que
-   * iria mudou: se ela já chegou, o recibo volta, e não há dois efeitos.
+   * iria mudou: se ela já chegou, o recibo volta, e não há dois efeitos. «Anterior desconhecida»
+   * só pede operação nova quando a citada saiu da fila: enquanto está nela, sai antes.
    */
   function serveDeNovo(
     pendencia: Pendencia,
     visto: OutroLado | null,
     { horaDoServidor, epoca }: Marcos,
+    naFila: readonly Pendencia[],
   ) {
     const { comando, recibo, recusa } = pendencia;
     if (semRecibo(pendencia, horaDoServidor) || versaoRepetida(pendencia, epoca)) return false;
@@ -1294,7 +1296,10 @@ export function criarMotor({
       comando.after === null &&
       visto !== null &&
       comando.observed_version !== visto.version;
-    return !recibo && recusa?.code !== "operacao_anterior_desconhecida" && !outraVersao;
+    const semCitada =
+      recusa?.code === "operacao_anterior_desconhecida" &&
+      !naFila.some((outra) => outra.comando.operation_id === comando.after);
+    return !recibo && !semCitada && !outraVersao;
   }
 
   function desfazer(recebido: string): Promise<void> {
@@ -1432,7 +1437,7 @@ export function criarMotor({
       }
       const aSair = vivas.filter((p) => p.estado !== "recebido");
       const marcos = tx.marcos();
-      const mesmas = aSair.every((p) => serveDeNovo(p, visto, marcos));
+      const mesmas = aSair.every((p) => serveDeNovo(p, visto, marcos, naFila));
       if (comoNova || correcoes || !mesmas) {
         const anteriores = mesmaCadeia(naFila.slice(0, primeira), parte);
         const camposExibidos =

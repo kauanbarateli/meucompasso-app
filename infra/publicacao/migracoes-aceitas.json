@@ -134,6 +134,11 @@
       "arquivo": "202612271640_painel_nunca_desliga.sql",
       "sha256": "e241b341fcc86b3fdc37396576f58bfc0c60f6c271e4289ecee256f0ae2c8aa6",
       "motivo": "A regra só recusa desligar o Painel, que nenhuma tela oferece desligar. A tabela é da operação e tem poucas linhas; nada foi publicado."
+    },
+    {
+      "arquivo": "202612271650_revisao_no_diagnostico.sql",
+      "sha256": "c79a646031e16645e4349aa737500ce8332f2ec8032f0010fd481b6f7093f2ab",
+      "motivo": "Troca a regra das chaves do diagnóstico por outra mais larga, com NOT VALID, e o VALIDATE vem em arquivo separado. Aceita antes da primeira publicação na produção: nada foi publicado."
     }
   ],
   "horarioRepetido": [

@@ -39,6 +39,7 @@ import {
   verificarDestino,
 } from "./dominio.ts";
 
+import { consultasDoGmail, type FontesDoGmail } from "./lib/gmail.ts";
 import { inventario } from "./lib/inventario.ts";
 import { arquivoVinculavel } from "./lib/vinculavel.ts";
 
@@ -395,7 +396,7 @@ export async function cabecalhoDaTranscricao(banco: Transacao, titular: Id, id: 
 /** Revisão sem o conteúdo, usada para recusar um pedido preparado sobre outra versão. */
 export async function revisaoDaTranscricao(banco: Transacao, titular: Id, id: string) {
   const { rows } = await sql<{ revision: number }>`
-    SELECT (t.content->>'revision')::integer AS revision FROM drive_transcripts t
+    SELECT t.version AS revision FROM drive_transcripts t
     JOIN drive_entries e ON e.owner_id=t.owner_id AND e.id=t.id
     WHERE t.owner_id=${titular} AND t.id=${id} AND e.trash_id IS NULL
   `.execute(banco);
@@ -785,6 +786,7 @@ export function criarArquivosNoServidor(opcoes?: {
   disponivel?: boolean;
   banco?: Banco;
   armazenamento?: ArmazenamentoDeArquivos;
+  gmail?: FontesDoGmail;
 }) {
   return definirServidor({
     id: "arquivos",
@@ -808,6 +810,7 @@ export function criarArquivosNoServidor(opcoes?: {
       esvaziarLixeiraDoDrive,
     },
     consultas: {
+      ...(opcoes?.gmail && consultasDoGmail(opcoes.gmail)),
       drive: {
         capacidade: LER,
         entrada: semParametros,

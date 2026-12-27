@@ -394,7 +394,7 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   const resumo = createHmac("sha256", fontes.chave).update(canonico(conteudo)).digest();
 
   // Trava a linha até o fim: é o que ordena as gravações do titular.
-  const numeroAnterior = await travarContadorDeMudancas(contexto);
+  await travarContadorDeMudancas(contexto);
   const camposEnviados = Object.fromEntries(
     Object.entries(envelope.changes).map(([campo, mudanca]) => [campo, mudanca.next]),
   );
@@ -424,15 +424,11 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   let { gravar, ...decisao } = decidido;
   const { entidade } = comando;
   let numero: number | null = null;
-  let anteriorAoGravar = numeroAnterior;
 
   const outro = gravar && (await junto?.());
   if (outro) {
     const feito = await executarJunto(outro, pedido, fontes);
-    if (feito.result === "applied") {
-      // O outro registro já levou um número do diário: este vem depois dele.
-      anteriorAoGravar = await travarContadorDeMudancas(contexto);
-    } else {
+    if (feito.result !== "applied") {
       gravar = undefined;
       decisao = {
         result: "rejected",
@@ -444,9 +440,10 @@ export async function executarComando(pedido: Pedido, fontes: Fontes): Promise<R
   }
 
   if (gravar) {
-    numero = anteriorAoGravar + 1;
     const tambem = (await tambemMudam?.()) ?? [];
     await gravar();
+    // Só agora: o registro que vai junto e o que o módulo anota ao gravar já levaram números.
+    numero = (await travarContadorDeMudancas(contexto)) + 1;
     if (comando.invalidarPasses) {
       const recurso = recursoDeclarado(camposEnviados, comando.invalidarPasses.campoRecurso);
       if (!modulo || !recurso) throw new Recusa("invalido");

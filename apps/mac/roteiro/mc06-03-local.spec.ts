@@ -78,7 +78,8 @@ test("cria pela lista sem rede", async ({ page }) => {
     .toContain("Nova sem rede");
 });
 
-test("uma alteração nova na fila retira a confirmação antiga da lista", async ({ page }) => {
+/** A lista com um "Iniciar" sem resposta, esperando a confirmação. */
+async function comConfirmacaoPendente(page: import("@playwright/test").Page) {
   await page.goto("/?cor6=lista");
   await page.evaluate(() => window.cor6.prepararTarefa());
   await expect
@@ -87,17 +88,23 @@ test("uma alteração nova na fila retira a confirmação antiga da lista", asyn
   await expect(page.getByRole("button", { name: "Tarefa para editar", exact: true })).toBeVisible();
   await page.evaluate(() => {
     window.cor6.falhas.push("sem_resposta");
-    window.cor6.falharGravacao = true;
   });
-  await page
-    .getByRole("combobox", { name: "Ações de Tarefa para editar" })
-    .selectOption({ label: "Iniciar" });
+  await escolher(page, "Iniciar");
   await expect(page.getByRole("button", { name: "Confirmar alteração anterior" })).toBeVisible();
+}
+
+const escolher = (page: import("@playwright/test").Page, acao: string) =>
+  page.getByRole("combobox", { name: "Ações de Tarefa para editar" }).selectOption({ label: acao });
+
+async function ficarSemRede(page: import("@playwright/test").Page) {
   await page.evaluate(() => window.cor6.mudarRede(false));
   await expect(page.locator('[data-rede-do-ensaio="offline"]')).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Ações de Tarefa para editar" })
-    .selectOption({ label: "Concluir" });
+}
+
+test("uma alteração nova na fila retira a confirmação antiga da lista", async ({ page }) => {
+  await comConfirmacaoPendente(page);
+  await ficarSemRede(page);
+  await escolher(page, "Concluir");
   await expect
     .poll(() => page.evaluate(() => JSON.stringify(window.cor6.mudancasDoMotor)))
     .toContain("concluirTarefa");
@@ -105,6 +112,32 @@ test("uma alteração nova na fila retira a confirmação antiga da lista", asyn
     .poll(() => page.evaluate(() => JSON.stringify(window.cor6.fila())))
     .toContain("concluirTarefa");
   await expect(page.getByRole("button", { name: "Confirmar alteração anterior" })).toHaveCount(0);
+  expect(await page.evaluate(() => window.cor6.envios.map(({ command }) => command))).toEqual([
+    "iniciarTarefa",
+  ]);
+});
+
+test("com confirmação pendente, o disco que falha na ação nova é dito", async ({ page }) => {
+  await comConfirmacaoPendente(page);
+  await ficarSemRede(page);
+  await page.evaluate(() => {
+    window.cor6.falharGravacao = true;
+  });
+  await escolher(page, "Concluir");
+  await expect(page.getByRole("alert")).toBeVisible();
+  // Nada foi guardado, e a confirmação do primeiro pedido continua.
+  expect(await page.evaluate(() => JSON.stringify(window.cor6.fila()))).not.toContain(
+    "concluirTarefa",
+  );
+  await expect(page.getByRole("button", { name: "Confirmar alteração anterior" })).toBeVisible();
+});
+
+test("com confirmação pendente e rede, outra ação diz por que não saiu", async ({ page }) => {
+  await comConfirmacaoPendente(page);
+  await escolher(page, "Concluir");
+  await expect(page.getByRole("alert")).toContainText(
+    "Confirme a alteração anterior antes de fazer outra.",
+  );
   expect(await page.evaluate(() => window.cor6.envios.map(({ command }) => command))).toEqual([
     "iniciarTarefa",
   ]);

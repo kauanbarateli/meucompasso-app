@@ -2589,5 +2589,70 @@
       "commands": [{ "id": "tarefas.nova", "name": "Nova tarefa", "shortcut": "Alt+Shift+KeyT" }],
       "account": "conta-a"
     }
+  },
+  {
+    "caso": "pesquisa de Gmail com campos fechados",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "pesquisarGmail",
+      "params": {
+        "texto": "plano sintético",
+        "comAnexo": "true",
+        "contas": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a21"
+      }
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Gmail recusa campo extra",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "pesquisarGmail",
+      "params": {
+        "texto": "plano",
+        "corpo": "não"
+      }
+    }
+  },
+  {
+    "caso": "mensagem do Gmail sem conta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "mensagemGmail",
+      "params": {
+        "mensagem": "msg-sintetica"
+      }
+    }
+  },
+  {
+    "caso": "previsão do resumo com estimate 1",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "resumoDaReuniao",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "estimate": "1"
+      }
+    }
+  },
+  {
+    "caso": "previsão do resumo com estimate 2",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "resumoDaReuniao",
+      "params": {
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "estimate": "2"
+      }
+    }
   }
 ]

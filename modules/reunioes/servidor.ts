@@ -38,6 +38,7 @@ import {
   type AutorizacaoDeCalendario,
   type AutorizacaoManual,
   idDaPublicacao,
+  pedidoDeResumo,
   pedidoDeTranscricao,
   pedidoDeTrechos,
   type Transcricao,
@@ -74,6 +75,25 @@ export async function apagarDerivadosDaTranscricao(
   await sql`UPDATE meeting_summary_state SET status = 'desatualizado', source_revision = ${novaRevisao},
       request_id = NULL, estimated_cents = NULL, version = version + 1, changed_at = ${contexto.agora}, changed_channel = 'trabalho'
     WHERE owner_id = ${contexto.titular} AND id = ${transcricao}`.execute(contexto.banco);
+}
+
+/** A retomada não depende de um trabalho que a limpeza já tenha removido. */
+export async function retomarResumosDaReuniao(contexto: Contexto) {
+  await travarContadorDeMudancas(contexto);
+  await sql`
+    UPDATE meeting_summary_state s SET status='falhou', request_id=NULL, version=s.version+1,
+      changed_at=${contexto.agora}, changed_channel='trabalho'
+    WHERE s.owner_id=${contexto.titular} AND s.status IN ('gerando','executando')
+      AND NOT EXISTS (
+        SELECT 1 FROM jobs j WHERE j.owner_id=s.owner_id AND j.id=s.request_id
+          AND j.kind='assistente' AND j.entity_type='resumo_reuniao'
+          AND (
+            (j.status='running' AND j.lease_until > ${contexto.agora})
+            OR (s.status='gerando' AND (j.status='pending' OR
+              (j.status='canceled' AND j.error_code='modulo_desativado')))
+          )
+      )
+  `.execute(contexto.banco);
 }
 
 export const CAPACIDADE_DE_PUBLICACAO = "transcricoes.publicar";
@@ -873,11 +893,12 @@ export function criarReunioesNoServidor(
   aoAlterarRegra?: AoAlterarRegra,
   fonte?: FonteDeOcorrenciasDeTranscricao,
 ) {
-  const resumoDaReuniao: Consulta<{ id: string }, unknown> = {
+  const resumoDaReuniao: Consulta<{ id: string; estimate?: "1" | undefined }, unknown> = {
     soNoAplicativo: true,
     capacidadeDoAplicativo: "arquivos:ler",
-    entrada: pedidoDeTranscricao,
-    carregar: (contexto, { id }) => consultarResumo(contexto, identificador(id), prever),
+    entrada: pedidoDeResumo,
+    carregar: (contexto, { id, estimate }) =>
+      consultarResumo(contexto, identificador(id), estimate === "1" ? prever : undefined),
     montar: (dados) => dados,
   };
   return definirServidor({
@@ -891,6 +912,7 @@ export function criarReunioesNoServidor(
       },
       pausar: SEM_PENDENCIAS,
       async retomar(contexto) {
+        await retomarResumosDaReuniao(contexto);
         await reabrirCancelados(contexto, "reunioes");
         await sql`UPDATE jobs SET status='pending', attempts=0, finished_at=NULL, version=version+1,
           error_type=NULL, error_code=NULL WHERE owner_id=${contexto.titular}

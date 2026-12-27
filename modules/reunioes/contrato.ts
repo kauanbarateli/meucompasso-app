@@ -154,6 +154,10 @@ export function validarAutorizacao(entrada: unknown) {
 }
 
 export const pedidoDeTranscricao = z.strictObject({ id: idDaPublicacao });
+export const pedidoDeResumo = z.strictObject({
+  id: idDaPublicacao,
+  estimate: z.literal("1").optional(),
+});
 export const pedidoDeTrechos = z.strictObject({
   id: idDaPublicacao,
   offset: z.coerce.number().int().min(0).max(100_000).default(0),

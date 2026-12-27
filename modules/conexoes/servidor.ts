@@ -54,6 +54,7 @@ import {
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
 import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
 import { comandoDesligarDrive } from "./lib/desligar-drive.ts";
+import { comandoDesligarGmail } from "./lib/desligar-gmail.ts";
 import { limparEventosVencidos } from "./lib/eventos-google.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
 import { comandoDesligarFotos, consultaDeFotoDoParticipante } from "./lib/fotos.ts";
@@ -172,6 +173,7 @@ function definirModulo(fontes: FontesDoModulo) {
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),
       desligarAgendaDoGoogle: comandoDesligarAgenda,
+      desligarGmailDoGoogle: comandoDesligarGmail,
       desligarFotosDoGoogle: comandoDesligarFotos,
       desligarDriveDoGoogle: comandoDesligarDrive(fontes),
       registrarArquivoGoogle: registrarArquivoGoogle(fontes),

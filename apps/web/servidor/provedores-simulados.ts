@@ -3,6 +3,7 @@ import { criarClickUpSimulado } from "@app/conectores/clickup/simulador";
 import { criarServicoDeAvisosSimulado } from "@app/conectores/clickup/simulador-de-avisos";
 import { ESCOPO_FOTOS_SIMULADO } from "@app/conectores/google/fotos";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
+import { criarGmailSimulado } from "@app/conectores/google/simulador-gmail";
 import { criarProvedorSimulado } from "@app/conectores/simulador-autorizacao";
 import { type Provedor, provedorDoGoogle } from "@app/conexoes/servidor";
 import type { ProvedorDeDesenvolvimento } from "./registro-provedores.ts";
@@ -77,6 +78,59 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
           ]
         : [],
   });
+  const gmailHabilitado = process.env.GMAIL_SIMULADOR_HABILITADO === "1";
+  const gmail = criarGmailSimulado();
+  const renovacoesDoGmail = new Map<string, string>();
+  function registrarGmail(acesso: string, identidade: string) {
+    gmail.registrar(acesso, [
+      {
+        id: "mensagem-sintetica",
+        assunto: "Plano de ensino",
+        remetente: "docente@example.invalid",
+        data: "2026-12-01",
+        texto: `Olá, conta ${identidade}.`,
+        html: null,
+        anexos: [
+          {
+            id: "anexo-sintetico",
+            nome: "plano.pdf",
+            tipo: "application/pdf",
+            tamanho: 128,
+            linkDoDrive: null,
+          },
+        ],
+      },
+      {
+        id: "mensagem-hostil-sintetica",
+        assunto: "Mensagem hostil sintética",
+        remetente: "sintetico@example.invalid",
+        data: "2026-12-02",
+        texto: "",
+        html: '<script>window.top.golpe = true</script><img src="https://rastreador.invalid/p" onerror="alert(1)"><svg onload="alert(1)"></svg><form action="https://rastreador.invalid"><input></form><meta http-equiv="refresh" content="0;url=https://rastreador.invalid"><base href="https://rastreador.invalid"><div style="background:url(https://rastreador.invalid/css)">Texto sintético</div><a href="javascript:alert(1)">ruim</a><a href="data:text/html,teste">ruim</a>',
+        anexos: [],
+      },
+    ]);
+  }
+  const autorizadorGoogle = {
+    ...google,
+    async trocar(...args: Parameters<typeof google.trocar>) {
+      const resposta = await google.trocar(...args);
+      if (resposta.situacao === "concedido") {
+        registrarGmail(resposta.acesso, resposta.identidade.id);
+        if (resposta.renovacao) renovacoesDoGmail.set(resposta.renovacao, resposta.identidade.id);
+      }
+      return resposta;
+    },
+    async renovar(credencial: string, sinal: AbortSignal) {
+      const identidade = renovacoesDoGmail.get(credencial);
+      const resposta = await google.renovar(credencial, sinal);
+      if (identidade && resposta.situacao === "renovado") {
+        registrarGmail(resposta.acesso, identidade);
+        if (resposta.renovacao) renovacoesDoGmail.set(resposta.renovacao, identidade);
+      }
+      return resposta;
+    },
+  };
   const simulado = criarClickUpSimulado();
   const autorizador = criarProvedorSimulado({ endereco: `${origem}/simulacao-conexoes/clickup` });
   const renovacoes = new Map<string, string>();
@@ -155,10 +209,17 @@ export function provedoresSimulados(origem: string): readonly ProvedorDeDesenvol
   return [
     ...genericos,
     {
-      ...provedorDoGoogle(google, google.transportar),
-      autorizador: google,
+      ...provedorDoGoogle(autorizadorGoogle, google.transportar, undefined, false, gmailHabilitado),
+      autorizador: autorizadorGoogle,
+      ...(gmailHabilitado && { transporteGmail: gmail.transporte }),
       permissoes: [
-        ...provedorDoGoogle(google, google.transportar).permissoes,
+        ...provedorDoGoogle(
+          autorizadorGoogle,
+          google.transportar,
+          undefined,
+          false,
+          gmailHabilitado,
+        ).permissoes,
         {
           id: "consultar_fotos",
           nome: "Fotos dos participantes",

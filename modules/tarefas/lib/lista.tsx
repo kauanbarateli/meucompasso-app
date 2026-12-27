@@ -562,10 +562,14 @@ export function ListaDeTarefas({
     if (bloqueada) return;
     if (emEnvio.current.has(tarefa.id)) return;
     setErro(null);
+    const jaPendia = pendentes.current.get(tarefa.id);
     try {
       if (await executar(tarefa, acao)) requestAnimationFrame(() => focarTarefa(tarefa.id));
     } catch (falha) {
-      if (!pendentes.current.has(tarefa.id))
+      // O envio desta vez que ficou sem resposta já aparece em "Confirmar alteração anterior". A
+      // recusa de outra ação, com uma confirmação pendente, precisa ser dita: nada foi guardado.
+      const pendencia = pendentes.current.get(tarefa.id);
+      if (!pendencia || pendencia === jaPendia)
         setErro(falha instanceof Error ? falha.message : "Não foi possível atualizar.");
     }
   };

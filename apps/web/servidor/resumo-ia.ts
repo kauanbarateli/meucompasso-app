@@ -2,8 +2,9 @@ import { transcricaoParaIa } from "@app/arquivos/servidor";
 import { criarAssistente, moduloDoAssistente } from "@app/assistente/servidor";
 import { type Id, identificador } from "@app/base/identificadores";
 import { dividirFalas, lerResumo } from "@app/reunioes/dominio";
+import { retomarResumosDaReuniao } from "@app/reunioes/servidor";
 import { desativadoPelaPessoa, exigirModuloLigado } from "@app/servidor/interruptores";
-import type { Contexto, ModuloNoServidor, Trabalho } from "@app/servidor/modulo";
+import type { Alvo, Contexto, ModuloNoServidor, Trabalho } from "@app/servidor/modulo";
 import { travarContadorDeMudancas } from "@app/servidor/modulo";
 import { sql } from "kysely";
 
@@ -27,7 +28,7 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
       {
         modulo: "arquivos",
         titulo: "Drive",
-        dados: "Texto dos arquivos escolhidos.",
+        dados: "Texto dos arquivos escolhidos, incluindo transcrições de reuniões.",
         async ler(contexto: Contexto, registros: readonly Id[]) {
           if (registros.length !== 1 || !registros[0]) return null;
           const transcricao = await transcricaoParaIa(
@@ -64,7 +65,9 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
     transcricao: Id;
     confirmar: ((contexto: Contexto) => Promise<boolean>) | null;
   };
-  const trabalho: Trabalho<Preparado | undefined> = {
+  const trabalho: Trabalho<Preparado | undefined> & {
+    desistir(contexto: Contexto, alvo: Alvo): Promise<void>;
+  } = {
     async permitido(contexto) {
       await exigirModuloLigado(undefined, { id: "reunioes" }, contexto);
       return true;
@@ -111,6 +114,29 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
         fontes: [{ fonte: { modulo: "arquivos" }, registros: [id] }],
         operacao: "resumo_reuniao",
         maximoEmCentavos: tomada.estimated_cents,
+        async podeEnviar(contexto, carga) {
+          if (
+            (await desativadoPelaPessoa(contexto, "assistente")) ||
+            (await desativadoPelaPessoa(contexto, "reunioes"))
+          )
+            return false;
+          const atual = await transcricaoParaIa(contexto.banco, contexto.titular, id);
+          if (!atual || atual.revision !== tomada.source_revision) return false;
+          const partes = dividirFalas(
+            atual.utterances.map(({ id, text }) => ({ id, texto: text })),
+            16000,
+          ).map((parte) => JSON.stringify(parte));
+          if (
+            partes.length !== carga.length ||
+            partes.some((parte, i) => parte !== carga[i]?.texto)
+          )
+            return false;
+          const { rows } = await sql`
+            SELECT 1 FROM meeting_summary_state WHERE owner_id=${contexto.titular} AND id=${id}
+              AND request_id=${request} AND status='executando' AND source_revision=${tomada.source_revision}
+          `.execute(contexto.banco);
+          return rows.length === 1;
+        },
         interpretar: (texto) => texto,
         adiar: (confirmar) => {
           preparo.confirmar = confirmar;
@@ -131,7 +157,10 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
           );
           if (!pontos) throw new Error("Resposta inválida.");
           await sql`INSERT INTO meeting_derivatives (owner_id,id,transcript_id,source_revision,kind,content,created_at)
-            VALUES (${contexto.titular},${request},${id},${tomada.source_revision},'resumo',${JSON.stringify({ pontos })}::jsonb,${contexto.agora})`.execute(
+            VALUES (${contexto.titular},${request},${id},${tomada.source_revision},'resumo',${JSON.stringify({ pontos })}::jsonb,${contexto.agora})
+            ON CONFLICT (owner_id, transcript_id) WHERE kind='resumo'
+            DO UPDATE SET content=EXCLUDED.content, source_revision=EXCLUDED.source_revision,
+              created_at=EXCLUDED.created_at, version=meeting_derivatives.version+1`.execute(
             contexto.banco,
           );
           await sql`UPDATE meeting_summary_state SET status='pronto', version=version+1, changed_at=${contexto.agora}, changed_channel='trabalho'
@@ -142,19 +171,31 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
       });
       return preparo;
     },
+    async desistir(contexto, alvo) {
+      if (alvo.tipo !== "resumo_reuniao") return;
+      await travarContadorDeMudancas(contexto);
+      await sql`UPDATE meeting_summary_state SET status='falhou', request_id=NULL, version=version+1,
+        changed_at=${contexto.agora}, changed_channel='trabalho'
+        WHERE owner_id=${contexto.titular} AND request_id=${alvo.id} AND status IN ('gerando','executando')`.execute(
+        contexto.banco,
+      );
+    },
     async gravar(contexto, _alvo, _acoes, preparado) {
       if (!preparado) return;
       const id = preparado.transcricao;
       await travarContadorDeMudancas(contexto);
       let gravou = false;
       if (preparado.confirmar) {
-        await sql`SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
-        try {
-          gravou = await preparado.confirmar(contexto);
-          await sql`RELEASE SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
-        } catch {
-          await sql`ROLLBACK TO SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
-          await sql`RELEASE SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+        for (let tentativa = 0; tentativa < 2; tentativa++) {
+          await sql`SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+          try {
+            gravou = await preparado.confirmar(contexto);
+            await sql`RELEASE SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+            break;
+          } catch {
+            await sql`ROLLBACK TO SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+            await sql`RELEASE SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+          }
         }
       }
       if (!gravou) {
@@ -167,10 +208,15 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
   };
   return {
     prever,
-    modulo: moduloDoAssistente(politica, { trabalho }),
+    modulo: moduloDoAssistente(politica, { trabalho, retomarTrabalho: retomarResumosDaReuniao }),
     moduloComPerguntas: (opcoes: {
       modulos: readonly ModuloNoServidor[];
       desligado: (modulo: string) => Promise<unknown>;
-    }) => moduloDoAssistente(politica, { ...opcoes, trabalho }),
+    }) =>
+      moduloDoAssistente(politica, {
+        ...opcoes,
+        trabalho,
+        retomarTrabalho: retomarResumosDaReuniao,
+      }),
   };
 }

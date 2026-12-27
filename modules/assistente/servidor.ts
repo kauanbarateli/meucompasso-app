@@ -96,6 +96,7 @@ export function moduloDoAssistente(
     modulos?: readonly ModuloNoServidor[];
     desligado?: (modulo: string) => Promise<unknown>;
     trabalho?: Trabalho;
+    retomarTrabalho?: (contexto: Contexto) => Promise<void>;
   } = {},
 ) {
   const { trabalho } = opcoes;
@@ -112,7 +113,10 @@ export function moduloDoAssistente(
       },
       pausar: SEM_PENDENCIAS,
       retomar: trabalho
-        ? (contexto: Contexto) => reabrirCancelados(contexto, "assistente")
+        ? async (contexto: Contexto) => {
+            await opcoes.retomarTrabalho?.(contexto);
+            await reabrirCancelados(contexto, "assistente");
+          }
         : SEM_PENDENCIAS,
     },
     inventario,

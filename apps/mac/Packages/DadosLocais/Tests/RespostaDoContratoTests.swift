@@ -125,6 +125,20 @@ final class RespostaDoContratoTests: XCTestCase {
         XCTAssertEqual(Servidor.pedidos.count, enviados)
     }
 
+    func testPesquisaDoGmailEnviaTermoSomenteNoCorpo() async throws {
+        let sessao = URLSessionConfiguration.ephemeral
+        sessao.protocolClasses = [Servidor.self]
+        let cliente = try XCTUnwrap(ClienteDaAPI(
+            origem: URL(string: "http://127.0.0.1:3201")!, portador: PortadorDeMentira(),
+            versoes: VersoesDoApp(app: "0.1.0", contrato: 1), sessao: sessao))
+        Servidor.responder(200, #"{"data":{"disponivel":true,"resultados":[]}}"#)
+        _ = await cliente.consultar("pesquisarGmail", parametros: ["texto": "termo reservado"], tela: 1)
+        let pedido = try XCTUnwrap(Servidor.pedidos.last)
+        XCTAssertEqual(pedido.metodo, "POST")
+        XCTAssertEqual(pedido.url, "http://127.0.0.1:3201/api/v1/consultas/pesquisarGmail")
+        XCTAssertEqual(pedido.objeto, ["texto": "termo reservado"] as NSDictionary)
+    }
+
     func testConsultaDeForaSemRedeDizQueFaltaInternet() async throws {
         let sessao = URLSessionConfiguration.ephemeral
         sessao.protocolClasses = [Servidor.self]

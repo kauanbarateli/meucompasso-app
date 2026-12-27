@@ -430,18 +430,14 @@
       "additionalProperties": false,
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "name": {
-                "const": "resumoDaReuniao"
-              }
-            }
-          },
+          "if": { "properties": { "name": { "const": "resumoDaReuniao" } } },
           "then": {
             "required": ["params"],
             "properties": {
               "params": {
-                "required": ["id"]
+                "required": ["id"],
+                "additionalProperties": false,
+                "properties": { "id": { "$ref": "#/$defs/id" }, "estimate": { "const": "1" } }
               }
             }
           }
@@ -502,15 +498,21 @@
               "detalheDoProjeto",
               "detalheDaTranscricao",
               "candidatosDeVinculoDeTranscricao",
-              "resumoDaReuniao",
               "faturasDoCartao",
               "projetoDaTarefa",
-              "reservasDaTarefa"
+              "reservasDaTarefa",
+              "resumoDaReuniao"
             ]
           }
         }
       },
       "then": {
+        "allOf": [
+          {
+            "if": { "properties": { "name": { "not": { "const": "resumoDaReuniao" } } } },
+            "then": { "properties": { "params": { "not": { "required": ["estimate"] } } } }
+          }
+        ],
         "properties": {
           "params": {
             "additionalProperties": false,
@@ -518,7 +520,8 @@
             "properties": {
               "id": {
                 "$ref": "#/$defs/id"
-              }
+              },
+              "estimate": { "const": "1" }
             }
           }
         }
@@ -951,8 +954,63 @@
                                           }
                                         },
                                         "else": {
-                                          "properties": {
-                                            "params": false
+                                          "if": {
+                                            "properties": { "name": { "const": "pesquisarGmail" } }
+                                          },
+                                          "then": {
+                                            "properties": {
+                                              "params": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "texto": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "remetente": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 254
+                                                  },
+                                                  "depois": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                                                  },
+                                                  "antes": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                                                  },
+                                                  "comAnexo": { "enum": ["true", "false"] },
+                                                  "listar": { "const": "true" },
+                                                  "contas": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,2}$"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "else": {
+                                            "if": {
+                                              "properties": { "name": { "const": "mensagemGmail" } }
+                                            },
+                                            "then": {
+                                              "required": ["params"],
+                                              "properties": {
+                                                "params": {
+                                                  "additionalProperties": false,
+                                                  "required": ["conta", "mensagem"],
+                                                  "properties": {
+                                                    "conta": { "$ref": "#/$defs/id" },
+                                                    "mensagem": {
+                                                      "type": "string",
+                                                      "pattern": "^[A-Za-z0-9_-]{1,200}$"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "else": { "properties": { "params": false } }
                                           }
                                         }
                                       }

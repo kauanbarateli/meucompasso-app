@@ -169,10 +169,18 @@ it.each(casos)("$name no serviço", async ({ kind, body, code }) => {
     kind === "transcript"
       ? await publicar({ ...dados, publicationId } as typeof exemplo)
       : await enviar("PUT", caminho(publicationId), tokenA, dados);
-  expect(resposta.status).toBe(code === "calendario_indisponivel" ? 403 : code ? 422 : 200);
+  // O caso do contrato valida a forma; esta bancada não tem instalação, regra nem ocorrência.
+  // A autorização completa e seu isolamento são provados em pareamento-timbro.banco.test.ts.
+  const codeDoServico =
+    !code && kind === "authorization" && "mode" in body && body.mode === "calendar"
+      ? "calendario_indisponivel"
+      : code;
+  expect(resposta.status).toBe(
+    codeDoServico === "calendario_indisponivel" ? 403 : codeDoServico ? 422 : 200,
+  );
   const corpo = await resposta.json();
-  if (code) {
-    expect(corpo).toEqual({ code, requestId: expect.any(String) });
+  if (codeDoServico) {
+    expect(corpo).toEqual({ code: codeDoServico, requestId: expect.any(String) });
     const estado = await enviar("GET", caminho(publicationId), tokenA);
     if (kind === "transcript") {
       expect(await estado.json()).toMatchObject({ status: "authorized" });
@@ -1061,9 +1069,12 @@ it("republicar apaga o resumo gerado na mesma transação da revisão", async ()
   };
   const consultar = async () => {
     const resposta = await apiDaConta.tratar(
-      new Request(`${ORIGEM}/api/v1/consultas/resumoDaReuniao?id=${primeira.documento}`, {
-        headers: a.cabecalhos,
-      }),
+      new Request(
+        `${ORIGEM}/api/v1/consultas/resumoDaReuniao?id=${primeira.documento}&estimate=1`,
+        {
+          headers: a.cabecalhos,
+        },
+      ),
     );
     expect(resposta.status).toBe(200);
     return (await resposta.json()).data;
