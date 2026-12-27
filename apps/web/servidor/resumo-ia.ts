@@ -1,0 +1,176 @@
+import { transcricaoParaIa } from "@app/arquivos/servidor";
+import { criarAssistente, moduloDoAssistente } from "@app/assistente/servidor";
+import { type Id, identificador } from "@app/base/identificadores";
+import { dividirFalas, lerResumo } from "@app/reunioes/dominio";
+import { desativadoPelaPessoa, exigirModuloLigado } from "@app/servidor/interruptores";
+import type { Contexto, ModuloNoServidor, Trabalho } from "@app/servidor/modulo";
+import { travarContadorDeMudancas } from "@app/servidor/modulo";
+import { sql } from "kysely";
+
+type Ambiente = Parameters<typeof criarAssistente>[0];
+
+/** Liga a fonte pela porta de Arquivos; o Assistente decide se ela pode ser lida e enviada. */
+export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">) {
+  const politica: Ambiente = {
+    ...ambiente,
+    fontes: [
+      {
+        modulo: "tarefas",
+        titulo: "Tarefas",
+        dados: "Títulos, descrições e prazos das tarefas escolhidas.",
+      },
+      {
+        modulo: "biblioteca",
+        titulo: "Biblioteca",
+        dados: "Dados dos livros e dos registros de leitura escolhidos.",
+      },
+      {
+        modulo: "arquivos",
+        titulo: "Drive",
+        dados: "Texto dos arquivos escolhidos.",
+        async ler(contexto: Contexto, registros: readonly Id[]) {
+          if (registros.length !== 1 || !registros[0]) return null;
+          const transcricao = await transcricaoParaIa(
+            contexto.banco,
+            contexto.titular,
+            registros[0],
+          );
+          if (!transcricao) return null;
+          return dividirFalas(
+            transcricao.utterances.map(({ id, text }) => ({ id, texto: text })),
+            16000,
+          ).map((parte) => JSON.stringify(parte));
+        },
+      },
+    ],
+    conexoes: [],
+  };
+  const ia = criarAssistente(politica);
+  const prever = async (contexto: Contexto, id: Id) => {
+    if (!contexto.temCapacidade?.("assistente.ler")) return { codigo: "indisponivel" as const };
+    if (
+      (await desativadoPelaPessoa(contexto, "assistente")) ||
+      (await desativadoPelaPessoa(contexto, "reunioes"))
+    )
+      return { codigo: "indisponivel" as const };
+    return ia.prever({
+      titular: contexto.titular,
+      fuso: contexto.fuso,
+      fontes: [{ fonte: { modulo: "arquivos" }, registros: [id] }],
+    });
+  };
+  type Preparado = {
+    request: Id;
+    transcricao: Id;
+    confirmar: ((contexto: Contexto) => Promise<boolean>) | null;
+  };
+  const trabalho: Trabalho<Preparado | undefined> = {
+    async permitido(contexto) {
+      await exigirModuloLigado(undefined, { id: "reunioes" }, contexto);
+      return true;
+    },
+    async preparar({ tipo, id: request }, ler) {
+      if (tipo !== "resumo_reuniao") return;
+      const pessoa = await ler(async ({ titular, fuso }) => ({ titular, fuso }));
+      const tomada = await ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
+        await travarContadorDeMudancas({
+          banco,
+          titular: pessoa.titular,
+          fuso: pessoa.fuso,
+          agora: ambiente.relogio.agora(),
+        });
+        const { rows } = await sql<{
+          transcript_id: string;
+          source_revision: number;
+          estimated_cents: number;
+        }>`
+          UPDATE meeting_summary_state SET status='executando', changed_at=${ambiente.relogio.agora()}, changed_channel='trabalho'
+          WHERE owner_id=${pessoa.titular} AND request_id=${request} AND status='gerando'
+          RETURNING id AS transcript_id, source_revision, estimated_cents
+        `.execute(banco);
+        return rows[0] ?? null;
+      });
+      if (!tomada) {
+        // A retomada de uma posse vencida nunca repete uma chamada de custo incerto.
+        const anterior = await ler(async ({ banco, titular }) => {
+          const { rows } = await sql<{ id: string }>`
+            SELECT id FROM meeting_summary_state
+            WHERE owner_id=${titular} AND request_id=${request} AND status='executando'
+          `.execute(banco);
+          return rows[0] ?? null;
+        });
+        return anterior
+          ? { request, transcricao: identificador(anterior.id), confirmar: null }
+          : undefined;
+      }
+      const id = identificador(tomada.transcript_id);
+      const preparo: Preparado = { request, transcricao: id, confirmar: null };
+      await ia.executar({
+        titular: pessoa.titular,
+        fuso: pessoa.fuso,
+        fontes: [{ fonte: { modulo: "arquivos" }, registros: [id] }],
+        operacao: "resumo_reuniao",
+        maximoEmCentavos: tomada.estimated_cents,
+        interpretar: (texto) => texto,
+        adiar: (confirmar) => {
+          preparo.confirmar = confirmar;
+        },
+        async gravar(contexto, texto) {
+          const { rows } = await sql<{ request_id: string; source_revision: number }>`
+            SELECT request_id, source_revision FROM meeting_summary_state
+            WHERE owner_id=${contexto.titular} AND id=${id} AND status='executando' FOR UPDATE
+          `.execute(contexto.banco);
+          if (rows[0]?.request_id !== request || rows[0].source_revision !== tomada.source_revision)
+            throw new Error("Pedido substituído.");
+          const transcricao = await transcricaoParaIa(contexto.banco, contexto.titular, id);
+          if (!transcricao || transcricao.revision !== tomada.source_revision)
+            throw new Error("Revisão alterada.");
+          const pontos = lerResumo(
+            texto,
+            transcricao.utterances.map((fala) => fala.id),
+          );
+          if (!pontos) throw new Error("Resposta inválida.");
+          await sql`INSERT INTO meeting_derivatives (owner_id,id,transcript_id,source_revision,kind,content,created_at)
+            VALUES (${contexto.titular},${request},${id},${tomada.source_revision},'resumo',${JSON.stringify({ pontos })}::jsonb,${contexto.agora})`.execute(
+            contexto.banco,
+          );
+          await sql`UPDATE meeting_summary_state SET status='pronto', version=version+1, changed_at=${contexto.agora}, changed_channel='trabalho'
+            WHERE owner_id=${contexto.titular} AND id=${id} AND request_id=${request}`.execute(
+            contexto.banco,
+          );
+        },
+      });
+      return preparo;
+    },
+    async gravar(contexto, _alvo, _acoes, preparado) {
+      if (!preparado) return;
+      const id = preparado.transcricao;
+      await travarContadorDeMudancas(contexto);
+      let gravou = false;
+      if (preparado.confirmar) {
+        await sql`SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+        try {
+          gravou = await preparado.confirmar(contexto);
+          await sql`RELEASE SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+        } catch {
+          await sql`ROLLBACK TO SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+          await sql`RELEASE SAVEPOINT resultado_do_resumo`.execute(contexto.banco);
+        }
+      }
+      if (!gravou) {
+        await sql`UPDATE meeting_summary_state SET status='falhou',version=version+1,changed_at=${contexto.agora},changed_channel='trabalho'
+          WHERE owner_id=${contexto.titular} AND id=${id} AND status='executando' AND request_id=${preparado.request}`.execute(
+          contexto.banco,
+        );
+      }
+    },
+  };
+  return {
+    prever,
+    modulo: moduloDoAssistente(politica, { trabalho }),
+    moduloComPerguntas: (opcoes: {
+      modulos: readonly ModuloNoServidor[];
+      desligado: (modulo: string) => Promise<unknown>;
+    }) => moduloDoAssistente(politica, { ...opcoes, trabalho }),
+  };
+}
