@@ -1,5 +1,4 @@
-provas/foco-recebimento (7d97caa70444c989a17762f9309c2df9adca57de): VERMELHO
-minutos: 5
+provas/foco-recebimento (debd3f917b9cfe341fc46d0b3ee11f9e9a607799): VERDE
+minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 277 s, 136 passaram, 1 falharam, 0 pulados
-  1x recusa fim da sessão antes de concluir um envio aberto ⇒ TypeError: Cannot read properties of undefined (reading 'items') at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro.banco.test.ts:611:54 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+foco: success, 38 s, 49 passaram, 0 falharam, 0 pulados
