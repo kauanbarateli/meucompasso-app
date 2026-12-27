@@ -1,0 +1,41 @@
+provas/foco-tipos-quadro-63 (005ee5777dceecd1eb9d896b92d72d3778853986): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 34 s
+  $ tsc -b
+  packages/sync/motor.ts(421,19): error TS2379: Argument of type '{ camposVistos?: { [k: string]: Valor | undefined; }; epocaDaVersao: string | null; comando: Comando; type: string; estado: EstadoDaPendencia; enviada: false; criadaEm: Instante; ancora: string | null; nascidaNoServidor: string | null; 
+    Types of property 'camposVistos' are incompatible.
+      Type '{ [k: string]: Valor | undefined; }' is not assignable to type 'Campos'.
+        'string' index signatures are incompatible.
+          Type 'Valor | undefined' is not assignable to type 'Valor'.
+            Type 'undefined' is not assignable to type 'Valor'.
+  packages/sync/tests/simulacao.ts(931,20): error TS2339: Property 'correcoes' does not exist on type '{ tipo: "enviar"; visto: OutroLado | null; correcoes?: Campos; operacao?: string; } | { tipo: "enviar_como_nova"; visto: OutroLado | null; correcoes?: Campos; } | ...'.
+  packages/sync/tests/simulacao.ts(949,26): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'Valor'.
+  packages/sync/motor.ts(421,19): error TS2379: Argument of type '{ camposVistos?: { [k: string]: Valor | undefined; }; epocaDaVersao: string | null; comando: Comando; type: string; estado: EstadoDaPendencia; enviada: false; criadaEm: Instante; ancora: string | null; nascidaNoServidor: string | null; 
+    Types of property 'camposVistos' are incompatible.
+      Type '{ [k: string]: Valor | undefined; }' is not assignable to type 'Campos'.
+        'string' index signatures are incompatible.
+          Type 'Valor | undefined' is not assignable to type 'Valor'.
+            Type 'undefined' is not assignable to type 'Valor'.
+  packages/servidor/tests/guarda-diagnostica.banco.test.ts(413,12): error TS2571: Object is of type 'unknown'.
+  packages/sync/motor.ts(421,19): error TS2379: Argument of type '{ camposVistos?: { [k: string]: Valor | undefined; }; epocaDaVersao: string | null; comando: Comando; type: string; estado: EstadoDaPendencia; enviada: false; criadaEm: Instante; ancora: string | null; nascidaNoServidor: string | null; 
+    Types of property 'camposVistos' are incompatible.
+      Type '{ [k: string]: Valor | undefined; }' is not assignable to type 'Campos'.
+        'string' index signatures are incompatible.
+          Type 'Valor | undefined' is not assignable to type 'Valor'.
+            Type 'undefined' is not assignable to type 'Valor'.
+  packages/sync/tests/simulacao.ts(931,20): error TS2339: Property 'correcoes' does not exist on type '{ tipo: "enviar"; visto: OutroLado | null; correcoes?: Campos; operacao?: string; } | { tipo: "enviar_como_nova"; visto: OutroLado | null; correcoes?: Campos; } | ...'.
+  packages/sync/tests/simulacao.ts(949,26): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'Valor'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1592 files in 1779ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
