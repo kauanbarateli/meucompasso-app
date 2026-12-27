@@ -1,0 +1,34 @@
+{
+  "name": "@app/servidor",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./api": "./api.ts",
+    "./banco": "./banco.ts",
+    "./diagnostico": "./diagnostico.ts",
+    "./identidade": "./identidade.ts",
+    "./inventario": "./inventario.ts",
+    "./modulo": "./modulo.ts",
+    "./operacoes": "./operacoes.ts",
+    "./trabalhos": "./trabalhos.ts",
+    "./arquivos": "./arquivos.ts",
+    "./segredos": "./segredos.ts",
+    "./marca-da-sessao": "./marca-da-sessao.ts"
+  },
+  "dependencies": {
+    "@app/base": "workspace:*",
+    "@app/conectores": "workspace:*",
+    "@better-auth/kysely-adapter": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
+    "ajv": "8.20.0",
+    "better-auth": "1.7.32",
+    "better-call": "1.4.6",
+    "kysely": "0.29.10",
+    "pg": "8.23.1",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}
