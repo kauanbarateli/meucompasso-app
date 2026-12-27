@@ -228,7 +228,7 @@ export async function publicarCalendariosDoGoogle(
             WHERE google_calendars.name IS DISTINCT FROM excluded.name
         `.execute(banco);
       }
-      await apagarFilhosDeCalendarios({ banco, titular }, conexao, externos);
+      await apagarFilhosDeCalendarios({ banco, titular, agora }, conexao, externos);
       await banco
         .deleteFrom("google_calendars")
         .where("owner_id", "=", titular)

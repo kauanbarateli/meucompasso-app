@@ -149,7 +149,7 @@ final class ArmazemDoMotorTests: XCTestCase {
 
         let motor = try ArmazemDoMotor(geracao: publicada)
         XCTAssertEqual(try chavesDaPagina(abrir(motor, geracao: publicada)).sorted(),
-                       ["copia." + nota, "copia." + versao, "marcos"])
+                       ["copia.nota~" + nota, "copia.versao_de_nota~" + versao, "marcos"])
     }
 
     private func abrir(_ armazem: ArmazemDoMotor, geracao: GeracaoDaCopia) throws -> [String: Any] {

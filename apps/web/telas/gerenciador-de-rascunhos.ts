@@ -37,6 +37,17 @@ export function criarGerenciadorDeRascunhos(
     for (const ouvinte of ouvintes) ouvinte();
   };
   const disponivel = () => Boolean(globalThis.crypto?.subtle && navigator.locks);
+  const reconectar = () => {
+    if (!disponivel() || estado === "ligado") return;
+    try {
+      if (navegadorAutorizado(localStorage)) inicio = atualizar(false, false);
+    } catch {
+      /* O armazenamento continua indisponível; a tela não promete proteção. */
+    }
+  };
+  const aoVoltar = () => {
+    if (document.visibilityState === "visible") reconectar();
+  };
 
   async function pedir(autorizar = false, desativar = false) {
     const resposta = await fetch("/api/v1/rascunhos/chave", {
@@ -154,6 +165,8 @@ export function criarGerenciadorDeRascunhos(
         mudou();
         return;
       }
+      window.addEventListener("online", reconectar);
+      document.addEventListener("visibilitychange", aoVoltar);
       canal = new BroadcastChannel("rascunhos-chave");
       canal.onmessage = () => {
         void atualizar(false, false);
@@ -166,6 +179,8 @@ export function criarGerenciadorDeRascunhos(
     },
     fechar() {
       ultimaAcao++;
+      window.removeEventListener("online", reconectar);
+      document.removeEventListener("visibilitychange", aoVoltar);
       canal?.close();
       canal = null;
     },
@@ -233,6 +248,10 @@ export function criarGerenciadorDeRascunhos(
       try {
         if (!navegadorAutorizado(localStorage)) return true;
         if (inicio) await inicio;
+        if (estado !== "ligado" || deposito === null) {
+          inicio = atualizar(false, false);
+          await inicio;
+        }
         return estado === "ligado" && deposito !== null;
       } catch {
         return false;

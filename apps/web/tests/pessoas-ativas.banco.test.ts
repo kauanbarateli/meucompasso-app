@@ -9,6 +9,7 @@ import {
 } from "@app/servidor/atividade";
 import type { Canal } from "@app/servidor/modulo";
 import { criarExecutor } from "@app/servidor/trabalhos";
+import { tarefasNoServidor } from "@app/tarefas/servidor";
 import { type Ambiente, abrirAmbiente, ORIGEM } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -317,11 +318,13 @@ it("abre uma nova série só ao mudar as ações e recusa qualquer declaração 
     "applied",
   );
   expect((await atualizar()).ativos).toBe(1);
-  const tarefas = MODULOS[1];
+  const tarefas = tarefasNoServidor;
+  const criarTarefa = tarefas.comandos.criarTarefa;
+  if (!criarTarefa) throw new Error("Comando criarTarefa ausente.");
   const novaVersao = [
     {
       ...tarefas,
-      comandos: { ...tarefas.comandos, salvarOutraTarefa: tarefas.comandos.criarTarefa },
+      comandos: { ...tarefas.comandos, salvarOutraTarefa: criarTarefa },
     },
   ];
   const novaSerie = versaoDasAcoes(novaVersao);
@@ -359,7 +362,7 @@ async function excluirConta(titular: ReturnType<Ambiente["novoId"]>) {
   await ambiente.comoAdmin("DELETE FROM change_counters WHERE owner_id = $1", [titular]);
   await ambiente.banco.comoPessoa(titular, async (banco) => {
     const contexto = { banco, titular, fuso: fuso("UTC"), agora: ambiente.relogio.agora() };
-    await MODULOS[1].dadosDaConta.excluir(contexto);
+    await tarefasNoServidor.dadosDaConta.excluir(contexto);
     await CONTA.dadosDaConta.excluir(contexto);
   });
 }

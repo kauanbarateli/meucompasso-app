@@ -96,6 +96,29 @@ const formatoDoRascunho = z.strictObject({
   repeticaoInicial: z.strictObject({ data: z.string().max(10), regra: regraDoRascunho }).nullable(),
 });
 
+function valoresDaComparacao(dados: Rascunho): readonly [string, string][] {
+  const vazio = (texto: string) => texto || "Vazio";
+  const repetir = dados.repeticao
+    ? `${dados.repeticao}; dias ${diasDoRascunho(dados).join(", ")}; até ${terminoDoRascunho(dados) || "sem data"}`
+    : "Não se repete";
+  return [
+    ["Título", vazio(dados.title)],
+    ["Data", vazio(dados.date)],
+    ["Horário", dados.diaInteiro ? "Sem horário" : vazio(dados.time)],
+    ["Dia inteiro", dados.diaInteiro ? "Sim" : "Não"],
+    [
+      "Duração",
+      dados.diaInteiro
+        ? "Dia inteiro"
+        : `${dados.duracao === "custom" ? dados.minutos : dados.duracao} minutos`,
+    ],
+    ["Categoria", nomesDasCategorias[dados.category]],
+    ["Local", vazio(dados.location)],
+    ["Descrição", vazio(dados.description)],
+    ["Repetição", repetir],
+  ];
+}
+
 function textoDaFalha(erro: unknown, padrao: string) {
   return erro instanceof FalhaDeDados ? erro.message : padrao;
 }
@@ -449,7 +472,10 @@ function FormularioDoCompromisso({
 
   const [versaoMudou, setVersaoMudou] = useState(false);
   const [quedaDeRede, setQuedaDeRede] = useState(false);
-  const registroDoRascunho = janela.modo === "nova" ? null : janela.ocorrencia.event_id;
+  const registroDoRascunho =
+    janela.modo === "nova"
+      ? null
+      : `${janela.ocorrencia.event_id}:${janela.ocorrencia.original_date}`;
   const versaoDoRascunho =
     janela.modo === "nova" ? null : (evento?.version ?? reserva?.version ?? null);
   const dadosPermitidos = formatoDoRascunho.safeParse(dados);
@@ -620,7 +646,7 @@ function FormularioDoCompromisso({
         return;
       }
       if (pedidoDaReserva) reservaConcluida.current = true;
-      const limpouRascunho = await protegido.finalizar();
+      void protegido.finalizar();
       const focarNovoEvento =
         acao === "excluir" ||
         janela.modo === "mover" ||
@@ -632,13 +658,11 @@ function FormularioDoCompromisso({
       original.current = rascunho.current;
       emEnvio.current = false;
       aoSalvar(
-        !limpouRascunho
-          ? "Compromisso salvo, mas não foi possível apagar o rascunho deste navegador."
-          : acao === "excluir"
-            ? "Compromisso excluído."
-            : dados.tipo === "reserva"
-              ? "Horário reservado."
-              : "Compromisso salvo.",
+        acao === "excluir"
+          ? "Compromisso excluído."
+          : dados.tipo === "reserva"
+            ? "Horário reservado."
+            : "Compromisso salvo.",
         recibo.version && desfazer ? desfazer(recibo.version) : undefined,
         focarNovoEvento,
       );
@@ -706,16 +730,19 @@ function FormularioDoCompromisso({
     <form onSubmit={salvar}>
       <DialogoCorpo>
         {janela.modo !== "mover" && dados.tipo === "evento" && protegido.porta && (
-          <AvisoDeRascunho estado={protegido} />
+          <AvisoDeRascunho estado={protegido} Botao={Botao} />
         )}
         {versaoMudou && (
           <section aria-label="Comparar compromisso">
-            <p>O compromisso mudou desde o rascunho. Valores atuais:</p>
-            <p>
-              {original.current.title} · {original.current.date} · {original.current.time}
-            </p>
-            <p>{original.current.location}</p>
-            <p>{original.current.description}</p>
+            <p>O compromisso mudou desde o rascunho. Compare os valores antes de escolher.</p>
+            {valoresDaComparacao(original.current).map(([rotulo, atual], indice) => {
+              const rascunho = valoresDaComparacao(dados)[indice]?.[1] ?? "";
+              return atual === rascunho ? null : (
+                <p key={rotulo}>
+                  <strong>{rotulo}:</strong> atual: {atual}; rascunho: {rascunho}.
+                </p>
+              );
+            })}
             <p>Os valores do rascunho estão abaixo. Escolha quais manter.</p>
             <Botao type="button" onClick={() => setVersaoMudou(false)}>
               Usar meu rascunho
@@ -814,20 +841,13 @@ function FormularioDoCompromisso({
               </Botao>
               <Botao
                 variante="principal"
-                onClick={() =>
-                  void (async () => {
-                    if (!(await protegido.finalizar())) {
-                      setFalha(
-                        "Não foi possível apagar o rascunho. Tente de novo antes de fechar.",
-                      );
-                      return;
-                    }
-                    rascunho.current = original.current;
-                    setDados(original.current);
-                    mostrarDescarte(false);
-                    fechar();
-                  })()
-                }
+                onClick={() => {
+                  void protegido.finalizar();
+                  rascunho.current = original.current;
+                  setDados(original.current);
+                  mostrarDescarte(false);
+                  fechar();
+                }}
               >
                 Descartar
               </Botao>

@@ -25,6 +25,16 @@ export async function limparNaEntrada(conta: string, novaEntrada: boolean): Prom
       ? await avancarGeracaoDeRascunhos(fontes)
       : await capturarGeracaoDeRascunhos(fontes);
     if (!geracao) return;
+    if (novaEntrada) {
+      // A geração mudou: outras abas precisam renovar a chave antes de escrever.
+      try {
+        const canal = new BroadcastChannel("rascunhos-chave");
+        canal.postMessage("entrada-confirmada");
+        canal.close();
+      } catch {
+        /* A próxima retomada também confere a geração. */
+      }
+    }
     const resposta = await fetch("/api/v1/rascunhos/chave", {
       method: "POST",
       headers: { "x-app-account": conta },

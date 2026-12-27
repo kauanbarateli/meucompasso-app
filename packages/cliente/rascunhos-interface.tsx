@@ -1,7 +1,8 @@
 "use client";
 
-import { Botao } from "@app/ui";
 import {
+  type ComponentProps,
+  type ComponentType,
   createContext,
   type ReactNode,
   useContext,
@@ -40,6 +41,19 @@ export function ProvedorDeRascunhos({
 export const usePortaDeRascunhos = () => useContext(Contexto);
 const naoObservar = () => () => {};
 const zero = () => 0;
+const EVENTO_DE_LIMPEZA = "app-rascunho-limpeza-falhou";
+const finalizacoes = new WeakMap<PortaDeRascunhos, Map<string, Promise<void>>>();
+
+/** Aviso fora da janela para que uma falha local nunca impeça fechá-la. */
+export function AvisoDeLimpezaDeRascunhos() {
+  const [mostrar, setMostrar] = useState(false);
+  useEffect(() => {
+    const avisar = () => setMostrar(true);
+    window.addEventListener(EVENTO_DE_LIMPEZA, avisar);
+    return () => window.removeEventListener(EVENTO_DE_LIMPEZA, avisar);
+  }, []);
+  return mostrar ? <p role="status">Não foi possível apagar um rascunho deste navegador.</p> : null;
+}
 
 /** A tela fornece só seus campos permitidos e decide como aplicar a retomada. */
 export function useRascunhoProtegido({
@@ -68,14 +82,29 @@ export function useRascunhoProtegido({
   const [guardado, setGuardado] = useState(false);
   const [falha, setFalha] = useState(false);
   const [semRede, setSemRede] = useState(false);
+  const [versaoDaLimpeza, setVersaoDaLimpeza] = useState(0);
   const aberta = useRef<string | null>(null);
-  const encerrado = useRef(false);
+  const fechando = useRef(0);
+  const textoDuranteLimpeza = useRef("");
+  const textoAtual = useRef("");
+  const montada = useRef(false);
+  const epoca = useRef(0);
+  const pendentes = useRef(new Set<Promise<boolean>>());
+  const leituraPendente = useRef<Promise<void> | null>(null);
+  const ofertaAtual = useRef<RascunhoProtegido | null>(null);
   const persistiu = useRef(false);
   const callback = useRef(aoContinuar);
   callback.current = aoContinuar;
   const perguntar = useRef(oferecer);
   perguntar.current = oferecer;
   const texto = atual ? JSON.stringify(atual) : "";
+  textoAtual.current = texto;
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+    };
+  }, []);
   useEffect(() => {
     const caiu = () => setSemRede(true);
     window.addEventListener("offline", caiu);
@@ -87,7 +116,6 @@ export function useRascunhoProtegido({
     let ativa = true;
     setPronto(false);
     if (!ativo || porta?.estado() !== "ligado") {
-      setOferta(null);
       setPronto(true);
       setGuardado(false);
       return () => {
@@ -101,13 +129,16 @@ export function useRascunhoProtegido({
         ativa = false;
       };
     }
-    void porta
-      .ler(tela, registro)
+    const espera = finalizacoes.get(porta)?.get(identidade) ?? Promise.resolve();
+    const leitura = espera
+      .then(() => porta.ler(tela, registro))
       .then((salvo) => {
         if (!ativa) return;
         aberta.current = identidade;
         if (salvo) persistiu.current = true;
-        setOferta(salvo && (perguntar.current?.(salvo) ?? true) ? salvo : null);
+        const oferecido = salvo && (perguntar.current?.(salvo) ?? true) ? salvo : null;
+        ofertaAtual.current = oferecido;
+        setOferta(oferecido);
         setPronto(true);
       })
       .catch(() => {
@@ -116,12 +147,17 @@ export function useRascunhoProtegido({
           setPronto(true);
         }
       });
+    leituraPendente.current = leitura;
+    void leitura.then(() => {
+      if (leituraPendente.current === leitura) leituraPendente.current = null;
+    });
     return () => {
       ativa = false;
     };
   }, [porta, tela, registro, versao, ativo]);
   useEffect(() => {
     void versao; // Regrava o texto em memória depois de receber outra chave.
+    void versaoDaLimpeza; // Regrava uma edição feita enquanto a limpeza estava pendente.
     setGuardado(false);
     if (
       !ativo ||
@@ -129,40 +165,37 @@ export function useRascunhoProtegido({
       !pronto ||
       oferta ||
       !texto ||
-      encerrado.current ||
+      fechando.current > 0 ||
       porta.estado() !== "ligado"
     ) {
       setGuardado(false);
       return;
     }
     let ativa = true;
+    const destaEpoca = epoca.current;
     const temporizador = window.setTimeout(() => {
-      if (encerrado.current) return;
-      void porta
-        .gravar(JSON.parse(texto) as RascunhoProtegido)
-        .then((ok) => {
-          if (ok) persistiu.current = true;
-          if (ativa) {
-            setGuardado(ok);
-            setFalha(!ok);
-          }
-        })
-        .catch(() => {
-          if (ativa) {
-            setGuardado(false);
-            setFalha(true);
-          }
-        });
+      if (fechando.current > 0 || epoca.current !== destaEpoca) return;
+      const pedido = porta.gravar(JSON.parse(texto) as RascunhoProtegido).catch(() => false);
+      pendentes.current.add(pedido);
+      void pedido.then((ok) => {
+        pendentes.current.delete(pedido);
+        if (ok) persistiu.current = true;
+        if (ativa) {
+          setGuardado(ok);
+          setFalha(!ok);
+        }
+      });
     }, 150);
     return () => {
       ativa = false;
       window.clearTimeout(temporizador);
     };
-  }, [porta, pronto, oferta, texto, versao, ativo]);
+  }, [porta, pronto, oferta, texto, versao, versaoDaLimpeza, ativo]);
   const aplicar = () => {
     if (!oferta) return;
     if (callback.current(oferta) === false) return;
     porta?.registrar("retomado");
+    ofertaAtual.current = null;
     setOferta(null);
     setConfirmarSubstituicao(false);
     setFalha(false);
@@ -178,6 +211,7 @@ export function useRascunhoProtegido({
       if (ok) {
         if (contar) porta.registrar("descartado");
         persistiu.current = false;
+        ofertaAtual.current = null;
         setOferta(null);
         setConfirmarSubstituicao(false);
         setGuardado(false);
@@ -190,11 +224,81 @@ export function useRascunhoProtegido({
     }
   };
   const descartar = () => remover(true);
-  const finalizar = async () => {
-    encerrado.current = true;
-    if (!ativo || !porta) return true;
-    if (porta.estado() !== "ligado") return !persistiu.current && porta.estado() === "desligado";
-    return remover(false);
+  const finalizar = async (opcoes?: { reconhecer?: (rascunho: RascunhoProtegido) => boolean }) => {
+    epoca.current++;
+    if (fechando.current === 0) textoDuranteLimpeza.current = texto;
+    fechando.current++;
+    if (!ativo || !porta) {
+      fechando.current--;
+      return true;
+    }
+    const identidade = JSON.stringify([tela, registro]);
+    let fila = finalizacoes.get(porta);
+    if (!fila) {
+      fila = new Map();
+      finalizacoes.set(porta, fila);
+    }
+    const anterior = fila.get(identidade);
+    let liberar = () => {};
+    const barreira = new Promise<void>((resolve) => {
+      liberar = resolve;
+    });
+    fila.set(identidade, barreira);
+    try {
+      if (anterior) await anterior;
+      await Promise.all([...pendentes.current]);
+      if (leituraPendente.current) await leituraPendente.current;
+      if (opcoes?.reconhecer) {
+        if (!persistiu.current && porta.estado() === "desligado") return true;
+        if (porta.estado() !== "ligado") {
+          await new Promise<void>((resolve) => {
+            let parar = () => {};
+            const timer = window.setTimeout(() => {
+              parar();
+              resolve();
+            }, 6000);
+            parar = porta.observar(() => {
+              if (porta.estado() === "ligado") {
+                window.clearTimeout(timer);
+                parar();
+                resolve();
+              }
+            });
+            if (porta.estado() === "ligado") {
+              window.clearTimeout(timer);
+              parar();
+              resolve();
+            }
+          });
+        }
+        if (porta.estado() !== "ligado") {
+          window.dispatchEvent(new Event(EVENTO_DE_LIMPEZA));
+          return false;
+        }
+        const salvo = await porta.ler(tela, registro);
+        if (!salvo || !opcoes.reconhecer(salvo)) return true;
+        persistiu.current = true;
+        ofertaAtual.current = null;
+      } else if (ofertaAtual.current || !persistiu.current) return true;
+      if (porta.estado() !== "ligado" || !(await remover(false))) {
+        window.dispatchEvent(new Event(EVENTO_DE_LIMPEZA));
+        return false;
+      }
+      return true;
+    } catch {
+      window.dispatchEvent(new Event(EVENTO_DE_LIMPEZA));
+      return false;
+    } finally {
+      fechando.current--;
+      liberar();
+      if (fila.get(identidade) === barreira) fila.delete(identidade);
+      if (
+        fechando.current === 0 &&
+        montada.current &&
+        textoAtual.current !== textoDuranteLimpeza.current
+      )
+        setVersaoDaLimpeza((atual) => atual + 1);
+    }
   };
   return {
     porta,
@@ -210,7 +314,13 @@ export function useRascunhoProtegido({
   };
 }
 
-export function AvisoDeRascunho({ estado }: { estado: ReturnType<typeof useRascunhoProtegido> }) {
+export function AvisoDeRascunho({
+  estado,
+  Botao,
+}: {
+  estado: ReturnType<typeof useRascunhoProtegido>;
+  Botao: ComponentType<ComponentProps<"button">>;
+}) {
   const {
     porta,
     oferta,

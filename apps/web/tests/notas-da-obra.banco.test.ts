@@ -134,7 +134,7 @@ describe("nota ligada à obra", () => {
     const vinculo = await ligar(obra, anotada);
     await excluirObra(obra);
     await ambiente.comoAdmin(
-      "UPDATE works SET deleted_at = $2::timestamptz - interval '91 days' WHERE owner_id = $1",
+      "UPDATE works SET deleted_at = $2::timestamptz - interval '92 days' WHERE owner_id = $1",
       [a.titular, ambiente.relogio.agora()],
     );
 

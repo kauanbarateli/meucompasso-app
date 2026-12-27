@@ -48,6 +48,7 @@ export const painelNoServidor = definirServidor({
     motivo: "O Painel é a tela inicial do aplicativo.",
     foraDaLista: true,
   },
+  nuncaDesliga: true,
   inventario: [
     {
       tabela: "public.panel_profiles",

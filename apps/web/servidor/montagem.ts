@@ -67,6 +67,7 @@ import {
 import { criarEscolhasDeModulos } from "@app/servidor/modulos-da-pessoa";
 import { criarSegredos, lerChaves } from "@app/servidor/segredos";
 import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
+// novo-modulo: imports
 import { criarTarefasNoServidor, tarefasNoServidor } from "@app/tarefas/servidor";
 // Com a extensão, o Node sem o Next também resolve: o roteiro da autorização monta a rota.
 import { after } from "next/server.js";
@@ -143,6 +144,7 @@ function notasAoAlcance(titular: Id): TipoVinculavel | undefined {
 }
 
 const AREAS = [
+  // novo-modulo: areas
   contaNoServidor,
   tarefasNoServidor,
   clickupNoServidor,

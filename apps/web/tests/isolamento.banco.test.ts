@@ -354,6 +354,8 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       // A ordem da tarefa externa se prova em clickup-integracao.banco.test.ts, com duas pessoas.
       "ordemClickUp",
       "permissaoDaIa",
+      // Os perfis são isolados entre A e B no caso abaixo.
+      "perfis_painel",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
       ...ENTIDADES_DA_CONTA,

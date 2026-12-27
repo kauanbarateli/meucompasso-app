@@ -42,10 +42,10 @@ export interface RascunhoProtegido {
 
 type Armazenamento = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type Entrada = {
-  tela: TelaDeRascunho;
+  tela: string;
   registro: string | null;
   revisao: string;
-  rascunho: RascunhoProtegido | null;
+  rascunho: unknown;
   vence: number;
 };
 export interface TravaDeRascunhos {
@@ -56,6 +56,7 @@ const GERACAO = "rascunhos-geracao";
 const AUTORIZACAO = "rascunhos-autorizados";
 const PRAZO = 30 * 24 * 60 * 60 * 1000;
 const CAMPOS = ["tela", "registro", "versao", "titulo", "descricao", "prazo", "hora"];
+const TELAS_CONHECIDAS = new Set<string>([...SEM_REGISTRO, ...COM_REGISTRO]);
 
 function valido(valor: unknown): valor is RascunhoProtegido {
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) return false;
@@ -305,7 +306,10 @@ export function criarDepositoDeRascunhos({
     if (salvo.length > 1_000_000) throw new Error("Rascunhos excedem o limite de leitura.");
     const entradas = await decifrar(salvo);
     if (!entradas) return null;
-    const ativas = entradas.filter((entrada) => entrada.vence > agora());
+    // Tela futura conserva seu registro até uma versão capaz de interpretá-lo.
+    const ativas = entradas.filter(
+      (entrada) => !TELAS_CONHECIDAS.has(entrada.tela) || entrada.vence > agora(),
+    );
     if (ativas.length !== entradas.length && permitido) {
       if (ativas.length) await escrever(ativas);
       else armazenamento.removeItem(CHAVE);
@@ -330,8 +334,14 @@ export function criarDepositoDeRascunhos({
         chave,
         bytes(envelope.dados),
       );
-      const bruto: unknown = JSON.parse(new TextDecoder().decode(plano));
-      if (!Array.isArray(bruto) || bruto.length > 256) return null;
+      let bruto: unknown;
+      try {
+        bruto = JSON.parse(new TextDecoder().decode(plano));
+      } catch {
+        throw new Error("Conteúdo cifrado não reconhecido.");
+      }
+      if (!Array.isArray(bruto) || bruto.length > 256)
+        throw new Error("Conteúdo cifrado não reconhecido.");
       const entradas: Entrada[] = [];
       for (const item of bruto) {
         if (
@@ -340,9 +350,9 @@ export function criarDepositoDeRascunhos({
           typeof item.vence !== "number" ||
           !Number.isSafeInteger(item.vence)
         )
-          return null;
+          throw new Error("Registro cifrado não reconhecido.");
         if (envelope.versao === 1) {
-          if (!valido(item.rascunho)) return null;
+          if (!valido(item.rascunho)) throw new Error("Rascunho legado não reconhecido.");
           entradas.push({
             tela: item.rascunho.tela,
             registro: item.rascunho.registro,
@@ -353,23 +363,34 @@ export function criarDepositoDeRascunhos({
           continue;
         }
         if (typeof item.revisao !== "string" || !item.revisao || item.revisao.length > 64)
-          return null;
+          throw new Error("Revisão cifrada não reconhecida.");
         const tela = item.tela;
         const registro = item.registro;
+        if (
+          typeof tela !== "string" ||
+          !tela ||
+          tela.length > 128 ||
+          (registro !== null && (typeof registro !== "string" || registro.length > 128))
+        )
+          throw new Error("Registro de rascunho não reconhecido.");
+        if (!TELAS_CONHECIDAS.has(tela)) {
+          entradas.push(item as Entrada);
+          continue;
+        }
         const localValido =
           (COM_REGISTRO.includes(String(tela)) &&
             typeof registro === "string" &&
             registro.length > 0 &&
             registro.length <= 128) ||
           (SEM_REGISTRO.includes(String(tela)) && registro === null);
-        if (!localValido) return null;
+        if (!localValido) throw new Error("Registro de rascunho não reconhecido.");
         if (
           item.rascunho !== null &&
           (!valido(item.rascunho) ||
             item.rascunho.tela !== tela ||
             item.rascunho.registro !== registro)
         )
-          return null;
+          throw new Error("Formato de rascunho não reconhecido.");
         entradas.push(item as Entrada);
       }
       return entradas;
@@ -499,7 +520,7 @@ export function criarDepositoDeRascunhos({
           (entrada) => entrada.tela === tela && entrada.registro === registro,
         );
         observadas.set(local(tela, registro), encontrada?.revisao ?? null);
-        return encontrada?.rascunho ?? null;
+        return valido(encontrada?.rascunho) ? encontrada.rascunho : null;
       });
     },
     remover(tela: TelaDeRascunho, registro: string | null): Promise<boolean> {

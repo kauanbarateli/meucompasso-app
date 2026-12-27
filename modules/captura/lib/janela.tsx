@@ -40,7 +40,6 @@ export interface Feito {
   nesteAparelho: boolean;
   /** Guardada, mas o destino não entrou. */
   recusa: string | null;
-  falhaAoLimpar?: boolean;
 }
 
 const TITULOS = { nova: "Capturar", editar: "Editar captura", converter: "Converter captura" };
@@ -233,14 +232,13 @@ export function JanelaDeCaptura({
       return;
     }
     const recusaDoServico = resultado.tipo === "nao_entrou" ? resultado.mensagem : null;
-    const limpouRascunho = await protegido.finalizar();
+    void protegido.finalizar();
     feito.current = {
       captura: { ...captura, text: texto },
       destino: recusaDoServico ? null : destino,
       modo: modo.tipo,
       nesteAparelho: resultado.tipo === "neste_aparelho",
       recusa: recusaDoServico,
-      falhaAoLimpar: !limpouRascunho,
     };
     fechar();
   }
@@ -311,21 +309,11 @@ export function JanelaDeCaptura({
               </Botao>
               <Botao
                 variante="contorno"
-                onClick={() =>
-                  void (async () => {
-                    if (!(await protegido.finalizar())) {
-                      setErro({
-                        campo: "envio",
-                        mensagem:
-                          "Não foi possível apagar o rascunho. Tente de novo antes de fechar.",
-                      });
-                      setPerguntando(false);
-                      return;
-                    }
-                    sujoAgora.current = false;
-                    fechar();
-                  })()
-                }
+                onClick={() => {
+                  void protegido.finalizar();
+                  sujoAgora.current = false;
+                  fechar();
+                }}
               >
                 Descartar
               </Botao>
@@ -360,7 +348,9 @@ export function JanelaDeCaptura({
         )}
 
         <DialogoCorpo hidden={perguntando || escolhendo}>
-          {modo.tipo !== "converter" && protegido.porta && <AvisoDeRascunho estado={protegido} />}
+          {modo.tipo !== "converter" && protegido.porta && (
+            <AvisoDeRascunho estado={protegido} Botao={Botao} />
+          )}
           {versaoMudou && (
             <section aria-label="Comparar captura">
               <p>A captura mudou desde o rascunho. Texto atual:</p>

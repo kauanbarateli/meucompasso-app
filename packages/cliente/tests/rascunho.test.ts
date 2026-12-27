@@ -687,6 +687,59 @@ describe("depósito de rascunhos", () => {
     expect(await original.ler("nova-tarefa", null)).toEqual(rascunho);
   });
 
+  it("conserva registro de tela desconhecida ao ler e gravar outras telas", async () => {
+    const memoria = armazenamento();
+    const cifra = webcrypto as unknown as Crypto;
+    const chave = await gerarChave();
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra,
+      trava: criarTrava(),
+      agora,
+    });
+    expect(await deposito.gravar(rascunho)).toBe(true);
+    const envelope = JSON.parse(memoria.getItem("rascunhos") ?? "null");
+    const bytes = (texto: string) => Uint8Array.from(atob(texto), (c) => c.charCodeAt(0));
+    const base64 = (dados: Uint8Array) =>
+      btoa(Array.from(dados, (n) => String.fromCharCode(n)).join(""));
+    const anterior = await cifra.subtle.decrypt(
+      { name: "AES-GCM", iv: bytes(envelope.iv) },
+      chave,
+      bytes(envelope.dados),
+    );
+    const entradas = JSON.parse(new TextDecoder().decode(anterior));
+    const futuro = {
+      tela: "detalhe-nota-futura",
+      registro: "nota-sintetica",
+      revisao: "revisao-futura",
+      rascunho: { texto: "Nota sintética" },
+      vence: agora() - 1,
+    };
+    entradas.push(futuro);
+    const iv = cifra.getRandomValues(new Uint8Array(12));
+    const selado = await cifra.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      chave,
+      new TextEncoder().encode(JSON.stringify(entradas)),
+    );
+    memoria.setItem(
+      "rascunhos",
+      JSON.stringify({ versao: 2, iv: base64(iv), dados: base64(new Uint8Array(selado)) }),
+    );
+    expect(await deposito.limparIlegivel()).toBe(true);
+    expect(await deposito.ler(rascunho.tela, null)).toEqual(rascunho);
+    expect(await deposito.gravar({ ...rascunho, titulo: "Alteração sintética" })).toBe(true);
+    const atualizado = JSON.parse(memoria.getItem("rascunhos") ?? "null");
+    const plano = await cifra.subtle.decrypt(
+      { name: "AES-GCM", iv: bytes(atualizado.iv) },
+      chave,
+      bytes(atualizado.dados),
+    );
+    expect(JSON.parse(new TextDecoder().decode(plano))).toContainEqual(futuro);
+  });
+
   it("não apaga um formato futuro que ainda não sabe ler", async () => {
     const memoria = armazenamento();
     const cifra = webcrypto as unknown as Crypto;

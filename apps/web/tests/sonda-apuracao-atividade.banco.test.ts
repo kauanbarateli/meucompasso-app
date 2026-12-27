@@ -1,5 +1,6 @@
 import type { Instante } from "@app/base/tempo";
 import { calcularPessoasAtivas, definirAtividade, versaoDasAcoes } from "@app/servidor/atividade";
+import { tarefasNoServidor } from "@app/tarefas/servidor";
 import { type Ambiente, abrirAmbiente } from "@app/testes/ambiente";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
@@ -150,9 +151,11 @@ it("integrar um módulo com ação nova não zera a contagem das pessoas que já
     });
   }
   expect((await calcularPessoasAtivas(a.banco, atual, a.relogio.agora())).ativos).toBe(3);
+  const criarTarefa = tarefasNoServidor.comandos.criarTarefa;
+  if (!criarTarefa) throw new Error("Comando criarTarefa ausente.");
   const comNota = definirAtividade([
     ...MODULOS,
-    { ...MODULOS[1], id: "notas", comandos: { criarNota: MODULOS[1].comandos.criarTarefa } },
+    { ...tarefasNoServidor, id: "notas-sinteticas", comandos: { criarNota: criarTarefa } },
   ]);
   if (!comNota) throw new Error("Lista de ações ausente.");
   a.relogio.avancar(DIA);

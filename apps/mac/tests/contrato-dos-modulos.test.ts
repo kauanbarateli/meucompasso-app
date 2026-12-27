@@ -119,11 +119,7 @@ it("toda operação dos módulos montados no Mac tem formato, recibo, capacidade
   const consultas = chavesDoSwift("consultas");
   const frases = chavesDoSwift("frasesDoRecibo");
   const capacidades = new Set(CAPACIDADES_DOS_APLICATIVOS.map(({ nome }) => nome));
-  const montados = [...new Set(modulosMontados(join(pacote, "principal.tsx")))].filter(
-    (nome) =>
-      // Painel monta telas; a leitura e a escrita pertencem aos módulos registrados nele.
-      nome !== "painel",
-  );
+  const montados = [...new Set(modulosMontados(join(pacote, "principal.tsx")))];
   expect(montados).toContain("cofre");
   const codigos = codigosDosModulos(montados, faltas);
   const comuns = [

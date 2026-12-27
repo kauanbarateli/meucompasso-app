@@ -286,12 +286,8 @@ export function Detalhe({
     setEscolhas({});
   }
 
-  async function descartarRascunho() {
-    if (!(await protegido.finalizar())) {
-      setConfirmarDescarte(false);
-      setErro("Não foi possível apagar o rascunho. Tente de novo antes de fechar.");
-      return;
-    }
+  function descartarRascunho() {
+    void protegido.finalizar();
     if (original) mostrarTarefa(original);
     setConfirmarDescarte(false);
     setFechamentoPendente(true);
@@ -306,12 +302,11 @@ export function Detalhe({
     setFechamentoPendente(true);
   }
 
-  async function confirmarSalvamento(tarefa: Tarefa) {
-    const limpou = await protegido.finalizar();
+  function confirmarSalvamento(tarefa: Tarefa) {
+    void protegido.finalizar();
     mostrarTarefa(tarefa);
     aoAtualizar(tarefa);
-    if (limpou) setFechamentoPendente(true);
-    else setErro("A tarefa foi salva, mas não foi possível apagar o rascunho deste navegador.");
+    setFechamentoPendente(true);
   }
 
   async function executar(acao: () => Promise<void>) {
@@ -434,7 +429,7 @@ export function Detalhe({
             `Confira o prazo e os limites de ${LIMITES.titulo} caracteres no título e ${LIMITES.descricao} na descrição.`,
           );
         if (mudados.length === 0) {
-          await confirmarSalvamento(lida);
+          confirmarSalvamento(lida);
           return;
         }
         operacao = criarOperacao(
@@ -453,7 +448,7 @@ export function Detalhe({
       if (recibo.result !== "applied" || recibo.version === null)
         throw new Error(recibo.message ?? "Não foi possível salvar.");
       if (!lida || recibo.version !== lida.version + 1) {
-        await confirmarSalvamento(await ler());
+        confirmarSalvamento(await ler());
       } else {
         const salva = {
           ...lida,
@@ -463,7 +458,7 @@ export function Detalhe({
           version: recibo.version,
         } as Tarefa;
         if (!salva.due_on) salva.due_time = null;
-        await confirmarSalvamento(salva);
+        confirmarSalvamento(salva);
       }
     });
   }
@@ -498,7 +493,9 @@ export function Detalhe({
           </Botao>
         </DialogoCabecalho>
         <DialogoCorpo>
-          {!confirmarDescarte && protegido.porta && <AvisoDeRascunho estado={protegido} />}
+          {!confirmarDescarte && protegido.porta && (
+            <AvisoDeRascunho estado={protegido} Botao={Botao} />
+          )}
           {confirmarDescarte && (
             <section className="tarefa-alerta" aria-labelledby={`${nome}-descarte`}>
               <h3 id={`${nome}-descarte`}>Descartar alterações?</h3>
@@ -513,7 +510,7 @@ export function Detalhe({
                 >
                   Continuar editando
                 </Botao>
-                <Botao onClick={() => void descartarRascunho()}>Descartar</Botao>
+                <Botao onClick={descartarRascunho}>Descartar</Botao>
               </div>
             </section>
           )}

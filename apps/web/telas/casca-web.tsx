@@ -12,7 +12,7 @@ import {
   ProvedorDoCliente,
   type RegistroDeJanelas,
 } from "@app/cliente/interface";
-import { ProvedorDeRascunhos } from "@app/cliente/rascunhos-interface";
+import { AvisoDeLimpezaDeRascunhos, ProvedorDeRascunhos } from "@app/cliente/rascunhos-interface";
 import { ProvedorDeCapaDoPainel, ProvedorDeFotoDoPerfil } from "@app/conta/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao, TelaEstado } from "@app/ui";
@@ -199,6 +199,7 @@ function ComConta({
           </ProvedorDeCapaDoPainel>
         </ProvedorDeFotoDoPerfil>
       </ProvedorDeRascunhos>
+      <AvisoDeLimpezaDeRascunhos />
       <VigiaDaSessao conta={conta} dados={cliente.dados} />
     </ProvedorDoCliente>
   );

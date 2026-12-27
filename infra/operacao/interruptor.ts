@@ -16,8 +16,8 @@ const USO = `Use:
   interruptor ligar <module|connector> <alvo> --quem <apelido> --nota <texto>`;
 
 const MOTIVOS = ["defeito", "manutencao", "fornecedor", "seguranca", "cota"];
-/** Conta e cópia dos dados nunca são desligadas. O banco recusa também. */
-const NUNCA = ["conta", "exportacao", "modulos"];
+/** Conta, Painel e cópia dos dados nunca são desligadas por este comando. */
+const NUNCA = ["conta", "exportacao", "modulos", "painel"];
 
 export { CONECTORES };
 
@@ -119,7 +119,7 @@ export async function tratarInterruptor(
   const conhecidos = tipo === "module" ? modulos : tipo === "connector" ? CONECTORES : null;
   if (!conhecidos) throw new Error(USO);
   if (tipo === "module" && NUNCA.includes(alvo)) {
-    throw new Error("Conta e cópia dos dados nunca são desligadas.");
+    throw new Error("Conta, Painel e cópia dos dados nunca são desligadas.");
   }
   if (!conhecidos.includes(alvo)) {
     throw new Error(`Alvo desconhecido. Há: ${conhecidos.join(", ")}.`);

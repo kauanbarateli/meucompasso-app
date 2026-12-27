@@ -182,7 +182,6 @@ const PROJECOES = [
     tabela: "public.clickup_catalog",
     omitidas: { owner_id: VINCULO_INTERNO },
   },
-  },
   {
     modulo: "biblioteca",
     tipo: "obras",

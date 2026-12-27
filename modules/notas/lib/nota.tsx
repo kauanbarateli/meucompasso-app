@@ -265,7 +265,7 @@ export function NotaAberta({
       {protegido.estado.porta &&
         !protegido.grande &&
         (protegido.estado.oferta || salvamento.pendente()) && (
-          <AvisoDeRascunho estado={protegido.estado} />
+          <AvisoDeRascunho estado={protegido.estado} Botao={Botao} />
         )}
       {!problema && pertoDoLimite(rascunho.content) && (
         <p className="nota-problema" role="status">

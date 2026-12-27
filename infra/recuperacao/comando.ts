@@ -26,11 +26,11 @@ export async function executarCopia(configuracao: ConfiguracaoDaRodada) {
 }
 
 class AtivacaoRecusada extends Error {
-  constructor(
-    readonly codigo: "PENDENCIA_54_MINUTOS" | "PONTO_NAO_CONFIRMADO",
-    mensagem: string,
-  ) {
+  readonly codigo: "PENDENCIA_54_MINUTOS" | "PONTO_NAO_CONFIRMADO";
+
+  constructor(codigo: "PENDENCIA_54_MINUTOS" | "PONTO_NAO_CONFIRMADO", mensagem: string) {
     super(mensagem);
+    this.codigo = codigo;
   }
 }
 

@@ -18,7 +18,7 @@ final class AreasEmCopiaTests: XCTestCase {
         {"modulos":[{"modulo":"notas","desativado":true},{"modulo":"habitos","desativado":false}]}
         """#.utf8))
         XCTAssertEqual(try copia.ler(), ["notas"])
-        XCTAssertNil(try Data(contentsOf: arquivo).range(of: Data("desativadas".utf8)))
+        XCTAssertNil(try Data(contentsOf: arquivo).range(of: Data("notas".utf8)))
 
         // Resposta em outro formato não apaga o que se sabia.
         XCTAssertThrowsError(try copia.guardar(respostaDoServico: Data("{}".utf8)))

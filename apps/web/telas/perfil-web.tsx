@@ -29,6 +29,7 @@ export function MeuPerfilWeb() {
   const [erroRascunhos, setErroRascunhos] = useState<string | null>(null);
   const [escolhaPendente, setEscolhaPendente] = useState<boolean | null>(null);
   const [chavePendente, setChavePendente] = useState(false);
+  const [avisouRisco, setAvisouRisco] = useState(false);
 
   async function trocarEndereco(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -62,11 +63,16 @@ export function MeuPerfilWeb() {
     enviar(true);
     concluir(false);
     falhar(undefined);
-    if (rascunhos && !(await rascunhos.prepararTrocaDeSenha())) {
+    const preparados = !rascunhos || (await rascunhos.prepararTrocaDeSenha());
+    if (!preparados && !avisouRisco) {
       enviar(false);
-      falhar("Não foi possível preparar seus rascunhos. Tente de novo.");
+      setAvisouRisco(true);
+      falhar(
+        "Não foi possível acessar a chave. Se trocar a senha agora, seus rascunhos podem se perder.",
+      );
       return;
     }
+    setAvisouRisco(false);
     const resposta = await pedirSobreSenha(
       "/api/trocar-senha",
       {
@@ -81,7 +87,7 @@ export function MeuPerfilWeb() {
       if (protegido === false) {
         setChavePendente(true);
         falhar(
-          "Senha trocada. Não foi possível atualizar a proteção dos rascunhos; mantenha esta aba aberta e tente de novo.",
+          "Senha trocada. Não foi possível atualizar a proteção; seus rascunhos antigos podem ter se perdido. Mantenha esta aba aberta e tente proteger novamente.",
         );
       } else concluir(true);
     } else falhar(resposta.mensagem);
@@ -170,7 +176,7 @@ export function MeuPerfilWeb() {
           )}
           <p className="entrada-dica">Seus outros aparelhos vão pedir para entrar de novo.</p>
           <Botao type="submit" variante="horizonte" carregando={enviando}>
-            Trocar a senha
+            {avisouRisco ? "Trocar mesmo assim" : "Trocar a senha"}
           </Botao>
         </form>
         <form method="post" className="entrada-formulario" onSubmit={trocarEndereco}>

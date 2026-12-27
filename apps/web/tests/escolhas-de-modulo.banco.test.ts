@@ -275,7 +275,7 @@ describe("o que não se desativa, e de quem é a escolha", () => {
     const ficam = MODULOS.filter((modulo) => !modulo.desativacao?.desativavel).map(({ id }) => id);
 
     expect(semDeclaracao).toEqual([]);
-    expect(ficam.sort()).toEqual(["conta", "exportacao", "modulos", "tarefas"]);
+    expect(ficam.sort()).toEqual(["conta", "exportacao", "modulos", "painel", "tarefas"]);
   });
 });
 

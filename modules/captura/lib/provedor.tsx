@@ -150,16 +150,7 @@ export function ProvedorDeCaptura({
         return;
       }
     }
-    const aviso = avisoDoFeito(feito, antes, origem);
-    avisar(
-      feito.falhaAoLimpar
-        ? {
-            ...aviso,
-            texto: `${aviso.texto} Não foi possível apagar o rascunho deste navegador.`,
-            erro: true,
-          }
-        : aviso,
-    );
+    avisar(avisoDoFeito(feito, antes, origem));
   }
 
   function fecharAviso(origem: HTMLElement | null | undefined) {

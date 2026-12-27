@@ -118,14 +118,14 @@ export function criarModulo(id: string, semInternet: boolean, raiz = process.cwd
   substituir(
     raiz,
     "apps/web/servidor/montagem.ts",
-    'import { tarefasNoServidor } from "@app/tarefas/servidor";',
-    `import { tarefasNoServidor } from "@app/tarefas/servidor";\nimport { ${nome}NoServidor } from "@app/${id}/servidor";`,
+    "// novo-modulo: imports\n",
+    `// novo-modulo: imports\nimport { ${nome}NoServidor } from "@app/${id}/servidor";\n`,
   );
   substituir(
     raiz,
     "apps/web/servidor/montagem.ts",
-    "export const MODULOS = definirModulos([\n",
-    `export const MODULOS = definirModulos([\n  ${nome}NoServidor,\n`,
+    "  // novo-modulo: areas\n",
+    `  // novo-modulo: areas\n  ${nome}NoServidor,\n`,
   );
   substituir(
     raiz,

@@ -101,24 +101,22 @@ describe("a posse dos contêineres do ensaio", () => {
   function ensaioComDockerFalso(contexto: string, existente: boolean) {
     const pasta = mkdtempSync(join(tmpdir(), "recusa-docker-"));
     const chamadas = join(pasta, "chamadas");
+    const caminhoNoShell = `'${chamadas.replaceAll("'", "'\\''")}'`;
     try {
       writeFileSync(
         join(pasta, "docker"),
-        String.raw`#!${process.execPath}
-const fs = require("node:fs");
-const args = process.argv.slice(2);
-fs.appendFileSync(${JSON.stringify(chamadas)}, JSON.stringify(args) + "\n");
-if (args[0] === "context" && args[1] === "show") {
-  console.log(${JSON.stringify(contexto)});
-} else if (args[0] === "context" && args[1] === "inspect") {
-  console.log("unix:///var/run/docker.sock");
-} else if (args.includes("ps") && ${existente}) {
-  console.log("a".repeat(64));
-} else if (args[0] === "inspect" && ${existente}) {
-  console.log("recuperacao-ensaio-destino-banco-1\t" + process.cwd());
-} else {
-  process.exitCode = 1;
-}
+        `#!/bin/sh
+printf '%s\\n' "$*" >> ${caminhoNoShell}
+case "$1:$2" in
+  context:show) printf '%s\\n' ${JSON.stringify(contexto)} ;;
+  context:inspect) printf '%s\\n' 'unix:///var/run/docker.sock' ;;
+  *)
+    case " $* " in
+      *" ps "*) ${existente ? "printf '%064d\\n' 0" : "exit 1"} ;;
+      *" inspect "*) ${existente ? "printf '%s\\n' 'recuperacao-ensaio-destino-banco-1'" : "exit 1"} ;;
+      *) exit 1 ;;
+    esac ;;
+esac
 `,
         { mode: 0o700 },
       );
@@ -129,7 +127,7 @@ if (args[0] === "context" && args[1] === "show") {
       const pedidos = readFileSync(chamadas, "utf8")
         .trim()
         .split("\n")
-        .map((linha) => JSON.parse(linha) as string[]);
+        .map((linha) => linha.split(" "));
       return { saida, pedidos };
     } finally {
       rmSync(pasta, { recursive: true, force: true });

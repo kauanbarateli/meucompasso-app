@@ -14,10 +14,10 @@ import {
   Icone,
 } from "@app/ui";
 import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
-import type { EscolhaDePrazo, Tarefa } from "../dominio.ts";
+import { type EscolhaDePrazo, prazoDaEscolha, type Tarefa } from "../dominio.ts";
 import { terminarEnvio } from "./retomada.ts";
 import { type PedidoDaTarefa, SalvamentoRecusado } from "./salvamento.ts";
-import { recusaDoTitulo } from "./titulo.ts";
+import { mesmoTitulo, recusaDoTitulo } from "./titulo.ts";
 import { useSalvamento } from "./usar-salvamento.ts";
 
 const ROTULOS = { hoje: "Hoje", amanha: "Amanhã", sem_data: "Sem data" } as const;
@@ -83,7 +83,6 @@ export function NovaTarefa({
   const [titulo, setTitulo] = useState(tarefaInicial?.title ?? "");
   const [prazoMudou, setPrazoMudou] = useState(false);
   const [salvaNesteMac, setSalvaNesteMac] = useState(false);
-  const [falhaAoLimpar, setFalhaAoLimpar] = useState(false);
   const caminho = useRef<{ local: typeof salvarNesteMac } | null>(null);
   const [escolha, setEscolha] = useState<EscolhaDePrazo>("hoje");
   const [erroDoTitulo, setErroDoTitulo] = useState<string | null>(null);
@@ -117,8 +116,30 @@ export function NovaTarefa({
       return true;
     },
   });
+  const ultimaRecuperada = useRef<string | null>(null);
+  const confirmarRecuperada = (tarefa: Tarefa) => {
+    if (ultimaRecuperada.current === tarefa.id) return;
+    ultimaRecuperada.current = tarefa.id;
+    setSalva(tarefa);
+    void protegido.finalizar({
+      reconhecer: (anterior) => {
+        const escolha = anterior.prazo;
+        if (escolha !== "hoje" && escolha !== "amanha" && escolha !== "sem_data") return false;
+        return (
+          mesmoTitulo(anterior.titulo, tarefa.title) &&
+          anterior.descricao === tarefa.description &&
+          prazoDaEscolha(escolha, diaCivilDe(relogio.agora(), fuso)) === tarefa.due_on
+        );
+      },
+    });
+  };
+  const recuperarAtual = useRef(confirmarRecuperada);
+  recuperarAtual.current = confirmarRecuperada;
+  useEffect(() => {
+    if (recuperada) recuperarAtual.current(recuperada);
+  }, [recuperada]);
   const { salvar, aviso } = useSalvamento(
-    setSalva,
+    confirmarRecuperada,
     () => campo.current?.value ?? "",
     !salvarNesteMac,
   );
@@ -179,7 +200,7 @@ export function NovaTarefa({
       const pedido = { title: titulo, description: tarefaInicial?.description ?? "", escolha };
       const tarefa = local ? await local(pedido, fuso, !prazoMudou) : await salvar(pedido, fuso);
       if (!tarefa) return;
-      setFalhaAoLimpar(!(await protegido.finalizar()));
+      void protegido.finalizar();
       setSalvaNesteMac(Boolean(local));
       aoSalvar(tarefa);
       setSalva(tarefa);
@@ -192,7 +213,7 @@ export function NovaTarefa({
           const tarefa = (await dados.consultar("detalheDaTarefa", {
             id: erro.entityId,
           })) as Tarefa;
-          setFalhaAoLimpar(!(await protegido.finalizar()));
+          void protegido.finalizar();
           setSalvaNesteMac(true);
           aoSalvar(tarefa);
           setSalva(tarefa);
@@ -247,11 +268,6 @@ export function NovaTarefa({
         <>
           {cabecalho(salvaNesteMac ? "Tarefa salva neste Mac" : "Tarefa salva")}
           <DialogoCorpo className="tarefa-salva">
-            {falhaAoLimpar && (
-              <p role="alert">
-                A tarefa foi salva, mas não foi possível apagar o rascunho deste navegador.
-              </p>
-            )}
             <p id={`${nome}-resumo`}>
               {salva.title} · {rotuloDoDia(salva.due_on, hoje)}
             </p>
@@ -272,7 +288,9 @@ export function NovaTarefa({
         <form noValidate onSubmit={enviar}>
           {cabecalho(tarefaInicial !== undefined ? "Corrigir tarefa" : "Nova tarefa")}
           <DialogoCorpo className="tarefa-nova">
-            {!tarefaInicial && protegido.porta && <AvisoDeRascunho estado={protegido} />}
+            {!tarefaInicial && protegido.porta && (
+              <AvisoDeRascunho estado={protegido} Botao={Botao} />
+            )}
             <Campo
               ref={campo}
               id={`${nome}-titulo`}
