@@ -1,0 +1,58 @@
+provas/foco-percurso-linux-311 (f128fe21c0b42a6eaec5186509accdcc5bd22b16): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 391 s, 0 passaram, 1 falharam, 0 pulados
+  1x [next] percurso-dos-77.spec.ts › percorre os 77 quadros preparados ⇒ linha 921: Error: Falhas do percurso: preparação · tarefas · page.goto: net::ERR_ABORTED at [endereço] preparação · conexões · locator.check: Clicking the checkbox did not change its state preparação · pareamento e transcrição · expect(received).toBe(expected) // Object.is equality preparação · reun
+  medida 1x caiu etapas de "percorre os 77 quadros preparados": Preparar conta 6667 ms | Preparar primeira tarefa 500 ms | Preparar tarefas 844 ms (parou aqui) | Limpar página após falha 1886 ms | Preparar projetos 3059 ms | Preparar hábitos 1333 ms | Preparar agenda 1536 ms | Preparar biblioteca 2397 ms | Preparar notas 7308 ms | Preparar finanças 2484 ms | Preparar estudos 2168 ms | Preparar vínculo com nota 2445 ms | Preparar vínculo com curso 1922 ms | Preparar conexões 16349 ms (parou aqui) | Limpar página após falha 449 ms | Preparar pareamento e transcrição 2438 ms (parou aqui) | Limpar página após falha 198 ms | Preparar reunião e busca 17144 ms (parou aqui) | Limpar página após falha 216 ms | Preparar Cofre 2942 ms (parou aqui) | Limpar página após falha 268 ms | Abrir página 3-34 · Painel 120 ms | 3-34 · Painel 1408 ms | Conferir ação 3-34 · Painel 3 ms | Limpar 3-34 · Painel 7 ms | Abrir página 21-6860 · Perfis 81 ms | 21-6860 · Perfis 1942 ms | Conferir ação 21-6860 · Perfis 1 ms | Limpar 21-6860 · Perfis 5 ms | Abrir página 6-274 · Capturar 65 ms | 6-274 · Capturar 1614 ms | Conferir ação 6-274 · Capturar 0 ms | Limpar 6-274 · Capturar 11 ms | Abrir página 6-184 · Adicionar 49 ms 
+  medida 1x caiu fim da mensagem: ssoal · preparação conexões: locator.check: Clicking the checkbox did not change its state", + "21-6579 · Google trabalho · preparação conexões: locator.check: Clicking the checkbox did not change its state", + "21-6593 · ClickUp · preparação conexões: locator.check: Clicking the checkbox did not change its state", + "21-6593 · ClickUp · expect(locator).toBeVisible() failed", + "21-6607 · Timbro · preparação pareamento e transcrição: expect(received).toBe(expected) // Object.is equality", + "26-2564 · Resposta · preparação reunião e busca: locator.click: Timeout 10000ms exceeded.", + "26-2564 · Resposta · expect(locator).toBeVisible() failed", + ] 919 | contentType: "text/plain", 920 | }); > 921 | expect(falhas, `Falhas do percurso:\n${falhas.join("\n")}`).toEqual([]); | ^ 922 | }); 923 | at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro/percurso-dos-77.spec.ts:921:63
+  percurso: preparação · tarefas · page.goto: net::ERR_ABORTED at [endereço]
+  percurso: preparação · conexões · locator.check: Clicking the checkbox did not change its state
+  percurso: preparação · pareamento e transcrição · expect(received).toBe(expected) // Object.is equality
+  percurso: preparação · reunião e busca · locator.click: Timeout 10000ms exceeded.
+  percurso: preparação · Cofre · expect(locator).toContainText(expected) failed
+  percurso: 21-6527 · Busca · preparação reunião e busca: locator.click: Timeout 10000ms exceeded.
+  percurso: 21-6527 · Busca · expect(locator).toBeVisible() failed
+  percurso: 6-53 · ClickUp A · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 6-53 · ClickUp A · locator.click: Timeout 10000ms exceeded.
+  percurso: 6-229 · ClickUp B · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 6-229 · ClickUp B · locator.click: Timeout 10000ms exceeded.
+  percurso: 22-2589 · Conclusão · preparação tarefas: page.goto: net::ERR_ABORTED at [endereço]
+  percurso: 22-2589 · Conclusão · locator.click: Timeout 10000ms exceeded.
+  percurso: 12-32 · Importada · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 12-32 · Importada · locator.click: Timeout 10000ms exceeded.
+  percurso: 6-165 · Importar · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 6-165 · Importar · expect(locator).toBeVisible() failed
+  percurso: 22-2528 · Conectar tarefas · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 22-2528 · Conectar tarefas · expect(locator).toBeVisible() failed
+  percurso: 21-6725 · Reunião · preparação pareamento e transcrição: expect(received).toBe(expected) // Object.is equality
+  percurso: 21-6725 · Reunião · Transcrição sintética não preparada.
+  percurso: 21-3392 · Estudos · expect(locator).toBeVisible() failed
+  percurso: 21-6950 · Sessão · locator.click: Timeout 10000ms exceeded.
+  percurso: 21-6695 · Série · expect(locator).toBeVisible() failed
+  percurso: 21-6710 · Filme · expect(locator).toBeVisible() failed
+  percurso: 21-6792 · Criar nota · locator.click: Error: strict mode violation: getByRole('button', { name: /Nota sintética do percurso/ }) resolved to 2 elements:
+  percurso: 21-6631 · Editar · locator.click: Error: strict mode violation: getByRole('button', { name: /Nota sintética do percurso/ }) resolved to 2 elements:
+  percurso: 21-6501 · Contas · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 21-6681 · Arquivo · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 21-6965 · Importar arquivo · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 21-4896 · Transcrição · preparação pareamento e transcrição: expect(received).toBe(expected) // Object.is equality
+  percurso: 21-4896 · Transcrição · locator.click: Timeout 10000ms exceeded.
+  percurso: 21-6893 · Revisão · preparação pareamento e transcrição: expect(received).toBe(expected) // Object.is equality
+  percurso: 21-6893 · Revisão · preparação reunião e busca: locator.click: Timeout 10000ms exceeded.
+  percurso: 21-6893 · Revisão · locator.click: Timeout 10000ms exceeded.
+  percurso: 21-6918 · Cadastradas · preparação pareamento e transcrição: expect(received).toBe(expected) // Object.is equality
+  percurso: 21-6918 · Cadastradas · preparação reunião e busca: locator.click: Timeout 10000ms exceeded.
+  percurso: 21-6918 · Cadastradas · locator.click: Timeout 10000ms exceeded.
+  percurso: 21-5575 · Bloqueado · preparação Cofre: expect(locator).toContainText(expected) failed
+  percurso: 21-5250 · Aberto · preparação Cofre: expect(locator).toContainText(expected) failed
+  percurso: 21-5250 · Aberto · locator.click: Timeout 10000ms exceeded.
+  percurso: 21-6939 · Segurança · preparação Cofre: expect(locator).toContainText(expected) failed
+  percurso: 21-6621 · Cópia · preparação Cofre: expect(locator).toContainText(expected) failed
+  percurso: 21-6621 · Cópia · locator.click: Timeout 10000ms exceeded.
+  percurso: 21-6565 · Google pessoal · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 21-6579 · Google trabalho · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 21-6593 · ClickUp · preparação conexões: locator.check: Clicking the checkbox did not change its state
+  percurso: 21-6593 · ClickUp · expect(locator).toBeVisible() failed
+  percurso: 21-6607 · Timbro · preparação pareamento e transcrição: expect(received).toBe(expected) // Object.is equality
+  percurso: 26-2564 · Resposta · preparação reunião e busca: locator.click: Timeout 10000ms exceeded.
+  percurso: 26-2564 · Resposta · expect(locator).toBeVisible() failed
