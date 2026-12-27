@@ -72,6 +72,20 @@ final class AparenciaDaJanelaTests: XCTestCase {
             XCTAssertEqual(cor.alphaComponent, alfa, accuracy: 0.005)
         }
 
+        func testMenuPedeAEscolhaDaContaAntesDeGravar() throws {
+            guard #available(macOS 26, *) else { throw XCTSkip("O material exige macOS 26.") }
+            let ensaio = try montar(vidroDisponivel: true)
+            let item = ensaio.aparencia.item
+            var pedida: Bool?
+            ensaio.aparencia.aoPedirTransparencia = { pedida = $0 }
+            let acao = try XCTUnwrap(item.action)
+            XCTAssertTrue(NSApplication.shared.sendAction(acao, to: item.target, from: item))
+            XCTAssertEqual(pedida, false)
+            XCTAssertEqual(item.state, .on)
+            ensaio.aparencia.seguirPreferencias(tema: .sistema, transparencia: false, reduzirMovimento: false)
+            XCTAssertEqual(item.state, .off)
+        }
+
         func testCadaPreferenciaMudaNaMesmaJanelaESoltarRestricaoDevolveEscolha() throws {
             guard #available(macOS 26, *) else { throw XCTSkip("O material exige macOS 26.") }
             let ensaio = try montar(vidroDisponivel: true)

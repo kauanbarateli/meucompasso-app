@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS recovery.changes (
   seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   schema_name text NOT NULL,
   table_name text NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   -- Nulo: a tabela foi esvaziada de uma vez, e só uma cópia completa dá conta.
   key jsonb
 );

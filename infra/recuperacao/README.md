@@ -19,6 +19,7 @@ O alvo é um **nome** (`recuperacao-ensaio`, com sufixo opcional). O Docker prec
 | Arquivo | Promete |
 |---|---|
 | `copia.ts` | `copiar`: completa ou trecho, conforme o que o destino tem. `consolidar`: o ponto do dia, montado no destino sem ler a origem |
+| `idade.ts` | lê a idade e a contagem de mudanças ainda não copiadas, sem suas chaves |
 | `restauracao.ts` | `restaurar`: uma base nova e os arquivos a partir de um ponto, com as exclusões reaplicadas e os acessos derrubados. Recusa cópia velha ou incompleta |
 | `exclusoes.ts` | `registrarExclusao`: anota fora do banco o que foi apagado ou revogado, só identificadores |
 | `arquivos.ts` | que versões entram no ponto, levá-las ao destino, repor no armazenamento e contar o que não casa |
@@ -69,7 +70,7 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 - **A chave e a identidade esperada são guardadas fora do acervo.** Ao reabrir o destino, passe as duas para `criarArmazem`.
 
 - A exclusão só é anotada depois de a origem confirmar a exclusão ou revogação. Anotá-la antes pode deixar dados reaparecerem sem aviso após o expurgo.
-- A lista de exclusões é encadeada por número e resumo, com referência própria em `cabecas/exclusoes`. A restauração aplica as exclusões tardias sob trava antes de liberar. A exclusão atinge a versão anotada e as anteriores. O resultado separa exclusões que surtiram efeito das que ficaram sem efeito.
+- A lista de exclusões é encadeada por número e resumo, com referência própria em `cabecas/exclusoes`. A restauração aplica as exclusões tardias sob trava antes de liberar. A exclusão atinge a versão anotada e as anteriores. O resultado separa exclusões que surtiram efeito das que ficaram sem efeito. O formato 2 guarda também a identidade da última exclusão conhecida no ponto e no marco já expurgado; antes de restaurar ou esquecer, a identidade e a posição precisam coincidir. Formatos anteriores são recusados: ainda não há acervo publicado.
 
 ## Limites conhecidos
 
