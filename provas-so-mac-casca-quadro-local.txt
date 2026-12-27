@@ -1,0 +1,4 @@
+provas/so-mac-casca-quadro-local (40b0b4068f7ede26e2658b06521a109ade9ae1bf): VERDE
+minutos: 3
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 174 s, 95 passaram, 0 falharam, 0 pulados
