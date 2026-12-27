@@ -1,0 +1,4 @@
+provas/foco-sonda-email-antes (4e8085aeedb8f0fb7236536c683cce5bc9032898): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 58 s, 1 passaram, 0 falharam, 0 pulados
