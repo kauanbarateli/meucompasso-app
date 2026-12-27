@@ -66,7 +66,9 @@ public final class Casca: NSObject {
         ligar()
         webView.pageZoom = antiga.pageZoom
         webView.frame = antiga.frame
-        if let janela = antiga.window, janela.contentView === antiga {
+        if let janela = antiga.window as? JanelaPrincipal {
+            janela.substituir(antiga, por: webView)
+        } else if let janela = antiga.window, janela.contentView === antiga {
             janela.contentView = webView
             janela.makeFirstResponder(webView)
         }

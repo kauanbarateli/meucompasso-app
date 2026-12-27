@@ -2,6 +2,7 @@ import { type ConsultaDoDrive, idDoDrive } from "@app/arquivos/contrato";
 import {
   type LugarDoDrive,
   type PortaNativaDeArquivos,
+  ProvedorDeEnviosNoMac,
   TelaDoDrive,
 } from "@app/arquivos/interface";
 import { useConsulta } from "@app/cliente/interface";
@@ -9,10 +10,14 @@ import { canalDoApp, driveDoMac } from "@app/cliente/mac";
 import { useMinhaConta } from "@app/conta/interface";
 import type { BlocoDoPainel } from "@app/painel/interface";
 import { Bloco } from "@app/ui";
-import { useSyncExternalStore } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 
 const MUDANCA = "drive:navegacao";
 const arquivos: PortaNativaDeArquivos = { modo: "mac", ...driveDoMac(canalDoApp()) };
+
+export function EnviosDoMac({ children }: { children: ReactNode }) {
+  return <ProvedorDeEnviosNoMac arquivos={arquivos}>{children}</ProvedorDeEnviosNoMac>;
+}
 
 function observar(aoMudar: () => void) {
   window.addEventListener("popstate", aoMudar);

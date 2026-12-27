@@ -71,6 +71,18 @@ const DE_AUTORIZACAO: ReadonlyArray<{
         WHERE expires_at < ${corte} LIMIT ${linhas})`,
   },
   {
+    tabela: "identity.password_recovery",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.password_recovery WHERE token_hash IN (
+        SELECT token_hash FROM identity.password_recovery WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.session",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity."session" WHERE id IN (
+        SELECT id FROM identity."session" WHERE "expiresAt" < ${corte} LIMIT ${linhas})`,
+  },
+  {
     tabela: "identity.verification",
     lote: (corte, linhas) => sql`
       DELETE FROM identity.verification WHERE id IN (

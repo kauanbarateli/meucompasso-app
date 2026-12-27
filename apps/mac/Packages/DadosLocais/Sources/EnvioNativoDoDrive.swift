@@ -138,8 +138,18 @@ extension DriveNoMac {
                     "registrarEnvioDoDrive", item: item, versao: nil,
                     mudancas: ["name": ["next": envio.nome], "parent_id": ["next": envio.pasta.map(idDoDrive) as Any? ?? NSNull()]])
                 envio.registro = operacao
-                _ = try await confirmar(operacao, tela: tela)
-                envio.item = item
+                let recibo = try await confirmar(operacao, tela: tela)
+                guard let id = recibo.entity_id, let registrado = UUID(uuidString: id) else {
+                    throw FalhaDoDrive.integridade
+                }
+                envio.item = registrado
+                if registrado != item {
+                    // A resposta anterior foi perdida e a nova reserva pertence a outro item.
+                    envio.pedido = UUID()
+                    envio.finalizacao = UUID()
+                    try await transferir(envio, tela: tela, geracao: atual)
+                    return
+                }
             }
             try conferirGeracao(atual)
             try await transporte.enviar(reserva, arquivo: copia.reserva.arquivo, tamanho: tamanho) {
@@ -191,7 +201,13 @@ extension DriveNoMac {
                 envio.exclusao = exclusao
             }
             try conferirGeracao(atual)
-            _ = try await confirmar(exclusao, tela: tela)
+            do {
+                _ = try await confirmar(exclusao, tela: tela)
+            } catch let falha as FalhaDoDrive where ["conflito", "versao_antiga"].contains(falha.codigo) {
+                // Uma resposta definitiva permite consultar novamente a versão na próxima tentativa.
+                envio.exclusao = nil
+                throw falha
+            }
         }
         envio.soltarCopia()
         transferencias.removeValue(forKey: id)
@@ -208,7 +224,7 @@ extension DriveNoMac {
         let resposta = try FalhaDoDrive.doServico(await cliente.enviar(operacao, tela: tela))
         let recibo = try JSONDecoder().decode(Recibo.self, from: resposta)
         guard recibo.result == "applied" else {
-            throw FalhaDoDrive(codigo: recibo.code ?? "indisponivel",
+            throw FalhaDoDrive(codigo: recibo.result == "conflict" ? "conflito" : (recibo.code ?? "indisponivel"),
                 mensagem: recibo.message ?? FalhaDoDrive.resposta.mensagem)
         }
         return recibo

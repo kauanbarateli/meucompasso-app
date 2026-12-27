@@ -1,7 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+// Geradas ou de ferramenta, como no .gitignore: o que a compilação deixa não é código do projeto.
 const PASTAS_FORA = new Set([
+  ".build",
   ".git",
   ".maestri",
   ".next",

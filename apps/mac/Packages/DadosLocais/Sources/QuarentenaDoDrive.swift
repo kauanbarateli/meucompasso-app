@@ -7,6 +7,7 @@ enum QuarentenaDoDrive {
         case destino
         case quarentena
         case gravacao
+        case disco
         case volumeIncompativel
         case restauracao
     }
@@ -52,11 +53,11 @@ enum QuarentenaDoDrive {
         }
         let pasta = destino.deletingLastPathComponent()
             .appendingPathComponent(".drive-" + UUID().uuidString, isDirectory: true)
-        guard mkdir(pasta.path, 0o700) == 0 else { throw Recusa.volumeIncompativel }
+        guard mkdir(pasta.path, 0o700) == 0 else { throw recusaErrno(errno) }
         return pasta
     }
 
-    struct DestinoEscolhido {
+    struct DestinoEscolhido: @unchecked Sendable {
         fileprivate let url: URL
         fileprivate let original: stat?
         var existe: Bool { original != nil }
@@ -67,6 +68,18 @@ enum QuarentenaDoDrive {
         let original = try inspecionar(url)
         if let original, original.st_mode & S_IFMT != S_IFREG { throw Recusa.destino }
         return DestinoEscolhido(url: url, original: original)
+    }
+
+    static func salvarForaDaLinhaPrincipal(_ gravar: @escaping @Sendable () throws -> Void) async throws {
+        let tarefa = Task.detached(priority: .utility) {
+            try Task.checkCancellation()
+            try gravar()
+        }
+        try await withTaskCancellationHandler {
+            try await tarefa.value
+        } onCancel: {
+            tarefa.cancel()
+        }
     }
 
     static func salvar(
@@ -80,7 +93,7 @@ enum QuarentenaDoDrive {
         defer { if !preservarCopia { try? arquivos.removeItem(at: pasta) } }
 
         do { try arquivos.copyItem(at: conferido, to: novo) }
-        catch { throw Recusa.gravacao }
+        catch { throw recusa(error) }
         do { try marcar(novo) }
         catch { throw Recusa.volumeIncompativel }
         guard let gravado = try inspecionar(novo) else { throw Recusa.gravacao }
@@ -99,6 +112,7 @@ enum QuarentenaDoDrive {
         }
         if let original {
             guard substituir, original.st_mode & S_IFMT == S_IFREG else { throw Recusa.destino }
+            guard chmod(novo.path, original.st_mode & 0o7777) == 0 else { throw recusaErrno(errno) }
             if renamex_np(novo.path, destino.path, UInt32(RENAME_SWAP)) == 0 {
                 let trocado = try? inspecionar(novo)
                 guard iguais(original, trocado), iguais(gravado, try? inspecionar(destino)), lerMarca(destino) != nil else {
@@ -136,13 +150,13 @@ enum QuarentenaDoDrive {
     private static func substituirComCopia(_ novo: URL, em destino: URL, anterior: stat, pasta: URL) throws {
         let reserva = pasta.appendingPathComponent("anterior.pdf")
         do { try FileManager.default.copyItem(at: destino, to: reserva) }
-        catch { throw Recusa.volumeIncompativel }
+        catch { throw recusa(error) }
         let atual = try inspecionar(destino)
         guard iguais(anterior, atual), anterior.st_size == atual?.st_size,
             anterior.st_mtimespec.tv_sec == atual?.st_mtimespec.tv_sec,
             anterior.st_mtimespec.tv_nsec == atual?.st_mtimespec.tv_nsec
         else { throw Recusa.destino }
-        guard rename(novo.path, destino.path) == 0 else { throw Recusa.volumeIncompativel }
+        guard rename(novo.path, destino.path) == 0 else { throw recusaErrno(errno) }
         do {
             // Em certos volumes, a marca precisa ser escrita novamente após o rename comum.
             try marcar(destino)
@@ -155,7 +169,7 @@ enum QuarentenaDoDrive {
     private static func criarSemSobrescrever(de novo: URL, em destino: URL) throws {
         // Nestes volumes o rename comum poderia cobrir um arquivo criado após a seleção.
         let descritor = open(destino.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        if descritor < 0 { throw errno == EEXIST ? Recusa.destino : Recusa.volumeIncompativel }
+        if descritor < 0 { throw errno == EEXIST ? Recusa.destino : recusaErrno(errno) }
         let saida = FileHandle(fileDescriptor: descritor, closeOnDealloc: true)
         defer { try? saida.close() }
         func aindaEMeu() -> Bool {
@@ -163,6 +177,8 @@ enum QuarentenaDoDrive {
             return fstat(descritor, &criado) == 0 && iguais(criado, try? inspecionar(destino))
         }
         do {
+            try marcar(destino)
+            guard aindaEMeu() else { throw Recusa.destino }
             let entrada = try FileHandle(forReadingFrom: novo)
             defer { try? entrada.close() }
             while let parte = try entrada.read(upToCount: 65_536), !parte.isEmpty {
@@ -175,7 +191,7 @@ enum QuarentenaDoDrive {
             guard aindaEMeu(), lerMarca(destino) != nil else { throw Recusa.quarentena }
         } catch {
             if aindaEMeu() { unlink(destino.path) }
-            throw Recusa.volumeIncompativel
+            throw recusa(error)
         }
     }
 
@@ -188,6 +204,19 @@ enum QuarentenaDoDrive {
 
     private static func iguais(_ esperado: stat, _ visto: stat?) -> Bool {
         esperado.st_dev == visto?.st_dev && esperado.st_ino == visto?.st_ino
+    }
+
+    private static func recusaErrno(_ codigo: Int32) -> Recusa {
+        [ENOSPC, EDQUOT].contains(codigo) ? .disco : .volumeIncompativel
+    }
+
+    private static func recusa(_ erro: Error) -> Recusa {
+        if let recusa = erro as? Recusa { return recusa }
+        let erro = erro as NSError
+        if erro.domain == NSPOSIXErrorDomain, [Int(ENOSPC), Int(EDQUOT)].contains(erro.code) { return .disco }
+        if erro.domain == NSCocoaErrorDomain, erro.code == CocoaError.fileWriteOutOfSpace.rawValue { return .disco }
+        if let causa = erro.userInfo[NSUnderlyingErrorKey] as? Error { return recusa(causa) }
+        return .volumeIncompativel
     }
 
     private static func semOperacaoEspecial(_ erro: Int32) -> Bool {

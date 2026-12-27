@@ -81,3 +81,41 @@ for (const { nome, executar } of saidas) {
     await expect(detalhe.getByLabel("Descrição")).toHaveValue("");
   });
 }
+
+test("a folha que reabre coberta deixa escrever no primeiro campo escolhido", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A cobertura de sessão acontece na casca Next.");
+  await app.abrir();
+  await app.tarefaDeOntem("Tarefa recarregada");
+  await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
+  await page.getByRole("button", { name: "Tarefa recarregada", exact: true }).click();
+  await expect(folha(page).getByLabel("Título", { exact: true })).toHaveValue("Tarefa recarregada");
+
+  // A conferência da sessão só responde depois que a folha abriu por baixo da cobertura.
+  let responder = () => {};
+  const espera = new Promise<void>((pronto) => {
+    responder = pronto;
+  });
+  await page.route("**/api/v1/consultas/minhaConta", async (rota) => {
+    await espera;
+    await rota.continue().catch(() => {});
+  });
+  const aberta = page.locator("dialog.tarefa-lateral[open]");
+  try {
+    await page.reload({ waitUntil: "commit" });
+    await expect(aberta).toBeAttached();
+    await expect(aberta).toBeHidden();
+  } finally {
+    responder();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+
+  const descricao = folha(page).getByLabel("Descrição");
+  await descricao.click();
+  await page.keyboard.type("Texto depois da cobertura");
+  await expect(descricao).toBeFocused();
+  await expect(descricao).toHaveValue("Texto depois da cobertura");
+});

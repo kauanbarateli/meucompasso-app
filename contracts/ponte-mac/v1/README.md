@@ -22,7 +22,13 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `cancelarEntrada` | nenhum | `access` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
 
-Não há outra mensagem, e o app não manda nada sem pedido. Link externo não é mensagem: a política de navegação o entrega ao navegador do sistema.
+O pedido de `moverTarefa` leva `board_move.next.source_column`, `column` e `before_id`, como em `pedido.mover.exemplo.json`. A origem informa se a pessoa só alterou a ordem.
+
+O app não manda nada sem pedido. Link externo não é mensagem: a política de navegação o entrega ao navegador do sistema.
+
+## Tema da janela
+
+A página informa o tema pelo canal local `window.webkit.messageHandlers.temaDaJanela.postMessage`, sem resposta. O único argumento é uma string: `sistema`, `claro` ou `grafite` (ver [exemplos](tema.exemplos.json)). A mensagem só é ouvida no quadro principal de `pacote://app` e na página atual. Valor ou origem inválidos são ignorados. A primeira pintura segue o sistema, e a troca de página na mudança de conta devolve a janela ao sistema até a próxima mensagem. O canal de dados acima continua independente do tema.
 
 ## Parâmetros de consulta
 
@@ -71,7 +77,7 @@ A promessa é rejeitada com uma destas classes, sem o conteúdo da mensagem: `me
 Nada do serviço chega à página sem passar pelo formato dela. A lista é fechada, e vive em `RespostaDoContrato.swift`.
 
 - **Erro.** Só o código, se for um de: `invalido`, `sem_sessao`, `sem_permissao`, `aceite_pendente`, `nao_encontrado`, `conflito_de_recibo`, `operacao_anterior_desconhecida`, `app_desatualizado`, `indisponivel`. A frase é a do app. O texto do serviço não é lido.
-- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `rotinaDeHabitos`, `listaDeHabitos` e `detalheDoHabito` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
+- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca`, `historicoDeLeitura`, `ajustesDeIa`, `rotinaDeHabitos`, `listaDeHabitos` e `detalheDoHabito` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Recibo.** Os campos de `sync/v1`, com os mesmos cuidados. `message` é a frase do app para o `code` do recibo, ou nula. Em `conflicts`, `current` é texto, número, sim ou não, ou nulo.
 - **Segunda camada.** A resposta que repetir um segredo do próprio pedido (o token de acesso, o de renovação ou a instalação) é descartada, ainda que o segredo tenha deixado de valer antes de ela chegar.
 

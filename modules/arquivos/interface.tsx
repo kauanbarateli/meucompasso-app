@@ -23,6 +23,7 @@ import {
   type FormEvent,
   type MouseEvent,
   type RefObject,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
@@ -30,11 +31,17 @@ import {
 import { type ConsultaDoDrive, type ItemDoDrive, nomeDoDrive } from "./contrato.ts";
 import { type EntradaDaArvore, verificarDestino } from "./dominio.ts";
 import { type PortaDeArquivos, useEnvios } from "./lib/envios.ts";
-import { type PortaNativaDeArquivos, useEnviosNoMac } from "./lib/envios-no-mac.ts";
+import { ContextoDeEnviosNoMac, type PortaNativaDeArquivos, useEnviosNativosCompartilhados, useEnviosNoMac } from "./lib/envios-no-mac.ts";
 import "./lib/drive.css";
 
 export type { PortaDeArquivos } from "./lib/envios.ts";
 export type { PortaNativaDeArquivos } from "./lib/envios-no-mac.ts";
+
+export function ProvedorDeEnviosNoMac({ arquivos, children }: { arquivos: PortaNativaDeArquivos; children: ReactNode }) {
+  const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
+  const envios = useEnviosNoMac(arquivos, () => void consulta.revalidar());
+  return <ContextoDeEnviosNoMac.Provider value={envios}>{children}</ContextoDeEnviosNoMac.Provider>;
+}
 
 export type LugarDoDrive = string | null;
 interface NavegacaoDoDrive {
@@ -477,7 +484,9 @@ function DriveOnline({
     },
     () => void consulta.revalidar(),
   );
-  const enviosMac = useEnviosNoMac(nativa, () => void consulta.revalidar());
+  const compartilhados = useEnviosNativosCompartilhados();
+  const locais = useEnviosNoMac(compartilhados ? null : nativa, () => void consulta.revalidar());
+  const enviosMac = compartilhados ?? locais;
   const envios = nativa ? enviosMac : enviosWeb;
 
   function escolherNoMac(pasta: string | null, item?: string) {

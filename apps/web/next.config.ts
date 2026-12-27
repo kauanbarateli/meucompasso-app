@@ -21,6 +21,7 @@ const configuracao = (fase: string): NextConfig => ({
   transpilePackages: [
     "@app/agenda",
     "@app/arquivos",
+    "@app/assistente",
     "@app/base",
     "@app/biblioteca",
     "@app/cliente",
