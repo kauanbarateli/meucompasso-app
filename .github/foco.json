@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/operacoes-de-aplicativo.test.ts", "apps/web/tests/aplicativo-de-fora.test.ts", "apps/web/tests/reservadas-de-fora.banco.test.ts", "apps/mac/tests/contrato-dos-modulos.test.ts"]}
