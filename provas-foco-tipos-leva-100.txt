@@ -1,0 +1,24 @@
+provas/foco-tipos-leva-100 (d2edc3852dcd7222b5b7397beafacb7302606bfb): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 30 s
+  $ tsc -b
+  apps/mac/pacote/indicador-do-envio.tsx(320,50): error TS2322: Type '"caderno" | "captura" | "nota" | TipoDoProjeto' is not assignable to type '"caderno" | "captura" | "nota"'.
+    Type '"projeto"' is not assignable to type '"caderno" | "captura" | "nota"'.
+  packages/servidor/tests/fila-de-email.banco.test.ts(783,1): error TS2578: Unused '@ts-expect-error' directive.
+  packages/servidor/tests/fila-de-email.banco.test.ts(785,20): error TS2554: Expected 3 arguments, but got 2.
+  packages/servidor/tests/fila-de-email.banco.test.ts(783,1): error TS2578: Unused '@ts-expect-error' directive.
+  packages/servidor/tests/fila-de-email.banco.test.ts(785,20): error TS2554: Expected 3 arguments, but got 2.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1746 files in 1954ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
