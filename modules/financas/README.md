@@ -1,0 +1,51 @@
+# Finanças
+
+Conta a pagar com baixa, valor a receber, repetição, contas bancárias, lançamentos, saldo e valores ocultos. O registro é manual: nenhum dinheiro é movido. O módulo não usa outro.
+Orçamento, metas, gastos por semana e por mês, cartão com parcelas e faturas.
+
+## Portas
+
+- `dominio`: valor digitado, vencidas, totais do mês, ordem do Painel, saldo, resultado, previsto e gastos por período.
+- `contrato`: formatos dos comandos e das respostas.
+- `interface`: `TelaFinancas` (contas, lançamentos, gastos, orçamento, metas e cartões), `blocoDeContasAPagar` e `blocoDeOrcamento`.
+- `servidor`: `criarFinancasNoServidor({ ids })` e `contasParaAvisos`, com que o aplicativo liga a conta a pagar à Central.
+
+## Regras
+
+- **Só no aplicativo.** Nenhum cliente de fora alcança o dinheiro até o ticket dos agentes (MC26-01).
+- **Valor é centavo inteiro**, de R$ 0,01 a R$ 9.999.999,99.
+- **A baixa é uma só.** Pagar é uma edição da conta, e o pagamento vai para linha própria, com o valor e o dia. Desfazer encerra a linha, sem apagar.
+- **O tipo do registro é `contaapagar`**: "conta", sozinho, é a conta do Meu Compasso.
+- **Saldo se calcula** do saldo inicial e dos lançamentos; previsto não entra. Sem conta bancária é "sem saldo".
+- **Baixa e lançamento** nascem e se desfazem na mesma transação; o identificador é o mesmo.
+- **Baixa já feita:** dois aparelhos com os mesmos dados recebem aplicado, mas só o primeiro grava. O segundo não oferece desfazer uma mudança que não fez. Repetir a mesma operação recebe o mesmo recibo.
+- **Desfazer a baixa** exige a versão da conta que a pessoa viu. Editar o lançamento de uma baixa ativa atualiza também a versão da conta e seu diário; um desfazer antigo pede nova conferência, e a pessoa pode desfazer depois de reler.
+- **Valores ocultos:** a preferência é da conta, e a resposta não traz número, nem a forma do gráfico.
+- **Gasto** é a saída já paga, no dia do pagamento, no fuso da conta. Transferência, previsto e excluído não entram.
+- **A soma dos gastos existe uma vez:** o banco soma por dia e categoria, e `gastosDoPeriodo` monta o resto. A tela não soma.
+- **Semana** são os sete dias com hoje, contra os sete anteriores. **Mês** vai até hoje, e a comparação só até onde o anterior tem dia.
+- **Nome e valor** não vão para recibo, diário, erro nem diagnóstico.
+- **Excluir** pode ser desfeito por 30 dias. Conta a pagar já paga que se exclui mantém o lançamento, que passa a poder ser excluído.
+- **Paga não muda de valor**, e a baixa leva o valor que a pessoa viu.
+- **Repetição:** a regra gera contas comuns, até 12 meses adiante, pela fila. O paga e o ajustado à mão não mudam.
+- **A receber** é previsão: a baixa cria a entrada. Não avisa.
+- **Cartão:** compra não é gasto; o gasto nasce do pagamento, pelas categorias das compras. A fatura se calcula dos itens e das partes dos pagamentos, sem total guardado.
+- **Fatura** leva o nome do mês em que vence. Compra no dia do fechamento cai na seguinte. Dia 29 a 31 em mês curto é o último dia.
+
+As decisões estão nos ADRs 0080, 0087, 0088, 0091 e 0092.
+
+## Leitor OFX
+
+`lerExtratoOfx` recebe bytes em memória e devolve a identidade do banco e da conta e as linhas de um único extrato bancário, sem salvar arquivo nem acessar rede. Aceita OFX 1 em SGML e OFX 2 em XML, UTF-8, Windows-1252 e UTF-16 com marca ou padrão de bytes reconhecível. Um cabeçalho de DTD externo é ignorado; declaração ou uso de entidade não reconhecida é recusado. Moeda diferente de BRL, mais de 2 MB, mais de 5.000 transações ou estrutura ambígua são recusados. A data é o dia civil escrito no arquivo; o horário e o deslocamento não mudam esse dia. Valores são lidos em centavos inteiros com o sinal do OFX. Cada linha mantém seu FITID; ausente ou repetido no arquivo, a identidade é marcada como não confiável e nenhuma ocorrência é descartada. As linhas são numeradas na ordem das transações, começando em um; problemas de data, descrição ou valor são indicados por linha. A decisão sobre repetição entre arquivos e a integração com a conferência do CSV ainda cabem à próxima etapa.
+
+A estrutura e os campos seguem a [especificação OFX 2.2 da Financial Data Exchange](https://www.financialdataexchange.org/common/Uploaded%20files/OFX%20files/OFX%202.2.pdf), consultada em 27/12/2026. Testar: `pnpm vitest run modules/financas/tests/ofx.test.ts`.
+
+## Conferência de extratos
+
+CSV e OFX são lidos no serviço, em memória, com limite de 2 MB e 5.000 linhas. A prévia usa os dados da conta, mostra erros e marca ocorrências já importadas; com valores ocultos não entrega linhas. O arquivo original não é guardado e a operação é reservada ao aplicativo. As tabelas de mapa, lotes e linhas participam da cópia, inventário e exclusão. O mapa só será lembrado quando houver confirmação segura. Mapa, lote e linha levam versão: o mapa pode mudar por conta bancária e a linha pode ser revertida; quando essas gravações forem habilitadas, cada alteração deverá avançar sua versão.
+
+**Confirmar importação está desativado.** Com os comandos de Finanças existentes, uma baixa pode já ter sido registrada antes e o comando de desfazer não confere na mesma transação a versão do lançamento alterado depois. Um recibo fixo por linha resolve o reenvio, mas não prova essa proveniência nem protege a reversão concorrente. Não há gravação parcial nem reversão disponível nesta entrega. O [ADR 0087](../../docs/adr/0087-conferencia-de-extratos.md) registra o motivo e a decisão pendente.
+
+Provas escritas: `pnpm vitest run modules/financas/tests/extrato.test.ts modules/financas/tests/ofx.test.ts apps/web/tests/extrato-dados.banco.test.ts apps/web/tests/previa-extrato.banco.test.ts`, os testes da ponte do Mac e o roteiro `financas-extrato.spec.ts`. Não foram executadas neste andar.
+
+As provas de concorrência e retomada do pagamento estão em `apps/web/tests/pagamentos-concorrentes.banco.test.ts` e `apps/web/roteiro/financas-resposta-perdida.spec.ts`.
