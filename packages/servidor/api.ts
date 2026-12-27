@@ -251,10 +251,6 @@ export function criarApi(fontes: FontesDaApi): Api {
         if (pedido.method !== rota) throw new Recusa("nao_encontrado");
         const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
         if (!sessao) throw new Recusa("sem_sessao");
-        // Da biblioteca de login só interessa o cookie, renovado quando a sessão é renovada.
-        for (const cookie of sessao.cabecalhos?.getSetCookie() ?? []) {
-          cabecalhos.append("set-cookie", cookie);
-        }
         // Antes de qualquer leitura ou gravação, e antes de acordar a fila.
         conferirConta(pedido, sessao);
         nota.canal = sessao.canal;

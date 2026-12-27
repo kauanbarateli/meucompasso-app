@@ -13,6 +13,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
 | `banco.ts` | `criarBanco` e `comoPessoa`, a única forma de chegar a dado de pessoa, e `lerComoPessoa`, sem escrita; `comoExecutor`, o papel da fila |
+| `limites-de-abuso.ts` | limite atômico de pedidos de recuperação por endereço pseudonimizado |
 | `identidade.ts` | sessão a partir do pedido, por cookie ou `Bearer`, com a biblioteca de login por trás; a pergunta se há cookie de sessão, sem banco; as telas e a troca de código de `/oauth` para Mac, Timbro e agentes |
 
 ## Versão mínima do app instalado
@@ -36,6 +37,7 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 - **O que o cliente autorizado pode é conferido a cada pedido**, na concessão da pessoa: as capacidades que valem são as atuais que ela também aceitou. O token não as carrega. Cookie e `Bearer` juntos são recusados. Decisão e limites no [ADR 0019](../../docs/adr/0019-autorizacao-unica-de-clientes.md).
 - **Campos de outro módulo.** Uma leitura pode usar `Contexto.temCapacidade` para esconder um campo de outro módulo. A própria operação continua exigindo a capacidade com que foi registrada.
 - **Número fora da faixa não entra.** `1e999` é recusado na leitura do pedido, sem recibo.
+- **Recuperação com limite.** Pedidos pelo mesmo endereço usam HMAC com a chave do serviço e uma janela deslizante de uma hora, com três admissões por padrão. A transação conta também as recusas, sem estender a espera com elas. Ameaça: inundar a caixa ou esgotar o provedor; limite: só o limite por endereço não impede muitos endereços diferentes, e a proteção por origem e geral ainda está em construção. A limpeza apaga os contadores após o vencimento e a folga.
 - **Diagnóstico sem conteúdo.** Tipo, nome registrado, canal, código, duração, contagem e identificador do pedido; de erro interno, a classe e o código do banco, nunca a mensagem.
 - **A senha em claro pode ficar na memória.** Ameaça: quem lê a memória do processo a encontra depois de o cadastro terminar. Motivo: o derivado é calculado antes da transação, para nenhuma conexão ficar presa, e chega à biblioteca pelo contexto assíncrono (`identidade.ts`). Uma conexão aberta durante o próprio cadastro herda esse contexto, e a senha fica enquanto ela viver. Limite: nenhum caminho a leva a outro pedido, porque quem espera resposta dessa conexão lê o próprio contexto, e o derivado só é entregue para a mesma senha.
 

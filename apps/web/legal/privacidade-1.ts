@@ -220,6 +220,11 @@ export default {
             "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
         },
         {
+          nome: "Um código do endereço de recuperação e contagens temporárias de pedidos.",
+          paraQue: "Limitar pedidos de recuperação e proteger o envio de mensagens.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
           paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
           prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",

@@ -74,6 +74,17 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "identity.recovery_rate_limit",
+    colunas: colunas({
+      identificacao: "subject_hash",
+      tecnico: "accepted_at attempts allowed expires_at",
+    }),
+    guarda: "Um código do endereço de recuperação e contagens temporárias de pedidos.",
+    para: "Limitar pedidos de recuperação e proteger o envio de mensagens.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
     tabela: "identity.password_recovery",
     colunas: colunas({
       identificacao: "owner_id token_hash",
