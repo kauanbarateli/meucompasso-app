@@ -1,7 +1,8 @@
-import DadosLocais
 import Foundation
 import ShellKit
 import XCTest
+
+@testable import DadosLocais
 
 /// O que passa do serviço para a página, caso a caso, como em `contracts/ponte-mac/v1`.
 final class RespostaDoContratoTests: XCTestCase {
@@ -33,6 +34,10 @@ final class RespostaDoContratoTests: XCTestCase {
             let resposta =
                 if let consulta = caso["consulta"] as? String {
                     await cliente.consultar(consulta, tela: 1)
+                } else if caso["rota"] as? String == "pedir" {
+                    await cliente.arquivo(.reservar(Data("{}".utf8)), tela: 1)
+                } else if caso["rota"] as? String == "finalizar" {
+                    await cliente.arquivo(.finalizar(Data("{}".utf8)), tela: 1)
                 } else {
                     await cliente.enviar(Data("{}".utf8), tela: 1)
                 }
