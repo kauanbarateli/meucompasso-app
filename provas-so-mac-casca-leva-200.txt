@@ -1,0 +1,7 @@
+provas/so-mac-casca-leva-200 (26ba215434f644d019fa084523106e7300ce8dbb): VERMELHO
+minutos: 4
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 224 s, 111 passaram, 3 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/consumo.spec.ts › a casca e o motor em repouso contam as chamadas à ponte de rede por oito horas ⇒ Error: expect(received).toBeGreaterThan(expected) Expected: > 1 Received: 1 Call Log: - Timeout 5000ms exceeded while waiting on the predicate
+  [mac-casca] ../../mac/roteiro/google-drive.spec.ts › a cópia do Google confirma a origem e não duplica após resposta perdida ⇒ Error: expect(locator).toContainText(expected) failed Locator: getByRole('dialog', { name: 'Guardar arquivo do Google Drive' }) Expected substring: "Quando não conseguimos verificar a conta" Received string: "Guardar arquivo do Google DriveDocumento sintéticoVincular acompanha o original no Google D
+  [mac-casca] ../../mac/roteiro/google-drive.spec.ts › a cópia do Google explica o aceite pendente no Mac ⇒ Test timeout of 30000ms exceeded.
