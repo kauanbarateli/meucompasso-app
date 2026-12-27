@@ -1,0 +1,1 @@
+{"testes": ["apps/mac/tests/cor7-reenvio.banco.test.ts", "apps/web/tests/acesso-cruzado.banco.test.ts", "apps/web/tests/eliminacao-da-conta.banco.test.ts", "apps/web/tests/inventario-mc30-02.test.ts", "apps/web/tests/leitura-transcricao.banco.test.ts", "apps/web/tests/montagem.banco.test.ts", "apps/web/tests/textos.test.ts"]}
