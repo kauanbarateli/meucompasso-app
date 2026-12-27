@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - modules/*
+  - packages/*
+
+# Versão exata sempre. Quem instala recebe o que foi verificado.
+saveExact: true
+
+# `pnpm verificar` em um clone limpo instala antes de rodar.
+verifyDepsBeforeRun: install
