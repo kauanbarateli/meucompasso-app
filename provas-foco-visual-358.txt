@@ -1,0 +1,5 @@
+provas/foco-visual-358 (55e2da18e39527a0169b4a39a36a929deef039c8): VERMELHO
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 392 s, 59 passaram, 1 falharam, 56 pulados
+  1x [next] financas-extrato.spec.ts › outra compra igual oferece vínculo com o lançamento já importado ⇒ linha ?: Test timeout of 30000ms exceeded.
