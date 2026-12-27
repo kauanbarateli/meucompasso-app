@@ -1,0 +1,4 @@
+provas/foco-foco-janelas-safari (43227c9bf24eb0856884b0c61497d36dac03439a): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 165 s, 20 passaram, 0 falharam, 0 pulados
