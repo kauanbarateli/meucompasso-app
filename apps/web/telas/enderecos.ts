@@ -7,3 +7,8 @@ export const ENDERECOS = {
   ajustes: "/ajustes",
 } as const;
 export const ENDERECOS_REGISTRADOS: readonly string[] = Object.values(ENDERECOS);
+
+export const ENDERECOS_DAS_SECOES = {
+  perfil: "/ajustes/perfil",
+  conexoes: "/ajustes/conexoes",
+} as const;

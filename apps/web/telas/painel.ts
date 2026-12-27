@@ -14,7 +14,7 @@ import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/ta
 import { createElement } from "react";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
-import { ENDERECOS } from "./enderecos.ts";
+import { ENDERECOS, ENDERECOS_DAS_SECOES } from "./enderecos.ts";
 
 export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
@@ -42,7 +42,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     modulo: "conta",
     titulo: "Meu perfil",
     icone: "perfil",
-    endereco: "/ajustes/perfil",
+    endereco: ENDERECOS_DAS_SECOES.perfil,
     lugar: { coluna: "estreita", ordem: 1 },
     precisaDeInternet: false,
     Secao: MeuPerfil,
@@ -52,7 +52,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     modulo: "conexoes",
     titulo: "Contas e conexões",
     icone: "plug",
-    endereco: "/ajustes/conexoes",
+    endereco: ENDERECOS_DAS_SECOES.conexoes,
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: true,
     Secao: ConexoesWeb,
