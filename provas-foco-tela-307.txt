@@ -1,0 +1,4 @@
+provas/foco-tela-307 (e35cda331f09cef515ff486cd3517b383525366f): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 162 s, 18 passaram, 0 falharam, 0 pulados
