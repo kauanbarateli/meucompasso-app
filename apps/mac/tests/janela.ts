@@ -46,7 +46,11 @@ export async function abrir(pasta: string, { semRede = false } = {}): Promise<Ap
     : spawn(binario(pasta));
   abertos.add(processo);
   const fim = new Promise<NodeJS.Signals | null>((pronto) =>
-    processo.on("exit", (_codigo, sinal) => pronto(sinal)),
+    processo.on("exit", (_codigo, sinal) => {
+      // Quem já saiu não volta a sair: a limpeza esperaria por um fim que já passou.
+      abertos.delete(processo);
+      pronto(sinal);
+    }),
   );
   let escrito = "";
   for (const saida of [processo.stdout, processo.stderr]) {
@@ -110,7 +114,6 @@ export async function abrir(pasta: string, { semRede = false } = {}): Promise<Ap
     async fechar() {
       processo.stdin.end();
       await fim;
-      abertos.delete(processo);
     },
   };
   return app;
