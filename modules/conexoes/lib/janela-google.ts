@@ -16,3 +16,12 @@ export function inicioDaJanela(agora: string) {
     ),
   ).toISOString();
 }
+
+/** Intervalo decidido a partir da última leitura dos eventos por uma tela. */
+export function intervaloDeConferencia(agora: string, ultimaLeitura: Date | null) {
+  if (!ultimaLeitura) return 6 * 60 * 60_000;
+  const idade = Date.parse(agora) - ultimaLeitura.getTime();
+  if (idade < 30 * 60_000) return 15 * 60_000;
+  if (idade < 24 * 60 * 60_000) return 60 * 60_000;
+  return 6 * 60 * 60_000;
+}

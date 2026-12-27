@@ -28,6 +28,7 @@ it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da 
     "desconectarServico",
     "desligarAgendaDoGoogle",
     "escolherCalendarioDoGoogle",
+    "eventosDoGoogle",
     "esvaziarLixeiraDoDrive",
     "fusoDaConta",
     "moverTarefa",

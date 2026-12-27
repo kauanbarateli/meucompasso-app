@@ -568,6 +568,7 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${ambiente.novoId()})`.execute(banco);
     });
     const conexao = ambiente.novoId();
+    const calendarioGoogle = ambiente.novoId();
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
           changed_at, changed_channel)
@@ -575,7 +576,11 @@ describe("toda tabela com dado de pessoa", () => {
       await sql`INSERT INTO connection_permissions (owner_id, connection_id, permission)
         VALUES (${a.titular}, ${conexao}, 'consultar_calendarios')`.execute(banco);
       await sql`INSERT INTO google_calendars (owner_id, id, connection_id, external_id, name, changed_at, changed_channel)
-        VALUES (${a.titular}, ${ambiente.novoId()}, ${conexao}, 'agenda-sintetica', 'Agenda sintética', now(), 'web')`.execute(
+        VALUES (${a.titular}, ${calendarioGoogle}, ${conexao}, 'agenda-sintetica', 'Agenda sintética', now(), 'web')`.execute(
+        banco,
+      );
+      await sql`INSERT INTO google_events (owner_id, id, calendar_id, external_id, title, start_day, end_day, changed_at)
+        VALUES (${a.titular}, ${ambiente.novoId()}, ${calendarioGoogle}, 'evento-sintetico', 'Evento sintético', '2026-03-16', '2026-03-17', now())`.execute(
         banco,
       );
       await sql`INSERT INTO connection_requests (owner_id, id, service, state_hash, session_hash,

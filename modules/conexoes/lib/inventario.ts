@@ -24,6 +24,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       changed_channel: "tecnico",
       retry_count: "tecnico",
       deletion_started_at: "tecnico",
+      events_read_at: "tecnico",
     },
     guarda:
       "O serviço que você conectou, a identificação da conta nesse serviço e o estado da conexão.",

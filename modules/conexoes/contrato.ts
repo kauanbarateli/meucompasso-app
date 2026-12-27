@@ -89,3 +89,24 @@ export const respostaCalendariosDoGoogle = z.array(
     version: z.number().int().positive(),
   }),
 );
+
+/** A cópia disponível é entregue enquanto a atualização acontece em segundo plano. */
+export const pedidoDeEventosDoGoogle = z.object({ conexao: z.uuid().toLowerCase() });
+export const respostaEventosDoGoogle = z.array(
+  z.object({
+    id: z.uuid(),
+    calendar_id: z.uuid(),
+    external_id: z.string(),
+    title: z.string().nullable(),
+    cancelled: z.boolean(),
+    start_day: z.iso.date().nullable(),
+    start_at: z.iso.datetime().nullable(),
+    start_zone: z.string().nullable(),
+    end_day: z.iso.date().nullable(),
+    end_at: z.iso.datetime().nullable(),
+    end_zone: z.string().nullable(),
+    series_id: z.string().nullable(),
+    original_start: z.unknown().nullable(),
+    recurrence: z.array(z.string()),
+  }),
+);
