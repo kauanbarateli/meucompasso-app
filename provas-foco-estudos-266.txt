@@ -1,0 +1,4 @@
+provas/foco-estudos-266 (2dcc8e956f566b05a3e740a41fedaaefd9b56e2b): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 51 s, 108 passaram, 0 falharam, 0 pulados
