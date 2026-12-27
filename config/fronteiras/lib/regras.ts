@@ -20,11 +20,15 @@ export const MOTIVOS = {
   "segredos-fora-do-lugar":
     "process e variável de ambiente só em apps/web, packages/servidor, config/, infra/, testes e raiz.",
   "nome-do-produto": "O nome do produto só aparece em produto.json e na documentação.",
+  "consulta-sem-leitura-local":
+    "Consulta disponível sem internet precisa de função exportada em local.ts.",
   "contrato-incompativel":
     "Exemplo publicado não muda; mudança em contracts/ que o quebra pede versão nova.",
   "tokens-visuais":
     "Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.",
   "import-nao-resolvido": "Import que não aponta para nada escapa das outras regras.",
+  "cofre-isolado":
+    "Só as cascas montam o Cofre, que não publica dados para busca, Painel, vínculos ou assistente.",
   "porta-unica-da-ia":
     "O Assistente é o único consumidor do transporte de inteligência artificial.",
 } as const;
@@ -46,6 +50,12 @@ function regra(
 
 /** As regras que se decidem só pelo grafo de imports. */
 export const REGRAS_DE_IMPORT: IForbiddenRuleType[] = [
+  regra(
+    "cofre-isolado",
+    { pathNot: "^(apps/|modules/cofre/)" },
+    { path: "^(modules/|@app/)cofre(/|$)" },
+  ),
+  regra("cofre-isolado", { path: "^modules/cofre/(?!tests/)" }, { path: "^modules/cofre/tests/" }),
   regra(
     "lib-privada",
     { pathNot: "^(modules|packages)/" },

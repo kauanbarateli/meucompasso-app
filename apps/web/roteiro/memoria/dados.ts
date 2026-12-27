@@ -25,6 +25,7 @@ import {
   projetarSemana,
   type ReservaDeTempo,
 } from "@app/agenda/dominio";
+import type { ConsultaDoDrive } from "@app/arquivos/contrato";
 import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import { diaCivil, diaCivilDe, type Fuso, instante, somarDias } from "@app/base/tempo";
@@ -40,13 +41,14 @@ import {
 
 import { type DesfechoDoEnvio, recusaDeProva } from "../envios.ts";
 import { consultaBiblioteca, type EstadoDaBiblioteca, enviarBiblioteca } from "./biblioteca.ts";
-
 import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./dados-ia.ts";
+import { aplicarAoHabito, type HabitoEmMemoria } from "./habitos.ts";
 
 interface Estado {
   biblioteca?: EstadoDaBiblioteca;
   fuso: Fuso;
   tarefas: TarefaDoDia[];
+  habitos: HabitoEmMemoria[];
   reservas?: ({ id: string; version?: number } & ReservaDeTempo)[];
   eventos?: (Evento & { version: number; exceptions_version: number; excluido?: boolean })[];
   recibos: Record<string, { conteudo: string; recibo: Recibo }>;
@@ -59,6 +61,7 @@ export interface Controle {
   segurar: boolean;
   soltar(fim?: DesfechoDoEnvio): void;
   derrubarConsultas: boolean;
+  drive?: ConsultaDoDrive;
   falhaDaBiblioteca?: "sem_resposta" | "sem_permissao";
   proximaFalhaDeEnvio?: "aceite_pendente" | "indisponivel";
   corrigirPrimeiraLeitura(pagina: number, minutos: number): void;
@@ -78,6 +81,10 @@ export interface Controle {
     titulo: string,
     dados?: { prazo?: "amanha" | "sem_data"; situacao?: TarefaDoDia["status"] },
   ): void;
+  /** Põe hábitos prontos, com passado, no que o serviço guarda. */
+  comHabitos(habitos: HabitoEmMemoria[]): void;
+  /** Uma tarefa de hoje que já chega na situação pedida, como a que a web mudou. */
+  tarefaDaWeb(titulo: string, situacao: TarefaDoDia["status"], hora: string): void;
 }
 
 declare global {
@@ -94,7 +101,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const guardado = sessionStorage.getItem(CHAVE);
   const estado: Estado = guardado
     ? JSON.parse(guardado)
-    : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], recibos: {} };
+    : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], habitos: [], recibos: {} };
+  estado.habitos ??= [];
   estado.biblioteca ??= { livros: [], registros: [] };
   const biblioteca = estado.biblioteca;
   const cenarioDaIa = sessionStorage.getItem("ajustes_ia_de_prova");
@@ -138,6 +146,23 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       for (const ler of leiturasDaLista.splice(0)) ler();
     },
     atrasoDasConsultas: Number(sessionStorage.getItem("atraso") ?? 0),
+    tarefaDaWeb(title, status, due_time) {
+      estado.tarefas.push({
+        id: crypto.randomUUID() as TarefaDoDia["id"],
+        version: 1,
+        title,
+        description: "",
+        due_on: hoje(),
+        due_time,
+        status,
+        completed_at: null,
+      });
+      guardar();
+    },
+    comHabitos(habitos) {
+      estado.habitos.push(...habitos);
+      guardar();
+    },
     tarefaDeOntem(title, { prazo, situacao = "open" } = {}) {
       const ontem = somarDias(hoje(), -1);
       estado.tarefas.push({
@@ -174,7 +199,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     return null;
   }
 
-  function aplicar({ command, entity_id, observed_version, changes, after }: Operacao) {
+  function aplicar(operacao: Operacao) {
+    const { command, entity_id, observed_version, changes, after } = operacao;
+    if (command.endsWith("Habito") || command === "marcarDia" || command === "desmarcarDia") {
+      return aplicarAoHabito(estado.habitos, operacao, hoje());
+    }
     const atual = estado.tarefas.find((tarefa) => tarefa.id === entity_id);
     const novos = Object.fromEntries(
       Object.entries(changes).map(([campo, { next }]) => [campo, next]),
@@ -297,8 +326,9 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     if (command === "moverTarefa") {
       const movimento = movimentoDaTarefa.safeParse(novos);
       if (!movimento.success) return null;
-      const { column, before_id } = movimento.data.board_move;
-      const status = situacaoDoMovimento(atual.status, column);
+      const { source_column, column, before_id } = movimento.data.board_move;
+      const status =
+        source_column === column ? atual.status : situacaoDoMovimento(atual.status, column);
       if (!status) return null;
       const chaves = new Map(
         planejarOrdemNoQuadro(estado.tarefas, atual.id, {
@@ -376,6 +406,9 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
         );
         return montarListaDeTarefas(tarefas);
       }
+      if (nome === "rotinaDeHabitos") {
+        return structuredClone({ hoje: hoje(), fuso: estado.fuso, habitos: estado.habitos });
+      }
       if (nome === "detalheDoEvento") {
         const evento = estado.eventos?.find(({ id }) => id === parametros?.id);
         if (evento && !evento.excluido) {
@@ -452,8 +485,11 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       }
       const leitura = consultaBiblioteca(biblioteca, nome, hoje(), estado.fuso, parametros);
       if (leitura !== undefined) return leitura;
-      if (nome === "drive")
-        return { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false };
+      if (nome === "drive") {
+        return (
+          controle.drive ?? { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false }
+        );
+      }
       if (nome !== "tarefasDeHoje") throw new FalhaDeDados("nao_encontrado", "Sem consulta.");
       if (controle.tarefasInvalidas === "vazia") return {};
       const resposta = montarTarefasDeHoje({

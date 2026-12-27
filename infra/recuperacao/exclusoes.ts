@@ -183,6 +183,9 @@ export function registrarExclusao(armazem: Armazem, exclusao: Exclusao, quando: 
   exigirSoIdentificadores(exclusao);
   const data = quando.toISOString();
   return armazem.sobTrava("exclusoes", () => {
+    if (armazem.listar("reconciliacao/pendente").length) {
+      throw new Error("Termine a reconciliação do preparo antes de anotar uma exclusão.");
+    }
     const { inicio, fim, resumos, pendente, ultimo } = lerLista(armazem, true);
     const anterior = resumos.at(-1) ?? null;
     if (pendente) {

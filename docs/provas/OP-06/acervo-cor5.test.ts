@@ -23,3 +23,22 @@ test("COR5 recusa a rodada quando a leitura dos índices é negada e preserva o 
   await assert.rejects(publicarCopia({ ...a.op, acervo }), ErroDeLeitura);
   assert.deepEqual(Object.keys((await abrirAcervo(a.op)).indice.pontos), antes);
 });
+
+test("COR5 recusa leitura negada da lista sem substituir as exclusões", async (t) => {
+  const a = await amostraDoAcervo(t);
+  const arquivo = a.arquivo("excluido");
+  await a.ponto([arquivo]);
+  await publicarCopia(a.op);
+  await a.excluir(arquivo);
+  await publicarCopia({ ...a.op, somenteExclusoes: true });
+  const acervo = {
+    ...a.acervo,
+    ler: (chave: string) => {
+      if (chave.includes("-x-")) throw new ErroDeLeitura(false);
+      return a.acervo.ler(chave);
+    },
+  };
+  await assert.rejects(publicarCopia({ ...a.op, acervo }), ErroDeLeitura);
+  const lista = await (await abrirAcervo(a.op)).ultimoRegistroDeExclusoes();
+  assert.equal(lista?.eventos.length, 1);
+});

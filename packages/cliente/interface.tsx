@@ -13,8 +13,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
-import type { FontesDaOperacao, PortaDeDados } from "./dados.ts";
+import { FalhaDeDados, type FontesDaOperacao, type PortaDeDados } from "./dados.ts";
+import { criarMemoriaDaConta } from "./lib/memoria-da-conta.ts";
 
 export interface PortaDeNavegacao {
   endereco: string;
@@ -29,8 +31,12 @@ export interface Cliente extends FontesDaOperacao {
   segurarJanelas?: boolean | (() => boolean);
   /** A casca compartilha o mesmo registro com a porta que trata o aceite. */
   registroDeJanelas?: RegistroDeJanelas;
+  /** A casca incrementa quando o aceite é confirmado sem desmontar a tela. */
+  aceitesConfirmados?: number;
   dados: PortaDeDados;
   navegacao: PortaDeNavegacao;
+  /** Abre a entrada ao perder a sessão em uma consulta, quando a tela pode sair. */
+  abrirEntradaAoPerderSessao?: boolean;
 }
 
 interface SinalDaJanela {
@@ -78,6 +84,37 @@ export function criarRegistroDeJanelas(): RegistroDeJanelas {
     },
   };
   return registro;
+}
+
+const ContextoDaMemoria = createContext<ReturnType<typeof criarMemoriaDaConta> | null>(null);
+
+/**
+ * Um valor da conta que as telas dividem e que continua depois de elas saírem. Devolve o valor e
+ * o aviso de que ele mudou. Enquanto `pendente` for verdadeiro, sair ou recarregar avisa.
+ */
+export function useMemoriaDaConta<T>(
+  chave: string,
+  criar: () => T,
+  pendente: (valor: T) => boolean,
+): [T, () => void] {
+  const memoria = useContext(ContextoDaMemoria);
+  const { dados: porta } = useCliente();
+  if (!memoria) throw new Error("Falta o ProvedorDoCliente em volta da tela.");
+  useSyncExternalStore(memoria.observar, memoria.versao, memoria.versao);
+  return [memoria.abrir(porta.conta, chave, criar, pendente), memoria.mudou];
+}
+
+/** O aviso ao sair vale em qualquer tela, e não só na que criou a pendência. */
+function GuardaDaMemoria() {
+  const memoria = useContext(ContextoDaMemoria);
+  if (!memoria) return null;
+  return <Proteger memoria={memoria} />;
+}
+
+function Proteger({ memoria }: { memoria: ReturnType<typeof criarMemoriaDaConta> }) {
+  const { observar, haPendencia } = memoria;
+  useProtegerRascunho(useSyncExternalStore(observar, haPendencia, haPendencia));
+  return null;
 }
 
 const Contexto = createContext<Cliente | null>(null);
@@ -365,6 +402,7 @@ export function ProvedorDoCliente({
   );
   const [aguardandoHistorico, setAguardandoHistorico] = useState(false);
   const [janelas] = useState(() => cliente.registroDeJanelas ?? criarRegistroDeJanelas());
+  const [memoria] = useState(criarMemoriaDaConta);
   const voltaDaPaginaPedida = useRef(false);
   useLayoutEffect(() => {
     if (!janelaDaPaginaAnterior || !history.state?.[MARCA_DA_JANELA]) return;
@@ -434,7 +472,10 @@ export function ProvedorDoCliente({
     <Contexto.Provider value={{ ...cliente, navegacao }}>
       <QueryClientProvider client={consultas}>
         <ContextoDeJanelas.Provider value={janelas}>
-          <GerenteDoDia>{children}</GerenteDoDia>
+          <ContextoDaMemoria.Provider value={memoria}>
+            <GuardaDaMemoria />
+            <GerenteDoDia>{children}</GerenteDoDia>
+          </ContextoDaMemoria.Provider>
         </ContextoDeJanelas.Provider>
       </QueryClientProvider>
     </Contexto.Provider>
@@ -512,6 +553,12 @@ export function useDiaDeHoje(fuso: Fuso | null): DiaCivil | null {
 
 const ConsultasDoBloco = createContext<Set<string> | null>(null);
 
+/** Uma mudança que alcança tudo, como a do fuso da conta: cada leitura guardada é refeita. */
+export function useRelerTudo() {
+  const consultas = useQueryClient();
+  return useCallback(() => consultas.invalidateQueries(), [consultas]);
+}
+
 /** Registra as consultas do bloco para reler somente elas depois de uma falha de desenho. */
 export function ProvedorDeConsultasDoBloco({
   children,
@@ -539,15 +586,18 @@ export function useConsulta<Dados>(
     validade = 0,
     mudaComDia = true,
     relerAoMontar = true,
+    segurarEntrada = false,
     validar,
   }: {
     validade?: number;
     mudaComDia?: boolean;
     relerAoMontar?: boolean;
+    /** Com a entrada automática ligada, mantém na tela o texto que ainda precisa ser salvo. */
+    segurarEntrada?: boolean;
     validar?: (valor: unknown) => Dados;
   } = {},
 ) {
-  const { dados: porta } = useCliente();
+  const { dados: porta, navegacao, abrirEntradaAoPerderSessao = false } = useCliente();
   // É preciso registrar durante o desenho: ele pode lançar antes de montar efeitos.
   useRegistrarConsultaDoBloco(nome);
   const consultas = useQueryClient();
@@ -571,8 +621,13 @@ export function useConsulta<Dados>(
     const prazo = setTimeout(() => setDemorado(true), 3_000);
     return () => clearTimeout(prazo);
   }, [consulta.isFetching]);
-  // Sessão recusada não é daqui: quem monta a porta decide o que fazer, e a tela não sai.
   const erro = consulta.error;
+  const faltaSessao = erro instanceof FalhaDeDados && erro.codigo === "sem_sessao";
+  useEffect(() => {
+    if (abrirEntradaAoPerderSessao && faltaSessao && !segurarEntrada) {
+      navegacao.irPara("entrada");
+    }
+  }, [abrirEntradaAoPerderSessao, faltaSessao, navegacao, segurarEntrada]);
 
   const revalidar = useCallback(
     () => consultas.invalidateQueries({ queryKey: [nome] }),

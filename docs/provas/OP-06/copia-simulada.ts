@@ -1,5 +1,5 @@
 /** Transporte do ensaio. A cifra, a montagem e a reposição continuam a cargo do PR-05. */
-import { readFileSync } from "node:fs";
+import { closeSync, fsyncSync, openSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
@@ -75,7 +75,9 @@ function resultado(
     auditoria: avisos,
     avisos: [
       ...avisos.map(({ codigo, contagem }) => `${codigo} (${contagem})`),
-      ...(faltas.length ? [`Arquivos sem bytes íntegros no ponto (${faltas.length}).`] : []),
+      ...(faltas.length
+        ? [`Ponto incompleto: arquivos sem bytes íntegros (${faltas.length}).`]
+        : []),
     ],
   };
 }
@@ -108,11 +110,12 @@ async function publicarLista(
   aberto: AcervoAberto,
   op: Operacao,
   armazem: ReturnType<typeof criarArmazem>,
+  remotoConsultado?: ExclusoesGuardadas & { degradada: boolean },
 ) {
   const { inicio, eventos } = await prepararExclusoes(armazem, true);
   let anterior: (ExclusoesGuardadas & { degradada: boolean }) | null;
   try {
-    anterior = await exclusoesDoAcervo(aberto, op);
+    anterior = remotoConsultado ?? (await exclusoesDoAcervo(aberto, op));
   } catch (erro) {
     if (!(erro instanceof ExclusoesDoAcervoIlegiveis) || !erro.comprovante) throw erro;
     const { quantidade, resumo: esperado, esquecidas = 0 } = erro.comprovante;
@@ -148,16 +151,112 @@ async function publicarLista(
   return aberto.publicarExclusoes([...conhecidas, ...locais.slice(conhecidas.length)], esquecidas);
 }
 
+const RECONCILIACAO_PENDENTE = "reconciliacao/pendente";
+const RECONCILIACAO_COMPLETA = "reconciliacao/completa";
+
+/** Publica a união antes de descartar qualquer referência local divergente. */
+async function reconciliarPreparo(
+  op: Operacao,
+  inicial?: AcervoAberto,
+  consulta?: { remoto?: ExclusoesGuardadas & { degradada: boolean } },
+) {
+  const armazem = criarArmazem({ pasta: op.pasta, origem: op.origem, chave: op.cifra });
+  return armazem.sobTrava("pontos", () =>
+    armazem.sobTrava("exclusoes", async () => {
+      async function terminarTroca() {
+        const snapshot = JSON.parse(armazem.ler(RECONCILIACAO_PENDENTE).toString("utf8")) as {
+          esquecidas: number;
+          eventos: EventoDeExclusao[];
+        };
+        if (!armazem.listar(RECONCILIACAO_COMPLETA).length) {
+          armazem.guardar(RECONCILIACAO_COMPLETA, Buffer.from("completa necessária"));
+        }
+        // A publicação no acervo já foi confirmada; o marcador permite repetir após uma queda.
+        for (const nome of ["pontos", "exclusoes", CABECA_PONTOS, CABECA_EXCLUSOES]) {
+          await rm(join(op.pasta, nome), { recursive: true, force: true });
+        }
+        completarExclusoes(armazem, snapshot.eventos, snapshot.esquecidas);
+        await rm(join(op.pasta, RECONCILIACAO_PENDENTE));
+        const diretorio = openSync(join(op.pasta, "reconciliacao"), "r");
+        try {
+          fsyncSync(diretorio);
+        } finally {
+          closeSync(diretorio);
+        }
+      }
+      if (armazem.listar(RECONCILIACAO_PENDENTE).length) {
+        await terminarTroca();
+        return true;
+      }
+      if (!armazem.listar(CABECA_EXCLUSOES).length) return false;
+      const aberto = inicial ?? (await abrirAcervo({ ...op, escritor: true }));
+      let remoto: Awaited<ReturnType<typeof exclusoesDoAcervo>>;
+      try {
+        remoto = await exclusoesDoAcervo(aberto, op);
+      } catch (erro) {
+        // A publicação já sabe repor a lista conferindo o comprovante com o preparo.
+        if (erro instanceof ExclusoesDoAcervoIlegiveis) return false;
+        throw erro;
+      }
+      if (!remoto) return false;
+      if (consulta) consulta.remoto = remoto;
+      const local = lerExclusoes(armazem);
+      const esquecidas = remoto.esquecidas ?? 0;
+      const deslocamento = esquecidas - local.inicio;
+      const sobrepostas = deslocamento >= 0 ? local.eventos.slice(deslocamento) : [];
+      const divergente =
+        deslocamento < 0 ||
+        deslocamento > local.eventos.length ||
+        sobrepostas.length < remoto.eventos.length ||
+        sobrepostas.some(
+          (evento, i) =>
+            remoto.eventos[i] &&
+            identidadeDoEvento(evento) !== identidadeDoEvento(remoto.eventos[i]!),
+        );
+      if (!divergente) return false;
+      const conhecidos = new Set(remoto.eventos.map(identidadeDoEvento));
+      const eventos = [...remoto.eventos];
+      for (const evento of local.eventos) {
+        const identidade = identidadeDoEvento(evento);
+        if (!conhecidos.has(identidade)) {
+          eventos.push(evento);
+          conhecidos.add(identidade);
+        }
+      }
+      const confirmado =
+        eventos.length === remoto.eventos.length && !remoto.degradada
+          ? remoto
+          : await aberto.publicarExclusoes(eventos, esquecidas);
+      armazem.guardar(
+        RECONCILIACAO_PENDENTE,
+        Buffer.from(
+          JSON.stringify({
+            esquecidas,
+            eventos: confirmado.eventos,
+          }),
+        ),
+      );
+      await terminarTroca();
+      return true;
+    }),
+  );
+}
+
 /** Registra as exclusões antes de auditar ou transportar o ponto. */
 export async function publicarCopia(op: Operacao) {
   const { pasta, origem, cifra } = op;
   const armazem = criarArmazem({ pasta, origem, chave: cifra });
-  const aberto = await abrirAcervo({ ...op, escritor: true });
+  let aberto = await abrirAcervo({ ...op, escritor: true });
+  const consulta: { remoto?: ExclusoesGuardadas & { degradada: boolean } } = {};
+  if (await reconciliarPreparo(op, aberto, consulta)) {
+    aberto = await abrirAcervo({ ...op, escritor: true });
+    delete consulta.remoto;
+  }
   const { indice, auditar, avisos, estragados, conhecer, levar, publicar } = aberto;
   if (numeroDoUltimoPonto(armazem) === null && (indice.cabeca || !armazem.listar("").length)) {
     await reabrirPreparo(op, aberto);
   }
-  const exclusoes = await publicarLista(aberto, op, armazem);
+  const exclusoes = await publicarLista(aberto, op, armazem, consulta.remoto);
   const auditou = await auditar(op.agora?.() ?? new Date());
 
   function capturar(nome: string): Captura {
@@ -251,6 +350,9 @@ export async function publicarCopia(op: Operacao) {
   }
   const manifesto = capturar(nome);
   const ponto = lerPonto({ ...armazem, ler: () => manifesto.conteudo }, numero);
+  if (ponto.segments.length && armazem.listar(RECONCILIACAO_COMPLETA).length) {
+    throw new Error("A reconciliação exige uma completa antes de publicar trechos.");
+  }
   const nomes: MapaDeObjetos = {};
   let incompleto = false;
   for (const objeto of new Set([ponto.full, ...ponto.segments])) {
@@ -340,6 +442,9 @@ export async function publicarCopia(op: Operacao) {
   indice.ultimoPonto = numero;
   indice.cabeca = { numero, objeto: referenciaDaCabeca };
   await publicar();
+  if (!ponto.segments.length && !incompleto) {
+    await rm(join(pasta, RECONCILIACAO_COMPLETA), { force: true });
+  }
   return resultado(
     numero,
     faltas,
@@ -450,7 +555,8 @@ export async function abrirCopia(op: Operacao) {
 
 /** Recompõe um preparo vazio a partir do acervo, ou só a lista para uma completa nova. */
 export async function reabrirPreparo(op: Operacao, aberto?: AcervoAberto) {
-  const remoto = aberto ?? (await abrirAcervo({ ...op, escritor: true }));
+  let remoto = aberto ?? (await abrirAcervo({ ...op, escritor: true }));
+  if (await reconciliarPreparo(op, remoto)) remoto = await abrirAcervo({ ...op, escritor: true });
   const armazem = criarArmazem({ pasta: op.pasta, origem: op.origem, chave: op.cifra });
   const numeroMinimo = remoto.maiorPonto + 1;
   function estadoDoPreparo() {
@@ -467,7 +573,11 @@ export async function reabrirPreparo(op: Operacao, aberto?: AcervoAberto) {
     return {
       armazem,
       numeroMinimo,
-      completa: remoto.indiceRecuperado || expurgado || baseDesconhecida,
+      completa:
+        remoto.indiceRecuperado ||
+        expurgado ||
+        baseDesconhecida ||
+        armazem.listar(RECONCILIACAO_COMPLETA).length > 0,
     };
   }
   if (numeroDoUltimoPonto(armazem) !== null) return estadoDoPreparo();

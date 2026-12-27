@@ -46,7 +46,7 @@ test("conta sintética aparece na saudação, no rodapé e em Meu perfil", async
     .filter({ has: page.getByRole("heading", { name: "Meu perfil" }) });
   await expect(perfil.getByText("Clara Sintética")).toBeVisible();
   await expect(perfil.getByText("clara@exemplo.invalid")).toBeVisible();
-  await expect(perfil.getByText("São Paulo (GMT−3)")).toBeVisible();
+  await expect(perfil.getByText("São Paulo (UTC−3)")).toBeVisible();
 });
 
 test("sem a conta, navegação e saudação continuam disponíveis", async ({ page, casca }) => {
@@ -246,17 +246,26 @@ test("erro de uma seção de Ajustes preserva as demais e permite nova tentativa
   casca,
 }) => {
   test.skip(casca !== "memoria", "A seção defeituosa existe apenas na casca sintética.");
+  await page.route("**/api/v1/exportacao", (rota) =>
+    rota.fulfill({ json: { data: { status: "empty", expires_at: null, parts: [] } } }),
+  );
   await page.goto(`${ENDERECOS.ajustes}?secoesDeProva=1`);
   await expect(page.getByRole("heading", { name: "Ajustes", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meu perfil", exact: true })).toBeVisible();
   await expect(
     page.getByRole("navigation").getByRole("link", { name: "Painel", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Seção defeituosa", { exact: true })).toBeVisible();
+  const defeituosa = page.locator("#ajustes-defeituosa");
+  const pedirCopia = page.locator("#ajustes-baixar-dados").getByRole("button", {
+    name: "Pedir uma cópia",
+  });
+  await expect(defeituosa.getByText("Seção defeituosa", { exact: true })).toBeVisible();
+  await expect(pedirCopia).toBeEnabled();
   await page.evaluate(() => window.repararSecao());
-  await page.getByRole("button", { name: "Tentar novamente" }).click();
-  await expect(page.getByRole("heading", { name: "Seção reparada" })).toBeVisible();
+  await defeituosa.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(defeituosa.getByRole("heading", { name: "Seção reparada" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meu perfil", exact: true })).toBeVisible();
+  await expect(pedirCopia).toBeEnabled();
 });
 
 for (const resposta of ["nula", "ausente", "vazia"] as const) {

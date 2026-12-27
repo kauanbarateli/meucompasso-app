@@ -1,5 +1,26 @@
+import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
 import { expect, test } from "./casca.ts";
+
+/**
+ * Os itens do menu como estão na tela. Quem diz quais telas existem é o registro, e a ordem é a que
+ * se vê: um módulo novo entra nestes casos sem ninguém escrever o nome dele aqui.
+ */
+async function itensDoMenu(page: Page) {
+  const itens = await page.locator(".menu nav a").evaluateAll((links) =>
+    links.map((link) => ({
+      endereco: link.getAttribute("href") ?? "",
+      nome: link.querySelector("span")?.textContent ?? "",
+      x: link.getBoundingClientRect().x,
+    })),
+  );
+  // Ajustes não é item do menu: é a conta, no canto.
+  const registradas = Object.values<string>(ENDERECOS).filter((um) => um !== ENDERECOS.ajustes);
+  expect(itens.map(({ endereco }) => endereco).sort()).toEqual(registradas.sort());
+  // O Tab anda na ordem do documento: ela tem de ser a visual, da esquerda para a direita.
+  expect(itens.map(({ x }) => x)).toEqual(itens.map(({ x }) => x).sort((a, b) => a - b));
+  return itens;
+}
 
 for (const largura of [320, 390, 719]) {
   test(`faixa superior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
@@ -79,14 +100,110 @@ test("faixa estreita mantém a ordem de navegação por teclado", async ({
   await app.abrir();
   const menu = page.locator("aside.menu");
   const link = (endereco: string) => menu.locator(`a[href="${endereco}"]`);
+  const itens = await itensDoMenu(page);
+  expect(itens[0]?.endereco).toBe(ENDERECOS.painel);
   await link(ENDERECOS.painel).focus();
 
   const tecla = browserName === "webkit" ? "Alt+Tab" : "Tab";
-  for (const endereco of Object.values(ENDERECOS).slice(1)) {
+  // Depois do último item vem a conta.
+  for (const endereco of [...itens.slice(1).map((um) => um.endereco), ENDERECOS.ajustes]) {
     await page.keyboard.press(tecla);
     await expect(link(endereco)).toBeFocused();
   }
 });
+
+/** O link está inteiro dentro do menu, com a folga do anel de foco, e nada o cobre. */
+const inteiroNoMenu = (page: Page, endereco: string) =>
+  page.evaluate((destino) => {
+    const nav = document.querySelector(".menu nav");
+    const link = nav?.querySelector(`a[href="${destino}"]`);
+    if (!nav || !link) return false;
+    const fora = nav.getBoundingClientRect();
+    const dentro = link.getBoundingClientRect();
+    const meio = dentro.y + dentro.height / 2;
+    return (
+      dentro.left - 4 >= fora.left - 0.5 &&
+      dentro.right + 4 <= fora.right + 0.5 &&
+      dentro.top - 4 >= fora.top - 0.5 &&
+      dentro.bottom + 4 <= fora.bottom + 0.5 &&
+      [dentro.left + 2, dentro.right - 2].every((x) =>
+        link.contains(document.elementFromPoint(x, meio)),
+      )
+    );
+  }, endereco);
+
+for (const tema of ["light", "dark"] as const) {
+  test(`em 320 o menu rola por dentro, com o contador, pelo teclado (${tema})`, async ({
+    page,
+    app,
+    browserName,
+  }) => {
+    await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await app.abrir();
+    for (let i = 0; i < 12; i++) await app.tarefaDeOntem(`Tarefa sintética ${i + 1}`);
+    await page.reload();
+    await expect(page.locator(".menu-contador")).toHaveText("12");
+    const semRolagemDaPagina = async () =>
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await semRolagemDaPagina();
+    for (const link of await page.locator(".menu nav a").all()) {
+      expect((await link.boundingBox())?.height).toBe(44);
+    }
+
+    const tecla = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    const voltar = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+    const itens = await itensDoMenu(page);
+    const item = (endereco: string) => page.locator(`.menu nav a[href="${endereco}"]`);
+    // Com cada tela como a atual, o foco anda de ponta a ponta e volta.
+    for (const atual of itens) {
+      const link = item(atual.endereco);
+      await link.press("Enter");
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await page.locator(".menu nav a").first().focus();
+      const conferir = async ({ endereco, nome }: (typeof itens)[number], passo: string) => {
+        await expect(item(endereco)).toBeFocused();
+        await expect
+          .poll(() => inteiroNoMenu(page, endereco), `${atual.nome}: ${passo} ${nome}`)
+          .toBe(true);
+        const anel = await page.evaluate(() => {
+          const estilo = getComputedStyle(document.activeElement as Element);
+          return `${estilo.outlineStyle} ${estilo.outlineWidth}`;
+        });
+        expect(anel).toBe("solid 3px");
+      };
+      for (const [posicao, proximo] of itens.entries()) {
+        if (posicao) await page.keyboard.press(tecla);
+        await conferir(proximo, "foco em");
+      }
+      for (const anterior of [...itens].reverse().slice(1)) {
+        await page.keyboard.press(voltar);
+        await conferir(anterior, "volta a");
+      }
+      // Sem o foco no menu, a tela atual segue à vista.
+      await page.getByRole("link", { name: /minha conta/i }).focus();
+      await expect
+        .poll(() => inteiroNoMenu(page, atual.endereco), `${atual.nome} à vista`)
+        .toBe(true);
+      await semRolagemDaPagina();
+      await page.screenshot({
+        path: `../../test-results/capturas-mc14-01/menu-320-${atual.nome}-${tema}.png`,
+      });
+    }
+    // Abrindo a tela do último item, ele aparece inteiro no lugar dele, sem cobrir o vizinho.
+    const vizinho = itens.at(-2);
+    const ultimo = itens.at(-1);
+    if (!vizinho || !ultimo) throw new Error("O menu tem menos de duas telas.");
+    await page.goto(ultimo.endereco);
+    await expect(page.locator(".menu-contador")).toHaveText("12");
+    await expect.poll(() => inteiroNoMenu(page, ultimo.endereco), "ao abrir").toBe(true);
+    await expect
+      .poll(() => inteiroNoMenu(page, vizinho.endereco), "ao abrir, o vizinho")
+      .toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await semRolagemDaPagina();
+  });
+}
 
 test("bloco cheio em 320 mantém título, contador e ação dentro do cartão", async ({
   page,

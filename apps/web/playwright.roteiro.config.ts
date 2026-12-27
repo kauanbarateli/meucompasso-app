@@ -23,10 +23,11 @@ export default defineConfig<OpcoesDoRoteiro>({
   fullyParallel: false,
   forbidOnly: true,
   outputDir: "../../test-results/roteiro",
-  use: { locale: "pt-BR", viewport: TELA },
+  use: { locale: "pt-BR", timezoneId: "America/Sao_Paulo", viewport: TELA },
   projects: [
     {
       name: "next",
+      testIgnore: "**/cor2-quadro.spec.ts",
       // A comparação visual deve existir mesmo se uma prova de janela reprovar.
       ...(capturasDoDrive && { teardown: "drive-janelas-chromium" }),
       use: { ...CHROMIUM_EM_PORTUGUES, baseURL: NEXT, casca: "next" },

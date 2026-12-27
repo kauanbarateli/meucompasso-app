@@ -75,12 +75,22 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 
 - A captura (`captura.sql`) é aplicada pelo ensaio e pelos testes. **No serviço ela precisa virar migração**, e tabela nova passa a chamar `recovery.install()`.
 - Ao recriar o papel da cópia, mantenha-o sem superusuário e conceda `BYPASSRLS`, leitura de todas as contas e acesso de leitura e confirmação à trilha. O registro restrito vale nas sessões administrativas que tratam o conteúdo decifrado da oficina e do destino.
+- Se o papel da cópia recebe acesso por esquema, aplique as concessões abaixo depois da migração 1070 e antes da primeira cópia com esse esquema. Defina a variável `papel_da_copia` do `psql` com o nome do papel de cópia já provisionado. `BYPASSRLS` continua necessário para a leitura de todas as contas.
+
+  ```sql
+  GRANT USAGE ON SCHEMA sync_meta TO :"papel_da_copia";
+  GRANT SELECT ON sync_meta.journal_epoch TO :"papel_da_copia";
+  ```
+
+  Ao fazer a primeira cópia, confira a publicação de um novo ponto. Uma recusa por falta de permissão conserva o ponto anterior e a trilha, e a cópia volta a avançar quando o acesso é concedido.
 - O serviço ainda não chama `registrarExclusao`. Sem isso, o que for apagado depois da última cópia volta na perda do projeto.
 - Dump, arquivos e cifra são feitos em memória, um arquivo por vez. Para o volume real, precisa ser em fluxo (OP-11).
 - A [guarda proposta no ADR 0053](../../docs/adr/0053-armazenamento-dos-arquivos-e-copia.md) mantém uma cópia por dia durante sete dias e uma por semana até completar 30. OP-11 configura e verifica a limpeza das partes, dos pontos e das exclusões expiradas com acesso separado. Até lá, o ensaio reaplica as exclusões sem expurgar fisicamente o acervo.
 - A pasta local confirma o arquivo e os diretórios no disco. A rotina simulada do OP-06 lê de volta as partes novas antes de publicar as cabeceiras e confere as existentes em rodízio de 30 dias.
 
 ## Retomar o preparo do acervo
+
+As marcas `-w-` (testemunha do índice) e `-v-` (confirmação do ponto) são dois objetos independentes com o mesmo comprovante: número do ponto mais recente e resumo do índice. São gravadas e lidas de volta após conferir o índice; qualquer uma permite identificar a geração e o ponto confirmados se o índice mais novo sumir. A falta de uma marca é avisada e a outra mantém o comprovante disponível.
 
 A entrada do ensaio é [`copiarParaAcervo`](../../docs/provas/OP-06/rodada-simulada.ts). Ao encontrar a pasta de preparo vazia, reabre automaticamente o último ponto confirmado com a chave e a identidade esperadas, traz a lista de exclusões e publica a próxima rodada. A sequência continua pela referência do acervo. A falta irrecuperável de uma parte do ponto faz a rodada tomar uma completa da origem.
 

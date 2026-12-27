@@ -181,6 +181,10 @@ export async function abrirAcervo({
     );
   }
 
+  function controleIlegivel(erro: unknown) {
+    return !(erro instanceof ErroDeLeitura) && ilegivel(erro);
+  }
+
   if (sequencia > ultima) {
     avisos.push({ codigo: "INDICE_MAIS_NOVO_AUSENTE", contagem: sequencia - ultima });
     if (!escritor && !aceitarIndiceAusente) {
@@ -202,7 +206,7 @@ export async function abrirAcervo({
       candidatas.push(indice);
       break;
     } catch (erro) {
-      if (!ilegivel(erro)) throw erro;
+      if (!controleIlegivel(erro)) throw erro;
       invalidos += 1;
     }
   }
@@ -226,7 +230,7 @@ export async function abrirAcervo({
           break;
         }
       } catch (erro) {
-        if (!ilegivel(erro)) throw erro;
+        if (!controleIlegivel(erro)) throw erro;
       }
     }
   }
@@ -293,7 +297,7 @@ export async function abrirAcervo({
         const marca = await decodificar<ComprovanteDasExclusoes>(nome, chave);
         if (marca.rodada === geracao && Number.isSafeInteger(marca.quantidade)) return marca;
       } catch (erro) {
-        if (!ilegivel(erro)) throw erro;
+        if (!controleIlegivel(erro)) throw erro;
       }
     }
     return null;
@@ -316,7 +320,7 @@ export async function abrirAcervo({
           if (copia.rodada !== geracao) throw new ParteIlegivel("Lista de exclusões inválida.");
           copias.push(copia);
         } catch (erro) {
-          if (!ilegivel(erro)) throw erro;
+          if (!controleIlegivel(erro)) throw erro;
         }
       }
       const [primeira, segunda] = copias;
@@ -408,7 +412,7 @@ export async function abrirAcervo({
           );
           if (marca.resumo === resumoDoIndice) return true;
         } catch (erro) {
-          if (!ilegivel(erro)) throw erro;
+          if (!controleIlegivel(erro)) throw erro;
         }
       }
       return false;
@@ -503,7 +507,7 @@ export async function abrirAcervo({
           controles.delete(chave);
         } catch (erro) {
           if (erro instanceof ErroDeLeitura && erro.transitoria) transitorias += 1;
-          else if (!ilegivel(erro)) throw erro;
+          else if (!controleIlegivel(erro)) throw erro;
           else if (controles.has(chave)) controlesAntigos += 1;
           else {
             controles.add(chave);

@@ -19,7 +19,13 @@ export default defineConfig<OpcoesDoRoteiro>({
   fullyParallel: false,
   forbidOnly: true,
   outputDir: "../../test-results/roteiro-mac",
-  use: { locale: "pt-BR", viewport: TELA, baseURL: PACOTE, casca: "memoria" },
+  use: {
+    locale: "pt-BR",
+    timezoneId: "America/Sao_Paulo",
+    viewport: TELA,
+    baseURL: PACOTE,
+    casca: "memoria",
+  },
   projects: [
     { name: "mac-chromium", grepInvert: SO_NA_MEMORIA },
     // O motor do Safari é o que desenha a janela do app.
@@ -28,11 +34,11 @@ export default defineConfig<OpcoesDoRoteiro>({
       grepInvert: SO_NA_MEMORIA,
       use: { ...devices["Desktop Safari"], viewport: TELA },
     },
-    // Entrar de novo sem perder o texto se prova nos dois motores.
+    // A reentrada e a leitura sem internet se provam nos dois motores.
     {
       name: "mac-casca-chromium",
       testDir: "./roteiro",
-      grep: /entrar de novo/,
+      grep: /entrar de novo|lê a cópia/,
       use: { viewport: TELA },
     },
     {

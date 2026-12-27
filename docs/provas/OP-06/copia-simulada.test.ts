@@ -103,9 +103,11 @@ test("retoma a cópia independente e repõe o arquivo apagado a partir dela", as
   assert.ok((await acervo.listar()).length > 4);
   const envios = enviar.mock.callCount();
   assert.ok((await publicar()).completo);
+  const testemunhaDoIndice = "-w-000000000001";
+  const confirmacaoDoPonto = "-v-000000000001";
   assert.deepEqual(
     enviar.mock.calls.slice(envios).map(({ arguments: [entrada] }) => entrada.chave.slice(-15)),
-    ["-w-000000000001"],
+    [testemunhaDoIndice, confirmacaoDoPonto],
   );
   const confirmados = enviar.mock.callCount();
   await publicar();
@@ -226,7 +228,10 @@ test("confere em rodízio, abre partes grandes e marca somente o arquivo sem byt
   get.mock.resetCalls();
   await publicarCopia(op);
   assert.equal(put.mock.callCount(), gravados);
-  assert.ok(get.mock.callCount() <= 2);
+  assert.deepEqual(
+    get.mock.calls.map(({ arguments: [chave] }) => chave.match(/-([ixp])-/)?.[1]),
+    ["i", "x", "x"],
+  );
   assert.ok(get.mock.calls.every(({ arguments: [chave] }) => !chave.includes("-p-")));
   get.mock.resetCalls();
   for (dia = 1; dia <= 30; dia += 1) await publicarCopia(op);
