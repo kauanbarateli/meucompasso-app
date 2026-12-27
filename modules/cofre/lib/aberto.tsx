@@ -1,0 +1,574 @@
+import { criarOperacao, FalhaDeDados, type Operacao, type Recibo } from "@app/cliente/dados";
+import { useCliente, useProtegerRascunho } from "@app/cliente/interface";
+import { criarOperacoesPrivadas } from "@app/cliente/privadas";
+import { Botao, Campo } from "@app/ui";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { z } from "zod";
+import { type ConteudoDoItem, conteudoDoItem } from "../contrato.ts";
+import { cifrarItem, decifrarItem } from "./formato.ts";
+
+export interface CofreAberto {
+  conta: string;
+  cofre: string;
+  geracao: number;
+  chave: CryptoKey;
+  passe: string;
+  provaDoPasse: string;
+  controle: AbortController;
+}
+type Item = { id: string; versao: number; envelope: string; conteudo: ConteudoDoItem | null };
+const vazio: ConteudoDoItem = {
+  title: "",
+  kind: "login",
+  username: "",
+  password: "",
+  url: "",
+  note: "",
+};
+const pagina = z.object({
+  items: z.array(
+    z.object({ item_id: z.string(), version: z.number().int().positive(), envelope: z.string() }),
+  ),
+  after: z.string().nullable(),
+});
+
+/** A tela não grava fila nem guarda chave, passe ou texto fora da memória desta montagem. */
+export function CofreAbertoNaTela({
+  aberto,
+  edicao,
+  aoAvisarCopia,
+  reautenticar,
+  aoRecusarPasse,
+}: {
+  aberto: CofreAberto;
+  edicao: RefObject<boolean>;
+  aoAvisarCopia: (aviso: string) => void;
+  reautenticar: (senha: string) => Promise<void>;
+  aoRecusarPasse: () => void;
+}) {
+  const cliente = useCliente();
+  const [itens, setItens] = useState<Item[]>([]);
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<"todos" | "login" | "note">("todos");
+  const [rascunho, setRascunho] = useState<ConteudoDoItem | null>(null);
+  const [conflito, setConflito] = useState(false);
+  const [revelar, setRevelar] = useState(false);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
+  const [aviso, setAviso] = useState("");
+  const [revisao, setRevisao] = useState(0);
+  const montada = useRef(true);
+  const salvando = useRef(false);
+  const pendente = useRef<{ operacao: Operacao; id: string; excluir: boolean } | null>(null);
+  const [aguardaRecibo, setAguardaRecibo] = useState(false);
+  const [pedeSenha, setPedeSenha] = useState(false);
+  const [senhaDeNovo, setSenhaDeNovo] = useState("");
+  const atual = itens.find((item) => item.id === selecionado);
+  const conteudoAtual = atual?.conteudo;
+  useProtegerRascunho(Boolean(rascunho) || aguardaRecibo);
+
+  useEffect(() => {
+    edicao.current = Boolean(rascunho) || aguardaRecibo;
+    return () => {
+      edicao.current = false;
+    };
+  }, [edicao, rascunho, aguardaRecibo]);
+
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!revelar) return;
+    const prazo = setTimeout(() => setRevelar(false), 30_000);
+    return () => clearTimeout(prazo);
+  }, [revelar]);
+  useEffect(() => {
+    void revisao;
+    let ativa = true;
+    const porta = criarOperacoesPrivadas(cliente.dados.conta);
+    async function carregar() {
+      setCarregando(true);
+      setErro("");
+      try {
+        const lidos: Item[] = [];
+        let after: string | null = null;
+        const cursores = new Set<string>();
+        do {
+          const resposta = await porta.executar("listarItensDoCofre", {
+            vault_id: aberto.cofre,
+            generation: aberto.geracao,
+            authorization: aberto.passe,
+            ...(after && { after }),
+          });
+          aberto.controle.signal.throwIfAborted();
+          const lida = pagina.parse(resposta.data);
+          for (const linha of lida.items) {
+            let conteudo: ConteudoDoItem | null = null;
+            try {
+              conteudo = await decifrarItem(
+                cliente.dados.conta,
+                aberto.cofre,
+                aberto.chave,
+                linha.item_id,
+                linha.version,
+                linha.envelope,
+              );
+            } catch {
+              // Um envelope danificado não impede abrir os demais.
+            }
+            aberto.controle.signal.throwIfAborted();
+            lidos.push({
+              id: linha.item_id,
+              versao: linha.version,
+              envelope: linha.envelope,
+              conteudo,
+            });
+          }
+          after = lida.after;
+          if (after && cursores.has(after)) throw new Error("cursor_repetido");
+          if (after) cursores.add(after);
+        } while (after);
+        if (ativa) setItens(lidos);
+      } catch {
+        if (ativa && !aberto.controle.signal.aborted)
+          setErro("Não foi possível abrir os itens. Tente novamente.");
+      } finally {
+        if (ativa && !aberto.controle.signal.aborted) setCarregando(false);
+      }
+    }
+    void carregar();
+    return () => {
+      ativa = false;
+    };
+    // A revisão só muda após um comando; a sessão aberta não muda nesta montagem.
+  }, [aberto, cliente.dados.conta, revisao]);
+
+  async function salvar(comoCopia = false, excluir = false) {
+    excluir = pendente.current?.excluir ?? excluir;
+    const conteudo = excluir ? atual?.conteudo : rascunho;
+    if (!conteudo || salvando.current) return;
+    salvando.current = true;
+    const registro = comoCopia ? undefined : atual;
+    const anterior = pendente.current;
+    const id = anterior?.id ?? registro?.id ?? cliente.ids.novo();
+    const versao = registro ? registro.versao + 1 : 1;
+    setErro("");
+    setCarregando(true);
+    try {
+      let operacao = anterior?.operacao;
+      if (!operacao) {
+        const envelope = await cifrarItem(
+          cliente.dados.conta,
+          aberto.cofre,
+          aberto.chave,
+          id,
+          versao,
+          conteudoDoItem.parse(conteudo),
+        );
+        aberto.controle.signal.throwIfAborted();
+        const campos = {
+          vault_id: aberto.cofre,
+          generation: aberto.geracao,
+          envelope,
+          deleted: excluir,
+        };
+        const anteriores = registro && {
+          vault_id: aberto.cofre,
+          generation: aberto.geracao,
+          envelope: registro.envelope,
+          deleted: false,
+        };
+        const changes = Object.fromEntries(
+          Object.entries(campos).map(([nome, next]) => [
+            nome,
+            anteriores ? { seen: anteriores[nome as keyof typeof anteriores], next } : { next },
+          ]),
+        );
+        operacao = criarOperacao(
+          {
+            command: registro ? "editarItemDoCofre" : "criarItemDoCofre",
+            entity_id: id,
+            observed_version: registro?.versao ?? null,
+            changes,
+          },
+          cliente,
+        );
+        pendente.current = { operacao, id, excluir };
+      }
+      const porta = criarOperacoesPrivadas(cliente.dados.conta);
+      let recibo: Recibo;
+      try {
+        recibo = await porta.enviar({ ...operacao, authorization: aberto.passe });
+      } catch (falha) {
+        if (!(falha instanceof FalhaDeDados) || falha.codigo !== "sem_permissao") throw falha;
+        try {
+          const novo = await porta.executar("pedirPasseDoCofre", {
+            vault_id: aberto.cofre,
+            generation: aberto.geracao,
+            proof: aberto.provaDoPasse,
+          });
+          aberto.controle.signal.throwIfAborted();
+          if (!novo.authorization) throw new Error("passe_invalido");
+          aberto.passe = novo.authorization;
+          recibo = await porta.enviar({ ...operacao, authorization: novo.authorization });
+        } catch (outraFalha) {
+          if (outraFalha instanceof FalhaDeDados && outraFalha.codigo === "sem_permissao")
+            aoRecusarPasse();
+          if (!aberto.controle.signal.aborted) setPedeSenha(true);
+          throw outraFalha;
+        }
+      }
+      aberto.controle.signal.throwIfAborted();
+      pendente.current = null;
+      setAguardaRecibo(false);
+      if (recibo.result === "conflict") {
+        setConflito(!excluir);
+        setErro(
+          excluir
+            ? "Este item mudou em outro aparelho. Atualize antes de excluir."
+            : "Este item mudou em outro aparelho. Guarde sua edição como uma nova cópia.",
+        );
+        return;
+      }
+      if (recibo.result !== "applied") throw new Error("recusado");
+      setConflito(false);
+      setRascunho(null);
+      setPedeSenha(false);
+      setSelecionado(excluir ? null : id);
+      setAviso(excluir ? "Item excluído." : "Item guardado.");
+      setRevisao((anterior) => anterior + 1);
+    } catch {
+      if (!aberto.controle.signal.aborted) {
+        const incerto = Boolean(pendente.current);
+        setAguardaRecibo(incerto);
+        setErro(
+          incerto
+            ? "Não recebemos o resultado. Tente novamente o mesmo envio."
+            : "Não foi possível preparar o item.",
+        );
+      }
+    } finally {
+      salvando.current = false;
+      if (!aberto.controle.signal.aborted) setCarregando(false);
+    }
+  }
+
+  async function copiar(valor: string, tipo: "Usuário" | "Senha") {
+    try {
+      const nativa = Boolean(
+        (globalThis as { webkit?: { messageHandlers?: { ponte?: unknown } } }).webkit
+          ?.messageHandlers?.ponte,
+      );
+      if (nativa) {
+        await criarOperacoesPrivadas(cliente.dados.conta).executar("copiarNoCofre", {
+          text: valor,
+        });
+        if (montada.current && !aberto.controle.signal.aborted)
+          setAviso(`${tipo} copiado. Some em 30 segundos.`);
+        return;
+      }
+      await navigator.clipboard.writeText(valor);
+      if (aberto.controle.signal.aborted) {
+        try {
+          if ((await navigator.clipboard.readText()) === valor)
+            await navigator.clipboard.writeText("");
+        } catch {
+          /* A limpeza programada ainda tentará ao vencer o prazo. */
+        }
+      }
+      if (montada.current && !aberto.controle.signal.aborted)
+        setAviso(`${tipo} copiado. Some em 30 segundos.`);
+      // A limpeza continua depois de bloquear; não apaga algo que a pessoa copiou depois.
+      setTimeout(async () => {
+        try {
+          if ((await navigator.clipboard.readText()) === valor)
+            await navigator.clipboard.writeText("");
+        } catch {
+          aoAvisarCopia(`${tipo} ainda está copiado. Copie outra coisa para apagar.`);
+        }
+      }, 30_000);
+    } catch {
+      setAviso("Não foi possível copiar.");
+    }
+  }
+
+  function trocarItem(id: string | null) {
+    if (aguardaRecibo) return false;
+    if (rascunho && !window.confirm("Descartar a edição que ainda não foi salva?")) return false;
+    setRevelar(false);
+    setSelecionado(id);
+    setRascunho(null);
+    setConflito(false);
+    setErro("");
+    return true;
+  }
+
+  return (
+    <div className="cofre-aberto">
+      <section className="cofre-lista" aria-label="Itens privados">
+        <h2>Itens privados</h2>
+        <fieldset className="cofre-filtros">
+          <legend>Filtrar itens</legend>
+          {(
+            [
+              ["todos", "Todos"],
+              ["login", "Logins"],
+              ["note", "Notas seguras"],
+            ] as const
+          ).map(([id, texto]) => (
+            <Botao
+              key={id}
+              variante="texto"
+              aria-pressed={filtro === id}
+              onClick={() => setFiltro(id)}
+            >
+              {texto}
+            </Botao>
+          ))}
+        </fieldset>
+        {carregando && <p role="status">Carregando itens…</p>}
+        {!carregando && itens.length === 0 && <p>Ainda não há itens. Crie o primeiro.</p>}
+        <ul>
+          {itens
+            .filter((item) => !item.conteudo || filtro === "todos" || item.conteudo.kind === filtro)
+            .map((item) => (
+              <li key={item.id}>
+                <Botao
+                  variante="texto"
+                  aria-pressed={selecionado === item.id}
+                  onClick={() => trocarItem(item.id)}
+                >
+                  {item.conteudo ? item.conteudo.title || "Sem título" : "Item ilegível"}
+                </Botao>
+              </li>
+            ))}
+        </ul>
+        <Botao
+          onClick={() => {
+            if (trocarItem(null)) setRascunho({ ...vazio });
+          }}
+        >
+          Novo item
+        </Botao>
+        <p>O conteúdo é cifrado neste aparelho antes de sair.</p>
+      </section>
+      <section className="cofre-detalhe" aria-label="Detalhe do item">
+        {rascunho ? (
+          <>
+            <h2>{atual ? "Editar item" : "Novo item"}</h2>
+            <fieldset disabled={aguardaRecibo}>
+              <legend>Dados do item</legend>
+              <label htmlFor="cofre-tipo">Tipo</label>
+              <select
+                id="cofre-tipo"
+                value={rascunho.kind}
+                onChange={(evento) =>
+                  setRascunho({
+                    ...rascunho,
+                    kind: evento.target.value === "note" ? "note" : "login",
+                  })
+                }
+              >
+                <option value="login">Login</option>
+                <option value="note">Nota segura</option>
+              </select>
+              <Campo
+                id="cofre-item-titulo"
+                rotulo="Título"
+                value={rascunho.title}
+                onChange={(e) => setRascunho({ ...rascunho, title: e.target.value })}
+              />
+              {rascunho.kind === "login" ? (
+                <>
+                  <Campo
+                    id="cofre-item-usuario"
+                    rotulo="Usuário"
+                    autoComplete="off"
+                    value={rascunho.username}
+                    onChange={(e) => setRascunho({ ...rascunho, username: e.target.value })}
+                  />
+                  <Campo
+                    id="cofre-item-senha"
+                    rotulo="Senha"
+                    type="password"
+                    autoComplete="off"
+                    value={rascunho.password}
+                    onChange={(e) => setRascunho({ ...rascunho, password: e.target.value })}
+                  />
+                  <Botao
+                    variante="contorno"
+                    onClick={() => {
+                      const alfabeto =
+                        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+                      const bytes = crypto.getRandomValues(new Uint8Array(24));
+                      setRascunho({
+                        ...rascunho,
+                        password: Array.from(bytes, (byte) => alfabeto[byte & 63]).join(""),
+                      });
+                      bytes.fill(0);
+                    }}
+                  >
+                    Gerar senha
+                  </Botao>
+                  <Campo
+                    id="cofre-item-endereco"
+                    rotulo="Endereço"
+                    value={rascunho.url}
+                    onChange={(e) => setRascunho({ ...rascunho, url: e.target.value })}
+                  />
+                </>
+              ) : (
+                <>
+                  <label htmlFor="cofre-item-nota">Nota</label>
+                  <textarea
+                    id="cofre-item-nota"
+                    value={rascunho.note}
+                    onChange={(e) => setRascunho({ ...rascunho, note: e.target.value })}
+                  />
+                </>
+              )}
+            </fieldset>
+            <div className="cofre-acoes">
+              <Botao
+                variante="contorno"
+                disabled={aguardaRecibo}
+                onClick={() => {
+                  setRascunho(null);
+                  setConflito(false);
+                }}
+              >
+                Cancelar
+              </Botao>
+              <Botao
+                disabled={carregando || pedeSenha || !rascunho.title.trim()}
+                onClick={() => void salvar(conflito)}
+              >
+                {aguardaRecibo ? "Tentar mesmo envio" : conflito ? "Guardar como cópia" : "Guardar"}
+              </Botao>
+            </div>
+          </>
+        ) : conteudoAtual ? (
+          <>
+            <h2>{conteudoAtual.title}</h2>
+            <p>{conteudoAtual.kind === "login" ? "Login" : "Nota segura"}</p>
+            {conteudoAtual.kind === "login" ? (
+              <>
+                <p>Usuário: {conteudoAtual.username}</p>
+                <Botao
+                  variante="texto"
+                  onClick={() => void copiar(conteudoAtual.username, "Usuário")}
+                >
+                  Copiar usuário
+                </Botao>
+                <p>Senha: {revelar ? conteudoAtual.password : "••••••••"}</p>
+                <div className="cofre-acoes">
+                  <Botao variante="texto" onClick={() => setRevelar(!revelar)}>
+                    {revelar ? "Ocultar senha" : "Mostrar senha"}
+                  </Botao>
+                  <Botao
+                    variante="texto"
+                    onClick={() => void copiar(conteudoAtual.password, "Senha")}
+                  >
+                    Copiar senha
+                  </Botao>
+                </div>
+                <p>Endereço: {conteudoAtual.url}</p>
+                <Botao
+                  variante="texto"
+                  onClick={() => {
+                    try {
+                      const url = new URL(conteudoAtual.url);
+                      if (url.protocol === "https:")
+                        window.open(url.href, "_blank", "noopener,noreferrer");
+                      else setAviso("Só é possível abrir endereços https.");
+                    } catch {
+                      setAviso("Confira o endereço.");
+                    }
+                  }}
+                >
+                  Abrir endereço
+                </Botao>
+              </>
+            ) : (
+              <p>{conteudoAtual.note}</p>
+            )}
+            <div className="cofre-acoes">
+              <Botao disabled={aguardaRecibo} onClick={() => setRascunho({ ...conteudoAtual })}>
+                Editar
+              </Botao>
+              <Botao
+                variante="contorno"
+                disabled={carregando || pedeSenha}
+                onClick={() => {
+                  if (aguardaRecibo || window.confirm("Excluir este item?"))
+                    void salvar(false, true);
+                }}
+              >
+                {aguardaRecibo ? "Tentar mesmo envio" : "Excluir"}
+              </Botao>
+            </div>
+          </>
+        ) : atual ? (
+          <>
+            <h2>Item ilegível</h2>
+            <p>Não foi possível abrir este item. Ele não pode ser editado aqui.</p>
+          </>
+        ) : (
+          <>
+            <h2>Selecione um item</h2>
+            <p>Escolha um item da lista ou crie um novo.</p>
+          </>
+        )}
+        {pedeSenha && (
+          <div>
+            <Campo
+              id="cofre-senha-renovar"
+              rotulo="Senha do Cofre"
+              type="password"
+              autoComplete="off"
+              value={senhaDeNovo}
+              onChange={(e) => setSenhaDeNovo(e.target.value)}
+            />
+            <Botao
+              disabled={!senhaDeNovo || carregando}
+              onClick={() => {
+                const digitada = senhaDeNovo;
+                setSenhaDeNovo("");
+                setCarregando(true);
+                void reautenticar(digitada)
+                  .then(() => {
+                    setPedeSenha(false);
+                    setCarregando(false);
+                    void salvar();
+                  })
+                  .catch(() => {
+                    if (aberto.controle.signal.aborted) return;
+                    setCarregando(false);
+                    setErro(
+                      "Não foi possível renovar o acesso. A edição continua aqui; confira a senha e tente de novo.",
+                    );
+                  });
+              }}
+            >
+              Confirmar senha e tentar de novo
+            </Botao>
+          </div>
+        )}
+        {erro && (
+          <p className="erro" role="alert">
+            {erro}
+          </p>
+        )}
+        {aviso && <p role="status">{aviso}</p>}
+        {erro && !rascunho && (
+          <Botao variante="contorno" onClick={() => setRevisao((n) => n + 1)}>
+            Tentar de novo
+          </Botao>
+        )}
+      </section>
+    </div>
+  );
+}
