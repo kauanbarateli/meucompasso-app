@@ -115,8 +115,12 @@ it("mantém a preferência até a exclusão definitiva e exporta a ordem como n�
     return limpeza.apagarAnteriores(contexto, depoisDaExclusao);
   });
   expect(await posicoes()).toEqual([]);
-  const depoisDaLimpeza = await executar(tarefasNoServidor.dadosDaConta.exportar);
-  expect(depoisDaLimpeza).toMatchObject({ tarefas: [{ id: antiga }] });
+  const parteDeTarefas = tarefasNoServidor.dadosDaConta.partesAdicionais?.find(
+    ({ tipo }) => tipo === "tarefas",
+  );
+  if (!parteDeTarefas) throw new Error("Falta a parte paginada de tarefas.");
+  const depoisDaLimpeza = await executar((contexto) => parteDeTarefas.ler(contexto, null, 100));
+  expect(depoisDaLimpeza.linhas).toMatchObject([{ id: antiga }]);
 
   expect((await mover(pessoa, antiga, "open")).corpo.receipt.result).toBe("applied");
   expect(await posicoes()).toEqual([{ task_id: antiga }]);

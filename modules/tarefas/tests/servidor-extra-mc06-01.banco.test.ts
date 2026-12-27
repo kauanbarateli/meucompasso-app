@@ -42,16 +42,20 @@ it("exporta a excluída, apaga na exclusão da conta e permite restauração rep
   });
   await pessoa.comando("excluirTarefa", { entity_id: id, observed_version: 1 });
   const comoPessoa = <T>(acao: "exportar" | "excluir") =>
-    ambiente.banco.comoPessoa(
-      pessoa.titular,
-      async (banco) =>
-        (await tarefasNoServidor.dadosDaConta[acao]({
-          banco,
-          titular: pessoa.titular,
-          fuso: "UTC",
-          agora: ambiente.relogio.agora(),
-        } as Contexto)) as T,
-    );
+    ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
+      const contexto = {
+        banco,
+        titular: pessoa.titular,
+        fuso: "UTC",
+        agora: ambiente.relogio.agora(),
+      } as Contexto;
+      if (acao === "excluir") return (await tarefasNoServidor.dadosDaConta.excluir(contexto)) as T;
+      const parte = tarefasNoServidor.dadosDaConta.partesAdicionais?.find(
+        ({ tipo }) => tipo === "tarefas",
+      );
+      if (!parte) throw new Error("Falta a parte paginada de tarefas.");
+      return { tarefas: (await parte.ler(contexto, null, 100)).linhas } as T;
+    });
   const exportado = await comoPessoa<{ tarefas: { id: string; deleted_at: Date | null }[] }>(
     "exportar",
   );
