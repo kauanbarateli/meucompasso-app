@@ -1,0 +1,13 @@
+provas/foco-tela-330 (03cb534e23541d738f7006b9a8891e44416540c6): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 79 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  roteiro/cofre-regressao.ts(275,14): error TS2352: Conversion of type 'Window & typeof globalThis' to type 'Window & { __cofreTemCampoLembrado: boolean; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Property '__cofreTemCampoLembrado' is missing in type 'Window & typeof globalThis' but required in type '{ __cofreTemCampoLembrado: boolean; }'.
+  roteiro/cofre-regressao.ts(572,14): error TS2352: Conversion of type 'Window & typeof globalThis' to type 'Window & { __cofreTemCampoLembrado: boolean; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Property '__cofreTemCampoLembrado' is missing in type 'Window & typeof globalThis' but required in type '{ __cofreTemCampoLembrado: boolean; }'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
