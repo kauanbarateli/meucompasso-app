@@ -168,6 +168,8 @@ async function decidir(
     return aplicado(versao, () => entidade.remover(contexto, id));
   }
 
+  if (comando.versaoExata && !partiuDoVisto) return emConflito(atual, []);
+
   if (!nomes.length || nomes.some((nome) => !Object.hasOwn(changes[nome] ?? {}, "seen"))) {
     return recusado("invalido");
   }

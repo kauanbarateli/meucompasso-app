@@ -5,6 +5,7 @@ import type { AcessoDaOperacao, Contexto, ModuloNoServidor, OperacaoPrivada } fr
 import {
   bloquearComPasse,
   concluirTentativa,
+  conferirPasse,
   emitirPasse,
   escopoDeModulo,
   geracaoDeclarada,
@@ -43,7 +44,8 @@ export function criarTratadorDePrivadas({
     nota.nome = nome;
     autorizar(sessao, operacao);
     if (!sessao.sessao) throw new Recusa("sem_sessao");
-    if (operacao.passe && operacao.bloquear) throw new Recusa("invalido");
+    if ([operacao.passe, operacao.exigirPasse, operacao.bloquear].filter(Boolean).length > 1)
+      throw new Recusa("invalido");
     const corpo = await lerCorpo(pedido);
     if (!corpo || typeof corpo !== "object") throw new Recusa("invalido");
     const modulo = modulos.find((candidato) => Object.hasOwn(candidato.privadas ?? {}, nome));
@@ -77,7 +79,9 @@ export function criarTratadorDePrivadas({
         : undefined;
     const entrada = operacao.entrada.safeParse(corpo);
     if (!entrada.success)
-      throw new Recusa(limite || passe || operacao.bloquear ? "sem_permissao" : "invalido");
+      throw new Recusa(
+        limite || passe || operacao.exigirPasse || operacao.bloquear ? "sem_permissao" : "invalido",
+      );
     if (declaracao && recursoDeclarado(entrada.data, declaracao.campoRecurso) !== id)
       throw new Recusa("sem_permissao");
     if (
@@ -86,6 +90,28 @@ export function criarTratadorDePrivadas({
         geracaoDeclarada(entrada.data, passe.campoGeracao) !== geracaoDoPasse)
     )
       throw new Recusa("invalido");
+    const exigencia = operacao.exigirPasse;
+    const camposDaEntrada =
+      entrada.data && typeof entrada.data === "object"
+        ? (entrada.data as Record<string, unknown>)
+        : {};
+    const recursoExigido = exigencia && recursoDeclarado(entrada.data, exigencia.campoRecurso);
+    const geracaoExigida = exigencia && geracaoDeclarada(entrada.data, exigencia.campoGeracao);
+    const autorizacao = exigencia && camposDaEntrada[exigencia.campoAutorizacao];
+    const conferirAutorizacao = async () => {
+      if (!exigencia || !recursoExigido || !geracaoExigida || typeof autorizacao !== "string")
+        return false;
+      return banco.comoPessoa(sessao.titular, (transacao) =>
+        conferirPasse(transacao, sessao.titular, autorizacao, {
+          grupo: escopoDeModulo(modulo.id, exigencia.grupo),
+          recurso: recursoExigido,
+          geracao: geracaoExigida,
+          sessao: sessao.sessao as string,
+          validadeSegundos: exigencia.validadeSegundos,
+        }),
+      );
+    };
+    if (exigencia && !(await conferirAutorizacao())) throw new Recusa("sem_permissao");
     const bloquear = operacao.bloquear;
     if (bloquear) {
       const recurso = recursoDeclarado(entrada.data, bloquear.campoRecurso);
@@ -114,10 +140,11 @@ export function criarTratadorDePrivadas({
     try {
       data = await comConta(sessao, (contexto) => operacao.executar(contexto, entrada.data), true);
     } catch (erro) {
-      if ((limite || passe || operacao.bloquear) && erro instanceof Recusa)
+      if ((limite || passe || operacao.exigirPasse || operacao.bloquear) && erro instanceof Recusa)
         throw new Recusa("sem_permissao");
       throw erro;
     }
+    if (exigencia && !(await conferirAutorizacao())) throw new Recusa("sem_permissao");
     if (limite || passe) {
       if (
         !data ||

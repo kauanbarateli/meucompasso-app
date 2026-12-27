@@ -208,6 +208,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "calendarioDoGoogle",
       "cofre",
       "conexao",
+      "itemDoCofre", // A entrada privada e o passe são provados em cofre.banco.test.ts.
       // O fuso da conta se prova em fuso-da-conta.banco.test.ts: ela não nasce por comando.
       "conta",
       "permissaoDaIa",
@@ -611,6 +612,10 @@ describe("toda tabela com dado de pessoa", () => {
         ${Buffer.alloc(16)}, ${envelope}, ${resumo}, ${envelope}, ${resumo}, ${resumo},
         ${resumo}, now(), 'web'
       )`.execute(banco);
+      const item = Buffer.alloc(285);
+      item[0] = 1;
+      await sql`INSERT INTO vault_items (owner_id, item_id, version, envelope, changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 1, ${item}, now(), 'web')`.execute(banco);
       await sql`INSERT INTO vault_retired_ids (owner_id, vault_id)
         VALUES (${a.titular}, ${ambiente.novoId()})`.execute(banco);
     });

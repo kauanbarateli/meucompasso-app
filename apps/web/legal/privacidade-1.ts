@@ -195,6 +195,11 @@ export default {
       paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
       dados: [
         {
+          nome: "Itens do Cofre cifrados e metadados de versão e exclusão.",
+          paraQue: "Guardar itens protegidos e reconhecer alterações concorrentes.",
+          prazo: "Enquanto a conta existir; após excluir um item, até 33 dias.",
+        },
+        {
           nome: "Contadores técnicos de tentativas de acesso privado.",
           paraQue: "Limitar tentativas repetidas sem guardar provas ou conteúdo.",
           prazo:

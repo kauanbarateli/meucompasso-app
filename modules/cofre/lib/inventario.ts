@@ -28,6 +28,22 @@ export const inventarioDoCofre = [
     },
   },
   {
+    tabela: "public.vault_items",
+    guarda: "Itens do Cofre cifrados e metadados de versão e exclusão.",
+    para: "Guardar itens protegidos e reconhecer alterações concorrentes.",
+    prazo: "Enquanto a conta existir; após excluir um item, até 33 dias.",
+    recebe: ["hospedagem", "banco"],
+    colunas: {
+      owner_id: "identificacao",
+      item_id: "tecnico",
+      version: "tecnico",
+      envelope: "tecnico",
+      deleted_at: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+  },
+  {
     tabela: "public.vault_retired_ids",
     guarda: "Identificadores de configurações antigas do Cofre.",
     para: "Impedir que uma configuração antiga volte a aceitar pedidos.",

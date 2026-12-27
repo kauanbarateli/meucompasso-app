@@ -533,7 +533,9 @@
       "excluirRegistroDeLeitura",
       "desfazerExclusaoDeLeitura",
       "configurarCofre",
-      "confirmarCofre"
+      "confirmarCofre",
+      "criarItemDoCofre",
+      "editarItemDoCofre"
     ],
     "status": 200,
     "servico": {

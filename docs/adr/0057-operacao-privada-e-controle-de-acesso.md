@@ -11,3 +11,7 @@
 | Registro técnico sobreviver à conta ou à restauração | Controles são isolados por titular, têm limpeza por prazo e cascata na exclusão; passes não voltam na restauração nem entram na cópia | A limpeza é periódica e não apaga imediatamente após vencer. A restauração precisa executar o descarte de acessos |
 
 O serviço conta pelo relógio do banco. Uma época é um identificador novo, para que a limpeza e a recriação de uma linha não façam uma autorização antiga voltar a valer. Nenhuma prova ou passe em claro vai ao banco, aos recibos ou aos registros de diagnóstico.
+
+A leitura que exige passe o confere em transação técnica antes e depois do callback somente de leitura. Se o bloqueio ou a troca ocorrer durante a leitura, o resultado é descartado. Há um intervalo entre a última conferência e a chegada da resposta: o cliente também descarta operações iniciadas antes do bloqueio ou da troca de conta.
+
+Um comando pode exigir versão exata quando a cifra depende da versão observada. Uma edição atrasada é conflito mesmo se os valores vistos parecerem atuais; assim não se aceita um envelope autenticado para outra versão. O cliente é responsável por preservar a edição e recifrá-la com outro identificador quando resolver o conflito.

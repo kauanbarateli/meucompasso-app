@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  cifrarItem,
+  decifrarItem,
   identificadorDoCofre,
   type MetadadosDoCofre,
   prepararAbertura,
@@ -11,6 +13,20 @@ import {
 export function criptografiaDoCofre(titular: string) {
   const dono = identificadorDoCofre(titular);
   return {
+    cifrarItem: (
+      cofre: string,
+      chave: CryptoKey,
+      item: string,
+      versao: number,
+      conteudo: import("./contrato.ts").ConteudoDoItem,
+    ) => cifrarItem(dono, cofre, chave, item, versao, conteudo),
+    decifrarItem: (
+      cofre: string,
+      chave: CryptoKey,
+      item: string,
+      versao: number,
+      envelope: string,
+    ) => decifrarItem(dono, cofre, chave, item, versao, envelope),
     preparar: (senha: string, cancelar?: AbortSignal) =>
       prepararConfiguracao(dono, senha, cancelar),
     porSenha: (metadados: MetadadosDoCofre, senha: string, cancelar?: AbortSignal) =>

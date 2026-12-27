@@ -42,6 +42,59 @@ export const pedidoDeConfirmacao = z.strictObject({
   revision: z.number().int().positive(),
   state: z.literal("confirmed"),
 });
+/** As provas só seguem no corpo de operações privadas e nunca no diário. */
+export const pedidoDeAbertura = z.strictObject({
+  vault_id: idDoCofre,
+  verifier: resumo,
+});
+export const pedidoDePasse = z.strictObject({
+  vault_id: idDoCofre,
+  generation: z.number().int().positive().safe(),
+  proof: resumo,
+});
+export const pedidoDeBloqueio = z.strictObject({
+  vault_id: idDoCofre,
+  generation: z.number().int().positive().safe(),
+  authorization: resumo,
+});
+
+/** Campos internos cifrados conforme o formato 1 do PR-08. */
+export const conteudoDoItem = z.strictObject({
+  title: z.string(),
+  kind: z.enum(["login", "note"]),
+  username: z.string(),
+  password: z.string(),
+  url: z.string(),
+  note: z.string(),
+});
+export type ConteudoDoItem = z.infer<typeof conteudoDoItem>;
+
+const envelopeDoItem = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]+$/)
+  .refine((texto) => {
+    if (texto.length > 43730 || texto.length % 4 === 1) return false;
+    const bytes = Math.floor((texto.length * 3) / 4);
+    const final = texto.at(-1) ?? "";
+    const canonico =
+      bytes % 3 === 0 ||
+      (bytes % 3 === 1 ? /^[AQgw]$/.test(final) : /^[AEIMQUYcgkosw048]$/.test(final));
+    return (
+      bytes >= 285 &&
+      bytes <= 32797 &&
+      (bytes - 29) % 256 === 0 &&
+      /^A[Q-Za-f]/.test(texto) &&
+      canonico
+    );
+  });
+export const pedidoDeItem = z.strictObject({
+  vault_id: idDoCofre,
+  generation: z.number().int().positive().safe(),
+  envelope: envelopeDoItem,
+  deleted: z.boolean(),
+});
+export const pedidoDeLista = pedidoDeBloqueio.extend({ after: idDoCofre.optional() });
+
 export const situacaoDoCofre = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("empty") }),
   z.strictObject({

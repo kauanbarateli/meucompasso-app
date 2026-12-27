@@ -74,6 +74,8 @@ export type Comando = AcessoDaOperacao & {
   campos?: ZodType<Campos>;
   /** Regra pura do módulo. Devolve o motivo, sem repetir o que a pessoa escreveu. */
   regra?: (campos: Campos) => string | null;
+  /** Rejeita edição baseada em versão antiga, mesmo que os campos vistos coincidam. */
+  versaoExata?: boolean;
   /** Campos que nunca entram em recibo, diário, valor atual de conflito ou diagnóstico. */
   sigilosos?: readonly string[];
   /** Exige passe técnico conferido e travado na transação do comando. */
@@ -346,6 +348,8 @@ export type OperacaoPrivada<Entrada = unknown> = AcessoDaOperacao & {
   entrada: ZodType<Entrada>;
   tentativas?: ConfiguracaoDasTentativas;
   passe?: ConfiguracaoDoPasse;
+  /** Exige passe no corpo antes e depois da leitura, sem dar escrita ao módulo. */
+  exigirPasse?: ConfiguracaoDoPasse & { campoAutorizacao: string };
   /** Usa o passe enviado no corpo para invalidar os passes daquele recurso. */
   bloquear?: ConfiguracaoDoPasse & { campoAutorizacao: string };
   /** Com tentativa ou passe, o sucesso exige { comprovada: true, dados }; recusa não concede passe. */
