@@ -1,0 +1,11 @@
+provas/foco-conexoes-395 (86d5fff4b307f41ebceffc1da9b05e6b19a2b2c1): VERMELHO
+minutos: 5
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 283 s, 25 passaram, 1 falharam, 0 pulados
+  1x [claro] clickup.spec.ts › conecta o simulador, escolhe o espaço e traz a tarefa atribuída ⇒ linha 227: TimeoutError: locator.click: Timeout 10000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'Comentário e anotação' }).getByRole('button', { name: 'Guardar a minha' }) - locator resolved to <button type="button" class="botao botao--contorno ">Guardar a minha</button> - atte
+  medida 1x caiu fim da mensagem: ents - retrying click action - waiting 100ms 19 × waiting for element to be visible, enabled and stable - element is visible, enabled and stable - scrolling into view if needed - done scrolling - <p>Sai pela conta Conta 1.</p> from <form id="_r_9_-form">…</form> subtree intercepts pointer events - retrying click action - waiting 500ms 225 | await expect(escrita.getByRole("region", { name: "A sua" })).toContainText("Escrita nesta aba"); 226 | await expect(escrita.getByText("Anotação guardada.")).toHaveCount(0); > 227 | await escrita.getByRole("button", { name: "Guardar a minha" }).click(); | ^ 228 | await expect(escrita.getByText("Anotação guardada.")).toBeVisible(); 229 | await escrita.getByRole("button", { name: "Voltar", exact: true }).click(); 230 | await expect(escrita).toBeHidden(); at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/roteiro-conexoes/clickup.spec.ts:227:68
+  fase: [clickup] 11.9 s: tarefa trazida e aberta
+  fase: [clickup] 17.4 s: alteração descartada
+  fase: [clickup] 19.5 s: anotação guardada e comentário escrito
+  fase: [clickup] 22.5 s: comentário publicado
+  fase: [clickup] 23.8 s: envio que falhou e cancelamento
