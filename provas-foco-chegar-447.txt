@@ -1,0 +1,4 @@
+provas/foco-chegar-447 (1cab50be415ce6b6b009e93f696596b247ef6680): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 348 s, 121 passaram, 0 falharam, 82 pulados
