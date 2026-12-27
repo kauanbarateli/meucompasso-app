@@ -1,0 +1,4 @@
+provas/foco-google (3db0f432e68038fdb9ac168a61d383fc25668a02): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 85 s, 57 passaram, 0 falharam, 0 pulados
