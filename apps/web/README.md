@@ -68,7 +68,6 @@ A página com conta nasce coberta (`telas/cobertura.tsx`): tela nova com dados p
 | `ABUSO_LIMITES_ATIVOS` | opcional: `sim` ativa os limites de cadastro; desligado por padrão enquanto o desafio está em construção |
 | `LIMITE_CADASTRO_REDE_HORA` | opcional: tentativas sem desafio por rede e hora; padrão 10 |
 | `LIMITE_CADASTRO_GERAL_HORA` | opcional: tentativas sem desafio em todo o serviço por hora; padrão 1000 |
-| `LIMITE_RECUPERACAO_HORA` | opcional: pedidos de recuperação por endereço em uma hora; padrão 3, de 1 a 100 |
 | `RECIBO_CHAVE` | chave do resumo de conteúdo dos recibos |
 | `EMAIL_REMETENTE` | opcional sem provedor: quem envia os e-mails da conta. Vazio ou inválido desliga só o e-mail |
 | `EMAIL_SEGREDO` | `1:` e 32 caracteres ou mais: a cifra da fila de e-mail. Exigido só com envio de verdade ([E-mail](../../docs/operacao/email.md)) |

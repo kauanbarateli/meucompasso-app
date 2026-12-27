@@ -12,7 +12,9 @@ import {
   apagarTudo,
   apagou,
   app,
+  CENARIOS,
   chamadas,
+  comTarefas,
   copia,
   copias,
   criarApp,
@@ -24,13 +26,14 @@ import {
   identificadorInstalado,
   instalacaoDeMentira,
   instalada,
+  migracaoNova,
   noAr,
   noRecibo,
   noTerminal,
-  PARTES,
   pasta,
   pedidosAoBanco,
   plist,
+  pontosDeCorte,
   processoQualquer,
   recusa,
   retrato,
@@ -43,17 +46,27 @@ import {
 } from "./instalacao-de-mentira.ts";
 
 travas(() => {
-  it("há um arquivo de fronteiras para cada parte, e nenhum a mais", () => {
-    const testes = join(APP_DO_MAC, "tests");
-    const partes = readdirSync(testes)
-      .filter((nome) => /^instalacao-troca-.*\.test\.ts$/.test(nome))
-      .map(
-        (nome) => readFileSync(join(testes, nome), "utf8").match(/fronteirasDaTroca\((\d+)\)/)?.[1],
-      )
-      .map(Number)
-      .sort((um, outro) => um - outro);
+  it("há um arquivo de fronteiras para cada fatia de cada cenário da troca, e nenhum a mais", () => {
+    const troca = join(APP_DO_MAC, "tests/troca");
+    const rodadas = readdirSync(troca).map((nome) => {
+      const chamada = readFileSync(join(troca, nome), "utf8").match(
+        /fronteiraDaTroca\("(.+)", (\d+)\)/,
+      );
+      return `${chamada?.[1]} ${chamada?.[2]}`;
+    });
+    const esperadas = Object.entries(CENARIOS).flatMap(([cenario, [, , fatias]]) =>
+      Array.from({ length: fatias }, (_, indice) => `${cenario} ${indice + 1}`),
+    );
 
-    expect(partes).toEqual(Array.from({ length: PARTES }, (_, indice) => indice + 1));
+    expect(rodadas.sort()).toEqual(esperadas.sort());
+  });
+  it("a passagem dos pontos de corte encerrada pelo prazo não vira uma lista menor de pontos", () => {
+    instalada();
+    comTarefas();
+    migracaoNova();
+
+    // Curto de propósito: a máquina carregada fazia o mesmo com o prazo de verdade.
+    expect(() => pontosDeCorte("TERM", "parar o serviço anterior", "3995", 300)).toThrow(/prazo/);
   });
   it("a limpeza do teste não encerra programa alheio que herdou o número de um serviço de mentira", async () => {
     const { filho, inicio } = processoQualquer();

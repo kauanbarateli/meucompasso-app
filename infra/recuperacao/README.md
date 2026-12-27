@@ -67,11 +67,12 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 - Mudança de esquema, volta no tempo da origem ou tabela esvaziada fazem outra completa. A mudança do gatilho ou da função no catálogo exige pedir uma completa. Captura ausente ou fora do modo sempre ativo impede a cópia.
 - A restauração recusa a cabeceira se faltar o manifesto anunciado ou se houver um manifesto mais novo guardado. A pessoa escolhe o ponto pelo número. O consolidado também recusa quando há um manifesto posterior à cabeceira. Na próxima cópia, a origem ainda tem as mudanças que não confirmou e pede uma completa se a marca não continuar a cabeceira.
 - A base é sempre nova. O serviço (`app_service`) só conecta após reaplicar exclusões, conferir os arquivos repostos e invalidar os acessos. Se parar antes disso, recomece em outra base com o mesmo ponto. O armazenamento reaproveita os objetos íntegros da tentativa anterior e preserva os que já existiam.
-- As exclusões retiram as linhas antes de repor os arquivos correspondentes. Objetos antigos que sobreviveram no armazenamento são contados quando ficam sem linha e continuam inacessíveis pelo serviço.
+- As exclusões retiram as linhas antes de repor os arquivos correspondentes. Quem anota a exclusão de um arquivo no Drive registra a versão de `stored_objects` primeiro e também a de `drive_entries`. Ao excluir uma pasta, os filhos da mesma conta que permanecerem voltam à raiz. Exclusões bloqueadas por uma referência são reaplicadas após as demais e a restauração recusa se o vínculo continuar. Objetos antigos que sobreviveram no armazenamento são contados quando ficam sem linha e continuam inacessíveis pelo serviço.
 - **Ao restaurar, caem todas as sessões, tokens e códigos**, e confirmação de operação externa que estava pendente volta vencida. A trava de remoção em massa usa a mesma lista para dispensar a contagem dessas tabelas.
 - Versão atual sem conteúdo íntegro mantém o serviço fechado até escolher um ponto íntegro ou aceitar as faltas explicitamente. Versões antigas sem conteúdo são contadas. Cópia do banco velha (mais de 60 minutos), ausente ou alterada exige escolher um ponto ou aceitar o atraso.
 - **A chave e a identidade esperada são guardadas fora do acervo.** Ao reabrir o destino, passe as duas para `criarArmazem`.
 
+- A exclusão só é anotada depois de a origem confirmar a exclusão ou revogação. Anotá-la antes pode deixar dados reaparecerem sem aviso após o expurgo.
 - A lista de exclusões é encadeada por número e resumo, com referência própria em `cabecas/exclusoes`. A restauração aplica as exclusões tardias sob trava antes de liberar. A exclusão atinge a versão anotada e as anteriores. O resultado separa exclusões que surtiram efeito das que ficaram sem efeito.
 
 ## Limites conhecidos
@@ -87,9 +88,17 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 
   Ao fazer a primeira cópia, confira a publicação de um novo ponto. Uma recusa por falta de permissão conserva o ponto anterior e a trilha, e a cópia volta a avançar quando o acesso é concedido.
 - O serviço ainda não chama `registrarExclusao`. Sem isso, o que for apagado depois da última cópia volta na perda do projeto.
-- O destino guarda o arquivo de conta excluída até a retenção existir.
 - Dump, arquivos e cifra são feitos em memória, um arquivo por vez. Para o volume real, precisa ser em fluxo (OP-11).
-- Retenção de 30 dias não está feita: o destino só cresce.
+- A [guarda proposta no ADR 0053](../../docs/adr/0053-armazenamento-dos-arquivos-e-copia.md) mantém uma cópia por dia durante sete dias e uma por semana até completar 30. OP-11 configura e verifica a limpeza das partes, dos pontos e das exclusões expiradas com acesso separado. Até lá, o ensaio reaplica as exclusões sem expurgar fisicamente o acervo.
+- A pasta local confirma o arquivo e os diretórios no disco. A rotina simulada do OP-06 lê de volta as partes novas antes de publicar as cabeceiras e confere as existentes em rodízio de 30 dias.
+
+## Retomar o preparo do acervo
+
+As marcas `-w-` (testemunha do índice) e `-v-` (confirmação do ponto) são dois objetos independentes com o mesmo comprovante: número do ponto mais recente e resumo do índice. São gravadas e lidas de volta após conferir o índice; qualquer uma permite identificar a geração e o ponto confirmados se o índice mais novo sumir. A falta de uma marca é avisada e a outra mantém o comprovante disponível.
+
+A entrada do ensaio é [`copiarParaAcervo`](../../docs/provas/OP-06/rodada-simulada.ts). Ao encontrar a pasta de preparo vazia, reabre automaticamente o último ponto confirmado com a chave e a identidade esperadas, traz a lista de exclusões e publica a próxima rodada. A sequência continua pela referência do acervo. A falta irrecuperável de uma parte do ponto faz a rodada tomar uma completa da origem.
+
+O [planejamento de expurgo](../../docs/provas/OP-06/guarda-simulada.ts) mantém os sete dias mais recentes e uma cópia por semana de calendário, de segunda a domingo em UTC, até o limite de 30 dias. Também verifica a idade da base completa e entrega ao operador as gerações de índice e lista com as chaves que ficaram sem referências. A remoção de verdade, a limpeza das pastas de trabalho e a verificação dessas gerações antes da limpeza concorrente ficam no OP-11.
 
 ## Testar
 

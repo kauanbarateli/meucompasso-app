@@ -20,7 +20,7 @@ afterAll(async () => {
   await ambiente?.fechar();
 });
 
-it("limita recuperação concorrente sem revelar a existência do endereço", async () => {
+it("o correio recebe os pedidos sem limite duplicado por endereço", async () => {
   const pessoa = await ambiente.pessoa();
   const [registro] = await ambiente.comoAdmin<{ email: string }>(
     'UPDATE identity."user" SET "emailVerified" = true WHERE id = $1 RETURNING email',
@@ -37,25 +37,19 @@ it("limita recuperação concorrente sem revelar a existência do endereço", as
       }),
     );
   const ausente = `${crypto.randomUUID()}@exemplo.invalid`;
-  const respostas = await Promise.all([
-    ...Array.from({ length: 6 }, () => pedir(email)),
-    ...Array.from({ length: 6 }, () => pedir(ausente)),
-  ]);
-  expect(new Set(await Promise.all(respostas.map((resposta) => resposta.text()))).size).toBe(1);
-  expect(respostas.every((resposta) => resposta.status === 200)).toBe(true);
+  const respostas: Response[] = [];
+  for (let indice = 0; indice < 5; indice++) {
+    respostas.push(await pedir(email));
+    await montagem().assentarEntregas();
+    expect(montagem().caixaDeEmail?.retirar(email)).toHaveLength(1);
+  }
+  respostas.push(await pedir(ausente));
   await montagem().assentarEntregas();
-  expect(montagem().caixaDeEmail?.retirar(email)).toHaveLength(3);
   expect(montagem().caixaDeEmail?.retirar(ausente)).toHaveLength(0);
-  const contadores = await ambiente.comoAdmin<{ subject_hash: string; attempts: string }>(
-    "SELECT subject_hash, attempts FROM identity.recovery_rate_limit ORDER BY subject_hash",
+  expect(respostas.every((resposta) => resposta.status === 200)).toBe(true);
+  expect(new Set(await Promise.all(respostas.map((resposta) => resposta.text()))).size).toBe(1);
+  const contadores = await ambiente.comoAdmin(
+    "SELECT subject_hash FROM identity.recovery_rate_limit",
   );
-  expect(contadores.map((contador) => Number(contador.attempts))).toEqual([6, 6]);
-  expect(JSON.stringify(contadores)).not.toContain(email);
-  expect(JSON.stringify(contadores)).not.toContain(ausente);
-  await ambiente.comoAdmin(
-    "UPDATE identity.recovery_rate_limit SET accepted_at = ARRAY[clock_timestamp() - interval '2 hours'], expires_at = clock_timestamp() - interval '1 hour'",
-  );
-  expect((await pedir(email)).status).toBe(200);
-  await montagem().assentarEntregas();
-  expect(montagem().caixaDeEmail?.retirar(email)).toHaveLength(1);
+  expect(contadores).toHaveLength(0);
 });

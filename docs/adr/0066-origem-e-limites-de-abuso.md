@@ -17,3 +17,23 @@ IPv6 é contado pelo prefixo /64. O identificador guardado é um HMAC com rótul
 ## Limites decididos
 
 Na mesma rede, dez cadastros por hora passam sem desafio; a partir do próximo, é necessário resolver o desafio. Dez senhas erradas em quinze minutos levam a uma espera de quinze minutos, sem prorrogação indefinida por pedidos recusados. A origem desconhecida usa o limite geral e o desafio. O serviço externo do desafio fica atrás de uma porta e tem simulador. Os valores são configuráveis sem publicação de código.
+
+
+### Tentativas de senha e recuperação
+
+Não se cria cookie de aparelho conhecido: ele deixaria no navegador, depois da saída, uma marca ligada à conta, para um ganho pequeno. Uma identificação de aparelho declarada pelo cliente não comprova que ele é conhecido.
+
+As tentativas de senha são contadas por conta e rede. Erros vindos de outra rede não atrasam a entrada da pessoa dona. A soma de todas as redes, acima do teto por conta, exige desafio na entrada e nunca bloqueia a conta. Quem já tem sessão ou acesso válido é contado pela respectiva credencial. A recuperação de senha continua sempre disponível.
+
+- **Ameaça:** tentativas distribuídas contra uma conta e pedidos de outra rede usados para atrasar a pessoa dona; uma marca persistente também pode ligar o navegador à conta após a saída.
+- **Motivo:** separar conta e rede limita o efeito de erros externos; o desafio trata a soma das redes sem trancar a conta. A credencial válida tem contagem própria.
+- **Limite:** redes compartilhadas dividem sua contagem; a origem desconhecida depende do limite geral e do desafio. O desafio e os limites ainda precisam ser implementados e comprovados antes da ativação.
+
+
+### Limite da recuperação
+
+O correio (OP-03) é o único responsável pelo limite de envio por endereço: cinco por hora e, depois do teto diário, os envios de recuperação são espaçados, sem calar a recuperação. MC03-04 não mantém contador de recuperação por endereço. Acima do teto por origem de rede, a recuperação pede desafio e comunica isso na tela, sem revelar se o endereço tem conta. Nenhum pedido é descartado em silêncio por limite de abuso. Os limites de rede usam o relógio do banco; as provas avançam as linhas no banco, sem simular o relógio do processo.
+
+- **Ameaça:** uma pessoa gasta o limite de outra e impede a recuperação; uma resposta diferente revela a existência de conta.
+- **Motivo:** uma única política de entrega preserva os avisos e a recuperação, enquanto a proteção por rede pede desafio visível e independente da conta.
+- **Limite:** o desafio por rede ainda precisa ser implementado e comprovado antes de ativar a proteção.
