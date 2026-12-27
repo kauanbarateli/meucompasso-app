@@ -427,6 +427,7 @@
       "data": {
         "nome": "Pessoa Sintética",
         "email": "pessoa@exemplo.invalid",
+        "emailConfirmado": false,
         "fuso": "America/Sao_Paulo",
         "sessao": "texto-do-servico"
       }
@@ -435,6 +436,7 @@
       "dados": {
         "nome": "Pessoa Sintética",
         "email": "pessoa@exemplo.invalid",
+        "emailConfirmado": false,
         "fuso": "America/Sao_Paulo"
       }
     }

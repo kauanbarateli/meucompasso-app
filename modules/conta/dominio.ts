@@ -11,7 +11,7 @@ export interface Conta {
 /** O que a própria pessoa vê de si: a resposta de `minhaConta`. */
 export interface MinhaConta {
   nome: string;
-  email: string;
+  email: string | null;
   emailConfirmado: boolean;
   fuso: Fuso;
 }

@@ -58,7 +58,7 @@ export const respostaMinhaConta = z.object({
   nome: z
     .string()
     .refine((nome) => nome.trim().length > 0 && semNulo(nome) && [...nome].length <= LIMITES.nome),
-  email: z.email().max(LIMITES.email),
+  email: z.email().max(LIMITES.email).nullable(),
   emailConfirmado: z.boolean(),
   fuso: z.string().min(1),
 });

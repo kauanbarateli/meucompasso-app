@@ -1,0 +1,119 @@
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import type { Instante } from "@app/base/tempo";
+import type { Pool, PoolClient } from "pg";
+
+type Link = { token: string; codigo: string; email: string };
+type Pendente = {
+  token_hash: string;
+  code_hash: string;
+  address_hash: string;
+  attempts: number;
+  consumed_at: Date | null;
+};
+
+async function transacao<T>(pool: Pool, acao: (cliente: PoolClient) => Promise<T>) {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query("BEGIN");
+    const resultado = await acao(cliente);
+    await cliente.query("COMMIT");
+    return resultado;
+  } catch (erro) {
+    await cliente.query("ROLLBACK");
+    throw erro;
+  } finally {
+    cliente.release();
+  }
+}
+
+/** A identidade é obtida da sessão antes de chamar estas operações. */
+export function confirmacaoDeEmail(pool: Pool, segredo: string) {
+  const resumo = (tipo: string, texto: string) =>
+    createHmac("sha256", segredo).update(tipo).update("\0").update(texto).digest("base64url");
+  const igual = (a: string, b: string) => {
+    const primeiro = Buffer.from(a);
+    const segundo = Buffer.from(b);
+    return primeiro.length === segundo.length && timingSafeEqual(primeiro, segundo);
+  };
+  return {
+    /** Chamado pelo trabalho de entrega: nenhum segredo é guardado na fila. */
+    async emitir(titular: string, agora: Instante): Promise<Link | null> {
+      return transacao(pool, async (cliente) => {
+        const usuario = await cliente.query<{ email: string; confirmado: boolean }>(
+          'SELECT email, "emailVerified" AS confirmado FROM identity."user" WHERE id = $1 FOR UPDATE',
+          [titular],
+        );
+        const pessoa = usuario.rows[0];
+        if (!pessoa || pessoa.confirmado || pessoa.email.endsWith("@separada.invalid")) return null;
+        const endereco = resumo("endereco", pessoa.email.toLowerCase());
+        await cliente.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [endereco]);
+        const limite = await cliente.query<{ quantidade: string }>(
+          "SELECT count(*) AS quantidade FROM identity.email_delivery_rate WHERE address_hash = $1 AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
+          [endereco, agora],
+        );
+        if (Number(limite.rows[0]?.quantidade ?? 0) >= 3) return null;
+        await cliente.query(
+          "INSERT INTO identity.email_delivery_rate (address_hash, created_at) VALUES ($1, $2)",
+          [endereco, agora],
+        );
+        const token = randomBytes(32).toString("base64url");
+        const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
+        await cliente.query(
+          "INSERT INTO identity.email_confirmation (owner_id, token_hash, code_hash, address_hash, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $5::timestamptz + interval '1 hour')",
+          [
+            titular,
+            resumo("token", token),
+            resumo("codigo", `${titular}:${codigo}`),
+            endereco,
+            agora,
+          ],
+        );
+        return { token, codigo, email: pessoa.email };
+      });
+    },
+    async confirmar(
+      titular: string,
+      prova: { token: string } | { codigo: string },
+      agora: Instante,
+    ): Promise<boolean> {
+      return transacao(pool, async (cliente) => {
+        const usuario = await cliente.query<{ email: string; confirmado: boolean }>(
+          'SELECT email, "emailVerified" AS confirmado FROM identity."user" WHERE id = $1 FOR UPDATE',
+          [titular],
+        );
+        const pessoa = usuario.rows[0];
+        if (!pessoa) return false;
+        const porToken = "token" in prova;
+        const links = await cliente.query<Pendente>(
+          "SELECT token_hash, code_hash, address_hash, attempts, consumed_at FROM identity.email_confirmation WHERE owner_id = $1 AND expires_at > greatest($2::timestamptz, clock_timestamp()) AND " +
+            (porToken ? "token_hash = $3" : "consumed_at IS NULL") +
+            " ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
+          porToken ? [titular, agora, resumo("token", prova.token)] : [titular, agora],
+        );
+        const link = links.rows[0];
+        if (!link || !igual(link.address_hash, resumo("endereco", pessoa.email.toLowerCase())))
+          return false;
+        if (link.consumed_at) return porToken && pessoa.confirmado;
+        if (!porToken) {
+          if (link.attempts >= 5) return false;
+          if (!igual(link.code_hash, resumo("codigo", `${titular}:${prova.codigo}`))) {
+            await cliente.query(
+              "UPDATE identity.email_confirmation SET attempts = attempts + 1 WHERE token_hash = $1",
+              [link.token_hash],
+            );
+            return false;
+          }
+        }
+        await cliente.query(
+          'UPDATE identity."user" SET "emailVerified" = true, "updatedAt" = $2 WHERE id = $1',
+          [titular, agora],
+        );
+        await cliente.query(
+          "UPDATE identity.email_confirmation SET consumed_at = $2 WHERE token_hash = $1",
+          [link.token_hash, agora],
+        );
+        return true;
+      });
+    },
+  };
+}

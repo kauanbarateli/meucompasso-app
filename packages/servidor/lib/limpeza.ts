@@ -71,6 +71,18 @@ const DE_AUTORIZACAO: ReadonlyArray<{
         WHERE expires_at < ${corte} LIMIT ${linhas})`,
   },
   {
+    tabela: "identity.email_confirmation",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_confirmation WHERE token_hash IN (
+        SELECT token_hash FROM identity.email_confirmation WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
+    tabela: "identity.email_delivery_rate",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.email_delivery_rate WHERE id IN (
+        SELECT id FROM identity.email_delivery_rate WHERE created_at < ${corte}::timestamptz - interval '1 hour' LIMIT ${linhas})`,
+  },
+  {
     tabela: "identity.password_recovery",
     lote: (corte, linhas) => sql`
       DELETE FROM identity.password_recovery WHERE token_hash IN (

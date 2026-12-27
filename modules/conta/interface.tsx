@@ -71,8 +71,14 @@ export function AvisoDeEmailPendente() {
   return (
     <section className="conta-email-pendente" aria-label="E-mail não confirmado">
       <p>
-        <strong>Confirme seu e-mail.</strong> Se você esquecer a senha antes de confirmar, pode
-        perder o acesso à conta.
+        {dados.email === null ? (
+          <strong>Este endereço passou para outra pessoa. Informe outro e-mail.</strong>
+        ) : (
+          <>
+            <strong>Confirme seu e-mail.</strong> Se você esquecer a senha antes de confirmar, pode
+            perder o acesso à conta.
+          </>
+        )}
       </p>
       <Botao variante="texto" onClick={() => dispensar(true)}>
         Dispensar aviso
@@ -105,7 +111,7 @@ export function MeuPerfil({ children }: { children?: ReactNode }) {
           <dt>Nome</dt>
           <dd>{dados.nome}</dd>
           <dt>E-mail</dt>
-          <dd>{dados.email}</dd>
+          <dd>{dados.email ?? "Endereço não informado"}</dd>
           <dt>Fuso horário</dt>
           <dd>{nomeDaRegiao}</dd>
         </dl>

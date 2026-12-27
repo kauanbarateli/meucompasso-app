@@ -19,6 +19,7 @@ import {
 } from "@app/ui";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { type Contas, type Resultado, respostaContas } from "./contrato.ts";
+import { CalendariosVisiveis } from "./lib/calendarios-visiveis.tsx";
 import "./lib/conexoes.css";
 
 type Item = Contas["conexoes"][number];
@@ -125,6 +126,12 @@ function JanelaDeConexao({
     segurar: () => emAndamento.current,
     aoFechar,
   });
+  const google = item?.servico === "google";
+  const temAgenda =
+    google &&
+    item.permissoes.some(({ id, concedida }) => id === "consultar_calendarios" && concedida);
+  const mostraAgenda =
+    temAgenda && (item.situacao === "conectado" || item.situacao === "atualizacao_atrasada");
   const podeReconectar = Boolean(
     item && autorizar && servicos.some((servico) => servico.servico === item.servico),
   );
@@ -193,6 +200,7 @@ function JanelaDeConexao({
   return (
     <Dialogo
       ref={dialogo}
+      className={google ? "conexoes-dialogo-google" : undefined}
       aria-labelledby={tituloId}
       acionador={acionador}
       focoInicialRef={botaoFechar}
@@ -221,10 +229,18 @@ function JanelaDeConexao({
       <DialogoCorpo className={item ? undefined : "conexoes-seletor"}>
         {item ? (
           confirmando ? (
-            <p>
-              A cópia do conteúdo desta conta será apagada daqui. Seus dados continuam no serviço de
-              origem.
-            </p>
+            google ? (
+              <p>
+                Desconectar encerra o acesso do aplicativo a todos os serviços desta conta Google.
+                As consultas param e a cópia daqui será apagada. Seus calendários continuam no
+                Google.
+              </p>
+            ) : (
+              <p>
+                A cópia do conteúdo desta conta será apagada daqui. Seus dados continuam no serviço
+                de origem.
+              </p>
+            )
           ) : (
             <>
               <p>{item.rotulo}</p>
@@ -232,7 +248,12 @@ function JanelaDeConexao({
                 <Icone nome={SITUACOES[item.situacao][1]} tamanho={16} />{" "}
                 {SITUACOES[item.situacao][0]}
               </p>
-              {item.motivo && <p>{MOTIVOS[item.motivo]} Reconecte para voltar a ver o conteúdo.</p>}
+              {item.situacao === "precisa_reconectar" && (
+                <p>
+                  {item.motivo && `${MOTIVOS[item.motivo]} `}
+                  Reconecte para voltar a ver o conteúdo.
+                </p>
+              )}
               <p>{ultima(item.atualizadaEm, fuso)}</p>
               <Lista>
                 {item.permissoes.map((permissao) => (
@@ -241,6 +262,16 @@ function JanelaDeConexao({
                   </li>
                 ))}
               </Lista>
+              {google && item.situacao === "conectado_em_parte" && (
+                <p>Falta permitir a consulta da agenda.</p>
+              )}
+              {mostraAgenda && (
+                <CalendariosVisiveis
+                  conexao={item.id}
+                  atualizadaEm={item.atualizadaEm}
+                  falhaDaOrigem={item.situacao === "atualizacao_atrasada"}
+                />
+              )}
             </>
           )
         ) : (
@@ -282,6 +313,11 @@ function JanelaDeConexao({
             </>
           ) : (
             <>
+              {google && (
+                <Botao variante="texto" disabled={ocupado} onClick={fechar}>
+                  Voltar
+                </Botao>
+              )}
               <Botao variante="contorno" disabled={ocupado} onClick={() => confirmar(true)}>
                 Desconectar
               </Botao>
@@ -305,6 +341,10 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
   });
   const { dados, revalidar } = consulta;
   const desconectando = dados?.conexoes.some(({ situacao }) => situacao === "desconectando");
+  const buscandoCalendarios = dados?.conexoes.some(
+    (conexao) =>
+      conexao.servico === "google" && conexao.situacao === "conectado" && !conexao.atualizadaEm,
+  );
   const [janela, abrir] = useState<Abertura | null>(null);
   const proximoNumero = useRef(0);
   const [avisos, avisar] = useState<Aviso[]>([]);
@@ -336,6 +376,14 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
     return () => tentativas.forEach(clearTimeout);
   }, [desconectando, revalidar]);
 
+  useEffect(() => {
+    if (!buscandoCalendarios) return;
+    const consulta = setInterval(() => {
+      if (document.visibilityState === "visible") void revalidar();
+    }, 2_000);
+    return () => clearInterval(consulta);
+  }, [buscandoCalendarios, revalidar]);
+
   function abrirJanela(item: Item | null, acionador: HTMLElement) {
     abrir({ numero: ++proximoNumero.current, item, acionador });
   }
@@ -352,7 +400,10 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
     avisar([{ id: 2, texto: "Desconexão solicitada.", tipo: "sucesso" }]);
   }
 
-  const podeConectar = Boolean(autorizar && dados?.servicos.length);
+  const servicosParaConectar = dados?.servicos.filter(
+    ({ servico }) => servico !== "google" || !dados.conexoes.some((c) => c.servico === servico),
+  );
+  const podeConectar = Boolean(autorizar && servicosParaConectar?.length);
   const temLinhas = Boolean(dados && (dados.conexoes.length || dados.conectando.length));
   const proibida =
     consulta.erro instanceof FalhaDeDados &&
@@ -454,7 +505,7 @@ export function ContasEConexoes({ autorizar, voltar, fuso }: Propriedades) {
         <JanelaDeConexao
           key={janela.numero}
           item={item}
-          servicos={dados?.servicos ?? []}
+          servicos={(item ? dados?.servicos : servicosParaConectar) ?? []}
           autorizar={autorizar}
           fuso={fuso}
           acionador={janela.acionador}

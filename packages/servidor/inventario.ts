@@ -74,6 +74,25 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "identity.email_delivery_rate",
+    colunas: colunas({ identificacao: "address_hash", tecnico: "id created_at" }),
+    guarda: "Resumo do endereço e horário dos pedidos de mensagem.",
+    para: "Limitar envios repetidos ao mesmo endereço.",
+    prazo: "Até a limpeza dos registros vencidos.",
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.email_confirmation",
+    colunas: colunas({
+      identificacao: "owner_id token_hash code_hash address_hash",
+      tecnico: "id attempts created_at expires_at consumed_at",
+    }),
+    guarda: "Resumos de confirmação de endereço, tentativas e prazo.",
+    para: "Confirmar o endereço na sessão da própria conta.",
+    prazo: APOS_VENCER,
+    recebe: RECEBE,
+  },
+  {
     tabela: "identity.password_recovery",
     colunas: colunas({
       identificacao: "owner_id token_hash",
