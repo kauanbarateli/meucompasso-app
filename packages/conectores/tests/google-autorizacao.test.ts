@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { criarAutorizadorGoogle } from "../google/autorizacao.ts";
 
@@ -7,6 +8,7 @@ const USUARIO = "https://openidconnect.googleapis.com/v1/userinfo";
 const AGENDA = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 
 const AGORA = 1_800_000_000_000;
+const NONCE = createHash("sha256").update("verificador-sintetico").digest("base64url");
 
 function tokenDeIdentidade(claims: Record<string, unknown> = {}) {
   const codificar = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
@@ -18,6 +20,7 @@ function tokenDeIdentidade(claims: Record<string, unknown> = {}) {
       sub: "conta-permanente",
       email: "atualizado@exemplo.invalid",
       exp: AGORA / 1000 + 3600,
+      nonce: NONCE,
       ...claims,
     }),
     Buffer.from("assinatura-sintetica-de-resposta-direta").toString("base64url"),
@@ -52,6 +55,7 @@ it("abre o consentimento da Agenda com estado, PKCE e acesso offline", () => {
     redirect_uri: RETORNO,
     state: "estado-sintetico",
     code_challenge: "desafio-sintetico",
+    nonce: "desafio-sintetico",
     code_challenge_method: "S256",
     access_type: "offline",
     scope: `openid email ${AGENDA}`,
@@ -103,6 +107,8 @@ it.each([
   ["prazo vencido", tokenDeIdentidade({ exp: AGORA / 1000 })],
   ["vigência futura", tokenDeIdentidade({ nbf: AGORA / 1000 + 1 })],
   ["sem sub", tokenDeIdentidade({ sub: undefined })],
+  ["nonce diferente", tokenDeIdentidade({ nonce: "outro" })],
+  ["sem nonce", tokenDeIdentidade({ nonce: undefined })],
   ["sem ID token", undefined],
 ])("entrega a credencial sem atribuí-la a uma conta com %s", async (_caso, idToken) => {
   const transportar = vi.fn<(pedido: Request) => Promise<Response>>().mockResolvedValueOnce(

@@ -177,11 +177,12 @@ for (const tema of ["light", "dark"] as const) {
     await janela.getByLabel("O que você precisa fazer?").fill("Organizar os próximos passos");
     await janela.getByRole("button", { name: "Salvar tarefa" }).click();
     const salva = page.getByRole("dialog", { name: "Tarefa salva" });
-    await expect(salva).toBeVisible();
+    await expect(salva.getByText("Organizar os próximos passos")).toBeVisible();
     await page.getByRole("button", { name: "Voltar ao painel" }).click();
     await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
     await expect(salva).toBeHidden();
     const tarefas = page.getByRole("list", { name: "Tarefas de hoje", exact: true });
+    await expect(tarefas.getByText("Organizar os próximos passos", { exact: true })).toHaveCount(1);
     await expect(
       tarefas.getByRole("checkbox", { name: "Organizar os próximos passos", exact: true }),
     ).toBeVisible();

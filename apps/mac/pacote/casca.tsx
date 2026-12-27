@@ -31,7 +31,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { SECOES, TELAS } from "./painel.tsx";
+import { EnviosDoMac } from "./drive.tsx";
+import { ACOES_DAS_TAREFAS, SECOES, TELAS } from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
 import "./casca.css";
 
@@ -238,7 +239,10 @@ function Telas({ telas = TELAS, secoes = SECOES }: TelasDaCasca) {
   );
   return (
     <FronteiraDoProvedor reserva={estrutura}>
-      <ProvedorDeTarefas retomar={navegacao.endereco !== "/primeiro-acesso"}>
+      <ProvedorDeTarefas
+        retomar={navegacao.endereco !== "/primeiro-acesso"}
+        acoesExtras={ACOES_DAS_TAREFAS}
+      >
         {estrutura}
       </ProvedorDeTarefas>
     </FronteiraDoProvedor>
@@ -498,7 +502,7 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
         </div>
         {cliente && (
           <ProvedorDoCliente {...cliente}>
-            <Telas {...registro} />
+            <EnviosDoMac><Telas {...registro} /></EnviosDoMac>
           </ProvedorDoCliente>
         )}
       </div>

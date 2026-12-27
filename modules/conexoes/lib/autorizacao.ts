@@ -27,6 +27,7 @@ import {
   destinarCredencial,
   exclusaoDesde,
   temRevogacaoEmCurso,
+  travarConcessoesGoogle,
 } from "./revogacoes.ts";
 
 export interface Pedido {
@@ -121,6 +122,7 @@ export async function iniciar(
     if (!conta) return false;
     const contexto = { banco, titular, fuso: conta.fuso, agora: fontes.relogio.agora() };
     await travarContas(contexto);
+    if (servico === GOOGLE) await travarConcessoesGoogle(contexto);
     if (await exclusaoDesde(contexto)) return false;
     if (reconectar) {
       const conexao = await lerConexao(contexto, reconectar);
@@ -246,7 +248,13 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
   if (troca.situacao === "identidade_indisponivel") {
     try {
       const encerrada = await na(async (contexto) => {
-        await descartarConcessaoSemIdentidade(fontes, contexto, provedor, credencialDaTroca);
+        await descartarConcessaoSemIdentidade(
+          fontes,
+          contexto,
+          provedor,
+          credencialDaTroca,
+          pedido.id,
+        );
         await apagarPedido(fontes.segredos, contexto, pedido.id);
         return true;
       });
@@ -264,6 +272,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
     const decidida = await na(async (contexto) => {
       const { banco, agora } = contexto;
       await travarContas(contexto);
+      if (servico === GOOGLE) await travarConcessoesGoogle(contexto);
 
       let impedimento: "sem_sessao" | "aceite_pendente" | null = sessaoVale ? null : "sem_sessao";
       if (!impedimento) {
@@ -374,6 +383,17 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
       const perdidas = antes.filter((permissao) => !concedidas.includes(permissao));
       if (servico === GOOGLE && perdidas.includes(CONSULTAR_CALENDARIOS))
         await apagarNomesDeCalendariosDoGoogle(contexto, id);
+      if (
+        servico === GOOGLE &&
+        antes.includes(CONSULTAR_CALENDARIOS) !== concedidas.includes(CONSULTAR_CALENDARIOS)
+      ) {
+        await banco
+          .updateTable("connections")
+          .set({ updated_at: null })
+          .where("owner_id", "=", titular)
+          .where("id", "=", id)
+          .execute();
+      }
       if (perdidas.length) {
         await provedor.apagarConteudo?.(contexto, { conexao: id, permissoes: perdidas });
       }

@@ -9,6 +9,15 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
+import { camposParaCriarEvento, definicaoAgendaSintetica } from "./fixtures/agenda.ts";
+
+const TAREFA_DA_RESERVA = "0190c3f4-7b1a-7000-8000-000000000042";
+const horarioDaReserva = {
+  date: "2027-03-17",
+  time: "10:00",
+  time_zone: "America/Sao_Paulo",
+  duration_minutes: 30,
+};
 
 const ENTIDADES = [
   {
@@ -20,16 +29,78 @@ const ENTIDADES = [
     detalhe: "detalheDaTarefa",
     lista: "listaDeTarefas",
     campo: "title",
+    valor: (titulo: string) => titulo,
+    parametrosDaLista: {},
+    listaVazia: { tarefas: [] },
+    camposDeExclusao: {},
     /** O que a criação exige além do campo de exemplo. */
     resto: { description: { next: "" }, due_on: { next: null } },
     /** Comandos próprios da entidade, além de criar, editar e excluir. */
     proprios: [
+      {
+        comando: "moverTarefa",
+        changes: { board_move: { seen: null, next: { column: "done", before_id: null } } },
+      },
       { comando: "iniciarTarefa", changes: { status: { seen: "open", next: "in_progress" } } },
       { comando: "pausarTarefa", changes: { status: { seen: "in_progress", next: "paused" } } },
       { comando: "cancelarTarefa", changes: { status: { seen: "open", next: "cancelled" } } },
       { comando: "restaurarTarefa", changes: { deleted: { seen: true, next: false } } },
       { comando: "concluirTarefa", changes: { status: { seen: "open", next: "done" } } },
       { comando: "reabrirTarefa", changes: { status: { seen: "done", next: "open" } } },
+    ],
+  },
+  {
+    tipo: "evento",
+    tabela: "agenda_events",
+    criar: "criarEvento",
+    editar: "editarEvento",
+    excluir: "excluirEvento",
+    detalhe: "detalheDoEvento",
+    lista: "semanaDaAgenda",
+    campo: "title",
+    valor: (titulo: string) => titulo,
+    parametrosDaLista: { date: "2027-03-16" },
+    listaVazia: expect.objectContaining({ occurrences: [] }),
+    resto: camposParaCriarEvento(definicaoAgendaSintetica),
+    camposDeExclusao: { delete_version: { seen: 1, next: null } },
+    proprios: [
+      {
+        comando: "editarOcorrencia",
+        changes: {
+          quando: {
+            seen: {
+              schedule: definicaoAgendaSintetica.schedule,
+              recurrence: definicaoAgendaSintetica.recurrence,
+            },
+            next: {
+              schedule: definicaoAgendaSintetica.schedule,
+              recurrence: definicaoAgendaSintetica.recurrence,
+            },
+          },
+          exception_2027_03_17: { seen: null, next: { replacement: null } },
+        },
+      },
+    ],
+  },
+  {
+    tipo: "reserva",
+    tabela: "agenda_events",
+    criar: "criarReserva",
+    editar: "moverReserva",
+    excluir: "excluirReserva",
+    detalhe: "detalheDaReserva",
+    lista: "semanaDaAgenda",
+    campo: "quando",
+    valor: (titulo: string) => ({
+      ...horarioDaReserva,
+      time: titulo.endsWith("A") ? "10:00" : "11:00",
+    }),
+    parametrosDaLista: { date: "2027-03-16" },
+    listaVazia: expect.objectContaining({ occurrences: [] }),
+    camposDeExclusao: { delete_version: { seen: 1, next: null } },
+    resto: { task_id: { next: TAREFA_DA_RESERVA } },
+    proprios: [
+      { comando: "restaurarReserva", changes: { deleted_version: { seen: 2, next: null } } },
     ],
   },
   {
@@ -41,6 +112,10 @@ const ENTIDADES = [
     detalhe: null,
     lista: "drive",
     campo: "name",
+    valor: (nome: string) => nome,
+    parametrosDaLista: {},
+    listaVazia: { items: [], total_bytes: 0, trash_bytes: 0, uploads_available: false },
+    camposDeExclusao: {},
     resto: { parent_id: { next: null } },
     proprios: [
       { comando: "esvaziarLixeiraDoDrive", changes: {} },
@@ -61,6 +136,15 @@ beforeAll(async () => {
   // Tabela que só o cadastro preenche: sem uma linha de cada, a suíte não a confere.
   for (const pessoa of [a, b]) {
     await aceitar(ambiente.banco, pessoa.titular, textosAtuais());
+    const criada = await pessoa.comando("criarTarefa", {
+      entity_id: TAREFA_DA_RESERVA,
+      changes: {
+        title: { next: "Tarefa para reservar" },
+        description: { next: "" },
+        due_on: { next: null },
+      },
+    });
+    expect(criada.corpo.receipt.result).toBe("applied");
   }
   await semearBiblioteca(a);
 });
@@ -88,6 +172,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
     [
       "calendarioDoGoogle",
       "conexao",
+      "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,
     ].sort(),
@@ -122,7 +207,7 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
     deA = ambiente.novoId();
     const criacao = await a.comando(entidade.criar, {
       entity_id: deA,
-      changes: { [entidade.campo]: { next: "De A" }, ...entidade.resto },
+      changes: { ...entidade.resto, [entidade.campo]: { next: entidade.valor("De A") } },
     });
     expect(criacao.corpo.receipt.result).toBe("applied");
   });
@@ -133,9 +218,13 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
     const edicao = await b.comando(entidade.editar, {
       entity_id: id,
       observed_version: 1,
-      changes: { [entidade.campo]: { seen: "De A", next: "De B" } },
+      changes: { [entidade.campo]: { seen: entidade.valor("De A"), next: entidade.valor("De B") } },
     });
-    const exclusao = await b.comando(entidade.excluir, { entity_id: id, observed_version: 1 });
+    const exclusao = await b.comando(entidade.excluir, {
+      entity_id: id,
+      observed_version: 1,
+      changes: entidade.camposDeExclusao,
+    });
     const proprios = [];
     for (const { comando, changes } of entidade.proprios) {
       proprios.push(await b.comando(comando, { entity_id: id, observed_version: 1, changes }));
@@ -173,34 +262,38 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
 
   it("não aparece na lista de B, e o mesmo identificador em B é outro registro", async () => {
     const antes = await linhasDe(entidade.tabela, a.titular);
-    expect(JSON.stringify((await b.consulta(entidade.lista)).corpo.data)).not.toContain(deA);
+    expect(
+      JSON.stringify((await b.consulta(entidade.lista, entidade.parametrosDaLista)).corpo.data),
+    ).not.toContain(deA);
 
     await b.comando(entidade.criar, {
       entity_id: deA,
-      changes: { [entidade.campo]: { next: "De B" }, ...entidade.resto },
+      changes: { ...entidade.resto, [entidade.campo]: { next: entidade.valor("De B") } },
     });
 
-    async function ler(pessoa: Pessoa) {
-      if (entidade.detalhe)
-        return (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo.data;
-      const lista = (await pessoa.consulta(entidade.lista)).corpo.data as {
-        items: { id: string; name: string }[];
-      };
-      return lista.items.find(({ id }) => id === deA) as Record<string, string>;
-    }
-    expect((await ler(b))[entidade.campo]).toBe("De B");
-    expect((await ler(a))[entidade.campo]).toBe("De A");
+    const valorDoDetalhe = async (pessoa: Pessoa) => {
+      if (entidade.tipo === "itemDoDrive") {
+        const { data } = (await pessoa.consulta(entidade.lista)).corpo;
+        const itens = data.items as { id: string; name: string }[];
+        return itens.find(({ id }) => id === deA)?.name;
+      }
+      const { data } = (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo;
+      if (entidade.tipo === "reserva") return data.schedule;
+      return (entidade.tipo === "evento" ? data.definition : data).title;
+    };
+    expect(await valorDoDetalhe(b)).toEqual(entidade.valor("De B"));
+    expect(await valorDoDetalhe(a)).toEqual(entidade.valor("De A"));
     expect(await linhasDe(entidade.tabela, a.titular)).toEqual(antes);
   });
 
   it("a mesma operação de A não devolve o recibo dela a B", async () => {
     const envelope = a.envelope(entidade.criar, {
-      changes: { [entidade.campo]: { next: "Só de A" }, ...entidade.resto },
+      changes: { ...entidade.resto, [entidade.campo]: { next: entidade.valor("Só de A") } },
     });
     await a.enviar(envelope);
     const deB = {
       ...envelope,
-      changes: { [entidade.campo]: { next: "Só de B" }, ...entidade.resto },
+      changes: { ...entidade.resto, [entidade.campo]: { next: entidade.valor("Só de B") } },
     };
 
     const resposta = await b.enviar(deB);
@@ -226,14 +319,14 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
     const enganado = await contexto(b, async (doB) => {
       const comFiltroErrado = { ...doB, titular: a.titular };
       return [
-        await consulta.carregar(comFiltroErrado, {}),
+        consulta.montar(
+          await consulta.carregar(comFiltroErrado, entidade.parametrosDaLista),
+          entidade.parametrosDaLista,
+        ),
         await registro.ler(comFiltroErrado, deA as never),
       ];
     });
-    expect(enganado).toEqual([
-      entidade.lista === "drive" ? { items: [], total_bytes: 0, trash_bytes: 0 } : [],
-      null,
-    ]);
+    expect(enganado).toEqual([entidade.listaVazia, null]);
 
     // E sem filtro nenhum.
     const donos = await contexto(
@@ -331,6 +424,21 @@ describe("toda tabela com dado de pessoa", () => {
   });
 
   it("não mostra a B nem deixa B mexer em linha de A", async () => {
+    const tarefa = ambiente.novoId();
+    await a.comando("criarTarefa", {
+      entity_id: tarefa,
+      changes: {
+        title: { next: "Com lugar no quadro" },
+        description: { next: "" },
+        due_on: { next: null },
+      },
+    });
+    const movimento = await a.comando("moverTarefa", {
+      entity_id: tarefa,
+      observed_version: 1,
+      changes: { board_move: { seen: null, next: { column: "done", before_id: null } } },
+    });
+    expect(movimento.corpo.receipt.result).toBe("applied");
     await contexto(a, ({ banco }) =>
       sql`INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
           VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x', ${ambiente.novoId()}, now())`.execute(
@@ -378,6 +486,17 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x')`.execute(banco);
       await sql`INSERT INTO connection_account_deletions (owner_id, started_at)
         VALUES (${a.titular}, now())`.execute(banco);
+    });
+    await contexto(a, async ({ banco }) => {
+      await sql`INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
+          changed_at, changed_channel)
+        VALUES (${a.titular}, ${ambiente.novoId()}, 'tarefas', 'prova', TRUE, 1, now(), 'web')`.execute(
+        banco,
+      );
+      await sql`INSERT INTO ai_usage (owner_id, id, month, requested_at, sources, reserved_cents)
+        VALUES (${a.titular}, ${ambiente.novoId()}, '2026-03', now(), ARRAY['modulo:tarefas'], 1)`.execute(
+        banco,
+      );
     });
     for (const tabela of await tabelas()) {
       const antes = await linhasDe(tabela, a.titular);

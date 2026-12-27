@@ -710,7 +710,7 @@ jobs:
           // Medidas impressas em JSON pelos testes do vitest.
           const saidaDoVitest = join(RUNNER_TEMP, "vitest.saida");
           if (existsSync(saidaDoVitest)) for (const linha of readFileSync(saidaDoVitest, "utf8").split("\n")) {
-            if (/^\{.*\}$/.test(linha.trim())) impressas.set(linha.trim().slice(0, 1200), (impressas.get(linha.trim().slice(0, 1200)) ?? 0) + 1);
+            if (/^\{.*\}$/.test(linha.trim()) && !linha.trim().startsWith('{"evento":')) impressas.set(linha.trim().slice(0, 1200), (impressas.get(linha.trim().slice(0, 1200)) ?? 0) + 1);
           }
           const porQuantidade = [...impressas].sort(([, uma], [, outra]) => outra - uma);
           medidas.push(...porQuantidade.slice(0, 20).map(([chave, quantas]) => `medida ${quantas}x ${chave}`));
