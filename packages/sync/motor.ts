@@ -72,6 +72,7 @@ export interface Marcos {
   cursor: string | null;
   epoca: string | null;
   horaDoServidor: string | null;
+  ultimaLeitura?: string;
   /** Entre descobrir uma época nova e terminar de recarregar a cópia. */
   restaurando: boolean;
   /**
@@ -89,6 +90,7 @@ export interface Transacao {
   /** A carga completa se junta à parte e substitui a cópia de uma vez. */
   descartarCarga(): void;
   gravarNaCarga(registro: RegistroLocal): void;
+  apagarDaCarga(entityId: string): void;
   trocarCopiaPelaCarga(): void;
   /** Na ordem em que entraram. */
   fila(): Pendencia[];
@@ -150,6 +152,7 @@ export interface Visao {
     entityId: string;
     command: string;
     estado: EstadoDaPendencia;
+    criadaEm: string;
     changes: Alteracoes;
     recibo: Recibo | null;
     recusa: Recusa | null;
@@ -209,7 +212,13 @@ const SEGURAM: ReadonlySet<EstadoDaPendencia> = new Set([
   "conferir",
   "defeito",
 ]);
-const PAUSAM = new Set(["app_desatualizado", "conta_excluida", "conta_suspensa", "sem_sessao"]);
+const PAUSAM = new Set([
+  "aceite_pendente",
+  "app_desatualizado",
+  "conta_excluida",
+  "conta_suspensa",
+  "sem_sessao",
+]);
 const PRAZO = LIMITES.diasAteConferir * 24 * 60 * 60 * 1000;
 const RETENCAO = LIMITES.diasDeRetencao * 24 * 60 * 60 * 1000;
 
@@ -457,8 +466,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     if (resposta.snapshot && pedido.cursor === null) tx.descartarCarga();
     for (const mudanca of resposta.changes) {
       const { type, entity_id, version } = mudanca;
-      if (mudanca.operation === "delete") tx.apagar(entity_id);
-      else if (mudanca.operation === "upsert") {
+      if (mudanca.operation === "delete") {
+        if (resposta.snapshot) tx.apagarDaCarga(entity_id);
+        else tx.apagar(entity_id);
+      } else if (mudanca.operation === "upsert") {
         const registro = { type, entity_id, version, fields: mudanca.fields };
         if (resposta.snapshot) tx.gravarNaCarga(registro);
         else tx.gravar(registro);
@@ -474,6 +485,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       return false;
     }
     if (resposta.has_more) return false;
+    tx.marcar({ ultimaLeitura: resposta.server_time });
     // O que foi confirmado depois do pedido pode não estar nesta página: fica para a próxima.
     for (const { comando, estado } of tx.fila()) {
       const { operation_id } = comando;
@@ -501,7 +513,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       }
       // Resposta de outro pedido é como resposta nenhuma.
       if (resposta.request_id !== pedido.request_id) return { situacao: "sem_rede" };
-      if ("error" in resposta) return parada(resposta.error.code);
+      if ("error" in resposta) {
+        const { code } = resposta.error;
+        return parada(code);
+      }
       if (resposta.status !== "ok" && resposta.status !== "cursor_expired") {
         return parada("indisponivel");
       }
@@ -589,6 +604,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     let andou = false;
     let codigo = "indisponivel";
     let noLimite = false;
+    let pausa: string | undefined;
     const comRecibo = new Set<string>();
     for (const item of resposta.results) {
       const fila = tx.fila();
@@ -620,6 +636,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       } else {
         // Fica pendente, com o motivo à vista.
         tx.atualizar({ ...pendencia, recusa: error });
+        if (PAUSAM.has(error.code)) {
+          pausa = error.code;
+          continue;
+        }
         // O limite é da conta: insistir com os outros só o gasta.
         if (error.code === "limite") {
           noLimite = true;
@@ -630,6 +650,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       }
       andou = true;
     }
+    if (pausa) return parada(pausa);
     if (noLimite) return parada("limite");
     return andou ? null : parada(codigo);
   }
@@ -769,11 +790,12 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
           },
         ];
       });
-      const pendencias = fila.map(({ comando, estado, recibo, recusa }) => ({
+      const pendencias = fila.map(({ comando, estado, criadaEm, recibo, recusa }) => ({
         operationId: comando.operation_id,
         entityId: comando.entity_id,
         command: comando.command,
         estado,
+        criadaEm,
         changes: comando.changes,
         recibo: recibo ?? null,
         recusa: recusa ?? null,

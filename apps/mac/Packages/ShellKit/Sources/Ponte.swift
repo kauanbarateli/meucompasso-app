@@ -7,6 +7,7 @@ public enum ResultadoDoServico: Sendable, Equatable {
     /// O identificador opaco da conta da sessão: nem nome, nem e-mail, nem sessão.
     case conta(String)
     case falha(codigo: String, mensagem: String)
+    case falhaDoPedido(codigo: String, mensagem: String, pedido: String)
 }
 
 public enum RecusaDaPonte: String, Error, Sendable {
@@ -18,17 +19,53 @@ public enum RecusaDaPonte: String, Error, Sendable {
     case campoInvalido = "campo_invalido"
 }
 
+public enum PedidoDoMotorNaPonte: Sendable, Equatable {
+    case ler(depois: String?, revisao: String?)
+    case gravar(revisao: String, mudancas: Data)
+    case receber(pedido: String, cursor: String?)
+}
+
+public enum PedidoDaCopiaNaPonte: Sendable, Equatable {
+    case motor(PedidoDoMotorNaPonte)
+    case situacao
+    case ler(leitura: UUID?, pagina: Int)
+    case recuperar
+}
+
+public struct AvisoDeDiagnostico: Sendable, Equatable {
+    public enum Codigo: String, Sendable {
+        case falhaInterface = "falha_interface"
+        case semResposta = "sem_resposta"
+        case formatoInvalido = "formato_invalido"
+    }
+
+    public enum Tela: String, Sendable {
+        case painel, tarefas, biblioteca, drive, ajustes, perfil, conexoes, entrada
+        case desconhecida = "nao_encontrado"
+    }
+
+    public let codigo: Codigo
+    public let tela: Tela
+
+    public init(codigo: Codigo, tela: Tela) {
+        self.codigo = codigo
+        self.tela = tela
+    }
+}
+
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
     case conta
     /// O envelope de `sync/v1`, já conferido, como JSON.
     case enviar(operacao: Data)
+    case diagnostico(AvisoDeDiagnostico)
     /// Onde a entrada está, e o que a página pode pedir dela: nenhum leva mais nada.
     case acesso
     case entrar
     case cancelarEntrada
     case abrirAceite
+    case copia(PedidoDaCopiaNaPonte)
 }
 
 public enum Ponte {
@@ -74,6 +111,10 @@ public enum Ponte {
         let json: Data
         switch resultado {
         case .falha(let codigo, let mensagem): return falha(codigo, mensagem)
+        case .falhaDoPedido(let codigo, let mensagem, let pedido):
+            var resposta = falha(codigo, mensagem)
+            if casa(pedido, formatoDeIdentificador) { resposta["request_id"] = pedido }
+            return resposta
         case .conta(let conta):
             // Um e-mail ou um nome no lugar do identificador não chega à página.
             guard casa(conta, "[A-Za-z0-9_-]{1,64}") else { return falha(semResposta.0, semResposta.1) }
@@ -107,11 +148,18 @@ public enum Ponte {
                 let lidos = parametros(pedido["params"], de: nome)
             else { throw RecusaDaPonte.campoInvalido }
             return .consultar(nome: nome, parametros: lidos)
+        case "diagnostico":
+            guard campos(pedido, ["contract", "type", "code", "screen"]),
+                let code = pedido["code"] as? String, let codigo = AvisoDeDiagnostico.Codigo(rawValue: code),
+                let screen = pedido["screen"] as? String, let tela = AvisoDeDiagnostico.Tela(rawValue: screen)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .diagnostico(AvisoDeDiagnostico(codigo: codigo, tela: tela))
         case "conta": return try semCampos(pedido, .conta)
         case "acesso": return try semCampos(pedido, .acesso)
         case "entrar": return try semCampos(pedido, .entrar)
         case "cancelarEntrada": return try semCampos(pedido, .cancelarEntrada)
         case "abrirAceite": return try semCampos(pedido, .abrirAceite)
+        case "copia": return .copia(try conferirCopia(pedido))
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -119,6 +167,62 @@ public enum Ponte {
             return .enviar(operacao: try JSONSerialization.data(withJSONObject: operacao))
         default:
             throw RecusaDaPonte.tipoDesconhecido
+        }
+    }
+
+    private static func conferirCopia(_ pedido: [String: Any]) throws -> PedidoDaCopiaNaPonte {
+        let basicos: Set<String> = ["contract", "type", "action"]
+        switch pedido["action"] as? String {
+        case "motorLer" where campos(pedido, basicos.union(["depois", "revisao"])):
+            let depois = pedido["depois"] as? String
+            let revisao = pedido["revisao"] as? String
+            guard (pedido["depois"] is NSNull || depois.map(idDoArmazem) == true),
+                  (pedido["revisao"] is NSNull || identificador(revisao)),
+                  depois == nil || revisao != nil else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.ler(depois: depois, revisao: revisao))
+        case "motorGravar" where campos(pedido, basicos.union(["revisao", "mudancas"])):
+            guard let revisao = pedido["revisao"] as? String, identificador(revisao),
+                let mudancas = pedido["mudancas"] as? [[String: Any]], !mudancas.isEmpty,
+                mudancas.allSatisfy(mudancaDoMotor)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.gravar(revisao: revisao, mudancas: try JSONSerialization.data(withJSONObject: mudancas)))
+        case "motorReceber" where campos(pedido, basicos.union(["recebimento"])):
+            guard let recebimento = pedido["recebimento"] as? [String: Any],
+                campos(recebimento, ["contract", "request_id", "cursor"]),
+                recebimento["contract"] as? String == "sync/v1",
+                let id = recebimento["request_id"] as? String, identificador(id),
+                recebimento["cursor"] is NSNull || texto(recebimento["cursor"], "[A-Za-z0-9_.-]{0,1024}")
+            else { throw RecusaDaPonte.campoInvalido }
+            return .motor(.receber(pedido: id, cursor: recebimento["cursor"] as? String))
+        case "situacao" where campos(pedido, basicos): return .situacao
+        case "recuperar" where campos(pedido, basicos): return .recuperar
+        case "ler" where campos(pedido, basicos): return .ler(leitura: nil, pagina: 0)
+        case "ler" where campos(pedido, basicos.union(["leitura", "pagina"])):
+            guard let leitura = pedido["leitura"] as? String, identificador(leitura),
+                let id = UUID(uuidString: leitura), versao(pedido["pagina"]), let pagina = pedido["pagina"] as? Int
+            else { throw RecusaDaPonte.campoInvalido }
+            return .ler(leitura: id, pagina: pagina)
+        default: throw RecusaDaPonte.campoInvalido
+        }
+    }
+
+    private static func idDoArmazem(_ id: String) -> Bool {
+        id == "marcos" || casa(id, "(copia|carga|fila)[.]" + formatoDeIdentificador)
+    }
+
+    private static func mudancaDoMotor(_ mudanca: [String: Any]) -> Bool {
+        switch mudanca["tipo"] as? String {
+        case "gravar":
+            return campos(mudanca, ["tipo", "id", "valor"])
+                && (mudanca["id"] as? String).map(idDoArmazem) == true
+                && mudanca["valor"] is [String: Any]
+        case "apagar":
+            return campos(mudanca, ["tipo", "id"])
+                && (mudanca["id"] as? String).map(idDoArmazem) == true
+                && mudanca["id"] as? String != "marcos"
+        case "publicar_carga", "descartar_carga":
+            return campos(mudanca, ["tipo"])
+        default: return false
         }
     }
 
@@ -233,4 +337,9 @@ public protocol Servico: Sendable {
     func conta(tela: Int) async -> RespostaDoServico
     /// `operacao` é o envelope de `sync/v1` em JSON.
     func enviar(_ operacao: Data, tela: Int) async -> RespostaDoServico
+    func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async
+}
+
+extension Servico {
+    public func diagnosticar(_ aviso: AvisoDeDiagnostico, tela: Int) async {}
 }

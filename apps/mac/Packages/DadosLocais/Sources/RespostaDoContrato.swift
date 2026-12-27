@@ -92,11 +92,14 @@ enum RespostaDoContrato {
 
     private static let camposDaTarefa: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
-        "due_on": .nulavel(dia), "status": .um(["open", "done"]),
+        "due_on": .nulavel(dia), "status": .um(TarefaEmCopia.situacoesConhecidas),
     ]
-    private static let tarefa = Formato.objeto(camposDaTarefa)
+    private static let hora = Formato.nulavel(.como("([01][0-9]|2[0-3]):[0-5][0-9]"))
+    private static let tarefa = Formato.objeto(
+        camposDaTarefa, opcionais: ["due_time": hora, "completed_at": .nulavel(instante)])
     private static let tarefaDeHoje = Formato.objeto(
-        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 })
+        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 },
+        opcionais: ["due_time": hora])
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [

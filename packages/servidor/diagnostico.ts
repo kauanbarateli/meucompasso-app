@@ -5,6 +5,7 @@ import type { EntradaDaEntrega, EnviarAlerta } from "./lib/regras-diagnostico.ts
 
 export { catalogoDeDiagnostico, type Diagnostico, filtrarDiagnostico } from "./lib/diagnostico.ts";
 export { criarGuardaDiagnostica } from "./lib/guarda-diagnostica.ts";
+export { criarRecebimentoDeDiagnostico } from "./lib/recebimento-diagnostico.ts";
 
 export type { AlertaDeOperacao, EnviarAlerta } from "./lib/regras-diagnostico.ts";
 
@@ -66,11 +67,17 @@ export function criarEntregaDiagnostica({
   };
 }
 
+export interface EstadoDaSonda {
+  ler(): Promise<number>;
+  guardar(falhasSeguidas: number): Promise<void>;
+}
+
 interface FontesDaSonda {
   endereco: string;
   relogio: Relogio;
   buscar?: typeof fetch;
   enviarAlerta?: EnviarAlerta;
+  estado?: EstadoDaSonda;
 }
 
 export function criarSondaDeSaude({
@@ -78,8 +85,9 @@ export function criarSondaDeSaude({
   relogio,
   buscar = fetch,
   enviarAlerta,
+  estado,
 }: FontesDaSonda) {
-  let seguidas = 0;
+  let seguidas: number | undefined;
   let falhasDeEnvio = 0;
   let pendente: Promise<boolean> | undefined;
 
@@ -92,7 +100,10 @@ export function criarSondaDeSaude({
       (resposta) => resposta.status === 204,
       () => false,
     );
-    seguidas = respondeu ? 0 : Math.min(seguidas + 1, 3);
+    const anteriores = seguidas ?? (await estado?.ler()) ?? 0;
+    const atuais = respondeu ? 0 : Math.min(anteriores + 1, 3);
+    if (atuais !== anteriores) await estado?.guardar(atuais);
+    seguidas = atuais;
     if (seguidas === 2) {
       try {
         await enviarAlerta?.({

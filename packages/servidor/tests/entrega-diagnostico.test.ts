@@ -79,3 +79,25 @@ describe("conferência de saúde de fora", () => {
     expect(enviarAlerta).toHaveBeenCalledTimes(2);
   });
 });
+
+it("mantém o episódio da sonda após reiniciar", async () => {
+  let contagem = 0;
+  const estado = {
+    ler: async () => contagem,
+    guardar: async (valor: number) => {
+      contagem = valor;
+    },
+  };
+  const enviarAlerta = vi.fn();
+  const fontes = {
+    endereco: "https://exemplo.invalid/api/operacao/vivo",
+    relogio: { agora: () => agora },
+    buscar: async () => new Response(null, { status: 503 }),
+    enviarAlerta,
+    estado,
+  };
+  await criarSondaDeSaude(fontes).conferir();
+  await criarSondaDeSaude(fontes).conferir();
+  await criarSondaDeSaude(fontes).conferir();
+  expect(enviarAlerta).toHaveBeenCalledOnce();
+});

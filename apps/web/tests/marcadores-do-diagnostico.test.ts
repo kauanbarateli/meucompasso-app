@@ -1,0 +1,88 @@
+import { readdirSync } from "node:fs";
+import { relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { instante } from "@app/base/tempo";
+import { observarErrosDaInterface } from "@app/cliente/diagnostico";
+import { criarRecebimentoDeDiagnostico, type Diagnostico } from "@app/servidor/diagnostico";
+import { expect, it } from "vitest";
+import { ENDERECOS_REGISTRADOS } from "../telas/enderecos.ts";
+import { SECOES } from "../telas/painel.ts";
+import {
+  CAMINHOS_DO_DIAGNOSTICO,
+  TELAS_DO_DIAGNOSTICO,
+  telaDoDiagnostico,
+} from "../telas/telas-do-diagnostico.ts";
+
+const paginas = () => {
+  const pasta = fileURLToPath(new URL("../app/", import.meta.url));
+  return readdirSync(pasta, { recursive: true, withFileTypes: true })
+    .filter((arquivo) => /^page(?:\.vitrine)?\.tsx$/.test(arquivo.name))
+    .map((arquivo) => `/${relative(pasta, arquivo.parentPath)}`)
+    .filter((caminho) => caminho !== "/[...destino]");
+};
+
+it("cada página e seção registrada tem uma tela coberta pelo diagnóstico", () => {
+  for (const caminho of [
+    ...paginas(),
+    ...ENDERECOS_REGISTRADOS,
+    ...SECOES.map((secao) => secao.endereco),
+  ])
+    expect(Object.hasOwn(CAMINHOS_DO_DIAGNOSTICO, caminho), caminho).toBe(true);
+  expect(telaDoDiagnostico("/termos/1")).toBe("termos");
+  expect(telaDoDiagnostico("/privacidade/1")).toBe("privacidade");
+  expect(telaDoDiagnostico("/nao-existe")).toBe("nao_encontrado");
+});
+
+it("um erro marcado de cada tela percorre o cliente e a porta do servidor sem o conteúdo", async () => {
+  const registros: Diagnostico[] = [];
+  const textosTestados: string[] = [];
+  const requisicoes: Promise<Response>[] = [];
+  const origem = "https://exemplo.invalid";
+  let minuto = 0;
+  const relogio = {
+    agora: () => instante(new Date(Date.UTC(2026, 11, 26, 12, minuto)).toISOString()),
+  };
+  const receber = criarRecebimentoDeDiagnostico({
+    origem,
+    relogio,
+    telas: TELAS_DO_DIAGNOSTICO,
+    gerarId: () => crypto.randomUUID(),
+    registrar: (registro) => registros.push(registro),
+  });
+  for (const caminho of Object.keys(CAMINHOS_DO_DIAGNOSTICO)) {
+    minuto++;
+    const janela = new EventTarget();
+    const parar = observarErrosDaInterface(
+      janela,
+      () => telaDoDiagnostico(caminho),
+      (dados) => {
+        const requisicao = receber(
+          new Request(`${origem}/api/operacao/diagnostico`, {
+            method: "POST",
+            headers: { origin: origem, "content-type": "application/json" },
+            body: JSON.stringify(dados),
+          }),
+        );
+        requisicoes.push(requisicao);
+        return requisicao;
+      },
+    );
+    const marcador = `MARCADOR-OP02-${minuto}-SECRETO`;
+    textosTestados.push(marcador);
+    janela.dispatchEvent(
+      Object.assign(new Event("error"), {
+        message: marcador,
+        error: new Error(marcador),
+        filename: `${origem}/${marcador}?token=${marcador}`,
+      }),
+    );
+    parar();
+  }
+  expect((await Promise.all(requisicoes)).every(({ status }) => status === 202)).toBe(true);
+  expect(registros).toHaveLength(textosTestados.length);
+  const gravado = JSON.stringify(registros);
+  for (const marcador of textosTestados) expect(gravado).not.toContain(marcador);
+  expect(new Set(registros.map(({ tela }) => tela))).toContain("drive");
+  expect(new Set(registros.map(({ tela }) => tela))).toContain("biblioteca");
+  expect(new Set(registros.map(({ tela }) => tela))).toContain("conexoes");
+});

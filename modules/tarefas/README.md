@@ -1,6 +1,6 @@
 # `@app/tarefas`
 
-Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A lista e a folha de detalhe abrem pela rota Tarefas.
+Promete criar, editar, excluir, concluir, reabrir e listar as tarefas de um titular, e mostrar o bloco "Tarefas de hoje" com a criação de tarefa. A lista e a folha de detalhe abrem pela rota Tarefas. Com uma cópia conferida, o Painel do Mac cria, conclui e reabre tarefas sem internet. O Painel e a Lista mostram o estado do envio por tarefa.
 
 | Porta | Promete |
 |---|---|

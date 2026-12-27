@@ -5,14 +5,30 @@ import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
   Painel,
+  type ReferenciaDaLeitura,
   type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
 import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
-import { createElement } from "react";
+import { createContext, createElement, useContext } from "react";
 
-export const BLOCOS: readonly BlocoDoPainel[] = [blocoDeTarefasDeHoje];
+const ReferenciaDoPainel = createContext<ReferenciaDaLeitura | null>(null);
+export const ProvedorDaReferenciaDoPainel = ReferenciaDoPainel.Provider;
+
+const acompanhamento = blocoDeTarefasDeHoje.acompanhamento;
+export const BLOCOS: readonly BlocoDoPainel[] = [
+  {
+    ...blocoDeTarefasDeHoje,
+    acompanhamento: {
+      ...acompanhamento,
+      useLeitura() {
+        const referencia = useContext(ReferenciaDoPainel);
+        return { ...acompanhamento.useLeitura(), referencia };
+      },
+    },
+  },
+];
 
 const TelaPainel = () => {
   const { dados, erro } = useMinhaConta();

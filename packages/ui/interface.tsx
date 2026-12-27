@@ -346,6 +346,7 @@ export function Dialogo({
   focoAlternativoRef,
   onFocusCapture,
   onClose,
+  onCancel,
   ...props
 }: ComponentProps<"dialog"> &
   NomeDialogo & {
@@ -421,7 +422,11 @@ export function Dialogo({
         }
         onFocusCapture?.(evento);
       }}
+      onCancel={(evento) => {
+        if (evento.target === evento.currentTarget) onCancel?.(evento);
+      }}
       onClose={(evento) => {
+        if (evento.target !== evento.currentTarget) return;
         acabouDeAbrir.current = true;
         let voltou = false;
         const alvo = acionador === undefined ? origem.current : acionador;
@@ -529,6 +534,7 @@ export function ItemLista({
   detalhe,
   concluida,
   onConcluir,
+  motivoIndisponivel,
   compacta = false,
   selecionada = false,
   externa = false,
@@ -539,7 +545,8 @@ export function ItemLista({
   origem: string;
   detalhe: string;
   concluida: boolean;
-  onConcluir: (valor: boolean) => void;
+  onConcluir?: (valor: boolean) => void;
+  motivoIndisponivel?: string | undefined;
   compacta?: boolean;
   selecionada?: boolean;
   externa?: boolean;
@@ -562,7 +569,9 @@ export function ItemLista({
         rotulo={titulo}
         somenteCaixa
         checked={concluida}
-        onChange={(evento) => onConcluir(evento.currentTarget.checked)}
+        disabled={!onConcluir}
+        aria-describedby={!onConcluir ? motivoIndisponivel : undefined}
+        onChange={(evento) => onConcluir?.(evento.currentTarget.checked)}
       />
       {onSelecionar ? (
         <button

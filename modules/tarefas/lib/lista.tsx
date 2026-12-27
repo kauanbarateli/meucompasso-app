@@ -78,7 +78,11 @@ export function ListaDeTarefas({
   criar,
   criada,
   retorno,
+  somenteLeitura = false,
+  motivoIndisponivel,
+  textoDoEnvio,
 }: {
+  textoDoEnvio?: ((tarefa: Tarefa) => string | undefined) | undefined;
   acoesExtras?: readonly AcaoRegistradaDaTarefa[] | undefined;
   hoje: TarefasDeHoje | null;
   erroDoDia: Error | null;
@@ -88,6 +92,8 @@ export function ListaDeTarefas({
   criar: (evento: MouseEvent<HTMLButtonElement>) => void;
   criada: Tarefa | null;
   retorno: RefObject<HTMLButtonElement | null>;
+  somenteLeitura?: boolean;
+  motivoIndisponivel?: string | undefined;
 }) {
   const { dados: porta, ids, relogio, navegacao } = useCliente();
   const observarRetomada = navegacao.observarRetomada;
@@ -290,6 +296,7 @@ export function ListaDeTarefas({
     return atualizada;
   };
   const agirNaLista = async (tarefa: Tarefa, acao: Acao) => {
+    if (somenteLeitura) return;
     if (emEnvio.current.has(tarefa.id)) return;
     setErro(null);
     try {
@@ -328,6 +335,7 @@ export function ListaDeTarefas({
     });
   };
   const restaurar = async (tarefa: Tarefa, anterior?: Operacao) => {
+    if (somenteLeitura) return;
     if (emEnvio.current.has(tarefa.id)) return;
     setErro(null);
     const operacao = criarOperacao(
@@ -405,7 +413,12 @@ export function ListaDeTarefas({
         <h1 ref={cabecalho} tabIndex={-1}>
           Tarefas
         </h1>
-        <Botao variante="principal" onClick={criar} disabled={!hoje}>
+        <Botao
+          variante="principal"
+          onClick={criar}
+          disabled={!hoje || somenteLeitura}
+          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+        >
           <Icone nome="mais" /> Nova tarefa
         </Botao>
       </div>
@@ -484,6 +497,7 @@ export function ListaDeTarefas({
           Tarefa excluída.{" "}
           <Botao
             variante="texto"
+            disabled={somenteLeitura}
             onClick={() => void restaurar(excluida.tarefa, excluida.operacao)}
           >
             Desfazer
@@ -517,6 +531,8 @@ export function ListaDeTarefas({
                           somenteCaixa
                           rotulo={`${tarefa.status === "done" ? "Reabrir" : "Concluir"} ${tarefa.title}`}
                           checked={tarefa.status === "done"}
+                          disabled={somenteLeitura}
+                          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
                           onChange={() =>
                             void agirNaLista(
                               tarefa,
@@ -542,6 +558,9 @@ export function ListaDeTarefas({
                       className={`tarefas-prazo${grupo === "atrasadas" ? " tarefas-prazo--atrasado" : ""}`}
                     >
                       {dia && textoDaData(tarefa, dia, grupo === "atrasadas")}
+                      {textoDoEnvio?.(tarefa) && (
+                        <span className="tarefas-envio">{textoDoEnvio(tarefa)}</span>
+                      )}
                     </span>
                     <span
                       className={
@@ -555,13 +574,20 @@ export function ListaDeTarefas({
                         {nomesDasSituacoes[tarefa.status]}
                       </span>
                       {filtro === "deleted" ? (
-                        <Botao variante="texto" onClick={() => void restaurar(tarefa)}>
+                        <Botao
+                          variante="texto"
+                          disabled={somenteLeitura}
+                          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+                          onClick={() => void restaurar(tarefa)}
+                        >
                           Restaurar
                         </Botao>
                       ) : (
                         <CampoEscolha
                           id={`acao-${tarefa.id}`}
                           rotulo={`Ações de ${tarefa.title}`}
+                          disabled={somenteLeitura}
+                          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
                           variante="linha"
                           value=""
                           onChange={(evento) => {
@@ -589,7 +615,14 @@ export function ListaDeTarefas({
               )}
             </section>
           ))}
-          <Botao ref={retorno} className="tarefas-adicionar" variante="texto" onClick={criar}>
+          <Botao
+            ref={retorno}
+            className="tarefas-adicionar"
+            variante="texto"
+            onClick={criar}
+            disabled={somenteLeitura}
+            aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+          >
             <Icone nome="mais" /> Adicionar tarefa
           </Botao>
         </div>
@@ -598,6 +631,8 @@ export function ListaDeTarefas({
         <Detalhe
           key={id}
           id={id}
+          indisponivel={somenteLeitura}
+          motivoIndisponivel={motivoIndisponivel}
           acoesExtras={acoesExtras}
           acionador={acionador.current?.id === id ? acionador.current.botao : null}
           focoAlternativo={{

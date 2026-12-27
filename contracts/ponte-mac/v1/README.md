@@ -88,3 +88,6 @@ Opcional em toda resposta: a hora do cabeçalho `Date` do serviço, em ISO 8601 
 ## Mudar o formato
 
 Como em `sync/v1`: exemplo publicado não muda nem some, e mudança que o quebra pede `v2`. O app e o pacote saem sempre juntos, então não há versão antiga em circulação.
+
+
+No pedido `diagnostico`, a página envia somente `code` e `screen` das listas do esquema. O app encaminha o aviso pela própria rede. Uma resposta de falha do serviço pode trazer `request_id`, que a página mostra junto do erro.

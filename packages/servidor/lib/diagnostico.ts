@@ -47,13 +47,17 @@ const codigos = new Set([
   "falha_definitiva",
   "posse_perdida",
   "operacao_anterior_sem_efeito",
+  "cursor_expired",
   "situacao_invalida",
   "pagina_acima_do_total",
   "confirmar_volta_de_paginas",
+  "falha_interface",
+  "sem_resposta",
+  "formato_invalido",
 ]);
 
 const formato = z.strictObject({
-  evento: z.enum(["comando", "consulta", "trabalho", "limpeza", "fila"]),
+  evento: z.enum(["comando", "consulta", "trabalho", "limpeza", "fila", "interface"]),
   nome: z.string().max(80).nullable(),
   canal: z.enum(["web", "mac", "timbro", "assistente", "agente", "trabalho"]).nullable(),
   codigo: z.string().refine((codigo) => codigos.has(codigo) || codigoSemRecibo(codigo)),
@@ -64,7 +68,8 @@ const formato = z.strictObject({
     .strictObject({ tipo: z.enum(tiposDeFalha), sqlstate: estadoDoBanco.nullable() })
     .optional(),
   modulo: z.string().max(64).optional(),
-  arquivo: z.enum(["api.ts", "trabalhos.ts"]).optional(),
+  arquivo: z.enum(["api.ts", "trabalhos.ts", "recebimento-diagnostico.ts"]).optional(),
+  tela: z.string().max(40).optional(),
   versao: z
     .string()
     .regex(/^(?:local|[0-9]+\.[0-9]+\.[0-9]+|[a-f0-9]{7,40})$/)
@@ -117,8 +122,11 @@ export function filtrarDiagnostico(
     arquivo,
     versao,
     account_ref,
+    tela,
   } = resultado.data;
   if (nome !== null && !catalogo[evento]?.has(nome)) return null;
+  if (evento === "interface" && (!tela || !catalogo.interface?.has(tela))) return null;
+  if (tela !== undefined && evento !== "interface") return null;
   if (modulo !== undefined && !catalogo.modulo?.has(modulo)) return null;
   return {
     evento,
@@ -131,6 +139,7 @@ export function filtrarDiagnostico(
     ...(falha !== undefined && { falha: { tipo: falha.tipo, sqlstate: falha.sqlstate } }),
     ...(modulo !== undefined && { modulo }),
     ...(arquivo !== undefined && { arquivo }),
+    ...(tela !== undefined && { tela }),
     ...(versao !== undefined && { versao }),
     ...(account_ref !== undefined && { account_ref }),
   };

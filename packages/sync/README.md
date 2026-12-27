@@ -1,6 +1,6 @@
 # `@app/sync`
 
-A sincronização entre a cópia local e o servidor. Os dois lados estão aqui em memória, para a prova de falhas; o armazém de verdade é do Mac (SQLite) e o servidor de verdade é de `packages/servidor`.
+A sincronização entre a cópia local e o servidor. Os dois lados em memória sustentam as provas sob falhas. O armazenamento SQLite fica no Mac e a rota de recebimento em `packages/servidor` serve a cópia de tarefas.
 
 ## Promete
 
@@ -27,9 +27,14 @@ A sincronização entre a cópia local e o servidor. Os dois lados estão aqui e
 | Porta | Contém |
 |---|---|
 | `motor.ts` | o motor do cliente e as portas de armazém e transporte |
+| `ciclo.ts` | disparos do motor na abertura, na gravação, no foco e na reconexão |
 | `protocolo.ts` | o que trafega em `sync/v1`, o catálogo de comandos e os limites |
 | `servidor.ts` | a lógica do servidor em memória: recibos, diário, época, retenção e tetos |
 | `memoria.ts` | armazém e transporte em memória |
+
+Em uso, uma rodada sem mudanças espera cinco minutos. Em segundo plano, sem gravação pendente,
+espera uma hora. A indisponibilidade adia a próxima tentativa. O aceite pendente pausa a fila
+inteira até a casca pedir a retomada.
 
 ## O que a tela tem de fazer
 
@@ -54,6 +59,12 @@ A sincronização entre a cópia local e o servidor. Os dois lados estão aqui e
 ## Estados de uma pendência
 
 `pendente` → `recebido` (some quando a cópia mostra o efeito). Os demais esperam `resolver`: `conflito`, `corrigir` (a regra recusou, com recibo), `atencao` (o serviço recusou sem recibo, como `invalido`), `conferir` (parada, ou apoiada no que o servidor não tem), `rascunho` (o registro não existe mais) e `defeito` (a mesma operação com outro conteúdo). Comando recusado por módulo desativado, permissão ou indisponibilidade continua `pendente`, com a recusa, e não segura os outros registros.
+
+## Declarar uma consulta disponível sem internet
+
+`contracts/sync/v1/consultas-locais.json` aponta o nome da consulta para o seu módulo.
+A porta `local.ts` exporta uma função com esse nome e usa a mesma montagem que a consulta no
+servidor. `pnpm fronteiras` recusa a declaração quando a leitura falta.
 
 ## Testar
 

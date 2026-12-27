@@ -34,8 +34,22 @@ const lerAcesso = (): SituacaoSimulada => {
   const aviso = busca.get("aviso");
   return { status: busca.get("acesso") ?? "automatico", ...(aviso && { notice: aviso }) };
 };
+let segurarEnvio = false;
+let envioSegurado: (() => void) | undefined;
 const ponteSimulada = {
+  segurarProximoEnvio() {
+    segurarEnvio = true;
+  },
+  temEnvioSegurado() {
+    return envioSegurado !== undefined;
+  },
+  entregarEnvio() {
+    envioSegurado?.();
+    envioSegurado = undefined;
+  },
   semSessao: false,
+  semInternet: busca.get("semInternet") === "sim",
+  horaDoServico: busca.get("hora") ?? undefined,
   /** A entrada no navegador terminou com uma conta que não é a da tela. */
   entrouOutraConta: false,
   pedidos: [] as string[],
@@ -55,7 +69,7 @@ const aceitePendente = () => {
   return guardado === "pendente" || (guardado !== "feito" && busca.get("aceite") === "pendente");
 };
 /** A hora que o "serviço" diz em cada resposta, quando o roteiro quer uma. */
-const horaDoServico = new URLSearchParams(location.search).get("hora") ?? undefined;
+const horaDaCopia = busca.get("hora") ?? undefined;
 declare global {
   interface Window {
     ponteSimulada: typeof ponteSimulada;
@@ -65,6 +79,7 @@ window.ponteSimulada = ponteSimulada;
 
 type Mensagem =
   | { type: "acesso" | "entrar" | "cancelarEntrada" | "abrirAceite" }
+  | { type: "copia"; action: "situacao" | "ler" | "recuperar" }
   | { type: "conta" }
   | { type: "consultar"; name: string; params?: Record<string, string> }
   | { type: "enviar"; operation: Operacao };
@@ -89,11 +104,42 @@ async function atender(mensagem: Mensagem) {
   if (["acesso", "entrar", "cancelarEntrada", "abrirAceite"].includes(mensagem.type)) {
     return { ...sobreOAcesso, access: lerAcesso() };
   }
+  if (mensagem.type === "copia") {
+    const hora = horaDaCopia ?? new Date().toISOString();
+    const situacao = ponteSimulada.semInternet
+      ? { situacao: "dados_de", hora }
+      : { situacao: "ao_vivo" };
+    if (mensagem.action !== "ler") return { ...sobreOAcesso, data: situacao };
+    return {
+      ...sobreOAcesso,
+      data: {
+        leitura: "1d9f1dbc-36fe-4586-96ba-b231c38f2952",
+        hora,
+        fuso: "America/Sao_Paulo",
+        tarefas: [
+          {
+            id: "01990000-0000-7000-8000-000000000011",
+            version: 1,
+            title: "Tarefa guardada neste Mac",
+            description: "Descrição sintética",
+            due_on: "2026-01-01",
+            due_time: null,
+            status: "open",
+            completed_at: null,
+          },
+        ],
+        proxima: null,
+      },
+    };
+  }
   try {
     if (ponteSimulada.semSessao) {
       throw new FalhaDeDados("sem_sessao", "Entre de novo para continuar.");
     }
     const feito = { contract: "ponte-mac/v1", ok: true };
+    if (mensagem.type !== "conta" && ponteSimulada.semInternet) {
+      throw new FalhaDeDados("sem_internet", "Sem internet.");
+    }
     // Como no serviço: sem o aceite, nem lê nem grava.
     if (mensagem.type !== "conta" && aceitePendente()) {
       throw new FalhaDeDados("aceite_pendente", "Há um texto novo para aceitar.");
@@ -103,7 +149,14 @@ async function atender(mensagem: Mensagem) {
       return { ...feito, data: await servico.consultar(mensagem.name, mensagem.params) };
     }
     if (mensagem.type !== "enviar") throw new Error(mensagem.type);
-    return { ...feito, receipt: await servico.enviar(mensagem.operation) };
+    const receipt = await servico.enviar(mensagem.operation);
+    if (segurarEnvio) {
+      segurarEnvio = false;
+      await new Promise<void>((entregar) => {
+        envioSegurado = entregar;
+      });
+    }
+    return { ...feito, receipt };
   } catch (erro) {
     if (!(erro instanceof FalhaDeDados)) throw erro;
     return {
@@ -119,11 +172,14 @@ Object.assign(window, {
   webkit: {
     messageHandlers: {
       ponte: {
-        postMessage: async (mensagem: Mensagem) =>
-          structuredClone({
-            ...(await atender(structuredClone(mensagem))),
-            ...(horaDoServico && { server_time: horaDoServico }),
-          }),
+        async postMessage(mensagem: Mensagem) {
+          const resposta = await atender(structuredClone(mensagem));
+          const atendidaPeloServico =
+            resposta.ok && (mensagem.type === "consultar" || mensagem.type === "enviar");
+          const hora =
+            ponteSimulada.horaDoServico ?? (atendidaPeloServico ? relogio.agora() : undefined);
+          return structuredClone({ ...resposta, ...(hora && { server_time: hora }) });
+        },
       },
     },
   },
@@ -147,20 +203,20 @@ function TelaDeTexto() {
 
 // A mesma casca do app. As telas de prova entram só quando o roteiro pede.
 const pedidas = new URLSearchParams(location.search);
-// Ações registradas na folha da tarefa: cada tela passa a ser a de prova, dentro da mesma casca.
-const acoes = pedidas.get("acoesDeTarefas");
-const comAcoes =
-  acoes &&
-  TELAS.map((tela) => ({
-    ...tela,
-    Tela: () => createElement(AcoesDeTarefasDeProva, { modo: acoes }),
-  }));
+const modoDasAcoes = pedidas.get("acoesDeTarefas");
+const telas = pedidas.has("blocosDeProva") ? TELAS_DE_PROVA : TELAS;
+const telasComAcoes =
+  modoDasAcoes &&
+  telas.map((tela) =>
+    tela.id === "tarefas" || (modoDasAcoes === "painel" && tela.id === "painel")
+      ? { ...tela, Tela: () => createElement(AcoesDeTarefasDeProva, { modo: modoDasAcoes }) }
+      : tela,
+  );
 const raiz = document.getElementById("raiz");
 if (raiz) {
   createRoot(raiz).render(
     createElement(CascaDoMac, {
-      ...(pedidas.has("blocosDeProva") && { telas: TELAS_DE_PROVA }),
-      ...(comAcoes && { telas: comAcoes }),
+      ...(telasComAcoes ? { telas: telasComAcoes } : pedidas.has("blocosDeProva") && { telas }),
       ...(pedidas.has("secoesDeProva") && { secoes: SECOES_DE_PROVA }),
       ...(pedidas.has("telaDeTexto") && {
         telas: [

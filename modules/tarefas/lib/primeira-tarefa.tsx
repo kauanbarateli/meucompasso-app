@@ -78,6 +78,7 @@ export function PrimeiraTarefa({
         erro={erroDoTitulo ?? undefined}
         aria-describedby={aviso ? `${id}-aviso` : undefined}
         value={titulo}
+        readOnly={enviando}
         onChange={(evento) => {
           setTitulo(evento.currentTarget.value);
           setErroDoTitulo(null);

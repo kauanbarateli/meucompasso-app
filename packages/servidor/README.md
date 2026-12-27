@@ -64,6 +64,22 @@ O Mac manda `x-app-version` (`0.1.0`) e `x-app-contract` (o número de `sync/vN`
 
 O que demora vai em `preparar`. O registro pode mudar entre as duas partes: `gravar` lê de novo o que decide a gravação, e os comandos levam `observedVersion`.
 
+## Diagnóstico na operação
+
+- `DIAGNOSTICO_ATIVO=1` liga a entrega. `DIAGNOSTICO_VERSAO` informa a versão do serviço. A limpeza diária também recolhe o que já venceu quando a entrega está desligada.
+- `pnpm diagnostico:resumo` mostra falhas, tempo de resposta, alertas e fila no banco local desta cópia. Passe o código do pedido como argumento para localizar o registro. O endereço da operação fica fechado até existir uma credencial própria.
+- `pnpm diagnostico:sonda https://exemplo.invalid /caminho/do/estado` consulta a rota de vida de fora, a cada minuto. O arquivo guarda só o número de falhas seguidas para não repetir o alerta ao reiniciar.
+- O recebimento de erros limita o corpo a 512 bytes, aplica cotas em memória por origem e aceita só código e tela de listas conhecidas. Sem origem de rede verificada, a cota é compartilhada por canal.
+- Com as cascas do roteiro compiladas, `DIAGNOSTICO_ATIVO=1 pnpm --filter @app/web roteiro --project next --project next-safari diagnostico.spec.ts` visita as telas e procura os marcadores na guarda local.
+
+### Registro do PostgreSQL em produção
+
+A guarda do serviço cobre os eventos emitidos pela aplicação. O registro nativo do PostgreSQL é separado. Um erro de conversão pode incluir o valor na mensagem principal, mesmo com a verbosidade reduzida e o registro de parâmetros desligado.
+
+Para suprimir o registro nativo de erros abaixo de `PANIC`, configure `log_min_messages = PANIC` no servidor e recarregue a configuração. Mantenha `log_statement = none`, `log_min_error_statement = PANIC` e `log_parameter_max_length_on_error = 0`. Mensagens `PANIC` ainda podem ser emitidas. Antes da abertura, provoque uma falha com um valor sintético e procure o marcador nos registros que o ambiente exporta. [Documentação do PostgreSQL 18, consultada em 26/12/2026](https://www.postgresql.org/docs/18/runtime-config-logging.html#RUNTIME-CONFIG-LOGGING-WHEN).
+
+O envio de e-mail entra pela função `enviarAlerta`. Enquanto a porta de e-mail estiver sem encaixe, os alertas da fila e dos erros ficam na guarda local e a sonda externa escreve apenas seu código, contagem e horário.
+
 ## Operação externa confirmada
 
 Tudo o que sai para um serviço de fora. Quem usa chama `criarOperacoes` com os conectores, registra o `modulo` devolvido e propõe com `propor`, na própria transação. A decisão está nos ADRs [0020](../../docs/adr/0020-operacao-externa-confirmada.md) e [0027](../../docs/adr/0027-operacao-externa-no-servico.md).

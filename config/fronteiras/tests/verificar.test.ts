@@ -91,6 +91,11 @@ const CASOS: [regra: string, arquivo: string, alvo: string | null][] = [
     expect.stringMatching(/^falta no registro de publicados: [0-9a-f]{64}$/) as unknown as string,
   ],
   ["camada-invertida", "packages/base/script.ts", "infra/banco/migrar.ts"],
+  [
+    "consulta-sem-leitura-local",
+    "contracts/sync/v1/consultas-locais.json",
+    "modules/tarefas/local.ts: tarefasDeHoje",
+  ],
   ["import-nao-resolvido", "modules/tarefas/dominio.ts", "./lib/nao-existe.ts"],
   ["tokens-visuais", "apps/web/tela.tsx", "style.color"],
 ];

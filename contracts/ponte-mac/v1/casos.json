@@ -1,5 +1,16 @@
 [
   {
+    "caso": "diagnóstico com texto livre",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "diagnostico",
+      "code": "falha_interface",
+      "screen": "tarefas",
+      "message": "MARCADOR"
+    }
+  },
+  {
     "caso": "texto no lugar do objeto",
     "recusa": "mensagem_invalida",
     "pedido": "consultar"
@@ -1494,6 +1505,101 @@
       "contract": "ponte-mac/v1",
       "type": "cancelarEntrada",
       "name": "tarefasDeHoje"
+    }
+  },
+  {
+    "caso": "situação da cópia não aceita titular",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "situacao",
+      "account": "conta-b"
+    }
+  },
+  {
+    "caso": "página da cópia só avança com o identificador da leitura",
+    "recusa": "campo_invalido",
+    "pedido": { "contract": "ponte-mac/v1", "type": "copia", "action": "ler", "pagina": 1 }
+  },
+  {
+    "caso": "motor abre o armazém",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": null,
+      "revisao": null
+    }
+  },
+  {
+    "caso": "motor não escolhe conta",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": null,
+      "revisao": null,
+      "account": "conta-sintetica"
+    }
+  },
+  {
+    "caso": "motor não continua página sem revisão",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorLer",
+      "depois": "marcos",
+      "revisao": null
+    }
+  },
+  {
+    "caso": "motor grava uma transação",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorGravar",
+      "revisao": "01990000-0000-7000-8000-000000000011",
+      "mudancas": [
+        {
+          "tipo": "publicar_carga"
+        }
+      ]
+    }
+  },
+  {
+    "caso": "motor não grava identificador fora da tabela",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorGravar",
+      "revisao": "01990000-0000-7000-8000-000000000011",
+      "mudancas": [
+        {
+          "tipo": "gravar",
+          "id": "conta.teste",
+          "valor": {}
+        }
+      ]
+    }
+  },
+  {
+    "caso": "motor recebe uma página do serviço",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "copia",
+      "action": "motorReceber",
+      "recebimento": {
+        "contract": "sync/v1",
+        "request_id": "01990000-0000-7000-8000-000000000011",
+        "cursor": null
+      }
     }
   }
 ]

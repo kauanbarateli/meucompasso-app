@@ -2,6 +2,7 @@ import { lerProduto } from "@app/base/produto";
 import type { ReactNode } from "react";
 import "@app/ui/estilos.css";
 import { MODULOS } from "../servidor/montagem.ts";
+import { DiagnosticoDaWeb } from "../telas/diagnostico-da-web.tsx";
 import { descricaoDoSite } from "../telas/frase.ts";
 
 const produto = lerProduto();
@@ -14,7 +15,10 @@ export const metadata = {
 export default function Raiz({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        {children}
+        <DiagnosticoDaWeb />
+      </body>
     </html>
   );
 }

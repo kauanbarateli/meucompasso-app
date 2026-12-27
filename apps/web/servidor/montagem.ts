@@ -15,6 +15,7 @@ import {
   recusarPorVersao,
 } from "@app/servidor/api";
 import { type Banco, criarBanco } from "@app/servidor/banco";
+import { criarRecebimentoDeDiagnostico } from "@app/servidor/diagnostico";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import type { ModuloNoServidor } from "@app/servidor/modulo";
 import { criarSegredos, lerChaves } from "@app/servidor/segredos";
@@ -23,6 +24,7 @@ import { tarefasNoServidor } from "@app/tarefas/servidor";
 // Com a extensão, o Node sem o Next também resolve: o roteiro da autorização monta a rota.
 import { after } from "next/server.js";
 import { exigidos } from "../legal/textos.ts";
+import { TELAS_DO_DIAGNOSTICO } from "../telas/telas-do-diagnostico.ts";
 import { CAPACIDADES_DOS_APLICATIVOS } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
@@ -66,7 +68,7 @@ function exigirAmbiente(nome: string): string {
 
 interface Montagem {
   api: Api;
-  diagnostico: ReturnType<typeof montarDiagnostico>;
+  receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null;
   fontes: FontesDaApi & { armazenamento?: ArmazenamentoDaWeb["porta"] };
   armazenamento: ArmazenamentoDaWeb | undefined;
   /**
@@ -128,7 +130,7 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
   const diagnostico = montarDiagnostico({ connectionString, modulos, relogio });
   const registrarDaOperacao = receberDiagnostico
     ? (registro: Diagnostico) => receberDiagnostico(registro)
-    : (diagnostico?.registrar ?? (() => {}));
+    : diagnostico.registrar;
   const executor = criarExecutor({
     // Cada trabalho segura uma conexão enquanto roda: à parte, para não faltar a quem pede.
     // Cabem os cinco de cada módulo e a tomada.
@@ -139,10 +141,8 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     ids,
     chave,
     registrar: registrarDaOperacao,
-    ...(diagnostico && {
-      diagnostico: diagnostico.metadados,
-      manterDiagnostico: diagnostico.manter,
-    }),
+    diagnostico: diagnostico.metadados,
+    manterDiagnostico: diagnostico.manter,
     ...(armazenamento && { armazenamento: armazenamento.porta }),
   });
   const fontes = {
@@ -156,7 +156,7 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     origem,
     chave,
     registrar: registrarDaOperacao,
-    ...(diagnostico && { diagnostico: diagnostico.metadados }),
+    diagnostico: diagnostico.metadados,
     gatilho: () => after(() => executor.disparar()),
     ...(armazenamento && { armazenamento: armazenamento.porta }),
     versoesMinimas: VERSOES_MINIMAS,
@@ -167,7 +167,18 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
   const rotasDeConexao = criarRotasDeConexao({ ...fontes, conexoes, registrar });
   return {
     api,
-    diagnostico,
+    receberDiagnostico: diagnostico.ativo
+      ? criarRecebimentoDeDiagnostico({
+          origem,
+          telas: TELAS_DO_DIAGNOSTICO,
+          relogio,
+          gerarId: ids.novo,
+          registrar: (registro) => {
+            registro.versao = diagnostico.metadados.versao;
+            diagnostico.registrar(registro);
+          },
+        })
+      : null,
     fontes,
     apiDaPintura,
     executor,

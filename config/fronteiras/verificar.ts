@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { conferirApelidos } from "./lib/apelidos.ts";
 import { listarArquivos } from "./lib/arquivos.ts";
+import { conferirConsultasLocais } from "./lib/consultas-locais.ts";
 import { conferirContratos } from "./lib/contratos.ts";
 import { analisarImports } from "./lib/imports.ts";
 import { conferirMapa } from "./lib/mapa.ts";
@@ -42,6 +43,7 @@ export async function verificarFronteiras(caminho: string): Promise<Violacao[]> 
     ...conferirTokensVisuais(raiz, arquivos),
     ...conferirNome(raiz, tudo),
     ...conferirContratos(raiz, arquivos),
+    ...conferirConsultasLocais(raiz),
   ];
 }
 

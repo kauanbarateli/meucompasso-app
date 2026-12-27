@@ -20,7 +20,11 @@ const antesDe = (agora: Instante, ms: number) =>
   instante(new Date(Date.parse(agora) - ms).toISOString());
 
 function erroDoServidor(registro: Diagnostico) {
-  return registro.evento !== "limpeza" && registro.codigo === "indisponivel";
+  return (
+    registro.evento !== "limpeza" &&
+    registro.evento !== "interface" &&
+    registro.codigo === "indisponivel"
+  );
 }
 
 async function contarErros(banco: Transacao, agora: Instante) {
