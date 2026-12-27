@@ -1,12 +1,11 @@
 "use client";
 
-import { fuso } from "@app/base/tempo";
+import { fuso, nomeDoFuso } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
-import { useConsulta } from "@app/cliente/interface";
+import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
 import type { MouseEventHandler, ReactNode } from "react";
 import { respostaMinhaConta } from "./contrato.ts";
-import { LinhaDoFuso, type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";
 import "./lib/conta.css";
 
 function validarMinhaConta(valor: unknown) {
@@ -65,8 +64,9 @@ export function RodapeDaConta({
   );
 }
 
-export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: ReactNode }) {
+export function MeuPerfil({ children }: { children?: ReactNode }) {
   const { dados, erro, tentarDeNovo } = useMinhaConta();
+  const { relogio } = useCliente();
   if ((!dados && erro) || (dados && !dados.fuso))
     return (
       <TelaEstado
@@ -80,6 +80,7 @@ export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: Reac
         {children}
       </TelaEstado>
     );
+  const nomeDaRegiao = dados?.fuso && nomeDoFuso(dados.fuso, relogio.agora());
   return (
     <Bloco titulo="Meu perfil" icone="perfil" className="conta-perfil">
       {dados ? (
@@ -89,16 +90,14 @@ export function MeuPerfil({ children, Previa }: PreviaDoFuso & { children?: Reac
           <dt>E-mail</dt>
           <dd>{dados.email}</dd>
           <dt>Fuso horário</dt>
-          <dd>{dados.fuso && <LinhaDoFuso daConta={dados.fuso} Previa={Previa} />}</dd>
+          <dd>{nomeDaRegiao}</dd>
         </dl>
       ) : (
         <Esqueleto rotulo="Carregando perfil…" />
       )}
-      {dados && <SugestaoDeFuso Previa={Previa} />}
       {children}
     </Bloco>
   );
 }
 
 export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";
-export { type PreviaDoFuso, SugestaoDeFuso } from "./lib/fuso.tsx";

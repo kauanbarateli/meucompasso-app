@@ -19,13 +19,7 @@ export default defineConfig<OpcoesDoRoteiro>({
   fullyParallel: false,
   forbidOnly: true,
   outputDir: "../../test-results/roteiro-mac",
-  use: {
-    locale: "pt-BR",
-    timezoneId: "America/Sao_Paulo",
-    viewport: TELA,
-    baseURL: PACOTE,
-    casca: "memoria",
-  },
+  use: { locale: "pt-BR", viewport: TELA, baseURL: PACOTE, casca: "memoria" },
   projects: [
     { name: "mac-chromium", grepInvert: SO_NA_MEMORIA },
     // O motor do Safari é o que desenha a janela do app.

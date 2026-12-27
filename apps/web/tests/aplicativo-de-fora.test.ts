@@ -16,7 +16,7 @@ const nomes = (reservada: boolean) =>
     .map(([nome]) => nome)
     .sort();
 
-it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro e o fuso da conta", () => {
+it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira e a organização do quadro", () => {
   expect(nomes(true)).toEqual([
     "ajustesDeIa",
     "alterarFonteDaIa",
@@ -28,11 +28,8 @@ it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da 
     "desconectarServico",
     "escolherCalendarioDoGoogle",
     "esvaziarLixeiraDoDrive",
-    "fusoDaConta",
     "moverTarefa",
-    "recusarFuso",
     "situacaoDoCofre",
-    "trocarFuso",
   ]);
 });
 

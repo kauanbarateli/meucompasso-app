@@ -240,8 +240,6 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
       "calendarioDoGoogle",
       "cofre",
       "conexao",
-      // O fuso da conta se prova em fuso-da-conta.banco.test.ts: ela não nasce por comando.
-      "conta",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
       ...ENTIDADES_BIBLIOTECA,

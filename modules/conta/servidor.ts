@@ -3,24 +3,28 @@ import type { Id } from "@app/base/identificadores";
 import { fuso, type Instante } from "@app/base/tempo";
 import type { Banco } from "@app/servidor/banco";
 import type { Identidade } from "@app/servidor/identidade";
-import {
-  type Comando,
-  definirServidor,
-  type LeitorDeConta,
-  type Transacao,
-} from "@app/servidor/modulo";
-import { sql } from "kysely";
-import { type Cadastro, RECUPERACAO_SEGUNDOS, recusaDeFuso, trocaDeFuso } from "./contrato.ts";
-import { type Conta, FUSO_DE_RESERVA, recusaDaSenha, regiaoConhecida } from "./dominio.ts";
+import { definirServidor, type LeitorDeConta, type Transacao } from "@app/servidor/modulo";
+import { type Kysely, sql } from "kysely";
+import { type Cadastro, RECUPERACAO_SEGUNDOS } from "./contrato.ts";
+import { type Conta, recusaDaSenha } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
-import { conta } from "./lib/entidade.ts";
-import { fusoDaConta } from "./lib/fuso-da-conta.ts";
 import { inventario } from "./lib/inventario.ts";
 import { minhaConta } from "./lib/minha-conta.ts";
 import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
 import { SENHAS_VAZADAS } from "./lib/senhas-vazadas.ts";
-import { tabelas } from "./lib/tabelas.ts";
+
+interface Tabelas {
+  policy_acceptances: {
+    owner_id: string;
+    document: string;
+    text_version: number;
+    accepted_at: Date | string;
+  };
+  accounts: { owner_id: string; version: number; timezone: string; created_at: Date | string };
+}
+
+const tabelas = (banco: Transacao) => banco as unknown as Kysely<Tabelas>;
 
 const ler: LeitorDeConta["ler"] = async (banco, titular) => {
   const linha = await tabelas(banco)
@@ -37,10 +41,7 @@ const ler: LeitorDeConta["ler"] = async (banco, titular) => {
     ])
     .where("owner_id", "=", titular)
     .executeTakeFirst();
-  if (!linha) return null;
-  // Região que o sistema deixou de conhecer não derruba a conta: a tela diz e oferece trocar.
-  const regiao = regiaoConhecida(linha.timezone) ? fuso(linha.timezone) : FUSO_DE_RESERVA;
-  return { fuso: regiao, aceitos: linha.aceitos ?? {} };
+  return linha ? { fuso: fuso(linha.timezone), aceitos: linha.aceitos ?? {} } : null;
 };
 
 /** O fuso é obrigatório: sem ele não há dia civil. */
@@ -51,24 +52,13 @@ async function criar(banco: Transacao, { titular, fuso: regiao }: Conta, agora: 
     .execute();
 }
 
-/** Trocar de fuso e recusar a sugestão são só do aplicativo: nenhum cliente autorizado faz. */
-const editarConta = (campos: Comando["campos"]): Comando => ({
-  operacao: "editar",
-  entidade: conta,
-  soNoAplicativo: true,
-  ...(campos && { campos }),
-});
-
 export const contaNoServidor = {
   ...definirServidor({
     id: "conta",
     inventario,
     rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
-    comandos: {
-      trocarFuso: editarConta(trocaDeFuso),
-      recusarFuso: editarConta(recusaDeFuso),
-    },
-    consultas: { minhaConta, fusoDaConta },
+    comandos: {},
+    consultas: { minhaConta },
     dadosDaConta: {
       partesAdicionais: [aparelhosNaCopia],
       leitura: {
@@ -77,7 +67,6 @@ export const contaNoServidor = {
           arquivo: "conta",
           campos: {
             timezone: { rotulo: "Fuso horário" },
-            declined_timezones: { rotulo: "Fusos que você recusou usar" },
             created_at: { rotulo: "Criada em", formato: "instante" },
           },
         },
@@ -99,11 +88,7 @@ export const contaNoServidor = {
         return {
           conta: await tabelas(banco)
             .selectFrom("accounts")
-            .select([
-              "timezone",
-              sql<string>`array_to_string(declined_timezones, ', ')`.as("declined_timezones"),
-              "created_at",
-            ])
+            .select(["timezone", "created_at"])
             .where("owner_id", "=", titular as Id)
             .executeTakeFirst(),
           aceites: await tabelas(banco)

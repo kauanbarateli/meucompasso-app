@@ -13,10 +13,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { FalhaDeDados, type FontesDaOperacao, type PortaDeDados } from "./dados.ts";
-import { criarMemoriaDaConta } from "./lib/memoria-da-conta.ts";
 
 export interface PortaDeNavegacao {
   endereco: string;
@@ -84,37 +82,6 @@ export function criarRegistroDeJanelas(): RegistroDeJanelas {
     },
   };
   return registro;
-}
-
-const ContextoDaMemoria = createContext<ReturnType<typeof criarMemoriaDaConta> | null>(null);
-
-/**
- * Um valor da conta que as telas dividem e que continua depois de elas saírem. Devolve o valor e
- * o aviso de que ele mudou. Enquanto `pendente` for verdadeiro, sair ou recarregar avisa.
- */
-export function useMemoriaDaConta<T>(
-  chave: string,
-  criar: () => T,
-  pendente: (valor: T) => boolean,
-): [T, () => void] {
-  const memoria = useContext(ContextoDaMemoria);
-  const { dados: porta } = useCliente();
-  if (!memoria) throw new Error("Falta o ProvedorDoCliente em volta da tela.");
-  useSyncExternalStore(memoria.observar, memoria.versao, memoria.versao);
-  return [memoria.abrir(porta.conta, chave, criar, pendente), memoria.mudou];
-}
-
-/** O aviso ao sair vale em qualquer tela, e não só na que criou a pendência. */
-function GuardaDaMemoria() {
-  const memoria = useContext(ContextoDaMemoria);
-  if (!memoria) return null;
-  return <Proteger memoria={memoria} />;
-}
-
-function Proteger({ memoria }: { memoria: ReturnType<typeof criarMemoriaDaConta> }) {
-  const { observar, haPendencia } = memoria;
-  useProtegerRascunho(useSyncExternalStore(observar, haPendencia, haPendencia));
-  return null;
 }
 
 const Contexto = createContext<Cliente | null>(null);
@@ -402,7 +369,6 @@ export function ProvedorDoCliente({
   );
   const [aguardandoHistorico, setAguardandoHistorico] = useState(false);
   const [janelas] = useState(() => cliente.registroDeJanelas ?? criarRegistroDeJanelas());
-  const [memoria] = useState(criarMemoriaDaConta);
   const voltaDaPaginaPedida = useRef(false);
   useLayoutEffect(() => {
     if (!janelaDaPaginaAnterior || !history.state?.[MARCA_DA_JANELA]) return;
@@ -472,10 +438,7 @@ export function ProvedorDoCliente({
     <Contexto.Provider value={{ ...cliente, navegacao }}>
       <QueryClientProvider client={consultas}>
         <ContextoDeJanelas.Provider value={janelas}>
-          <ContextoDaMemoria.Provider value={memoria}>
-            <GuardaDaMemoria />
-            <GerenteDoDia>{children}</GerenteDoDia>
-          </ContextoDaMemoria.Provider>
+          <GerenteDoDia>{children}</GerenteDoDia>
         </ContextoDeJanelas.Provider>
       </QueryClientProvider>
     </Contexto.Provider>
@@ -552,12 +515,6 @@ export function useDiaDeHoje(fuso: Fuso | null): DiaCivil | null {
 }
 
 const ConsultasDoBloco = createContext<Set<string> | null>(null);
-
-/** Uma mudança que alcança tudo, como a do fuso da conta: cada leitura guardada é refeita. */
-export function useRelerTudo() {
-  const consultas = useQueryClient();
-  return useCallback(() => consultas.invalidateQueries(), [consultas]);
-}
 
 /** Registra as consultas do bloco para reler somente elas depois de uma falha de desenho. */
 export function ProvedorDeConsultasDoBloco({

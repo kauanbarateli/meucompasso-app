@@ -9,7 +9,7 @@ import {
   TelaCapturas,
 } from "@app/captura/interface";
 import { useCliente } from "@app/cliente/interface";
-import { MeuPerfil, SugestaoDeFuso, useMinhaConta } from "@app/conta/interface";
+import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
@@ -28,7 +28,6 @@ import {
 import { Bloco, Botao } from "@app/ui";
 import { createContext, createElement, Fragment, useContext } from "react";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
-import { PrazosNaPrevia } from "./previa-do-fuso.tsx";
 
 const ReferenciaDoPainel = createContext<ReferenciaDaLeitura | null>(null);
 export const ProvedorDaReferenciaDoPainel = ReferenciaDoPainel.Provider;
@@ -72,7 +71,6 @@ const TelaPainel = () => {
         createElement(BotaoCapturar),
       ),
     }),
-    createElement(SugestaoDeFuso, { Previa: PrazosNaPrevia }),
     createElement(Painel, { blocos: BLOCOS }),
   );
 };
@@ -89,8 +87,6 @@ export const CAPTURAS: TelaRegistrada = {
   icone: "lista",
   Tela: TelaDasCapturas,
 };
-
-const PerfilNoMac = () => createElement(MeuPerfil, { Previa: PrazosNaPrevia });
 
 const ConexoesNoMac = () => (
   <Bloco titulo="Contas e conexões" icone="plug">
@@ -110,7 +106,7 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     endereco: "/ajustes/perfil",
     lugar: { coluna: "estreita", ordem: 1 },
     precisaDeInternet: false,
-    Secao: PerfilNoMac,
+    Secao: MeuPerfil,
   },
   {
     id: "conexoes",

@@ -103,18 +103,13 @@ export function nomeDoFuso(regiao: Fuso, momento: Instante): string {
   return `${cidade} (${(diferenca ?? "GMT").replace("-", "−")})`;
 }
 
-/**
- * Para uma lista de escolha: as do Brasil primeiro, e em cada parte pelo nome mostrado. Quem
- * mostra outro nome diz qual é, e a ordem o segue.
- */
+/** Para uma lista de escolha: as do Brasil primeiro, e em cada parte pelo nome. */
 export function opcoesDeFuso(
   regioes: readonly Fuso[],
   momento: Instante,
-  nomear: (regiao: Fuso, momento: Instante) => string = nomeDoFuso,
 ): { fuso: Fuso; nome: string }[] {
   const fora = (regiao: Fuso) => Number(!Object.hasOwn(CIDADES_DO_BRASIL, regiao));
-  const { compare } = new Intl.Collator("pt-BR");
   return regioes
-    .map((regiao) => ({ fuso: regiao, nome: nomear(regiao, momento) }))
-    .sort((a, b) => fora(a.fuso) - fora(b.fuso) || compare(a.nome, b.nome));
+    .map((regiao) => ({ fuso: regiao, nome: nomeDoFuso(regiao, momento) }))
+    .sort((a, b) => fora(a.fuso) - fora(b.fuso) || a.nome.localeCompare(b.nome, "pt-BR"));
 }

@@ -9,14 +9,7 @@ export type Pagina =
   /** Há texto novo para aceitar: a página leva à tela do aceite, sem dado nenhum. */
   | { situacao: "aceite_pendente" }
   /** Sem dado, a tela carrega de novo e mostra o erro com nova tentativa. */
-  | {
-      situacao: "pronta";
-      conta: string;
-      agora: string;
-      dados: unknown;
-      minhaConta?: unknown;
-      fusoDaConta?: unknown;
-    };
+  | { situacao: "pronta"; conta: string; agora: string; dados: unknown; minhaConta?: unknown };
 
 export async function consultarNaPagina(
   nome: string,
@@ -40,7 +33,7 @@ export async function consultarNaPagina(
     const api = apiDaPintura(sessao);
     const pedido = () => new Request(url, { headers: { cookie, "x-app-account": conta } });
     resposta = await api.tratar(pedido(), {
-      consultasAdicionais: nome === "tarefasDeHoje" ? ["minhaConta", "fusoDaConta"] : [],
+      consultasAdicionais: nome === "tarefasDeHoje" ? ["minhaConta"] : [],
     });
     // Se o perfil falhar, a tela ainda pode receber as tarefas e tentar o perfil separadamente.
     if (!resposta.ok && resposta.status !== 401 && nome === "tarefasDeHoje") {
@@ -56,10 +49,7 @@ export async function consultarNaPagina(
     if (error.code === "aceite_pendente") return { situacao: "aceite_pendente" };
   }
   const corpo = resposta.ok
-    ? ((await resposta.json()) as {
-        data: unknown;
-        adicionais?: { minhaConta?: unknown; fusoDaConta?: unknown };
-      })
+    ? ((await resposta.json()) as { data: unknown; adicionais?: { minhaConta?: unknown } })
     : undefined;
   return {
     situacao: "pronta",
@@ -67,6 +57,5 @@ export async function consultarNaPagina(
     agora: new Date().toISOString(),
     dados: corpo?.data,
     ...(corpo?.adicionais?.minhaConta != null && { minhaConta: corpo.adicionais.minhaConta }),
-    ...(corpo?.adicionais?.fusoDaConta != null && { fusoDaConta: corpo.adicionais.fusoDaConta }),
   };
 }

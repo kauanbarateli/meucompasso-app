@@ -15,13 +15,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: true,
   outputDir: "../../test-results/roteiro-fn-07",
-  use: {
-    baseURL: origem,
-    viewport,
-    locale: "pt-BR",
-    timezoneId: "America/Sao_Paulo",
-    reducedMotion: "reduce",
-  },
+  use: { baseURL: origem, viewport, locale: "pt-BR", reducedMotion: "reduce" },
   projects: [
     { name: "claro", use: { ...devices["Desktop Chrome"], viewport, colorScheme: "light" } },
     ...(matriz

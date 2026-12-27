@@ -6,17 +6,15 @@ As duas portas por onde uma tela fala com quem a monta: dados e navegação. A m
 |---|---|
 | `dados.ts` | `PortaDeDados` (a conta da tela, comandos e consultas), o envelope do comando (`criarOperacao`), o recibo e `FalhaDeDados` |
 | `http.ts` | o adaptador do navegador: `/api/v1` na mesma origem |
-| `interface.tsx` | `ProvedorDoCliente`, `useCliente`, `useConsulta`, `useMemoriaDaConta` e `PortaDeNavegacao` |
+| `interface.tsx` | `ProvedorDoCliente`, `useCliente`, `useConsulta` e `PortaDeNavegacao` |
 | `mac.ts` | o adaptador do app de Mac, pela ponte de [`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md) |
 
 ## Invariantes
 
-- **Memória da conta**: `useMemoriaDaConta` guarda o que precisa sobreviver à troca de tela, só em memória e nunca no navegador. É de uma conta: outra começa do zero. Enquanto houver pendência, sair ou recarregar avisa em qualquer tela.
 - **Cada pedido diz a conta da tela.** O adaptador do navegador nasce com a conta e a manda em `x-app-account`. Se outra entrou no mesmo navegador, o serviço responde `sem_sessao` sem gravar nem mostrar nada dela.
 - **No Mac, a conta vem do app.** `abrirDadosDoMac` a pergunta antes de a tela ser montada, e o app prende a tela a ela. Sem resposta, como na abertura sem rede, `conta` é um valor que não é de ninguém e o envio não sai: guardado com esse valor, ele seria esquecido ao recarregar.
 - **O relógio das telas é o do serviço.** O adaptador do navegador entrega a hora de cada resposta (cabeçalho `Date`, com precisão de um segundo), e a casca corrige o relógio que passa às telas.
 - **A tela relê quando a página volta a ter o foco.** A casca informa recarga ou retorno de página preservada; sem essa informação, a tela relê por segurança.
-- **Mudança que alcança tudo**, como a do fuso: `useRelerTudo` refaz cada leitura guardada.
 - **O dia vira sozinho**, com a página aberta. O provedor mantém um temporizador para todas as telas; `useDiaDeHoje(fuso)` compartilha esse dia, que compara datas pelo relógio corrigido e nunca marca mais que um minuto adiante, porque o temporizador não conta o repouso do computador. Na virada ele redesenha e relê; antes dela não consulta nada.
 - A consulta pode receber um validador de contrato; ele também confere dados da primeira pintura antes de entregá-los à tela.
 - **Bloco lento.** `useConsulta` avisa após 3 segundos sem cancelar o pedido; uma resposta tardia continua válida. O horário de atualização vem da própria leitura.

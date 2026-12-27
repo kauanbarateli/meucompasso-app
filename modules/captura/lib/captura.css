@@ -16,7 +16,7 @@
 
 /* Com o botão no canto, o fim da página passa por cima dele. */
 body:has(.captura-flutuante) main {
-  padding-block-end: calc(40px + 2 * var(--mc-space-16));
+  padding-bottom: calc(var(--mc-size-40) + 2 * var(--mc-space-16));
 }
 
 .captura-aviso {
@@ -115,8 +115,8 @@ body:has(.captura-flutuante) main {
 }
 
 .captura-destinos li + li {
-  border-block-start: var(--mc-stroke-1) solid var(--mc-superficie-linha);
-  padding-block-start: var(--mc-space-2);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding-top: var(--mc-space-2);
 }
 
 .captura-destinos button {
@@ -161,11 +161,11 @@ body:has(.captura-flutuante) main {
 .captura-origem blockquote {
   margin-inline: 0;
   padding-inline-start: var(--mc-space-12);
-  border-inline-start: var(--mc-stroke-2) solid var(--mc-superficie-linha);
+  border-left: var(--mc-stroke-2) solid var(--mc-superficie-linha);
 }
 
 .captura-campo textarea:focus-visible,
 .captura-destinos button:focus-visible {
-  outline: 3px solid var(--mc-controle-foco);
-  outline-offset: 1px;
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
 }

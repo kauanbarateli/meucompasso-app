@@ -14,7 +14,7 @@ export default defineConfig({
   workers: 1,
   forbidOnly: true,
   outputDir: "../../test-results/legal",
-  use: { baseURL: ENDERECO, locale: "pt-BR", timezoneId: "America/Sao_Paulo" },
+  use: { baseURL: ENDERECO, locale: "pt-BR" },
   webServer: {
     command: `pnpm exec next start -H 127.0.0.1 -p ${pagina}`,
     url: `${ENDERECO}/contato`,
