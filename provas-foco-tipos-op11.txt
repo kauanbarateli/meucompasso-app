@@ -1,4 +1,4 @@
-provas/foco-tipos-op11 (70eeedeef353d2e11034dc208f4452c9e23c58b1): VERDE
+provas/foco-tipos-op11 (d0ba439cb2988813012e4035e303b86e5442038d): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 19 s
+tipos: success, 26 s
