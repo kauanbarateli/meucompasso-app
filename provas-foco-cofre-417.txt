@@ -1,0 +1,4 @@
+provas/foco-cofre-417 (8ae69a3892ffd05866740b1bdb309ae6523210bd): VERDE
+minutos: 8
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 440 s, 4 passaram, 0 falharam, 0 pulados
