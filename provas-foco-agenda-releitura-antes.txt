@@ -1,0 +1,4 @@
+provas/foco-agenda-releitura-antes (3320254b1790c8059e95eaef3c1e5764cb1f4870): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 79 s, 1 passaram, 0 falharam, 0 pulados
