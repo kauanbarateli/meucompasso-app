@@ -1,0 +1,105 @@
+.plano {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.plano-janela {
+  width: min(var(--mc-tamanho-dialogo), calc(100vw - 2 * var(--mc-space-16)));
+  max-height: calc(100vh - 2 * var(--mc-space-16));
+  padding: var(--mc-space-24);
+  overflow-y: auto;
+}
+.plano-janela > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-16);
+}
+.plano-janela form {
+  display: grid;
+  gap: var(--mc-space-16);
+}
+.plano-janela label {
+  display: grid;
+  gap: var(--mc-space-8);
+}
+.plano-janela fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.plano-janela fieldset label {
+  display: flex;
+  align-items: center;
+}
+.plano-janela .plano-conteudo {
+  flex-direction: column;
+}
+.plano-faixa,
+.plano-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}
+.plano-acoes {
+  justify-content: flex-end;
+}
+.plano-janela section ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plano-janela section li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-divisor);
+  padding: var(--mc-space-8) 0;
+}
+
+.plano-janela h2 {
+  margin: 0;
+  font: var(--mc-type-janela);
+  letter-spacing: var(--mc-type-janela-tracking);
+}
+.plano-janela > header {
+  margin-bottom: var(--mc-space-24);
+}
+.plano-janela .campo {
+  min-width: 0;
+}
+.plano-faixa > .campo {
+  flex: 1 1 calc(var(--mc-size-44) * 4);
+}
+.plano-janela fieldset legend {
+  width: 100%;
+  margin-bottom: var(--mc-space-8);
+  font: var(--mc-type-acao);
+}
+.plano-janela fieldset .selecao {
+  gap: var(--mc-space-8);
+}
+.plano-janela .plano-acoes {
+  border-top: var(--mc-stroke-1) solid var(--mc-superficie-linha);
+  padding-top: var(--mc-space-20);
+}
+.plano-rotulo {
+  font: var(--mc-type-acao);
+  letter-spacing: var(--mc-type-acao-tracking);
+}
+.plano-materia {
+  min-height: var(--mc-size-44);
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  padding: var(--mc-space-8) var(--mc-space-14);
+  border: var(--mc-stroke-1) solid var(--mc-controle-contorno);
+  border-radius: var(--mc-radius-10);
+  background: var(--mc-superficie-painel);
+  color: var(--mc-texto-principal);
+  font: var(--mc-type-linha);
+  letter-spacing: var(--mc-type-linha-tracking);
+}
