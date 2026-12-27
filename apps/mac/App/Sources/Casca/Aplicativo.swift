@@ -12,6 +12,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     private let pacoteDoApp = Bundle.main
     private var casca: Casca?
     private var janela: NSWindow?
+    private var encerrando = false
     #if ENSAIO
         private var ensaio: Ensaio?
     #endif
@@ -100,21 +101,34 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
 
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
+    /// ⌘Q, o menu do Dock e o desligamento do Mac: com texto por salvar, a janela pergunta antes.
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let casca, casca.webView.url != nil else { return .terminateNow }
+        if !encerrando {
+            encerrando = true
+            casca.pedirParaLargar(perguntando: { [weak self] in self?.voltarParaAFrente() }) { [weak self] como in
+                self?.encerrando = false
+                NSApp.reply(toApplicationShouldTerminate: como != .fica)
+            }
+        }
+        return .terminateLater
+    }
+
     // MARK: - Menus
 
     @objc func recarregar(_ sender: Any?) {
         mostrar()
-        if casca?.webView.url == nil { casca?.abrir() } else { casca?.webView.reload() }
+        casca?.recarregar()
     }
 
     @objc func abrirPainel(_ sender: Any?) {
         mostrar()
-        casca?.abrir()
+        casca?.irPara()
     }
 
     @objc func abrirVitrine(_ sender: Any?) {
         mostrar()
-        casca?.abrir("vitrine.html")
+        casca?.irPara("vitrine.html")
     }
 
     @objc func tamanhoReal(_ sender: Any?) { ajustarZoom(1) }

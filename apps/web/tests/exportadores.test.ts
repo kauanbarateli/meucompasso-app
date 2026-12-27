@@ -69,3 +69,26 @@ it("as capacidades, situações e motivos da cópia têm rótulos declarados pel
     parte: { leitura: { campos: { status: { valores: { paused: "Pausada" } } } } },
   });
 });
+
+it("monta a cópia com todos os módulos reais e deixa o Cofre fora", () => {
+  const fontes = fontesDaCopia.fontesDaExportacao(
+    MODULOS.filter(({ id }) => id !== moduloDosPacotes.id),
+  );
+  expect(fontes.some(({ modulo }) => modulo === "cofre")).toBe(false);
+  const habitos = fontes.find((fonte) => fonte.modulo === "habitos");
+  expect(habitos).toMatchObject({
+    modo: "legado",
+    leitura: {
+      habitos: { titulo: "Hábitos" },
+      metas: { titulo: "Metas dos hábitos" },
+      marcas: { titulo: "Dias marcados" },
+      paradas: { titulo: "Pausas e arquivos" },
+    },
+  });
+  for (const fonte of fontes) {
+    const leituras =
+      fonte.modo === "paginado" ? [fonte.parte.leitura] : Object.values(fonte.leitura ?? {});
+    for (const leitura of leituras) if (leitura) fontesDaCopia.conferirRotulos(leitura);
+  }
+  fontesDaCopia.conferirRotulosDeCapacidade(MODULOS);
+});

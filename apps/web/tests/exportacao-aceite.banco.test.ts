@@ -151,6 +151,10 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
         ({ tabela }) => !inventarioDoServico.some((item) => item.tabela === tabela),
       ).map(({ tabela }) => tabela),
       "public.connection_permissions",
+      "public.habits",
+      "public.habit_goals",
+      "public.habit_marks",
+      "public.habit_pauses",
       "public.agenda_events",
       "public.task_positions",
       "public.ai_permissions",
@@ -658,6 +662,7 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
         "public.jobs",
         "public.stored_keys",
         "storage_private.removal_queue",
+        "sync_meta.journal_epoch",
       ],
     },
   ];

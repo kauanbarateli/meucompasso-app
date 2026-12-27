@@ -171,14 +171,9 @@ export function criarCofreNoServidor(liberado: (titular: string) => boolean = ()
     },
     inventario: inventarioDoCofre,
     dadosDaConta: {
-      async exportar(contexto) {
-        const linha = await doTitular(contexto).select("state").executeTakeFirst();
-        return {
-          state: linha?.state ?? "empty",
-          reason:
-            "A exportação contém a situação do Cofre. A exportação dos envelopes cifrados aguarda uma forma de abri-los.",
-        };
-      },
+      soNoAplicativo: true,
+      motivoDaExclusao:
+        "Os dados protegidos por desbloqueio próprio ficam disponíveis apenas no aplicativo.",
       async excluir({ banco, titular }) {
         await banco.deleteFrom("vaults").where("owner_id", "=", titular).execute();
         await banco.deleteFrom("vault_retired_ids").where("owner_id", "=", titular).execute();
