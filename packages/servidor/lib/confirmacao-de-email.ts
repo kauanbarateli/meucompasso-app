@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { Instante } from "@app/base/tempo";
 import type { Pool, PoolClient } from "pg";
+import { enderecosDaConta, travarEnderecos } from "./travas-de-email.ts";
 
 type Link = { token: string; codigo: string; email: string };
 type Pendente = {
@@ -38,7 +39,10 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
   return {
     /** Chamado pelo trabalho de entrega: nenhum segredo é guardado na fila. */
     async emitir(titular: string, agora: Instante): Promise<Link | null> {
+      const inicial = await enderecosDaConta(pool, titular);
+      if (!inicial) return null;
       return transacao(pool, async (cliente) => {
+        await travarEnderecos(cliente, segredo, [inicial.email, inicial.pendente]);
         const usuario = await cliente.query<{ email: string; confirmado: boolean }>(
           'SELECT email, "emailVerified" AS confirmado FROM identity."user" WHERE id = $1 FOR UPDATE',
           [titular],
@@ -49,11 +53,15 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
           "SELECT address FROM identity.pending_email_change WHERE owner_id = $1",
           [titular],
         );
+        if (
+          pessoa.email !== inicial.email ||
+          (pendente.rows[0]?.address ?? null) !== inicial.pendente
+        )
+          return null;
         const destino = pendente.rows[0]?.address ?? pessoa.email;
         if ((!pendente.rows[0] && pessoa.confirmado) || destino.endsWith("@separada.invalid"))
           return null;
         const endereco = resumo("endereco", destino.toLowerCase());
-        await cliente.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [endereco]);
         const limite = await cliente.query<{ quantidade: string }>(
           "SELECT count(*) AS quantidade FROM identity.email_delivery_rate WHERE address_hash = $1 AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
           [endereco, agora],
@@ -84,10 +92,13 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
       agora: Instante,
       aoTrocar?: (antigo: string) => void | Promise<void>,
     ): Promise<boolean> {
+      const inicial = await enderecosDaConta(pool, titular);
+      if (!inicial) return false;
       const aviso: { anterior: string | null } = { anterior: null };
       let confirmado: boolean;
       try {
         confirmado = await transacao(pool, async (cliente) => {
+          await travarEnderecos(cliente, segredo, [inicial.email, inicial.pendente]);
           const usuario = await cliente.query<{ email: string; confirmado: boolean }>(
             'SELECT email, "emailVerified" AS confirmado FROM identity."user" WHERE id = $1 FOR UPDATE',
             [titular],
@@ -98,6 +109,11 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
             "SELECT address FROM identity.pending_email_change WHERE owner_id = $1",
             [titular],
           );
+          if (
+            pessoa.email !== inicial.email ||
+            (pendente.rows[0]?.address ?? null) !== inicial.pendente
+          )
+            return false;
           const destino = pendente.rows[0]?.address ?? pessoa.email;
           const porToken = "token" in prova;
           const links = await cliente.query<Pendente>(

@@ -1,8 +1,9 @@
 import type { Instante } from "@app/base/tempo";
 import { verifyPassword } from "better-auth/crypto";
 import type { Pool } from "pg";
+import { enderecosDaConta, travarEnderecos } from "./travas-de-email.ts";
 
-export function trocaDeEmail(pool: Pool) {
+export function trocaDeEmail(pool: Pool, segredo: string) {
   return async (
     titular: string,
     email: string,
@@ -19,9 +20,29 @@ export function trocaDeEmail(pool: Pool) {
       !(await verifyPassword({ hash: credencial.password, password: senha.normalize("NFKC") }))
     )
       return false;
+    const inicial = await enderecosDaConta(pool, titular);
+    if (!inicial) return false;
+    const novo = email.trim().toLowerCase();
     const cliente = await pool.connect();
     try {
       await cliente.query("BEGIN");
+      await travarEnderecos(cliente, segredo, [inicial.email, inicial.pendente, novo]);
+      const usuario = await cliente.query<{ email: string }>(
+        'SELECT email FROM identity."user" WHERE id = $1 FOR UPDATE',
+        [titular],
+      );
+      const pendente = await cliente.query<{ address: string }>(
+        "SELECT address FROM identity.pending_email_change WHERE owner_id = $1",
+        [titular],
+      );
+      if (
+        !usuario.rows[0] ||
+        usuario.rows[0].email !== inicial.email ||
+        (pendente.rows[0]?.address ?? null) !== inicial.pendente
+      ) {
+        await cliente.query("ROLLBACK");
+        return false;
+      }
       const atual = await cliente.query(
         "SELECT 1 FROM identity.account WHERE id = $1 AND password = $2 FOR UPDATE",
         [credencial.id, credencial.password],
@@ -30,12 +51,11 @@ export function trocaDeEmail(pool: Pool) {
         await cliente.query("ROLLBACK");
         return false;
       }
-      await cliente.query('SELECT id FROM identity."user" WHERE id = $1 FOR UPDATE', [titular]);
       await cliente.query("DELETE FROM identity.email_confirmation WHERE owner_id = $1", [titular]);
       await cliente.query("DELETE FROM identity.password_recovery WHERE owner_id = $1", [titular]);
       await cliente.query(
         "INSERT INTO identity.pending_email_change (owner_id, address, requested_at) VALUES ($1, $2, $3) ON CONFLICT (owner_id) DO UPDATE SET address = EXCLUDED.address, requested_at = EXCLUDED.requested_at",
-        [titular, email.trim().toLowerCase(), agora],
+        [titular, novo, agora],
       );
       await cliente.query("COMMIT");
       return true;

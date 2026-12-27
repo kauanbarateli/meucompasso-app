@@ -547,7 +547,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
   const disputa = disputaDeEndereco(fontes.conexoes, fontes.segredo, VALIDADE_DA_SESSAO);
   const portas: Identidade = {
     confirmacaoDeEmail: confirmacaoDeEmail(fontes.conexoes, fontes.segredo),
-    trocarEmail: trocaDeEmail(fontes.conexoes),
+    trocarEmail: trocaDeEmail(fontes.conexoes, fontes.segredo),
     disputa: {
       emitir: disputa.emitir,
       comecarOutra: (dados, validar) => disputa.comecarOutra(dados, validar, emitirCookie),

@@ -1,7 +1,8 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Instante } from "@app/base/tempo";
 import { hashPassword } from "better-auth/crypto";
 import type { Pool, PoolClient } from "pg";
+import { resumoDoEndereco, travarEnderecos } from "./travas-de-email.ts";
 
 type Resultado =
   | { situacao: "criada"; titular: string; cookie: string }
@@ -25,19 +26,26 @@ async function transacao<T>(pool: Pool, acao: (cliente: PoolClient) => Promise<T
 
 export function disputaDeEndereco(pool: Pool, segredo: string, validadeDaSessao: number) {
   const resumo = (token: string) => createHash("sha256").update(token).digest("base64url");
-  const endereco = (email: string) =>
-    createHmac("sha256", segredo)
-      .update("endereco")
-      .update("\0")
-      .update(email.toLowerCase())
-      .digest("base64url");
+  const endereco = (email: string) => resumoDoEndereco(segredo, email);
   return {
     async emitir(email: string, agora: Instante): Promise<string | null> {
       const normalizado = email.trim().toLowerCase();
       const token = randomBytes(32).toString("base64url");
       return transacao(pool, async (cliente) => {
         const hash = endereco(normalizado);
-        await cliente.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [hash]);
+        await travarEnderecos(cliente, segredo, [normalizado]);
+        const titular = await cliente.query<{ id: string }>(
+          "SELECT identity.unconfirmed_recovery_owner($1) AS id",
+          [normalizado],
+        );
+        const id = titular.rows[0]?.id;
+        if (!id) return null;
+        const usuario = await cliente.query<{ email: string; confirmado: boolean }>(
+          'SELECT email, "emailVerified" AS confirmado FROM identity."user" WHERE id = $1 FOR UPDATE',
+          [id],
+        );
+        if (!usuario.rows[0] || usuario.rows[0].confirmado || usuario.rows[0].email !== normalizado)
+          return null;
         const limite = await cliente.query<{ total: string }>(
           "SELECT count(*) AS total FROM identity.email_delivery_rate WHERE address_hash = $1 AND created_at > greatest($2::timestamptz, clock_timestamp()) - interval '1 hour'",
           [hash, agora],
@@ -76,6 +84,7 @@ export function disputaDeEndereco(pool: Pool, segredo: string, validadeDaSessao:
       const cookie = await emitirCookie(tokenDaSessao);
       try {
         return await transacao(pool, async (cliente): Promise<Resultado> => {
+          await travarEnderecos(cliente, segredo, [pedido.email]);
           const usuario = await cliente.query<{ email: string; confirmado: boolean }>(
             'SELECT email, "emailVerified" AS confirmado FROM identity."user" WHERE id = $1 FOR UPDATE',
             [pedido.owner_id],

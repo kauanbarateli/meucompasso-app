@@ -369,3 +369,24 @@ it("interrupção entre identidade e conta se retoma pelo cadastro comum", async
   );
   expect(antigaContinua).toHaveLength(1);
 });
+
+it("confirmação, reenvio, troca e recuperação concorrentes não entram em impasse", async () => {
+  const pessoa = await criarContaSintetica();
+  const servico = montagem();
+  const agora = servico.relogio.agora();
+  const prova = await servico.identidade.confirmacaoDeEmail.emitir(pessoa.titular, agora);
+  if (!prova) throw new Error("Falta a confirmação sintética.");
+  const novo = `${crypto.randomUUID()}@exemplo.invalid`;
+  await expect(
+    Promise.all([
+      servico.identidade.confirmacaoDeEmail.confirmar(
+        pessoa.titular,
+        { token: prova.token },
+        agora,
+      ),
+      servico.identidade.confirmacaoDeEmail.emitir(pessoa.titular, agora),
+      servico.identidade.trocarEmail(pessoa.titular, novo, "trilha-sintetica-original", agora),
+      servico.identidade.disputa.emitir(pessoa.email, agora),
+    ]),
+  ).resolves.toHaveLength(4);
+});
