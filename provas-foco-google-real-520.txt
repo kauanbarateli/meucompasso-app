@@ -1,0 +1,4 @@
+provas/foco-google-real-520 (af8501d4965e8af79e956904f8ff5004b65be35a): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 83 s, 553 passaram, 0 falharam, 3 pulados
