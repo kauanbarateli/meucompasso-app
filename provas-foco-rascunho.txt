@@ -1,0 +1,4 @@
+provas/foco-rascunho (ca8defef46d802c09b6000384add0305f6c09fdc): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 14 s, 6 passaram, 0 falharam, 0 pulados
