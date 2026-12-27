@@ -30,6 +30,7 @@ import {
 } from "./lib/conteudo.ts";
 import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
 import { comandoDesligarAgenda } from "./lib/desligar-agenda.ts";
+import { limparEventosVencidos } from "./lib/eventos-google.ts";
 import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
 import { permissoesDe, travarContas } from "./lib/linhas.ts";
@@ -119,7 +120,7 @@ function definirModulo(fontes: FontesDoModulo) {
     comandos: {
       desconectarServico: comandoDeDesconexao(fontes),
       desligarAgendaDoGoogle: comandoDesligarAgenda,
-      escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle,
+      escolherCalendarioDoGoogle: comandoDeEscolhaDeCalendarioDoGoogle(fontes),
     },
     consultas: {
       contasConectadas: consultaDeContas(fontes.provedores),
@@ -131,6 +132,7 @@ function definirModulo(fontes: FontesDoModulo) {
       async apagarAnteriores(contexto) {
         await travarContas(contexto);
         await limparPedidos(fontes, contexto);
+        await limparEventosVencidos(contexto);
       },
     },
     dadosDaConta: dadosDasConexoes(fontes),

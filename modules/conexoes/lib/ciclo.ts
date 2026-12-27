@@ -19,6 +19,13 @@ import {
   prepararListaDoGoogle,
   publicarCalendariosDoGoogle,
 } from "./calendarios-google.ts";
+import {
+  type EventosPreparados,
+  gravarEventos,
+  planejarEventos,
+  prepararEventos,
+  SINCRONIZAR_EVENTOS,
+} from "./eventos-google.ts";
 import { em, planejar, temTrabalhoVivo } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import { ESPERAS_MINUTOS, MINUTO_MS, PRAZO_DE_REVOGACAO_NA_EXCLUSAO_DIAS } from "./limites.ts";
@@ -115,6 +122,7 @@ type Preparado =
   | { tipo: typeof REVOGAR; geracao: number; confirmada: boolean }
   | RevogacaoPreparada
   | ListaPreparada
+  | EventosPreparados
   | null;
 
 export type OcorrenciaDoConector = Extract<
@@ -317,6 +325,7 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
     async preparar({ tipo, id }, ler) {
       if (tipo === REVOGAR_CONCESSAO) return prepararRevogacao(fontes, id, ler);
       if (tipo === LISTAR_CALENDARIOS) return prepararListaDoGoogle(fontes, id, ler);
+      if (tipo === SINCRONIZAR_EVENTOS) return prepararEventos(fontes, id, ler);
       if (tipo !== RENOVAR && tipo !== REVOGAR) return null;
       const alvo = await ler(async (contexto) => {
         const conexao = await lerConexao(contexto, id);
@@ -368,6 +377,23 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
     async gravar(contexto, { id, tipo }, _acoes, preparado) {
       if (preparado?.tipo === REVOGAR_CONCESSAO)
         return gravarRevogacao(fontes, contexto, id, preparado);
+      if (preparado?.tipo === SINCRONIZAR_EVENTOS) {
+        const acao = await gravarEventos(fontes, contexto, id, preparado);
+        if (acao === "renovar") {
+          const credencial = await lerCredencial(fontes.segredos, contexto, preparado.conexao);
+          if (credencial) {
+            const imediata = { ...credencial, renovarEm: contexto.agora };
+            await fontes.segredos.guardar(
+              contexto.banco,
+              contexto.titular,
+              preparado.conexao,
+              imediata,
+            );
+            await planejarRenovacao(fontes, contexto, preparado.conexao, imediata);
+          }
+        }
+        return;
+      }
       const conexao = await lerConexao(contexto, id, "escrita");
       if (preparado?.tipo === RENOVAR)
         return aplicarRenovacao(fontes, contexto, conexao, preparado);
@@ -385,6 +411,15 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
             preparado.geracao,
             preparado.lista,
           );
+          const escolhidos = await contexto.banco
+            .selectFrom("google_calendars")
+            .select("id")
+            .where("owner_id", "=", contexto.titular)
+            .where("connection_id", "=", id)
+            .where("visible", "=", true)
+            .execute();
+          for (const escolhido of escolhidos)
+            await planejarEventos(fontes, contexto, escolhido.id as Id);
           await contexto.banco
             .updateTable("connections")
             .set({ retry_count: 0 })

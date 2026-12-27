@@ -15,7 +15,8 @@ A conversa com os serviços de fora. Cada conector tem o seu simulador, e não c
 | `simulador-armazenamento.ts` | origem S3 sintética, com relógio e condição de sobrescrita configuráveis |
 | `google/autorizacao.ts` | consentimento, troca, renovação e confirmação de revogação por transporte recebido como parâmetro |
 | `google/calendarios.ts` | leitura paginada de calendários por transporte recebido como parâmetro |
-| `google/simulador.ts` | consentimento sintético e leitura de calendários pelas permissões realmente concedidas |
+| `google/eventos.ts` | leitura paginada de eventos e cursor por calendário |
+| `google/simulador.ts` | consentimento sintético, calendários e eventos pelas permissões realmente concedidas |
 
 ## O que um conector promete
 

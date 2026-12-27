@@ -225,3 +225,23 @@ test("depois de permitir a Agenda aguarda a lista e a relê automaticamente", as
   await expect(detalhe.getByRole("checkbox", { name: "Agenda pessoal" })).toBeVisible();
   expect(leituras).toBeGreaterThan(0);
 });
+
+test("permite três contas Google e explica a recusa da quarta", async ({ page }) => {
+  await entrar(page, await criarConta());
+  await page.goto(AJUSTES);
+  for (const numero of ["1", "2", "3"]) {
+    await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Google", exact: true }).click();
+    await page.getByLabel("Conta de teste").selectOption(numero);
+    await conceder(page, "Conceder tudo");
+    await expect(
+      page.getByRole("button", { name: new RegExp(`Google · Conta ${numero}`) }),
+    ).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+  const seletor = page.getByRole("dialog", { name: "Conectar serviço" });
+  await seletor.getByRole("button", { name: "Google", exact: true }).click();
+  await expect(seletor.getByRole("alert")).toContainText("três contas Google");
+  await seletor.getByRole("button", { name: "Fechar" }).click();
+  await expect(page.getByRole("button", { name: /Google · Conta [123]/ })).toHaveCount(3);
+});

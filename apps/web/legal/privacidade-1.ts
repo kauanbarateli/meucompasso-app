@@ -143,7 +143,7 @@ export default {
         "Vercel: hospedagem do site e do serviço. País do processamento: Ainda será definido na publicação. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento. Previsto para a publicação.",
         "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
         "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
-        "Google: autorizar e consultar a lista de calendários. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar a lista de calendários, renovar ou encerrar o acesso. Previsto para a publicação.",
+        "Google: autorizar e consultar calendários e seus eventos. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar calendários e eventos, renovar ou encerrar o acesso. Previsto para a publicação.",
       ],
     },
     {
@@ -376,6 +376,12 @@ export default {
           nome: "A data, as fontes, a quantidade e o custo do uso da inteligência artificial.",
           paraQue: "Conferir o uso de cada fonte e respeitar o teto mensal.",
           prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "Os eventos dos calendários Google escolhidos, datas, fusos, séries e cancelamentos.",
+          paraQue: "Manter os eventos dos calendários escolhidos atualizados.",
+          prazo:
+            "Da janela iniciada doze meses atrás ao futuro. O que sai da janela é apagado diariamente; desligar a Agenda apaga a cópia imediatamente.",
         },
         {
           nome: "Em forma cifrada, os códigos de autorização e de acesso à conta no outro serviço.",

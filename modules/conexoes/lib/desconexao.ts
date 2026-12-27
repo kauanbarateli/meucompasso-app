@@ -152,8 +152,29 @@ export function dadosDasConexoes(fontes: FontesDoModulo): DadosDaConta {
         .where("owner_id", "=", contexto.titular)
         .orderBy("id")
         .execute();
+      const eventosGoogle = await contexto.banco
+        .selectFrom("google_events")
+        .select([
+          "id",
+          "calendar_id",
+          "title",
+          "cancelled",
+          "start_day",
+          "start_at",
+          "start_zone",
+          "end_day",
+          "end_at",
+          "end_zone",
+          "series_id",
+          "original_start",
+          "recurrence",
+        ])
+        .where("owner_id", "=", contexto.titular)
+        .orderBy("id")
+        .execute();
       return {
         ...(calendarios.length > 0 && { calendarios }),
+        ...(eventosGoogle.length > 0 && { eventos_google: eventosGoogle }),
         conexoes: conexoes.map(
           ({ id, servico, rotulo, situacao, motivo, conectadaEm, atualizadaEm }) => ({
             id,
@@ -164,7 +185,7 @@ export function dadosDasConexoes(fontes: FontesDoModulo): DadosDaConta {
             conectadaEm,
             atualizadaEm,
             permissoes: permissoes
-              .filter((linha) => linha.connection_id === id)
+              .filter((linha) => linha.connection_id === id && linha.granted)
               .map((linha) => linha.permission)
               .sort(),
             servicos_desligados: permissoes
