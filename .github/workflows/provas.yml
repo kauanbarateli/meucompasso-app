@@ -1375,6 +1375,13 @@ jobs:
               const aqui = [...caminho, grupo.title];
               for (const spec of grupo.specs) {
                 for (const teste of spec.tests) {
+                  for (const anexo of teste.results?.at(-1)?.attachments ?? []) {
+                    if (anexo.name !== "falhas-do-percurso.txt") continue;
+                    const texto = anexo.body
+                      ? Buffer.from(anexo.body, "base64").toString("utf8")
+                      : readFileSync(anexo.path, "utf8");
+                    writeFileSync(join(RUNNER_TEMP, "falhas-do-percurso.txt"), texto);
+                  }
                   if (teste.status !== "unexpected") continue;
                   const nome = `[${teste.projectName}] ${[...aqui, spec.title].join(" › ")}`.replace(/\s+/g, " ");
                   linhas.push(`vermelho: ${nome}`);
