@@ -693,3 +693,21 @@ test("desfazer reaproveita pedido após serviço indisponível que gravou", asyn
   await expect(page.getByText("Compromisso restaurado.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Evento para desfazer/ })).toBeVisible();
 });
+
+test("avisa quando um compromisso antigo não pôde aparecer na semana", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A resposta de semana é simulada na API real.");
+  await app.abrir();
+  await page.route("**/api/v1/consultas/semanaDaAgenda*", async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    corpo.data.unsupported_time_zone = true;
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+  await page.getByRole("link", { name: "Agenda", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "fuso incompatível" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Grade semanal" })).toBeVisible();
+});

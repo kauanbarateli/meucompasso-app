@@ -16,7 +16,6 @@ import {
 import {
   type Categoria,
   type Compromisso,
-  type Evento,
   deslocarRepeticao,
   type Horario,
   mesmoHorario,
@@ -59,7 +58,10 @@ export interface Rascunho {
 
 export const comparar = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function ocorrenciaAindaExiste(evento: Evento, ocorrencia: HorarioDaSemana) {
+export function ocorrenciaAindaExiste(
+  evento: EventoLido["definition"],
+  ocorrencia: HorarioDaSemana,
+) {
   if (evento.recurrence && !ocorreEm(evento, ocorrencia.original_date)) return false;
   return !evento.exceptions.some(
     (excecao) => excecao.original_date === ocorrencia.original_date && excecao.replacement === null,

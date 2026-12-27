@@ -673,3 +673,33 @@ it("a agenda retorna conflito para a ocorrência que estava visível e foi cance
     { original_date, replacement: null },
   ]);
 });
+
+it("uma série antiga com fuso de deslocamento fixo não impede a leitura da semana", async () => {
+  const id = ambiente.novoId();
+  expect((await criar(definicao, id)).corpo.receipt.result).toBe("applied");
+  const valido = ambiente.novoId();
+  expect((await criar({ ...definicao, title: "Evento válido" }, valido)).corpo.receipt.result).toBe(
+    "applied",
+  );
+  await ambiente.comoAdmin(
+    "UPDATE agenda_events SET definition = $1 WHERE owner_id = $2 AND id = $3",
+    [
+      JSON.stringify({ ...definicao, schedule: { ...definicao.schedule, time_zone: "+03:00" } }),
+      a.titular,
+      id,
+    ],
+  );
+  const resposta = await semana();
+  expect(resposta.status).toBe(200);
+  expect(resposta.corpo.data).toMatchObject({ unsupported_time_zone: true });
+  expect(
+    resposta.corpo.data.occurrences.some(
+      (ocorrencia: { event_id?: string }) => ocorrencia.event_id === valido,
+    ),
+  ).toBe(true);
+  expect(
+    resposta.corpo.data.occurrences.some(
+      (ocorrencia: { event_id?: string }) => ocorrencia.event_id === id,
+    ),
+  ).toBe(false);
+});

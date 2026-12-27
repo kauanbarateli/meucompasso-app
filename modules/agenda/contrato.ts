@@ -216,6 +216,7 @@ export const respostaAgendaDoPainel = resumoDaSemana.extend({
 export const respostaSemanaDaAgenda = resumoDaSemana.extend({
   occurrences: z.array(horarioLido),
   limited: z.boolean(),
+  unsupported_time_zone: z.boolean().optional(),
 });
 export const respostaDetalheDoEvento = z.object({
   version: z.number().int().positive(),
