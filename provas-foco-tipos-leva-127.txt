@@ -1,0 +1,46 @@
+provas/foco-tipos-leva-127 (90d884362dae0256bacd2766462953662ecbb2b5): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 24 s
+  $ tsc -b
+  modules/assistente/servidor.ts(114,28): error TS7006: Parameter 'contexto' implicitly has an 'any' type.
+  modules/assistente/servidor.ts(114,28): error TS7006: Parameter 'contexto' implicitly has an 'any' type.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  modules/assistente/lib/marca-do-assistente.svg:1:1 lint/a11y/noSvgWithoutTitle ━━━━━━━━━━━━━━━━━━━━━
+    × Alternative text title element cannot be empty
+     > 1 │ <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="38.7376" height="37.2711" viewBox="0 0 38.7376 37.2711" fill="none" xmlns="http://www.w3.org/2000/svg">
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     > 2 │ <g id="Group">
+     > 3 │ <path id="Vector" d="M14.7521 0.278649C19.0215 -0.0771319 23.2908 0.278649 27.2044 1.1681C34.8537 2....
+     > 4 │ <path id="Vector_2" d="M14.7521 0.278649C19.0215 -0.0771319 23.2908 0.278649 27.2044 1.1681C34.8537·...
+          ...
+    > 59 │ </linearGradient>
+    > 60 │ </defs>
+    > 61 │ </svg>
+         │ ^^^^^^
+      62 │
+    i For accessibility purposes, SVGs should have an alternative text, provided via title element. If the svg element has role="img", you should add the aria-label or aria-labelledby attribute.
+  Checked 1859 files in 1381ms. No fixes applied.
+  Found 1 error.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
