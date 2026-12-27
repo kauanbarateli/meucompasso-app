@@ -1,0 +1,5 @@
+provas/so-mac-casca-leva-410 (b6354fa4ea5254d658e661a53d02e311e20f1a63): VERMELHO
+minutos: 4
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 235 s, 120 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/financas-e-avisos.spec.ts › sem internet, Finanças e Avisos dizem isso e Finanças carrega quando ela volta ⇒ Test timeout of 30000ms exceeded. · Error: locator.click: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'Central de avisos' }).getByRole('button', { name: 'Tentar de novo' }) - locator resolved to <button type="button" class="botao botao--contorno ">Tentar de 
