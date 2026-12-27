@@ -29,6 +29,9 @@ enum RespostaDoContrato {
     /// O recibo que não foi aplicado diz o porquê por um código, com a frase daqui.
     private static let frasesDoRecibo = [
         "sem_permissao": "Este acesso não permite essa ação.",
+        "cofre_ja_existe": "O Cofre já foi configurado.",
+        "cofre_repetido": "Abra a configuração novamente para gerar outra chave.",
+        "cofre_desatualizado": "A configuração mudou. Abra o Cofre novamente.",
         "dia_sem_marca": "Este dia não recebe marca.",
         "nome_repetido": "Já existe um item com este nome na pasta.",
         "pasta_cheia": "A pasta está cheia.",
@@ -224,6 +227,17 @@ enum RespostaDoContrato {
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
+        "situacaoDoCofre": .alternativas([
+            .objeto(["state": .um(["empty"])]),
+            .objeto([
+                "state": .um(["unconfirmed", "confirmed"]), "vault_id": identificador,
+                "format": .inteiro, "password_salt": .texto, "revision": .positivo,
+                "generation": .positivo, "kdf": .objeto([
+                    "algorithm": .texto, "version": .inteiro, "memory_kib": .inteiro,
+                    "iterations": .inteiro, "parallelism": .inteiro, "salt_bytes": .inteiro,
+                ]),
+            ]),
+        ]),
         "drive": .objeto([
             "items": .lista(.objeto([
                 "id": identificador, "parent_id": .nulavel(identificador), "name": .texto,

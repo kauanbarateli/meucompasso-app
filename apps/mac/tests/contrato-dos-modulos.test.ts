@@ -119,12 +119,12 @@ it("toda operação dos módulos montados no Mac tem formato, recibo, capacidade
   const consultas = chavesDoSwift("consultas");
   const frases = chavesDoSwift("frasesDoRecibo");
   const capacidades = new Set(CAPACIDADES_DOS_APLICATIVOS.map(({ nome }) => nome));
-  const montados = [...new Set(modulosMontados(join(pacote, "painel.tsx")))].filter(
+  const montados = [...new Set(modulosMontados(join(pacote, "principal.tsx")))].filter(
     (nome) =>
       // Painel monta telas; a leitura e a escrita pertencem aos módulos registrados nele.
       nome !== "painel",
   );
-  expect(montados).not.toHaveLength(0);
+  expect(montados).toContain("cofre");
   const codigos = codigosDosModulos(montados, faltas);
   const comuns = [
     "invalido",
@@ -140,12 +140,12 @@ it("toda operação dos módulos montados no Mac tem formato, recibo, capacidade
       faltas.push(`${nome}: módulo do pacote ausente na montagem do serviço`);
       continue;
     }
-    for (const [operacao, { capacidade }] of Object.entries({
+    for (const [operacao, acesso] of Object.entries({
       ...modulo.consultas,
       ...modulo.comandos,
     })) {
-      if (capacidade && !capacidades.has(capacidade))
-        faltas.push(`${nome}.${operacao}: falta ${capacidade} em aplicativos.ts`);
+      if (!acesso.soNoAplicativo && (!acesso.capacidade || !capacidades.has(acesso.capacidade)))
+        faltas.push(`${nome}.${operacao}: falta capacidade delegável em aplicativos.ts`);
     }
     for (const consulta of Object.keys(modulo.consultas)) {
       if (!consultas.has(consulta))

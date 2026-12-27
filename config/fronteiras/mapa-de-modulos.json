@@ -2,6 +2,7 @@
   "agenda": ["tarefas"],
   "assistente": ["conexoes"],
   "biblioteca": [],
+  "cofre": [],
   "habitos": [],
   "reunioes": ["arquivos"]
 }

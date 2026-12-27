@@ -519,7 +519,9 @@
       "registrarLeitura",
       "corrigirRegistroDeLeitura",
       "excluirRegistroDeLeitura",
-      "desfazerExclusaoDeLeitura"
+      "desfazerExclusaoDeLeitura",
+      "configurarCofre",
+      "confirmarCofre"
     ],
     "status": 200,
     "servico": {
@@ -3999,6 +4001,166 @@
     "pagina": {
       "codigo": "sem_resposta",
       "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "Cofre vazio pela ponte",
+    "consulta": "situacaoDoCofre",
+    "status": 200,
+    "servico": {
+      "data": {
+        "state": "empty",
+        "extra": "descartar"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "state": "empty"
+      }
+    }
+  },
+  {
+    "caso": "configuração do Cofre pela ponte",
+    "consulta": "situacaoDoCofre",
+    "status": 200,
+    "servico": {
+      "data": {
+        "state": "unconfirmed",
+        "vault_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "format": 1,
+        "password_salt": "AAAAAAAAAAAAAAAAAAAAAA",
+        "revision": 1,
+        "generation": 1,
+        "kdf": {
+          "algorithm": "argon2id",
+          "version": 19,
+          "memory_kib": 131072,
+          "iterations": 3,
+          "parallelism": 1,
+          "salt_bytes": 16
+        },
+        "extra": "descartar"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "state": "unconfirmed",
+        "vault_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "format": 1,
+        "password_salt": "AAAAAAAAAAAAAAAAAAAAAA",
+        "revision": 1,
+        "generation": 1,
+        "kdf": {
+          "algorithm": "argon2id",
+          "version": 19,
+          "memory_kib": 131072,
+          "iterations": 3,
+          "parallelism": 1,
+          "salt_bytes": 16
+        }
+      }
+    }
+  },
+  {
+    "caso": "recibo do Cofre: cofre_ja_existe",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "cofre_ja_existe",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "cofre_ja_existe",
+        "message": "O Cofre já foi configurado.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo do Cofre: cofre_repetido",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "cofre_repetido",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "cofre_repetido",
+        "message": "Abra a configuração novamente para gerar outra chave.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo do Cofre: cofre_desatualizado",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "cofre_desatualizado",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "cofre_desatualizado",
+        "message": "A configuração mudou. Abra o Cofre novamente.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
     }
   },
   {

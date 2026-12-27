@@ -21,6 +21,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { textosAtuais } from "../../web/legal/textos.ts";
 
 const PASTA = process.env.ENSAIO_DO_APP ?? "";
+const ENSAIO_DO_COFRE = process.env.ENSAIO_DO_COFRE === "1";
 const RAIZ = fileURLToPath(new URL("../../../", import.meta.url));
 const lerJson = (caminho: string) => JSON.parse(readFileSync(caminho, "utf8"));
 const { arquivo } = lerJson(join(RAIZ, "apps/mac/identidade.json"));
@@ -215,7 +216,11 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     servidor = spawn(
       process.execPath,
       ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(PORTA + 1000)],
-      { cwd: join(RAIZ, "apps/web"), stdio: "ignore" },
+      {
+        cwd: join(RAIZ, "apps/web"),
+        stdio: "ignore",
+        env: { ...process.env, ...(ENSAIO_DO_COFRE && { COFRE_CONTAS_DE_TESTE: titularDoEnsaio }) },
+      },
     );
     for (let vez = 0; ; vez++) {
       if ((await fetch(`${origem}/entrar`).catch(() => null))?.ok) break;
@@ -300,6 +305,29 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
       await banco.fechar();
     }
   }
+
+  it.skipIf(!ENSAIO_DO_COFRE)("configura o Cofre pela sessão de ensaio do pacote", async () => {
+    const app = await abrir(instalada);
+    await app.ate("document.querySelector('a[href=\"/cofre\"]')");
+    await app.js("document.querySelector('a[href=\"/cofre\"]').click();");
+    await app.ate(comTexto("Cofre bloqueado"));
+    expect((await app.estado()).url).toBe("pacote://app/cofre");
+    await app.js(clicar("Configurar Cofre"));
+    await app.ate(comTexto("Crie a senha do Cofre"));
+    await app.js(`
+      const input = document.getElementById("cofre-senha-propria");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Senha sintética do ensaio nativo ☆");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      document.querySelector(".cofre-tela input[type=checkbox]").click();
+    `);
+    await app.js(clicar("Gerar chave"));
+    await app.ate('document.querySelector(".cofre-chave")?.textContent.length === 44');
+    capturar(app, "cofre-chave-sintetica");
+    await app.js(clicar("Interromper configuração"));
+    await app.ate(comTexto("Retomar configuração"));
+    expect(await app.js('return !document.querySelector(".cofre-chave");')).toBe(true);
+    await app.fechar();
+  });
 
   it("mostra o Painel do pacote e grava uma tarefa pela ponte", async () => {
     const app = await abrir(instalada);
