@@ -138,6 +138,7 @@ interface DaPintura {
   agora: string;
   tarefasDeHoje: unknown;
   minhaConta?: unknown;
+  fusoDaConta?: unknown;
   enderecoInicial?: string;
   cofre?: unknown;
   cofreLiberado?: boolean;
@@ -149,6 +150,7 @@ function ComConta({
   agora,
   tarefasDeHoje,
   minhaConta,
+  fusoDaConta,
   cofre,
   enderecoInicial = "/",
   children,
@@ -160,7 +162,7 @@ function ComConta({
   return (
     <ProvedorDoCliente
       {...cliente}
-      iniciais={{ tarefasDeHoje, minhaConta, situacaoDoCofre: cofre }}
+      iniciais={{ tarefasDeHoje, minhaConta, fusoDaConta, situacaoDoCofre: cofre }}
     >
       <ProvedorDeFotoDoPerfil porta={fotos}>
         <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
