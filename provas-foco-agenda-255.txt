@@ -1,0 +1,4 @@
+provas/foco-agenda-255 (ef321d91f55ff8b0acf7e4333c823acf5f14f0ed): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 100 s, 4 passaram, 0 falharam, 4 pulados
