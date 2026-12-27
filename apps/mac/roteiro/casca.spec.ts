@@ -950,7 +950,9 @@ test.describe("versão nova", () => {
     await page.evaluate(achada);
     await page.getByRole("button", { name: "Atualizar" }).click();
 
-    await expect(page.getByRole("alert")).toHaveText("Há um envio em andamento.");
+    // As pilhas de aviso do painel deixam montada a sua região de alerta, vazia.
+    const aviso = page.getByRole("region", { name: "Atualização do app" });
+    await expect(aviso.getByRole("alert")).toHaveText("Há um envio em andamento.");
     expect(await page.evaluate(() => window.ponteSimulada.atualizacao.abertas)).toBe(0);
   });
 

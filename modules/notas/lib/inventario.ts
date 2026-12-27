@@ -37,4 +37,26 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       "Enquanto a conta existir. Você pode restaurar uma nota até o 30º dia após a exclusão. A limpeza diária apaga a nota em até 33 dias após a exclusão.",
     recebe: ["hospedagem", "banco"],
   },
+  {
+    tabela: "public.note_versions",
+    colunas: {
+      owner_id: "identificacao",
+      id: "tecnico",
+      version: "tecnico",
+      note_id: "tecnico",
+      title: "texto",
+      content: "texto",
+      written_channel: "tecnico",
+      resolved_at: "tecnico",
+      created_at: "tecnico",
+      changed_at: "tecnico",
+      changed_channel: "tecnico",
+    },
+    guarda:
+      "A outra versão de uma nota que você mudou em dois lugares, e o que sobrou depois da sua escolha.",
+    para: "Não perder texto seu quando a mesma nota muda em dois lugares.",
+    prazo:
+      "Até a sua escolha. Depois dela, o que sobrou fica 30 dias e a limpeza diária o apaga em até 33 dias. Excluir a nota leva junto as versões dela.",
+    recebe: ["hospedagem", "banco"],
+  },
 ];

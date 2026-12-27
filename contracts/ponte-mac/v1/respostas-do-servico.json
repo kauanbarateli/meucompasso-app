@@ -562,6 +562,8 @@
       "confirmarCofre",
       "criarNota",
       "salvarNota",
+      "guardarVersaoDaNota",
+      "escolherVersaoDaNota",
       "organizarNota",
       "excluirNota",
       "restaurarNota",
@@ -5122,6 +5124,19 @@
             "adiado": false,
             "atrasado": false,
             "visto": false
+          },
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+            "version": 1,
+            "tipo": "compromisso",
+            "item": "0198f5c2-7a10-8c3e-ab1a-2f4c6d8e0b04",
+            "titulo": "Compromisso às 10h",
+            "horario": "2026-12-28T12:50:00.000Z",
+            "devido": "2026-12-28T12:50:00.000Z",
+            "adiado": false,
+            "atrasado": false,
+            "visto": false,
+            "dia": "2026-12-28"
           }
         ],
         "historico": [],
@@ -5152,6 +5167,19 @@
             "adiado": false,
             "atrasado": false,
             "visto": false
+          },
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0b03",
+            "version": 1,
+            "tipo": "compromisso",
+            "item": "0198f5c2-7a10-8c3e-ab1a-2f4c6d8e0b04",
+            "titulo": "Compromisso às 10h",
+            "horario": "2026-12-28T12:50:00.000Z",
+            "devido": "2026-12-28T12:50:00.000Z",
+            "adiado": false,
+            "atrasado": false,
+            "visto": false,
+            "dia": "2026-12-28"
           }
         ],
         "historico": [],
@@ -5186,6 +5214,7 @@
         "proximo": "2026-12-28T12:00:00.000Z",
         "ligado": true,
         "fuso": "America/Sao_Paulo",
+        "geral": "10_minutos",
         "owner_id": "texto-do-servico"
       }
     },
@@ -5203,7 +5232,8 @@
         },
         "proximo": "2026-12-28T12:00:00.000Z",
         "ligado": true,
-        "fuso": "America/Sao_Paulo"
+        "fuso": "America/Sao_Paulo",
+        "geral": "10_minutos"
       }
     }
   },
@@ -5214,6 +5244,7 @@
     "servico": {
       "request_id": "r",
       "data": {
+        "fuso": "America/Sao_Paulo",
         "tipos": [
           {
             "tipo": "tarefa",
@@ -5221,6 +5252,15 @@
             "ligado": true,
             "id": null,
             "version": null
+          },
+          {
+            "tipo": "compromisso",
+            "rotulo": "Compromissos",
+            "ligado": true,
+            "id": null,
+            "version": null,
+            "antecedencia": "10_minutos",
+            "atualizadoEm": "2026-12-27T12:30:00.000Z"
           }
         ],
         "owner_id": "texto-do-servico"
@@ -5228,6 +5268,7 @@
     },
     "pagina": {
       "dados": {
+        "fuso": "America/Sao_Paulo",
         "tipos": [
           {
             "tipo": "tarefa",
@@ -5235,6 +5276,15 @@
             "ligado": true,
             "id": null,
             "version": null
+          },
+          {
+            "tipo": "compromisso",
+            "rotulo": "Compromissos",
+            "ligado": true,
+            "id": null,
+            "version": null,
+            "antecedencia": "10_minutos",
+            "atualizadoEm": "2026-12-27T12:30:00.000Z"
           }
         ]
       }
@@ -6380,6 +6430,7 @@
             "notebook_name": "Caderno sintético",
             "changed_at": "2026-12-27T12:00:00.000Z",
             "archived": false,
+            "versoes": 1,
             "first_line": "Linha sintética",
             "owner_id": "fora-do-contrato"
           }
@@ -6398,6 +6449,7 @@
             "notebook_name": "Caderno sintético",
             "changed_at": "2026-12-27T12:00:00.000Z",
             "archived": false,
+            "versoes": 1,
             "first_line": "Linha sintética"
           }
         ],
@@ -6419,6 +6471,7 @@
         "notebook_name": "Caderno sintético",
         "changed_at": "2026-12-27T12:00:00.000Z",
         "archived": false,
+        "versoes": 1,
         "content": "{\"version\":1,\"blocks\":[]}",
         "created_at": "2026-12-27T12:00:00.000Z",
         "owner_id": "fora-do-contrato"
@@ -6433,6 +6486,7 @@
         "notebook_name": "Caderno sintético",
         "changed_at": "2026-12-27T12:00:00.000Z",
         "archived": false,
+        "versoes": 1,
         "content": "{\"version\":1,\"blocks\":[]}",
         "created_at": "2026-12-27T12:00:00.000Z"
       }
@@ -7343,6 +7397,141 @@
             "valor": 25000
           }
         ]
+      }
+    }
+  },
+  {
+    "caso": "as duas versões de uma nota",
+    "consulta": "versoesDaNota",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "nota": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d02",
+          "version": 3,
+          "title": "Nota sintética",
+          "content": "{\"version\":1,\"blocks\":[]}",
+          "changed_at": "2026-12-27T12:00:00.000Z",
+          "changed_channel": "web"
+        },
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d04",
+            "version": 1,
+            "title": "Nota sintética",
+            "content": "{\"version\":1,\"blocks\":[]}",
+            "written_channel": "mac",
+            "created_at": "2026-12-27T12:00:00.000Z",
+            "owner_id": "fora-do-contrato"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "nota": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d02",
+          "version": 3,
+          "title": "Nota sintética",
+          "content": "{\"version\":1,\"blocks\":[]}",
+          "changed_at": "2026-12-27T12:00:00.000Z",
+          "changed_channel": "web"
+        },
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d04",
+            "version": 1,
+            "title": "Nota sintética",
+            "content": "{\"version\":1,\"blocks\":[]}",
+            "written_channel": "mac",
+            "created_at": "2026-12-27T12:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "o que sobrou de uma escolha",
+    "consulta": "sobrasDeVersoes",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d04",
+            "version": 2,
+            "title": "",
+            "first_line": "Linha sintética",
+            "resolved_at": "2026-12-27T12:00:00.000Z",
+            "owner_id": "fora-do-contrato"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "items": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0d04",
+            "version": 2,
+            "title": "",
+            "first_line": "Linha sintética",
+            "resolved_at": "2026-12-27T12:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "a nota excluída não guarda a versão",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "nota_excluida",
+        "message": "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.",
+        "version": 3,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [
+          {
+            "field": "title",
+            "current": "Outro título",
+            "segredo": "texto-do-servico"
+          }
+        ],
+        "last_change": {
+          "channel": "web",
+          "at": "2026-12-26T13:00:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "nota_excluida",
+        "message": "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.",
+        "version": 3,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [
+          {
+            "field": "title",
+            "current": "Outro título"
+          }
+        ],
+        "last_change": {
+          "channel": "web",
+          "at": "2026-12-26T13:00:00.000Z"
+        }
       }
     }
   }

@@ -71,6 +71,7 @@ export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
 const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> = {
   tarefa: { tela: ENDERECOS.tarefas, parametro: "tarefa" },
   contaapagar: { tela: ENDERECOS.financas, parametro: "conta", rotulo: "Abrir conta" },
+  compromisso: { tela: ENDERECOS.agenda, parametro: "semana", rotulo: "Abrir na Agenda" },
 };
 const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 const SeuDiaDaCasca = () => {

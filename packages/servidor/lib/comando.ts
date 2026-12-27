@@ -178,7 +178,11 @@ async function decidir(
     if (!partiuDoVisto) return emConflito(atual, []);
     const impedido = await recusarPorImpedimento(comando, contexto, id, {});
     if (impedido) return impedido;
-    return aplicado(versao, () => entidade.remover(contexto, id));
+    const { tambemMudam } = comando as ComandoComImpedimento;
+    return {
+      ...aplicado(versao, () => entidade.remover(contexto, id)),
+      ...(tambemMudam && { tambemMudam: () => tambemMudam(contexto, id, {}) }),
+    };
   }
 
   if (!nomes.length || nomes.some((nome) => !Object.hasOwn(changes[nome] ?? {}, "seen"))) {

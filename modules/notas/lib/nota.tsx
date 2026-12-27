@@ -56,6 +56,8 @@ export function NotaAberta({
   aoExcluir,
   aoArquivar,
   aoVerAtual,
+  aoGuardarAParte,
+  aoComparar,
 }: {
   edicao: Edicao;
   /** O nome do caderno em que ela está. */
@@ -70,12 +72,19 @@ export function NotaAberta({
   aoArquivar: () => void;
   /** Joga fora o que não entrou e abre a versão do serviço. */
   aoVerAtual: () => void;
+  /** O texto recusado está guardado: é hora de comparar. */
+  aoGuardarAParte: () => void;
+  /** Só quando há duas versões esperando escolha. */
+  aoComparar?: (() => void) | undefined;
 }) {
   const base = useId();
   const { salvamento } = edicao;
   const rascunho = salvamento.rascunho();
   const situacao = salvamento.situacao();
   const problema = salvamento.problema();
+  const guardadaAParte = salvamento.aParte() && !salvamento.pendente();
+  const comparar = useRef(aoGuardarAParte);
+  comparar.current = aoGuardarAParte;
   const nova = salvamento.versao() === null;
   const [anunciado, setAnunciado] = useState("");
   const [copiado, setCopiado] = useState("");
@@ -110,6 +119,10 @@ export function NotaAberta({
   useEffect(() => {
     if (situacao !== "salvando") setAnunciado(SITUACOES[situacao]);
   }, [situacao]);
+
+  useEffect(() => {
+    if (guardadaAParte) comparar.current();
+  }, [guardadaAParte]);
 
   useEffect(() => {
     if (salvamento.versao() === null) tituloRef.current?.focus();
@@ -180,7 +193,7 @@ export function NotaAberta({
       {problema && (
         <div className="nota-problema" role="alert">
           <p>{problema.mensagem}</p>
-          {(problema.tipo === "sem_resposta" || problema.tipo === "recusado") && (
+          {["sem_resposta", "recusado", "mudou"].includes(problema.tipo) && (
             <Botao variante="contorno" onClick={() => void salvamento.salvarJa()}>
               Tentar de novo
             </Botao>
@@ -194,6 +207,14 @@ export function NotaAberta({
             </Botao>
           )}
           <p role="status">{copiado}</p>
+        </div>
+      )}
+      {aoComparar && !problema && (
+        <div className="nota-problema" role="status">
+          <p>Esta nota tem duas versões.</p>
+          <Botao variante="contorno" onClick={aoComparar}>
+            Comparar
+          </Botao>
         </div>
       )}
       {!problema && pertoDoLimite(rascunho.content) && (

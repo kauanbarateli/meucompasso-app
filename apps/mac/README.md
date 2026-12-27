@@ -183,6 +183,16 @@ Ao entrar pelo navegador, o app pede acesso para ver, criar e alterar compromiss
 
 A Agenda precisa de rede para ler e gravar. Se a conexão cai, o bloco do Painel e a semana avisam. A janela aberta conserva o rascunho em memória e permite repetir um envio sem recibo quando a rede voltar.
 
+## Alertas
+
+Decisões no [ADR 0096](../../docs/adr/0096-alertas-no-app-de-mac.md). O Mac agenda no macOS o que a central de avisos prevê, até 64 pedidos, e eles tocam sem internet. A relação é lida de carona na sincronização e guardada cifrada por conta.
+
+- A explicação e o pedido de permissão aparecem no primeiro aviso previsto, ou em **Ajustes → Alertas neste Mac**, onde também se desliga e se escolhe mostrar o título.
+- O texto é “Você tem um aviso”. Conta a pagar nunca mostra nome nem valor.
+- Sair, trocar de conta, encerrar o aparelho ou passar 30 dias sem contato cancela tudo.
+- Quantos foram agendados e cancelados vai para o registro do macOS, sem item nem texto. Nada é enviado.
+- O app de ensaio não usa a central de notificações. O toque, o pedido do macOS e o clique num app de verdade ainda não foram medidos.
+
 ## Atualização
 
 Decisões no [ADR 0090](../../docs/adr/0090-atualizacao-reversivel-do-app-de-mac.md); formato no [contrato `atualizacao/v1`](../../contracts/atualizacao/v1/README.md).

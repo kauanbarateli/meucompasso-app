@@ -1,1 +1,1 @@
-{"roteiros": ["tela-estreita.spec.ts", "navegacao.spec.ts", "tarefas.spec.ts"], "projetos": ["next", "memoria"], "vezes": 1, "testes": ["infra/publicacao/tests/migracoes.test.ts", "modules/notas/tests"]}
+{"roteiros": ["tela-estreita.spec.ts", "navegacao.spec.ts", "tarefas.spec.ts"], "projetos": ["next", "memoria"], "vezes": 1, "testes": ["infra/publicacao/tests/migracoes.test.ts"]}

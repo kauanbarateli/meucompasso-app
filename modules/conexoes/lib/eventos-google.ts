@@ -441,7 +441,7 @@ export async function gravarEventos(
   }
   if (!resultado.cursor) throw new Error("Cursor ausente.");
   // Uma única operação por lote preserva os IDs já publicados e troca a geração na transação.
-  await sql`WITH linhas AS (
+  const apagados = await sql`WITH linhas AS (
       SELECT DISTINCT ON (v->>'external_id') v FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
       WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
       ORDER BY v->>'external_id', ordem DESC
@@ -451,7 +451,7 @@ export async function gravarEventos(
         OR (${completa} AND NOT EXISTS (SELECT 1 FROM linhas WHERE v->>'external_id'=e.external_id)))`.execute(
     banco,
   );
-  await sql`WITH linhas AS (
+  const gravados = await sql`WITH linhas AS (
       SELECT DISTINCT ON (v->>'external_id') v FROM google_event_loads, jsonb_array_elements(payload) WITH ORDINALITY AS p(v, ordem)
       WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid
       ORDER BY v->>'external_id', ordem DESC
@@ -469,6 +469,9 @@ export async function gravarEventos(
       ical_uid=excluded.ical_uid, attendees=excluded.attendees, attendees_incomplete=excluded.attendees_incomplete,
       self_response=excluded.self_response, location=excluded.location, meeting_url=excluded.meeting_url,
       changed_at=excluded.changed_at, version=google_events.version+1`.execute(banco);
+  if (apagados.numAffectedRows || gravados.numAffectedRows) {
+    await fontes.aoMudarEventos?.(contexto);
+  }
   await sql`DELETE FROM google_event_loads WHERE owner_id=${titular}::uuid AND calendar_id=${id}::uuid AND generation=${geracao}::uuid`.execute(
     banco,
   );

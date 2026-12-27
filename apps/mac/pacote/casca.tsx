@@ -859,6 +859,8 @@ function Aplicacao({
       () => !coberta.current && !versaoRecusada.current,
       () => semRede.current,
     );
+    // A edição de nota que a fila levou e voltou recusada vira a outra versão ao fim do envio.
+    ligacao.observar(() => void dados.retomar().catch(() => {}));
     const habitos = ligarHabitosAoMotor(
       { ...ligacao, dados },
       relogio,

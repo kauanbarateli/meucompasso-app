@@ -10,6 +10,7 @@ import {
   type NotaLida,
   type NotaNaLista,
   type ResumoDosCadernos,
+  type VersoesDaNota,
 } from "./contrato.ts";
 import { type Documento, lerDocumento, primeiraLinha, textoDoDocumento } from "./dominio.ts";
 
@@ -24,7 +25,15 @@ export const catalogoLocalDeNotas: Catalogo = {
   renomearCaderno: { type: "caderno", acao: "editar" },
   // Leva o destino das notas, e por isso viaja como edição.
   excluirCaderno: { type: "caderno", acao: "editar" },
+  // O texto recusado, com identificador próprio. Escolher é sempre direto no serviço.
+  guardarVersaoDaNota: {
+    type: "versao_de_nota",
+    acao: "criar",
+    campos: ["note_id", "title", "content"],
+  },
 };
+
+export const GUARDAR_VERSAO = "guardarVersaoDaNota";
 
 export const ehDeNota = (comando: string) => Object.hasOwn(catalogoLocalDeNotas, comando);
 
@@ -51,9 +60,21 @@ export interface CadernoNoAparelho {
   created_at: string;
 }
 
+/** Um texto que espera escolha: o da cópia, ou o que ainda vai sair daqui. */
+export interface VersaoNoAparelho {
+  id: string;
+  version: number;
+  note_id: string;
+  title: string;
+  content: string | null;
+  written_channel: string;
+  created_at: string;
+}
+
 export interface LinhasDeNotas {
   cadernos: CadernoNoAparelho[];
   notas: NotaNoAparelho[];
+  versoes: VersaoNoAparelho[];
 }
 
 type Pendente = Visao["pendencias"][number];
@@ -82,7 +103,10 @@ export function comFila(resposta: unknown, { pendencias }: Visao): unknown {
 
 /** O que ainda vai sair de cada registro. O que vem depois de uma recusa está parado. */
 function porSair({ pendencias }: Visao) {
-  const doModulo = pendencias.filter(({ command }) => ehDeNota(command));
+  // A versão é outro registro: não muda a nota, e entra pela lista de versões.
+  const doModulo = pendencias.filter(
+    ({ command }) => ehDeNota(command) && command !== GUARDAR_VERSAO,
+  );
   return new Map(
     [...Map.groupBy(doModulo, ({ entityId }) => entityId)].flatMap(([id, todas]) => {
       const parada = todas.findIndex(({ estado }) => RECUSADAS.has(estado));
@@ -94,7 +118,81 @@ function porSair({ pendencias }: Visao) {
   );
 }
 
-export const haNotaPorSair = (visao: Visao) => porSair(visao).size > 0;
+export const haNotaPorSair = (visao: Visao) =>
+  porSair(visao).size > 0 || versoesPorSair(visao).length > 0;
+
+const versoesPorSair = ({ pendencias }: Visao) =>
+  pendencias.filter(({ command, estado }) => command === GUARDAR_VERSAO && estado !== "recebido");
+
+/** As versões da cópia e as que ainda estão na fila deste Mac. */
+function versoesDoMotor(visao: Visao): VersaoNoAparelho[] {
+  const daCopia = visao.registros.filter(({ type }) => type === "versao_de_nota");
+  const conhecidas = new Set(daCopia.map(({ entity_id }) => entity_id));
+  const daFila = versoesPorSair(visao).filter(({ entityId }) => !conhecidas.has(entityId));
+  const ler = (
+    id: string,
+    version: number,
+    campos: Record<string, unknown>,
+    criada: string,
+  ): VersaoNoAparelho => ({
+    id,
+    version: Math.max(1, version),
+    note_id: texto(campos.note_id),
+    title: texto(campos.title),
+    content: typeof campos.content === "string" ? campos.content : null,
+    // Sem canal, o texto saiu deste Mac e ainda não voltou na cópia.
+    written_channel: texto(campos.written_channel, "mac"),
+    created_at: texto(campos.created_at, criada),
+  });
+  return [
+    ...daCopia.map((r) => ler(r.entity_id, r.version, r.fields, "")),
+    ...daFila.map(({ entityId, changes, criadaEm }) =>
+      ler(
+        entityId,
+        1,
+        Object.fromEntries(Object.entries(changes).map(([campo, { next }]) => [campo, next])),
+        criadaEm,
+      ),
+    ),
+  ];
+}
+
+/**
+ * O texto que o serviço recusou porque a nota mudou: o que se escreveu aqui por cima do que a
+ * cópia tem. Nulo quando algo além do texto está junto, ou quando o documento não está à mão.
+ */
+export function textoRecusado(visao: Visao, id: string) {
+  const dela = visao.pendencias.filter(
+    (p) => ehDeNota(p.command) && p.entityId === id && p.estado !== "recebido",
+  );
+  const ultima = dela.at(-1);
+  if (!ultima || dela.some((p) => p.command !== "salvarNota" && p.command !== "criarNota")) {
+    return null;
+  }
+  const registro = visao.registros.find((r) => r.type === "nota" && r.entity_id === id);
+  const escrito = (campo: "title" | "content") => {
+    const daFila = dela.findLast((p) => typeof p.changes[campo]?.next === "string");
+    return daFila?.changes[campo]?.next ?? registro?.fields[campo];
+  };
+  const [title, content] = [escrito("title"), escrito("content")];
+  return typeof title === "string" && typeof content === "string"
+    ? { title, content, operacao: ultima.operationId, criadaEm: ultima.criadaEm }
+    : null;
+}
+
+/** As notas com um texto que a fila levou e o serviço recusou por a nota ter mudado. */
+export const notasRecusadas = ({ pendencias }: Visao) => [
+  ...new Set(
+    pendencias
+      .filter(
+        (p) =>
+          p.command === "salvarNota" &&
+          p.estado === "conflito" &&
+          p.recibo?.code === "versao_antiga",
+      )
+      .map((p) => p.entityId),
+  ),
+];
 
 const linhaDe = (conteudo: string, anterior: string) => {
   const lido = lerDocumento(conteudo);
@@ -222,15 +320,23 @@ export function notasDoMotor(visao: Visao): LinhasDeNotas {
     }))
     // Os novos, ainda sem data do serviço, ficam no fim, como lá.
     .sort((um, outro) => um.created_at.localeCompare(outro.created_at));
-  return { cadernos, notas };
+  return { cadernos, notas, versoes: versoesDoMotor(visao) };
 }
+
+const quantas = (versoes: readonly VersaoNoAparelho[], id: string) =>
+  versoes.filter(({ note_id }) => note_id === id).length;
 
 function naLista(
   { content: _, created_at: __, ...nota }: NotaNoAparelho,
-  cadernos: readonly CadernoNoAparelho[],
+  { cadernos, versoes }: LinhasDeNotas,
 ): NotaNaLista {
   const caderno = cadernos.find(({ id }) => id === nota.notebook_id);
-  return { ...nota, notebook_id: caderno?.id ?? null, notebook_name: caderno?.name ?? null };
+  return {
+    ...nota,
+    notebook_id: caderno?.id ?? null,
+    notebook_name: caderno?.name ?? null,
+    versoes: quantas(versoes, nota.id),
+  };
 }
 
 const maisNovaAntes = (uma: NotaNaLista, outra: NotaNaLista) =>
@@ -240,7 +346,7 @@ export function cadernos(linhas: LinhasDeNotas): ResumoDosCadernos {
   const ativas = linhas.notas.filter(({ archived }) => !archived);
   const contagem = new Map<string | null, number>();
   for (const nota of ativas) {
-    const { notebook_id } = naLista(nota, linhas.cadernos);
+    const { notebook_id } = naLista(nota, linhas);
     contagem.set(notebook_id, (contagem.get(notebook_id) ?? 0) + 1);
   }
   return {
@@ -258,7 +364,7 @@ export function cadernos(linhas: LinhasDeNotas): ResumoDosCadernos {
 export function notas(linhas: LinhasDeNotas, filtro: Record<string, string> = {}) {
   const { notebook, archived } = filtroDeNotas.parse(filtro);
   const items = linhas.notas
-    .map((nota) => naLista(nota, linhas.cadernos))
+    .map((nota) => naLista(nota, linhas))
     .filter(
       (nota) =>
         nota.archived === (archived === "true") &&
@@ -271,8 +377,28 @@ export function notas(linhas: LinhasDeNotas, filtro: Record<string, string> = {}
 export function nota(linhas: LinhasDeNotas, { id }: { id: string }): NotaLida | null {
   const achada = linhas.notas.find((item) => item.id === id);
   if (!achada) return null;
-  const { first_line: _, ...campos } = naLista(achada, linhas.cadernos);
+  const { first_line: _, ...campos } = naLista(achada, linhas);
   return { ...campos, content: achada.content, created_at: achada.created_at };
+}
+
+export function versoesDaNota(linhas: LinhasDeNotas, { id }: { id: string }): VersoesDaNota {
+  const achada = linhas.notas.find((item) => item.id === id);
+  if (!achada) return { nota: null, items: [] };
+  return {
+    nota: {
+      id,
+      version: achada.version,
+      title: achada.title,
+      content: achada.content,
+      changed_at: achada.changed_at,
+      // A cópia não diz em que aparelho a nota foi mudada.
+      changed_channel: "",
+    },
+    items: linhas.versoes
+      .filter(({ note_id }) => note_id === id)
+      .sort((um, outro) => um.created_at.localeCompare(outro.created_at))
+      .map(({ note_id: _, ...versao }) => versao),
+  };
 }
 
 /**
@@ -280,14 +406,30 @@ export function nota(linhas: LinhasDeNotas, { id }: { id: string }): NotaLida | 
  * outra página, que a fila só edita, não entra na lista.
  */
 export function comAsPorSair(
-  nome: "cadernos" | "notas" | "nota",
+  nome: "cadernos" | "notas" | "nota" | "versoesDaNota",
   resposta: unknown,
   visao: Visao,
   parametros: Record<string, string> = {},
 ): unknown {
+  if (!haNotaPorSair(visao)) return resposta;
   const filas = porSair(visao);
-  if (!filas.size) return resposta;
   const daqui = notasDoMotor(visao);
+  const novas = versoesPorSair(visao).map(({ entityId }) => entityId);
+  const daFila = daqui.versoes.filter(({ id }) => novas.includes(id));
+  const somarVersoes = <T extends { id: string; versoes: number }>(item: T) => ({
+    ...item,
+    versoes: item.versoes + quantas(daFila, item.id),
+  });
+
+  if (nome === "versoesDaNota") {
+    const lidas = resposta as VersoesDaNota;
+    const id = parametros.id ?? "";
+    const vistas = new Set(lidas.items.map((item) => item.id));
+    const aqui = versoesDaNota(daqui, { id }).items.filter(
+      (item) => novas.includes(item.id) && !vistas.has(item.id),
+    );
+    return { ...lidas, items: [...lidas.items, ...aqui] };
+  }
 
   if (nome === "cadernos") {
     const lidos = resposta as ResumoDosCadernos;
@@ -312,9 +454,9 @@ export function comAsPorSair(
   if (nome === "nota") {
     const id = parametros.id ?? "";
     const dela = filas.get(id);
-    if (!dela) return resposta;
+    if (!dela) return resposta && somarVersoes(resposta as NotaLida);
     if (!resposta) return nota(daqui, { id });
-    const { notebook_name, ...lida } = resposta as NotaLida;
+    const { notebook_name, ...lida } = somarVersoes(resposta as NotaLida);
     const depois = aplicar(id, { ...lida, first_line: "" }, dela);
     if (!depois) return null;
     const { first_line: _, ...campos } = depois;
@@ -338,19 +480,19 @@ export function comAsPorSair(
       const { notebook_name, ...campos } = chegada;
       const depois = aplicar(id, { ...campos, content: null, created_at: "" }, operacoes);
       if (!depois) return [];
-      const item = naLista(depois, daqui.cadernos);
+      const item = { ...naLista(depois, daqui), versoes: chegada.versoes };
       const mesmo = depois.notebook_id === chegada.notebook_id;
       return [mesmo ? { ...item, notebook_id: chegada.notebook_id, notebook_name } : item];
     }
     const nasceu = operacoes.some(({ command }) => command === "criarNota");
     const local = nasceu && daqui.notas.find((item) => item.id === id);
-    return local ? [naLista(local, daqui.cadernos)] : [];
+    return local ? [{ ...naLista(local, daqui), versoes: 0 }] : [];
   });
   return {
     ...lidas,
-    items: [...lidas.items.filter(({ id }) => !filas.has(id)), ...mudadas.filter(doFiltro)].sort(
-      maisNovaAntes,
-    ),
+    items: [...lidas.items.filter(({ id }) => !filas.has(id)), ...mudadas.filter(doFiltro)]
+      .map(somarVersoes)
+      .sort(maisNovaAntes),
   };
 }
 

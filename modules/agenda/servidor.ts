@@ -52,6 +52,9 @@ import {
 } from "./lib/persistencia.ts";
 import { detalheDaReserva, podeLerTitulos, preencherTitulos } from "./lib/titulos.ts";
 
+export { type CompromissoProprio, compromissosDaAgenda } from "./lib/para-avisos.ts";
+export { eventoProprioExiste, temCompromissoAdiante } from "./lib/persistencia.ts";
+
 const ESCREVER = "agenda.escrever";
 const LER = "agenda.ler";
 

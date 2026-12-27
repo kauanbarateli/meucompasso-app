@@ -39,6 +39,10 @@ const MENSAGEM_GRANDE =
   "A nota passou do limite. Copie o texto ou divida em mais de uma nota para guardar.";
 const MENSAGEM_MUDOU = "A nota mudou em outro lugar. O seu texto continua aqui.";
 const MENSAGEM_EXCLUIDA = "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.";
+const MENSAGEM_NAO_GUARDOU =
+  "A nota mudou em outro lugar, e o seu texto ainda não foi guardado. Não feche antes de tentar de novo.";
+/** O Mac já guardou o texto recusado como outra versão antes de responder. */
+export const GUARDADA_A_PARTE = "guardada_a_parte";
 const MENSAGEM_PARADA =
   "Há um envio desta nota esperando você em Envio deste Mac. Resolva lá primeiro.";
 
@@ -54,12 +58,15 @@ export function criarSalvamento({
   nota,
   operar,
   enviar,
+  novaVersao,
   aoMudar,
 }: {
   nota: NotaEmEdicao;
   /** Monta o envelope uma vez: o reenvio sem resposta repete a mesma operação. */
   operar: (comando: Comando, depoisDe: string | null) => Operacao;
   enviar: (operacao: Operacao) => Promise<Recibo>;
+  /** O identificador da versão que guarda o texto recusado. */
+  novaVersao: () => string;
   aoMudar: () => void;
 }) {
   let salvo: Rascunho = { title: nota.title, content: nota.content };
@@ -74,6 +81,10 @@ export function criarSalvamento({
     ? { tipo: "parada", mensagem: MENSAGEM_PARADA }
     : null;
   let naFila = nota.fila !== undefined;
+  /** O segundo comando, guardado antes do envio: repetir leva o mesmo identificador. */
+  let recusada: { operacao: Operacao; rascunho: Rascunho } | null = null;
+  /** O texto recusado já está guardado como outra versão: a tela passa à comparação. */
+  let aParte = false;
   let envio: Promise<void> | null = null;
   let parado: ReturnType<typeof setTimeout> | undefined;
   let semPausa: ReturnType<typeof setTimeout> | undefined;
@@ -173,6 +184,53 @@ export function criarSalvamento({
     }
   }
 
+  /**
+   * Quem chegou primeiro fica na nota; o texto desta tela vai à parte, num comando próprio. Até
+   * o recibo dele, o texto continua pendente, e a tela segura quem quer sair (ADR 0093).
+   */
+  async function guardarAParte(): Promise<void> {
+    if (!recusada) {
+      const rascunho = atual;
+      const comando: Comando = {
+        command: "guardarVersaoDaNota",
+        entity_id: novaVersao(),
+        observed_version: null,
+        changes: {
+          note_id: { next: nota.id },
+          title: { next: rascunho.title },
+          content: { next: rascunho.content },
+        },
+      };
+      recusada = { operacao: operar(comando, null), rascunho };
+    }
+    const { operacao, rascunho } = recusada;
+    const guardada = () => {
+      recusada = null;
+      salvo = rascunho;
+      aParte = true;
+      problema = { tipo: "mudou", mensagem: MENSAGEM_MUDOU };
+    };
+    /** O que foi digitado enquanto o comando ia sai em outra versão. */
+    const oResto = () => (textoPendente() ? guardarAParte() : undefined);
+    try {
+      const recibo = await enviar(operacao);
+      if (recibo.result === "applied") {
+        guardada();
+        await oResto();
+      } else {
+        // Recusado, o mesmo pedido teria a mesma resposta: a próxima tentativa é outra.
+        recusada = null;
+        problema = { tipo: "mudou", mensagem: recibo.message ?? MENSAGEM_NAO_GUARDOU };
+      }
+    } catch (erro) {
+      if (erro instanceof FalhaGuardadaNaFila) {
+        naFila = true;
+        guardada();
+        await oResto();
+      } else problema = { tipo: "mudou", mensagem: MENSAGEM_NAO_GUARDOU };
+    }
+  }
+
   async function enviarPendencia() {
     // Sem nada a organizar, o texto sai na mesma hora: ao fechar, não há passo seguinte garantido.
     if (organizacao) await concluirOrganizacao();
@@ -195,6 +253,12 @@ export function criarSalvamento({
         problema = null;
       } else if (recibo.result === "conflict") {
         problema = { tipo: "mudou", mensagem: MENSAGEM_MUDOU };
+        if (recibo.code === GUARDADA_A_PARTE) {
+          salvo = pedido.rascunho;
+          aParte = true;
+        }
+        // O que foi digitado enquanto a resposta vinha vai junto.
+        if (textoPendente()) await guardarAParte();
       } else if (recibo.code === "nao_encontrado") {
         problema = { tipo: "excluida", mensagem: MENSAGEM_EXCLUIDA };
       } else {
@@ -219,10 +283,10 @@ export function criarSalvamento({
   function disparar(): Promise<void> {
     desarmar();
     if (envio) return envio;
-    if (problema?.tipo === "mudou" || problema?.tipo === "parada" || !pendente()) {
-      return Promise.resolve();
-    }
-    envio = enviarPendencia().finally(() => {
+    if (problema?.tipo === "parada" || !pendente()) return Promise.resolve();
+    // Depois da recusa, o que falta é só guardar o texto à parte.
+    const trabalho = problema?.tipo === "mudou" ? guardarAParte() : enviarPendencia();
+    envio = trabalho.finally(() => {
       envio = null;
       // O tempo de um texto novo venceu durante o envio: ele vai agora.
       if (!problema && !parado && pendente()) void disparar();
@@ -278,6 +342,7 @@ export function criarSalvamento({
     versao: () => versao,
     caderno: () => caderno,
     problema: () => problema,
+    aParte: () => aParte,
     pendente,
     situacao(): Situacao {
       if (envio) return "salvando";

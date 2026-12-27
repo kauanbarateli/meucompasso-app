@@ -20,6 +20,13 @@ interface Tabelas {
     first_line: string;
     archived: Generated<boolean>;
   };
+  note_versions: Omit<Carimbos, "deleted_at"> & {
+    note_id: string;
+    title: string;
+    content: string;
+    written_channel: Canal;
+    resolved_at: Date | string | null;
+  };
 }
 
 /** A transação do serviço, com os tipos das tabelas deste módulo. */
@@ -30,3 +37,7 @@ export const notasDoTitular = (contexto: Contexto) =>
   tabelas(contexto).selectFrom("notes").where("notes.owner_id", "=", contexto.titular);
 export const cadernosDoTitular = (contexto: Contexto) =>
   tabelas(contexto).selectFrom("notebooks").where("notebooks.owner_id", "=", contexto.titular);
+export const versoesDoTitular = (contexto: Contexto) =>
+  tabelas(contexto)
+    .selectFrom("note_versions")
+    .where("note_versions.owner_id", "=", contexto.titular);

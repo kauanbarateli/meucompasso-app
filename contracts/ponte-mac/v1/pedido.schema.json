@@ -17,6 +17,7 @@
     { "$ref": "#/$defs/drive" },
     { "$ref": "#/$defs/saida" },
     { "$ref": "#/$defs/atualizacao" },
+    { "$ref": "#/$defs/alertas" },
     { "$ref": "#/$defs/diagnostico" }
   ],
   "$defs": {
@@ -430,6 +431,18 @@
         "contract": { "const": "ponte-mac/v1" },
         "type": { "const": "atualizacao" },
         "action": { "enum": ["situacao", "atualizar", "adiar"] }
+      }
+    },
+    "alertas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "alertas" },
+        "action": {
+          "enum": ["situacao", "pedir", "ligar", "desligar", "mostrarTitulo", "esconderTitulo"]
+        }
       }
     },
     "linhaDoMotor": {

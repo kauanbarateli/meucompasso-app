@@ -208,6 +208,7 @@ export default {
         "Se você usar o {produto} no Mac, ele guarda no próprio Mac uma cópia cifrada das suas tarefas, hábitos, cadernos e notas, para você ler sem internet. A chave fica no Chaveiro do Mac.",
         "Também ficam ali, cifradas, as mudanças feitas sem internet que ainda não foram enviadas, inclusive o texto das capturas e das notas.",
         "A cópia não entra no backup do Mac. Ela é apagada quando você sai da conta pelo aplicativo ou quando o serviço confirma que a conta foi excluída. Se outra conta entrar sem você sair, a cópia da anterior continua no Mac, separada.",
+        "Com os alertas ligados, o app guarda ali, cifrada, a relação dos seus próximos avisos, e o macOS guarda a hora de cada um e o texto: “Você tem um aviso”, ou o título, se você escolher mostrar. Os alertas agendados saem quando você sai da conta, quando outra conta entra ou quando você os desliga.",
       ],
     },
     {
@@ -341,6 +342,12 @@ export default {
           paraQue: "Guardar e mostrar o que você escreveu.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar uma nota até o 30º dia após a exclusão. A limpeza diária apaga a nota em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "A outra versão de uma nota que mudou em dois aparelhos: o título e o texto.",
+          paraQue: "Guardar o que você escreveu até você escolher qual versão fica.",
+          prazo:
+            "Até você escolher. A que não ficar pode ser recuperada por 30 dias, e a limpeza diária a apaga em até 33 dias após a escolha.",
         },
         {
           nome: "Os seus hábitos: o nome, o ícone e o dia em que começaram.",

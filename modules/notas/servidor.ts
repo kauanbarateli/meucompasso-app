@@ -41,7 +41,8 @@ import {
   PRAZO_DAS_EXCLUIDAS,
 } from "./lib/entidade.ts";
 import { inventario } from "./lib/inventario.ts";
-import { cadernosDoTitular, notasDoTitular, tabelas } from "./lib/tabelas.ts";
+import { cadernosDoTitular, notasDoTitular, tabelas, versoesDoTitular } from "./lib/tabelas.ts";
+import { comandosDeVersao, consultasDeVersao, versoesQueAcompanham } from "./lib/versoes.ts";
 
 const LER = "notas.ler";
 const ESCREVER = "notas.escrever";
@@ -114,6 +115,7 @@ const excluirNota: ComandoComImpedimento = {
   operacao: "excluir",
   entidade: nota,
   capacidade: ESCREVER,
+  tambemMudam: (contexto, id) => versoesQueAcompanham(contexto, [id]),
 };
 
 const desfazerCriacaoDeNota: ComandoComImpedimento = {
@@ -127,6 +129,7 @@ const restaurarNota: ComandoComImpedimento = {
   entidade: notaParaRestaurar,
   capacidade: ESCREVER,
   campos: restauracaoDeNota,
+  tambemMudam: (contexto, id) => versoesQueAcompanham(contexto, [id]),
 };
 
 const criarCaderno: ComandoComImpedimento = {
@@ -161,11 +164,19 @@ const excluirCaderno: ComandoComImpedimento = {
       .where("deleted_at", "is", null)
       .orderBy("id")
       .execute();
-    return linhas.map((linha) => ({
+    const mudadas = linhas.map((linha) => ({
       tipo: "nota",
       id: linha.id as Id,
       versao: paraExcluidas ? linha.version + 1 : linha.version,
     }));
+    if (!paraExcluidas) return mudadas;
+    return [
+      ...mudadas,
+      ...(await versoesQueAcompanham(
+        contexto,
+        mudadas.map(({ id }) => id),
+      )),
+    ];
   },
   async impedimento(contexto, id, campos: Campos) {
     const destino = campos.notes_to as string;
@@ -195,6 +206,18 @@ const colunasDaLista = [
   "notes.changed_at",
   "notes.archived",
 ] as const;
+
+/** Quantas versões esperam escolha: é o que a lista marca como "Duas versões". */
+const comVersoes = (contexto: Contexto) =>
+  comCaderno(contexto).select((e) =>
+    e
+      .selectFrom("note_versions")
+      .select((v) => v.fn.countAll<string>().as("total"))
+      .where("note_versions.owner_id", "=", contexto.titular)
+      .whereRef("note_versions.note_id", "=", "notes.id")
+      .where("note_versions.resolved_at", "is", null)
+      .as("versoes"),
+  );
 
 const cadernos: Consulta<Record<string, never>, unknown> = {
   capacidade: LER,
@@ -229,7 +252,7 @@ const notas: Consulta<
   capacidade: LER,
   entrada: filtroDeNotas,
   async carregar(contexto, { notebook, archived }) {
-    let consulta = comCaderno(contexto)
+    let consulta = comVersoes(contexto)
       .select(colunasDaLista)
       .where("notes.deleted_at", "is", null)
       .where("notes.archived", "=", archived === "true");
@@ -241,9 +264,11 @@ const notas: Consulta<
       .limit(LIMITES.lista + 1)
       .execute();
     return {
-      items: linhas
-        .slice(0, LIMITES.lista)
-        .map((linha) => ({ ...linha, changed_at: quando(linha.changed_at) })),
+      items: linhas.slice(0, LIMITES.lista).map((linha) => ({
+        ...linha,
+        changed_at: quando(linha.changed_at),
+        versoes: Number(linha.versoes),
+      })),
       mais: linhas.length > LIMITES.lista,
     };
   },
@@ -254,15 +279,16 @@ const notaAberta: Consulta<{ id: string }, unknown> = {
   capacidade: LER,
   entrada: notaPedida,
   async carregar(contexto, { id }) {
-    const linha = await comCaderno(contexto)
+    const linha = await comVersoes(contexto)
       .select([...colunasDaLista, "notes.content", "notes.created_at"])
       .where("notes.id", "=", id)
       .where("notes.deleted_at", "is", null)
       .executeTakeFirst();
     if (!linha) return null;
-    const { first_line: _, content, changed_at, created_at, ...campos } = linha;
+    const { first_line: _, content, changed_at, created_at, versoes, ...campos } = linha;
     return {
       ...campos,
+      versoes: Number(versoes),
       content: "documento" in lerDocumento(content) ? content : null,
       changed_at: quando(changed_at),
       created_at: quando(created_at),
@@ -403,11 +429,44 @@ const linhasDasNotas = parteDaContaPorId(
   },
 );
 
+const linhasDasVersoes = parteDaContaPorId(
+  "versoes_de_notas",
+  (contexto) =>
+    versoesDoTitular(contexto).select([
+      "id",
+      "version",
+      "note_id",
+      "title",
+      "content as document",
+      "written_channel",
+      "resolved_at",
+      "created_at",
+      "changed_at",
+      "changed_channel",
+    ]),
+  "id",
+  {
+    data: "created_at",
+    leitura: {
+      titulo: "Versões de notas",
+      arquivo: "versoes-de-notas",
+      omitir: ["document", "note_id"],
+      campos: {
+        title: { rotulo: "Título" },
+        text: { rotulo: "Texto" },
+        written_channel: { rotulo: "Escrita em", codigos: CANAIS, valores: canais },
+        resolved_at: { rotulo: "Escolhida em", formato: "instante" },
+        ...carimbos,
+      },
+    },
+  },
+);
+
 /** A cópia leva o documento como guardado e, para ler, o texto corrido dele. */
-const notasNaCopia: ParteDosDadosDaConta = {
-  ...linhasDasNotas,
+const comTextoCorrido = (parte: ParteDosDadosDaConta): ParteDosDadosDaConta => ({
+  ...parte,
   async ler(contexto, depois, limite) {
-    const pagina = await linhasDasNotas.ler(contexto, depois, limite);
+    const pagina = await parte.ler(contexto, depois, limite);
     return {
       ...pagina,
       linhas: pagina.linhas.map((linha) => {
@@ -416,7 +475,9 @@ const notasNaCopia: ParteDosDadosDaConta = {
       }),
     };
   },
-};
+});
+const notasNaCopia = comTextoCorrido(linhasDasNotas);
+const versoesNaCopia = comTextoCorrido(linhasDasVersoes);
 
 async function tudoDe(contexto: Contexto, parte: ParteDosDadosDaConta) {
   const linhas: object[] = [];
@@ -440,18 +501,26 @@ export const notasNoServidor = definirServidor({
     excluirNota,
     restaurarNota,
     desfazerCriacaoDeNota,
+    ...comandosDeVersao,
     criarCaderno,
     renomearCaderno,
     excluirCaderno,
   },
-  consultas: { cadernos, notas, nota: notaAberta, notasExcluidas },
+  consultas: { cadernos, notas, nota: notaAberta, notasExcluidas, ...consultasDeVersao },
   copia: [
     { tipo: "caderno", consulta: "cadernos", vista: "sync_notebook_records" },
     { tipo: "nota", consulta: "notas", vista: "sync_note_records" },
+    { tipo: "versao_de_nota", consulta: "versoesDaNota", vista: "sync_note_version_records" },
   ],
   excluidos: {
     prazoEmDias: PRAZO_DAS_EXCLUIDAS,
     async apagarAnteriores(contexto, limite) {
+      // O que sobrou de uma escolha tem o mesmo prazo.
+      await tabelas(contexto)
+        .deleteFrom("note_versions")
+        .where("owner_id", "=", contexto.titular)
+        .where("resolved_at", "<", sql<Date>`${limite}`)
+        .execute();
       await tabelas(contexto)
         .deleteFrom("notes")
         .where("owner_id", "=", contexto.titular)
@@ -476,15 +545,16 @@ export const notasNoServidor = definirServidor({
     },
   },
   dadosDaConta: {
-    partes: [cadernosNaCopia, notasNaCopia],
+    partes: [cadernosNaCopia, notasNaCopia, versoesNaCopia],
     async exportar(contexto: Contexto) {
       return {
         cadernos: await tudoDe(contexto, cadernosNaCopia),
         notas: await tudoDe(contexto, notasNaCopia),
+        versoes_de_notas: await tudoDe(contexto, versoesNaCopia),
       };
     },
     async excluir(contexto: Contexto) {
-      for (const tabela of ["notes", "notebooks"] as const) {
+      for (const tabela of ["note_versions", "notes", "notebooks"] as const) {
         await tabelas(contexto)
           .deleteFrom(tabela)
           .where("owner_id", "=", contexto.titular)

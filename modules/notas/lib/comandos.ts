@@ -43,6 +43,22 @@ export const excluirNota = (id: string, versao: number): Comando => ({
   changes: {},
 });
 
+export const escolherVersao = (
+  versao: { id: string; version: number },
+  escolha: "nota" | "recusada" | "duas",
+  notaVista: number | null,
+  novaNota: string | null,
+): Comando => ({
+  command: "escolherVersaoDaNota",
+  entity_id: versao.id,
+  observed_version: versao.version,
+  changes: {
+    escolha: { seen: null, next: escolha },
+    nota_vista: { seen: null, next: notaVista },
+    nova_nota_id: { seen: null, next: novaNota },
+  },
+});
+
 export const restaurarNota = (id: string, versao: number): Comando => ({
   command: "restaurarNota",
   entity_id: id,

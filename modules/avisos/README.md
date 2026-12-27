@@ -7,7 +7,9 @@ A central é o registro oficial dos avisos; Mac e e-mail serão canais que parte
 - `dominio`: as regras puras de horário, central e prévia do fuso.
 - `contrato`: formatos dos comandos e das respostas.
 - `interface`: `SinoDeAvisos` (com a Central), `avisoDaTarefa` para a folha da tarefa, `AjustesDeAvisos` e `PreviaDosAvisos` para a troca de fuso. Quem monta o aplicativo diz onde cada tipo abre o seu item.
-- `servidor`: `criarAvisosNoServidor({ fontes, ids })`. Quem tem prazo implementa `FonteDeAvisos`, e o aplicativo liga; o módulo não importa o outro. Se a hora do aviso é um campo do item, como na conta a pagar, a fonte dá `escolha` e `itensComAviso`, e não há pedido à parte.
+- `servidor`: `criarAvisosNoServidor({ fontes, compromissos, ids, registrar })`. Quem tem prazo implementa `FonteDeAvisos`, e o aplicativo liga; o módulo não importa o outro. Se a hora do aviso é um campo do item, como na conta a pagar, a fonte dá `escolha` e `itensComAviso`, e não há pedido à parte.
+
+- `interface` também dá `AvisoNoEvento`, a antecedência de um evento próprio.
 
 ## Fila
 
@@ -27,3 +29,5 @@ Com a tela parada o sino não consulta: marca a próxima leitura para a hora do 
 - **Adiar muda a mesma ocorrência.** O horário original continua gravado.
 
 - **Canal de e-mail:** desligado por padrão para contas a pagar; a central continua independente. O toque grava a intenção na mesma transação. A reserva relê o item e a preferência e pede à Conta a elegibilidade do endereço. O cancelamento por link desliga só o e-mail. A suspensão será incluída nessa checagem quando LG-02 entrar ([ADR 0083](../../docs/adr/0083-aviso-de-conta-por-email.md)).
+
+- **Compromisso** ([ADR 0094](../../docs/adr/0094-aviso-antes-de-compromisso.md)): chega por `FonteDeCompromissos`. Desligado, 5, 10, 15 ou 30 minutos, ligado com 10; o evento próprio pode ter outra antecedência, nenhuma ou voltar à geral (`padrao`), e o convite do Google segue a geral. A marca é o começo, e não a antecedência. O que já começou não avisa. A fila olha as próximas 48 horas quando algo muda, na hora de cada toque e uma vez por dia; trocar o fuso não move esses avisos.

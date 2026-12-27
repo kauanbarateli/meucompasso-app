@@ -196,6 +196,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
   };
   const criarOrcamento: ComandoComImpedimento = {
     operacao: "criar",
+    acaoUtil: true,
     entidade: orcamento,
     ...ESCRITA,
     campos: orcamentoNovo,
@@ -204,6 +205,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
   };
   const registrarAporte: ComandoComImpedimento = {
     operacao: "criar",
+    acaoUtil: true,
     entidade: aporte,
     ...ESCRITA,
     campos: aporteNovo,
@@ -329,12 +331,20 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       criarOrcamento,
       editarOrcamento: {
         operacao: "editar",
+        acaoUtil: true,
         entidade: orcamento,
         ...ESCRITA,
         campos: orcamentoEditado,
         sigilosos,
       },
-      criarMeta: { operacao: "criar", entidade: meta, ...ESCRITA, campos: metaNova, sigilosos },
+      criarMeta: {
+        operacao: "criar",
+        acaoUtil: true,
+        entidade: meta,
+        ...ESCRITA,
+        campos: metaNova,
+        sigilosos,
+      },
       editarMeta: {
         operacao: "editar",
         entidade: meta,

@@ -16,15 +16,19 @@ import {
   preferenciaNova,
   vista,
 } from "./contrato.ts";
-import { ANTECEDENCIAS, DIAS_DE_HISTORICO } from "./dominio.ts";
+import { ANTECEDENCIAS, ANTECEDENCIAS_DE_COMPROMISSO, DIAS_DE_HISTORICO } from "./dominio.ts";
 import { consultas } from "./lib/consultas.ts";
 import { entidades } from "./lib/entidades.ts";
-import type { FonteDeAvisos } from "./lib/fontes.ts";
+import type { FonteDeAvisos, FonteDeCompromissos } from "./lib/fontes.ts";
 import { inventario } from "./lib/inventario.ts";
 import { tabelas } from "./lib/tabelas.ts";
 import { trabalho } from "./lib/trabalho.ts";
 
-export type { FonteDeAvisos } from "./lib/fontes.ts";
+export type {
+  CompromissoDaFonte,
+  FonteDeAvisos,
+  FonteDeCompromissos,
+} from "./lib/fontes.ts";
 
 type ConsultaDaReserva = (
   consulta: string,
@@ -94,13 +98,17 @@ const ESCRITA = { soNoAplicativo: true, capacidadeDoAplicativo: ESCREVER } as co
 
 export function criarAvisosNoServidor({
   fontes,
+  compromissos,
   ids,
+  registrar,
 }: {
   fontes: readonly FonteDeAvisos[];
+  compromissos?: FonteDeCompromissos;
   ids: GeradorDeIds;
+  registrar?: (registro: Record<string, string | number>) => void;
 }) {
   const porTipo = new Map(fontes.map((fonte) => [fonte.tipo, fonte]));
-  const meios = { fontes: porTipo, ids };
+  const meios = { fontes: porTipo, compromissos, ids, registrar };
   const e = entidades(meios);
 
   const escolher = (operacao: "criar" | "editar"): ComandoComImpedimento => ({
@@ -137,9 +145,9 @@ export function criarAvisosNoServidor({
       criarPreferenciaDeAviso: preferir("criar"),
       editarPreferenciaDeAviso: preferir("editar"),
     },
-    consultas: consultas(porTipo),
+    consultas: consultas(porTipo, compromissos),
     // Cada fonte e a conta, por causa do fuso. Quem muda o registro não conhece os avisos.
-    acompanha: [...porTipo.keys(), "conta"],
+    acompanha: [...new Set([...porTipo.keys(), ...(compromissos?.acompanha ?? []), "conta"])],
     trabalho: trabalho(meios),
     excluidos: {
       prazoEmDias: DIAS_DE_HISTORICO,
@@ -171,10 +179,14 @@ export function criarAvisosNoServidor({
             item_id: { rotulo: "Identificador do item" },
             lead: {
               rotulo: "Antecedência",
-              codigos: [...ANTECEDENCIAS],
+              codigos: [...new Set([...ANTECEDENCIAS, ...ANTECEDENCIAS_DE_COMPROMISSO, "padrao"])],
               valores: {
+                padrao: "A preferência geral",
                 na_hora: "Na hora",
+                "5_minutos": "5 minutos antes",
                 "10_minutos": "10 minutos antes",
+                "15_minutos": "15 minutos antes",
+                "30_minutos": "30 minutos antes",
                 "1_hora": "1 hora antes",
                 "1_dia": "1 dia antes",
               },
@@ -189,6 +201,16 @@ export function criarAvisosNoServidor({
             item_type: { rotulo: "Tipo" },
             enabled: { rotulo: "Ligado" },
             email_enabled: { rotulo: "E-mail ligado" },
+            lead: {
+              rotulo: "Antecedência dos compromissos",
+              codigos: [...ANTECEDENCIAS_DE_COMPROMISSO],
+              valores: {
+                "5_minutos": "5 minutos antes",
+                "10_minutos": "10 minutos antes",
+                "15_minutos": "15 minutos antes",
+                "30_minutos": "30 minutos antes",
+              },
+            },
           },
         },
       },
@@ -220,7 +242,7 @@ export function criarAvisosNoServidor({
             .execute(),
           tipos: await banco
             .selectFrom("notice_types")
-            .select(["id", "version", "item_type", "enabled", "email_enabled"])
+            .select(["id", "version", "item_type", "enabled", "email_enabled", "lead"])
             .where("owner_id", "=", titular)
             .orderBy("item_type")
             .execute(),

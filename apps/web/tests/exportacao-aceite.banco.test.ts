@@ -243,6 +243,7 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.captures",
       "public.notebooks",
       "public.notes",
+      "public.note_versions",
       ...Object.keys(TABELAS_TECNICAS),
     ].sort(),
   );

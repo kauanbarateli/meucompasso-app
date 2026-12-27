@@ -63,6 +63,11 @@ public enum PedidoDeAtualizacao: String, Sendable, Equatable {
     case situacao, atualizar, adiar
 }
 
+/// Os alertas deste Mac: a permissão do macOS e as duas escolhas da pessoa.
+public enum PedidoDeAlertas: String, Sendable, Equatable {
+    case situacao, pedir, ligar, desligar, mostrarTitulo, esconderTitulo
+}
+
 public enum PedidoDaPonte: Sendable, Equatable {
     case consultar(nome: String, parametros: [String: String] = [:])
     /// A tela pergunta para qual conta foi montada. Não diz nada: quem sabe é o app.
@@ -79,6 +84,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case drive(PedidoDoDrive)
     case saida(PedidoDeSaida)
     case atualizacao(PedidoDeAtualizacao)
+    case alertas(PedidoDeAlertas)
 }
 
 public enum Ponte {
@@ -115,6 +121,7 @@ public enum Ponte {
         ],
         "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
         "nota": ["id": formatoDeIdentificador],
+        "versoesDaNota": ["id": formatoDeIdentificador],
         "notas": ["notebook": "quick|" + formatoDeIdentificador, "archived": "true|false"],
         "previaDosAvisos": ["fuso": "[A-Za-z0-9_+/-]{1,64}"],
         "reservasDaTarefa": ["id": formatoDeIdentificador],
@@ -206,6 +213,11 @@ public enum Ponte {
                 let acao = (pedido["action"] as? String).flatMap(PedidoDeAtualizacao.init(rawValue:))
             else { throw RecusaDaPonte.campoInvalido }
             return .atualizacao(acao)
+        case "alertas":
+            guard campos(pedido, ["contract", "type", "action"]),
+                let acao = (pedido["action"] as? String).flatMap(PedidoDeAlertas.init(rawValue:))
+            else { throw RecusaDaPonte.campoInvalido }
+            return .alertas(acao)
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)

@@ -32,6 +32,7 @@ enum RespostaDoContrato {
         "nota_grande": "A nota passou do limite. Divida o texto em mais de uma nota.",
         "documento_invalido": "Não foi possível guardar esta formatação.",
         "nota_vazia": "Escreva alguma coisa para guardar a nota.",
+        "nota_excluida": "Esta nota foi excluída em outro lugar. Copie o texto antes de sair.",
         "caderno_indisponivel": "Este caderno não existe mais.",
         "foto_indisponivel": "Esta foto ainda não está pronta.",
         "sem_permissao": "Este acesso não permite essa ação.",
@@ -281,7 +282,7 @@ enum RespostaDoContrato {
     private static let camposDaNota: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto,
         "notebook_id": .nulavel(identificador), "notebook_name": .nulavel(.texto),
-        "changed_at": instante, "archived": .logico,
+        "changed_at": instante, "archived": .logico, "versoes": .inteiro,
     ]
     private static let notaNaLista = Formato.objeto(camposDaNota.merging(["first_line": .texto]) { $1 })
     private static let notaAberta = Formato.objeto(
@@ -289,6 +290,20 @@ enum RespostaDoContrato {
     private static let notaExcluida = Formato.objeto([
         "id": identificador, "version": .positivo, "title": .texto, "first_line": .texto,
         "deleted_at": instante, "notebook_name": .nulavel(.texto), "notebook_deleted": .logico,
+    ])
+    private static let versoesDaNota = Formato.objeto([
+        "nota": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "title": .texto, "content": .nulavel(.texto),
+            "changed_at": instante, "changed_channel": .texto,
+        ])),
+        "items": .lista(.objeto([
+            "id": identificador, "version": .positivo, "title": .texto, "content": .nulavel(.texto),
+            "written_channel": .texto, "created_at": instante,
+        ])),
+    ])
+    private static let sobraDeVersao = Formato.objeto([
+        "id": identificador, "version": .positivo, "title": .texto, "first_line": .texto,
+        "resolved_at": instante,
     ])
 
     private static let mes = Formato.como(#"\d{4}-(0[1-9]|1[0-2])"#)
@@ -398,10 +413,16 @@ enum RespostaDoContrato {
         "id": identificador, "version": .positivo, "tipo": tipoDeAviso, "item": identificador,
         "titulo": .nulavel(.texto), "horario": instante, "devido": instante, "adiado": .logico,
         "atrasado": .logico, "visto": .logico,
+    ], opcionais: ["dia": dia])
+    private static let antesDoCompromisso = Formato.um([
+        "5_minutos", "10_minutos", "15_minutos", "30_minutos",
     ])
     private static let escolhaDeAviso = Formato.objeto([
         "version": .positivo,
-        "antecedencia": .nulavel(.um(["na_hora", "10_minutos", "1_hora", "1_dia"])),
+        "antecedencia": .nulavel(.um([
+            "na_hora", "5_minutos", "10_minutos", "15_minutos", "30_minutos", "1_hora", "1_dia",
+            "padrao",
+        ])),
         "hora": .nulavel(hora),
     ])
 
@@ -411,6 +432,8 @@ enum RespostaDoContrato {
         "notas": .objeto(["items": .lista(notaNaLista), "mais": .logico]),
         "nota": .nulavel(notaAberta),
         "notasExcluidas": .objeto(["items": .lista(notaExcluida), "mais": .logico]),
+        "versoesDaNota": versoesDaNota,
+        "sobrasDeVersoes": .objeto(["items": .lista(sobraDeVersao)]),
         "conexoesDeTranscricao": .objeto([
             "devices": .lista(.objeto([
                 "id": .como("[A-Za-z0-9_-]{43}"), "name": .texto, "app_version": .texto,
@@ -494,12 +517,13 @@ enum RespostaDoContrato {
             "escolha": .nulavel(escolhaDeAviso),
             "item": .nulavel(.objeto(["temPrazo": .logico, "temHora": .logico, "ativo": .logico])),
             "proximo": .nulavel(instante), "ligado": .logico, "fuso": fuso,
-        ])),
+        ], opcionais: ["geral": antesDoCompromisso])),
         "preferenciasDeAvisos": .objeto([
+            "fuso": fuso,
             "tipos": .lista(.objeto([
                 "tipo": tipoDeAviso, "rotulo": .texto, "ligado": .logico,
                 "id": .nulavel(identificador), "version": .nulavel(.positivo),
-            ])),
+            ], opcionais: ["antecedencia": antesDoCompromisso, "atualizadoEm": .nulavel(instante)])),
         ]),
         "previaDosAvisos": .objeto([
             "avisos": .lista(.objeto(["titulo": .nulavel(.texto), "antes": instante, "depois": instante])),

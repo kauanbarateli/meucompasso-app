@@ -182,6 +182,7 @@ it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábito
     "editarItemDoDrive",
     "editarOcorrencia",
     "editarTarefa",
+    "escolherVersaoDaNota",
     "excluirCaderno",
     "excluirCaptura",
     "excluirEvento",
@@ -190,6 +191,7 @@ it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábito
     "excluirRegistroDeLeitura",
     "excluirReserva",
     "excluirTarefa",
+    "guardarVersaoDaNota",
     "historicoDeLeitura",
     "iniciarTarefa",
     "leituraAtual",
@@ -219,7 +221,9 @@ it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábito
     "rotinaDeHabitos",
     "salvarNota",
     "semanaDaAgenda",
+    "sobrasDeVersoes",
     "tarefasDeHoje",
     "tarefasDoSeuDia",
+    "versoesDaNota",
   ]);
 });

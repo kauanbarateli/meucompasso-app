@@ -26,7 +26,7 @@ import {
   useMinhaConta,
   usePessoaDoPerfil,
 } from "@app/conta/interface";
-import { blocoDeContasAPagar, TelaFinancas } from "@app/financas/interface";
+import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import { TelaNotas } from "@app/notas/interface";
 import {
@@ -48,6 +48,7 @@ import {
 } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
 import { createContext, createElement, Fragment, useContext } from "react";
+import { AlertasDesteMac } from "./alertas.tsx";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 
@@ -68,6 +69,7 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
   },
   blocoDeHabitos,
   blocoDeContasAPagar,
+  blocoDeOrcamento,
   blocoDoDriveNoMac,
   blocoDeLeituraAtual,
   blocoDaAgenda,
@@ -83,6 +85,7 @@ const AvisoDeEmailNoMac = () => <AvisoDeEmailPendente somenteNavegador />;
 const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> = {
   tarefa: { tela: "/tarefas", parametro: "tarefa" },
   contaapagar: { tela: "/financas", parametro: "conta", rotulo: "Abrir conta" },
+  compromisso: { tela: "/agenda", parametro: "semana", rotulo: "Abrir na Agenda" },
 };
 const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 
@@ -195,6 +198,17 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 5 },
     precisaDeInternet: true,
     Secao: AjustesDeAvisos,
+  },
+  {
+    id: "alertas",
+    modulo: "avisos",
+    titulo: "Alertas neste Mac",
+    icone: "sino",
+    endereco: "/ajustes/alertas",
+    lugar: { coluna: "estreita", ordem: 6 },
+    // É a escolha deste Mac, e vale sem rede.
+    precisaDeInternet: false,
+    Secao: AlertasDesteMac,
   },
   {
     id: "inteligencia-artificial",

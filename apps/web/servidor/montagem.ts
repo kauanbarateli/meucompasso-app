@@ -49,7 +49,7 @@ import {
 import { criarApiDeExportacao, criarExportacao, moduloDosPacotes } from "@app/servidor/exportacao";
 import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/identidade";
 import { criarInterruptores } from "@app/servidor/interruptores";
-import type { ModuloNoServidor } from "@app/servidor/modulo";
+import { agendar, type ModuloNoServidor } from "@app/servidor/modulo";
 import { criarSegredos, lerChaves } from "@app/servidor/segredos";
 import { criarExecutor, type Executor } from "@app/servidor/trabalhos";
 import { tarefasNoServidor } from "@app/tarefas/servidor";
@@ -62,6 +62,7 @@ import { OPCOES_DOS_CLIENTES } from "./aplicativos.ts";
 import { type ArmazenamentoDaWeb, criarArmazenamentoDaWeb } from "./armazenamento.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { montarDiagnostico } from "./diagnostico.ts";
+import { compromissos } from "./fonte-de-compromissos.ts";
 import { FONTES_DE_AVISOS } from "./fontes-de-avisos.ts";
 import { provedoresConfigurados, provedoresDeDesenvolvimento } from "./registro-provedores.ts";
 import { criarRotasDeConexao } from "./rotas-de-conexao.ts";
@@ -100,7 +101,7 @@ export const MODULOS = definirModulos([
   habitosNoServidor,
   criarFinancasNoServidor({ ids }),
   agendaNoServidor,
-  criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, ids }),
+  criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, compromissos, ids, registrar }),
   bibliotecaNoServidor,
   capturaNoServidor,
   notasNoServidor,
@@ -253,6 +254,14 @@ export function montar(receberDiagnostico?: (registro: Diagnostico) => void): Mo
     ids,
     retorno: (servico) => new URL(`/api/conexoes/${servico}/retorno`, origem).href,
     registrar,
+    // O calendário mudou: os avisos de compromisso voltam a olhar.
+    aoMudarEventos: (contexto) =>
+      agendar(contexto, {
+        id: ids.novo(),
+        modulo: "avisos",
+        tipo: "compromissos",
+        entidade: contexto.titular,
+      }),
   });
   const bancoDoExecutor = criarBanco({ connectionString, max: MODULOS.length * 5 + 1 });
   const modulos = comConfigurados(MODULOS, [

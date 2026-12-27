@@ -25,6 +25,7 @@ import { consultaDeContas } from "./lib/consulta.ts";
 import { consultaDeEventosDoGoogle } from "./lib/consulta-eventos-google.ts";
 
 export { eventosGoogleParaAgenda } from "./lib/consulta-eventos-google.ts";
+export { calendariosGoogleLidos, eventosGoogleDoIntervalo } from "./lib/leitura-para-avisos.ts";
 
 import {
   type AlvoDoConteudo,

@@ -2057,5 +2057,60 @@
         "mes": "2026-12"
       }
     }
+  },
+  {
+    "caso": "alertas deste Mac: situacao",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "situacao"
+    }
+  },
+  {
+    "caso": "alertas deste Mac: pedir",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "pedir"
+    }
+  },
+  {
+    "caso": "alertas deste Mac: desligar",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "desligar"
+    }
+  },
+  {
+    "caso": "alertas deste Mac: mostrarTitulo",
+    "recusa": null,
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "mostrarTitulo"
+    }
+  },
+  {
+    "caso": "alertas com ação fora da lista",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "agendar"
+    }
+  },
+  {
+    "caso": "alertas em que a página escolhe o texto",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "alertas",
+      "action": "ligar",
+      "texto": "R$ 1"
+    }
   }
 ]

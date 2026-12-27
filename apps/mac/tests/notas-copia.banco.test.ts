@@ -61,7 +61,11 @@ const excluirCaderno = (pessoa: Pessoa, id: string, notes_to: string) =>
     1,
   );
 
-async function receber(acesso: string, cursor: string | null) {
+async function receber(
+  acesso: string,
+  cursor: string | null,
+  types: string[] = ["caderno", "nota"],
+) {
   const request_id = ambiente.novoId();
   const resposta = await api.tratar(
     new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
@@ -71,7 +75,7 @@ async function receber(acesso: string, cursor: string | null) {
         contract: "sync/v1",
         request_id,
         cursor,
-        types: ["caderno", "nota"],
+        types,
       }),
     }),
   );
@@ -135,3 +139,53 @@ it.each(["quick", "trash"])(
     );
   },
 );
+
+it("a versão recusada chega à cópia, e a escolha feita em outro aparelho também", async () => {
+  const a = await pessoaComAceite();
+  const id = await nota(a, await caderno(a, "Duas"));
+  const versao = await aplicar(a, "guardarVersaoDaNota", ambiente.novoId(), {
+    note_id: { next: id },
+    title: { next: "Sintética" },
+    content: { next: documentoDoTexto("Do outro aparelho") },
+  });
+  const { acesso } = await mac(ambiente).entrar(a);
+  const tipos = ["caderno", "nota", "versao_de_nota"];
+  const carga = await receber(acesso, null, tipos);
+
+  expect(carga.changes).toContainEqual(
+    expect.objectContaining({
+      type: "versao_de_nota",
+      entity_id: versao,
+      fields: expect.objectContaining({
+        note_id: id,
+        content: documentoDoTexto("Do outro aparelho"),
+      }),
+    }),
+  );
+
+  await aplicar(
+    a,
+    "escolherVersaoDaNota",
+    versao,
+    {
+      escolha: { seen: null, next: "recusada" },
+      nota_vista: { seen: null, next: 1 },
+      nova_nota_id: { seen: null, next: null },
+    },
+    1,
+  );
+  const depois = await receber(acesso, carga.cursor, tipos);
+
+  expect(depois).toMatchObject({ status: "ok", snapshot: false });
+  expect(depois.changes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ type: "versao_de_nota", entity_id: versao, operation: "delete" }),
+      expect.objectContaining({
+        type: "nota",
+        entity_id: id,
+        operation: "upsert",
+        fields: expect.objectContaining({ content: documentoDoTexto("Do outro aparelho") }),
+      }),
+    ]),
+  );
+});

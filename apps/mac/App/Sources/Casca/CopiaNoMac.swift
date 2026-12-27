@@ -15,6 +15,23 @@ public protocol CopiaNaCasca: AnyObject {
     func apagar(de titular: String) async throws
     func situacao(tela: Int) -> RespostaDoServico
     func responder(_ pedido: PedidoDaCopiaNaPonte, tela: Int) async -> RespostaDoServico
+    /// A relação dos alertas previstos, guardada cifrada com a cópia da conta.
+    func guardarPrevistos(_ dados: Data, de titular: String)
+    func previstos(de titular: String) -> Data?
+    func apagarPrevistos(de titular: String)
+    /// Nulo quando a cópia não se lê.
+    func tarefasNoMac(de titular: String) -> TarefasNoMac?
+    /// Passados os 30 dias sem o serviço responder.
+    func trancadaPorPrazo(de titular: String) -> Bool
+}
+
+/// Sem cópia em disco, não há relação guardada nem o que conferir.
+extension CopiaNaCasca {
+    public func guardarPrevistos(_ dados: Data, de titular: String) {}
+    public func previstos(de titular: String) -> Data? { nil }
+    public func apagarPrevistos(de titular: String) {}
+    public func tarefasNoMac(de titular: String) -> TarefasNoMac? { nil }
+    public func trancadaPorPrazo(de titular: String) -> Bool { false }
 }
 
 /// Coordena uma cópia por conta da janela. A rede continua sendo o primeiro lugar que dá os dados.
@@ -169,6 +186,30 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
 
     func pendencias(de titular: String) -> Int? {
         (try? copiaDe(titular, abertas: ChavesAbertas()))?.pendenciasGuardadas()
+    }
+
+    /// A cópia da sessão já abriu as chaves; a de outra conta é montada só para a operação.
+    private func copiaDosAlertas(_ titular: String) -> CopiaPorTitular? {
+        if let ativa, ativa.copia.titular == titular { return ativa.copia }
+        return try? copiaDe(titular, abertas: ChavesAbertas())
+    }
+
+    func guardarPrevistos(_ dados: Data, de titular: String) {
+        do { try copiaDosAlertas(titular)?.guardarPrevistos(dados) }
+        catch { registro.error("alertas previstos não foram guardados") }
+    }
+
+    func previstos(de titular: String) -> Data? { copiaDosAlertas(titular)?.previstos() }
+
+    func apagarPrevistos(de titular: String) { copiaDosAlertas(titular)?.apagarPrevistos() }
+
+    func tarefasNoMac(de titular: String) -> TarefasNoMac? {
+        guard let geracao = try? copiaDosAlertas(titular)?.abrir() else { return nil }
+        return try? ArmazemDoMotor(geracao: geracao, criar: false).tarefasNoMac()
+    }
+
+    func trancadaPorPrazo(de titular: String) -> Bool {
+        copiaDosAlertas(titular)?.prazoVenceu(agora()) ?? false
     }
 
     func apagar(de titular: String) async throws {

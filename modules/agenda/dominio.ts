@@ -5,6 +5,7 @@ import {
   diaCivil,
   diaCivilDe,
   type Fuso,
+  fuso as fusoConhecido,
   type Instante,
   instante,
   instanteDaParede,
@@ -464,4 +465,518 @@ export function linkSeguroDaReuniao(endereco: string | null) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Repetição de uma série de origem externa, no formato iCalendar (RRULE, EXDATE e RDATE) em que
+ * o Google a entrega sem expandir. Os eventos próprios continuam com `Repeticao`.
+ */
+export interface PontoDaSerie {
+  /** "AAAA-MM-DD", no evento de dia inteiro. */
+  dia: string | null;
+  /** Data e hora, no evento com hora. Sem diferença de fuso escrita, vale a parede de `fuso`. */
+  instante: string | null;
+  fuso: string | null;
+}
+
+export interface SerieExterna {
+  inicio: PontoDaSerie;
+  /** Exclusivo no dia inteiro. */
+  fim: PontoDaSerie;
+  regras: readonly string[];
+}
+
+export interface OcorrenciaDaSerie {
+  /** A ocorrência original: o instante, ou o dia civil no dia inteiro. Junta contas e exceções. */
+  original: string;
+  diaInteiro: boolean;
+  inicio: Instante;
+  fim: Instante;
+}
+
+export interface SerieExpandida {
+  ocorrencias: OcorrenciaDaSerie[];
+  /** Havia mais do que o teto, na janela pedida. */
+  limitada: boolean;
+  /** A repetição não pôde ser calculada: veio só a primeira vez, e a tela avisa. */
+  regraDesconhecida: boolean;
+}
+
+/** Teto de períodos percorridos, para uma regra absurda não prender a leitura. */
+const PERIODOS_NO_MAXIMO = 50_000;
+const DIAS_DO_ICALENDAR = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+const COM_DIFERENCA = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+interface RegraExterna {
+  frequencia: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
+  intervalo: number;
+  vezes: number | null;
+  ate: string | null;
+  porDia: { ordem: number | null; dia: number }[];
+  porDiaDoMes: number[];
+  porMes: number[];
+  porPosicao: number[];
+  comecoDaSemana: number;
+}
+
+function numeros(texto: string | undefined, maximo: number, negativos: boolean) {
+  if (texto === undefined) return [];
+  return texto.split(",").map((parte) => {
+    const numero = Number(parte);
+    const fora = !Number.isInteger(numero) || numero === 0 || Math.abs(numero) > maximo;
+    if (fora || (numero < 0 && !negativos)) throw new RangeError("Regra desconhecida.");
+    return numero;
+  });
+}
+
+/** Nulo: a regra usa algo que este cálculo não cobre. Inventar datas seria pior que mostrar uma. */
+function lerRegra(texto: string): RegraExterna | null {
+  const partes = new Map<string, string>();
+  for (const parte of texto.split(";")) {
+    if (!parte) continue;
+    const [nome = "", valor = ""] = parte.split("=");
+    partes.set(nome.toUpperCase(), valor.toUpperCase());
+  }
+  const cobertas = "FREQ INTERVAL COUNT UNTIL BYDAY BYMONTHDAY BYMONTH BYSETPOS WKST".split(" ");
+  if ([...partes.keys()].some((nome) => !cobertas.includes(nome))) return null;
+  const frequencia = partes.get("FREQ");
+  if (
+    frequencia !== "DAILY" &&
+    frequencia !== "WEEKLY" &&
+    frequencia !== "MONTHLY" &&
+    frequencia !== "YEARLY"
+  )
+    return null;
+  const intervalo = Number(partes.get("INTERVAL") ?? 1);
+  const vezes = partes.has("COUNT") ? Number(partes.get("COUNT")) : null;
+  if (!Number.isInteger(intervalo) || intervalo < 1) return null;
+  if (vezes !== null && (!Number.isInteger(vezes) || vezes < 1)) return null;
+  const porDia = (partes.get("BYDAY")?.split(",") ?? []).map((parte) => {
+    const achado = /^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/.exec(parte);
+    if (!achado) throw new RangeError("Regra desconhecida.");
+    return {
+      ordem: achado[1] ? Number(achado[1]) : null,
+      dia: DIAS_DO_ICALENDAR.indexOf(achado[2] ?? ""),
+    };
+  });
+  const comecoDaSemana = DIAS_DO_ICALENDAR.indexOf(partes.get("WKST") ?? "MO");
+  const regra: RegraExterna = {
+    frequencia,
+    intervalo,
+    vezes,
+    ate: partes.get("UNTIL") ?? null,
+    porDia,
+    porDiaDoMes: numeros(partes.get("BYMONTHDAY"), 31, true),
+    porMes: numeros(partes.get("BYMONTH"), 12, false).sort((a, b) => a - b),
+    porPosicao: numeros(partes.get("BYSETPOS"), 366, true),
+    comecoDaSemana,
+  };
+  const comOrdem = porDia.some(({ ordem }) => ordem !== null);
+  if (comecoDaSemana < 0) return null;
+  if (frequencia === "DAILY" && (comOrdem || regra.porPosicao.length)) return null;
+  if (frequencia === "WEEKLY" && (comOrdem || regra.porDiaDoMes.length)) return null;
+  // Sem o mês, "o dia tal do ano" tem outro sentido.
+  if (frequencia === "YEARLY" && !regra.porMes.length) {
+    if (porDia.length || regra.porDiaDoMes.length) return null;
+  }
+  return regra;
+}
+
+/** "20260320", "20260320T100000" ou com "Z". Nulo para o que não é data. */
+function lerDataDoIcalendar(texto: string, zona: Fuso) {
+  const achado = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/i.exec(texto.trim());
+  if (!achado) return null;
+  const [, ano, mes, numero, hora, minuto, segundo, utc] = achado;
+  const dia = diaCivil(`${ano}-${mes}-${numero}`);
+  if (hora === undefined) return { dia, momento: null };
+  const momento = utc
+    ? instante(`${dia}T${hora}:${minuto}:${segundo}Z`)
+    : instanteDaParede(`${dia}T${hora}:${minuto}`, zona);
+  return { dia, momento };
+}
+
+function zonaSegura(nome: string | null | undefined, reserva: Fuso): Fuso {
+  if (!nome) return reserva;
+  return fusoConhecido(nome);
+}
+
+function instanteDoPonto({ instante: texto, fuso }: PontoDaSerie, reserva: Fuso): Instante {
+  if (!texto) throw new RangeError("Horário ausente.");
+  if (COM_DIFERENCA.test(texto)) return instante(new Date(texto).toISOString());
+  const momento = instanteDaParede(texto.slice(0, 19), zonaSegura(fuso, reserva));
+  if (!momento) throw new RangeError("Horário inválido.");
+  return momento;
+}
+
+/**
+ * A chave da ocorrência original de uma instância (exceção) da série, igual à das ocorrências
+ * expandidas. Nula para o que não dá para ler.
+ */
+export function chaveDaOcorrenciaOriginal(ponto: PontoDaSerie, fusoDaConta: Fuso): string | null {
+  try {
+    return ponto.dia ? diaCivil(ponto.dia) : instanteDoPonto(ponto, fusoDaConta);
+  } catch {
+    return null;
+  }
+}
+
+const data = (ano: number, mes: number, numero: number) =>
+  new Date(Date.UTC(ano, mes - 1, numero)).toISOString().slice(0, 10) as DiaCivil;
+const emDias = (de: DiaCivil, ate: DiaCivil) =>
+  Math.round((Date.parse(ate) - Date.parse(de)) / MILISSEGUNDOS_POR_DIA);
+
+function diasDoMes(regra: RegraExterna, ano: number, mes: number, diaDoInicio: number) {
+  const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+  const todos = Array.from({ length: ultimo }, (_, indice) => data(ano, mes, indice + 1));
+  const doMes = (numero: number) => todos[numero > 0 ? numero - 1 : ultimo + numero];
+  if (regra.porDiaDoMes.length) {
+    const dias = regra.porDiaDoMes.flatMap((numero) => doMes(numero) ?? []);
+    if (!regra.porDia.length) return dias;
+    return dias.filter((dia) => regra.porDia.some((aceito) => aceito.dia === diaDaSemana(dia)));
+  }
+  if (regra.porDia.length) {
+    return regra.porDia.flatMap(({ ordem, dia }) => {
+      const daSemana = todos.filter((candidato) => diaDaSemana(candidato) === dia);
+      if (ordem === null) return daSemana;
+      return daSemana[ordem > 0 ? ordem - 1 : daSemana.length + ordem] ?? [];
+    });
+  }
+  return todos[diaDoInicio - 1] ? [todos[diaDoInicio - 1] as DiaCivil] : [];
+}
+
+/** O período de número `k` da regra: o primeiro dia dele e os dias em que a série cai. */
+function periodo(regra: RegraExterna, inicio: DiaCivil, k: number) {
+  const [ano = 0, mes = 0, numero = 0] = inicio.split("-").map(Number);
+  const passo = k * regra.intervalo;
+  const noMes = (dia: DiaCivil) =>
+    !regra.porMes.length || regra.porMes.includes(Number(dia.slice(5, 7)));
+  let primeiro: DiaCivil;
+  let dias: DiaCivil[];
+  if (regra.frequencia === "DAILY") {
+    primeiro = somarDias(inicio, passo);
+    const [, , doMes = 0] = primeiro.split("-").map(Number);
+    const fim = new Date(
+      Date.UTC(Number(primeiro.slice(0, 4)), Number(primeiro.slice(5, 7)), 0),
+    ).getUTCDate();
+    const passa =
+      noMes(primeiro) &&
+      (!regra.porDiaDoMes.length ||
+        regra.porDiaDoMes.some((n) => (n > 0 ? n : fim + n + 1) === doMes)) &&
+      (!regra.porDia.length || regra.porDia.some(({ dia }) => dia === diaDaSemana(primeiro)));
+    dias = passa ? [primeiro] : [];
+  } else if (regra.frequencia === "WEEKLY") {
+    const recuo = (diaDaSemana(inicio) - regra.comecoDaSemana + 7) % 7;
+    primeiro = somarDias(inicio, passo * 7 - recuo);
+    const escolhidos = regra.porDia.length
+      ? regra.porDia.map(({ dia }) => dia)
+      : [diaDaSemana(inicio)];
+    dias = escolhidos
+      .map((dia) => somarDias(primeiro, (dia - regra.comecoDaSemana + 7) % 7))
+      .filter(noMes);
+  } else if (regra.frequencia === "MONTHLY") {
+    primeiro = data(ano, mes + passo, 1);
+    const [a = 0, m = 0] = primeiro.split("-").map(Number);
+    dias = noMes(primeiro) ? diasDoMes(regra, a, m, numero) : [];
+  } else {
+    primeiro = data(ano + passo, 1, 1);
+    const meses = regra.porMes.length ? regra.porMes : [mes];
+    dias = meses.flatMap((m) => diasDoMes(regra, ano + passo, m, numero));
+  }
+  dias = [...new Set(dias)].sort();
+  if (regra.porPosicao.length) {
+    const posicoes = regra.porPosicao.flatMap((p) => dias[p > 0 ? p - 1 : dias.length + p] ?? []);
+    dias = [...new Set(posicoes)].sort();
+  }
+  return { primeiro, dias };
+}
+
+/** Quantos períodos dá para pular até perto da janela, sem contar um a um. */
+function periodosAntes(regra: RegraExterna, inicio: DiaCivil, desde: DiaCivil) {
+  if (desde <= inicio) return 0;
+  const meses =
+    (Number(desde.slice(0, 4)) - Number(inicio.slice(0, 4))) * 12 +
+    Number(desde.slice(5, 7)) -
+    Number(inicio.slice(5, 7));
+  const distancia = {
+    DAILY: emDias(inicio, desde),
+    WEEKLY: Math.floor(emDias(inicio, desde) / 7),
+    MONTHLY: meses,
+    YEARLY: Math.floor(meses / 12),
+  }[regra.frequencia];
+  return Math.max(0, Math.floor(distancia / regra.intervalo) - 1);
+}
+
+/**
+ * As ocorrências de uma série que tocam a janela, sem as originais que têm instância própria
+ * (mudada ou cancelada): essas instâncias são eventos completos, e quem chama as inclui. A hora é
+ * a de parede no fuso da série, inclusive na virada do horário de verão. Nunca lança: o que não dá
+ * para calcular vira a primeira vez só, marcada.
+ */
+export function expandirSerie(
+  serie: SerieExterna,
+  janela: { desde: Instante; ate: Instante; fusoDaConta: Fuso },
+  {
+    excecoes = [],
+    limite = LIMITE_DA_SEMANA,
+  }: { excecoes?: readonly PontoDaSerie[]; limite?: number } = {},
+): SerieExpandida {
+  const resultado: SerieExpandida = {
+    ocorrencias: [],
+    limitada: false,
+    regraDesconhecida: false,
+  };
+  const { desde, ate, fusoDaConta } = janela;
+  const diaInteiro = Boolean(serie.inicio.dia);
+  let zona = fusoDaConta;
+  try {
+    zona = zonaSegura(serie.inicio.fuso, fusoDaConta);
+  } catch {
+    // Fuso desconhecido: a primeira vez ainda tem instante certo, as outras não.
+    resultado.regraDesconhecida = true;
+  }
+
+  let primeira: OcorrenciaDaSerie;
+  let paraODia: (dia: DiaCivil) => OcorrenciaDaSerie;
+  let primeiroDia: DiaCivil;
+  let duracao: number;
+  try {
+    if (diaInteiro) {
+      primeiroDia = diaCivil(serie.inicio.dia as string);
+      const dias = serie.fim.dia ? Math.max(1, emDias(primeiroDia, diaCivil(serie.fim.dia))) : 1;
+      duracao = dias * MILISSEGUNDOS_POR_DIA;
+      paraODia = (dia) => ({
+        original: dia,
+        diaInteiro: true,
+        inicio: intervaloDoDia(dia, fusoDaConta).inicio,
+        fim: intervaloDoDia(somarDias(dia, dias - 1), fusoDaConta).fim,
+      });
+      primeira = paraODia(primeiroDia);
+    } else {
+      const inicio = instanteDoPonto(serie.inicio, zona);
+      duracao = Math.max(0, Date.parse(instanteDoPonto(serie.fim, zona)) - Date.parse(inicio));
+      const [dia = "", hora = ""] = paredeDe(inicio, zona).split("T");
+      primeiroDia = diaCivil(dia);
+      const com = (comeco: Instante): OcorrenciaDaSerie => ({
+        original: comeco,
+        diaInteiro: false,
+        inicio: comeco,
+        fim: instante(new Date(Date.parse(comeco) + duracao).toISOString()),
+      });
+      paraODia = (quando) => com(instanteDaParede(`${quando}T${hora}`, zona) as Instante);
+      primeira = com(inicio);
+    }
+  } catch {
+    return { ...resultado, regraDesconhecida: true };
+  }
+
+  const fora = new Set(excecoes.flatMap((ponto) => chaveDaOcorrenciaOriginal(ponto, zona) ?? []));
+  const guardar = (oc: OcorrenciaDaSerie) => {
+    if (fora.has(oc.original) || oc.inicio >= ate || (oc.fim <= desde && oc.inicio < desde)) {
+      return true;
+    }
+    if (resultado.ocorrencias.length >= limite) {
+      resultado.limitada = true;
+      return false;
+    }
+    resultado.ocorrencias.push(oc);
+    return true;
+  };
+
+  const regras: RegraExterna[] = [];
+  const extras: DiaCivil[] = [];
+  const momentosExtras: Instante[] = [];
+  try {
+    for (const linha of serie.regras) {
+      const [, nome = "", parametros = "", valor = ""] =
+        /^([A-Z]+)((?:;[^:]*)?):(.*)$/i.exec(linha.trim()) ?? [];
+      const tipo = nome.toUpperCase();
+      if (tipo === "RRULE") {
+        const regra = lerRegra(valor);
+        if (!regra) resultado.regraDesconhecida = true;
+        else regras.push(regra);
+        continue;
+      }
+      if (tipo !== "EXDATE" && tipo !== "RDATE") {
+        resultado.regraDesconhecida = true;
+        continue;
+      }
+      const zonaDaLinha = zonaSegura(/TZID=([^;:]+)/i.exec(parametros)?.[1], zona);
+      for (const texto of valor.split(",")) {
+        const lida = lerDataDoIcalendar(texto, zonaDaLinha);
+        if (!lida) {
+          resultado.regraDesconhecida = true;
+        } else if (tipo === "EXDATE") {
+          fora.add(lida.momento && !diaInteiro ? lida.momento : lida.dia);
+          // Data sem hora numa série com hora tira o dia inteiro dela.
+          if (!lida.momento && !diaInteiro) fora.add(paraODia(lida.dia).original);
+        } else if (diaInteiro) extras.push(lida.dia);
+        else if (lida.momento) momentosExtras.push(lida.momento);
+        else extras.push(lida.dia);
+      }
+    }
+  } catch {
+    resultado.regraDesconhecida = true;
+  }
+
+  if (resultado.regraDesconhecida) {
+    guardar(primeira);
+    return resultado;
+  }
+
+  try {
+    const vistas = new Set<string>();
+    const unica = (oc: OcorrenciaDaSerie) => {
+      if (vistas.has(oc.original)) return true;
+      vistas.add(oc.original);
+      return guardar(oc);
+    };
+    unica(primeira);
+    for (const dia of extras) unica(paraODia(dia));
+    for (const momento of momentosExtras) {
+      const fim = instante(new Date(Date.parse(momento) + duracao).toISOString());
+      unica({ original: momento, diaInteiro: false, inicio: momento, fim });
+    }
+
+    // Folga de dois dias: cobre a diferença entre o fuso da série e o da janela.
+    const desdeDia = somarDias(
+      diaCivilDe(instante(new Date(Date.parse(desde) - duracao).toISOString()), zona),
+      -2,
+    );
+    const ateDia = somarDias(diaCivilDe(ate, zona), 2);
+    for (const regra of regras) {
+      const limiteFinal = regra.ate ? lerDataDoIcalendar(regra.ate, zona) : null;
+      if (regra.ate && !limiteFinal) {
+        resultado.regraDesconhecida = true;
+        continue;
+      }
+      const depoisDoFim = (oc: OcorrenciaDaSerie, dia: DiaCivil) => {
+        if (!limiteFinal) return false;
+        return limiteFinal.momento && !diaInteiro
+          ? oc.inicio > limiteFinal.momento
+          : dia > limiteFinal.dia;
+      };
+      // Contando as vezes, é preciso passar por todas; sem contagem, pula para perto da janela.
+      const comeco = regra.vezes === null ? periodosAntes(regra, primeiroDia, desdeDia) : 0;
+      let feitas = 1;
+      periodos: for (let k = comeco; ; k++) {
+        if (k - comeco >= PERIODOS_NO_MAXIMO) {
+          resultado.limitada = true;
+          break;
+        }
+        const { primeiro, dias } = periodo(regra, primeiroDia, k);
+        if (primeiro > ateDia) break;
+        for (const dia of dias) {
+          if (dia <= primeiroDia) continue;
+          if (regra.vezes !== null && ++feitas > regra.vezes) break periodos;
+          if (limiteFinal && dia > somarDias(limiteFinal.dia, 1)) break periodos;
+          if (dia < desdeDia) continue;
+          if (dia > ateDia) break periodos;
+          const oc = paraODia(dia);
+          if (depoisDoFim(oc, dia)) break periodos;
+          if (!unica(oc)) break periodos;
+        }
+      }
+    }
+  } catch {
+    // Data fora do calendário no meio do caminho: fica o que já saiu, marcado.
+    resultado.regraDesconhecida = true;
+  }
+  resultado.ocorrencias.sort((a, b) => a.inicio.localeCompare(b.inicio));
+  return resultado;
+}
+
+/** Um evento de calendário conectado, como a porta de Conexões o entrega. */
+export interface EventoDeConta {
+  conexao: string;
+  calendario: string;
+  externo: string;
+  identificadorDaReuniao: string | null;
+  titulo: string | null;
+  cancelado: boolean;
+  /** A resposta da pessoa no provedor. Nula: o evento não tem lista de convidados. */
+  resposta: string | null;
+  inicio: PontoDaSerie;
+  fim: PontoDaSerie;
+  /** O identificador externo da série, na instância mudada ou cancelada. */
+  serie: string | null;
+  original: PontoDaSerie | null;
+  regras: readonly string[];
+  mudadoEm: string;
+}
+
+export interface CompromissoDeConvite {
+  /** Estável entre contas: o identificador da reunião mais a ocorrência original. */
+  chave: string;
+  inicio: Instante;
+  titulo: string | null;
+}
+
+const RESPOSTAS: Record<string, OrigemDeConvite["resposta"]> = {
+  accepted: "aceito",
+  tentative: "talvez",
+  needsAction: "sem_resposta",
+  declined: "recusado",
+};
+
+/**
+ * Os compromissos com hora, vindos das contas, que começam depois de `desde` e até `ate`. O mesmo
+ * convite em duas contas é um só; some o recusado em todas, o cancelado e o de dia inteiro. Se as
+ * contas discordam da hora, vale a origem mudada por último.
+ */
+export function compromissosDosConvites(
+  eventos: readonly EventoDeConta[],
+  janela: { desde: Instante; ate: Instante; fusoDaConta: Fuso },
+): CompromissoDeConvite[] {
+  const excecoes = new Map<string, PontoDaSerie[]>();
+  for (const { calendario, serie, original } of eventos) {
+    if (!serie || !original) continue;
+    const chave = JSON.stringify([calendario, serie]);
+    excecoes.set(chave, [...(excecoes.get(chave) ?? []), original]);
+  }
+  type Origem = OrigemDeConvite & { inicio: Instante; titulo: string | null; mudadoEm: string };
+  const origens = eventos.flatMap((evento): Origem[] => {
+    if (evento.cancelado || !evento.inicio.instante) return [];
+    const comum = {
+      conexao: evento.conexao,
+      evento: JSON.stringify([evento.calendario, evento.externo]),
+      identificadorDaReuniao: evento.identificadorDaReuniao,
+      cancelado: false,
+      resposta: RESPOSTAS[evento.resposta ?? "accepted"] ?? "sem_resposta",
+      titulo: evento.titulo,
+      mudadoEm: evento.mudadoEm,
+    };
+    if (evento.regras.length) {
+      const doEvento = excecoes.get(JSON.stringify([evento.calendario, evento.externo]));
+      return expandirSerie(
+        { inicio: evento.inicio, fim: evento.fim, regras: evento.regras },
+        janela,
+        { excecoes: doEvento ?? [] },
+      ).ocorrencias.map(({ original, inicio }) => ({
+        ...comum,
+        ocorrenciaOriginal: original,
+        inicio,
+      }));
+    }
+    const inicio = chaveDaOcorrenciaOriginal(evento.inicio, janela.fusoDaConta);
+    if (!inicio) return [];
+    const original = evento.original
+      ? chaveDaOcorrenciaOriginal(evento.original, janela.fusoDaConta)
+      : "unico";
+    return [{ ...comum, ocorrenciaOriginal: original, inicio: inicio as Instante }];
+  });
+
+  return juntarConvites(origens).flatMap((grupo) => {
+    if (grupo.resposta === "recusado") return [];
+    const [escolhida] = grupo.origens
+      .filter(({ resposta }) => resposta !== "recusado")
+      .sort((a, b) => b.mudadoEm.localeCompare(a.mudadoEm));
+    if (!escolhida) return [];
+    const { inicio, titulo, identificadorDaReuniao, ocorrenciaOriginal, evento } = escolhida;
+    if (inicio <= janela.desde || inicio > janela.ate) return [];
+    const chave =
+      identificadorDaReuniao?.trim() && ocorrenciaOriginal
+        ? JSON.stringify([identificadorDaReuniao, ocorrenciaOriginal])
+        : JSON.stringify([evento, ocorrenciaOriginal]);
+    return [{ chave, inicio, titulo }];
+  });
 }

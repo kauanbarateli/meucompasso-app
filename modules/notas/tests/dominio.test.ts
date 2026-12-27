@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   type Bloco,
+  compararDocumentos,
+  compararTextos,
   documentoDoTexto,
   emUmaLinha,
   escreverDocumento,
@@ -137,5 +139,45 @@ describe("colar", () => {
 
   it("no título, tabulação e quebra viram um espaço", () => {
     expect(emUmaLinha("Ata\t\r\nde março")).toBe("Ata de março");
+  });
+});
+
+describe("duas versões lado a lado", () => {
+  const doc = (...textos: string[]): Parameters<typeof compararDocumentos>[0] => ({
+    version: 1,
+    blocks: textos.map(paragrafo),
+  });
+  const marcados = (pedacos: { texto: string; diferente: boolean }[]) =>
+    pedacos.filter((p) => p.diferente).map((p) => p.texto);
+
+  it("marca só a palavra que mudou, dos dois lados", () => {
+    const [a, b] = compararTextos("Reunião na terça, sala 2.", "Reunião na quinta, sala 2.");
+
+    expect([marcados(a), marcados(b)]).toEqual([["terça"], ["quinta"]]);
+    expect(a.map((p) => p.texto).join("")).toBe("Reunião na terça, sala 2.");
+    expect(b.map((p) => p.texto).join("")).toBe("Reunião na quinta, sala 2.");
+  });
+
+  it("bloco que só um lado tem é marcado, e os iguais não", () => {
+    const [a, b] = compararDocumentos(doc("um", "dois", "três"), doc("um", "três", "quatro"));
+
+    expect(a.map((l) => l.marca)).toEqual(["igual", "so_aqui", "igual"]);
+    expect(b.map((l) => l.marca)).toEqual(["igual", "igual", "so_aqui"]);
+  });
+
+  it("o bloco trocado no mesmo lugar forma par, com as palavras marcadas", () => {
+    const [a, b] = compararDocumentos(doc("um", "comprar pão"), doc("um", "comprar leite"));
+
+    expect([a[1]?.marca, b[1]?.marca]).toEqual(["mudou", "mudou"]);
+    expect(marcados(a[1]?.pedacos ?? [])).toEqual(["pão"]);
+    expect(marcados(b[1]?.pedacos ?? [])).toEqual(["leite"]);
+  });
+
+  it("textos muito diferentes e longos não travam, e nada some", () => {
+    const longo = (palavra: string) => Array.from({ length: 4_000 }, (_, i) => `${palavra}${i}`);
+    const [a, b] = compararTextos(longo("a").join(" "), longo("b").join(" "));
+
+    expect(a.map((p) => p.texto).join("")).toBe(longo("a").join(" "));
+    expect(b.map((p) => p.texto).join("")).toBe(longo("b").join(" "));
   });
 });

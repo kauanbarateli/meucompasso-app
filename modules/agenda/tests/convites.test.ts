@@ -1,5 +1,11 @@
+import { type Fuso, instante } from "@app/base/tempo";
 import { describe, expect, it } from "vitest";
-import { juntarConvites, type OrigemDeConvite } from "../dominio.ts";
+import {
+  compromissosDosConvites,
+  type EventoDeConta,
+  juntarConvites,
+  type OrigemDeConvite,
+} from "../dominio.ts";
 
 const convite = {
   conexao: "conta-a",
@@ -84,5 +90,56 @@ describe("detalhe do convite", () => {
     const { categoriaInicialDoConvite } = await import("../dominio.ts");
     expect(categoriaInicialDoConvite(true)).toBe("meetings");
     expect(categoriaInicialDoConvite(false)).toBe("personal");
+  });
+});
+
+describe("compromissos a partir dos convites", () => {
+  const ponto = (instante: string) => ({ dia: null, instante, fuso: "America/Sao_Paulo" });
+  const evento = (mudancas: Partial<EventoDeConta> = {}): EventoDeConta => ({
+    conexao: "conta-a",
+    calendario: "principal",
+    externo: "evento",
+    identificadorDaReuniao: "reuniao@sintetico.invalid",
+    titulo: "Semanal",
+    cancelado: false,
+    resposta: "accepted",
+    inicio: ponto("2026-03-03T10:00:00-03:00"),
+    fim: ponto("2026-03-03T11:00:00-03:00"),
+    serie: null,
+    original: null,
+    regras: ["RRULE:FREQ=WEEKLY"],
+    mudadoEm: "2026-03-01T00:00:00.000Z",
+    ...mudancas,
+  });
+  const janela = {
+    desde: instante("2026-03-09T00:00:00Z"),
+    ate: instante("2026-03-12T00:00:00Z"),
+    fusoDaConta: "America/Sao_Paulo" as Fuso,
+  };
+  const comecos = (eventos: EventoDeConta[]) =>
+    compromissosDosConvites(eventos, janela).map(({ inicio }) => inicio);
+
+  it("a ocorrência de uma série em duas contas é um compromisso só", () => {
+    const outra = evento({ conexao: "conta-b", calendario: "outro", externo: "copia" });
+    expect(comecos([evento(), outra])).toEqual(["2026-03-10T13:00:00.000Z"]);
+  });
+
+  it("a instância remarcada vale no lugar da original, e a cancelada tira a ocorrência", () => {
+    const instancia = evento({
+      externo: "evento_20260310",
+      regras: [],
+      serie: "evento",
+      original: ponto("2026-03-10T10:00:00-03:00"),
+      inicio: ponto("2026-03-10T11:00:00-03:00"),
+      mudadoEm: "2026-03-05T00:00:00.000Z",
+    });
+    expect(comecos([evento(), instancia])).toEqual(["2026-03-10T14:00:00.000Z"]);
+    expect(comecos([evento(), { ...instancia, cancelado: true }])).toEqual([]);
+  });
+
+  it("some a recusada em todas as contas, e fica a aceita em uma delas", () => {
+    const recusada = evento({ resposta: "declined" });
+    expect(comecos([recusada])).toEqual([]);
+    expect(comecos([recusada, evento({ calendario: "outro", externo: "copia" })])).toHaveLength(1);
   });
 });

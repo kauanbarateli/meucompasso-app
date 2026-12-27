@@ -693,6 +693,12 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT owner_id, gen_random_uuid(), 1, id, 'Nota sintética', '{"version":1,"blocks":[]}', '',
               now(), now(), 'web'
          FROM notebooks LIMIT 1`,
+    `INSERT INTO note_versions
+         (owner_id, id, version, note_id, title, content, written_channel, created_at, changed_at,
+          changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, id, 'Versão sintética', '{"version":1,"blocks":[]}',
+              'web', now(), now(), 'web'
+         FROM notes LIMIT 1`,
     `INSERT INTO notices (owner_id, id, item_type, item_id, mark, due_at, created_at, changed_at,
          changed_channel)
        SELECT owner_id, gen_random_uuid(), 'tarefa', gen_random_uuid(), '2026-03-18T09:00|na_hora',

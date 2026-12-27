@@ -1,6 +1,6 @@
 import type { Canal, Contexto } from "@app/servidor/modulo";
 import type { Generated, Kysely } from "kysely";
-import type { Antecedencia } from "../dominio.ts";
+import type { AntecedenciaDeCompromisso, AntecedenciaGravada } from "../dominio.ts";
 
 type Data = Date | string;
 
@@ -28,7 +28,7 @@ interface Tabelas {
     item_id: string;
     version: number;
     item_type: string;
-    lead: Antecedencia | null;
+    lead: AntecedenciaGravada | null;
     hour: string | null;
     chosen_at: Data;
     changed_channel: Canal;
@@ -40,6 +40,7 @@ interface Tabelas {
     item_type: string;
     enabled: boolean;
     email_enabled: Generated<boolean>;
+    lead: AntecedenciaDeCompromisso | null;
     changed_at: Data;
     changed_channel: Canal;
   };

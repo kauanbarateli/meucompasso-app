@@ -22,6 +22,7 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `cancelarEntrada` | nenhum | `access` |
 | `saida` | `action`: `situacao`, ou `sair` com `pendencias` (o número que a pessoa viu; `null` quando não dava para contar). A conta é a que o app conhece | `data` com `pendencias` e `saiu`, ou `error` |
 | `atualizacao` | `action`: `situacao`, `atualizar` ou `adiar`. A página não diz versão nem endereço | `data` com `versao` (a nova, ou `null`) e `adiada`, ou `error` |
+| `alertas` | `action`: `situacao`, `pedir`, `ligar`, `desligar`, `mostrarTitulo` ou `esconderTitulo`. A página não diz o que avisar nem quando | `data` com `permissao` (`indefinida`, `concedida` ou `negada`), `ligados` e `titulo`, ou `error` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
 
 O pedido de `moverTarefa` leva `board_move.next.source_column`, `column` e `before_id`, como em `pedido.mover.exemplo.json`. A origem informa se a pessoa só alterou a ordem.

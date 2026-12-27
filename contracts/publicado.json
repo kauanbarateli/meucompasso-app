@@ -9,6 +9,7 @@
   "autorizacao/v1/token.mac.exemplo.json": "af1b16d1342cfa1c332c1a6e734651e230e59bbabf1a72446afff9120a772770",
   "autorizacao/v1/troca.exemplo.json": "34261b8ad8e3f77f3ef83f68f0050684ba0e8e7800839230cc31a95516d7e703",
   "ponte-mac/v1/pedido.abrir-aceite.exemplo.json": "f93c33237fbb24e2125046d56f3c2b3b3c094035ac0008354e82a9b20cc8151a",
+  "ponte-mac/v1/pedido.alertas.exemplo.json": "b82d5df2d1d73ec4c70148bb9e8481aa384c308c06df150a469092e9a66c713e",
   "ponte-mac/v1/pedido.acesso.exemplo.json": "7f2193d741e9a13922a66d4017f37fdaf4ff699162bf2c881303e052395564ed",
   "ponte-mac/v1/pedido.agenda-painel.exemplo.json": "cc048ccdbdb7e7be351bea8f1a2efbf3a1913d6e044408b7ab540981e6012435",
   "ponte-mac/v1/pedido.arquivar-habito.exemplo.json": "599a802703f96c9bb1cd1100e9648203d8b5976c41b968fab41bf084a34f9e96",

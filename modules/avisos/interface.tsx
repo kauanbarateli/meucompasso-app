@@ -3,9 +3,10 @@
 /** O sino com a Central, o aviso da tarefa, os Ajustes e a prévia da troca de fuso. */
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta, useDepoisDeEnviar } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, Selecao, TelaEstado } from "@app/ui";
+import { Bloco, Botao, CampoEscolha, Esqueleto, Icone, Selecao, TelaEstado } from "@app/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { respostaCentral, respostaPreferencias, respostaPrevia } from "./contrato.ts";
+import { ANTECEDENCIAS_DE_COMPROMISSO, type AntecedenciaDeCompromisso } from "./dominio.ts";
 import { Central, type EnderecoDoItem } from "./lib/central.tsx";
 import { useEnvio } from "./lib/envio.ts";
 import { AvisoNaTarefa } from "./lib/na-tarefa.tsx";
@@ -109,7 +110,7 @@ export function SinoDeAvisos({ enderecoDoItem }: { enderecoDoItem: EnderecoDoIte
 
 /** Desligar um tipo cancela os próximos dele e mantém o histórico. */
 export function AjustesDeAvisos() {
-  const { ids } = useCliente();
+  const { ids, relogio } = useCliente();
   const { dados, erro, tentarDeNovo, revalidar } = useConsulta("preferenciasDeAvisos", {
     validar: lerPreferencias,
   });
@@ -136,6 +137,37 @@ export function AjustesDeAvisos() {
             entity_id: idDaNova(tipo.tipo),
             observed_version: null,
             changes: { item_type: { next: tipo.tipo }, enabled: { next: ligado } },
+          },
+    );
+    if (feito) await revalidar();
+  }
+
+  /** Desligado ou uma antecedência: uma escolha só, gravada nos dois campos. */
+  async function mudarCompromisso(tipo: NonNullable<typeof dados>["tipos"][number], valor: string) {
+    const ligado = valor !== "desligado";
+    const antecedencia = ligado
+      ? (valor as AntecedenciaDeCompromisso)
+      : (tipo.antecedencia as AntecedenciaDeCompromisso);
+    const feito = await enviar(
+      tipo.id && tipo.version
+        ? {
+            command: "editarPreferenciaDeAviso",
+            entity_id: tipo.id,
+            observed_version: tipo.version,
+            changes: {
+              enabled: { seen: tipo.ligado, next: ligado },
+              ...(ligado && { lead: { next: antecedencia } }),
+            },
+          }
+        : {
+            command: "criarPreferenciaDeAviso",
+            entity_id: idDaNova(tipo.tipo),
+            observed_version: null,
+            changes: {
+              item_type: { next: tipo.tipo },
+              enabled: { next: ligado },
+              lead: { next: antecedencia },
+            },
           },
     );
     if (feito) await revalidar();
@@ -187,15 +219,44 @@ export function AjustesDeAvisos() {
     <Bloco titulo="Avisos" icone="sino">
       {dados ? (
         <>
-          {dados.tipos.map((tipo) => (
-            <Selecao
-              key={tipo.tipo}
-              rotulo={`Avisos de ${tipo.rotulo.toLowerCase()}`}
-              checked={tipo.ligado}
-              disabled={enviando}
-              onChange={(evento) => void mudar(tipo, evento.currentTarget.checked)}
-            />
-          ))}
+          {dados.tipos
+            .filter((tipo) => tipo.antecedencia)
+            .map((tipo) => (
+              <div key={tipo.tipo}>
+                <CampoEscolha
+                  id="avisos-antes-do-compromisso"
+                  rotulo="Aviso antes de compromisso"
+                  value={tipo.ligado ? tipo.antecedencia : "desligado"}
+                  disabled={enviando}
+                  onChange={(evento) => void mudarCompromisso(tipo, evento.currentTarget.value)}
+                >
+                  <option value="desligado">Desligado</option>
+                  {ANTECEDENCIAS_DE_COMPROMISSO.map((valor) => (
+                    <option key={valor} value={valor}>
+                      {valor.split("_")[0]} minutos antes
+                    </option>
+                  ))}
+                </CampoEscolha>
+                {tipo.atualizadoEm && (
+                  <p>
+                    Contas conectadas atualizadas:{" "}
+                    {quando(tipo.atualizadoEm, dados.fuso, relogio.agora())}. Mudança feita depois
+                    disso pode não entrar a tempo.
+                  </p>
+                )}
+              </div>
+            ))}
+          {dados.tipos
+            .filter((tipo) => !tipo.antecedencia)
+            .map((tipo) => (
+              <Selecao
+                key={tipo.tipo}
+                rotulo={`Avisos de ${tipo.rotulo.toLowerCase()}`}
+                checked={tipo.ligado}
+                disabled={enviando}
+                onChange={(evento) => void mudar(tipo, evento.currentTarget.checked)}
+              />
+            ))}
           {dados.tipos
             .filter((tipo) => tipo.tipo === "contaapagar")
             .map((tipo) => (
@@ -257,4 +318,5 @@ export function PreviaDosAvisos({ novo, atual }: { novo: string; atual: string }
 }
 
 /** Para o registro de ações da folha da tarefa. */
+export { AvisoNoEvento } from "./lib/no-evento.tsx";
 export const avisoDaTarefa = { id: "aviso", Acao: AvisoNaTarefa };

@@ -602,12 +602,10 @@ it("B não vê nem altera a conta que se repete de A", async () => {
 });
 
 it("B não vê nem altera o cartão, a compra, o item e o pagamento de A", async () => {
-  const [cartao, compra, item, pagamento] = [1, 2, 3, 4].map(() => ambiente.novoId()) as [
-    string,
-    string,
-    string,
-    string,
-  ];
+  const cartao = ambiente.novoId();
+  const compra = ambiente.novoId();
+  const item = ambiente.novoId();
+  const pagamento = ambiente.novoId();
   for (const [comando, entity_id, campos] of [
     ["criarCartao", cartao, { name: "De A", closing_day: 25, due_day: 5 }],
     [

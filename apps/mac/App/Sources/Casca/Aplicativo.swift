@@ -14,6 +14,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     private var casca: Casca?
     private var janela: NSWindow?
     private var encerrando = false
+    private var notificacoes: NotificacoesDoSistema?
     #if ENSAIO
         private var ensaio: Ensaio?
     #endif
@@ -82,6 +83,19 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         }
         casca.marcaDaSaida = SaidaEmAndamento(pasta: pastaDeDados())
         casca.atualizacao = atualizacao()
+        // O ensaio não toca na central de notificações: o relatório dele não pede permissão a ninguém.
+        #if !ENSAIO
+            let notificacoes = NotificacoesDoSistema()
+            let alertas = AlertasNoMac(central: notificacoes, preferencias: .standard)
+            alertas.explicar = { [weak casca] in await ConfirmacaoDeAlertas.explicar(na: casca?.webView.window) }
+            notificacoes.aoClicar = { [weak self] tipo, item, conta in
+                self?.mostrar()
+                guard let casca = self?.casca else { return }
+                Task { await casca.abrirAlerta(tipo: tipo, item: item, conta: conta) }
+            }
+            casca.alertas = alertas
+            self.notificacoes = notificacoes
+        #endif
         casca.webView.pageZoom = zoomSalvo
         self.casca = casca
         let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
