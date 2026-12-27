@@ -7,5 +7,6 @@ export const ENDERECOS = {
   biblioteca: "/biblioteca",
   drive: "/drive",
   ajustes: "/ajustes",
+  capturas: "/capturas",
 } as const;
 export const ENDERECOS_REGISTRADOS: readonly string[] = Object.values(ENDERECOS);

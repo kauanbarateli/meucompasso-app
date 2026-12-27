@@ -155,6 +155,40 @@ const ENTIDADES = [
       { comando: "editarItemDoDrive", changes: { trashed: { seen: true, next: false } } },
     ],
   },
+  {
+    tipo: "captura",
+    tabela: "captures",
+    criar: "criarCaptura",
+    editar: "editarCaptura",
+    excluir: "excluirCaptura",
+    /** A captura não tem consulta pelo identificador dela: é lida na lista. */
+    detalhe: null,
+    lista: "capturas",
+    campo: "text",
+    valor: (texto: string) => texto,
+    parametrosDaLista: {},
+    listaVazia: { pendentes: [], arquivadas: [], convertidas: [], mais: false },
+    camposDeExclusao: {},
+    resto: {},
+    proprios: [
+      {
+        comando: "converterCaptura",
+        changes: {
+          destination_type: { seen: null, next: "tarefa" },
+          destination_id: { seen: null, next: TAREFA_DA_RESERVA },
+          destination_fields: { seen: null, next: "{}" },
+        },
+      },
+      {
+        comando: "desfazerConversao",
+        changes: {
+          destination_type: { seen: "tarefa", next: null },
+          destination_id: { seen: TAREFA_DA_RESERVA, next: null },
+        },
+      },
+      { comando: "restaurarCaptura", changes: { deleted: { seen: true, next: false } } },
+    ],
+  },
 ] as const;
 
 const ENTIDADES_BIBLIOTECA = ["obra", "registro_de_leitura"] as const;
@@ -318,6 +352,11 @@ describe.each(ENTIDADES)("$tipo", (entidade) => {
         const { data } = (await pessoa.consulta(entidade.lista)).corpo;
         const itens = data.items as { id: string; name: string }[];
         return itens.find(({ id }) => id === deA)?.name;
+      }
+      if (entidade.tipo === "captura") {
+        const { data } = (await pessoa.consulta(entidade.lista)).corpo;
+        const itens = data.pendentes as { id: string; text: string }[];
+        return itens.find(({ id }) => id === deA)?.text;
       }
       const { data } = (await pessoa.consulta(entidade.detalhe, { id: deA })).corpo;
       if (entidade.tipo === "reserva") return data.schedule;
@@ -533,6 +572,11 @@ describe("toda tabela com dado de pessoa", () => {
       const feito = await a.comando(comando, { entity_id: habitoDeA, ...dados });
       expect(feito.corpo.receipt.result).toBe("applied");
     }
+    const capturada = await a.comando("criarCaptura", {
+      entity_id: ambiente.novoId(),
+      changes: { text: { next: "Captura de A" } },
+    });
+    expect(capturada.corpo.receipt.result).toBe("applied");
     const armazenamento = criarArmazenamentoEmMemoria({
       agora: () => new Date(ambiente.relogio.agora()),
     });
