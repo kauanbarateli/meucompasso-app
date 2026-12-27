@@ -7,6 +7,10 @@ export default {
   data: "2026-12-26",
   pedeNovoAceite: true,
   rascunho: true,
+  pendenciasDePublicacao: [
+    "Fornecedor das cópias de segurança",
+    "País do processamento das cópias de segurança",
+  ],
   titulo: "Política de privacidade",
   secoes: [
     {
@@ -40,6 +44,12 @@ export default {
             "Mostrar e organizar o que você anotou: título, descrição, dia e hora do prazo, situação e quando foram concluídas.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Seus hábitos",
+          paraQue:
+            "Mostrar a sua rotina: nome, ícone, meta da semana, dias marcados e períodos pausados ou arquivados.",
+          prazo: "Enquanto a conta existir. Um dia desmarcado é apagado na hora.",
         },
         {
           nome: "Seus eventos e reservas na Agenda",
@@ -143,13 +153,21 @@ export default {
         "Vercel: hospedagem do site e do serviço. País do processamento: Ainda será definido na publicação. Recebe: Tudo o que passa entre o seu navegador e o serviço, inclusive o endereço de rede e o navegador, e os registros de funcionamento. Previsto para a publicação.",
         "Neon: banco de dados. País do processamento: Brasil (São Paulo). Recebe: O que o serviço guarda, listado acima. Previsto para a publicação.",
         "Armazenamento privado de arquivos: guardar e entregar os bytes dos arquivos enviados. País do processamento: Ainda será definido na publicação. Recebe: Os bytes enviados e os dados da conexão necessários para enviar ou baixar. Previsto para a publicação.",
+        "Google: autorizar e consultar a lista de calendários. País do processamento: Ainda será definido na publicação. Recebe: Os dados da autorização e os códigos de acesso usados para consultar a lista de calendários, renovar ou encerrar o acesso. Previsto para a publicação.",
+      ],
+    },
+    {
+      titulo: "Cópias de segurança",
+      paragrafos: [
+        "Guardamos cópias cifradas do banco de dados e dos arquivos em outro serviço. Mantemos uma cópia por dia durante sete dias e uma por semana até completar 30 dias.",
+        "Dados que você exclui podem ficar nessas cópias por até 30 dias. Se recuperarmos o serviço a partir de uma cópia, aplicamos a exclusão antes de liberar o acesso.",
       ],
     },
     {
       titulo: "Ver, corrigir, baixar ou apagar",
       paragrafos: [
         "Para ver, corrigir, baixar ou apagar os seus dados, ou tirar uma dúvida, escreva para o contato desta página.",
-        "Ainda não há botão para baixar os dados nem para excluir a conta. O pedido é feito pelo contato.",
+        "Use Baixar meus dados em Ajustes ou na tela de aceite para pedir uma cópia. Confirme sua senha para fazer o pedido. Quando o pacote ficar pronto, você tem sete dias para baixar todas as partes. O pedido de exclusão da conta é feito pelo contato.",
       ],
     },
     {
@@ -163,6 +181,38 @@ export default {
       titulo: "Lista completa",
       paragrafos: ["Tudo o que guardamos sobre você, registro por registro."],
       dados: [
+        {
+          nome: "O texto autorizado da reunião, os falantes e os tempos das falas e lacunas.",
+          paraQue: "Guardar a transcrição da reunião no Drive.",
+          prazo:
+            "Enquanto estiver no Drive. A lixeira é limpa após trinta dias ou quando você a esvazia.",
+        },
+        {
+          nome: "Sessão, publicação, aplicativo autorizado, versão do aviso e referência à cópia recebida.",
+          paraQue: "Conferir quem pode publicar e devolver o estado da publicação.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "O identificador de cada envio, a publicação e a data de recebimento.",
+          paraQue: "Reconhecer um reenvio e devolver o mesmo recibo.",
+          prazo: "Até a exclusão da conta.",
+        },
+        {
+          nome: "Que você pediu uma cópia dos seus dados, o andamento e quando vence.",
+          paraQue: "Mostrar o andamento e habilitar o download no prazo.",
+          prazo: "O histórico do pedido fica enquanto a conta existir.",
+        },
+        {
+          nome: "Referências privadas às partes temporárias e às partes prontas da sua cópia.",
+          paraQue: "Retomar a montagem e apagar a cópia depois do prazo.",
+          prazo:
+            "Até a limpeza depois da montagem ou do vencimento, com nova tentativa se a guarda falhar.",
+        },
+        {
+          nome: "Os nomes e metadados das versões de arquivos selecionadas para uma cópia dos seus dados.",
+          paraQue: "Preparar os arquivos da cópia em lotes sem repetir nem misturar versões.",
+          prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
+        },
         {
           nome: "O fuso horário que você escolheu e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
@@ -178,6 +228,27 @@ export default {
           paraQue: "Mostrar e organizar o que você anotou.",
           prazo:
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
+        },
+        {
+          nome: "Os seus hábitos: o nome, o ícone e o dia em que começaram.",
+          paraQue: "Mostrar e organizar os hábitos que você criou.",
+          prazo: "Enquanto a conta existir. Arquivar um hábito não o apaga.",
+        },
+        {
+          nome: "Quantas vezes por semana é a meta de cada hábito, e desde quando.",
+          paraQue: "Dizer se cada semana foi cumprida, com a meta que valia nela.",
+          prazo:
+            "Enquanto a conta existir. Mudar a meta de novo na mesma semana troca o valor dela.",
+        },
+        {
+          nome: "Os dias em que você marcou cada hábito.",
+          paraQue: "Montar a semana, o mês e a sequência.",
+          prazo: "Até você desmarcar o dia ou excluir a conta.",
+        },
+        {
+          nome: "Os períodos em que um hábito ficou pausado ou arquivado.",
+          paraQue: "Não contar como falha o tempo em que o hábito estava parado.",
+          prazo: "Enquanto a conta existir.",
         },
         {
           nome: "A ordem em que você organiza suas tarefas no quadro.",
@@ -366,6 +437,12 @@ export default {
           prazo: "Até a conta ser excluída.",
         },
         {
+          nome: "O nome e o identificador dos calendários da conta Google e quais são visíveis.",
+          paraQue: "Mostrar os calendários disponíveis e lembrar suas escolhas ao reconectar.",
+          prazo:
+            "Até o calendário sair do Google ou você desconectar a conta. Após trinta dias sem autorização, apagamos os nomes e guardamos os identificadores dos calendários escolhidos para quando você reconectar.",
+        },
+        {
           nome: "As fontes que você autorizou para inteligência artificial e quando mudou a escolha.",
           paraQue: "Usar só as fontes e as condições que você aceitou.",
           prazo: "Até a conta ser excluída.",
@@ -380,6 +457,16 @@ export default {
           paraQue: "Concluir a autorização, usar e renovar o acesso e confirmar seu encerramento.",
           prazo:
             "O código do pedido sai ao terminar ou na limpeza diária depois de vencer. Os de acesso saem com a confirmação do encerramento ou na exclusão da conta.",
+        },
+        {
+          nome: "Situação do Cofre, chaves cifradas e resumos de conferência.",
+          paraQue: "Configurar o Cofre e separar o acesso dele da entrada na conta.",
+          prazo: "Até a substituição da configuração interrompida ou a exclusão da conta.",
+        },
+        {
+          nome: "Identificadores de configurações antigas do Cofre.",
+          paraQue: "Impedir que uma configuração antiga volte a aceitar pedidos.",
+          prazo: "Até a exclusão da conta.",
         },
       ],
     },

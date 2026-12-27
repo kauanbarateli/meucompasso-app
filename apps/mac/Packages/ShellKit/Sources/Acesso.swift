@@ -66,8 +66,15 @@ public protocol Portador: Sendable {
     /// A conta deste Mac, sem rede. Nulo quando não há acesso para usar.
     func conta() async -> String?
     func credencial() async throws -> Credencial
+    func credencialParaLeitura() async throws -> Credencial
     /// O serviço não aceitou este token: devolve um que valha, renovando se ele ainda for o atual.
     func recusada(_ token: String) async throws -> Credencial
+    func recusadaParaLeitura(_ token: String) async throws -> Credencial
     /// O serviço recusou também o token recém-renovado.
     func encerrado(_ token: String) async
+}
+
+public extension Portador {
+    func credencialParaLeitura() async throws -> Credencial { try await credencial() }
+    func recusadaParaLeitura(_ token: String) async throws -> Credencial { try await recusada(token) }
 }

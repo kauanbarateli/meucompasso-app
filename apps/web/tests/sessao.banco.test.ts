@@ -127,7 +127,7 @@ describe("sessão de quem só abre a página", () => {
     expect((await consultarNaPagina("tarefasDeHoje", aba.cookie())).situacao).toBe("pronta");
   });
 
-  it("consulta, comando, retorno de conexão, arquivo e aceite não emitem cookie ao renovar", async () => {
+  it("consulta, comando, recebimento, retorno de conexão, arquivo e aceite não emitem cookie ao renovar", async () => {
     const aba = await entrando();
     depoisDe(2);
     const identidade = montagem().identidade;
@@ -184,6 +184,21 @@ describe("sessão de quem só abre a página", () => {
       );
       await naoEmite(
         () =>
+          montagem().api.tratar(
+            new Request(`${ORIGEM}/api/v1/sync/recebimento`, {
+              method: "POST",
+              headers: { ...headers, "content-type": "application/json" },
+              body: JSON.stringify({
+                contract: "sync/v1",
+                request_id: crypto.randomUUID(),
+                cursor: null,
+              }),
+            }),
+          ),
+        200,
+      );
+      await naoEmite(
+        () =>
           montagem().rotasDeConexao.retorno(
             new Request(`${ORIGEM}/api/conexoes/teste/retorno`, { headers }),
             "teste",
@@ -212,7 +227,7 @@ describe("sessão de quem só abre a página", () => {
   });
 
   it("cadastro, entrada, troca de senha e saída ainda emitem cookie", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useRealTimers();
     const email = `${crypto.randomUUID()}@exemplo.invalid`;
     const senha = `original-${crypto.randomUUID()}`;
     const novaSenha = `nova-${crypto.randomUUID()}`;
@@ -259,6 +274,30 @@ describe("sessão de quem só abre a página", () => {
     );
     expect(saida.status).toBe(303);
     expect(saida.headers.getSetCookie()).toHaveLength(1);
+  });
+
+  it("uma página atrasada do Cofre da conta A não substitui a sessão da conta B", async () => {
+    const aba = await entrando();
+    vi.stubEnv("COFRE_CONTAS_DE_TESTE", aba.titular);
+    try {
+      depoisDe(2);
+      const atrasada = await proxy(
+        new Request(`${ORIGEM}/cofre`, { headers: { cookie: aba.cookie() } }),
+      );
+      expect(atrasada.headers.get("content-security-policy")).toContain("'wasm-unsafe-eval'");
+      expect(atrasada.headers.getSetCookie()).toEqual([]);
+      const b = await entrando(false);
+      aba.guardar(b.cookies);
+      const atual = aba.cookie();
+      aba.guardar(atrasada.headers.getSetCookie());
+      expect(aba.cookie()).toBe(atual);
+      expect(await consultarNaPagina("tarefasDeHoje", aba.cookie())).toMatchObject({
+        situacao: "pronta",
+        conta: b.titular,
+      });
+    } finally {
+      vi.stubEnv("COFRE_CONTAS_DE_TESTE", "");
+    }
   });
 
   it("trinta dias sem abrir encerram a sessão", async () => {

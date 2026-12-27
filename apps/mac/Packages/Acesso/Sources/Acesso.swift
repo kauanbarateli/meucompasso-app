@@ -32,6 +32,11 @@ public actor Acesso: PortaDeEntrada, Portador {
         var ativa: Bool { pausada != true && renovacao != nil }
     }
 
+    private struct Renovacao {
+        let vez: Int
+        let tarefa: Task<Credencial, any Error>
+    }
+
     private struct Espera {
         var tentativa: Tentativa
         let retorno: Retorno
@@ -55,6 +60,7 @@ public actor Acesso: PortaDeEntrada, Portador {
     private let abrir: @Sendable (URL) async -> Void
     private let voltou: @Sendable () async -> Void
     private let aoReceber: @Sendable () async -> Void
+    private let aoRetomarLeitura: @Sendable () async -> Void
 
     private var sessao: Sessao?
     private var leuASessao = false
@@ -71,7 +77,14 @@ public actor Acesso: PortaDeEntrada, Portador {
     private var aviso: AvisoDoAcesso?
     /// Cada entrada ou cancelamento invalida o que ainda está a caminho dos anteriores.
     private var geracao = 0
-    private var renovando: Task<Credencial, any Error>?
+    private var renovando: Renovacao?
+    private var leitores: [CheckedContinuation<Credencial, any Error>] = []
+    private var completarRenovacao = false
+    private var perdeuConexao = false
+    /// Houve leitura devolvida sem rede. Uma confirmação posterior precisa acordar a tela.
+    private var avisarLeituras = false
+    private var retomada: Task<Void, Never>?
+    private var fatorDeEspera = 2
 
     public init(
         origem: URL, aparelho: Aparelho, cofre: any Cofre, validade: Duration = .seconds(Tentativa.validade),
@@ -79,7 +92,8 @@ public actor Acesso: PortaDeEntrada, Portador {
         rede: URLSessionConfiguration = .ephemeral, abrir: @escaping @Sendable (URL) async -> Void,
         voltou: @escaping @Sendable () async -> Void = {},
         // Chamado entre receber uma renovação e gravá-la: o ensaio encerra o processo ali.
-        aoReceber: @escaping @Sendable () async -> Void = {}
+        aoReceber: @escaping @Sendable () async -> Void = {},
+        aoRetomarLeitura: @escaping @Sendable () async -> Void = {}
     ) {
         self.origem = origem
         self.aparelho = aparelho
@@ -91,6 +105,7 @@ public actor Acesso: PortaDeEntrada, Portador {
         self.abrir = abrir
         self.voltou = voltou
         self.aoReceber = aoReceber
+        self.aoRetomarLeitura = aoRetomarLeitura
     }
 
     public func situacao() -> SituacaoDoAcesso {
@@ -160,6 +175,9 @@ public actor Acesso: PortaDeEntrada, Portador {
     private func encerrarTentativa() async -> Int {
         geracao += 1
         let vez = geracao
+        renovando?.tarefa.cancel()
+        limparRetomada()
+        entregarAosLeitores(.failure(FalhaDeAcesso.semSessao))
         (trocando, aviso) = (false, nil)
         await fecharPorta()
         return vez
@@ -245,7 +263,11 @@ public actor Acesso: PortaDeEntrada, Portador {
             segredos: [token, sessao.renovacao, instalacaoGuardada()].compactMap { $0 })
     }
 
-    public func credencial() async throws -> Credencial {
+    public func credencial() async throws -> Credencial { try await credencial(lendo: false) }
+
+    public func credencialParaLeitura() async throws -> Credencial { try await credencial(lendo: true) }
+
+    private func credencial(lendo: Bool) async throws -> Credencial {
         guard let guardada = guardada(), guardada.ativa else { throw FalhaDeAcesso.semSessao }
         // Renovação começada e sem resposta gravada é continuada antes de qualquer pedido.
         if guardada.renovando != true, let acesso = guardada.acesso, let vence = guardada.vence,
@@ -253,14 +275,19 @@ public actor Acesso: PortaDeEntrada, Portador {
         {
             return credencial(acesso, da: guardada)
         }
-        return try await renovar()
+        return try await renovar(lendo: lendo)
     }
 
     /// O serviço não aceitou este token. Se ele ainda é o atual, renova; se outro pedido já
     /// renovou, devolve o novo.
     public func recusada(_ token: String) async throws -> Credencial {
-        if guardada()?.acesso == token { return try await renovar() }
+        if guardada()?.acesso == token { return try await renovar(lendo: false) }
         return try await credencial()
+    }
+
+    public func recusadaParaLeitura(_ token: String) async throws -> Credencial {
+        if guardada()?.acesso == token { return try await renovar(lendo: true) }
+        return try await credencialParaLeitura()
     }
 
     /// O serviço recusou um token recém-renovado: o acesso acabou.
@@ -268,16 +295,89 @@ public actor Acesso: PortaDeEntrada, Portador {
         if guardada()?.acesso == token { pausar() }
     }
 
-    private func renovar() async throws -> Credencial {
-        // Uma renovação por vez: quem chega junto espera a mesma.
-        if let renovando { return try await renovando.value }
-        let tarefa = Task { try await self.renovarAgora() }
-        renovando = tarefa
-        defer { renovando = nil }
-        return try await tarefa.value
+    private func renovar(lendo: Bool) async throws -> Credencial {
+        if let renovando, renovando.vez != geracao {
+            // A entrada nova não começa outra renovação enquanto a velha ainda sai da rede.
+            _ = await renovando.tarefa.result
+            return try await credencial(lendo: lendo)
+        }
+        if lendo && perdeuConexao {
+            avisarLeituras = true
+            throw FalhaDeAcesso.semInternet
+        }
+        if !lendo {
+            retomada?.cancel()
+            retomada = nil
+            completarRenovacao = true
+        }
+        let tarefa = renovando?.tarefa ?? iniciarRenovacao(completa: true)
+        if !lendo { return try await tarefa.value }
+        return try await withCheckedThrowingContinuation { leitores.append($0) }
     }
 
-    private func renovarAgora() async throws -> Credencial {
+    private func iniciarRenovacao(completa: Bool) -> Task<Credencial, any Error> {
+        let vez = geracao
+        completarRenovacao = completa
+        let tarefa = Task {
+            do {
+                let credencial = try await self.renovarAgora(vez: vez)
+                self.terminarRenovacao(.success(credencial), vez: vez)
+                return credencial
+            } catch {
+                self.terminarRenovacao(.failure(error), vez: vez)
+                throw error
+            }
+        }
+        renovando = Renovacao(vez: vez, tarefa: tarefa)
+        return tarefa
+    }
+
+    private func entregarAosLeitores(_ resultado: Result<Credencial, any Error>) {
+        let aguardando = leitores
+        leitores.removeAll()
+        for leitor in aguardando { leitor.resume(with: resultado) }
+    }
+
+    private func limparRetomada() {
+        retomada?.cancel()
+        retomada = nil
+        perdeuConexao = false
+        avisarLeituras = false
+        fatorDeEspera = 2
+    }
+
+    private func terminarRenovacao(_ resultado: Result<Credencial, any Error>, vez: Int) {
+        if renovando?.vez == vez { renovando = nil }
+        guard vez == geracao else { return }
+        entregarAosLeitores(resultado)
+        guard avisarLeituras else { limparRetomada(); return }
+        switch resultado {
+        case .failure(let erro as FalhaDeAcesso) where erro == .semInternet:
+            let atraso = espera * fatorDeEspera
+            fatorDeEspera = min(fatorDeEspera * 2, 16)
+            retomada = Task { [weak self] in
+                guard (try? await Task.sleep(for: atraso)) != nil else { return }
+                await self?.retomarLeitura(vez)
+            }
+        case .success, .failure(FalhaDeAcesso.semSessao):
+            limparRetomada()
+            Task {
+                guard vez == self.geracao else { return }
+                await self.aoRetomarLeitura()
+            }
+        default:
+            limparRetomada()
+        }
+    }
+
+    private func retomarLeitura(_ vez: Int) {
+        guard vez == geracao, renovando == nil, guardada()?.ativa == true else { return }
+        retomada = nil
+        _ = iniciarRenovacao(completa: false)
+    }
+
+    private func renovarAgora(vez: Int) async throws -> Credencial {
+        guard vez == geracao, !Task.isCancelled else { throw FalhaDeAcesso.semSessao }
         guard var anotada = guardada(), anotada.ativa, let token = anotada.renovacao else {
             throw FalhaDeAcesso.semSessao
         }
@@ -296,18 +396,27 @@ public actor Acesso: PortaDeEntrada, Portador {
         var resposta: Emissao.Resposta
         while true {
             resposta = await pedir(campos, para: anotada)
+            guard vez == geracao, !Task.isCancelled else { throw FalhaDeAcesso.semSessao }
             switch resposta {
             case .recusada: recusas += 1
-            case .semInternet, .semResposta: perdidas += 1
+            case .semInternet:
+                perdidas += 1
+                perdeuConexao = true
+                if !leitores.isEmpty { avisarLeituras = true }
+                entregarAosLeitores(.failure(FalhaDeAcesso.semInternet))
+            case .semResposta: perdidas += 1
             case .tokens: break
             }
             if case .tokens = resposta { break }
             if recusas == 2 || perdidas == 2 { break }
+            if case .semInternet = resposta, !completarRenovacao { break }
             try await Task.sleep(for: espera)
         }
         if case .tokens = resposta { await aoReceber() }
         // Enquanto esperava, outra entrada pode ter tomado o lugar desta.
-        guard var atual = self.sessao, atual.ativa, atual.renovacao == token else {
+        guard vez == geracao, !Task.isCancelled,
+            var atual = self.sessao, atual.ativa, atual.renovacao == token
+        else {
             throw FalhaDeAcesso.semSessao
         }
         switch resposta {

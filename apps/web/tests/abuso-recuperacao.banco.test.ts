@@ -22,10 +22,12 @@ afterAll(async () => {
 
 it("limita recuperação concorrente sem revelar a existência do endereço", async () => {
   const pessoa = await ambiente.pessoa();
-  const [{ email }] = await ambiente.comoAdmin<{ email: string }>(
+  const [registro] = await ambiente.comoAdmin<{ email: string }>(
     'UPDATE identity."user" SET "emailVerified" = true WHERE id = $1 RETURNING email',
     [pessoa.titular],
   );
+  if (!registro) throw new Error("Conta sintética não encontrada.");
+  const { email } = registro;
   const pedir = (endereco: string) =>
     recuperar(
       new Request(`${ORIGEM}/api/recuperar-senha`, {

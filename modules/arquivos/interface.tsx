@@ -22,8 +22,8 @@ import {
 import {
   type FormEvent,
   type MouseEvent,
-  type RefObject,
   type ReactNode,
+  type RefObject,
   useEffect,
   useRef,
   useState,
@@ -31,13 +31,24 @@ import {
 import { type ConsultaDoDrive, type ItemDoDrive, nomeDoDrive } from "./contrato.ts";
 import { type EntradaDaArvore, verificarDestino } from "./dominio.ts";
 import { type PortaDeArquivos, useEnvios } from "./lib/envios.ts";
-import { ContextoDeEnviosNoMac, type PortaNativaDeArquivos, useEnviosNativosCompartilhados, useEnviosNoMac } from "./lib/envios-no-mac.ts";
+import {
+  ContextoDeEnviosNoMac,
+  type PortaNativaDeArquivos,
+  useEnviosNativosCompartilhados,
+  useEnviosNoMac,
+} from "./lib/envios-no-mac.ts";
 import "./lib/drive.css";
 
 export type { PortaDeArquivos } from "./lib/envios.ts";
 export type { PortaNativaDeArquivos } from "./lib/envios-no-mac.ts";
 
-export function ProvedorDeEnviosNoMac({ arquivos, children }: { arquivos: PortaNativaDeArquivos; children: ReactNode }) {
+export function ProvedorDeEnviosNoMac({
+  arquivos,
+  children,
+}: {
+  arquivos: PortaNativaDeArquivos;
+  children: ReactNode;
+}) {
   const consulta = useConsulta<ConsultaDoDrive>("drive", { mudaComDia: false });
   const envios = useEnviosNoMac(arquivos, () => void consulta.revalidar());
   return <ContextoDeEnviosNoMac.Provider value={envios}>{children}</ContextoDeEnviosNoMac.Provider>;
@@ -136,9 +147,11 @@ function Acoes({
         <Icone nome="acoes" tamanho={16} />
       </summary>
       <div className="drive-acoes-opcoes">
-        <Botao variante="texto" onClick={() => escolher(abrir)}>
-          Abrir
-        </Botao>
+        {item.origin !== "timbro" && (
+          <Botao variante="texto" onClick={() => escolher(abrir)}>
+            Abrir
+          </Botao>
+        )}
         <Botao variante="texto" onClick={() => abrirAcao("mover")}>
           Mover
         </Botao>
@@ -859,19 +872,43 @@ function DriveOnline({
                     {prontos.map((item) => (
                       <tr key={item.id}>
                         <th scope="row">
-                          <Botao
-                            variante="texto"
-                            className="drive-nome"
-                            onClick={() => void abrir(item)}
-                          >
-                            <span className="drive-tipo-icone" data-cor={cor(item.id)}>
-                              <Icone nome="arquivo" tamanho={19} />
+                          {item.origin === "timbro" ? (
+                            <span className="drive-nome">
+                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
+                                <Icone nome="arquivo" tamanho={19} />
+                              </span>
+                              <span>
+                                {item.name}
+                                <span className="drive-leitura-pendente">
+                                  Leitura ainda não disponível
+                                </span>
+                              </span>
                             </span>
-                            {item.name}
-                          </Botao>
+                          ) : (
+                            <Botao
+                              variante="texto"
+                              className="drive-nome"
+                              onClick={() => void abrir(item)}
+                            >
+                              <span className="drive-tipo-icone" data-cor={cor(item.id)}>
+                                <Icone nome="arquivo" tamanho={19} />
+                              </span>
+                              {item.name}
+                            </Botao>
+                          )}
                         </th>
-                        <td>{TIPOS[item.media_type ?? ""] ?? "Arquivo"}</td>
-                        <td>{item.origin === "upload" ? "Enviado por você" : item.origin}</td>
+                        <td>
+                          {item.origin === "timbro"
+                            ? "Transcrição"
+                            : (TIPOS[item.media_type ?? ""] ?? "Arquivo")}
+                        </td>
+                        <td>
+                          {item.origin === "timbro"
+                            ? "Timbro"
+                            : item.origin === "upload"
+                              ? "Enviado por você"
+                              : item.origin}
+                        </td>
                         <td>
                           <time dateTime={new Date(item.modified_at).toISOString()}>
                             {data.format(new Date(item.modified_at))}
