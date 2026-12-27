@@ -1,0 +1,17 @@
+provas/foco-regras-202 (9c42bb4c1ac24137efb316392926fcfb529563f0): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 64 s, 418 passaram, 4 falharam, 0 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x tipos de aviso todo tipo registrado cabe no contrato e no banco ⇒ AssertionError: expected 'regraPessoal' to match /^[a-z]{1,40}$/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/tipos-de-aviso.test.ts:8:59 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6
+  1x a cópia eliminada da lixeira do Drive não retorna num reenvio antigo ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro.banco.test.ts:486:5 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_mo
+  1x o resumo e as sugestões saem junto com a reunião, e a tarefa aceita fica ⇒ AssertionError: expected 'rejected' to be 'applied' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/timbro.banco.test.ts:1440:39 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
+  diferença: - []
+  diferença: + [
+  diferença: +   "tarefas.restaurarTarefaEditada: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "clickup.tarefasClickUpDoAgente: falta capacidade delegável em aplicativos.ts",
+  diferença: + ]
+  diferença: +   {
+  diferença: +     "id": "019cf6f2-4b00-737d-8735-eb22f29ea222",
+  diferença: +   },
+  diferença: +     "id": "019cf6f2-4b00-7e28-938d-3870bfe00d3f",
