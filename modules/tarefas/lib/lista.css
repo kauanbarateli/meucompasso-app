@@ -406,3 +406,7 @@
       ) minmax(120px, 143px) 17px;
   }
 }
+
+.tarefas-nome > .menu-contexto {
+  flex: 1;
+}

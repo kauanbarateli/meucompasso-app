@@ -1,8 +1,13 @@
 /** A tela Projetos: os cartões em andamento, as próximas entregas e a página de cada um. */
-import { FalhaDeDados } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
+import { useCliente, useProtegerRascunho, useRevalidar } from "@app/cliente/interface";
+import { enviarLote, podeDesfazer, prepararLote } from "@app/cliente/lote";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
-import { useEffect, useState } from "react";
+import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
+import { MenuDeContexto } from "@app/ui/menu-de-contexto";
+import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
+import { type ComponentType, useEffect, useState } from "react";
+
 import { fraseDoProgresso } from "../dominio.ts";
 import { type ProjetosLidos, useProjetos } from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
@@ -40,9 +45,18 @@ interface Excluido {
   version: number;
 }
 
-export function TelaProjetos() {
+export type PropostaDeEstudos = ComponentType<{
+  projeto: string | null;
+  nomeInicial: string;
+  aoFechar: () => void;
+  aoCriar: (id: string | null) => void;
+}>;
+
+export function TelaProjetos({ Proposta }: { Proposta?: PropostaDeEstudos }) {
   const { aberto, abrir } = useProjetoAberto();
   const [excluido, setExcluido] = useState<Excluido | null>(null);
+  const [proposta, setProposta] = useState<{ projeto: string; nome: string } | null>(null);
+  const [revisao, setRevisao] = useState(0);
   const { enviar, enviando, falha } = useEnvio();
   async function desfazer() {
     if (!excluido) return;
@@ -58,8 +72,9 @@ export function TelaProjetos() {
     <div className="projetos">
       {aberto ? (
         <PaginaDoProjeto
-          key={aberto}
+          key={`${aberto}-${revisao}`}
           id={aberto}
+          proporCurso={Proposta ? (id, nome) => setProposta({ projeto: id, nome }) : undefined}
           voltar={() => abrir(null)}
           aoExcluir={(projeto) => {
             setExcluido(projeto);
@@ -67,7 +82,25 @@ export function TelaProjetos() {
           }}
         />
       ) : (
-        <Todos abrir={abrir} />
+        <Todos
+          abrir={abrir}
+          permiteEstudos={!!Proposta}
+          aoCriar={(id, nome, estudos) => {
+            abrir(id);
+            if (estudos && Proposta) setProposta({ projeto: id, nome });
+          }}
+        />
+      )}
+      {proposta && Proposta && (
+        <Proposta
+          projeto={proposta.projeto}
+          nomeInicial={proposta.nome}
+          aoFechar={() => setProposta(null)}
+          aoCriar={() => {
+            setProposta(null);
+            setRevisao((atual) => atual + 1);
+          }}
+        />
       )}
       <div role="status" className="projetos-desfazer">
         {excluido && (
@@ -92,7 +125,15 @@ export function TelaProjetos() {
   );
 }
 
-function Todos({ abrir }: { abrir: (id: string) => void }) {
+function Todos({
+  abrir,
+  permiteEstudos,
+  aoCriar,
+}: {
+  abrir: (id: string) => void;
+  permiteEstudos: boolean;
+  aoCriar: (id: string, nome: string, estudos: boolean) => void;
+}) {
   const { dados, erro, tentarDeNovo } = useProjetos();
   const [novo, setNovo] = useState<HTMLElement | null>(null);
   const semPermissao = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
@@ -115,7 +156,7 @@ function Todos({ abrir }: { abrir: (id: string) => void }) {
     <>
       <header className="projetos-cabecalho">
         <div>
-          <h1>Projetos</h1>
+          <h1 tabIndex={-1}>Projetos</h1>
           <p>Trabalho e estudos</p>
         </div>
         <Botao data-comando="projetos.novo" onClick={(evento) => setNovo(evento.currentTarget)}>
@@ -132,7 +173,8 @@ function Todos({ abrir }: { abrir: (id: string) => void }) {
           projeto={null}
           acionador={novo}
           aoFechar={() => setNovo(null)}
-          aoSalvar={abrir}
+          aoSalvar={aoCriar}
+          permiteEstudos={permiteEstudos}
         />
       )}
     </>
@@ -148,8 +190,21 @@ function Lidos({
   abrir: (id: string) => void;
   reler: () => void;
 }) {
-  const { navegacao } = useCliente();
+  const { navegacao, dados: porta, ids, relogio, semInternet } = useCliente();
+  const revalidar = useRevalidar();
+  const [loteEmCurso, setLoteEmCurso] = useState(false);
+  const [confirmarExclusao, setConfirmarExclusao] = useState<HTMLElement | null>(null);
+  const [resultadoDoLote, setResultadoDoLote] = useState<{
+    texto: string;
+    falhas: Array<{ id: string; texto: string }>;
+    inversos: Array<{ id: string; titulo: string; versao: number }>;
+  } | null>(null);
+  useProtegerRascunho(loteEmCurso);
+  const selecao = useSelecaoMultipla(
+    dados.projetos.filter((projeto) => !projeto.arquivado).map((projeto) => projeto.id),
+  );
   const [pastaAberta, definirPastaAberta] = useState<string | null>(null);
+
   const { concluir, enviando, falha } = useAcoesDaTarefa(() => {});
   const arquivo = useEnvio();
   async function restaurar(id: string, version: number) {
@@ -163,8 +218,197 @@ function Lidos({
   }
   const ativos = dados.projetos.filter((projeto) => !projeto.arquivado);
   const arquivados = dados.projetos.filter((projeto) => projeto.arquivado);
+  function devolverFocoDoLote(id?: string) {
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      (id ? selecao.elementos.current.get(id) : null)?.focus();
+      if (document.activeElement === document.body)
+        document.querySelector<HTMLElement>(".projetos-cabecalho h1")?.focus();
+    });
+  }
+  async function arquivarSelecionados() {
+    if (loteEmCurso) return;
+    const trabalhos = prepararLote(
+      ativos
+        .filter((projeto) => selecao.escolhidos.has(projeto.id))
+        .map((projeto) => ({
+          titulo: projeto.nome,
+          comando: {
+            command: "arquivarProjeto",
+            entity_id: projeto.id,
+            observed_version: projeto.version,
+            changes: { archived: { seen: false, next: true } },
+          },
+        })),
+      { ids, relogio },
+    );
+    setLoteEmCurso(true);
+    try {
+      const resultado = await enviarLote(trabalhos, porta, {
+        simultaneos: semInternet ? 1 : 4,
+        acompanhamento: { conta: porta.conta, acao: "Lote de projetos" },
+      });
+      const naFila = resultado.falhas.filter(({ erro }) => erro instanceof FalhaGuardadaNaFila);
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} projetos arquivados.${naFila.length ? ` ${naFila.length} na fila deste Mac.` : ""}`,
+        falhas: resultado.falhas
+          .filter(({ erro }) => !(erro instanceof FalhaGuardadaNaFila))
+          .map(({ trabalho }) => ({ id: trabalho.id, texto: trabalho.titulo })),
+        inversos: [
+          ...resultado.enviados
+            .filter(({ resposta }) => podeDesfazer(resposta))
+            .map(({ trabalho, resposta }) => ({
+              id: trabalho.id,
+              titulo: trabalho.titulo,
+              versao: resposta.version ?? 0,
+            })),
+          ...naFila.map(({ trabalho }) => ({
+            id: trabalho.id,
+            titulo: trabalho.titulo,
+            versao: trabalho.pedido.observed_version ?? 1,
+          })),
+        ],
+      });
+      selecao.limpar();
+      devolverFocoDoLote(trabalhos[0]?.id);
+      revalidar(["projetos", "projetosDasTarefas"]);
+    } finally {
+      setLoteEmCurso(false);
+    }
+  }
+  async function excluirSelecionados() {
+    if (loteEmCurso) return;
+    const trabalhos = prepararLote(
+      ativos
+        .filter((projeto) => selecao.escolhidos.has(projeto.id))
+        .map((projeto) => ({
+          titulo: projeto.nome,
+          comando: {
+            command: "excluirProjeto",
+            entity_id: projeto.id,
+            observed_version: projeto.version,
+            changes: {},
+          },
+        })),
+      { ids, relogio },
+    );
+    setLoteEmCurso(true);
+    try {
+      const resultado = await enviarLote(trabalhos, porta, {
+        simultaneos: semInternet ? 1 : 4,
+        acompanhamento: { conta: porta.conta, acao: "Lote de projetos" },
+      });
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} projetos excluídos. As tarefas continuam onde estão.`,
+        inversos: [],
+        falhas: resultado.falhas.map(({ trabalho, erro }) => ({
+          id: trabalho.id,
+          texto:
+            erro instanceof FalhaGuardadaNaFila
+              ? `${trabalho.titulo}: guardado na fila deste Mac.`
+              : trabalho.titulo,
+        })),
+      });
+      selecao.limpar();
+      devolverFocoDoLote(trabalhos[0]?.id);
+      revalidar(["projetos", "projetosDasTarefas"]);
+    } finally {
+      setLoteEmCurso(false);
+    }
+  }
+  async function desfazerProjetos() {
+    if (!resultadoDoLote || loteEmCurso) return;
+    const trabalhos = prepararLote(
+      resultadoDoLote.inversos.map((projeto) => ({
+        titulo: projeto.titulo,
+        comando: {
+          command: "desarquivarProjeto",
+          entity_id: projeto.id,
+          observed_version: projeto.versao,
+          changes: { archived: { seen: true, next: false } },
+        },
+      })),
+      { ids, relogio },
+    );
+    setLoteEmCurso(true);
+    try {
+      const resultado = await enviarLote(trabalhos, porta, {
+        simultaneos: semInternet ? 1 : 4,
+        acompanhamento: { conta: porta.conta, acao: "Lote de projetos" },
+      });
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} projetos desfeitos.`,
+        inversos: [],
+        falhas: resultado.falhas.map(({ trabalho, erro }) => ({
+          id: trabalho.id,
+          texto:
+            erro instanceof FalhaGuardadaNaFila
+              ? `${trabalho.titulo}: guardado na fila deste Mac.`
+              : trabalho.titulo,
+        })),
+      });
+      devolverFocoDoLote(trabalhos[0]?.id);
+      revalidar(["projetos", "projetosDasTarefas"]);
+    } finally {
+      setLoteEmCurso(false);
+    }
+  }
   return (
     <div className="projetos-blocos">
+      {selecao.escolhidos.size > 0 && (
+        <div role="status">
+          {selecao.escolhidos.size} projetos selecionados.
+          {semInternet && <p>Sem internet, as alterações entram na fila deste Mac.</p>}
+          <Botao disabled={loteEmCurso} onClick={() => void arquivarSelecionados()}>
+            Arquivar selecionados
+          </Botao>
+          <Botao
+            disabled={loteEmCurso}
+            onClick={(evento) => setConfirmarExclusao(evento.currentTarget)}
+          >
+            Excluir selecionados
+          </Botao>
+          <Botao
+            variante="texto"
+            onClick={() => {
+              const foco = [...selecao.escolhidos][0];
+              selecao.limpar();
+              devolverFocoDoLote(foco);
+            }}
+          >
+            Limpar seleção
+          </Botao>
+        </div>
+      )}
+      {confirmarExclusao && (
+        <ConfirmarExclusao
+          quantidade={selecao.escolhidos.size}
+          nome="projetos"
+          acionador={confirmarExclusao}
+          aoFechar={() => setConfirmarExclusao(null)}
+          aoConfirmar={() => void excluirSelecionados()}
+        />
+      )}
+      {resultadoDoLote && (
+        <div role="status">
+          {resultadoDoLote.texto}
+          {resultadoDoLote.inversos.length > 0 && (
+            <Botao disabled={loteEmCurso} onClick={() => void desfazerProjetos()}>
+              Desfazer
+            </Botao>
+          )}
+          {resultadoDoLote.falhas.length > 0 && (
+            <>
+              <p>Confira estes registros:</p>
+              <ul>
+                {resultadoDoLote.falhas.map((item) => (
+                  <li key={item.id}>{item.texto}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       <Bloco
         titulo="Em andamento"
         icone="pastas"
@@ -178,14 +422,30 @@ function Lidos({
           <ul className="projetos-cartoes">
             {ativos.map((projeto) => (
               <li key={projeto.id}>
-                <Cartao
-                  projeto={projeto}
-                  aoAbrir={abrir}
-                  aberto={pastaAberta === projeto.id}
-                  alternar={() =>
-                    definirPastaAberta((atual) => (atual === projeto.id ? null : projeto.id))
+                <input
+                  type="checkbox"
+                  aria-label={`Selecionar ${projeto.nome}`}
+                  checked={selecao.escolhidos.has(projeto.id)}
+                  onChange={() => {}}
+                  onKeyDown={(evento) => selecao.teclado(evento, projeto.id)}
+                  onClick={(evento) =>
+                    selecao.escolher(projeto.id, { intervalo: evento.shiftKey, adicionar: true })
                   }
                 />
+                <MenuDeContexto
+                  rotulo={`Menu do projeto ${projeto.nome}`}
+                  acoes={[{ id: "abrir", texto: "Abrir", executar: () => abrir(projeto.id) }]}
+                >
+                  <Cartao
+                    projeto={projeto}
+                    aoAbrir={abrir}
+                    selecao={selecao}
+                    aberto={pastaAberta === projeto.id}
+                    alternar={() =>
+                      definirPastaAberta((atual) => (atual === projeto.id ? null : projeto.id))
+                    }
+                  />
+                </MenuDeContexto>
               </li>
             ))}
           </ul>

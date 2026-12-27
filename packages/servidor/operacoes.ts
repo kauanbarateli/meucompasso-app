@@ -129,6 +129,10 @@ export interface Operacoes {
   propor(contexto: Contexto, proposta: Proposta): Promise<void>;
   /** As que ainda não terminaram, de um tipo: quem propôs mostra o que está pendente. */
   emAberto(contexto: Contexto, tipo: string): Promise<OperacaoEmAberto[]>;
+  /** Uma operação do titular, em que pé está. Nulo: não existe. */
+  situacao(contexto: Contexto, id: Id): Promise<{ estado: Estado; mudadaEm: Instante } | null>;
+  /** Cancela a que ainda espera a confirmação. Falso: já não esperava. */
+  desistir(contexto: Contexto, id: Id): Promise<boolean>;
 }
 
 export interface OperacaoConcluida {
@@ -537,6 +541,22 @@ export function criarOperacoes(fontes: FontesDasOperacoes): Operacoes {
           changed_channel: "trabalho",
         })
         .execute();
+    },
+    async situacao(contexto, id) {
+      const linha = await lerOperacao(contexto, id);
+      return linha
+        ? { estado: situacaoDe(linha), mudadaEm: momento(linha.changed_at) as Instante }
+        : null;
+    },
+    async desistir(contexto, id) {
+      const agora = await relogio(contexto.banco);
+      return saltar(contexto, id, "proposed", {
+        status: "canceled",
+        finished_at: agora,
+        reason: null,
+        changed_at: agora,
+        changed_channel: "trabalho",
+      });
     },
     async emAberto(contexto, tipo) {
       const linhas = (await operacoesDe(contexto)

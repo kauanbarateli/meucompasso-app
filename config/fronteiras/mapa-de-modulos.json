@@ -6,11 +6,12 @@
   "notas": [],
   "cofre": [],
   "habitos": [],
-  "reunioes": ["arquivos", "assistente", "conexoes"],
+  "reunioes": ["arquivos", "assistente", "conexoes", "tarefas"],
   "avisos": [],
   "financas": [],
   "tarefas": ["painel"],
   "projetos": ["tarefas"],
   "busca": [],
-  "clickup": ["tarefas"]
+  "clickup": ["tarefas"],
+  "estudos": ["agenda", "projetos", "notas"]
 }

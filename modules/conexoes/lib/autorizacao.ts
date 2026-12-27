@@ -349,6 +349,7 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
     const sessaoVale = await retorno.sessaoAindaVale();
     const decidida = await na(async (contexto) => {
       const { banco, agora } = contexto;
+      await travarDiario(contexto);
       await travarContas(contexto);
       if (servico === GOOGLE) await travarConcessoesGoogle(contexto);
 
@@ -420,7 +421,6 @@ export async function concluir(fontes: Fontes, retorno: Retorno): Promise<Fim> {
           return revogar("recusado", id);
       }
       if (id) {
-        await travarDiario(contexto);
         await travarTrabalhos(contexto, id);
         const conexao = await lerConexao(contexto, id, "escrita");
         if (!conexao) return revogar("descartado", id);

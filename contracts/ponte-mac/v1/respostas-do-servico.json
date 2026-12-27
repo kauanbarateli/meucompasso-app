@@ -6822,6 +6822,42 @@
     }
   },
   {
+    "caso": "a ponte entrega os agentes conectados sem campos extras",
+    "consulta": "agentesConectados",
+    "status": 200,
+    "servico": {
+      "data": {
+        "agents": [
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "client_id": "agente-claude-code",
+            "name": "Claude Code",
+            "created_at": "2026-03-16T13:00:00Z",
+            "last_contact_at": "2026-03-16T14:00:00Z",
+            "access_expired": false,
+            "capabilities": ["tarefas.ler"],
+            "extra": "descartar"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "agents": [
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "client_id": "agente-claude-code",
+            "name": "Claude Code",
+            "created_at": "2026-03-16T13:00:00Z",
+            "last_contact_at": "2026-03-16T14:00:00Z",
+            "access_expired": false,
+            "capabilities": ["tarefas.ler"]
+          }
+        ]
+      }
+    }
+  },
+  {
     "caso": "a ponte entrega a conexão de transcrição sem campos extras",
     "consulta": "conexoesDeTranscricao",
     "status": 200,
@@ -6857,7 +6893,7 @@
   },
   {
     "caso": "o Mac aceita o recibo de encerramento da conexão de transcrição",
-    "comandos": ["encerrarConexaoDeTranscricao"],
+    "comandos": ["encerrarConexaoDeTranscricao", "encerrarAgente"],
     "status": 200,
     "servico": {
       "receipt": {
@@ -11353,6 +11389,373 @@
     }
   },
   {
+    "caso": "cursos disponíveis",
+    "consulta": "cursos",
+    "status": 200,
+    "servico": {
+      "data": {
+        "items": [
+          {
+            "id": "01990000-0000-7000-8000-000000000023",
+            "version": 1,
+            "state": "{\"name\":\"Curso sintético\",\"project_id\":null,\"notebook_id\":null,\"subjects\":[]}",
+            "deleted": false
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "items": [
+          {
+            "id": "01990000-0000-7000-8000-000000000023",
+            "version": 1,
+            "state": "{\"name\":\"Curso sintético\",\"project_id\":null,\"notebook_id\":null,\"subjects\":[]}",
+            "deleted": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "curso aberto",
+    "consulta": "curso",
+    "status": 200,
+    "servico": {
+      "data": {
+        "id": "01990000-0000-7000-8000-000000000023",
+        "version": 1,
+        "state": "{\"name\":\"Curso sintético\",\"project_id\":null,\"notebook_id\":null,\"subjects\":[]}",
+        "deleted": false
+      }
+    },
+    "pagina": {
+      "dados": {
+        "id": "01990000-0000-7000-8000-000000000023",
+        "version": 1,
+        "state": "{\"name\":\"Curso sintético\",\"project_id\":null,\"notebook_id\":null,\"subjects\":[]}",
+        "deleted": false
+      }
+    }
+  },
+  {
+    "caso": "recibo aplicado de Estudos",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null,
+        "segredo": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "comandos": ["aceitarCurso", "editarCurso", "excluirCurso", "restaurarCurso", "selecionarCurso"]
+  },
+  {
+    "caso": "último curso aberto",
+    "consulta": "preferenciaDeEstudos",
+    "status": 200,
+    "servico": {
+      "data": {
+        "version": 2,
+        "selected": "01990000-0000-7000-8000-000000000023",
+        "segredo": "texto-do-servico"
+      }
+    },
+    "pagina": {
+      "dados": { "version": 2, "selected": "01990000-0000-7000-8000-000000000023" }
+    }
+  },
+  {
+    "caso": "projetos para vincular ao curso",
+    "consulta": "projetosParaEstudos",
+    "status": 200,
+    "servico": { "data": { "items": [] } },
+    "pagina": { "dados": { "items": [] } }
+  },
+  {
+    "caso": "a ponte entrega os planos de estudo",
+    "consulta": "planos",
+    "status": 200,
+    "servico": {
+      "data": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "version": 1,
+            "state": "{\"course_id\": \"00000000-0000-4000-8000-000000000011\", \"subject_id\": \"00000000-0000-4000-8000-000000000012\", \"exam_on\": \"2026-04-15\", \"minutes_per_day\": 30, \"weekdays\": [1, 3], \"from\": 480, \"to\": 1320, \"removed\": [], \"sessions\": [{\"id\": \"00000000-0000-4000-8000-000000000014\", \"date\": \"2026-04-06\", \"start\": 1140, \"minutes\": 30, \"kind\": \"aula\", \"lesson_id\": \"00000000-0000-4000-8000-000000000013\", \"part\": 1, \"parts\": 1, \"fixed\": false}]}",
+            "deleted": false
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "version": 1,
+            "state": "{\"course_id\": \"00000000-0000-4000-8000-000000000011\", \"subject_id\": \"00000000-0000-4000-8000-000000000012\", \"exam_on\": \"2026-04-15\", \"minutes_per_day\": 30, \"weekdays\": [1, 3], \"from\": 480, \"to\": 1320, \"removed\": [], \"sessions\": [{\"id\": \"00000000-0000-4000-8000-000000000014\", \"date\": \"2026-04-06\", \"start\": 1140, \"minutes\": 30, \"kind\": \"aula\", \"lesson_id\": \"00000000-0000-4000-8000-000000000013\", \"part\": 1, \"parts\": 1, \"fixed\": false}]}",
+            "deleted": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "a ponte entrega o plano com o horário de agora",
+    "consulta": "planoDeEstudos",
+    "status": 200,
+    "servico": {
+      "data": {
+        "version": 1,
+        "course_id": "00000000-0000-4000-8000-000000000011",
+        "subject_id": "00000000-0000-4000-8000-000000000012",
+        "exam_on": "2026-04-15",
+        "minutes_per_day": 30,
+        "weekdays": [1, 3],
+        "from": 480,
+        "to": 1320,
+        "removed": [],
+        "sessions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "date": "2026-04-06",
+            "start": 1140,
+            "minutes": 30,
+            "kind": "aula",
+            "lesson_id": "00000000-0000-4000-8000-000000000013",
+            "part": 1,
+            "parts": 1,
+            "fixed": false
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "version": 1,
+        "course_id": "00000000-0000-4000-8000-000000000011",
+        "subject_id": "00000000-0000-4000-8000-000000000012",
+        "exam_on": "2026-04-15",
+        "minutes_per_day": 30,
+        "weekdays": [1, 3],
+        "from": 480,
+        "to": 1320,
+        "removed": [],
+        "sessions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "date": "2026-04-06",
+            "start": 1140,
+            "minutes": 30,
+            "kind": "aula",
+            "lesson_id": "00000000-0000-4000-8000-000000000013",
+            "part": 1,
+            "parts": 1,
+            "fixed": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "a ponte entrega a prévia do plano",
+    "consulta": "previaDoPlano",
+    "status": 200,
+    "servico": {
+      "data": {
+        "status": "calculada",
+        "sessions": [
+          {
+            "date": "2026-04-06",
+            "start": 1140,
+            "minutes": 30,
+            "kind": "aula",
+            "lesson_id": "00000000-0000-4000-8000-000000000013",
+            "part": 1,
+            "parts": 1,
+            "title": "Sessão sintética"
+          }
+        ],
+        "missing": 0,
+        "leftovers": [],
+        "minutes_that_fit": null,
+        "changes": [
+          {
+            "session_id": "00000000-0000-4000-8000-000000000014",
+            "title": "Sessão sintética",
+            "before": {
+              "date": "2026-04-06",
+              "start": 1140,
+              "minutes": 30
+            },
+            "after": null,
+            "moved": false
+          }
+        ],
+        "added": 0
+      }
+    },
+    "pagina": {
+      "dados": {
+        "status": "calculada",
+        "sessions": [
+          {
+            "date": "2026-04-06",
+            "start": 1140,
+            "minutes": 30,
+            "kind": "aula",
+            "lesson_id": "00000000-0000-4000-8000-000000000013",
+            "part": 1,
+            "parts": 1,
+            "title": "Sessão sintética"
+          }
+        ],
+        "missing": 0,
+        "leftovers": [],
+        "minutes_that_fit": null,
+        "changes": [
+          {
+            "session_id": "00000000-0000-4000-8000-000000000014",
+            "title": "Sessão sintética",
+            "before": {
+              "date": "2026-04-06",
+              "start": 1140,
+              "minutes": 30
+            },
+            "after": null,
+            "moved": false
+          }
+        ],
+        "added": 0
+      }
+    }
+  },
+  {
+    "caso": "a ponte entrega o que sai na exclusão do curso",
+    "consulta": "planoNaExclusaoDoCurso",
+    "status": 200,
+    "servico": {
+      "data": {
+        "plans": 1,
+        "leaving": 2,
+        "staying": [
+          {
+            "date": "2026-04-06",
+            "start": 1140,
+            "minutes": 30
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "plans": 1,
+        "leaving": 2,
+        "staying": [
+          {
+            "date": "2026-04-06",
+            "start": 1140,
+            "minutes": 30
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "a ponte aceita mudar o plano de estudos",
+    "comandos": ["aceitarPlano", "replanejarPlano", "fixarSessao", "excluirPlano"],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e30",
+        "entity_id": "00000000-0000-4000-8000-000000000011",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e30",
+        "entity_id": "00000000-0000-4000-8000-000000000011",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "estudos: recusa agenda_mudou",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e31",
+        "entity_id": "00000000-0000-4000-8000-000000000011",
+        "result": "rejected",
+        "code": "agenda_mudou",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e31",
+        "entity_id": "00000000-0000-4000-8000-000000000011",
+        "result": "rejected",
+        "code": "agenda_mudou",
+        "message": "A agenda mudou desde a prévia.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
     "caso": "foto sintética sem endereço original",
     "consulta": "fotoDoParticipante",
     "status": 200,
@@ -11540,6 +11943,319 @@
         "message": null,
         "version": 2,
         "change_number": 2,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "prévia OFX informa divergência de identidade",
+    "rota": "previa_extrato",
+    "status": 200,
+    "servico": {
+      "data": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "codificacao": "utf8",
+        "separador": null,
+        "identidadeConta": "divergente",
+        "linhas": []
+      }
+    },
+    "pagina": {
+      "dados": {
+        "oculto": false,
+        "versaoDaPreferencia": 1,
+        "codificacao": "utf8",
+        "separador": null,
+        "identidadeConta": "divergente",
+        "linhas": []
+      }
+    }
+  },
+  {
+    "caso": "prévia OFX explica moeda não aceita",
+    "rota": "previa_extrato",
+    "status": 400,
+    "servico": { "error": { "code": "moeda_ofx_invalida", "message": "texto não confiável" } },
+    "pagina": {
+      "codigo": "moeda_ofx_invalida",
+      "mensagem": "O extrato precisa estar em real brasileiro (BRL)."
+    }
+  },
+  {
+    "caso": "a ponte entrega as sugestões com a fala de origem",
+    "consulta": "sugestoesDaReuniao",
+    "status": 200,
+    "servico": {
+      "data": {
+        "revision": 1,
+        "version": 2,
+        "status": "pronto",
+        "availability": "disponivel",
+        "estimated_cents": 1,
+        "items": [
+          {
+            "tarefa": "00000000-0000-4000-8000-000000000002",
+            "version": 1,
+            "situacao": "aberta",
+            "titulo": "Enviar a proposta",
+            "prazo": "2026-03-16",
+            "hora": "16:30",
+            "fala": "00000000-0000-4000-8000-000000000001",
+            "falante": {
+              "rotulo": "Pessoa sintética",
+              "situacao": "confirmed"
+            },
+            "trecho": "Envio hoje às 16:30"
+          }
+        ],
+        "cadastradas": [
+          {
+            "tarefa": "00000000-0000-4000-8000-000000000002",
+            "titulo": null,
+            "fala": null,
+            "mudou": true
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "revision": 1,
+        "version": 2,
+        "status": "pronto",
+        "availability": "disponivel",
+        "estimated_cents": 1,
+        "items": [
+          {
+            "tarefa": "00000000-0000-4000-8000-000000000002",
+            "version": 1,
+            "situacao": "aberta",
+            "titulo": "Enviar a proposta",
+            "prazo": "2026-03-16",
+            "hora": "16:30",
+            "fala": "00000000-0000-4000-8000-000000000001",
+            "falante": {
+              "rotulo": "Pessoa sintética",
+              "situacao": "confirmed"
+            },
+            "trecho": "Envio hoje às 16:30"
+          }
+        ],
+        "cadastradas": [
+          {
+            "tarefa": "00000000-0000-4000-8000-000000000002",
+            "titulo": null,
+            "fala": null,
+            "mudou": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "a ponte entrega a reunião de onde a tarefa veio",
+    "consulta": "origemDaReuniao",
+    "status": 200,
+    "servico": {
+      "data": {
+        "origem": {
+          "transcricao": "00000000-0000-4000-8000-000000000001",
+          "titulo": "Reunião sintética",
+          "em": "2026-03-16T13:00:00.000Z",
+          "fala": "00000000-0000-4000-8000-000000000001",
+          "trecho": "Envio hoje às 16:30",
+          "falante": "Pessoa sintética",
+          "mudou": false
+        }
+      }
+    },
+    "pagina": {
+      "dados": {
+        "origem": {
+          "transcricao": "00000000-0000-4000-8000-000000000001",
+          "titulo": "Reunião sintética",
+          "em": "2026-03-16T13:00:00.000Z",
+          "fala": "00000000-0000-4000-8000-000000000001",
+          "trecho": "Envio hoje às 16:30",
+          "falante": "Pessoa sintética",
+          "mudou": false
+        }
+      }
+    }
+  },
+  {
+    "caso": "a ponte aceita decidir sugestões",
+    "comandos": [
+      "procurarTarefasNaReuniao",
+      "aceitarSugestao",
+      "recusarSugestao",
+      "criarTarefaDaFala"
+    ],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e20",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e20",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "reuniões: recusa procura_em_andamento",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e21",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "rejected",
+        "code": "procura_em_andamento",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e21",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "rejected",
+        "code": "procura_em_andamento",
+        "message": "A procura já está em andamento.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "reuniões: recusa sugestao_indisponivel",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e22",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "rejected",
+        "code": "sugestao_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e22",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "rejected",
+        "code": "sugestao_indisponivel",
+        "message": "Esta sugestão mudou. Confira novamente.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "reuniões: recusa tarefa_ja_criada",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e23",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "rejected",
+        "code": "tarefa_ja_criada",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e23",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "rejected",
+        "code": "tarefa_ja_criada",
+        "message": "Esta tarefa já foi criada antes.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "reuniões: recusa tarefa_alterada",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e24",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "rejected",
+        "code": "tarefa_alterada",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-27T13:00:00.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0e24",
+        "entity_id": "00000000-0000-4000-8000-000000000002",
+        "result": "rejected",
+        "code": "tarefa_alterada",
+        "message": "A tarefa mudou e fica como está.",
+        "version": null,
+        "change_number": null,
         "recorded_at": "2026-12-27T13:00:00.000Z",
         "conflicts": [],
         "last_change": null

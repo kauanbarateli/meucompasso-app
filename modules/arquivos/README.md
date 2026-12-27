@@ -21,7 +21,7 @@ Provas locais
 - `pnpm vitest run modules/arquivos/tests/dominio.test.ts`
 - `pnpm vitest run apps/web/tests/drive.banco.test.ts`
 - `pnpm --filter @app/web roteiro drive.spec.ts --project=next --project=drive-webkit` após compilar o roteiro
-- `MC21_CAPTURAS=1 pnpm --filter @app/web roteiro drive-capturas.spec.ts --project=next --workers=1` para as capturas de revisão no Chromium, após compilar o roteiro
+- `CAPTURAS=1 pnpm --filter @app/web roteiro drive-capturas.spec.ts --project=next --workers=1` para as capturas de revisão no Chromium, após compilar o roteiro
 
 
 A pasta Reuniões recebe transcrições diretamente até ter 400 itens

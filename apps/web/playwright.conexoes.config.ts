@@ -7,7 +7,7 @@ const origem = origemDoRoteiro();
 const viewport = { width: 1440, height: 900 };
 
 if (process.env.TEST_WORKER_INDEX === undefined) await exigirPortasLivres(roteiroNext);
-const matriz = process.env.FN07_MATRIZ === "1";
+const matriz = process.env.CAPTURAS === "1";
 
 export default defineConfig({
   testDir: "./roteiro-conexoes",
@@ -46,6 +46,9 @@ export default defineConfig({
     url: `${origem}/entrar`,
     env: {
       FN07_ROTEIRO: "1",
+      ...(matriz && {
+        NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=./roteiro/relogio-de-capturas.cjs`,
+      }),
       CONEXOES_CHAVES: `1:${randomBytes(32).toString("base64")}`,
       GOOGLE_CLIENT_ID: "",
       GOOGLE_CLIENT_SECRET: "",

@@ -1,10 +1,17 @@
 /** Leitura de extrato OFX em memória. Não acessa arquivos, rede nem relógio. */
 import { diaCivil } from "@app/base/tempo";
 
+export class MoedaDoOfxInvalida extends Error {
+  constructor() {
+    super("A moeda do extrato precisa ser real brasileiro (BRL).");
+  }
+}
+
 const LIMITE_DO_ARQUIVO = 2_000_000;
 const LIMITE_DE_TRANSACOES = 5_000;
 const LIMITE_DE_NOS = 100_000;
 const LIMITE_DE_PROFUNDIDADE = 64;
+const LIMITE_DO_CAMPO = 4096;
 const LIMITE_DO_VALOR = 999_999_999;
 
 type ErroDaLinha = "data_invalida" | "descricao_invalida" | "valor_invalido";
@@ -158,6 +165,7 @@ function arvore(texto: string): { raiz: No; versao: "sgml" | "xml" } {
       }
       if (atual.filhos.length && parte.trim()) throw new Error("Estrutura OFX inválida.");
       atual.texto += entidades(parte, xml);
+      if (atual.texto.length > LIMITE_DO_CAMPO) throw new Error("Campo OFX excede o limite.");
       continue;
     }
     const tag =
@@ -257,7 +265,7 @@ export function lerExtratoOfx(bytes: Uint8Array) {
     moeda !== "BRL" ||
     descendentes(extrato, "CURSYM").some((no) => no.texto.trim().toUpperCase() !== "BRL")
   )
-    throw new Error("A moeda do extrato precisa ser real brasileiro (BRL).");
+    throw new MoedaDoOfxInvalida();
   const bancaria = unico(extrato, "BANKACCTFROM");
   const transacoes = unico(extrato, "BANKTRANLIST");
   if (!bancaria || !transacoes) throw new Error("Conta ou lista bancária ausente no OFX.");
@@ -288,15 +296,16 @@ export function lerExtratoOfx(bytes: Uint8Array) {
       return { linha, erro: "descricao_invalida" };
     const valor = centavos(campo(no, "TRNAMT"));
     if (valor === null) return { linha, erro: "valor_invalido" };
-    const fitid = ids[indice] || null;
+    const candidato = ids[indice] || null;
+    const fitid =
+      candidato && candidato.length <= 255 && !/[\p{Cc}]/u.test(candidato) ? candidato : null;
     return {
       linha,
       dia: lidoDia,
       descricao,
       centavos: valor,
       fitid,
-      identidadeConfiavel:
-        !!fitid && fitid.length <= 255 && !/[\p{Cc}]/u.test(fitid) && frequencias.get(fitid) === 1,
+      identidadeConfiavel: !!fitid && frequencias.get(fitid) === 1,
     };
   });
   return {

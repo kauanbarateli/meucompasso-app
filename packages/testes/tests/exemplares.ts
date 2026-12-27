@@ -69,6 +69,14 @@ export async function semearTranscricao(sql: Executar, titular: string) {
     ), estado_do_resumo AS (
       INSERT INTO meeting_summary_state (owner_id, id, source_revision, status, changed_at)
       SELECT owner_id, id, 1, 'pronto', now() FROM documento
+    ), estado_das_sugestoes AS (
+      INSERT INTO meeting_suggestion_state (owner_id, id, source_revision, status, changed_at)
+      SELECT owner_id, id, 1, 'pronto', now() FROM documento
+    ), decisao_de_sugestao AS (
+      INSERT INTO meeting_suggestion_decisions (owner_id, id, version, transcript_id, utterance_id,
+        utterance_print, ordinal, status, source_revision, changed_at, changed_channel)
+      SELECT owner_id, gen_random_uuid(), 2, id, 'fala-sintetica', repeat('a', 64), 0, 'recusada', 1,
+             now(), 'web' FROM documento
     ), publicacao AS (
       INSERT INTO meeting_publications
         (owner_id, id, session_id, client_id, mode, notice_version, authorized_at, document_id, digest)
@@ -165,12 +173,23 @@ export async function semearExemplares(sql: Executar, titular: string) {
        VALUES (repeat('t', 43), now() + interval '1 day')`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
+    `INSERT INTO identity.agent_call_rate
+       (owner_id, client_id, minute_start, minute_calls, day, day_calls)
+       SELECT owner_id, client_id, now(), 1, current_date, 1
+         FROM identity.authorized_client ORDER BY owner_id, client_id LIMIT 1`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.
     `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
        SELECT owner_id, 'app-mac', repeat('b', 43), 'Mac sintético', '1.0.0', now()
          FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO task_positions (owner_id, task_id, position)
        SELECT owner_id, id, repeat('4', 32) FROM tasks ORDER BY owner_id, id LIMIT 1`,
+    `INSERT INTO study_courses (owner_id, id, version, state, deleted, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 1, '{"name":"Curso sintético","project_id":null,"notebook_id":null,"subjects":[]}', false, now(), now(), 'web'
+         FROM tasks ORDER BY owner_id, id LIMIT 1`,
+    `INSERT INTO study_preferences (owner_id, selected, version, changed_at, changed_channel)
+       SELECT owner_id, id, 2, now(), 'web' FROM study_courses ORDER BY owner_id, id LIMIT 1`,
+    `INSERT INTO study_plans (owner_id, id, version, state, deleted, created_at, changed_at, changed_channel)
+       SELECT owner_id, id, 1, '{}', false, now(), now(), 'web' FROM study_courses ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO projects (owner_id, id, name, created_at, changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), 'Projeto sintético', now(), now(), 'web'
          FROM tasks ORDER BY owner_id, id LIMIT 1`,
@@ -313,16 +332,16 @@ export async function semearExemplares(sql: Executar, titular: string) {
          FROM credit_cards c JOIN ledger_entries l USING (owner_id) LIMIT 1`,
     `INSERT INTO card_payment_parts (owner_id, payment_id, invoice_month, category, amount_cents)
        SELECT owner_id, id, '2026-04', 'outros', amount_cents FROM card_payments`,
-    `INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at)
-       SELECT owner_id, id, '{"data":"dia_mes_ano"}'::jsonb, now() FROM bank_accounts`,
+    `INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at, ofx_bank_id, ofx_branch_id, ofx_account_id)
+       SELECT owner_id, id, '{"data":"dia_mes_ano"}'::jsonb, now(), '001', '123', '007' FROM bank_accounts`,
     `INSERT INTO statement_import_batches
          (owner_id, id, account_id, created_at, changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), id, now(), now(), 'web' FROM bank_accounts`,
     `INSERT INTO statement_import_rows
          (owner_id, batch_id, account_id, row_number, occurred_on, description, amount_cents,
-          occurrence, action, entry_id, entry_version)
+          occurrence, action, entry_id, entry_version, ofx_bank_id, ofx_branch_id, ofx_account_id, ofx_fitid)
        SELECT owner_id, id, account_id, 1, '2026-03-17', 'Extrato sintético', -5000, 1,
-              'create', NULL, NULL FROM statement_import_batches`,
+              'create', NULL, NULL, '001', '123', '007', 'fitid-sintetico' FROM statement_import_batches`,
     `INSERT INTO money_preferences (owner_id, version, hidden, changed_at, changed_channel)
        SELECT owner_id, 2, TRUE, now(), 'web' FROM accounts ORDER BY owner_id LIMIT 1`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'

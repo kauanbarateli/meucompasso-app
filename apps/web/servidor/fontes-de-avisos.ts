@@ -1,4 +1,5 @@
 /** Liga quem tem prazo aos Avisos, pelas portas de cada módulo. Regra não mora aqui. */
+import { propostasParaAvisos } from "@app/assistente/servidor";
 import type { FonteDeAvisos } from "@app/avisos/servidor";
 import { diaCivil } from "@app/base/tempo";
 import { contasParaAvisos } from "@app/financas/servidor";
@@ -66,4 +67,17 @@ const contas: FonteDeAvisos = {
   titulos: contasParaAvisos.nomes,
 };
 
-export const FONTES_DE_AVISOS: readonly FonteDeAvisos[] = [tarefas, contas];
+/** A proposta do assistente ou de um agente avisa na hora, enquanto espera a confirmação. */
+const propostas: FonteDeAvisos = {
+  tipo: "propostaDoAssistente",
+  rotulo: "Confirmações pendentes",
+  capacidade: "assistente.ler",
+  ler: propostasParaAvisos.ler,
+  async escolha(contexto, id) {
+    const item = await propostasParaAvisos.ler(contexto, id);
+    return item && { antecedencia: "na_hora", hora: item.hora, definidaEm: item.propostaEm };
+  },
+  titulos: propostasParaAvisos.titulos,
+};
+
+export const FONTES_DE_AVISOS: readonly FonteDeAvisos[] = [tarefas, contas, propostas];

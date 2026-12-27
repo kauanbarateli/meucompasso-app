@@ -121,12 +121,14 @@ export function JanelaDoNome({
   acionador,
   aoFechar,
   aoSalvar,
+  permiteEstudos = false,
 }: {
   /** Nulo: projeto novo. */
   projeto: { id: string; version: number; nome: string } | null;
   acionador: HTMLElement;
   aoFechar: () => void;
-  aoSalvar: (id: string) => void;
+  aoSalvar: (id: string, nome: string, estudos: boolean) => void;
+  permiteEstudos?: boolean;
 }) {
   const base = useId();
   // O que estava na tela ao abrir: uma releitura por trás não muda o que se compara ao salvar.
@@ -135,11 +137,12 @@ export function JanelaDoNome({
   // Um por janela aberta: salvar de novo depois de uma resposta perdida não cria outro.
   const [novoId] = useState(() => ids.novo());
   const [nome, setNome] = useState(atual?.nome ?? "");
+  const [estudos, setEstudos] = useState(false);
   const [conferido, setConferido] = useState(false);
   const { enviar, enviando, falha, noAr } = useEnvio();
   // Só depois de a janela sair: ela ocupa uma entrada do histórico, e fechar volta uma entrada,
   // o que desfaria o endereço que `aoSalvar` abrisse antes.
-  const salvo = useRef<string | null>(null);
+  const salvo = useRef<{ id: string; nome: string; estudos: boolean } | null>(null);
   const falta = nome.trim() ? undefined : "Diga o nome do projeto.";
 
   async function salvar(fechar: () => void) {
@@ -163,7 +166,7 @@ export function JanelaDoNome({
           },
     );
     if (!recibo) return;
-    salvo.current = atual?.id ?? novoId;
+    salvo.current = { id: atual?.id ?? novoId, nome: novo, estudos };
     fechar();
   }
 
@@ -174,7 +177,7 @@ export function JanelaDoNome({
       noAr={noAr}
       aoFechar={() => {
         aoFechar();
-        if (salvo.current) aoSalvar(salvo.current);
+        if (salvo.current) aoSalvar(salvo.current.id, salvo.current.nome, salvo.current.estudos);
       }}
       aoEnviar={(fechar) => void salvar(fechar)}
       rodape={(fechar) => <Rodape fechar={fechar} acao="Salvar" enviando={enviando} />}
@@ -188,6 +191,16 @@ export function JanelaDoNome({
         erro={conferido ? falta : undefined}
         onChange={(evento) => setNome(evento.currentTarget.value)}
       />
+      {permiteEstudos && !atual && (
+        <label>
+          <input
+            type="checkbox"
+            checked={estudos}
+            onChange={(evento) => setEstudos(evento.currentTarget.checked)}
+          />{" "}
+          É de estudos
+        </label>
+      )}
       <Falha texto={falha} />
     </Moldura>
   );

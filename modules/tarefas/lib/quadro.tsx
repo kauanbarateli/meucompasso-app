@@ -1,6 +1,8 @@
 import type { Id } from "@app/base/identificadores";
 import type { Instante } from "@app/base/tempo";
 import { Botao, Icone, Selecao } from "@app/ui";
+import { MenuDeContexto } from "@app/ui/menu-de-contexto";
+import type { useSelecaoMultipla } from "@app/ui/selecao-multipla";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -66,6 +68,7 @@ type Props = {
   preparar: (tarefa: Tarefa, movimento: MovimentoDoQuadro) => () => Promise<void>;
   agora: () => Instante;
   prazo: (tarefa: Tarefa) => string;
+  selecao: ReturnType<typeof useSelecaoMultipla>;
   /**
    * Para onde vai o pedido de mudar a situação de uma tarefa de fora. O cartão não sai do lugar:
    * só muda quando a origem confirmar. Sem isto, a situação é só da origem.
@@ -121,6 +124,7 @@ export function Quadro({
   agora,
   prazo,
   moverNaOrigem,
+  selecao,
 }: Props) {
   const nome = useId();
   const raiz = useRef<HTMLDivElement>(null);
@@ -462,6 +466,7 @@ export function Quadro({
                 <Cartao
                   key={tarefa.id}
                   tarefa={tarefa}
+                  selecao={selecao}
                   coluna={coluna}
                   acao={acao}
                   marcador={marcando?.antesDe === tarefa.id ? marcador : null}
@@ -517,6 +522,7 @@ export function Quadro({
 
 function Cartao({
   tarefa,
+  selecao,
   coluna,
   acao,
   destino,
@@ -533,6 +539,7 @@ function Cartao({
   soltar,
 }: {
   tarefa: Tarefa;
+  selecao: Props["selecao"];
   coluna: ColunaDoQuadro;
   acao: string;
   destino: ColunaDoQuadro;
@@ -559,8 +566,19 @@ function Cartao({
         data-movendo={movendo || undefined}
       >
         <div className="quadro-cartao-topo">
-          {!tarefa.source && (
+          <input
+            type="checkbox"
+            aria-label={`Selecionar ${tarefa.title}`}
+            checked={selecao.escolhidos.has(tarefa.id)}
+            onChange={() => {}}
+            onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
+            onClick={(evento) =>
+              selecao.escolher(tarefa.id, { intervalo: evento.shiftKey, adicionar: true })
+            }
+          />
+          {!tarefa.source ? (
             <Selecao
+              data-comando="tarefas.concluir"
               somenteCaixa
               superficie="janela"
               rotulo={`${concluida ? "Reabrir" : "Concluir"} ${tarefa.title}`}
@@ -568,15 +586,41 @@ function Cartao({
               tabIndex={coluna === "open" ? 0 : -1}
               onChange={() => mover(concluida ? "open" : "done")}
             />
+          ) : (
+            <span aria-hidden="true" />
           )}
-          <button
-            type="button"
-            className="quadro-titulo"
-            data-tarefa={tarefa.id}
-            onClick={(evento) => abrir(tarefa, evento.currentTarget)}
+          <MenuDeContexto
+            rotulo={`Menu da tarefa ${tarefa.title}`}
+            acoes={[
+              {
+                id: "abrir",
+                texto: "Abrir",
+                executar: () => selecao.elementos.current.get(tarefa.id)?.click(),
+              },
+            ]}
           >
-            {tarefa.title}
-          </button>
+            <button
+              type="button"
+              className="quadro-titulo"
+              data-tarefa={tarefa.id}
+              ref={(elemento) => {
+                if (elemento) selecao.elementos.current.set(tarefa.id, elemento);
+                else selecao.elementos.current.delete(tarefa.id);
+              }}
+              onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
+              onClick={(evento) => {
+                if (evento.shiftKey || evento.metaKey || evento.ctrlKey) {
+                  evento.preventDefault();
+                  selecao.escolher(tarefa.id, {
+                    intervalo: evento.shiftKey,
+                    adicionar: evento.metaKey || evento.ctrlKey,
+                  });
+                } else abrir(tarefa, evento.currentTarget);
+              }}
+            >
+              {tarefa.title}
+            </button>
+          </MenuDeContexto>
           <Botao
             variante="texto"
             className="quadro-alca"

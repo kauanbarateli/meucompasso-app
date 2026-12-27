@@ -5,6 +5,33 @@ type Acontecimento =
   | { tipo: Resposta }
   | { tipo: "esperar"; iniciada?: () => void; ate: Promise<void>; depois?: Resposta };
 
+/** Uma sugestão por fala com promessa em primeira pessoa; sem promessa, lista vazia. */
+function tarefasSinteticas(trechos: readonly TrechoDaIa[]) {
+  const promessa = /(?:^|\s)(?:envio|mando|vou|entrego|preciso|fico de)\s/i;
+  const quando =
+    /(?:depois de amanhã|amanhã|hoje|sexta-feira|dia \d{1,2})(?: às \d{1,2}(?::\d{2}|h))?/i;
+  const tarefas = trechos.flatMap(({ texto }) => {
+    try {
+      const partes: unknown = JSON.parse(texto);
+      if (!Array.isArray(partes)) return [];
+      return partes.flatMap((fala: { id?: unknown; texto?: unknown }) =>
+        typeof fala?.id === "string" && typeof fala.texto === "string" && promessa.test(fala.texto)
+          ? [
+              {
+                titulo: fala.texto.slice(0, 200),
+                fala: fala.id,
+                quando: quando.exec(fala.texto)?.[0] ?? null,
+              },
+            ]
+          : [],
+      );
+    } catch {
+      return [];
+    }
+  });
+  return JSON.stringify({ tarefas });
+}
+
 async function esperar(ate: Promise<void>, sinal: AbortSignal) {
   await new Promise<void>((resolver, rejeitar) => {
     sinal.throwIfAborted();
@@ -55,6 +82,7 @@ export function criarIaSimulada(): ProvedorDeIa & {
           pontos: ids.length ? [{ texto: "Ponto sintético", falas: [ids[0]] }] : [],
         });
       }
+      if (opcoes?.operacao === "tarefas_reuniao") texto = tarefasSinteticas(trechos);
       return {
         texto,
         tokensEntrada: 10,

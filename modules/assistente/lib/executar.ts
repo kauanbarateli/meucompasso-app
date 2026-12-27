@@ -51,7 +51,7 @@ export interface PedidoDaIa<T> {
   titular: Id;
   fuso: Fuso;
   fontes: readonly { fonte: Fonte; registros: readonly Id[] }[];
-  operacao?: "resumo_reuniao";
+  operacao?: "resumo_reuniao" | "tarefas_reuniao";
   maximoEmCentavos?: number;
   /** Confere o estado da origem sob a trava do titular, antes da reserva e do envio. */
   podeEnviar?(contexto: Contexto, carga: readonly { texto: string }[]): Promise<boolean>;
@@ -171,7 +171,7 @@ async function chamar(
   provedor: ProvedorDeIa,
   trechos: readonly TrechoDaIa[],
   prazoMs: number,
-  operacao?: "resumo_reuniao",
+  operacao?: "resumo_reuniao" | "tarefas_reuniao",
 ): Promise<RespostaDoProvedor> {
   const sinal = AbortSignal.timeout(prazoMs);
   try {

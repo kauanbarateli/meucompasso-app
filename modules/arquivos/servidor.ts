@@ -413,6 +413,30 @@ export async function transcricaoParaIa(banco: Transacao, titular: Id, id: strin
   return rows[0] ?? null;
 }
 
+export interface TranscricaoLida {
+  revision: number;
+  title: string;
+  startedAt: string;
+  speakers: { id: string; label: string; labelStatus: "provisional" | "suggested" | "confirmed" }[];
+  utterances: { id: string; speakerId: string; text: string }[];
+}
+
+/** A transcrição fora da lixeira, com quem disse cada fala, para o que se propõe a partir dela. */
+export async function lerTranscricaoInteira(
+  banco: Transacao,
+  titular: Id,
+  id: string,
+): Promise<TranscricaoLida | null> {
+  const { rows } = await sql<TranscricaoLida>`
+    SELECT (t.content->>'revision')::integer AS revision, e.name AS title,
+      t.content->>'startedAt' AS "startedAt", t.content->'speakers' AS speakers,
+      t.content->'utterances' AS utterances
+    FROM drive_transcripts t JOIN drive_entries e ON e.owner_id = t.owner_id AND e.id = t.id
+    WHERE t.owner_id = ${titular} AND t.id = ${id} AND e.trash_id IS NULL
+  `.execute(banco);
+  return rows[0] ?? null;
+}
+
 /** Cada página cabe na ponte, inclusive quando uma fala ocupa o corpo inteiro da publicação. */
 export async function trechosDaTranscricaoNoDrive(
   banco: Transacao,

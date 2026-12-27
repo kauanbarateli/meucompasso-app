@@ -128,7 +128,7 @@ final class PonteTests: XCTestCase {
     }
 
     func testDiagnosticoDistingueAsTelasNovas() throws {
-        for tela in [AvisoDeDiagnostico.Tela.habitos, .agenda, .financas] {
+        for tela in [AvisoDeDiagnostico.Tela.habitos, .agenda, .financas, .estudos] {
             let pedido: [String: Any] = ["contract": "ponte-mac/v1", "type": "diagnostico",
                                          "code": "falha_interface", "screen": tela.rawValue]
             XCTAssertEqual(try Ponte.ler(pedido).get(), .diagnostico(.init(codigo: .falhaInterface, tela: tela)))

@@ -6,11 +6,33 @@ final class RecebimentoDaCopiaTests: XCTestCase {
     func testPedidoAnunciaTiposEntendidos() throws {
         let pedido = PedidoDeCopia(cursor: nil, titular: "a")
         let corpo = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(pedido)) as? [String: Any])
-        XCTAssertEqual(corpo["types"] as? [String], [
-            "caderno", "evento", "evento_google", "habito", "nota", "perfis_painel",
-            "preferencia_agenda_google", "projeto", "projeto_da_tarefa", "reserva", "tarefa",
-            "versao_de_nota", "vinculo_de_projeto",
-        ])
+        XCTAssertEqual(corpo["types"] as? [String], ["caderno", "curso", "evento", "evento_google", "habito", "nota", "perfis_painel", "preferencia_agenda_google", "preferencia_estudos", "projeto", "projeto_da_tarefa", "reserva", "tarefa", "versao_de_nota", "vinculo_de_projeto"])
+    }
+
+    func testPaginaDaPreferenciaConservaCursoEscolhido() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let id = "01990000-0000-7000-8000-000000000023"
+        let mudanca: [String: Any] = ["type": "preferencia_estudos", "entity_id": "01990000-0000-7000-8000-000000000004", "version": 2, "operation": "upsert", "fields": ["selected": id]]
+        let resposta: [String: Any] = ["contract": "sync/v1", "request_id": pedido.request_id, "status": "ok", "server_time": "2026-03-16T14:00:00.000Z", "epoch": "epoca", "snapshot": true, "cursor": "ponto", "has_more": false, "changes": [mudanca]]
+        let dados = try JSONSerialization.data(withJSONObject: resposta)
+        let resultado = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(dados, pedido: pedido))
+        let objeto = try XCTUnwrap(JSONSerialization.jsonObject(with: resultado) as? [String: Any])
+        let mudancas = try XCTUnwrap(objeto["changes"] as? [[String: Any]])
+        let campos = try XCTUnwrap(mudancas.first?["fields"] as? [String: Any])
+        XCTAssertEqual(campos["selected"] as? String, id)
+    }
+
+    func testPaginaDoCursoConservaMateriasNaCopia() throws {
+        let pedido = PedidoDeCopia(cursor: nil, titular: "a")
+        let estado = #"{"name":"Curso sintético","project_id":null,"notebook_id":null,"subjects":[]}"#
+        let mudanca: [String: Any] = ["type": "curso", "entity_id": "01990000-0000-7000-8000-000000000023", "version": 1, "operation": "upsert", "fields": ["state": estado, "deleted": false]]
+        let resposta: [String: Any] = ["contract": "sync/v1", "request_id": pedido.request_id, "status": "ok", "server_time": "2026-03-16T14:00:00.000Z", "epoch": "epoca", "snapshot": true, "cursor": "ponto", "has_more": false, "changes": [mudanca]]
+        let dados = try JSONSerialization.data(withJSONObject: resposta)
+        let resultado = try XCTUnwrap(LeitorDaCopia.codificarParaMotor(dados, pedido: pedido))
+        let objeto = try XCTUnwrap(JSONSerialization.jsonObject(with: resultado) as? [String: Any])
+        let mudancas = try XCTUnwrap(objeto["changes"] as? [[String: Any]])
+        let campos = try XCTUnwrap(mudancas.first?["fields"] as? [String: Any])
+        XCTAssertEqual(campos["state"] as? String, estado)
     }
 
     func testPaginaDosPerfisConservaEstadoNaCopia() throws {

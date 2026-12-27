@@ -1,11 +1,10 @@
 // capturas: MC14-01
 /** A linha da marca sem confirmação, nos dois temas, para a conferência visual. */
-import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
-const destino = new URL("../../../test-results/fidelidade/MC14-01/", import.meta.url);
 /** Uma quarta-feira: segunda já passou, e o serviço ainda aceita marcá-la. */
 const QUARTA = new Date("2026-03-18T15:00:00Z");
 const temas = ["claro", "grafite"] as const;
@@ -42,19 +41,24 @@ async function arquivarComMarcaPerdida(page: Page, nome: string, dia: RegExp) {
 async function fotografar(page: Page, largura: number, arquivo: string) {
   await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
-  await page.screenshot({
-    path: fileURLToPath(new URL(arquivo, destino)),
-    animations: "disabled",
-    fullPage: true,
-    style: "nextjs-portal { display: none; }",
-  });
+  const partes = /^(.*)-(claro|grafite)-(\d+)\.png$/.exec(arquivo);
+  if (!partes) throw new Error("Nome de captura inválido.");
+  await capturarParaAprovacao(
+    page,
+    {
+      ticket: "MC14-01",
+      titulo: "Hábitos",
+      tela: "habitos",
+      estado: partes[1] ?? "estado",
+      tema: partes[2] as "claro" | "grafite",
+      largura,
+    },
+    { fullPage: true, style: "nextjs-portal { display: none; }" },
+  );
 }
 
 test("capturas da linha da marca sem confirmação", async ({ page, app, casca }) => {
-  test.skip(
-    process.env.CAPTURAS !== "1" && process.env.MC14_01_CAPTURAS !== "1",
-    "Só quando as capturas são pedidas.",
-  );
+  test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
   test.skip(casca !== "memoria", "A perda é programada na porta em memória.");
   test.setTimeout(90_000);
   await page.clock.setFixedTime(QUARTA);

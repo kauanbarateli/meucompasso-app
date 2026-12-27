@@ -4,7 +4,7 @@
  * confirmada. Daí em diante quem confirma, envia e confere é o serviço (ADR 0020).
  */
 import type { GeradorDeIds } from "@app/base/gerador-de-ids";
-import type { Id } from "@app/base/identificadores";
+import { type Id, identificador } from "@app/base/identificadores";
 import { diaCivilDe, instante, instanteDaParede, paredeDe } from "@app/base/tempo";
 import {
   lerTarefaClickUp,
@@ -14,6 +14,7 @@ import {
 } from "@app/conectores/clickup/escrita";
 import type { TransporteClickUp } from "@app/conectores/clickup/tarefas";
 import {
+  type AcaoProponivel,
   agendar,
   type Campos,
   type ComandoComImpedimento,
@@ -245,6 +246,8 @@ export function comandosDeAlteracao(
   const propor: ComandoComImpedimento = {
     operacao: "criar",
     soNoAplicativo: true,
+    // A proposta do assistente chega a esta operação pelo mesmo comando da janela.
+    podeSerJunto: true,
     campos: alteracao,
     sigilosos: ["description"],
     async impedimento(contexto, _id, campos) {
@@ -278,6 +281,69 @@ export function comandosDeAlteracao(
   };
 
   return { conferirTarefaClickUp: conferir, proporAlteracaoClickUp: propor };
+}
+
+const conclusaoProposta = z.strictObject({ tarefa: z.uuid() });
+
+/**
+ * O que o assistente e os agentes propõem no ClickUp (ADR 0127): concluir uma tarefa. A proposta
+ * vira a mesma operação da tela, e a pessoa confirma na janela de sempre.
+ */
+export function acaoDeConcluir(portas: PortasDaAlteracao): AcaoProponivel {
+  return {
+    nome: "clickup.concluir",
+    risco: "externa",
+    capacidadeDeAgente: "externo.propor",
+    descricao: "Concluir uma tarefa que está no ClickUp. A pessoa confirma antes de sair.",
+    entrada: conclusaoProposta,
+    registros: (entrada) => [identificador(conclusaoProposta.parse(entrada).tarefa)],
+    async conferir(contexto, entrada) {
+      const local = await localizar(contexto, portas, conclusaoProposta.parse(entrada).tarefa);
+      if (!local) return { recusa: { code: "nao_encontrado", message: "Tarefa não encontrada." } };
+      if (local.conta === null)
+        return {
+          recusa: {
+            code: "sem_permissao",
+            message:
+              "A sua conexão com o ClickUp não permite alterar esta tarefa. Reconecte e autorize a alteração.",
+          },
+        };
+      const { tarefa } = local;
+      const final = tarefa.situacoes?.find((item) => agruparSituacao(item.tipo) === "done");
+      if (final && final.nome === tarefa.situacao)
+        return { recusa: { code: "ja_existe", message: "A tarefa já está concluída." } };
+      return {
+        chave: `clickup.concluir:${local.externo}`,
+        resumo: {
+          titulo: tarefa.titulo,
+          destino: (await destinoDe(contexto, local)) || "ClickUp",
+          consequencia: "Conclui a tarefa no ClickUp, depois da sua confirmação na janela.",
+          campos: [
+            { rotulo: "Conta", texto: local.conta },
+            { rotulo: "Situação atual", texto: tarefa.situacao },
+            { rotulo: "Nova situação", texto: final?.nome ?? "Concluída" },
+          ],
+          fonte: { titulo: tarefa.titulo, destino: `/tarefas?tarefa=${local.id}` },
+        },
+      };
+    },
+    async comando(contexto, operacao, entrada) {
+      const id = conclusaoProposta.parse(entrada).tarefa;
+      const local = await localizar(contexto, portas, id);
+      const final = local?.tarefa.situacoes?.find((item) => agruparSituacao(item.tipo) === "done");
+      // Sem leitura recente, o próprio comando responde que é preciso conferir antes.
+      return {
+        comando: "proporAlteracaoClickUp",
+        entityId: operacao,
+        changes: { task_id: { next: id }, status: { next: final?.nome ?? "concluída" } },
+      };
+    },
+    antes: (entrada) => ({
+      comando: "conferirTarefaClickUp",
+      entityId: identificador(conclusaoProposta.parse(entrada).tarefa),
+      changes: { check: { next: { requested: true } } },
+    }),
+  };
 }
 
 export function consultaDaAlteracao(

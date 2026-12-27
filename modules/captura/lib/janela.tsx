@@ -14,8 +14,10 @@ import {
 import {
   type FormEvent,
   type KeyboardEvent,
+  type RefObject,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -59,12 +61,15 @@ function recusaDoTexto(texto: string) {
 }
 
 export function JanelaDeCaptura({
+  janelaRef,
   modo,
   destinos,
   acionador,
   aoFeito,
   aoFechar,
 }: {
+  /** Quem monta sabe por ela se a janela ainda está aberta. */
+  janelaRef: RefObject<HTMLDialogElement | null>;
   modo: Modo;
   destinos: readonly DestinoNaTela[];
   acionador: HTMLElement | null;
@@ -161,6 +166,7 @@ export function JanelaDeCaptura({
   });
 
   const dialogoRef = useRef<HTMLDialogElement>(null);
+  useImperativeHandle(janelaRef, () => dialogoRef.current as HTMLDialogElement, []);
   const convertendo = modo.tipo === "converter";
   useEffect(() => {
     if (!dialogoRef.current?.open) dialogoRef.current?.showModal();

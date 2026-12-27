@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
 /**
@@ -232,8 +233,13 @@ for (const tema of ["light", "dark"] as const) {
         .poll(() => inteiroNoMenu(page, atual.endereco), `${atual.nome} à vista`)
         .toBe(true);
       await semRolagemDaPagina();
-      await page.screenshot({
-        path: `../../test-results/capturas-mc14-01/menu-320-${atual.nome}-${tema}.png`,
+      await capturarParaAprovacao(page, {
+        ticket: "MC14-01",
+        titulo: "Menu em tela estreita",
+        tela: "menu",
+        estado: atual.nome,
+        tema: tema === "dark" ? "grafite" : "claro",
+        largura: 320,
       });
     }
     // Abrindo a tela do último item, ele aparece inteiro no lugar dele, sem cobrir o vizinho.

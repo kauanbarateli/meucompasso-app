@@ -31,7 +31,7 @@ Testes de regra em `modules/conexoes/tests`. A autorização, a renovação, a d
 
 No pacote do Mac, a seção de Ajustes orienta a abrir o navegador para conectar um serviço. A abertura do provedor e o retorno da autorização usam a sessão web.
 
-No navegador, rode `pnpm --filter @app/web conexoes:testar` pela fila. `FN07_MATRIZ=1` roda Chromium e WebKit no claro e no Grafite. As capturas vão para `test-results/capturas-fn-07`. O consentimento de teste depende da configuração sintética `CONEXOES_CHAVES` e não faz chamadas externas.
+No navegador, rode `pnpm --filter @app/web conexoes:testar` pela fila. `CAPTURAS=1` habilita a matriz e grava as imagens de aprovação em `test-results/capturas/FN-07`, com metadados em `test-results/capturas/indice.json`. O consentimento de teste depende da configuração sintética `CONEXOES_CHAVES` e não faz chamadas externas.
 
 O roteiro da Agenda Google fica em `apps/web/roteiro-conexoes/google.spec.ts`. Ele grava as capturas em `test-results/capturas-mc09-01`.
 

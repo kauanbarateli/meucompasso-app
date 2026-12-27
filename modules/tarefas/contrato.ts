@@ -60,6 +60,10 @@ export const semEntrada = z.object({});
 export const filtroDeTarefas = z.object({
   status: z.enum(["open", "in_progress", "paused", "done", "cancelled", "deleted"]).optional(),
 });
+/** O que um agente de fora pode pedir: a lixeira fica de fora. */
+export const filtroDeTarefasDoAgente = z.strictObject({
+  status: z.enum(["open", "in_progress", "paused", "done", "cancelled"]).optional(),
+});
 
 export const tarefaPedida = z.object({ id: z.uuid().toLowerCase() });
 

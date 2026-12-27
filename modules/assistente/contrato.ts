@@ -68,3 +68,36 @@ export const respostaAjustesDaIa = z.strictObject({
 });
 
 export type AjustesDaIa = z.infer<typeof respostaAjustesDaIa>;
+
+/** Quem propôs. O agente é a autorização que a revogação encerra, o aparelho dele. */
+export const origemDaProposta = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("assistente"), conversa: z.uuid().optional() }),
+  z.strictObject({
+    tipo: z.literal("agente"),
+    acesso: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    cliente: z.enum(["agente-claude-code", "agente-codex"]),
+  }),
+]);
+export type OrigemDaProposta = z.infer<typeof origemDaProposta>;
+export type EstadoDaProposta = "pendente" | "confirmada" | "recusada" | "cancelada" | "desfeita";
+
+export const pedidoDeProposta = z.strictObject({
+  /** De quem propõe: o mesmo pedido repetido não vira duas propostas. */
+  id: z.uuid(),
+  origem: origemDaProposta,
+  acao: z.string().max(100),
+  entrada: z.record(z.string(), z.unknown()),
+});
+export type PedidoDeProposta = z.infer<typeof pedidoDeProposta>;
+
+export const filtroDePropostas = z.strictObject({ conversa: z.uuid().optional() });
+
+/** O que a pessoa confirma é o que ela viu: o selo prende a confirmação ao resumo. */
+const selo = z.string().min(1).max(100);
+export const confirmacaoDaProposta = z.strictObject({
+  status: z.literal("confirmada"),
+  seal: selo,
+});
+export const preparoDaProposta = z.strictObject({ operation_id: z.uuid(), seal: selo });
+export const recusaDaProposta = z.strictObject({ status: z.literal("recusada") });
+export const desfazimentoDaProposta = z.strictObject({ status: z.literal("desfeita") });

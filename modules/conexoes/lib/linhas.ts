@@ -94,7 +94,8 @@ function daTabela(linha: Gravada): LinhaDeConexao {
 
 /**
  * Autorizar, concluir e desconectar de uma pessoa acontecem um por vez. Sem isto, os pedidos e
- * as contas seriam travados em ordens diferentes.
+ * as contas seriam travados em ordens diferentes. Quem na mesma transação anota no diário trava
+ * o contador antes (`travarDiario`), como o comando faz.
  */
 export async function travarContas({ banco, titular }: NaConta): Promise<void> {
   await sql`SELECT pg_advisory_xact_lock(hashtext('connections'), hashtext(${titular}))`.execute(

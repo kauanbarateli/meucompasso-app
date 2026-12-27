@@ -13,7 +13,9 @@ import {
   respostaDeCandidatosDeTranscricao,
   respostaRegrasDeTranscricao,
 } from "./contrato.ts";
+import { OrigemDaReuniao } from "./lib/origem-da-tarefa.tsx";
 import { Resumo } from "./lib/resumo-interface.tsx";
+import { Sugestoes, TarefaDaFala } from "./lib/sugestoes-interface.tsx";
 import "./lib/leitura.css";
 
 type Fala = Extract<BlocoDaLeitura, { kind: "fala" }>;
@@ -56,7 +58,20 @@ const MARCAS = {
   uncertainVoice: "Voz incerta: a identificação pode estar incorreta.",
 } as const;
 
-function Item({ linha, pessoas }: { linha: Linha; pessoas: CabecalhoDaLeitura["speakers"] }) {
+/** No detalhe de uma tarefa nascida de uma reunião, a fala de onde ela veio. */
+export const reuniaoDaTarefa = { id: "origem-da-reuniao", Acao: OrigemDaReuniao };
+
+type AcaoDaFala = (fala: Fala) => ReactNode;
+
+function Item({
+  linha,
+  pessoas,
+  acao,
+}: {
+  linha: Linha;
+  pessoas: CabecalhoDaLeitura["speakers"];
+  acao: AcaoDaFala;
+}) {
   if (linha.kind === "lacuna")
     return (
       <li className="transcricao-lacuna">
@@ -95,6 +110,7 @@ function Item({ linha, pessoas }: { linha: Linha; pessoas: CabecalhoDaLeitura["s
           </p>
         )}
         <p className="transcricao-conteudo">{linha.text}</p>
+        {acao(linha)}
       </div>
     </li>
   );
@@ -104,10 +120,12 @@ function Janela({
   linhas,
   pessoas,
   integral,
+  acao,
 }: {
   linhas: Linha[];
   pessoas: CabecalhoDaLeitura["speakers"];
   integral: boolean;
+  acao: AcaoDaFala;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [visivel, definirVisivel] = useState(false);
@@ -144,6 +162,7 @@ function Janela({
               key={linha.kind === "fala" ? linha.id : `lacuna-${linha.startMs}-${indice}`}
               linha={linha}
               pessoas={pessoas}
+              acao={acao}
             />
           ))}
         </ol>
@@ -157,12 +176,15 @@ export function TelaDeTranscricao({
   fuso,
   voltar,
   noTopo,
+  falaInicial,
 }: {
   id: string;
   fuso: string;
   voltar(): void;
   /** O que quem monta acrescenta sob o título. */
   noTopo?: ReactNode;
+  /** A fala de quem chega pela origem de uma tarefa. */
+  falaInicial?: string | null;
 }) {
   const { dados: porta } = useCliente();
   const [carregada, definir] = useState<{ cabecalho: CabecalhoDaLeitura; linhas: Linha[] } | null>(
@@ -183,6 +205,12 @@ export function TelaDeTranscricao({
     });
     return () => cancelAnimationFrame(quadro);
   }, [falaAlvo, integral, busca]);
+  const lida = carregada !== null;
+  useEffect(() => {
+    if (!falaInicial || !lida) return;
+    mostrarIntegral(true);
+    selecionarFala(falaInicial);
+  }, [falaInicial, lida]);
   useEffect(() => {
     let cancelada = false;
     definir(null);
@@ -270,6 +298,16 @@ export function TelaDeTranscricao({
   const grupos: { inicio: number; linhas: Linha[] }[] = [];
   for (let i = 0; i < filtradas.length; i += 40)
     grupos.push({ inicio: i, linhas: filtradas.slice(i, i + 40) });
+  const tempos = new Map(
+    linhas.flatMap((linha) =>
+      linha.kind === "fala" ? [[linha.id, tempo(linha.startMs)] as const] : [],
+    ),
+  );
+  const irParaFala = (fala: string) => {
+    buscar("");
+    mostrarIntegral(true);
+    selecionarFala(fala);
+  };
   return (
     <div className="transcricao">
       <h1>{cabecalho.title}</h1>
@@ -287,18 +325,15 @@ export function TelaDeTranscricao({
         id={id}
         revisao={cabecalho.revision}
         atualizarTranscricao={() => tentar((valor) => valor + 1)}
-        tempos={
-          new Map(
-            linhas.flatMap((linha) =>
-              linha.kind === "fala" ? [[linha.id, tempo(linha.startMs)] as const] : [],
-            ),
-          )
-        }
-        irParaFala={(fala) => {
-          buscar("");
-          mostrarIntegral(true);
-          selecionarFala(fala);
-        }}
+        tempos={tempos}
+        irParaFala={irParaFala}
+      />
+      <Sugestoes
+        id={id}
+        revisao={cabecalho.revision}
+        atualizarTranscricao={() => tentar((valor) => valor + 1)}
+        tempos={tempos}
+        irParaFala={irParaFala}
       />
       <div className="transcricao-grade">
         <Bloco titulo="Transcrição" icone="lista">
@@ -326,6 +361,14 @@ export function TelaDeTranscricao({
                 linhas={grupo.linhas}
                 pessoas={cabecalho.speakers}
                 integral={integral}
+                acao={(fala) => (
+                  <TarefaDaFala
+                    transcricao={id}
+                    revisao={cabecalho.revision}
+                    fala={fala.id}
+                    texto={fala.text}
+                  />
+                )}
               />
             ))
           )}

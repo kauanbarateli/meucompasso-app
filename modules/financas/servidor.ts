@@ -49,6 +49,7 @@ import {
   TIPOS_DE_CONTA,
   TIPOS_DE_ITEM,
 } from "./dominio.ts";
+import { registrarPagamentoProposto } from "./lib/acoes-propostas.ts";
 import {
   cartao,
   entidadesDoCartao,
@@ -163,6 +164,8 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
   const pagarConta: ComandoComImpedimento = {
     ...naConta("editar", pagamento),
     acaoUtil: true,
+    // A proposta confirmada do assistente dá a baixa por este mesmo comando.
+    podeSerJunto: true,
     impedimento: impedimentoDoPagamento,
     // Outro aparelho pode ter acabado de registrar exatamente a mesma baixa.
     jaCumprido: (atual, campos) =>
@@ -332,6 +335,7 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
       retomar: (contexto) => retomarRepeticoes(contexto, ids),
     },
     inventario,
+    acoes: [registrarPagamentoProposto],
     rotulosDeCapacidade: {
       [LER]: "Ver finanças",
       [ESCREVER]: "Lançar, pagar e alterar as finanças",
@@ -758,6 +762,9 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
           campos: {
             account_id: { rotulo: "Conta bancária" },
             mapping: { rotulo: "Formato" },
+            ofx_bank_id: { rotulo: "Instituição OFX", protegerPlanilha: true },
+            ofx_branch_id: { rotulo: "Agência OFX", protegerPlanilha: true },
+            ofx_account_id: { rotulo: "Conta OFX", protegerPlanilha: true },
             changed_at: { rotulo: "Alterado em", formato: "instante" },
           },
         },
@@ -777,6 +784,10 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             batch_id: { rotulo: "Lote" },
             account_id: { rotulo: "Conta bancária" },
             row_number: { rotulo: "Linha" },
+            ofx_bank_id: { rotulo: "Instituição OFX", protegerPlanilha: true },
+            ofx_branch_id: { rotulo: "Agência OFX", protegerPlanilha: true },
+            ofx_account_id: { rotulo: "Conta OFX", protegerPlanilha: true },
+            ofx_fitid: { rotulo: "Identificador do lançamento OFX", protegerPlanilha: true },
             occurred_on: { rotulo: "Dia", formato: "dia" },
             description: { rotulo: "Descrição", protegerPlanilha: true },
             amount_cents: { rotulo: "Valor em centavos" },
@@ -986,7 +997,15 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
             .execute(),
           mapas_extrato: await banco
             .selectFrom("statement_import_maps")
-            .select(["version", "account_id", "mapping", "changed_at"])
+            .select([
+              "version",
+              "account_id",
+              "mapping",
+              "ofx_bank_id",
+              "ofx_branch_id",
+              "ofx_account_id",
+              "changed_at",
+            ])
             .where("owner_id", "=", contexto.titular)
             .execute(),
           lotes_extrato: await banco
@@ -1001,6 +1020,10 @@ export function criarFinancasNoServidor({ ids }: { ids: GeradorDeIds }) {
               "batch_id",
               "account_id",
               "row_number",
+              "ofx_bank_id",
+              "ofx_branch_id",
+              "ofx_account_id",
+              "ofx_fitid",
               sql<string>`occurred_on::text`.as("occurred_on"),
               "description",
               "amount_cents",

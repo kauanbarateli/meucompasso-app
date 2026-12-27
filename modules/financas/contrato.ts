@@ -62,6 +62,7 @@ export const respostaDaPreviaDeExtrato = z.object({
   linhas: z.array(linhaPreviaDoExtrato),
   codificacao: z.string(),
   separador: z.string().nullable(),
+  identidadeConta: z.enum(["nao_confirmada", "correspondente", "divergente"]).optional(),
 });
 export type PreviaDeExtrato = z.infer<typeof respostaDaPreviaDeExtrato>;
 

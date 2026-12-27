@@ -1,9 +1,9 @@
 /** As medidas do quadro "Hábitos" e o que muda quando o bloco estreita. Só na porta em memória. */
 import type { Page } from "@playwright/test";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 import { semear } from "./habitos-dados.ts";
 
-const CAPTURAS = "../../test-results/capturas-mc14-01";
 const QUARTA = new Date("2026-03-18T15:00:00Z");
 
 test.skip(({ casca }) => casca !== "memoria", "As medidas usam dados sintéticos em memória.");
@@ -154,7 +154,18 @@ for (const largura of [1199, 1000]) {
     for (const texto of await page.locator(".habito-sequencia").all()) {
       expect(await texto.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     }
-    await page.screenshot({ path: `${CAPTURAS}/habitos-${largura}.png`, fullPage: true });
+    await capturarParaAprovacao(
+      page,
+      {
+        ticket: "MC14-01",
+        titulo: "Hábitos",
+        tela: "habitos",
+        estado: "largura-intermediaria",
+        tema: "claro",
+        largura,
+      },
+      { fullPage: true },
+    );
   });
 }
 
@@ -191,18 +202,52 @@ for (const largura of [320, 390, 719, 800]) {
 
 for (const tema of ["light", "dark"] as const) {
   test(`capturas de foco nas duas grades e em 320 (${tema})`, async ({ page, app }) => {
+    test.skip(process.env.CAPTURAS !== "1", "Só quando as capturas são pedidas.");
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await abrir(page, () => app.abrir());
     // Pelo teclado, para o anel de foco aparecer.
     await page.getByRole("button", { name: "Caminhar: editar" }).focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.screenshot({ path: `${CAPTURAS}/foco-semana-${tema}.png`, fullPage: true });
+    await capturarParaAprovacao(
+      page,
+      {
+        ticket: "MC14-01",
+        titulo: "Hábitos",
+        tela: "habitos",
+        estado: "foco-semana",
+        tema: tema === "dark" ? "grafite" : "claro",
+        largura: 1440,
+      },
+      { fullPage: true },
+    );
     await page.getByRole("gridcell", { name: /hoje$/ }).focus();
     await page.keyboard.press("ArrowLeft");
-    await page.screenshot({ path: `${CAPTURAS}/foco-mes-${tema}.png`, fullPage: true });
+    await capturarParaAprovacao(
+      page,
+      {
+        ticket: "MC14-01",
+        titulo: "Hábitos",
+        tela: "habitos",
+        estado: "foco-mes",
+        tema: tema === "dark" ? "grafite" : "claro",
+        largura: 1440,
+      },
+      { fullPage: true },
+    );
     await page.setViewportSize({ width: 320, height: 900 });
     await page.getByRole("button", { name: /^Ler por 20 min, segunda/ }).focus();
-    await page.screenshot({ path: `${CAPTURAS}/habitos-320-${tema}.png`, fullPage: true });
+    await capturarParaAprovacao(
+      page,
+      {
+        ticket: "MC14-01",
+        titulo: "Hábitos",
+        tela: "habitos",
+        estado: "foco-estreito",
+        tema: tema === "dark" ? "grafite" : "claro",
+        largura: 320,
+      },
+      { fullPage: true },
+    );
   });
 }

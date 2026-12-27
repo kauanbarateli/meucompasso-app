@@ -6,7 +6,8 @@ import {
   FalhaGuardadaNaFila,
   type Operacao,
 } from "@app/cliente/dados";
-import { useCliente } from "@app/cliente/interface";
+import { useCliente, useProtegerRascunho } from "@app/cliente/interface";
+import { executarLote, type TrabalhoDeLote } from "@app/cliente/lote";
 import {
   Botao,
   CampoEscolha,
@@ -16,6 +17,10 @@ import {
   useAdotarCampo,
   useCliqueAntesDaCarga,
 } from "@app/ui";
+import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
+import { MenuDeContexto } from "@app/ui/menu-de-contexto";
+import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
+
 import {
   type MouseEvent,
   type ReactNode,
@@ -31,6 +36,7 @@ import {
   type ColunaDoQuadro,
   colunaDoQuadro,
   type MovimentoDoQuadro,
+  ordenarColunaDoQuadro,
   planejarOrdemNoQuadro,
   situacaoDoMovimento,
   type Tarefa,
@@ -198,6 +204,21 @@ export function ListaDeTarefas({
     }
   });
   const [visao, setVisao] = useState<"lista" | "quadro">("lista");
+  const [loteEmCurso, setLoteEmCurso] = useState(false);
+  const [destinoDoLote, setDestinoDoLote] = useState<ColunaDoQuadro | "">("");
+  const [confirmarExclusao, setConfirmarExclusao] = useState<HTMLElement | null>(null);
+  const [resultadoDoLote, setResultadoDoLote] = useState<{
+    texto: string;
+    falhas: Array<{ id: string; texto: string }>;
+    feitas: Array<{ antes: Tarefa; depois: Tarefa }>;
+    movimentos?: Array<{
+      antes: Tarefa;
+      depois: Tarefa;
+      origem: ColunaDoQuadro;
+      vizinho: Tarefa["id"] | null;
+    }>;
+  } | null>(null);
+  useProtegerRascunho(loteEmCurso);
   const [id, setId] = useState<string | null>(null);
   const [tarefas, setTarefas] = useState<Tarefa[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -449,7 +470,7 @@ export function ListaDeTarefas({
         mostrar({ ...movida, completed_at: movida.completed_at ?? null });
         setRevisao((valor) => valor + 1);
         void relerHoje();
-        return;
+        return movida;
       }
       const recibo = tarefa.source ? await porta.enviar(operacao) : await enviar(tarefa, operacao);
       if (recibo.result === "conflict" && tarefa.source) {
@@ -481,7 +502,7 @@ export function ListaDeTarefas({
       }
       const versao = recibo.version;
       const status = situacaoDoMovimento(tarefa.status, movimento.coluna);
-      if (!status) return;
+      if (!status) throw new MovimentoRecusado("Esta tarefa não pode ser movida.");
       const atualizarSituacao = (anterior: Tarefa) => ({
         ...anterior,
         version: versao,
@@ -517,6 +538,7 @@ export function ListaDeTarefas({
       if (recibo.version === tarefa.version + 1) mostrar(atualizarSituacao(tarefa));
       setRevisao((valor) => valor + 1);
       void relerHoje();
+      return atualizarSituacao(tarefa);
     };
   }
 
@@ -709,6 +731,252 @@ export function ListaDeTarefas({
         ? [{ grupo: filtro, tarefas: filtradas }]
         : agruparTarefas(filtradas, hoje.hoje, hoje.fuso)
       : [];
+  const ordemSelecionavel = quadroVisivel
+    ? (["open", "in_progress", "done"] as const).flatMap((coluna) =>
+        ordenarColunaDoQuadro(filtradas ?? [], coluna).map((tarefa) => tarefa.id),
+      )
+    : colecao.flatMap(({ tarefas: itens }) =>
+        itens.slice(0, quantidade).map((tarefa) => tarefa.id),
+      );
+  const selecao = useSelecaoMultipla(ordemSelecionavel);
+  function executarLoteDaTela<T, R>(
+    trabalhos: readonly TrabalhoDeLote<T>[],
+    enviarItem: (trabalho: TrabalhoDeLote<T>) => Promise<R>,
+    opcoes: { simultaneos?: number } = {},
+  ) {
+    return executarLote(trabalhos, enviarItem, {
+      simultaneos: escritaLocal ? 1 : 4,
+      ...opcoes,
+      acompanhamento: { conta: porta.conta, acao: "Lote de tarefas" },
+    });
+  }
+  const concluirSelecionadas = async () => {
+    if (loteEmCurso || bloqueada) return;
+    const escolhidas = ordemSelecionavel.flatMap((id) => {
+      const tarefa = filtradas?.find((item) => item.id === id);
+      return tarefa && selecao.escolhidos.has(id) ? [tarefa] : [];
+    });
+    const externas = escolhidas.filter((tarefa) => tarefa.source);
+    const internas = escolhidas.filter((tarefa) => !tarefa.source);
+    setLoteEmCurso(true);
+    try {
+      const resultado = await executarLoteDaTela(
+        internas.map((tarefa) => ({ id: tarefa.id, titulo: tarefa.title, pedido: tarefa })),
+        async ({ pedido }) => {
+          const depois = await executar(pedido, "Concluir");
+          if (!depois) throw new Error("Esta tarefa não pode ser concluída agora.");
+          return depois;
+        },
+      );
+      const falhas = resultado.falhas.map(({ trabalho }) => ({
+        id: trabalho.id,
+        texto: trabalho.titulo,
+      }));
+      const confirmadas = resultado.enviados.filter(
+        ({ trabalho, resposta }) =>
+          usarFila(trabalho.id) || resposta.version === trabalho.pedido.version + 1,
+      );
+      const incertas = resultado.enviados.filter(
+        ({ trabalho, resposta }) =>
+          !usarFila(trabalho.id) && resposta.version !== trabalho.pedido.version + 1,
+      );
+      const feitas = confirmadas.map(({ trabalho, resposta }) => ({
+        antes: trabalho.pedido,
+        depois: resposta,
+      }));
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} ${resultado.enviados.length === 1 ? "tarefa concluída" : "tarefas concluídas"}.`,
+        falhas: [
+          ...falhas,
+          ...incertas.map(({ trabalho }) => ({
+            id: trabalho.id,
+            texto: `${trabalho.titulo}: mudou durante a conclusão; confira antes de desfazer.`,
+          })),
+          ...externas.map((tarefa) => ({
+            id: tarefa.id,
+            texto: `${tarefa.title}: tarefa externa precisa de confirmação própria.`,
+          })),
+        ],
+        feitas,
+      });
+      selecao.limpar();
+      const foco = escolhidas[0]?.id;
+      if (foco) requestAnimationFrame(() => focarTarefa(foco));
+      void relerHoje();
+    } finally {
+      setLoteEmCurso(false);
+    }
+  };
+  const moverSelecionadas = async () => {
+    if (!destinoDoLote || loteEmCurso || bloqueada) return;
+    const base = filtradas ?? [];
+    const escolhidas = base.filter((tarefa) => selecao.escolhidos.has(tarefa.id));
+    const externas = escolhidas.filter((tarefa) => tarefa.source);
+    const movimentaveis = (["open", "in_progress", "done"] as const).flatMap((origem) => {
+      const ordenadas = ordenarColunaDoQuadro(base, origem);
+      return ordenadas.flatMap((tarefa, indice) =>
+        !tarefa.source && selecao.escolhidos.has(tarefa.id)
+          ? [{ antes: tarefa, origem, vizinho: ordenadas[indice + 1]?.id ?? null }]
+          : [],
+      );
+    });
+    setLoteEmCurso(true);
+    try {
+      const resultado = await executarLoteDaTela(
+        movimentaveis.map((item) => ({
+          id: item.antes.id,
+          titulo: item.antes.title,
+          pedido: item,
+        })),
+        async ({ pedido }) => {
+          const depois = await prepararMovimento(pedido.antes, {
+            coluna: destinoDoLote,
+            antesDe: null,
+          })();
+          return { ...pedido, depois };
+        },
+        { simultaneos: 1 },
+      );
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} ${resultado.enviados.length === 1 ? "tarefa movida" : "tarefas movidas"}.`,
+        feitas: [],
+        movimentos: resultado.enviados.map(({ resposta }) => resposta),
+        falhas: [
+          ...resultado.falhas.map(({ trabalho }) => ({ id: trabalho.id, texto: trabalho.titulo })),
+          ...externas.map((tarefa) => ({
+            id: tarefa.id,
+            texto: `${tarefa.title}: tarefa externa precisa de confirmação própria.`,
+          })),
+        ],
+      });
+      selecao.limpar();
+      const foco = escolhidas[0]?.id;
+      if (foco) requestAnimationFrame(() => focarTarefa(foco));
+    } finally {
+      setLoteEmCurso(false);
+    }
+  };
+  const desfazerMovimentos = async () => {
+    if (!resultadoDoLote?.movimentos || loteEmCurso) return;
+    const movimentos = [...resultadoDoLote.movimentos].reverse();
+    setLoteEmCurso(true);
+    try {
+      const resultado = await executarLoteDaTela(
+        movimentos.map((item) => ({ id: item.antes.id, titulo: item.antes.title, pedido: item })),
+        async ({ pedido }) => {
+          const atual = (await porta.consultar("detalheDaTarefa", {
+            id: pedido.antes.id,
+          })) as Tarefa | null;
+          if (!atual || colunaDoQuadro(atual.status) !== colunaDoQuadro(pedido.depois.status)) {
+            throw new MovimentoConflito("A coluna mudou. Confira antes de desfazer.");
+          }
+          const visto = { ...pedido.depois, ...atual };
+          await prepararMovimento(visto, {
+            coluna: pedido.origem,
+            antesDe: pedido.vizinho,
+          })();
+        },
+        { simultaneos: 1 },
+      );
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} ${resultado.enviados.length === 1 ? "movimento desfeito" : "movimentos desfeitos"}.`,
+        feitas: [],
+        falhas: resultado.falhas.map(({ trabalho }) => ({
+          id: trabalho.id,
+          texto: trabalho.titulo,
+        })),
+      });
+      const foco = movimentos[0]?.antes.id;
+      if (foco) requestAnimationFrame(() => focarTarefa(foco));
+    } finally {
+      setLoteEmCurso(false);
+    }
+  };
+  const excluirSelecionadas = async () => {
+    if (loteEmCurso || bloqueada) return;
+    const escolhidas = ordemSelecionavel.flatMap((id) => {
+      const tarefa = filtradas?.find((item) => item.id === id);
+      return tarefa && selecao.escolhidos.has(id) ? [tarefa] : [];
+    });
+    const externas = escolhidas.filter((tarefa) => tarefa.source);
+    setLoteEmCurso(true);
+    try {
+      const resultado = await executarLoteDaTela(
+        escolhidas
+          .filter((tarefa) => !tarefa.source)
+          .map((tarefa) => ({ id: tarefa.id, titulo: tarefa.title, pedido: tarefa })),
+        async ({ pedido }) => excluir(pedido),
+      );
+      setExcluida(null);
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} tarefas excluídas.`,
+        feitas: [],
+        falhas: [
+          ...resultado.falhas.map(({ trabalho }) => ({ id: trabalho.id, texto: trabalho.titulo })),
+          ...externas.map((tarefa) => ({
+            id: tarefa.id,
+            texto: `${tarefa.title}: tarefa externa precisa de confirmação própria.`,
+          })),
+        ],
+      });
+      selecao.limpar();
+      const foco = escolhidas[0]?.id;
+      if (foco) requestAnimationFrame(() => focarTarefa(foco));
+    } finally {
+      setLoteEmCurso(false);
+    }
+  };
+  const desfazerLoteDeTarefas = async () => {
+    if (!resultadoDoLote || loteEmCurso) return;
+    const feitas = resultadoDoLote.feitas;
+    setLoteEmCurso(true);
+    try {
+      const resultado = await executarLoteDaTela(
+        feitas.map((item) => ({ id: item.antes.id, titulo: item.antes.title, pedido: item })),
+        async ({ pedido }) => {
+          let atual = await executar(pedido.depois, "Reabrir");
+          if (!atual) throw new Error("Não foi possível reabrir.");
+          try {
+            if (
+              (pedido.antes.status === "in_progress" || pedido.antes.status === "paused") &&
+              !usarFila(pedido.antes.id) &&
+              atual.version !== pedido.depois.version + 1
+            ) {
+              throw new Error("A tarefa mudou antes de ser reaberta.");
+            }
+            if (pedido.antes.status === "in_progress" || pedido.antes.status === "paused") {
+              const iniciada = await executar(atual, "Iniciar");
+              if (!iniciada) throw new Error("Não foi possível restaurar a situação.");
+              atual = iniciada;
+            }
+            if (pedido.antes.status === "paused") {
+              const pausada = await executar(atual, "Pausar");
+              if (!pausada) throw new Error("Não foi possível restaurar a situação.");
+              atual = pausada;
+            }
+          } catch {
+            throw new Error(
+              `reaberta; última situação confirmada: ${nomesDasSituacoes[atual.status]}. Confira a tarefa.`,
+            );
+          }
+          return atual;
+        },
+      );
+      setResultadoDoLote({
+        texto: `${resultado.enviados.length} ${resultado.enviados.length === 1 ? "tarefa desfeita" : "tarefas desfeitas"}.`,
+        falhas: resultado.falhas.map(({ trabalho, erro }) => ({
+          id: trabalho.id,
+          texto: `${trabalho.titulo}: ${erro instanceof Error ? erro.message : "não foi possível desfazer."}`,
+        })),
+        feitas: [],
+      });
+      const foco = feitas[0]?.antes.id;
+      if (foco) requestAnimationFrame(() => focarTarefa(foco));
+      void relerHoje();
+    } finally {
+      setLoteEmCurso(false);
+    }
+  };
   const falhaDaLeitura =
     erroDeLeitura ?? (!hoje && erroDoDia ? "Não foi possível carregar as tarefas." : null);
   return (
@@ -821,6 +1089,96 @@ export function ListaDeTarefas({
           </Botao>
         </div>
       )}
+      {selecao.escolhidos.size > 0 && (
+        <p role="status">
+          {selecao.escolhidos.size}{" "}
+          {selecao.escolhidos.size === 1 ? "tarefa selecionada" : "tarefas selecionadas"}.
+          <Botao disabled={loteEmCurso || bloqueada} onClick={() => void concluirSelecionadas()}>
+            Concluir selecionadas
+          </Botao>
+          {quadroVisivel && (
+            <>
+              <CampoEscolha
+                id="destino-lote"
+                rotulo="Mover para"
+                value={destinoDoLote}
+                onChange={(evento) =>
+                  setDestinoDoLote(evento.currentTarget.value as ColunaDoQuadro | "")
+                }
+              >
+                <option value="">Escolha a coluna</option>
+                <option value="open">A fazer</option>
+                <option value="in_progress">Em andamento</option>
+                <option value="done">Concluídas</option>
+              </CampoEscolha>
+              <Botao
+                disabled={loteEmCurso || bloqueada || !destinoDoLote}
+                onClick={() => void moverSelecionadas()}
+              >
+                Mover selecionadas
+              </Botao>
+            </>
+          )}
+          <Botao
+            disabled={loteEmCurso || bloqueada}
+            onClick={(evento) => setConfirmarExclusao(evento.currentTarget)}
+          >
+            Excluir selecionadas
+          </Botao>
+          <Botao
+            variante="texto"
+            onClick={() => {
+              const foco = [...selecao.escolhidos][0];
+              selecao.limpar();
+              if (foco) requestAnimationFrame(() => focarTarefa(foco));
+            }}
+          >
+            Limpar seleção
+          </Botao>
+        </p>
+      )}
+      {confirmarExclusao && (
+        <ConfirmarExclusao
+          quantidade={selecao.escolhidos.size}
+          nome="tarefas"
+          acionador={confirmarExclusao}
+          aoFechar={() => setConfirmarExclusao(null)}
+          aoConfirmar={() => void excluirSelecionadas()}
+        />
+      )}
+      {resultadoDoLote && (
+        <div role="status">
+          {resultadoDoLote.texto}
+          {resultadoDoLote.movimentos && resultadoDoLote.movimentos.length > 0 && (
+            <Botao
+              variante="texto"
+              disabled={loteEmCurso}
+              onClick={() => void desfazerMovimentos()}
+            >
+              Desfazer
+            </Botao>
+          )}
+          {resultadoDoLote.feitas.length > 0 && (
+            <Botao
+              variante="texto"
+              disabled={loteEmCurso}
+              onClick={() => void desfazerLoteDeTarefas()}
+            >
+              Desfazer
+            </Botao>
+          )}
+          {resultadoDoLote.falhas.length > 0 && (
+            <>
+              <p>Não foi possível alterar:</p>
+              <ul>
+                {resultadoDoLote.falhas.map((falha) => (
+                  <li key={falha.id}>{falha.texto}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       {semRecibo
         .filter((tarefa) => tarefa.id !== id)
         .map((tarefa) => (
@@ -859,9 +1217,15 @@ export function ListaDeTarefas({
         <Quadro
           tarefas={filtro === "deleted" || filtro === "cancelled" ? [] : (filtradas ?? [])}
           filtro={filtro}
+          selecao={selecao}
           criar={criar}
           abrir={abrir}
-          preparar={prepararMovimento}
+          preparar={(tarefa, movimento) => {
+            const pedido = prepararMovimento(tarefa, movimento);
+            return async () => {
+              await pedido();
+            };
+          }}
           {...(acoesDaOrigem && {
             moverNaOrigem: (tarefa: Tarefa, coluna: ColunaDoQuadro) =>
               setNaOrigem({ id: tarefa.id, coluna }),
@@ -899,10 +1263,23 @@ export function ListaDeTarefas({
                 {itens.slice(0, quantidade).map((tarefa) => (
                   <li className="tarefas-linha" data-situacao={tarefa.status} key={tarefa.id}>
                     <div className="tarefas-nome">
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar ${tarefa.title}`}
+                        checked={selecao.escolhidos.has(tarefa.id)}
+                        onChange={() => {}}
+                        onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
+                        onClick={(evento) =>
+                          selecao.escolher(tarefa.id, {
+                            intervalo: evento.shiftKey,
+                            adicionar: true,
+                          })
+                        }
+                      />
                       {filtro !== "deleted" && tarefa.status !== "cancelled" && !tarefa.source && (
                         <Selecao
-                          somenteCaixa
                           data-comando="tarefas.concluir"
+                          somenteCaixa
                           rotulo={`${tarefa.status === "done" ? "Reabrir" : "Concluir"} ${tarefa.title}`}
                           checked={tarefa.status === "done"}
                           disabled={bloqueada}
@@ -918,14 +1295,46 @@ export function ListaDeTarefas({
                       {filtro === "deleted" ? (
                         <span>{tarefa.title}</span>
                       ) : (
-                        <button
-                          type="button"
-                          className="tarefas-abrir"
-                          data-tarefa={tarefa.id}
-                          onClick={(evento) => abrir(tarefa, evento.currentTarget)}
+                        <MenuDeContexto
+                          rotulo={`Menu da tarefa ${tarefa.title}`}
+                          acoes={[
+                            {
+                              id: "abrir",
+                              texto: "Abrir",
+                              executar: () => selecao.elementos.current.get(tarefa.id)?.click(),
+                            },
+                            ...(!tarefa.source
+                              ? acoesDisponiveis(tarefa.status).map((acao) => ({
+                                  id: acao,
+                                  texto: acao,
+                                  desabilitada: bloqueada,
+                                  executar: () => void agirNaLista(tarefa, acao),
+                                }))
+                              : []),
+                          ]}
                         >
-                          {tarefa.title}
-                        </button>
+                          <button
+                            type="button"
+                            className="tarefas-abrir"
+                            data-tarefa={tarefa.id}
+                            ref={(elemento) => {
+                              if (elemento) selecao.elementos.current.set(tarefa.id, elemento);
+                              else selecao.elementos.current.delete(tarefa.id);
+                            }}
+                            onKeyDown={(evento) => selecao.teclado(evento, tarefa.id)}
+                            onClick={(evento) => {
+                              if (evento.shiftKey || evento.metaKey || evento.ctrlKey) {
+                                evento.preventDefault();
+                                selecao.escolher(tarefa.id, {
+                                  intervalo: evento.shiftKey,
+                                  adicionar: evento.metaKey || evento.ctrlKey,
+                                });
+                              } else abrir(tarefa, evento.currentTarget);
+                            }}
+                          >
+                            {tarefa.title}
+                          </button>
+                        </MenuDeContexto>
                       )}
                     </div>
                     {colunaExtra && (

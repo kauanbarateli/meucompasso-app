@@ -146,7 +146,10 @@ export default {
     },
     {
       titulo: "Se outro aplicativo for ligado à sua conta",
-      paragrafos: ["Isto só existe se você ligar um aplicativo."],
+      paragrafos: [
+        "Isto só existe se você ligar um aplicativo.",
+        "Se for um agente, como o Claude Code ou o Codex, o que ele ler sai daqui e vai para o serviço dele, que passa a tratar esses dados pelas regras dele.",
+      ],
       dados: [
         {
           nome: "Quais aplicativos você ligou e o que autorizou",
@@ -325,6 +328,11 @@ export default {
           prazo: "Até a exclusão da transcrição ou da conta.",
         },
         {
+          nome: "O que você decidiu sobre cada sugestão de tarefa de uma reunião e qual fala a originou, sem o texto dela.",
+          paraQue: "Não propor de novo o que já virou tarefa e ligar a tarefa à reunião.",
+          prazo: "Até a exclusão da transcrição ou da conta.",
+        },
+        {
           nome: "O andamento do resumo, a revisão e o custo previsto.",
           paraQue: "Informar o estado do resumo e controlar sua geração.",
           prazo: "Até a exclusão da transcrição ou da conta.",
@@ -372,6 +380,21 @@ export default {
             "Descobrir onde o serviço falhou, quanto demorou e quantas contas foram afetadas.",
           prazo:
             "Até 33 dias, incluindo a limpeza diária. Excluir a conta apaga a ligação ativa entre ela e a referência. Cópias de segurança podem conservar essa ligação até vencerem.",
+        },
+        {
+          nome: "Seus cursos, matérias, aulas e provas.",
+          paraQue: "Organizar seus estudos e mostrar o progresso pelas aulas.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Seus planos de estudo: a prova, o tempo por dia e o que cada sessão cobre.",
+          paraQue: "Distribuir o estudo na agenda até a prova e replanejar quando você pedir.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "O último curso que você abriu.",
+          paraQue: "Voltar ao curso que você estava vendo, em qualquer aparelho.",
+          prazo: "Enquanto a conta existir.",
         },
         {
           nome: "Os perfis do Painel, seus nomes e a disposição dos blocos.",
@@ -482,7 +505,7 @@ export default {
           prazo: "Enquanto a tarefa e a conta existirem.",
         },
         {
-          nome: "Que notas, compromissos, arquivos, livros, séries, filmes e reuniões você ligou a cada projeto.",
+          nome: "Que cursos, cadernos, notas, compromissos, arquivos, livros, séries, filmes e reuniões você ligou a cada projeto.",
           paraQue: "Reunir no projeto o que tem a ver com ele e levar você ao original.",
           prazo:
             "Enquanto o projeto e a conta existirem. Você pode desfazer a desvinculação até o 30º dia. A limpeza diária apaga o vínculo em até 33 dias.",
@@ -598,7 +621,7 @@ export default {
           prazo: "Enquanto o pagamento existir.",
         },
         {
-          nome: "A escolha de colunas e formatos do extrato para cada conta bancária.",
+          nome: "A escolha de colunas e formatos e os identificadores da conta OFX por conta bancária.",
           paraQue: "Lembrar como ler o próximo extrato dessa conta.",
           prazo: "Enquanto a conta existir.",
         },
@@ -608,7 +631,7 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
-          nome: "As linhas do extrato importado, com dia, descrição, valor e a ligação escolhida.",
+          nome: "As linhas do extrato importado, com dia, descrição, valor, identificadores OFX e a ligação escolhida.",
           paraQue: "Reconhecer linhas repetidas e reverter somente alterações do lote.",
           prazo: "Enquanto a conta existir. O arquivo original não fica guardado.",
         },
@@ -759,9 +782,19 @@ export default {
           prazo: "Apagado na limpeza diária, até 3 dias depois de nenhum acesso depender dele.",
         },
         {
-          nome: "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
-          paraQue: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
+          nome: "Cada aparelho em que você instalou o aplicativo e cada agente que você conectou: o nome, a versão instalada e a última vez que ele falou com o serviço.",
+          paraQue: "Dar acesso ao aplicativo e ao agente, e deixar você encerrar o de cada um.",
           prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "Quantas chamadas cada agente conectado fez no minuto e no dia correntes.",
+          paraQue: "Limitar um agente que repete chamadas sem parar.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As ações que o assistente ou um agente propôs, com o que pediam e o que você decidiu.",
+          paraQue: "Pedir a sua confirmação antes de agir e mostrar o que foi feito.",
+          prazo: "Até 90 dias depois da proposta, ou até a conta ser excluída.",
         },
         {
           nome: "Os dias em que sua conta teve uma ação útil e a versão da lista de ações.",

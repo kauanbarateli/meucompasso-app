@@ -38,6 +38,7 @@ import {
   type AutorizacaoDeCalendario,
   type AutorizacaoManual,
   idDaPublicacao,
+  pedidoDeOrigemDaTarefa,
   pedidoDeResumo,
   pedidoDeTranscricao,
   pedidoDeTrechos,
@@ -56,6 +57,11 @@ import {
   consultaDeRegrasDeTranscricao,
 } from "./lib/regras-de-calendario.ts";
 import { comandosDeResumo, consultarResumo, type PreverResumo } from "./lib/resumo.ts";
+import {
+  comandosDeSugestoes,
+  consultarOrigemDaTarefa,
+  consultarSugestoes,
+} from "./lib/sugestoes.ts";
 import { reuniaoVinculavel } from "./lib/vinculavel.ts";
 import { comandosDeVinculo, consultaDeCandidatos } from "./lib/vinculo-manual.ts";
 
@@ -80,20 +86,25 @@ export async function apagarDerivadosDaTranscricao(
 /** A retomada não depende de um trabalho que a limpeza já tenha removido. */
 export async function retomarResumosDaReuniao(contexto: Contexto) {
   await travarContadorDeMudancas(contexto);
-  await sql`
-    UPDATE meeting_summary_state s SET status='falhou', request_id=NULL, version=s.version+1,
-      changed_at=${contexto.agora}, changed_channel='trabalho'
-    WHERE s.owner_id=${contexto.titular} AND s.status IN ('gerando','executando')
-      AND NOT EXISTS (
-        SELECT 1 FROM jobs j WHERE j.owner_id=s.owner_id AND j.id=s.request_id
-          AND j.kind='assistente' AND j.entity_type='resumo_reuniao'
-          AND (
-            (j.status='running' AND j.lease_until > ${contexto.agora})
-            OR (s.status='gerando' AND (j.status='pending' OR
-              (j.status='canceled' AND j.error_code='modulo_desativado')))
-          )
-      )
-  `.execute(contexto.banco);
+  // O resumo e a procura de tarefas ficam parados do mesmo jeito.
+  for (const [andamento, trabalho] of [
+    [sql.table("meeting_summary_state"), "resumo_reuniao"],
+    [sql.table("meeting_suggestion_state"), TRABALHO_DAS_SUGESTOES],
+  ] as const)
+    await sql`
+      UPDATE ${andamento} s SET status='falhou', request_id=NULL, version=s.version+1,
+        changed_at=${contexto.agora}, changed_channel='trabalho'
+      WHERE s.owner_id=${contexto.titular} AND s.status IN ('gerando','executando')
+        AND NOT EXISTS (
+          SELECT 1 FROM jobs j WHERE j.owner_id=s.owner_id AND j.id=s.request_id
+            AND j.kind='assistente' AND j.entity_type=${trabalho}
+            AND (
+              (j.status='running' AND j.lease_until > ${contexto.agora})
+              OR (s.status='gerando' AND (j.status='pending' OR
+                (j.status='canceled' AND j.error_code='modulo_desativado')))
+            )
+        )
+    `.execute(contexto.banco);
 }
 
 export const CAPACIDADE_DE_PUBLICACAO = "transcricoes.publicar";
@@ -871,6 +882,48 @@ const derivadosNaCopia = parteDaContaPorId(
   },
 );
 
+const sugestoesDecididasNaCopia = parteDaContaPorId(
+  "sugestoes-decididas",
+  ({ banco, titular }) =>
+    banco
+      .selectFrom("meeting_suggestion_decisions")
+      .select([
+        "id",
+        "version",
+        "transcript_id",
+        "utterance_id",
+        "utterance_print",
+        "ordinal",
+        "status",
+        "source_revision",
+        "task_version",
+        "changed_at",
+        "changed_channel",
+      ])
+      .where("owner_id", "=", titular),
+  "id",
+  {
+    leitura: {
+      titulo: "Sugestões de tarefa que você decidiu",
+      arquivo: "sugestoes-decididas",
+      campos: {
+        transcript_id: { rotulo: "Identificador da transcrição" },
+        utterance_id: { rotulo: "Identificador da fala" },
+        status: { rotulo: "Decisão" },
+        changed_at: { rotulo: "Decidido em", formato: "instante" },
+      },
+    },
+  },
+);
+
+const origemDaReuniao: Consulta<{ id: string }, unknown> = {
+  soNoAplicativo: true,
+  capacidadeDoAplicativo: "arquivos:ler",
+  entrada: pedidoDeOrigemDaTarefa,
+  carregar: (contexto, { id }) => consultarOrigemDaTarefa(contexto, identificador(id)),
+  montar: (dados) => dados,
+};
+
 const detalheDaTranscricao: Consulta<{ id: string }, unknown> = {
   soNoAplicativo: true,
   capacidadeDoAplicativo: "arquivos:ler",
@@ -901,6 +954,14 @@ export function criarReunioesNoServidor(
       consultarResumo(contexto, identificador(id), estimate === "1" ? prever : undefined),
     montar: (dados) => dados,
   };
+  const sugestoesDaReuniao: Consulta<{ id: string; estimate?: "1" | undefined }, unknown> = {
+    soNoAplicativo: true,
+    capacidadeDoAplicativo: "arquivos:ler",
+    entrada: pedidoDeResumo,
+    carregar: (contexto, { id, estimate }) =>
+      consultarSugestoes(contexto, identificador(id), estimate === "1" ? prever : undefined),
+    montar: (dados) => dados,
+  };
   return definirServidor({
     id: "reunioes",
     desativacao: {
@@ -908,7 +969,11 @@ export function criarReunioesNoServidor(
       para: {
         conexoes: ["Envio de transcrições pelo Timbro"],
         avisos: [],
-        trabalhos: ["Preparo das transcrições recebidas", "Geração de resumos de reuniões"],
+        trabalhos: [
+          "Preparo das transcrições recebidas",
+          "Geração de resumos de reuniões",
+          "Procura de tarefas nas reuniões",
+        ],
       },
       pausar: SEM_PENDENCIAS,
       async retomar(contexto) {
@@ -916,7 +981,8 @@ export function criarReunioesNoServidor(
         await reabrirCancelados(contexto, "reunioes");
         await sql`UPDATE jobs SET status='pending', attempts=0, finished_at=NULL, version=version+1,
           error_type=NULL, error_code=NULL WHERE owner_id=${contexto.titular}
-          AND kind='assistente' AND entity_type='resumo_reuniao' AND status='canceled'
+          AND kind='assistente' AND entity_type IN ('resumo_reuniao', 'tarefas_reuniao')
+          AND status='canceled'
           AND error_code='modulo_desativado'`.execute(contexto.banco);
       },
     },
@@ -931,6 +997,7 @@ export function criarReunioesNoServidor(
     comandos: {
       encerrarConexaoDeTranscricao,
       ...comandosDeResumo(prever),
+      ...comandosDeSugestoes(prever),
       ...comandosDeCalendario(aoAlterarRegra),
       ...comandosDeVinculo(fonte),
     },
@@ -939,11 +1006,19 @@ export function criarReunioesNoServidor(
       detalheDaTranscricao,
       trechosDaTranscricao,
       resumoDaReuniao,
+      sugestoesDaReuniao,
+      origemDaReuniao,
       regrasDeTranscricao: consultaDeRegrasDeTranscricao(fonte),
       candidatosDeVinculoDeTranscricao: consultaDeCandidatos(fonte),
     },
     dadosDaConta: {
-      partes: [publicacoesNaCopia, regrasNaCopia, vinculosNaCopia, derivadosNaCopia],
+      partes: [
+        publicacoesNaCopia,
+        regrasNaCopia,
+        vinculosNaCopia,
+        derivadosNaCopia,
+        sugestoesDecididasNaCopia,
+      ],
       async exportar({ banco, titular }: Contexto) {
         const { rows } = await sql`
         SELECT id, session_id, client_id, mode, notice_version, authorized_at, version, document_id, rule_id, rule_version, device_id, take_over
@@ -961,15 +1036,24 @@ export function criarReunioesNoServidor(
           await sql`SELECT id, transcript_id, source_revision, kind, content, created_at, version FROM meeting_derivatives WHERE owner_id = ${titular} ORDER BY id`.execute(
             banco,
           );
+        const decisoes =
+          await sql`SELECT id, version, transcript_id, utterance_id, utterance_print, ordinal, status, source_revision, task_version, changed_at, changed_channel FROM meeting_suggestion_decisions WHERE owner_id = ${titular} ORDER BY id`.execute(
+            banco,
+          );
         return {
           publications: rows,
           regras: regras.rows,
           vinculos: vinculos.rows,
           derivatives: derivados.rows,
+          decisoes: decisoes.rows,
         };
       },
       async excluirDoTitular({ banco, titular }: Contexto) {
         await sql`DELETE FROM meeting_derivatives WHERE owner_id = ${titular}`.execute(banco);
+        await sql`DELETE FROM meeting_suggestion_decisions WHERE owner_id = ${titular}`.execute(
+          banco,
+        );
+        await sql`DELETE FROM meeting_suggestion_state WHERE owner_id = ${titular}`.execute(banco);
         await sql`DELETE FROM meeting_summary_state WHERE owner_id = ${titular}`.execute(banco);
         await sql`DELETE FROM meeting_event_links WHERE owner_id = ${titular}`.execute(banco);
         await sql`DELETE FROM meeting_delivery_keys WHERE owner_id = ${titular}`.execute(banco);
@@ -984,3 +1068,9 @@ export function criarReunioesNoServidor(
 export const reunioesNoServidor = criarReunioesNoServidor();
 
 export { comFalhasProgramadas, type FalhaSimulada } from "./lib/simulacao.ts";
+export {
+  criarPortasDePromessas,
+  gravarSugestoes,
+  type Promessa,
+  TRABALHO_DAS_SUGESTOES,
+} from "./lib/sugestoes.ts";

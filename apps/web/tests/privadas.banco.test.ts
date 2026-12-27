@@ -74,6 +74,7 @@ const VOLTAS = ["/api/conexoes/[servico]/retorno", "/api/conexoes/google/seletor
 /** Quem chama é outro serviço, sem sessão de pessoa: a prova é outra, e cookie não vale nada. */
 const DE_FORA: Record<string, string> = {
   "/api/webhooks/clickup/[canal]": "é o ClickUp que chama, e a prova é a assinatura (ADR 0107)",
+  "/api/mcp": "é o agente de fora que chama, e a prova é o acesso dele (ADR 0125)",
 };
 
 const ARQUIVOS = import.meta.glob<Record<string, unknown>>("../app/**/{page,route}.{ts,tsx}");
@@ -286,7 +287,7 @@ describe.each(SEM_SESSAO)("%s", (_caso, valor) => {
 // Canal desconhecido e assinatura errada são provados em `clickup-avisos.banco.test.ts`.
 it.each(rotas.filter(({ endereco }) => Object.hasOwn(DE_FORA, endereco)))(
   "a rota de fora $endereco responde igual com e sem sessão, sem corpo",
-  async ({ carregar }) => {
+  async ({ endereco, carregar }) => {
     const { POST } = (await carregar()) as {
       POST: (pedido: Request, contexto: object) => Promise<Response>;
     };
@@ -294,7 +295,7 @@ it.each(rotas.filter(({ endereco }) => Object.hasOwn(DE_FORA, endereco)))(
     const canal = ambiente.novoId();
     const chamar = async (cabecalhos: Record<string, string>) => {
       const resposta = await POST(
-        new Request(`${ORIGEM}/api/webhooks/clickup/${canal}`, {
+        new Request(`${ORIGEM}${endereco.replace("[canal]", canal)}`, {
           method: "POST",
           headers: cabecalhos,
           body: "{}",
@@ -312,6 +313,21 @@ it.each(rotas.filter(({ endereco }) => Object.hasOwn(DE_FORA, endereco)))(
     expect(await chamar({ origin: ORIGEM, ...pessoa.cabecalhos })).toEqual(sem);
   },
 );
+
+it("o MCP sem credencial responde 401 e diz onde pedir o acesso", async () => {
+  const rota = (await ARQUIVOS["../app/api/mcp/route.ts"]?.()) as Record<
+    string,
+    (pedido: Request) => Promise<Response>
+  >;
+  for (const method of ["GET", "POST", "DELETE"]) {
+    const resposta = await rota[method]?.(new Request(`${ORIGEM}/api/mcp`, { method }));
+    expect([method, resposta?.status, resposta?.headers.get("www-authenticate")]).toEqual([
+      method,
+      401,
+      `Bearer resource_metadata="${ORIGEM}/.well-known/oauth-protected-resource/api/mcp"`,
+    ]);
+  }
+});
 
 /**
  * A trava do aceite (ADR 0026) nas mesmas rotas: tela ou rota nova com sessão já nasce presa, e

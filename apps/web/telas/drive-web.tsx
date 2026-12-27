@@ -133,12 +133,15 @@ export function DriveWeb() {
   const arquivos = useMemo(() => criarPorta(dados.conta), [dados.conta]);
   const atual = useSyncExternalStore(observar, lugar, () => null);
   const [transcricao, abrirTranscricao] = useState<string | null>(null);
+  const [fala, abrirNaFala] = useState<string | null>(null);
   // Quem chega por uma ligação traz a transcrição no endereço; lida, ela sai dele.
   useEffect(() => {
     const busca = new URL(window.location.href);
     const pedida = idDoDrive.safeParse(busca.searchParams.get("transcricao")).data;
     if (!pedida) return;
+    abrirNaFala(busca.searchParams.get("fala"));
     busca.searchParams.delete("transcricao");
+    busca.searchParams.delete("fala");
     window.history.replaceState(window.history.state, "", busca);
     abrirTranscricao(pedida);
   }, []);
@@ -155,7 +158,11 @@ export function DriveWeb() {
         key={`${dados.conta}:${transcricao}`}
         id={transcricao}
         fuso={conta?.fuso ?? "UTC"}
-        voltar={() => abrirTranscricao(null)}
+        falaInicial={fala}
+        voltar={() => {
+          abrirNaFala(null);
+          abrirTranscricao(null);
+        }}
         noTopo={projetos ? <ProjetosDoRegistro tipo="reuniao" id={transcricao} /> : undefined}
       />
     );

@@ -202,3 +202,141 @@ it("a prévia limitada indica vínculo sem acumular todas as possibilidades", ()
     possiveis: [{ id: "a" }, { id: "b" }],
   });
 });
+
+it("reconhece FITID confiável somente na mesma identidade e recua se o banco reutiliza o identificador", () => {
+  const identidade = { instituicao: "001", agencia: "123", conta: "007" };
+  const linhas = [
+    {
+      linha: 1,
+      dia: "2027-03-18",
+      descricao: "Nome atualizado",
+      centavos: -3200,
+      fitid: "f1",
+      identidadeConfiavel: true,
+    },
+    {
+      linha: 2,
+      dia: "2027-03-18",
+      descricao: "Outro valor",
+      centavos: -4200,
+      fitid: "f3",
+      identidadeConfiavel: false,
+    },
+    {
+      linha: 3,
+      dia: "2027-03-18",
+      descricao: "Reutilizado",
+      centavos: -5200,
+      fitid: "f2",
+      identidadeConfiavel: true,
+    },
+    {
+      linha: 4,
+      dia: "2027-03-18",
+      descricao: "Papelaria",
+      centavos: -3200,
+      fitid: null,
+      identidadeConfiavel: false,
+    },
+  ];
+  const importadas = [
+    {
+      conta: "banco-a",
+      dia: "2027-03-18",
+      descricao: "Papelaria",
+      centavos: -3200,
+      repeticao: 1,
+      ofx: { ...identidade, fitid: "f1" },
+    },
+    {
+      conta: "banco-a",
+      dia: "2027-03-18",
+      descricao: "Registro anterior",
+      centavos: -1200,
+      repeticao: 1,
+      ofx: { ...identidade, fitid: "f2" },
+    },
+  ];
+  expect(
+    preverExtrato("banco-a", linhas, { importadas, vinculos: [], identidadeOfx: identidade }).map(
+      (item) => item.situacao,
+    ),
+  ).toEqual(["conhecida", "nova", "nova", "nova"]);
+  expect(
+    preverExtrato("banco-a", linhas, {
+      importadas,
+      vinculos: [],
+      identidadeOfx: { ...identidade, conta: "outra" },
+    }).map((item) => item.situacao),
+  ).toEqual(["nova", "nova", "nova", "conhecida"]);
+  expect(
+    preverExtrato("banco-b", linhas, { importadas, vinculos: [], identidadeOfx: identidade }).every(
+      (item) => item.situacao === "nova",
+    ),
+  ).toBe(true);
+});
+
+it("FITID repetido em registros anteriores não serve como prova de repetição", () => {
+  const identidade = { instituicao: "001", agencia: null, conta: "007" };
+  const anterior = {
+    conta: "banco-a",
+    dia: "2027-03-18",
+    descricao: "Anterior",
+    centavos: -100,
+    repeticao: 1,
+    ofx: { ...identidade, fitid: "reusado" },
+  };
+  const linhas = [
+    {
+      linha: 1,
+      dia: "2027-03-18",
+      descricao: "Outro nome",
+      centavos: -100,
+      fitid: "reusado",
+      identidadeConfiavel: true,
+    },
+  ];
+  const previa = preverExtrato("banco-a", linhas, {
+    importadas: [anterior, { ...anterior, repeticao: 2 }],
+    vinculos: [],
+    identidadeOfx: identidade,
+  });
+  expect(previa[0]?.situacao).toBe("nova");
+});
+
+it("uma ocorrência anterior reconhecida pelo FITID não reconhece outra linha por coincidência de CSV", () => {
+  const identidade = { instituicao: "001", agencia: null, conta: "007" };
+  const importadas = [
+    {
+      conta: "banco",
+      dia: "2027-03-18",
+      descricao: "Café",
+      centavos: -100,
+      repeticao: 1,
+      ofx: { ...identidade, fitid: "unico" },
+    },
+  ];
+  const linhas = [
+    {
+      linha: 1,
+      dia: "2027-03-18",
+      descricao: "Café atualizado",
+      centavos: -100,
+      fitid: "unico",
+      identidadeConfiavel: true,
+    },
+    { linha: 2, dia: "2027-03-18", descricao: "Café", centavos: -100 },
+  ];
+  expect(
+    preverExtrato("banco", linhas, { importadas, vinculos: [], identidadeOfx: identidade }).map(
+      (item) => item.situacao,
+    ),
+  ).toEqual(["conhecida", "nova"]);
+  expect(
+    preverExtrato("banco", [...linhas].reverse(), {
+      importadas,
+      vinculos: [],
+      identidadeOfx: identidade,
+    }).map((item) => item.situacao),
+  ).toEqual(["nova", "conhecida"]);
+});

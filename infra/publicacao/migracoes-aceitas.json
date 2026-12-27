@@ -139,6 +139,16 @@
       "arquivo": "202612271650_revisao_no_diagnostico.sql",
       "sha256": "c79a646031e16645e4349aa737500ce8332f2ec8032f0010fd481b6f7093f2ab",
       "motivo": "Troca a regra das chaves do diagnóstico por outra mais larga, com NOT VALID, e o VALIDATE vem em arquivo separado. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612271520_finalidade_gmail.sql",
+      "sha256": "d8f59f1bc6e7ce0a7703adbfeb7f4b18f7643dcfc53efa2340a04bfcd46d274d",
+      "motivo": "Só alarga a lista de finalidades com o Gmail; nenhuma linha deixa de valer e nada foi publicado."
+    },
+    {
+      "arquivo": "202612271700_identidade_ofx.sql",
+      "sha256": "afc78ee77aca7e32ee4972c21e7b983a4e5fe502cc591603bf7f826e05427efc",
+      "motivo": "Colunas novas e vazias: a regra não alcança linha existente e nada foi publicado."
     }
   ],
   "horarioRepetido": [

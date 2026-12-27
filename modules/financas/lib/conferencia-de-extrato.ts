@@ -3,6 +3,7 @@ import type { Id } from "@app/base/identificadores";
 import type { Contexto } from "@app/servidor/modulo";
 import { sql } from "kysely";
 import { type LinhaDoExtrato, preverExtrato } from "../dominio.ts";
+import type { IdentidadeDoOfx } from "./extrato.ts";
 import { contasDoTitular } from "./leitura.ts";
 import { preferenciaDeValores } from "./privacidade.ts";
 import { contasBancariasDoTitular, lancamentosDoTitular } from "./razao.ts";
@@ -13,12 +14,30 @@ export async function conferirLinhasDoExtrato(
   contexto: Contexto,
   conta: Id,
   linhas: readonly LinhaDoExtrato[],
+  identidadeOfx?: IdentidadeDoOfx,
 ) {
   if (linhas.length > 5000) throw new Error("Extrato tem mais de 5.000 linhas.");
   const bancaria = await contasBancariasDoTitular(contexto, conta);
   if (!bancaria.length) return null;
   const preferencia = await preferenciaDeValores(contexto);
   if (preferencia.oculto) return { ...preferencia, linhas: [] };
+  const mapa = identidadeOfx
+    ? await tabelas(contexto)
+        .selectFrom("statement_import_maps")
+        .select(["ofx_bank_id", "ofx_branch_id", "ofx_account_id"])
+        .where("owner_id", "=", contexto.titular)
+        .where("account_id", "=", conta)
+        .executeTakeFirst()
+    : undefined;
+  const identidadeConta = !identidadeOfx
+    ? undefined
+    : !mapa?.ofx_bank_id
+      ? ("nao_confirmada" as const)
+      : mapa.ofx_bank_id === identidadeOfx.instituicao &&
+          mapa.ofx_branch_id === identidadeOfx.agencia &&
+          mapa.ofx_account_id === identidadeOfx.conta
+        ? ("correspondente" as const)
+        : ("divergente" as const);
   const guardadas = await tabelas(contexto)
     .selectFrom("statement_import_rows")
     .select([
@@ -28,6 +47,10 @@ export async function conferirLinhasDoExtrato(
       "amount_cents",
       "occurrence",
       "entry_id",
+      "ofx_bank_id",
+      "ofx_branch_id",
+      "ofx_account_id",
+      "ofx_fitid",
     ])
     .where("owner_id", "=", contexto.titular)
     .where("account_id", "=", conta)
@@ -38,15 +61,27 @@ export async function conferirLinhasDoExtrato(
   const contas = await contasDoTitular(contexto);
   return {
     ...preferencia,
+    ...(identidadeConta && { identidadeConta }),
     linhas: preverExtrato(conta, linhas, {
       // A confirmação está desligada: só é preciso indicar se existe uma opção.
       maximoDeVinculos: 1,
+      ...(identidadeConta === "correspondente" && identidadeOfx && { identidadeOfx }),
       importadas: guardadas.map((linha) => ({
         conta: linha.account_id,
         dia: linha.occurred_on,
         descricao: linha.description,
         centavos: linha.amount_cents,
         repeticao: linha.occurrence,
+        ...(linha.ofx_bank_id &&
+          linha.ofx_account_id &&
+          linha.ofx_fitid && {
+            ofx: {
+              instituicao: linha.ofx_bank_id,
+              agencia: linha.ofx_branch_id,
+              conta: linha.ofx_account_id,
+              fitid: linha.ofx_fitid,
+            },
+          }),
       })),
       vinculos: [
         ...lancamentos

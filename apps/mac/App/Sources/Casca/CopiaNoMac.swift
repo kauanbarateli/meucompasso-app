@@ -23,6 +23,8 @@ public protocol CopiaNaCasca: AnyObject {
     func tarefasNoMac(de titular: String) -> TarefasNoMac?
     /// Passados os 30 dias sem o serviço responder.
     func trancadaPorPrazo(de titular: String) -> Bool
+    func vencimentoDoContato(de titular: String) -> Date?
+    func horaDaCopia(de titular: String) -> Date?
 }
 
 /// Sem cópia em disco, não há relação guardada nem o que conferir.
@@ -32,6 +34,8 @@ extension CopiaNaCasca {
     public func apagarPrevistos(de titular: String) {}
     public func tarefasNoMac(de titular: String) -> TarefasNoMac? { nil }
     public func trancadaPorPrazo(de titular: String) -> Bool { false }
+    public func vencimentoDoContato(de titular: String) -> Date? { nil }
+    public func horaDaCopia(de titular: String) -> Date? { nil }
 }
 
 /// Coordena uma cópia por conta da janela. A rede continua sendo o primeiro lugar que dá os dados.
@@ -210,6 +214,19 @@ final class CopiaNoMac: CopiaNaCasca, Servico {
 
     func trancadaPorPrazo(de titular: String) -> Bool {
         copiaDosAlertas(titular)?.prazoVenceu(agora()) ?? false
+    }
+
+    func vencimentoDoContato(de titular: String) -> Date? {
+        copiaDosAlertas(titular)?.vencimentoDoContato(agora())
+    }
+
+    func horaDaCopia(de titular: String) -> Date? {
+        guard let sessao = ativa, sessao.copia.titular == titular, let hora = sessao.ultimaHora else { return nil }
+        let formato = ISO8601DateFormatter()
+        formato.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let data = formato.date(from: hora) { return data }
+        formato.formatOptions = [.withInternetDateTime]
+        return formato.date(from: hora)
     }
 
     func apagar(de titular: String) async throws {

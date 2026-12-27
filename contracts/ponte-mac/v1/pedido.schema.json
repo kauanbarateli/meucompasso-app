@@ -29,7 +29,8 @@
     { "$ref": "#/$defs/resumoDaBarra" },
     { "$ref": "#/$defs/preverExtrato" },
     { "$ref": "#/$defs/ajustesDaCaptura" },
-    { "$ref": "#/$defs/comandos" }
+    { "$ref": "#/$defs/comandos" },
+    { "$ref": "#/$defs/widget" }
   ],
   "$defs": {
     "comandos": {
@@ -61,6 +62,16 @@
             }
           }
         }
+      }
+    },
+    "widget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type", "action"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "widget" },
+        "action": { "enum": ["situacao", "ajustes"] }
       }
     },
     "ajustesDaCaptura": {
@@ -100,6 +111,24 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "copy_next": { "type": "boolean" },
+        "own_title": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+        "tasks": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              "title": { "type": "string", "maxLength": 200 }
+            }
+          }
         },
         "next": {
           "oneOf": [
@@ -161,6 +190,7 @@
             "agenda",
             "financas",
             "biblioteca",
+            "estudos",
             "drive",
             "ajustes",
             "perfil",
@@ -430,7 +460,7 @@
       "additionalProperties": false,
       "allOf": [
         {
-          "if": { "properties": { "name": { "const": "resumoDaReuniao" } } },
+          "if": { "properties": { "name": { "enum": ["resumoDaReuniao", "sugestoesDaReuniao"] } } },
           "then": {
             "required": ["params"],
             "properties": {
@@ -501,7 +531,11 @@
               "faturasDoCartao",
               "projetoDaTarefa",
               "reservasDaTarefa",
-              "resumoDaReuniao"
+              "resumoDaReuniao",
+              "sugestoesDaReuniao",
+              "origemDaReuniao",
+              "planoDeEstudos",
+              "planoNaExclusaoDoCurso"
             ]
           }
         }
@@ -509,7 +543,11 @@
       "then": {
         "allOf": [
           {
-            "if": { "properties": { "name": { "not": { "const": "resumoDaReuniao" } } } },
+            "if": {
+              "properties": {
+                "name": { "not": { "enum": ["resumoDaReuniao", "sugestoesDaReuniao"] } }
+              }
+            },
             "then": { "properties": { "params": { "not": { "required": ["estimate"] } } } }
           }
         ],

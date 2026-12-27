@@ -1,17 +1,23 @@
-import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { criarConta, entrar } from "../roteiro/casca.ts";
+import { capturarVariantes } from "../roteiro/capturas.ts";
+import { criarConta, entrar, fixarHoraDasConsultas } from "../roteiro/casca.ts";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") {
+    await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+    await fixarHoraDasConsultas(page.context());
+  }
+});
 
 const AJUSTES = "/ajustes/conexoes";
-const pasta = new URL("../../../test-results/capturas-mc09-01/", import.meta.url);
 
 async function capturar(page: Page, nome: string) {
-  const tema = test.info().project.name;
-  if (tema.startsWith("safari")) return;
-  await page.screenshot({
-    path: fileURLToPath(new URL(`${tema}-${nome}.png`, pasta)),
-    animations: "disabled",
-  });
+  if (process.env.CAPTURAS !== "1" || test.info().project.name !== "claro") return;
+  await capturarVariantes(
+    page,
+    { ticket: "MC09-01", titulo: "Conectar o Google", tela: "conectar-google", estado: nome },
+    [1440, 320],
+  );
 }
 
 async function conceder(page: Page, decisao: "Conceder tudo" | "Conceder só a identidade") {

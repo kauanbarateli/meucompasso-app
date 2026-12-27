@@ -145,6 +145,15 @@ Um possível compromisso identificado em uma reunião. Vira tarefa por confirma�
 **Tarefa de origem externa**:
 Tarefa cujo sistema de origem controla o estado compartilhado. Pode ter anotações e reservas de tempo particulares. A origem de tarefas publica uma projeção de leitura registrada pela aplicação; falha na origem não impede a lista própria.
 
+**Curso**:
+Um conjunto de matérias e aulas que pode estar ligado a um projeto. Seu progresso conta aulas concluídas sobre o total de aulas.
+
+**Matéria**:
+Uma parte de um curso, com assunto atual, situação, aulas e prova opcional.
+
+**Aula**:
+Uma unidade de estudo da matéria, com duração e conclusão. Começa com 30 minutos até a pessoa mudar.
+
 **Sessão de estudo**:
 Um período de estudo planejado ou concluído, que pode contribuir para um hábito vinculado.
 
@@ -197,5 +206,7 @@ Os arquivos e pastas excluídos que a conta ainda pode restaurar. Seus bytes con
 **Atalho pessoal**:
 Um endereço HTTPS que a pessoa configura para abrir fora do aplicativo a partir do rodapé do Painel.
 
+**Lote**:
+Uma ação da tela sobre registros selecionados, enviada como uma operação por registro. O resultado identifica o que foi aplicado, o que ainda não saiu e o que precisa de atenção.
 **Pesquisa no Gmail**:
 Leitura feita na hora nas contas Google escolhidas, sem indexar ou guardar mensagens. Exige permissão de leitura separada por conta.

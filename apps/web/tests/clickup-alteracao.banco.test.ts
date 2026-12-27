@@ -1,3 +1,4 @@
+import { criarPropostas } from "@app/assistente/servidor";
 import type { Id } from "@app/base/identificadores";
 import { criarClickupNoServidor, origemDeTarefasClickUp } from "@app/clickup/servidor";
 import { criarClickUpSimulado } from "@app/conectores/clickup/simulador";
@@ -10,6 +11,7 @@ import { criarTarefasNoServidor } from "@app/tarefas/servidor";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ligarAlteracaoDoClickUp } from "../servidor/alteracao-clickup.ts";
+import { ligarAgente } from "./agentes-apoio.ts";
 
 const MINUTO = 60_000;
 const PRAZO = String(Date.parse("2026-03-20T18:30:00Z"));
@@ -20,6 +22,7 @@ let ambiente: Ambiente;
 let conexoes: ReturnType<typeof criarConexoes>;
 let clickup: ModuloDeclarado;
 let modulos: ModuloDeclarado[];
+let operacoes: ReturnType<typeof ligarAlteracaoDoClickUp>["operacoes"];
 const simulado = criarClickUpSimulado();
 const tokens = new Map<Id, string>();
 const autorizadas = async (contexto: Contexto) =>
@@ -71,6 +74,7 @@ beforeAll(async () => {
     ambiente.banco.lerComoPessoa(conta.titular, (banco) => consulta({ ...conta, banco })),
   );
   modulos = [clickup, ligacao.operacoes.modulo];
+  operacoes = ligacao.operacoes;
   ambiente = await abrirAmbiente({
     modulos: [contaNoServidor, criarTarefasNoServidor([origem]), ...modulos],
     conta: contaNoServidor,
@@ -217,6 +221,46 @@ async function confirmar(p: Pessoa, id: string) {
   expect(resposta.corpo.receipt.result).toBe("applied");
 }
 const escritasEm = (token: string) => simulado.ler(token, TAREFA);
+
+it("o agente de fora vê a tarefa do ClickUp e propõe concluí-la, sem escrever lá", async () => {
+  const { p, tarefa, token } = await cena();
+  const registro = [contaNoServidor, criarTarefasNoServidor(), ...modulos];
+  const ligar = (pessoa: Pessoa) =>
+    ligarAgente(ambiente, pessoa, ["clickup.ler", "externo.propor"], {
+      modulos: registro,
+      propostas: criarPropostas({ modulos: registro, operacoes }),
+    });
+  const pedir = await ligar(p);
+  const nomes = (await pedir("tools/list")).tools.map(({ name }: { name: string }) => name);
+  expect(nomes).toEqual(["clickup_tarefas_listar", "propor_clickup_concluir"]);
+  const lidas = await pedir("tools/call", { name: "clickup_tarefas_listar", arguments: {} });
+  expect(JSON.parse(lidas.content[0].text).tarefas).toMatchObject([
+    { id: tarefa, titulo: "Revisar os custos da campanha", concluida: false, lista: "Campanha" },
+  ]);
+  const antes = escritasEm(token);
+  const feita = await pedir("tools/call", {
+    name: "propor_clickup_concluir",
+    arguments: { tarefa },
+  });
+  expect(feita.isError).toBe(false);
+  expect(
+    await ambiente.comoAdmin(
+      "SELECT action, state, operation_id FROM assistant_proposals WHERE owner_id = $1",
+      [p.titular],
+    ),
+  ).toEqual([{ action: "clickup.concluir", state: "pendente", operation_id: null }]);
+  await executarFila();
+  expect(escritasEm(token)).toEqual(antes);
+
+  // Outra conta, com o mesmo tipo de acesso, não vê a tarefa desta.
+  const outra = await ambiente.pessoa();
+  await aceitar(ambiente.banco, outra.titular, { privacidade: 1, termos: 1 });
+  const alheia = await (await ligar(outra))("tools/call", {
+    name: "clickup_tarefas_listar",
+    arguments: {},
+  });
+  expect(JSON.parse(alheia.content[0].text).tarefas).toEqual([]);
+});
 
 it("concluir nos dois: só depois de confirmar, fica concluída no ClickUp e aqui", async () => {
   const { p, token, ver, conferir, propor } = await cena();

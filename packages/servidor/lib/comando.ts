@@ -185,9 +185,14 @@ async function decidir(
         entidade.atualizar(contexto, id, alteracao(versao, lido.campos)),
       );
     }
+    const { juntoNaCriacao, tambemMudamNaCriacao } = comando as ComandoComImpedimento;
     return {
       ...aplicado(1, () => entidade.inserir(contexto, id, alteracao(1, lido.campos))),
       criou: true,
+      ...(juntoNaCriacao && { junto: () => juntoNaCriacao(contexto, id, lido.campos) }),
+      ...(tambemMudamNaCriacao && {
+        tambemMudam: () => tambemMudamNaCriacao(contexto, id, lido.campos),
+      }),
     };
   }
 

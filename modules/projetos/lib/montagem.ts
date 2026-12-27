@@ -7,7 +7,7 @@ import { VINCULOS } from "../contrato.ts";
 import {
   emAberto,
   porEntrega,
-  progresso,
+  progressoDoProjeto,
   selecionarFolhas,
   type TarefaAberta,
 } from "../dominio.ts";
@@ -56,7 +56,11 @@ export function juntarTarefas(
   });
 }
 
-function resumo(projeto: ProjetoGuardado, tarefas: readonly Ligada[]) {
+function resumo(
+  projeto: ProjetoGuardado,
+  tarefas: readonly Ligada[],
+  aulas: readonly TarefaAberta["status"][] | null = null,
+) {
   const proxima = tarefas.filter((tarefa) => emAberto(tarefa) && tarefa.due_on).sort(porEntrega)[0];
   return {
     id: projeto.id,
@@ -66,7 +70,10 @@ function resumo(projeto: ProjetoGuardado, tarefas: readonly Ligada[]) {
     capa_id: projeto.cover_id,
     capa_pendente_id: projeto.pending_cover_id,
     folhas: selecionarFolhas(tarefas).map(({ id, title }) => ({ id, title })),
-    progresso: progresso(tarefas.map(({ status }) => status)),
+    progresso: progressoDoProjeto(
+      tarefas.map(({ status }) => status),
+      aulas,
+    ),
     proxima: proxima?.due_on ?? null,
   };
 }
@@ -75,10 +82,12 @@ export function montarProjetos({
   hoje,
   lidos,
   tarefas,
+  aulas,
 }: {
   hoje: string;
   lidos: readonly ProjetoGuardado[];
   tarefas: readonly Ligada[];
+  aulas?: ReadonlyMap<string, readonly TarefaAberta["status"][]>;
 }) {
   const porProjeto = new Map<string, Ligada[]>(lidos.map(({ id }) => [id, []]));
   for (const tarefa of tarefas) porProjeto.get(tarefa.projeto)?.push(tarefa);
@@ -87,7 +96,9 @@ export function montarProjetos({
   );
   return {
     hoje,
-    projetos: lidos.map((projeto) => resumo(projeto, porProjeto.get(projeto.id) ?? [])),
+    projetos: lidos.map((projeto) =>
+      resumo(projeto, porProjeto.get(projeto.id) ?? [], aulas?.get(projeto.id) ?? null),
+    ),
     entregas: tarefas
       .filter((tarefa) => emAberto(tarefa) && tarefa.due_on && ativos.has(tarefa.projeto))
       .sort(porEntrega)
@@ -124,16 +135,18 @@ export function montarDetalhe({
   projeto,
   tarefas,
   semProjeto,
+  aulas,
 }: {
   hoje: string;
   projeto: (ProjetoGuardado & { inicio: string }) | null;
   tarefas: readonly Ligada[];
   semProjeto: (TarefaResumida & { vinculo: number })[];
+  aulas?: readonly TarefaAberta["status"][] | null;
 }) {
   if (!projeto) return null;
   return {
     hoje,
-    projeto: { ...resumo(projeto, tarefas), inicio: projeto.inicio },
+    projeto: { ...resumo(projeto, tarefas, aulas ?? null), inicio: projeto.inicio },
     tarefas: [...tarefas].sort(porEntrega).map(({ projeto, ...tarefa }) => tarefa),
     semProjeto,
   };

@@ -261,3 +261,7 @@ A miniatura da imagem do Painel fica na cópia cifrada da conta. A ponte confere
 ## Captura pela barra
 
 O atalho global deste Mac abre a captura nativa sem pedir Acessibilidade. Em **Ajustes → Captura neste Mac** ou em **Ajustes da captura** no menu do aplicativo, é possível escolher outra combinação ou desligá-la; um atalho ocupado é informado. A janela entrega o texto à única página e ao mesmo motor da captura existente: a confirmação chega depois de guardar na fila cifrada. Ao fechar com texto, a pessoa pode mantê-lo somente em memória enquanto o aplicativo estiver aberto. Sair, trocar de conta ou bloquear a cópia descarta esse rascunho. Sem confirmação em poucos segundos, o texto permanece na janela para nova tentativa. A Agenda ainda depende de internet: a barra informa quando a conexão falta.
+
+## Widget do Mac
+
+Sem grupo de aplicativos configurado pela equipe Apple, o app não inclui nem oferece o widget. Com `GRUPO_DO_WIDGET` e a identidade de assinatura da equipe na montagem, a extensão lê somente um resumo versionado do grupo. A opção **Ajustes → Widget neste Mac**, também disponível no menu do app, permite mostrar títulos; o padrão é só contagens. Sair, trocar ou bloquear a conta remove a marca antes do resumo e solicita atualização ao sistema. O widget informa quando a cópia foi atualizada; valores financeiros, Cofre e títulos de compromissos externos ficam fora. O WidgetKit decide quando atualizar o cache visual; a extensão assinada e o comportamento no macOS mínimo ainda precisam de ensaio.

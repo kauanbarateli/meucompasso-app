@@ -13,6 +13,7 @@ import {
   eventosGoogleNaCopia,
 } from "./conexoes-na-copia.ts";
 import { carregarContas } from "./consulta.ts";
+import { travarDiario } from "./diario-google.ts";
 import { em, travarTrabalhos } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import { GOOGLE, SELETOR_DRIVE } from "./google-constantes.ts";
@@ -127,6 +128,7 @@ export function comandoDeDesconexao(fontes: FontesDoModulo): Comando {
 
 /** A exclusão da conta começa pela revogação, com a fila ainda disponível para novas tentativas. */
 export async function prepararExclusao(fontes: FontesDoModulo, contexto: Contexto) {
+  await travarDiario(contexto);
   await travarContas(contexto);
   await marcarExclusao(contexto);
   const conexoes = await listarConexoes(contexto);

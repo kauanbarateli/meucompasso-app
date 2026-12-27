@@ -77,7 +77,7 @@ test("S1 sem rascunho guardado, descartar fecha após falha da escolha", async (
   await page.goto("/tarefas");
   const nova = await novaTarefa(page, "Tarefa sintética");
   await nova.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   await page.getByRole("button", { name: "Tarefa sintética", exact: true }).click();
   const folha = janela(page, "Detalhes da tarefa");
   await folha.getByLabel("Título", { exact: true }).fill("Tarefa sintética mudada");
@@ -130,7 +130,7 @@ test("S2 entrada em outra aba mantém proteção e não oferece tarefa salva", a
   const salva = janela(page, "Tarefa salva");
   await expect(salva).toBeVisible();
   await expect(salva.getByRole("alert")).toHaveCount(0);
-  await salva.getByRole("button", { name: "Voltar ao painel" }).click();
+  await salva.getByRole("button", { name: "Voltar às tarefas" }).click();
   await expect.poll(() => rascunhoDeNovaTarefa(page, pessoa)).toBeNull();
   await page.reload();
   await expect((await novaTarefa(page)).getByText("Há um rascunho para retomar.")).toHaveCount(0);
@@ -337,7 +337,7 @@ test("nova edição continua protegida quando a folha permanece aberta após sal
   await page.goto("/tarefas");
   const nova = await novaTarefa(page, "Tarefa para duas edições");
   await nova.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   await page.getByRole("button", { name: "Tarefa para duas edições", exact: true }).click();
   const folha = janela(page, "Detalhes da tarefa");
   await folha.getByLabel("Título", { exact: true }).fill("Primeira edição sintética");
@@ -390,7 +390,7 @@ test("falha ao apagar avisa sem prender o fechamento", async ({ page }) => {
   await page.goto("/tarefas");
   const nova = await novaTarefa(page, "Tarefa sintética para descartar");
   await nova.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   await page.getByRole("button", { name: "Tarefa sintética para descartar", exact: true }).click();
   const folha = janela(page, "Detalhes da tarefa");
   await folha.getByLabel("Título", { exact: true }).fill("Alteração sintética que será descartada");

@@ -229,6 +229,14 @@ public struct CopiaPorTitular {
         }
     }
 
+    /// Limite da leitura compartilhada: sem anotação íntegra, nada é publicado fora da cópia.
+    public func vencimentoDoContato(_ agora: Date) -> Date? {
+        guard !prazoVenceu(agora), let dados = try? lerApontador(arquivoDoContato),
+              let contato = try? JSONDecoder().decode(Contato.self, from: dados) else { return nil }
+        let limite = contato.resposta.addingTimeInterval(Self.prazoSemContato)
+        return max(agora, contato.visto) < limite ? limite : nil
+    }
+
     private func guardar(_ contato: Contato) throws {
         guard !FileManager.default.fileExists(atPath: emExclusao.path) else {
             throw FalhaDaCopia.exclusaoEmAndamento

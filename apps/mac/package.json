@@ -36,7 +36,8 @@
     "@app/ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@app/reunioes": "workspace:*"
+    "@app/reunioes": "workspace:*",
+    "@app/estudos": "workspace:*"
   },
   "devDependencies": {
     "@app/servidor": "workspace:*",

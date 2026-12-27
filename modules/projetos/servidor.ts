@@ -30,9 +30,10 @@ import {
   entradaDaCapa,
   FINALIDADE_DA_CAPA,
 } from "./lib/capa-servidor.ts";
-import { consultas } from "./lib/consultas.ts";
+import { criarConsultas, type FonteDeAulas } from "./lib/consultas.ts";
 import { impedimentoDoVinculo, projeto, projetoParaRestaurar, vinculo } from "./lib/entidades.ts";
 import { inventario } from "./lib/inventario.ts";
+import { projetoGuardado } from "./lib/leitura.ts";
 import {
   apagarAnteriores as apagarProjetosAnteriores,
   soltarTarefasVencidas,
@@ -41,6 +42,16 @@ import { tabelas } from "./lib/tabelas.ts";
 import { criarVinculos } from "./lib/vinculos.ts";
 
 export { reunirVinculaveis } from "./lib/vinculaveis.ts";
+export { registrarVinculosCriados } from "./lib/vinculos.ts";
+
+/** Curso só pode ser ligado a projeto ativo do mesmo titular. */
+export async function projetoRecebeCurso(
+  contexto: import("@app/servidor/modulo").Contexto,
+  id: Id,
+): Promise<boolean> {
+  const projeto = await projetoGuardado(contexto, id);
+  return !!projeto && !projeto.deleted_at && !projeto.archived;
+}
 
 /** Reservado ao aplicativo: a leitura traz títulos de tarefas junto. */
 const RESERVADO = { soNoAplicativo: true } as const;
@@ -139,8 +150,10 @@ const projetoDoAchado: OrigemDaBusca = {
 /** `modulos` é o registro inteiro do serviço: é dele que saem os tipos que se ligam a um projeto. */
 export function criarProjetosNoServidor({
   modulos,
+  lerAulas,
 }: {
   modulos: () => readonly ModuloNoServidor[];
+  lerAulas?: FonteDeAulas;
 }) {
   const vinculos = criarVinculos(modulos);
   return definirServidor({
@@ -168,7 +181,7 @@ export function criarProjetosNoServidor({
       vincularTarefa,
       ...vinculos.comandos,
     },
-    consultas: { ...consultas, ...vinculos.consultas },
+    consultas: { ...criarConsultas(lerAulas), ...vinculos.consultas },
     copia: [
       { tipo: "projeto", consulta: "projetos", vista: "sync_project_records" },
       {

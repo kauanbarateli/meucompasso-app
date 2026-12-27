@@ -42,6 +42,8 @@ import { type PortaDeRecorteNativo, RecorteNativo } from "./lib/recorte-nativo.t
 import { SecaoDeAparencia } from "./lib/secao-de-aparencia.tsx";
 import "./lib/conta.css";
 
+export { AjustesDeAgentes } from "./lib/agentes.tsx";
+
 export interface PortaDeFotoDoPerfil {
   enviar(arquivo: File): Promise<string>;
   recorteNativo?: never;

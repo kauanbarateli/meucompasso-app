@@ -408,6 +408,8 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
         resposta,
       };
     },
+    // O comando trava o contador e depois a fila: o trabalho segue a mesma ordem.
+    antesDaPosse: travarDiario,
     async gravar(contexto, { id, tipo }, _acoes, preparado) {
       if (preparado?.tipo === REVOGAR_CONCESSAO)
         return gravarRevogacao(fontes, contexto, id, preparado);
@@ -423,8 +425,6 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
         }
         return;
       }
-      // Daqui para baixo se apaga evento, e o diário é travado antes da conexão, como no comando.
-      await travarDiario(contexto);
       const conexao = await lerConexao(contexto, id, "escrita");
       if (preparado?.tipo === RENOVAR)
         return aplicarRenovacao(fontes, contexto, conexao, preparado);

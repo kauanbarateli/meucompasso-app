@@ -1,7 +1,7 @@
 import { fuso, instante } from "@app/base/tempo";
 import type { Visao } from "@app/sync/motor";
 import { afterEach, expect, it, vi } from "vitest";
-import { resumoDaBarra } from "../pacote/resumo-da-barra.ts";
+import { resumoDaBarra, tituloProprioDoWidget } from "../pacote/resumo-da-barra.ts";
 
 const agora = instante("2026-03-16T14:00:00.000Z");
 const regiao = fuso("America/Sao_Paulo");
@@ -94,6 +94,9 @@ it.each([false, true])(
       open: 1,
       completed: 1,
       next: { start: "12:00", title: titulo ? "Título sintético" : null },
+      own_title: null,
+      copy_next: false,
+      tasks: [{ id: "01990000-0000-7000-8000-000000000001", title: "Uma" }],
     });
     barra.encerrar();
   },
@@ -186,7 +189,24 @@ it.each([
     consultarAgenda,
   });
   await barra.atualizar();
-  expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ next }));
+  expect(postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ next, own_title: "Título sintético", copy_next: true }),
+  );
   expect(consultarAgenda).not.toHaveBeenCalled();
   barra.encerrar();
+});
+
+it("só leva título de evento próprio confirmado na cópia ao widget", () => {
+  const id = "01990000-0000-7000-8000-000000000003";
+  const proprios = new Set([id]);
+  expect(
+    tituloProprioDoWidget(true, { event_id: id, title: "Reunião externa", external: {} }, proprios),
+  ).toBeNull();
+  expect(tituloProprioDoWidget(true, { event_id: id, title: "Sem prova" }, new Set())).toBeNull();
+  expect(
+    tituloProprioDoWidget(false, { event_id: id, title: "Compromisso próprio" }, proprios),
+  ).toBeNull();
+  expect(
+    tituloProprioDoWidget(true, { event_id: id, title: "Compromisso próprio" }, proprios),
+  ).toBe("Compromisso próprio");
 });

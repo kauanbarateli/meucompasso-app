@@ -9,6 +9,26 @@ import type { CanalDaPonte } from "@app/cliente/mac";
 import type { Motor } from "@app/sync/motor";
 import { leituraDasTarefasDoMotor, tarefasDeHoje } from "@app/tarefas/local";
 
+/** Nunca leva ao arquivo um título vindo de uma conta conectada ou da rede. */
+export function tituloProprioDoWidget(
+  daCopia: boolean,
+  valor: unknown,
+  idsProprios: ReadonlySet<string>,
+): string | null {
+  if (
+    !daCopia ||
+    !valor ||
+    typeof valor !== "object" ||
+    "external" in valor ||
+    !("title" in valor) ||
+    !("event_id" in valor) ||
+    typeof valor.event_id !== "string" ||
+    !idsProprios.has(valor.event_id)
+  )
+    return null;
+  return typeof valor.title === "string" ? valor.title : null;
+}
+
 export function resumoDaBarra({
   conta,
   motor,
@@ -114,6 +134,20 @@ export function resumoDaBarra({
         open: tarefas.abertas,
         completed: tarefas.concluidas,
         next: proximo,
+        copy_next: Boolean(daCopia),
+        own_title: tituloProprioDoWidget(
+          Boolean(daCopia),
+          compromisso,
+          new Set(
+            visao.registros
+              .filter((registro) => registro.type === "evento")
+              .map((registro) => registro.entity_id),
+          ),
+        ),
+        tasks: tarefas.tarefas
+          .filter((tarefa) => tarefa.status !== "done")
+          .slice(0, 8)
+          .map((tarefa) => ({ id: tarefa.id, title: tarefa.title })),
       });
       if (encerrado || vez !== geracao || !permitido()) return;
       const falta =

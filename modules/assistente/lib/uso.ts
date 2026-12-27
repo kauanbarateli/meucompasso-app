@@ -111,6 +111,20 @@ export const dadosDoAssistente: DadosDaConta = {
         changed_at: { rotulo: "Alterada em", formato: "instante" },
       },
     },
+    propostas: {
+      titulo: "Ações propostas",
+      arquivo: "acoes-propostas",
+      campos: {
+        origin: { rotulo: "Quem propôs" },
+        agent_client: { rotulo: "Agente" },
+        title: { rotulo: "Ação" },
+        destination: { rotulo: "Onde" },
+        input: { rotulo: "Pedido" },
+        state: { rotulo: "Situação" },
+        created_at: { rotulo: "Proposta em", formato: "instante" },
+        decided_at: { rotulo: "Decidida em", formato: "instante" },
+      },
+    },
     uso: {
       titulo: "Uso de inteligência artificial",
       arquivo: "uso-de-ia",
@@ -144,12 +158,17 @@ export const dadosDoAssistente: DadosDaConta = {
       ])
       .orderBy("id")
       .execute();
-    return { permissoes, uso };
+    const { rows: propostas } = await sql<Record<string, unknown>>`
+      SELECT origin, agent_client, title, destination, input::text AS input, state, created_at,
+        decided_at
+      FROM assistant_proposals WHERE owner_id = ${titular} ORDER BY created_at, id`.execute(banco);
+    return { permissoes, propostas, uso };
   },
   async excluirDoTitular(contexto) {
     const { banco, titular } = contexto;
     await travarOrcamento(contexto);
     await banco.deleteFrom("ai_usage").where("owner_id", "=", titular).execute();
     await banco.deleteFrom("ai_permissions").where("owner_id", "=", titular).execute();
+    await sql`DELETE FROM assistant_proposals WHERE owner_id = ${titular}`.execute(banco);
   },
 };

@@ -5,9 +5,16 @@ export function telaDoDiagnosticoDoMac(caminho: string): string {
   if (caminho === "/ajustes/conexoes") return "conexoes";
   if (caminho === "/entrar") return "entrada";
   const tela = caminho.slice(1);
-  return ["tarefas", "habitos", "agenda", "financas", "biblioteca", "drive", "ajustes"].includes(
-    tela,
-  )
+  return [
+    "tarefas",
+    "habitos",
+    "agenda",
+    "financas",
+    "biblioteca",
+    "estudos",
+    "drive",
+    "ajustes",
+  ].includes(tela)
     ? tela
     : "nao_encontrado";
 }

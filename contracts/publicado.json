@@ -141,5 +141,7 @@
   "ponte-mac/v1/pedido.navegar-google.exemplo.json": "e5540f6d0c3d60d9d6e7ab27efbe8e7b8722bcad1a101ea617e4554e06bf2349",
   "ponte-mac/v1/pedido.comandos.exemplo.json": "0ba89c7e0ece1e10cb1c4cea8087e184f87018948725964da6989df6e99f0096",
   "ponte-mac/v1/pedido.foto-participante.exemplo.json": "9a311f40003e7fa85d9a05fd86b818993036cb5097127f510190ba49a38ccd4e",
-  "ponte-mac/v1/pedido.desligar-fotos.exemplo.json": "2d7ca81746f686520f2daf8d82b6b127af9fb1e69758d5e90de0e9d6591ca8a4"
+  "ponte-mac/v1/pedido.desligar-fotos.exemplo.json": "2d7ca81746f686520f2daf8d82b6b127af9fb1e69758d5e90de0e9d6591ca8a4",
+  "widget/v1/resumo.contagens.exemplo.json": "f67d3ecce189255ac3a19c805f6561d2cdb18d2520e329d813f71718377825ca",
+  "ponte-mac/v1/pedido.widget.exemplo.json": "649ca99d866b33043d6025c540086e7053c678cf3f6e6e4d0f0a9b9de3b1f6b7"
 }

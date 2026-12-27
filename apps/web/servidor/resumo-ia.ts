@@ -1,14 +1,30 @@
 import { transcricaoParaIa } from "@app/arquivos/servidor";
-import { criarAssistente, moduloDoAssistente } from "@app/assistente/servidor";
+import {
+  criarAssistente,
+  moduloDoAssistente,
+  type OpcoesDasPropostas,
+} from "@app/assistente/servidor";
 import { type Id, identificador } from "@app/base/identificadores";
 import { dividirFalas, lerResumo } from "@app/reunioes/dominio";
-import { retomarResumosDaReuniao } from "@app/reunioes/servidor";
+import {
+  gravarSugestoes,
+  retomarResumosDaReuniao,
+  TRABALHO_DAS_SUGESTOES,
+} from "@app/reunioes/servidor";
 import { desativadoPelaPessoa, exigirModuloLigado } from "@app/servidor/interruptores";
-import type { Alvo, Contexto, ModuloNoServidor, Trabalho } from "@app/servidor/modulo";
+import type { Alvo, Contexto, Trabalho } from "@app/servidor/modulo";
 import { travarContadorDeMudancas } from "@app/servidor/modulo";
 import { sql } from "kysely";
 
 type Ambiente = Parameters<typeof criarAssistente>[0];
+
+/** Os dois pedidos sobre uma reunião percorrem o mesmo caminho, cada um com o próprio andamento. */
+const PEDIDOS = {
+  resumo_reuniao: sql.table("meeting_summary_state"),
+  [TRABALHO_DAS_SUGESTOES]: sql.table("meeting_suggestion_state"),
+} as const;
+type Tipo = keyof typeof PEDIDOS;
+const ehPedido = (tipo: string): tipo is Tipo => Object.hasOwn(PEDIDOS, tipo);
 
 /** Liga a fonte pela porta de Arquivos; o Assistente decide se ela pode ser lida e enviada. */
 export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">) {
@@ -61,6 +77,7 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
     });
   };
   type Preparado = {
+    tipo: Tipo;
     request: Id;
     transcricao: Id;
     confirmar: ((contexto: Contexto) => Promise<boolean>) | null;
@@ -73,7 +90,8 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
       return true;
     },
     async preparar({ tipo, id: request }, ler) {
-      if (tipo !== "resumo_reuniao") return;
+      if (!ehPedido(tipo)) return;
+      const andamento = PEDIDOS[tipo];
       const pessoa = await ler(async ({ titular, fuso }) => ({ titular, fuso }));
       const tomada = await ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
         await travarContadorDeMudancas({
@@ -87,7 +105,7 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
           source_revision: number;
           estimated_cents: number;
         }>`
-          UPDATE meeting_summary_state SET status='executando', changed_at=${ambiente.relogio.agora()}, changed_channel='trabalho'
+          UPDATE ${andamento} SET status='executando', changed_at=${ambiente.relogio.agora()}, changed_channel='trabalho'
           WHERE owner_id=${pessoa.titular} AND request_id=${request} AND status='gerando'
           RETURNING id AS transcript_id, source_revision, estimated_cents
         `.execute(banco);
@@ -97,22 +115,22 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
         // A retomada de uma posse vencida nunca repete uma chamada de custo incerto.
         const anterior = await ler(async ({ banco, titular }) => {
           const { rows } = await sql<{ id: string }>`
-            SELECT id FROM meeting_summary_state
+            SELECT id FROM ${andamento}
             WHERE owner_id=${titular} AND request_id=${request} AND status='executando'
           `.execute(banco);
           return rows[0] ?? null;
         });
         return anterior
-          ? { request, transcricao: identificador(anterior.id), confirmar: null }
+          ? { tipo, request, transcricao: identificador(anterior.id), confirmar: null }
           : undefined;
       }
       const id = identificador(tomada.transcript_id);
-      const preparo: Preparado = { request, transcricao: id, confirmar: null };
+      const preparo: Preparado = { tipo, request, transcricao: id, confirmar: null };
       await ia.executar({
         titular: pessoa.titular,
         fuso: pessoa.fuso,
         fontes: [{ fonte: { modulo: "arquivos" }, registros: [id] }],
-        operacao: "resumo_reuniao",
+        operacao: tipo,
         maximoEmCentavos: tomada.estimated_cents,
         async podeEnviar(contexto, carga) {
           if (
@@ -132,7 +150,7 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
           )
             return false;
           const { rows } = await sql`
-            SELECT 1 FROM meeting_summary_state WHERE owner_id=${contexto.titular} AND id=${id}
+            SELECT 1 FROM ${andamento} WHERE owner_id=${contexto.titular} AND id=${id}
               AND request_id=${request} AND status='executando' AND source_revision=${tomada.source_revision}
           `.execute(contexto.banco);
           return rows.length === 1;
@@ -143,27 +161,36 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
         },
         async gravar(contexto, texto) {
           const { rows } = await sql<{ request_id: string; source_revision: number }>`
-            SELECT request_id, source_revision FROM meeting_summary_state
+            SELECT request_id, source_revision FROM ${andamento}
             WHERE owner_id=${contexto.titular} AND id=${id} AND status='executando' FOR UPDATE
           `.execute(contexto.banco);
           if (rows[0]?.request_id !== request || rows[0].source_revision !== tomada.source_revision)
             throw new Error("Pedido substituído.");
-          const transcricao = await transcricaoParaIa(contexto.banco, contexto.titular, id);
-          if (!transcricao || transcricao.revision !== tomada.source_revision)
-            throw new Error("Revisão alterada.");
-          const pontos = lerResumo(
-            texto,
-            transcricao.utterances.map((fala) => fala.id),
-          );
-          if (!pontos) throw new Error("Resposta inválida.");
-          await sql`INSERT INTO meeting_derivatives (owner_id,id,transcript_id,source_revision,kind,content,created_at)
-            VALUES (${contexto.titular},${request},${id},${tomada.source_revision},'resumo',${JSON.stringify({ pontos })}::jsonb,${contexto.agora})
-            ON CONFLICT (owner_id, transcript_id) WHERE kind='resumo'
-            DO UPDATE SET content=EXCLUDED.content, source_revision=EXCLUDED.source_revision,
-              created_at=EXCLUDED.created_at, version=meeting_derivatives.version+1`.execute(
-            contexto.banco,
-          );
-          await sql`UPDATE meeting_summary_state SET status='pronto', version=version+1, changed_at=${contexto.agora}, changed_channel='trabalho'
+          if (tipo === TRABALHO_DAS_SUGESTOES) {
+            await gravarSugestoes(contexto, {
+              request,
+              transcricao: id,
+              revisao: tomada.source_revision,
+              resposta: texto,
+            });
+          } else {
+            const transcricao = await transcricaoParaIa(contexto.banco, contexto.titular, id);
+            if (!transcricao || transcricao.revision !== tomada.source_revision)
+              throw new Error("Revisão alterada.");
+            const pontos = lerResumo(
+              texto,
+              transcricao.utterances.map((fala) => fala.id),
+            );
+            if (!pontos) throw new Error("Resposta inválida.");
+            await sql`INSERT INTO meeting_derivatives (owner_id,id,transcript_id,source_revision,kind,content,created_at)
+              VALUES (${contexto.titular},${request},${id},${tomada.source_revision},'resumo',${JSON.stringify({ pontos })}::jsonb,${contexto.agora})
+              ON CONFLICT (owner_id, transcript_id) WHERE kind='resumo'
+              DO UPDATE SET content=EXCLUDED.content, source_revision=EXCLUDED.source_revision,
+                created_at=EXCLUDED.created_at, version=meeting_derivatives.version+1`.execute(
+              contexto.banco,
+            );
+          }
+          await sql`UPDATE ${andamento} SET status='pronto', version=version+1, changed_at=${contexto.agora}, changed_channel='trabalho'
             WHERE owner_id=${contexto.titular} AND id=${id} AND request_id=${request}`.execute(
             contexto.banco,
           );
@@ -172,9 +199,9 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
       return preparo;
     },
     async desistir(contexto, alvo) {
-      if (alvo.tipo !== "resumo_reuniao") return;
+      if (!ehPedido(alvo.tipo)) return;
       await travarContadorDeMudancas(contexto);
-      await sql`UPDATE meeting_summary_state SET status='falhou', request_id=NULL, version=version+1,
+      await sql`UPDATE ${PEDIDOS[alvo.tipo]} SET status='falhou', request_id=NULL, version=version+1,
         changed_at=${contexto.agora}, changed_channel='trabalho'
         WHERE owner_id=${contexto.titular} AND request_id=${alvo.id} AND status IN ('gerando','executando')`.execute(
         contexto.banco,
@@ -199,7 +226,7 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
         }
       }
       if (!gravou) {
-        await sql`UPDATE meeting_summary_state SET status='falhou',version=version+1,changed_at=${contexto.agora},changed_channel='trabalho'
+        await sql`UPDATE ${PEDIDOS[preparado.tipo]} SET status='falhou',version=version+1,changed_at=${contexto.agora},changed_channel='trabalho'
           WHERE owner_id=${contexto.titular} AND id=${id} AND status='executando' AND request_id=${preparado.request}`.execute(
           contexto.banco,
         );
@@ -209,10 +236,7 @@ export function criarResumoComIa(ambiente: Omit<Ambiente, "fontes" | "conexoes">
   return {
     prever,
     modulo: moduloDoAssistente(politica, { trabalho, retomarTrabalho: retomarResumosDaReuniao }),
-    moduloComPerguntas: (opcoes: {
-      modulos: readonly ModuloNoServidor[];
-      desligado: (modulo: string) => Promise<unknown>;
-    }) =>
+    moduloComPerguntas: (opcoes: OpcoesDasPropostas) =>
       moduloDoAssistente(politica, {
         ...opcoes,
         trabalho,

@@ -1,7 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { criarConta, entrar } from "../roteiro/casca.ts";
+import { capturarVariantes } from "../roteiro/capturas.ts";
+import { criarConta, entrar, fixarHoraDasConsultas } from "../roteiro/casca.ts";
 
 test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async ({ page }) => {
+  if (process.env.CAPTURAS === "1") {
+    test.setTimeout(180_000);
+    await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+    await fixarHoraDasConsultas(page.context());
+  }
   await entrar(page, await criarConta());
   await page.goto("/ajustes/conexoes");
   await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
@@ -35,4 +41,118 @@ test("conecta o simulador, escolhe o espaço e traz a tarefa atribuída", async 
     "href",
     "https://app.clickup.com/t/sintetica",
   );
+  if (process.env.CAPTURAS === "1" && test.info().project.name === "claro") {
+    const dados = {
+      ticket: "MC13-01",
+      titulo: "Alterar no ClickUp",
+      tela: "alterar-clickup",
+    } as const;
+    let liberar = () => {};
+    let espera: Promise<void> | undefined = new Promise<void>((resolver) => {
+      liberar = resolver;
+    });
+    let modo: "permissao" | "formulario" | "limite" | "falha" | "conflito" = "permissao";
+    let leituras = 0;
+    await page.route("**/api/v1/consultas/alteracaoClickUp**", async (rota) => {
+      await espera;
+      if (modo === "falha") return rota.abort("connectionfailed");
+      const id = new URL(rota.request().url()).searchParams.get("tarefa");
+      leituras++;
+      await rota.fulfill({
+        json: {
+          data: {
+            id,
+            version: 1,
+            titulo: "Tarefa sintética",
+            situacao: "Aberta",
+            situacoes: [
+              { nome: "Aberta", tipo: "open", grupo: "open" },
+              { nome: "Em andamento", tipo: "custom", grupo: "in_progress" },
+            ],
+            prazo: null,
+            descricao: "Descrição sintética",
+            conferidaEm: leituras > 1 ? "2026-03-18T15:00:00.000Z" : null,
+            lida: true,
+            falha: modo === "limite" ? "limite" : null,
+            podeAlterar: modo !== "permissao",
+            fuso: "America/Sao_Paulo",
+            operacao:
+              modo === "conflito"
+                ? { id: "00000000-0000-4000-8000-000000000099", situacao: "proposed" }
+                : null,
+          },
+        },
+      });
+    });
+    await page.route("**/api/v1/consultas/detalheDaOperacao**", (rota) =>
+      rota.fulfill({
+        json: {
+          data: {
+            id: "00000000-0000-4000-8000-000000000099",
+            version: 1,
+            status: "proposed",
+            reason: "version_changed",
+            seal: "sintetico",
+            expired: false,
+            checking: false,
+            can_repropose: false,
+            repropose_from: null,
+            content: {
+              title: "Tarefa sintética",
+              action: "Salvar no ClickUp",
+              account: "Conta sintética",
+              destination: "ClickUp",
+              consequence: "Alterar a tarefa sintética.",
+              changes: [
+                {
+                  field: "situacao",
+                  before: "Em andamento",
+                  after: "Concluída",
+                  previous: "Aberta",
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+    await page.route("**/api/v1/comandos", (rota) =>
+      rota.fulfill({ json: { receipt: { result: "applied" } } }),
+    );
+    await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+    const janela = page.getByRole("dialog", { name: "Alterar no ClickUp" });
+    await expect(janela.getByText("Conferindo no ClickUp…")).toBeVisible();
+    await capturarVariantes(page, { ...dados, estado: "conferindo" }, [1440, 768, 320]);
+    liberar();
+    espera = undefined;
+    await expect(janela.getByText(/não permite alterar tarefas/)).toBeVisible();
+    await capturarVariantes(page, { ...dados, estado: "sem-permissao" }, [1440, 768, 320]);
+    await janela.getByRole("button", { name: "Voltar" }).click();
+    modo = "formulario";
+    leituras = 0;
+    await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+    await expect(janela.getByLabel("Situação no ClickUp")).toBeVisible();
+    await capturarVariantes(page, { ...dados, estado: "escolher-alteracao" }, [1440, 768, 320]);
+    await janela.getByRole("button", { name: "Voltar" }).click();
+    modo = "limite";
+    leituras = 0;
+    await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+    await expect(
+      janela.getByText("O ClickUp pediu para esperar. Tente de novo daqui a pouco."),
+    ).toBeVisible();
+    await capturarVariantes(page, { ...dados, estado: "espera-do-provedor" }, [1440, 768, 320]);
+    await janela.getByRole("button", { name: "Voltar" }).click();
+    modo = "falha";
+    await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+    await expect(
+      janela.getByText("Não foi possível falar com o serviço. Tente de novo."),
+    ).toBeVisible();
+    await capturarVariantes(page, { ...dados, estado: "falha" }, [1440, 768, 320]);
+    await janela.getByRole("button", { name: "Voltar" }).click();
+    modo = "conflito";
+    leituras = 0;
+    await tarefa.getByRole("button", { name: "Alterar no ClickUp" }).click();
+    await expect(page.getByText("Na proposta anterior")).toBeVisible();
+    await capturarVariantes(page, { ...dados, estado: "conflito" }, [1440, 768, 320]);
+  }
 });

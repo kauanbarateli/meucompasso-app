@@ -6,6 +6,7 @@ import Foundation
 enum RespostaDoContrato {
     static let frases = [
         "invalido": "Confira os campos e tente de novo.",
+        "moeda_ofx_invalida": "O extrato precisa estar em real brasileiro (BRL).",
         "envio_vencido": "O prazo para enviar venceu. Tente de novo.",
         "versao_preterida": "O arquivo mudou. Tente de novo.",
         "limite_excedido": "O arquivo passou do limite de tamanho.",
@@ -60,6 +61,11 @@ enum RespostaDoContrato {
         "resumo_existente": "O resumo já está pronto ou em andamento.",
         "resumo_em_andamento": "Aguarde a geração terminar.",
         "custo_alterado": "O custo previsto mudou. Confira novamente.",
+        "procura_em_andamento": "A procura já está em andamento.",
+        "sugestao_indisponivel": "Esta sugestão mudou. Confira novamente.",
+        "tarefa_ja_criada": "Esta tarefa já foi criada antes.",
+        "tarefa_alterada": "A tarefa mudou e fica como está.",
+        "agenda_mudou": "A agenda mudou desde a prévia.",
         "teto_atingido": "O limite mensal da inteligência artificial foi atingido.",
         "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
         "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
@@ -576,7 +582,7 @@ enum RespostaDoContrato {
                 ])),
             ]),
         ])),
-    ])
+    ], opcionais: ["identidadeConta": .um(["nao_confirmada", "correspondente", "divergente"])])
 
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     private static let tarefaEncontrada = Formato.objeto([
@@ -593,6 +599,15 @@ enum RespostaDoContrato {
     ])
     private static let trechoComDestaque = Formato.lista(.objeto(["texto": .texto, "destaque": .logico]))
 
+    private static let tipoDeSessao = Formato.um(["aula", "revisao_fim", "revisao_vespera"])
+    private static let horarioDaSessao = Formato.objeto([
+        "date": dia, "start": .inteiroAte(1440), "minutes": .positivo,
+    ])
+    private static let sessaoDoPlano: [String: Formato] = [
+        "id": identificador, "date": dia, "start": .inteiroAte(1440), "minutes": .positivo,
+        "kind": tipoDeSessao, "lesson_id": .nulavel(identificador), "part": .positivo, "parts": .positivo,
+    ]
+
     private static let anexoDoGmail = Formato.objeto([
         "id": .texto, "nome": .texto, "tipo": .texto, "tamanho": .inteiro, "linkDoDrive": .nulavel(.texto),
     ])
@@ -601,7 +616,42 @@ enum RespostaDoContrato {
         "anexos": .lista(anexoDoGmail),
     ])
 
+    private static let cursoDeEstudos: Formato = .objeto([
+        "id": identificador, "version": .positivo, "state": .texto, "deleted": .logico,
+    ])
+
     static let consultas: [String: Formato] = [
+        "planos": .objeto(["items": .lista(cursoDeEstudos)]),
+        "planoDeEstudos": .nulavel(.objeto([
+            "version": .positivo, "course_id": identificador, "subject_id": identificador,
+            "exam_on": dia, "minutes_per_day": .positivo, "weekdays": .lista(.inteiroAte(6)),
+            "from": .inteiroAte(1440), "to": .inteiroAte(1440), "removed": .lista(identificador),
+            "sessions": .lista(.objeto(sessaoDoPlano.merging(["fixed": .logico]) { atual, _ in atual })),
+        ])),
+        "previaDoPlano": .nulavel(.alternativas([
+            .objeto([
+                "status": .um(["calculada"]),
+                "sessions": .lista(.objeto([
+                    "date": dia, "start": .inteiroAte(1440), "minutes": .positivo, "kind": tipoDeSessao,
+                    "lesson_id": .nulavel(identificador), "part": .positivo, "parts": .positivo, "title": .texto,
+                ])),
+                "missing": .inteiro,
+                "leftovers": .lista(.objeto([
+                    "kind": tipoDeSessao, "lesson_id": .nulavel(identificador), "minutes": .positivo,
+                    "title": .texto,
+                ])),
+                "minutes_that_fit": .nulavel(.positivo),
+                "changes": .lista(.objeto([
+                    "session_id": identificador, "title": .texto, "before": horarioDaSessao,
+                    "after": .nulavel(horarioDaSessao), "moved": .logico,
+                ])),
+                "added": .inteiro,
+            ]),
+            .objeto(["status": .um(["prova_passada", "prova_distante"])]),
+        ])),
+        "planoNaExclusaoDoCurso": .objeto([
+            "plans": .inteiro, "leaving": .inteiro, "staying": .lista(horarioDaSessao),
+        ]),
         "pesquisarGmail": .objeto([
             "disponivel": .logico,
             "resultados": .lista(.objeto([
@@ -613,13 +663,38 @@ enum RespostaDoContrato {
             "assunto": .texto, "remetente": .texto, "data": .texto, "documento": .texto,
             "links": .lista(.texto), "anexos": .lista(anexoDoGmail),
         ]),
-
+        "cursos": .objeto(["items": .lista(cursoDeEstudos)]),
+        "projetosParaEstudos": .objeto(["items": .lista(.objeto(["id": identificador, "nome": .texto]))]),
+        "curso": .nulavel(cursoDeEstudos),
         "resumoDaReuniao": .objeto([
             "revision": .positivo, "version": .nulavel(.positivo),
             "status": .um(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
             "points": .lista(.objeto(["texto": .texto, "falas": .lista(identificador)])),
             "availability": .um(["disponivel", "sem_fontes", "sem_teto", "teto_atingido", "indisponivel", "aceite_pendente", "fonte_repetida"]),
             "estimated_cents": .nulavel(.inteiro), "parts": .nulavel(.positivo),
+        ]),
+        "sugestoesDaReuniao": .objeto([
+            "revision": .positivo, "version": .nulavel(.positivo),
+            "status": .um(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
+            "availability": .um(["disponivel", "sem_fontes", "sem_teto", "teto_atingido", "indisponivel", "aceite_pendente", "fonte_repetida"]),
+            "estimated_cents": .nulavel(.inteiro),
+            "items": .lista(.objeto([
+                "tarefa": identificador, "version": .positivo, "situacao": .um(["aberta", "desfeita"]),
+                "titulo": .texto, "prazo": .nulavel(dia), "hora": .nulavel(.texto), "fala": identificador,
+                "falante": .objeto(["rotulo": .texto, "situacao": .um(["provisional", "suggested", "confirmed"])]),
+                "trecho": .texto,
+            ])),
+            "cadastradas": .lista(.objeto([
+                "tarefa": identificador, "titulo": .nulavel(.texto), "fala": .nulavel(identificador),
+                "mudou": .logico,
+            ])),
+        ]),
+        "origemDaReuniao": .objeto([
+            "origem": .nulavel(.objeto([
+                "transcricao": identificador, "titulo": .texto, "em": instante,
+                "fala": .nulavel(identificador), "trecho": .nulavel(.texto),
+                "falante": .nulavel(.texto), "mudou": .logico,
+            ])),
         ]),
         // Só o serviço responde estas duas, e nada do que vem delas é guardado.
         "procurarNoClickUp": .objeto([
@@ -676,6 +751,7 @@ enum RespostaDoContrato {
             "seal": .nulavel(.texto), "expired": .logico, "checking": .logico,
             "can_repropose": .logico, "repropose_from": .nulavel(instante),
         ])),
+        "preferenciaDeEstudos": .objeto(["version": .positivo, "selected": .nulavel(identificador)]),
         "perfisDoPainel": .objeto(["version": .positivo, "state": .nulavel(.texto)]),
         "buscar": .objeto([
             "grupos": .lista(.objeto([
@@ -742,6 +818,13 @@ enum RespostaDoContrato {
                     "id": identificador, "calendar_id": identificador,
                     "enabled": .logico, "version": .positivo,
                 ])),
+            ])),
+        ]),
+        "agentesConectados": .objeto([
+            "agents": .lista(.objeto([
+                "id": .como("[A-Za-z0-9_-]{43}"), "client_id": .texto, "name": .texto,
+                "created_at": instante, "last_contact_at": instante, "access_expired": .logico,
+                "capabilities": .lista(.texto),
             ])),
         ]),
         "conexoesDeTranscricao": .objeto([

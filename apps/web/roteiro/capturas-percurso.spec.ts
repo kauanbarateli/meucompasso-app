@@ -1,15 +1,18 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { conferirPixelsDaCaptura } from "./capturas.ts";
+import { capturarParaAprovacao, conferirPixelsDaCaptura } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 import { injetarEstilo } from "./estilo.ts";
 
 const NOME = "Pessoa Sintética de Nome Muito Comprido";
 // Em 1064 × 150 no Linux, um pixel da saudação em dark variou 6 níveis.
 const DELTA_DO_PERCURSO = 8;
-test.skip(({ casca }) => casca !== "next", "O cadastro usa a casca web.");
+test.skip(
+  ({ casca }) => process.env.CAPTURAS !== "1" || casca !== "next",
+  "O cadastro usa a casca web.",
+);
 
 for (const tema of ["light", "dark"] as const) {
-  test(`percurso com nome longo e contador em ${tema}`, async ({ page }, info) => {
+  test(`percurso com nome longo e contador em ${tema}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await page.goto("/criar-conta");
     await page.getByLabel("Nome").fill(NOME);
@@ -114,13 +117,20 @@ for (const tema of ["light", "dark"] as const) {
         }
       }
     }
-    await page.screenshot({ path: info.outputPath(`painel-${tema}.png`) });
+    await capturarParaAprovacao(page, {
+      ticket: "MC03-01",
+      titulo: "Painel",
+      tela: "painel",
+      estado: "percurso",
+      tema: tema === "dark" ? "grafite" : "claro",
+      largura: page.viewportSize()?.width ?? 1440,
+    });
   });
 }
 
 const PRIMEIRO_NOME = "Maximilianosupercomprido";
 for (const tema of ["light", "dark"] as const) {
-  test(`saudação comprida tem contraste e cabe no Painel em ${tema}`, async ({ page }, info) => {
+  test(`saudação comprida tem contraste e cabe no Painel em ${tema}`, async ({ page }) => {
     expect(PRIMEIRO_NOME).toHaveLength(24);
     await page.emulateMedia({ colorScheme: tema, reducedMotion: "reduce" });
     await page.goto("/criar-conta");
@@ -225,7 +235,14 @@ for (const tema of ["light", "dark"] as const) {
           "Foto à direita da saudação deve permanecer igual",
         ).toBe(true);
       }
-      await page.screenshot({ path: info.outputPath(`saudacao-${largura}-${tema}.png`) });
+      await capturarParaAprovacao(page, {
+        ticket: "MC03-01",
+        titulo: "Saudação no Painel",
+        tela: "saudacao",
+        estado: "nome-longo",
+        tema: tema === "dark" ? "grafite" : "claro",
+        largura,
+      });
       await titulo.evaluate((el) => {
         el.style.color = "transparent";
       });

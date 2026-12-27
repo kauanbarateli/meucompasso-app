@@ -19,10 +19,12 @@ export function PaginaDoProjeto({
   id,
   voltar,
   aoExcluir,
+  proporCurso,
 }: {
   id: string;
   voltar: () => void;
   aoExcluir: (projeto: { id: string; nome: string; version: number }) => void;
+  proporCurso?: ((id: string, nome: string) => void) | undefined;
 }) {
   const { lido, erro, reler } = useProjeto(id);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -56,6 +58,7 @@ export function PaginaDoProjeto({
       voltar={voltar}
       aoExcluir={aoExcluir}
       titulo={titulo}
+      proporCurso={proporCurso}
     />
   );
 }
@@ -67,6 +70,7 @@ function Aberto({
   voltar,
   aoExcluir,
   titulo,
+  proporCurso,
 }: {
   lido: ProjetoLido;
   desatualizado: boolean;
@@ -74,6 +78,7 @@ function Aberto({
   voltar: () => void;
   aoExcluir: (projeto: { id: string; nome: string; version: number }) => void;
   titulo: RefObject<HTMLHeadingElement | null>;
+  proporCurso?: ((id: string, nome: string) => void) | undefined;
 }) {
   const { projeto, tarefas, semProjeto, hoje } = lido;
   const [janela, setJanela] = useState<{ de: Janela; acionador: HTMLElement } | null>(null);
@@ -209,6 +214,11 @@ function Aberto({
           )}
         </Bloco>
       </div>
+      {proporCurso && !projeto.arquivado && projeto.progresso.base !== "aulas" && (
+        <Botao variante="contorno" onClick={() => proporCurso(projeto.id, projeto.nome)}>
+          Adicionar curso
+        </Botao>
+      )}
       <ItensLigados projeto={projeto.id} arquivado={projeto.arquivado} />
       {janela?.de === "capa" && (
         <JanelaDaCapa
@@ -229,7 +239,7 @@ function Aberto({
       {janela?.de === "excluir" && (
         <JanelaDeExclusao
           projeto={projeto}
-          ligadas={projeto.progresso.contam + projeto.progresso.canceladas}
+          ligadas={tarefas.length}
           acionador={janela.acionador}
           aoFechar={fechar}
           aoExcluir={(version) => aoExcluir({ id: projeto.id, nome: projeto.nome, version })}

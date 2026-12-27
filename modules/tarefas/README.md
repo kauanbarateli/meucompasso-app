@@ -77,3 +77,5 @@ A redistribuição de posições fora do diário de mudanças fica para MC06-03.
 A consulta tarefasDoSeuDia retorna até seis tarefas abertas com prazo pela mesma regra, no serviço e na cópia local.
 
 As janelas de criação e edição usam a peça comum de rascunho protegido da casca web. A edição preserva os valores vistos para comparação quando a tarefa muda; uma gravação sem confirmação não é anunciada como protegida. Senhas e confirmações ficam fora.
+
+A Lista e o Quadro permitem selecionar tarefas e usar ações em lote pela porta de comandos. A seleção e as falhas ficam na tela; o acompanhamento por conta continua visível durante a troca de tela. Desfazer conclusão usa reabrir e os comandos necessários para voltar à situação anterior; uma etapa recusada mostra a última situação confirmada. No Quadro, desfazer movimento recupera a coluna e o vizinho de antes. Origens externas são separadas e pedem a confirmação própria. Recorrência de tarefas ainda não existe nesta base.

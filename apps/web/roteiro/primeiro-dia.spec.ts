@@ -288,7 +288,7 @@ async function novaTarefa(page: Page, titulo: string, com: Modo = "ponteiro") {
   await campo.fill(titulo);
   if (com === "teclado") await campo.press("Enter");
   else await botao(nova, "Salvar tarefa").click();
-  await acionar(botao(page, "Voltar ao painel"), com);
+  await acionar(botao(page, "Voltar às tarefas"), com);
   await expect(botao(page, titulo)).toBeVisible();
 }
 
@@ -480,6 +480,7 @@ test("cria a conta bancária, o lançamento e a conta a pagar e recarrega", asyn
 
     await botao(page, "Novo lançamento").press("Enter");
     const lancamento = janela(page, "Novo lançamento");
+    await expect(lancamento, "a janela do lançamento abre").toBeVisible();
     await lancamento.getByLabel("Descrição").fill("Mercado da semana");
     await lancamento.getByLabel("Valor em R$").fill("25,00");
     await lancamento.getByLabel("Conta bancária").selectOption({ label: "Banco sintético" });
@@ -546,6 +547,7 @@ test("guarda capturas, com ponteiro e com teclado, e recarrega", async ({ page }
     ] as const) {
       await acionar(botao(page, "Capturar"), com);
       const captura = janela(page, "Capturar");
+      await expect(captura, "a janela de capturar abre").toBeVisible();
       await captura.getByLabel("O que você quer guardar?").fill(texto);
       await acionar(botao(captura, "Salvar"), com);
       await expect(captura).toBeHidden();
@@ -581,7 +583,9 @@ test("busca acha a tarefa, o projeto e a nota criados", async ({ page }) => {
       ["Receita", /Receita de pão/],
     ] as const) {
       await campo.fill(termo);
-      await expect(busca.getByRole("option", { name: achado })).toBeVisible({ timeout: 20_000 });
+      // A queda mostra o que a janela respondeu: nada encontrado, ainda preparando ou falha.
+      await expect(busca).toContainText(achado, { timeout: 20_000 });
+      await expect(busca.getByRole("option", { name: achado })).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await expect(busca).toHaveCount(0);

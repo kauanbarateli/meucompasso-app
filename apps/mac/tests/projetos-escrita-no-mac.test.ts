@@ -288,3 +288,22 @@ it("o nome mudado nos dois lados vira escolha, com o que cada um escreveu", asyn
     },
   ]);
 });
+
+it("arquivar e desfazer um projeto sem rede entram na fila em ordem", async () => {
+  const { motor, enviar, enviados, rede } = await montar();
+  rede(false);
+  await expect(
+    enviar("arquivarProjeto", PROJETO, 1, { archived: { seen: false, next: true } }),
+  ).rejects.toMatchObject(guardado);
+  await expect(
+    enviar("desarquivarProjeto", PROJETO, 1, { archived: { seen: true, next: false } }),
+  ).rejects.toMatchObject(guardado);
+  expect((await motor.visao()).pendencias.map((pendencia) => pendencia.command)).toEqual([
+    "arquivarProjeto",
+    "desarquivarProjeto",
+  ]);
+  rede(true);
+  await motor.sincronizar();
+  await motor.sincronizar();
+  expect(enviados).toEqual(["arquivarProjeto", "desarquivarProjeto"]);
+});

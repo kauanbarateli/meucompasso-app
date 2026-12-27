@@ -1,11 +1,10 @@
-import { mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
 /** Texto novo a aceitar: quem entra para na tela dele, aceita ou sai. Só na casca web. */
 import { prepararBancoDoRoteiro } from "@app/testes/banco-local";
 import type { BrowserContext, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
 import { ENDERECOS } from "../telas/enderecos.ts";
-import { type Acesso, capturasDoMotor, criarConta, entrar, expect, test } from "./casca.ts";
+import { capturarParaAprovacao, capturarVariantes } from "./capturas.ts";
+import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O aceite é da casca web.");
 
@@ -52,19 +51,14 @@ test("abre a cópia da conta antes de aceitar", async ({ page }) => {
   await page.getByRole("link", { name: "Baixar meus dados" }).click();
   await expect(page.getByRole("button", { name: "Pedir uma cópia" })).toBeVisible();
   if (test.info().project.name === "next") {
-    for (const tema of ["claro", "grafite"]) {
-      const pasta = resolve("../../test-results/capturas-lg-01", tema);
-      await mkdir(pasta, { recursive: true });
-      await page.evaluate(
-        (valor) => document.documentElement.setAttribute("data-mc-theme", valor),
-        tema,
-      );
-      await page.locator("main").screenshot({
-        path: resolve(pasta, "11-aceite-pendente.png"),
-        animations: "disabled",
-      });
-    }
+    await capturarVariantes(page, {
+      ticket: "LG-01",
+      titulo: "Baixar meus dados",
+      tela: "baixar-dados",
+      estado: "aceite-pendente",
+    });
   }
+
   await page.getByRole("link", { name: "Voltar ao aceite" }).click();
   await expect(page).toHaveURL(/\/aceite$/);
 });
@@ -139,10 +133,18 @@ for (const tema of ["light", "dark"] as const) {
       await page.setViewportSize({ width: largura, height: 800 });
       await page.reload();
       const nome = `aceite-${tema === "light" ? "claro" : "grafite"}-${largura}.png`;
-      await page.screenshot({
-        path: `${capturasDoMotor("../../test-results/capturas-lg-03")}/${nome}`,
-        fullPage: true,
-      });
+      await capturarParaAprovacao(
+        page,
+        {
+          ticket: "LG-03",
+          titulo: "Aceite",
+          tela: "aceite",
+          estado: "pendente",
+          tema: tema === "light" ? "claro" : "grafite",
+          largura,
+        },
+        { fullPage: true },
+      );
       await page.keyboard.press("Tab");
       expect(await auditarPagina(page, "main"), nome).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);

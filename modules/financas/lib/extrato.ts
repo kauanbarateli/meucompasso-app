@@ -14,7 +14,14 @@ export interface MapaDoExtrato {
 }
 
 export type LinhaDoExtrato =
-  | { linha: number; dia: string; descricao: string; centavos: number }
+  | {
+      linha: number;
+      dia: string;
+      descricao: string;
+      centavos: number;
+      fitid?: string | null;
+      identidadeConfiavel?: boolean;
+    }
   | {
       linha: number;
       erro: "coluna_ausente" | "data_invalida" | "descricao_invalida" | "valor_invalido";
@@ -177,12 +184,19 @@ export function lerExtratoCsv(bytes: Uint8Array, mapa: MapaDoExtrato) {
   };
 }
 
+export interface IdentidadeDoOfx {
+  instituicao: string;
+  agencia: string | null;
+  conta: string;
+}
+
 export interface OcorrenciaImportada {
   conta: string;
   dia: string;
   descricao: string;
   centavos: number;
   repeticao: number;
+  ofx?: IdentidadeDoOfx & { fitid: string };
 }
 
 export interface PossivelVinculo {
@@ -201,22 +215,69 @@ export function preverExtrato(
     importadas: readonly OcorrenciaImportada[];
     vinculos: readonly PossivelVinculo[];
     maximoDeVinculos?: number;
+    identidadeOfx?: IdentidadeDoOfx;
   },
 ) {
   const chave = (dia: string, descricao: string, centavos: number) =>
     JSON.stringify([conta, dia, descricao, centavos]);
-  const conhecidas = new Set(
-    referencias.importadas
-      .filter((item) => item.conta === conta)
-      .map((item) => `${chave(item.dia, item.descricao, item.centavos)}:${item.repeticao}`),
-  );
+  const importadas = referencias.importadas.filter((item) => item.conta === conta);
+  const conhecidas = new Map<string, number>();
+  const porFitid = new Map<string, number[]>();
+  for (const [indice, item] of importadas.entries()) {
+    conhecidas.set(`${chave(item.dia, item.descricao, item.centavos)}:${item.repeticao}`, indice);
+    const origem = referencias.identidadeOfx;
+    const ofx = item.ofx;
+    if (
+      !origem ||
+      !ofx ||
+      ofx.instituicao !== origem.instituicao ||
+      ofx.agencia !== origem.agencia ||
+      ofx.conta !== origem.conta
+    )
+      continue;
+    const anteriores = porFitid.get(ofx.fitid) ?? [];
+    anteriores.push(indice);
+    porFitid.set(ofx.fitid, anteriores);
+  }
+  const frequencias = new Map<string, number>();
+  for (const linha of linhas) {
+    if (!("erro" in linha) && linha.fitid)
+      frequencias.set(linha.fitid, (frequencias.get(linha.fitid) ?? 0) + 1);
+  }
+  // Reserve primeiro as coincidências por FITID para a comparação por descrição não usar
+  // a mesma ocorrência antes que a linha identificada apareça.
+  const porLinha = new Map<number, number>();
+  const reservadas = new Set<number>();
+  for (const [indice, linha] of linhas.entries()) {
+    if (
+      "erro" in linha ||
+      !linha.identidadeConfiavel ||
+      !linha.fitid ||
+      frequencias.get(linha.fitid) !== 1
+    )
+      continue;
+    const anteriores = porFitid.get(linha.fitid);
+    const anterior = anteriores?.length === 1 ? anteriores[0] : undefined;
+    const item = anterior === undefined ? undefined : importadas[anterior];
+    if (anterior !== undefined && item?.dia === linha.dia && item.centavos === linha.centavos) {
+      porLinha.set(indice, anterior);
+      reservadas.add(anterior);
+    }
+  }
+  const usadas = new Set<number>();
   const repeticoes = new Map<string, number>();
-  return linhas.map((linha) => {
+  return linhas.map((linha, indice) => {
     if ("erro" in linha) return { ...linha, situacao: "erro" as const };
     const base = chave(linha.dia, linha.descricao, linha.centavos);
     const repeticao = (repeticoes.get(base) ?? 0) + 1;
     repeticoes.set(base, repeticao);
-    if (conhecidas.has(`${base}:${repeticao}`)) {
+    const identificada = porLinha.get(indice);
+    const porDescricao = conhecidas.get(`${base}:${repeticao}`);
+    const anterior =
+      identificada ??
+      (porDescricao !== undefined && !reservadas.has(porDescricao) ? porDescricao : undefined);
+    if (anterior !== undefined && !usadas.has(anterior)) {
+      usadas.add(anterior);
       return { ...linha, repeticao, situacao: "conhecida" as const, possiveis: [] };
     }
     const dia = Date.parse(linha.dia);

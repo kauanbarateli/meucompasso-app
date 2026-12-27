@@ -414,6 +414,10 @@
   .estrutura .menu-marca {
     display: none;
   }
+  .estrutura .menu-busca {
+    flex: 0 0 auto;
+    margin: 0;
+  }
   /*
    * Com mais telas do que cabem, o menu rola de lado por dentro, e a página nunca. A folga em
    * volta, desfeita pela margem, é onde o anel de foco cabe sem ser cortado.

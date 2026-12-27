@@ -3,7 +3,7 @@ import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   combinacaoDe,
   type Escolhas,
@@ -27,7 +27,19 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
   const [enviando, setEnviando] = useState(false);
   /** Sem resposta, o mesmo pedido sai de novo como a mesma operação. */
   const anterior = useRef<{ conteudo: string; operacao: Operacao } | null>(null);
-  const quemPediu = useRef<HTMLElement | null>(null);
+  /** Quem pediu a gravação e o botão que recebe o foco: os dois podem não ser o mesmo. */
+  const quemPediu = useRef<{ origem: Element; destino: Element | null } | null>(null);
+  const devolverFoco = useRef(false);
+
+  // O botão fica desabilitado enquanto grava, e o navegador tira o foco dele: a devolução espera
+  // a resposta. Quem já foi para outro lugar fica onde está.
+  useEffect(() => {
+    if (trocando || enviando || !devolverFoco.current || !quemPediu.current) return;
+    devolverFoco.current = false;
+    const { origem, destino } = quemPediu.current;
+    if (document.activeElement === document.body || document.activeElement === origem)
+      (destino as HTMLElement | null)?.focus();
+  }, [trocando, enviando]);
 
   if (!dados) {
     if (!erro) return <Esqueleto rotulo="Carregando atalhos…" />;
@@ -93,9 +105,8 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
   }
 
   function encerrar() {
+    devolverFoco.current = true;
     setTrocando(null);
-    const volta = quemPediu.current;
-    setTimeout(() => volta?.focus());
   }
 
   function ouvir(evento: KeyboardEvent, comando: ComandoDeTeclado) {
@@ -151,7 +162,8 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
                   disabled={enviando}
                   aria-label={`Trocar o atalho: ${comando.nome}`}
                   onClick={(evento) => {
-                    quemPediu.current = evento.currentTarget;
+                    const botao = evento.currentTarget;
+                    quemPediu.current = { origem: botao, destino: botao };
                     setAviso(null);
                     setTrocando(comando.id);
                   }}
@@ -163,7 +175,16 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
                 variante="texto"
                 disabled={enviando || !combinacao}
                 aria-label={`Tirar o atalho: ${comando.nome}`}
-                onClick={() => escolher(comando, null)}
+                onClick={(evento) => {
+                  // Sem atalho, o Tirar continua desabilitado: o foco vai ao Trocar da linha.
+                  const botao = evento.currentTarget;
+                  quemPediu.current = {
+                    origem: botao,
+                    destino: botao.closest("li")?.querySelector("button") ?? null,
+                  };
+                  devolverFoco.current = true;
+                  escolher(comando, null);
+                }}
               >
                 Tirar
               </Botao>
@@ -180,7 +201,14 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
       <Botao
         variante="texto"
         disabled={enviando || !Object.keys(escolhas).length}
-        onClick={() => {
+        onClick={(evento) => {
+          // Depois de restaurar não há o que restaurar: o foco vai ao começo da lista.
+          const botao = evento.currentTarget;
+          quemPediu.current = {
+            origem: botao,
+            destino: botao.parentElement?.querySelector("li button") ?? null,
+          };
+          devolverFoco.current = true;
           setAviso(null);
           void gravar({});
         }}

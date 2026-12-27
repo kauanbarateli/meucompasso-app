@@ -18,6 +18,20 @@ const LIMITE_KEEPALIVE = 64 * 1024;
 let bytesEmVoo = 0;
 const SEM_RESPOSTA = "Sem resposta. Confira a conexão e tente de novo.";
 
+function esperaInformada(resposta: Response): number | undefined {
+  const valor = resposta.headers.get("retry-after");
+  if (!valor) return undefined;
+  if (/^\d+$/.test(valor)) {
+    const segundos = Number(valor);
+    return Number.isSafeInteger(segundos) ? segundos * 1000 : undefined;
+  }
+  const ate = Date.parse(valor);
+  const referencia = Date.parse(resposta.headers.get("date") ?? "");
+  return Number.isFinite(ate)
+    ? Math.max(0, ate - (Number.isFinite(referencia) ? referencia : Date.now()))
+    : undefined;
+}
+
 export function criarDadosHttp(
   /**
    * A conta para a qual a tela foi montada. Vai em todo pedido: se outra entrou no mesmo
@@ -50,9 +64,15 @@ export function criarDadosHttp(
       });
       const hora = Date.parse(resposta.headers.get("date") ?? "");
       if (!Number.isNaN(hora)) aoSaberAHora?.(instante(new Date(hora).toISOString()));
-      corpo = (await resposta.json()) as typeof corpo;
     } catch {
       throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+    }
+    try {
+      corpo = (await resposta.json()) as typeof corpo;
+    } catch {
+      // Uma recusa sem JSON ainda pode informar quando o próximo envio é permitido.
+      if (resposta.ok) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
+      corpo = {};
     }
     if (!resposta.ok) {
       const { code = "indisponivel", message = SEM_RESPOSTA } = corpo.error ?? {};
@@ -63,6 +83,7 @@ export function criarDadosHttp(
         resposta.status >= 500 && code !== "modulo_desligado"
           ? idDoPedido(corpo.request_id)
           : undefined,
+        esperaInformada(resposta),
       );
     }
     return corpo;

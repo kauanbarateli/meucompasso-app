@@ -55,7 +55,7 @@ export const inventario: readonly DeclaracaoDeTabela[] = [
       changed_channel: "tecnico",
     },
     guarda:
-      "Que notas, compromissos, arquivos, livros, séries, filmes e reuniões você ligou a cada projeto.",
+      "Que cursos, cadernos, notas, compromissos, arquivos, livros, séries, filmes e reuniões você ligou a cada projeto.",
     para: "Reunir no projeto o que tem a ver com ele e levar você ao original.",
     prazo:
       "Enquanto o projeto e a conta existirem. Você pode desfazer a desvinculação até o 30º dia. A limpeza diária apaga o vínculo em até 33 dias.",

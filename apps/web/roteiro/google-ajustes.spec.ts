@@ -1,7 +1,12 @@
 // capturas: mc09-01 --project=next
 import type { Contas } from "@app/conexoes/contrato";
 import type { Locator, Page } from "@playwright/test";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { criarConta, entrar, expect, test } from "./casca.ts";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
 
 const AJUSTES = "/ajustes/conexoes";
 const CONEXAO = "00000000-0000-4000-8000-000000000001";
@@ -61,12 +66,22 @@ async function preparar(page: Page) {
 }
 
 async function capturar(page: Page, nome: string) {
-  if (process.env.CAPTURAS === "1") {
-    await page.screenshot({
-      path: `../../test-results/fidelidade/MC09-01/${nome}.png`,
-      animations: "disabled",
+  if (process.env.CAPTURAS !== "1") return;
+  const partes = /^(claro|grafite)-(.*?)(?:-(\d+))?$/.exec(nome);
+  if (!partes) throw new Error(`Nome de captura inválido: ${nome}`);
+  const anterior = page.viewportSize();
+  for (const largura of partes[3] ? [Number(partes[3])] : [1440, 320]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await capturarParaAprovacao(page, {
+      ticket: "MC09-01",
+      titulo: "Conectar o Google",
+      tela: "conectar-google",
+      estado: partes[2] ?? "estado",
+      tema: partes[1] as "claro" | "grafite",
+      largura,
     });
   }
+  if (anterior) await page.setViewportSize(anterior);
 }
 
 async function conferirFocoDaLinha(page: Page, linha: Locator) {

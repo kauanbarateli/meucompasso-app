@@ -22,7 +22,7 @@ async function semear(): Promise<Pessoa> {
   const pessoa = await ambiente.pessoa();
   for (const texto of [
     `INSERT INTO connections (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
-       VALUES ($1, gen_random_uuid(), 'google', 'conta-' || $1::text, 'Conta sintética', now(), now(), 'web')`,
+       VALUES ($1, gen_random_uuid(), 'google', 'conta-' || $1::uuid::text, 'Conta sintética', now(), now(), 'web')`,
     `INSERT INTO google_calendars (owner_id, id, connection_id, external_id, name, visible, changed_at, changed_channel)
        SELECT owner_id, gen_random_uuid(), id, 'calendario', 'Calendário sintético', true, now(), 'web'
          FROM connections WHERE owner_id = $1`,

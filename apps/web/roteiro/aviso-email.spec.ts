@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
+import { capturarVariantes } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
 
 /**
  * O serviço do roteiro roda como em produção, sem provedor de correio, e a opção some. A leitura
@@ -28,12 +33,24 @@ test("a preferência por e-mail começa desligada e não desliga a central", asy
   await expect(central).toBeChecked();
   await expect(email).not.toBeChecked();
   await expect(page.getByText("Confirme seu e-mail para receber avisos por ele.")).toBeVisible();
+  await capturarVariantes(page, {
+    ticket: "MC28-03",
+    titulo: "Avisos por e-mail",
+    tela: "avisos-email",
+    estado: "confirmacao-pendente",
+  });
   // A caixa muda na hora; recarregar antes da resposta abortaria a gravação.
   const gravado = () => page.waitForResponse("**/api/v1/comandos");
   let resposta = gravado();
   await email.check();
   await expect(email).toBeChecked();
   await resposta;
+  await capturarVariantes(page, {
+    ticket: "MC28-03",
+    titulo: "Avisos por e-mail",
+    tela: "avisos-email",
+    estado: "ativado",
+  });
   await page.reload();
   await expect(email).toBeChecked();
   await expect(central).toBeChecked();
@@ -58,4 +75,33 @@ test("sem correio configurado a opção de e-mail não aparece", async ({ page, 
   await expect(
     page.getByRole("checkbox", { name: "Receber avisos de contas a pagar por e-mail" }),
   ).toHaveCount(0);
+});
+
+test("mostra a confirmação de cancelamento por e-mail", async ({ page, casca }) => {
+  test.skip(process.env.CAPTURAS !== "1" || casca !== "next", "Capturas pedidas na casca web.");
+  await page.goto("/cancelar-avisos?codigo=sintetico");
+  await expect(page.getByRole("heading", { name: "Cancelar avisos por e-mail" })).toBeVisible();
+  await capturarVariantes(page, {
+    ticket: "MC28-03",
+    titulo: "Cancelar avisos por e-mail",
+    tela: "cancelar-avisos",
+    estado: "confirmacao",
+  });
+  await page.route("**/api/cancelar-avisos**", (rota) =>
+    rota.fulfill({
+      status: 200,
+      contentType: "text/plain; charset=utf-8",
+      body: "Os avisos por e-mail foram desligados. A central de avisos continua ligada.",
+    }),
+  );
+  await page.getByRole("button", { name: "Desligar avisos por e-mail" }).click();
+  await expect(
+    page.getByText("Os avisos por e-mail foram desligados.", { exact: false }),
+  ).toBeVisible();
+  await capturarVariantes(page, {
+    ticket: "MC28-03",
+    titulo: "Cancelar avisos por e-mail",
+    tela: "cancelar-avisos",
+    estado: "desligado",
+  });
 });

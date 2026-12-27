@@ -39,8 +39,8 @@ it("B não lê os dados de A; a cópia os inclui e a exclusão os retira", async
   });
   expect(resposta.corpo.receipt.result).toBe("applied");
   await ambiente.comoAdmin(
-    `INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at)
-      VALUES ($1, $2, '{"data":"dia_mes_ano"}', now())`,
+    `INSERT INTO statement_import_maps (owner_id, account_id, mapping, changed_at, ofx_bank_id, ofx_branch_id, ofx_account_id)
+      VALUES ($1, $2, '{"data":"dia_mes_ano"}', now(), '001', '123', '007')`,
     [a.titular, conta],
   );
   await ambiente.comoAdmin(
@@ -51,10 +51,22 @@ it("B não lê os dados de A; a cópia os inclui e a exclusão os retira", async
   await ambiente.comoAdmin(
     `INSERT INTO statement_import_rows (owner_id, batch_id, account_id, row_number, occurred_on,
       description, amount_cents, occurrence, action, entry_id, entry_version, bill_id, bill_version,
-      payment_id, payment_version)
-      VALUES ($1, $2, $3, 1, '2026-03-16', 'Descrição sintética', -300, 1, 'create', NULL, NULL, NULL, NULL, NULL, NULL)`,
+      payment_id, payment_version, ofx_bank_id, ofx_branch_id, ofx_account_id, ofx_fitid)
+      VALUES ($1, $2, $3, 1, '2026-03-16', 'Descrição sintética', -300, 1, 'create', NULL, NULL, NULL, NULL, NULL, NULL, '001', '123', '007', '=fitid-sintetico')`,
     [a.titular, lote, conta],
   );
+  await expect(
+    ambiente.comoAdmin(
+      "UPDATE statement_import_maps SET ofx_account_id = NULL WHERE owner_id = $1 AND account_id = $2",
+      [a.titular, conta],
+    ),
+  ).rejects.toMatchObject({ code: "23514" });
+  await expect(
+    ambiente.comoAdmin(
+      "UPDATE statement_import_rows SET ofx_fitid = NULL WHERE owner_id = $1 AND batch_id = $2",
+      [a.titular, lote],
+    ),
+  ).rejects.toMatchObject({ code: "23514" });
   for (const tabela of [
     "statement_import_maps",
     "statement_import_batches",
@@ -71,9 +83,18 @@ it("B não lê os dados de A; a cópia os inclui e a exclusão os retira", async
   if (!exportar) throw new Error("Cópia de finanças ausente.");
   const copia = await noContexto(a, exportar);
   expect(copia).toMatchObject({
-    mapas_extrato: [{ account_id: conta }],
+    mapas_extrato: [
+      { account_id: conta, ofx_bank_id: "001", ofx_branch_id: "123", ofx_account_id: "007" },
+    ],
     lotes_extrato: [{ id: lote, account_id: conta }],
-    linhas_extrato: [{ batch_id: lote, description: "Descrição sintética", amount_cents: -300 }],
+    linhas_extrato: [
+      {
+        batch_id: lote,
+        description: "Descrição sintética",
+        amount_cents: -300,
+        ofx_fitid: "=fitid-sintetico",
+      },
+    ],
   });
   await noContexto(a, financas.dadosDaConta.excluirDoTitular);
   for (const tabela of [
@@ -147,6 +168,15 @@ it("a conferência lê as linhas já confirmadas sem gravar e respeita valores o
   expect(
     await noContexto(a, (contexto) => conferirLinhasDoExtrato(contexto, conta, linhas)),
   ).toMatchObject({ oculto: true, linhas: [] });
+  const oculta = await noContexto(a, (contexto) =>
+    conferirLinhasDoExtrato(contexto, conta, linhas, {
+      instituicao: "001",
+      agencia: "123",
+      conta: "007",
+    }),
+  );
+  expect(oculta).not.toHaveProperty("identidadeConta");
+  expect(oculta?.linhas).toEqual([]);
 });
 
 it("uma linha não pode apontar para outra conta bancária do mesmo titular", async () => {

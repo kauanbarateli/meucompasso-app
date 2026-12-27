@@ -403,3 +403,35 @@ export async function removerEventos(contexto: Contexto, anterioresA?: Instante)
   const comando = tabelas(contexto).deleteFrom(tabela).where("owner_id", "=", contexto.titular);
   await (anterioresA ? comando.where("deleted_at", "<", anterioresA) : comando).execute();
 }
+
+/** Exclui, como o comando de excluir, só os que ainda estão na agenda, e diz em que versão. */
+export async function excluirCompromissos(
+  contexto: Contexto,
+  ids: readonly Id[],
+  { agora, canal }: { agora: Instante; canal: Canal },
+) {
+  if (!ids.length) return [];
+  return tabelas(contexto)
+    .updateTable(tabela)
+    .set((e) => ({
+      version: e("version", "+", 1),
+      changed_at: agora,
+      changed_channel: canal,
+      deleted_at: agora,
+    }))
+    .where("owner_id", "=", contexto.titular)
+    .where("id", "in", ids)
+    .where("deleted_at", "is", null)
+    .returning(["id", "version"])
+    .execute();
+}
+
+/** O horário de agora dos compromissos pedidos que ainda estão na agenda. */
+export async function horariosDosCompromissos(contexto: Contexto, ids: readonly Id[]) {
+  if (!ids.length) return [];
+  return linhas(contexto)
+    .select(["id", "definition"])
+    .where("id", "in", ids)
+    .where("deleted_at", "is", null)
+    .execute();
+}

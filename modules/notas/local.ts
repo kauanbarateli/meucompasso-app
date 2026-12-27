@@ -626,3 +626,31 @@ export const notaVinculavelNoAparelho = {
       });
   },
 };
+
+/** Cadernos vinculados mantêm o nome e o destino também sem rede. */
+export const cadernoVinculavelNoAparelho = {
+  tipo: "caderno",
+  titulo: "Cadernos",
+  icone: "arquivo",
+  ler(visao: Visao, alvos: readonly string[]) {
+    const cadernos = new Map(notasDoMotor(visao).cadernos.map((caderno) => [caderno.id, caderno]));
+    return new Map(
+      alvos.flatMap((id) => {
+        const caderno = cadernos.get(id);
+        return caderno
+          ? [
+              [
+                id,
+                { titulo: caderno.name, situacao: null, destino: `/notas?caderno=${id}` },
+              ] as const,
+            ]
+          : [];
+      }),
+    );
+  },
+  listar(visao: Visao, limite: number) {
+    return notasDoMotor(visao)
+      .cadernos.slice(0, limite)
+      .map((caderno) => ({ id: caderno.id, titulo: caderno.name, situacao: null }));
+  },
+};

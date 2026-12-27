@@ -37,6 +37,27 @@ final class ResumoDaBarraPonteTests: XCTestCase {
             titular: "conta-a", abertas: 1, concluidas: 0, proximo: nil, semInternet: true)))
     }
 
+    func testPreservaTarefasEHoraDaCopia() throws {
+        let pedido: [String: Any] = [
+            "contract": Ponte.contrato, "type": "resumoDaBarra", "account": "conta-a",
+            "open": 1, "completed": 0, "next": ["start": "15:00", "title": NSNull(), "copied": "14:00"],
+            "tasks": [["id": "01990000-0000-7000-8000-000000000001", "title": "Sintético"]],
+            "copy_next": true, "own_title": "Próprio",
+        ]
+        guard case .resumoDaBarra(let resumo) = try Ponte.ler(pedido).get() else { return XCTFail("Esperava resumo") }
+        XCTAssertEqual(resumo.proximo?.copiado, "14:00")
+        XCTAssertEqual(resumo.tarefas.first?.titulo, "Sintético")
+        XCTAssertTrue(resumo.proximoDaCopia)
+        XCTAssertEqual(resumo.tituloProprio, "Próprio")
+    }
+
+    func testPedidoDeAjustesDoWidgetERestrito() throws {
+        XCTAssertEqual(try Ponte.ler(["contract": Ponte.contrato, "type": "widget", "action": "situacao"]).get(), .widget(acao: "situacao"))
+        guard case .failure(.campoInvalido) = Ponte.ler([
+            "contract": Ponte.contrato, "type": "widget", "action": "situacao", "texto": "Sintético"
+        ]) else { return XCTFail("Não se aceita conteúdo em ajustes.") }
+    }
+
     func testRecusaBooleanoContagemNegativaEDadosExtras() {
         let base: [String: Any] = [
             "contract": Ponte.contrato, "type": "resumoDaBarra", "account": "conta-a",

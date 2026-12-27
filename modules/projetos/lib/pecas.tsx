@@ -1,5 +1,6 @@
 /** O que a lista, a página e o bloco do Painel mostram do mesmo jeito. */
 import { Botao, Icone } from "@app/ui";
+import type { useSelecaoMultipla } from "@app/ui/selecao-multipla";
 import { type KeyboardEvent, useRef } from "react";
 import { corDoProjeto, fraseDasCanceladas, fraseDoProgresso, type Progresso } from "../dominio.ts";
 import { useImagemDoProjeto } from "./imagem.tsx";
@@ -65,11 +66,13 @@ export function Cartao({
   aoAbrir,
   aberto,
   alternar,
+  selecao,
 }: {
   projeto: PastaLida;
   aoAbrir(id: string): void;
   aberto: boolean;
   alternar(): void;
+  selecao?: ReturnType<typeof useSelecaoMultipla>;
 }) {
   const botao = useRef<HTMLButtonElement>(null);
   const frase = fraseDoProgresso(projeto.progresso);
@@ -83,14 +86,29 @@ export function Cartao({
   return (
     <div className="projetos-pasta" data-aberta={aberto || undefined}>
       <button
-        ref={botao}
+        ref={(elemento) => {
+          botao.current = elemento;
+          if (elemento) selecao?.elementos.current.set(projeto.id, elemento);
+          else selecao?.elementos.current.delete(projeto.id);
+        }}
         type="button"
         className={`projetos-cartao ${classeDaCor(projeto.id)}`}
         data-projeto={projeto.id}
         aria-label={`Pasta ${projeto.nome}: ${frase}${projeto.progresso.porcentagem === null ? "" : `, ${projeto.progresso.porcentagem}%`}${fraseDasCanceladas(projeto.progresso) ? `. ${fraseDasCanceladas(projeto.progresso)}` : ""}`}
         aria-expanded={aberto}
-        onKeyDown={fecharPelaTecla}
-        onClick={alternar}
+        onKeyDown={(evento) => {
+          selecao?.teclado(evento, projeto.id);
+          if (!evento.defaultPrevented) fecharPelaTecla(evento);
+        }}
+        onClick={(evento) => {
+          if (selecao && (evento.shiftKey || evento.metaKey || evento.ctrlKey)) {
+            evento.preventDefault();
+            selecao.escolher(projeto.id, {
+              intervalo: evento.shiftKey,
+              adicionar: evento.metaKey || evento.ctrlKey,
+            });
+          } else alternar();
+        }}
       >
         <FrenteDaPasta projeto={projeto} />
       </button>

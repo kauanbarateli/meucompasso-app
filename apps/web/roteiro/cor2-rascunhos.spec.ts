@@ -306,7 +306,7 @@ test("o aviso de limpeza some quando a limpeza se completa", async ({ page }) =>
   const nova = janela(page, "Nova tarefa");
   await nova.getByLabel("O que você precisa fazer?").fill("Tarefa sintética para descartar");
   await nova.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   const tarefa = page.getByRole("button", { name: "Tarefa sintética para descartar", exact: true });
   await tarefa.click();
   const folha = janela(page, "Detalhes da tarefa");

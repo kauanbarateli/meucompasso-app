@@ -185,6 +185,14 @@ export type ComandoComImpedimento = Comando & {
     atual: Registro,
     campos: Campos,
   ): readonly { field: string; current?: unknown }[];
+  /** Outro comando antes de inserir, sob a mesma trava e transação. Só na criação. */
+  juntoNaCriacao?(contexto: Contexto, id: Id, campos: Campos): Promise<ComandoJunto | null>;
+  /** Outros registros criados no mesmo ato: entram no diário na mesma transação. */
+  tambemMudamNaCriacao?(
+    contexto: Contexto,
+    id: Id,
+    campos: Campos,
+  ): Promise<readonly RegistroMudado[]>;
   /**
    * Um comando de outro registro, na mesma transação e antes de gravar este. Não sendo aplicado,
    * este é recusado e nada muda. Só na edição.
@@ -371,6 +379,11 @@ export interface Trabalho<Preparado = unknown> {
   /** Falso cancela, sem efeito. */
   permitido?(contexto: Contexto, alvo: Alvo): Promise<boolean>;
   preparar?(alvo: Alvo, ler: Ler): Promise<Preparado>;
+  /**
+   * Trava tomada antes da linha do trabalho, em toda transação que grava por ele. É de quem tem
+   * comando que trava o contador do titular e depois a fila: na ordem inversa, os dois se esperam.
+   */
+  antesDaPosse?(contexto: Contexto): Promise<unknown>;
   /** O registro pode ter mudado desde a preparação: leia de novo o que decide a gravação. */
   gravar(contexto: Contexto, alvo: Alvo, acoes: Acoes, preparado: Preparado): Promise<void>;
 }
@@ -563,6 +576,18 @@ export interface TipoVinculavel {
   ler(contexto: Contexto, ids: readonly Id[]): Promise<ReadonlyMap<Id, RegistroVinculado>>;
 }
 
+/** Uma consulta que o módulo deixa um agente de fora fazer (MC26-01). O Cofre não declara. */
+export interface FerramentaDeAgente {
+  /** O nome no MCP: letras, números e sublinhado. */
+  nome: string;
+  /** Em linguagem de gente: o agente lê para decidir quando chamar. */
+  descricao: string;
+  /** Uma consulta deste módulo, delegável: a entrada e a capacidade são as dela. */
+  consulta: string;
+  /** Quando o agente pede menos do que a consulta aceita: vale esta, que só leva textos. */
+  entrada?: ZodType;
+}
+
 export interface ModuloNoServidor {
   id: string;
   /** O que a pessoa autorizou outro aplicativo a fazer, em linguagem de gente. */
@@ -593,8 +618,11 @@ export interface ModuloNoServidor {
   acompanha?: readonly string[];
   /** Executa os trabalhos gravados para este módulo. */
   trabalho?: Trabalho;
+  ferramentas?: readonly FerramentaDeAgente[];
   /** As perguntas que este módulo pode responder; o Cofre não declara fontes. */
   perguntas?: readonly FonteDePergunta[];
+  /** O que o assistente pode propor aqui. O Cofre não declara. */
+  acoes?: readonly AcaoProponivel[];
   /** O que a pessoa pode achar deste módulo pela busca. O Cofre não declara. */
   busca?: { fontes?: readonly FonteDeBusca[]; origens?: readonly OrigemDaBusca[] };
   excluidos?: Excluidos;
@@ -652,6 +680,59 @@ export type FonteDePergunta = AcessoDaOperacao & {
     registros: readonly { id: Id; titulo: string; destino: string; hora: string | null }[];
   }>;
 };
+
+export type RiscoDaAcao = "reversivel" | "externa" | "financeira";
+
+/** Dinheiro vai em `centavos`, para a tela poder ocultar; nunca dentro de um texto. */
+export type CampoDaProposta = { rotulo: string } & (
+  | { texto: string; dia?: never; centavos?: never }
+  | { dia: string; texto?: never; centavos?: never }
+  | { centavos: number; texto?: never; dia?: never }
+);
+
+/** Como a proposta se mostra antes de confirmar. Quem escreve é o módulo, nunca quem propõe. */
+export interface ResumoDaProposta {
+  titulo: string;
+  destino: string;
+  consequencia: string;
+  campos: readonly CampoDaProposta[];
+  /** O registro de que a proposta fala, com ligação para ele. */
+  fonte?: { titulo: string; destino: string };
+}
+
+export type ConferenciaDaProposta =
+  /** `chave` é igual para o mesmo pedido: a repetição avisa que já existe. */
+  | { resumo: ResumoDaProposta; chave: string; recusa?: never }
+  | { recusa: { code: string; message: string }; resumo?: never; chave?: never };
+
+/**
+ * O que o assistente e os agentes podem propor em um módulo (ADR 0127). Nada daqui executa sem o
+ * clique da pessoa, e o que executa é o mesmo comando da tela.
+ */
+export interface AcaoProponivel {
+  /** Como "tarefas.criar". */
+  nome: string;
+  risco: RiscoDaAcao;
+  /** O que um agente de fora precisa ter para propor. Ausente: só o assistente propõe. */
+  capacidadeDeAgente?: string;
+  /** Uma frase para quem escolhe a ação: o modelo ou o agente. */
+  descricao: string;
+  /** Objeto fechado: campo que sobra é recusado. */
+  entrada: ZodType<Record<string, unknown>>;
+  /** Os registros que a entrada cita, para conferir que foram consultados. */
+  registros?(entrada: Record<string, unknown>): readonly Id[];
+  /** O estado de agora, ou por que a ação não cabe. Lido de novo na confirmação. */
+  conferir(contexto: Contexto, entrada: Record<string, unknown>): Promise<ConferenciaDaProposta>;
+  /**
+   * O comando da tela. `id` é o do registro a criar; na externa, o da operação que a janela de
+   * confirmação vai mostrar (ADR 0020).
+   */
+  comando(contexto: Contexto, id: Id, entrada: Record<string, unknown>): Promise<ComandoJunto>;
+  /** Só a pessoal e reversível: tira o que a proposta criou, se ninguém mexeu. */
+  desfazer?(id: Id): ComandoJunto;
+  /** O que a tela pede antes de confirmar, como reler a origem. */
+  antes?(entrada: Record<string, unknown>): { comando: string; entityId: Id; changes: Alteracoes };
+}
 
 /** O registro do produto: todo módulo diz o que a pessoa pode fazer com ele. */
 export type ModuloDeclarado = ModuloNoServidor & { desativacao: Desativacao };

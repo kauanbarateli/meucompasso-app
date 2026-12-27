@@ -213,6 +213,8 @@ const EXEMPLARES = [
      VALUES ($1, 'app-mac', 'tarefas:ler') ON CONFLICT DO NOTHING`,
   `INSERT INTO identity.approved_client_capability (owner_id, client_id, capability)
      VALUES ($1, 'app-mac', 'tarefas:ler') ON CONFLICT DO NOTHING`,
+  `INSERT INTO identity.agent_call_rate (owner_id, client_id, minute_start, minute_calls, day, day_calls)
+     VALUES ($1, 'app-mac', now(), 1, current_date, 1) ON CONFLICT DO NOTHING`,
   `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
      VALUES (left(md5($1::text) || md5($1::text), 43), $1, now() + interval '1 hour')`,
   `INSERT INTO identity.email_confirmation (owner_id, token_hash, code_hash, address_hash, created_at, expires_at)

@@ -109,7 +109,7 @@ public actor ClienteDaAPI: Servico {
     /// As que o serviço responde lendo um provedor na hora, com o prazo longo.
     static let consultasDeFora: Set<String> = ["procurarNoClickUp", "tarefaNoClickUp", "navegarDriveGoogle", "pesquisarGmail", "mensagemGmail"]
     /// Consultas cujo parâmetro é texto digitado. A mesma lista está no cliente da web.
-    static let consultasNoCorpo: Set<String> = consultasDeFora.union(["buscar"])
+    static let consultasNoCorpo: Set<String> = consultasDeFora.union(["buscar", "previaDoPlano"])
 
     public func consultar(_ nome: String, parametros: [String: String] = [:], tela: Int) async
         -> RespostaDoServico

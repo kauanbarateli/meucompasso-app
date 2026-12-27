@@ -48,6 +48,8 @@ import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./dados-ia.ts";
 import { aplicarAoHabito, type HabitoEmMemoria } from "./habitos.ts";
 
 interface Estado {
+  preferenciaDeEstudos?: { version: number; selected: string | null };
+  cursos?: { id: string; version: number; state: string; deleted: boolean }[];
   perfisDoPainel?: { version: number; state: string | null };
   aparencia?: {
     theme: "sistema" | "claro" | "grafite";
@@ -117,6 +119,8 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
   const estado: Estado = guardado
     ? JSON.parse(guardado)
     : { fuso: fusoPedido ?? "America/Sao_Paulo", tarefas: [], habitos: [], recibos: {} };
+  estado.cursos ??= [];
+  estado.preferenciaDeEstudos ??= { version: 1, selected: null };
   estado.perfisDoPainel ??= { version: 1, state: null };
   estado.aparencia ??= { theme: "sistema", transparency: true, reduce_motion: false, version: 1 };
   estado.habitos ??= [];
@@ -246,6 +250,30 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
     const novos = Object.fromEntries(
       Object.entries(changes).map(([campo, { next }]) => [campo, next]),
     );
+    if (command === "selecionarCurso") {
+      const escolha = estado.preferenciaDeEstudos;
+      if (
+        !escolha ||
+        escolha.version !== observed_version ||
+        (novos.selected !== null && typeof novos.selected !== "string")
+      )
+        return null;
+      escolha.selected = novos.selected as string | null;
+      return ++escolha.version;
+    }
+    if (command === "aceitarCurso") {
+      if (estado.cursos?.some((item) => item.id === entity_id) || typeof novos.state !== "string")
+        return null;
+      estado.cursos?.push({ id: entity_id, version: 1, state: novos.state, deleted: false });
+      return 1;
+    }
+    if (["editarCurso", "excluirCurso", "restaurarCurso"].includes(command)) {
+      const curso = estado.cursos?.find((item) => item.id === entity_id);
+      if (!curso || curso.version !== observed_version) return null;
+      if (typeof novos.state === "string") curso.state = novos.state;
+      if (typeof novos.deleted === "boolean") curso.deleted = novos.deleted;
+      return ++curso.version;
+    }
     if (command === "mudarPainel") {
       const atual = estado.perfisDoPainel;
       const mudanca = changes.state;
@@ -438,6 +466,13 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "preferenciaDeEstudos") return structuredClone(estado.preferenciaDeEstudos);
+      if (nome === "cursos")
+        return { items: structuredClone(estado.cursos?.filter((curso) => !curso.deleted) ?? []) };
+      if (nome === "curso")
+        return structuredClone(
+          estado.cursos?.find((curso) => curso.id === parametros?.id && !curso.deleted) ?? null,
+        );
       if (nome === "perfisDoPainel") return structuredClone(estado.perfisDoPainel);
       if (nome === "ajustesDeIa") {
         if (cenarioDaIa === "sem_permissao")
@@ -651,8 +686,14 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       if (controle.derrubarConsultas) throw new FalhaDeDados("sem_resposta", SEM_RESPOSTA);
       if (nome === "minhaConta")
         return {
-          nome: "Clara Sintética",
-          email: "clara@exemplo.invalid",
+          nome:
+            sessionStorage.getItem("capturas-sinteticas") === "1"
+              ? "Pessoa Sintética"
+              : "Clara Sintética",
+          email:
+            sessionStorage.getItem("capturas-sinteticas") === "1"
+              ? "pessoa-sintetica@exemplo.invalid"
+              : "clara@exemplo.invalid",
           fuso: estado.fuso,
           aparencia: structuredClone(estado.aparencia),
         };
@@ -788,6 +829,16 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
           }
         );
       }
+      if (nome === "sugestoesDaReuniao")
+        return {
+          revision: 1,
+          version: null,
+          status: "vazio",
+          availability: "sem_fontes",
+          estimated_cents: null,
+          items: [],
+          cadastradas: [],
+        };
       if (nome === "detalheDaTranscricao" || nome === "trechosDaTranscricao") {
         const curta = "00000000-0000-4000-8000-000000000101";
         const longa = "00000000-0000-4000-8000-000000000102";

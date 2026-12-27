@@ -46,6 +46,7 @@ export function NovaTarefa({
   salvarNesteMac,
   tarefaInicial,
   motivoDaCorrecao,
+  voltar: textoDeVoltar,
   acionador,
   avisoDaSessao,
   retorno,
@@ -61,6 +62,8 @@ export function NovaTarefa({
     | undefined;
   tarefaInicial?: Tarefa | undefined;
   motivoDaCorrecao?: string | null | undefined;
+  /** O que o botão da confirmação diz: depende da tela de onde a janela foi aberta. */
+  voltar: "Voltar ao painel" | "Voltar às tarefas";
   /** A tarefa de um envio de antes de recarregar: a janela abre confirmando. */
   recuperada?: Tarefa | null;
   acionador: HTMLButtonElement | null;
@@ -279,7 +282,7 @@ export function NovaTarefa({
               onClick={fechar}
             >
               <Icone nome="marcado" tamanho={19} />
-              Voltar ao painel
+              {textoDeVoltar}
               <Icone nome="avancar" tamanho={17} className="tarefa-avancar" />
             </Botao>
           </DialogoCorpo>

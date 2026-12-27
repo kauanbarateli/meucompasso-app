@@ -49,7 +49,7 @@ public struct AvisoDeDiagnostico: Sendable, Equatable {
     }
 
     public enum Tela: String, Sendable {
-        case painel, tarefas, habitos, agenda, financas, biblioteca, drive, ajustes, perfil, conexoes, entrada
+        case painel, tarefas, habitos, agenda, financas, biblioteca, estudos, drive, ajustes, perfil, conexoes, entrada
         case desconhecida = "nao_encontrado"
     }
 
@@ -73,6 +73,11 @@ public enum PedidoDeAlertas: String, Sendable, Equatable {
 }
 
 public struct ResumoDaBarra: Sendable, Equatable {
+    public struct Tarefa: Sendable, Equatable {
+        public let id: String
+        public let titulo: String
+        public init(id: String, titulo: String) { (self.id, self.titulo) = (id, titulo) }
+    }
     public struct Proximo: Sendable, Equatable {
         public let inicio: String
         public let titulo: String?
@@ -87,8 +92,12 @@ public struct ResumoDaBarra: Sendable, Equatable {
     public let concluidas: Int
     public let proximo: Proximo?
     public let semInternet: Bool
-    public init(titular: String, abertas: Int, concluidas: Int, proximo: Proximo?, semInternet: Bool = false) {
-        (self.titular, self.abertas, self.concluidas, self.proximo, self.semInternet) = (titular, abertas, concluidas, proximo, semInternet)
+    public let tarefas: [Tarefa]
+    public let tituloProprio: String?
+    public let proximoDaCopia: Bool
+    public init(titular: String, abertas: Int, concluidas: Int, proximo: Proximo?, semInternet: Bool = false,
+                tarefas: [Tarefa] = [], tituloProprio: String? = nil, proximoDaCopia: Bool = false) {
+        (self.titular, self.abertas, self.concluidas, self.proximo, self.semInternet, self.tarefas, self.tituloProprio, self.proximoDaCopia) = (titular, abertas, concluidas, proximo, semInternet, tarefas, tituloProprio, proximoDaCopia)
     }
 }
 
@@ -115,6 +124,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case atualizacao(PedidoDeAtualizacao)
     case alertas(PedidoDeAlertas)
     case resumoDaBarra(ResumoDaBarra)
+    case widget(acao: String)
     case ajustesDaCaptura
     /// Os comandos que a tela oferece agora, para o menu.
     case comandos([ComandoDoMenu])
@@ -141,11 +151,14 @@ public enum Ponte {
     private static let formatoDeTipo = "[a-z][a-z_]{0,39}"
     /// Sem estes, o pedido com parâmetros não diz o que ler.
     private static let parametrosObrigatorios = [
+        "curso": ["id"],
+        "previaDoPlano": ["pedido"], "planoDeEstudos": ["id"], "planoNaExclusaoDoCurso": ["id"],
         "arquivosGoogle": ["conexao"], "navegarDriveGoogle": ["conexao"],
         "eventosDoGoogle": ["conexao"],
         "fotoDoParticipante": ["conexao", "evento", "indice"],
         "avisoDoItem": ["tipo", "id"], "historicoDeLeitura": ["id"], "faturasDoCartao": ["id"],
         "detalheDaTranscricao": ["id"], "trechosDaTranscricao": ["id"], "resumoDaReuniao": ["id"],
+        "sugestoesDaReuniao": ["id"], "origemDaReuniao": ["id"],
         "buscar": ["termo"],
         "itensDoProjeto": ["id"], "registrosVinculaveis": ["id"], "projetosDoRegistro": ["tipo", "alvo"],
         "procurarNoClickUp": ["termo"], "tarefaNoClickUp": ["identificador"],
@@ -158,7 +171,13 @@ public enum Ponte {
         "arquivosGoogle": ["conexao": formatoDeIdentificador],
         "navegarDriveGoogle": ["conexao": formatoDeIdentificador, "pasta": "[A-Za-z0-9_-]{1,200}", "unidade": "[A-Za-z0-9_-]{1,200}", "nome": #"[\s\S]{1,200}"#, "pagina": #"[\s\S]{1,2000}"#, "listarUnidades": "true|false"],
         "resumoDaReuniao": ["id": formatoDeIdentificador, "estimate": "1"],
+        "sugestoesDaReuniao": ["id": formatoDeIdentificador, "estimate": "1"],
+        "origemDaReuniao": ["id": formatoDeIdentificador],
         // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
+        "curso": ["id": formatoDeIdentificador],
+        "previaDoPlano": ["pedido": #"[\s\S]{1,100000}"#],
+        "planoDeEstudos": ["id": formatoDeIdentificador],
+        "planoNaExclusaoDoCurso": ["id": formatoDeIdentificador],
         "buscar": ["termo": "(?s:.{1,100})", "grupo": "[a-z0-9_]{1,40}"],
         "procurarNoClickUp": ["termo": #"[\s\S]{2,200}"#, "continuar": "[A-Za-z0-9_-]{1,2000}"],
         "tarefaNoClickUp": ["identificador": "[A-Za-z0-9_-]{1,64}", "conexao": formatoDeIdentificador],
@@ -324,6 +343,11 @@ public enum Ponte {
                 let acao = (pedido["action"] as? String).flatMap(PedidoDeAlertas.init(rawValue:))
             else { throw RecusaDaPonte.campoInvalido }
             return .alertas(acao)
+        case "widget":
+            guard campos(pedido, ["contract", "type", "action"]),
+                  let acao = pedido["action"] as? String, ["situacao", "ajustes"].contains(acao)
+            else { throw RecusaDaPonte.campoInvalido }
+            return .widget(acao: acao)
         case "ajustesDaCaptura":
             guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
             return .ajustesDaCaptura
@@ -341,7 +365,14 @@ public enum Ponte {
                 return ComandoDoMenu(id: id, nome: nome, atalho: um["shortcut"] as? String)
             })
         case "resumoDaBarra":
-            guard campos(pedido, ["contract", "type", "account", "open", "completed", "next"]),
+            let basicos: Set<String> = ["contract", "type", "account", "open", "completed", "next"]
+            var esperados = basicos
+            if pedido["tasks"] != nil { esperados.insert("tasks") }
+            if pedido["own_title"] != nil { esperados.insert("own_title") }
+            if pedido["copy_next"] != nil { esperados.insert("copy_next") }
+            guard campos(pedido, esperados),
+                  pedido["copy_next"] == nil || (pedido["copy_next"] as? NSNumber).map({ CFGetTypeID($0) == CFBooleanGetTypeID() }) == true,
+                  pedido["own_title"] == nil || pedido["own_title"] is NSNull || (pedido["own_title"] as? String).map({ $0.unicodeScalars.count <= 200 }) == true,
                   let titular = pedido["account"] as? String, casa(titular, "[A-Za-z0-9_-]{1,64}"),
                   let abertas = contagem(pedido["open"]), let concluidas = contagem(pedido["completed"])
             else { throw RecusaDaPonte.campoInvalido }
@@ -360,7 +391,20 @@ public enum Ponte {
                 proximo = .init(inicio: inicio, titulo: valor["title"] as? String,
                                 copiado: valor["copied"] as? String)
             }
-            return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas, proximo: proximo, semInternet: semInternet))
+            var tarefas: [ResumoDaBarra.Tarefa] = []
+            if let lidas = pedido["tasks"] {
+                guard let lista = lidas as? [[String: Any]], lista.count <= 8 else { throw RecusaDaPonte.campoInvalido }
+                for item in lista {
+                    guard campos(item, ["id", "title"]), let id = item["id"] as? String,
+                          identificador(id), let titulo = item["title"] as? String,
+                          titulo.unicodeScalars.count <= 200 else { throw RecusaDaPonte.campoInvalido }
+                    tarefas.append(.init(id: id, titulo: titulo))
+                }
+            }
+            return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas,
+                                       proximo: proximo, semInternet: semInternet, tarefas: tarefas,
+                                       tituloProprio: pedido["own_title"] as? String,
+                                       proximoDaCopia: pedido["copy_next"] as? Bool ?? false))
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)
@@ -465,7 +509,9 @@ public enum Ponte {
 
     /// Vazio quando o pedido não traz parâmetros; nulo quando traz o que a lista não tem.
     private static func parametros(_ valor: Any?, de consulta: String) -> [String: String]? {
-        guard let valor else { return consulta == "resumoDaReuniao" ? nil : [:] }
+        guard let valor else {
+            return ["resumoDaReuniao", "sugestoesDaReuniao"].contains(consulta) ? nil : [:]
+        }
         guard let pedidos = valor as? [String: Any], !pedidos.isEmpty,
             let lista = parametrosDasConsultas[consulta]
         else { return nil }

@@ -1,6 +1,7 @@
 /** O texto da nota no rascunho protegido: fechar entre a recusa e o recibo, e o que passa do limite. */
 import type { Page } from "@playwright/test";
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { capturarVariantes } from "./capturas.ts";
 import { type Acesso, criarConta, entrar, expect, test } from "./casca.ts";
 
 test.skip(({ casca }) => casca !== "next", "O rascunho protegido é web.");
@@ -26,7 +27,9 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
   // Um passo que travar diz o nome, em vez de só esgotar o caso.
   context.setDefaultTimeout(15_000);
   // O relógio, um só para o contexto, passa das pausas de quem escreve sem o caso parar nelas.
-  await page.clock.install();
+  await page.clock.install(
+    process.env.CAPTURAS === "1" ? { time: new Date("2026-03-18T15:00:00Z") } : undefined,
+  );
   const passarDaPausa = () => page.clock.fastForward(6_000);
   const a = await criarConta();
   const b = await criarConta();
@@ -64,6 +67,12 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
     timeout: 15_000,
   });
   await expect(protegido(page)).toBeVisible();
+  await capturarVariantes(page, {
+    ticket: "MC07-03",
+    titulo: "Rascunho protegido",
+    tela: "nota",
+    estado: "rascunho-protegido",
+  });
   await page.close({ runBeforeUnload: false });
 
   const nova = await context.newPage();
@@ -95,6 +104,7 @@ test("fechada entre a recusa e o recibo, a página reaberta leva as duas versõe
 });
 
 test("a nota grande demais para o rascunho avisa em vez de cortar", async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
   await entrarEAutorizar(page, await criarConta());
   await page.route("**/api/v1/comandos", (rota) => rota.abort("connectionfailed"));
   await page.getByRole("button", { name: "Nova nota", exact: true }).click();
@@ -102,5 +112,11 @@ test("a nota grande demais para o rascunho avisa em vez de cortar", async ({ pag
   await page.keyboard.insertText("a".repeat(210_000));
 
   await expect(page.getByText("grande demais para o rascunho protegido")).toBeVisible();
+  await capturarVariantes(page, {
+    ticket: "MC07-03",
+    titulo: "Rascunho protegido",
+    tela: "nota",
+    estado: "grande-demais",
+  });
   await expect(protegido(page)).toHaveCount(0);
 });

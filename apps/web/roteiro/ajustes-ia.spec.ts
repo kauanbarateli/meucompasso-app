@@ -1,9 +1,12 @@
-import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
+
 import { ajustesDeIaDeProva, comandoDaIaDeProva } from "./memoria/dados-ia.ts";
 
-const destino = new URL("../../../test-results/fidelidade/MC24-01/", import.meta.url);
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
 
 async function prepararIa(
   page: Page,
@@ -109,7 +112,7 @@ test("fotografa as permissões de IA em três larguras e dois temas", async ({
   casca,
   page,
 }, info) => {
-  test.skip(process.env.MC24_CAPTURAS !== "1" || info.project.name !== "memoria");
+  test.skip(process.env.CAPTURAS !== "1" || info.project.name !== "memoria");
   await prepararIa(page, casca);
   await app.abrir();
   await page.getByRole("link", { name: /minha conta/i }).click();
@@ -117,7 +120,7 @@ test("fotografa as permissões de IA em três larguras e dois temas", async ({
   const secao = page.locator("#ajustes-inteligencia-artificial");
   await secao.getByRole("switch", { name: "Tarefas" }).click();
   await expect(secao.getByRole("switch", { name: "Tarefas" })).toBeChecked();
-  for (const tema of ["claro", "grafite"]) {
+  for (const tema of ["claro", "grafite"] as const) {
     await page.emulateMedia({
       reducedMotion: "reduce",
       colorScheme: tema === "grafite" ? "dark" : "light",
@@ -129,9 +132,13 @@ test("fotografa as permissões de IA em três larguras e dois temas", async ({
     for (const width of [1440, 768, 320]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      await secao.screenshot({
-        path: fileURLToPath(new URL(`ajustes-ia-${tema}-${width}.png`, destino)),
-        animations: "disabled",
+      await capturarParaAprovacao(secao, {
+        ticket: "MC24-01",
+        titulo: "Permissões de inteligência artificial",
+        tela: "ajustes-ia",
+        estado: "permissoes",
+        tema,
+        largura: width,
       });
     }
   }

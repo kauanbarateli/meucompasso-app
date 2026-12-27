@@ -5,7 +5,11 @@ import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { COMANDOS_DOS_HABITOS } from "@app/habitos/dominio";
 import { COMANDOS_DAS_NOTAS } from "@app/notas/dominio";
 import { COMANDOS_DOS_PROJETOS } from "@app/projetos/dominio";
-import { AjustesDeTranscricao, DispositivosDeTranscricao } from "@app/reunioes/interface";
+import {
+  AjustesDeTranscricao,
+  DispositivosDeTranscricao,
+  reuniaoDaTarefa,
+} from "@app/reunioes/interface";
 import { COMANDOS_DAS_TAREFAS } from "@app/tarefas/dominio";
 
 /** O registro é reunido pelas cascas, sem importações de módulos no Painel. */
@@ -29,6 +33,7 @@ import {
 import { AlterarNoClickUp, buscaDoClickUp } from "@app/clickup/interface";
 import { useCliente } from "@app/cliente/interface";
 import {
+  AjustesDeAgentes,
   AjustesDeAparencia,
   AtalhosDoPerfil,
   AvisoDeEmailPendente,
@@ -38,6 +43,8 @@ import {
   useMinhaConta,
   usePessoaDoPerfil,
 } from "@app/conta/interface";
+import { COMANDOS_DOS_ESTUDOS } from "@app/estudos/dominio";
+import { PropostaDeEstudos, TelaEstudos } from "@app/estudos/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
@@ -134,6 +141,7 @@ export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
   campoDoProjetoSeAtivo,
   acaoDeReservarTempo,
   origemDaTarefa,
+  reuniaoDaTarefa,
   avisoDaTarefa,
 ];
 export const COLUNA_DAS_TAREFAS = colunaDoProjeto;
@@ -154,6 +162,14 @@ const SeuDiaDaCasca = () => {
   });
 };
 const TelaDaAgendaComAviso = () => createElement(telaDaAgenda.Tela, { noEvento: NoEventoDaAgenda });
+
+const ProjetosComEstudos = () =>
+  createElement<ComponentProps<typeof TelaProjetos>>(TelaProjetos, { Proposta: PropostaDeEstudos });
+
+const EstudosDaCasca = () => {
+  const { pessoa } = usePessoaDoPerfil();
+  return createElement(TelaEstudos, { fuso: pessoa?.fuso ?? null });
+};
 
 const TelaPainel = () => {
   const { pessoa, erro } = usePessoaDoPerfil();
@@ -221,6 +237,7 @@ const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
   ...COMANDOS_DAS_NOTAS,
   ...COMANDOS_DOS_PROJETOS,
   ...COMANDOS_DOS_HABITOS,
+  ...COMANDOS_DOS_ESTUDOS,
 ];
 
 /** Os que valem nesta casca, com as áreas que a conta deixa ligadas. */
@@ -339,6 +356,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: SecaoDeAtalhos,
   },
   {
+    id: "agentes",
+    modulo: "conta",
+    titulo: "Agentes conectados",
+    icone: "permissao",
+    endereco: "/ajustes/agentes",
+    lugar: { coluna: "estreita", ordem: 8 },
+    precisaDeInternet: true,
+    Secao: AjustesDeAgentes,
+  },
+  {
     id: "areas",
     modulo: "painel",
     titulo: "Áreas",
@@ -389,7 +416,7 @@ export const TELAS: readonly TelaRegistrada[] = [
     titulo: "Projetos",
     endereco: ENDERECOS.projetos,
     icone: "pastas",
-    Tela: TelaProjetos,
+    Tela: ProjetosComEstudos,
   },
   {
     id: "habitos",
@@ -398,6 +425,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     endereco: ENDERECOS.habitos,
     icone: "alvo",
     Tela: TelaHabitos,
+  },
+  {
+    id: "estudos",
+    titulo: "Estudos",
+    endereco: ENDERECOS.estudos,
+    icone: "capelo",
+    Tela: EstudosDaCasca,
   },
   {
     id: "notas",

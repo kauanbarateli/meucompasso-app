@@ -327,3 +327,33 @@ it("queda no meio da conversão não perde o texto nem cria duas versões", asyn
   expect(guardadas(recebidos)).toHaveLength(1);
   expect((await motor.visao()).pendencias.filter((p) => p.command === "salvarNota")).toEqual([]);
 });
+
+it("desfazer a organização sem rede espera o recibo da primeira operação", async () => {
+  const id = novoId();
+  const { porta, motor, rede, recebidos, voltarARede } = await macComNotasNaCopia(id);
+  rede.fora = true;
+  const arquivar = {
+    ...operacao("organizarNota", id, {}),
+    observed_version: 1,
+    changes: { archived: { seen: false, next: true } },
+  };
+  const desfazer = {
+    ...operacao("organizarNota", id, {}),
+    observed_version: 1,
+    after: arquivar.operation_id,
+    changes: { archived: { seen: true, next: false } },
+  };
+  await expect(porta.enviar(arquivar)).rejects.toBeInstanceOf(FalhaGuardadaNaFila);
+  await expect(porta.enviar(desfazer)).rejects.toBeInstanceOf(FalhaGuardadaNaFila);
+  expect((await motor.visao()).pendencias.map(({ operationId }) => operationId)).toEqual([
+    arquivar.operation_id,
+    desfazer.operation_id,
+  ]);
+  await voltarARede();
+  await motor.sincronizar();
+  expect(recebidos.map(({ operation_id }) => operation_id)).toEqual([
+    arquivar.operation_id,
+    desfazer.operation_id,
+  ]);
+  expect(recebidos[1]?.after).toBe(arquivar.operation_id);
+});

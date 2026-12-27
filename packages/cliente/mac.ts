@@ -73,6 +73,8 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
     listarUnidades: /^(?:true|false)$/,
   },
   resumoDaReuniao: { id: ID, estimate: /^1$/ },
+  sugestoesDaReuniao: { id: ID, estimate: /^1$/ },
+  origemDaReuniao: { id: ID },
   // O texto digitado: o app o manda no corpo do pedido, nunca no endereço.
   buscar: { termo: /^[\s\S]{1,100}$/, grupo: /^[a-z0-9_]{1,40}$/ },
   fotoDoParticipante: { conexao: ID, evento: ID, indice: /^(?:0|[1-9][0-9]{0,2})$/ },
@@ -94,6 +96,10 @@ const PARAMETROS: Record<string, Record<string, RegExp>> = {
   trechosDaTranscricao: { id: ID, offset: /^(?:0|[1-9][0-9]{0,5})$/ },
   avisoDoItem: { tipo: /^[a-z]{1,40}$/, id: ID },
   contasDoMes: { mes: MES },
+  curso: { id: ID },
+  previaDoPlano: { pedido: /^[\s\S]{1,100000}$/ },
+  planoDeEstudos: { id: ID },
+  planoNaExclusaoDoCurso: { id: ID },
   detalheDaConta: { id: ID },
   faturasDoCartao: { id: ID },
   capturaDeOrigem: { id: ID },
@@ -139,9 +145,15 @@ const OBRIGATORIOS: Record<string, readonly string[]> = {
   historicoDeLeitura: ["id"],
   candidatosDeVinculoDeTranscricao: ["id"],
   resumoDaReuniao: ["id"],
+  sugestoesDaReuniao: ["id"],
+  origemDaReuniao: ["id"],
   detalheDaTranscricao: ["id"],
   trechosDaTranscricao: ["id"],
   faturasDoCartao: ["id"],
+  curso: ["id"],
+  previaDoPlano: ["pedido"],
+  planoDeEstudos: ["id"],
+  planoNaExclusaoDoCurso: ["id"],
 };
 /** O identificador opaco da conta: um e-mail ou um nome não passa. */
 const CONTA = /^[A-Za-z0-9_-]{1,64}$/;
@@ -211,6 +223,7 @@ const TELAS_DE_DIAGNOSTICO = [
   "agenda",
   "financas",
   "biblioteca",
+  "estudos",
   "drive",
   "ajustes",
   "perfil",
@@ -297,7 +310,32 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
     const inteiro = (valor: unknown) =>
       Number.isSafeInteger(valor) && Number(valor) >= 0 && Number(valor) <= 1_000_000;
     const valido =
-      campos(mensagem, ["contract", "type", "account", "open", "completed", "next"]) &&
+      campos(mensagem, [
+        "contract",
+        "type",
+        "account",
+        "open",
+        "completed",
+        "next",
+        ...(Object.hasOwn(mensagem, "tasks") ? ["tasks"] : []),
+        ...(Object.hasOwn(mensagem, "own_title") ? ["own_title"] : []),
+        ...(Object.hasOwn(mensagem, "copy_next") ? ["copy_next"] : []),
+      ]) &&
+      (mensagem.copy_next === undefined || typeof mensagem.copy_next === "boolean") &&
+      (mensagem.own_title === undefined ||
+        mensagem.own_title === null ||
+        (typeof mensagem.own_title === "string" && [...mensagem.own_title].length <= 200)) &&
+      (mensagem.tasks === undefined ||
+        (Array.isArray(mensagem.tasks) &&
+          mensagem.tasks.length <= 8 &&
+          mensagem.tasks.every(
+            (tarefa: unknown) =>
+              objeto(tarefa) &&
+              campos(tarefa, ["id", "title"]) &&
+              texto(tarefa.id, ID) &&
+              typeof tarefa.title === "string" &&
+              [...tarefa.title].length <= 200,
+          ))) &&
       texto(mensagem.account, CONTA) &&
       inteiro(mensagem.open) &&
       inteiro(mensagem.completed) &&
@@ -310,6 +348,12 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
           (proximo.title === null ||
             (typeof proximo.title === "string" && [...proximo.title].length <= 200))));
     return valido ? { mensagem } : { recusa: "campo_invalido" };
+  }
+  if (mensagem.type === "widget") {
+    return campos(mensagem, ["contract", "type", "action"]) &&
+      ["situacao", "ajustes"].includes(mensagem.action as string)
+      ? { mensagem }
+      : { recusa: "campo_invalido" };
   }
   if (mensagem.type === "alertas") {
     const acoes = ["situacao", "pedir", "ligar", "desligar", "mostrarTitulo", "esconderTitulo"];

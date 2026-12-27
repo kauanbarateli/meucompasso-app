@@ -3,6 +3,7 @@ export const ENDERECOS = {
   painel: "/",
   tarefas: "/tarefas",
   habitos: "/habitos",
+  estudos: "/estudos",
   financas: "/financas",
   agenda: "/agenda",
   projetos: "/projetos",

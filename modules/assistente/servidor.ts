@@ -5,7 +5,6 @@ import {
   type Contexto,
   definirServidor,
   type Excluidos,
-  type ModuloNoServidor,
   reabrirCancelados,
   SEM_PENDENCIAS,
   type Trabalho,
@@ -29,10 +28,18 @@ import { inventario } from "./lib/inventario.ts";
 import { perguntarAoRegistro, registrarPerguntas } from "./lib/perguntas.ts";
 import { comandosDaIa } from "./lib/permissoes.ts";
 import type { PoliticaDaIa } from "./lib/politica.ts";
+import { criarPropostas, limparPropostas, type OpcoesDasPropostas } from "./lib/propostas.ts";
+import { operacoesDasPropostas } from "./lib/propostas-comandos.ts";
 import { comprometido, dadosDoAssistente, limparReservasAntigas, mesDaIa } from "./lib/uso.ts";
 
 export type { PedidoDaIa, ResultadoDaIa } from "./lib/executar.ts";
 export type { ConfiguracaoDaIa, ContaRegistrada, FonteRegistrada } from "./lib/politica.ts";
+export {
+  criarPropostas,
+  type OpcoesDasPropostas,
+  type Propostas,
+  propostasParaAvisos,
+} from "./lib/propostas.ts";
 
 function proximaViradaUtc(mes: string) {
   const proximo = new Date(`${mes}-01T00:00:00.000Z`);
@@ -87,14 +94,15 @@ function ajustesDaIa(politica: PoliticaDaIa): Consulta<object, AjustesDaIa> {
 
 const reservasExcluidas: Excluidos = {
   prazoEmDias: 0,
-  apagarAnteriores: limparReservasAntigas,
+  async apagarAnteriores(contexto) {
+    await limparReservasAntigas(contexto);
+    await limparPropostas(contexto);
+  },
 };
 
 export function moduloDoAssistente(
   politica: PoliticaDaIa,
-  opcoes: {
-    modulos?: readonly ModuloNoServidor[];
-    desligado?: (modulo: string) => Promise<unknown>;
+  opcoes: OpcoesDasPropostas & {
     trabalho?: Trabalho;
     retomarTrabalho?: (contexto: Contexto) => Promise<void>;
   } = {},
@@ -102,6 +110,7 @@ export function moduloDoAssistente(
   const { trabalho } = opcoes;
   validarFontesDoAssistente(politica.fontes);
   const perguntas = registrarPerguntas(opcoes.modulos ?? []);
+  const propostas = operacoesDasPropostas(criarPropostas(opcoes), opcoes);
   return definirServidor({
     id: "assistente",
     desativacao: {
@@ -121,8 +130,9 @@ export function moduloDoAssistente(
     },
     inventario,
     ...(trabalho && { trabalho }),
-    comandos: comandosDaIa(politica),
+    comandos: { ...comandosDaIa(politica), ...propostas.comandos },
     consultas: {
+      ...propostas.consultas,
       ajustesDeIa: ajustesDaIa(politica),
       respostaProntaDeHoje: {
         soNoAplicativo: true,

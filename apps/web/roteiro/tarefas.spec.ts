@@ -99,7 +99,7 @@ test("a tarefa criada pela lista aparece sem recarregar a página", async ({ pag
     await janela.getByLabel("O que você precisa fazer?").fill(titulo);
     await janela.getByLabel("Prazo").selectOption(escolha);
     await janela.getByRole("button", { name: "Salvar tarefa" }).click();
-    await page.getByRole("button", { name: "Voltar ao painel" }).click();
+    await page.getByRole("button", { name: "Voltar às tarefas" }).click();
     await expect(page.getByRole("button", { name: titulo, exact: true })).toBeVisible();
   }
 
@@ -123,7 +123,7 @@ test("Lista e Painel contam a mesma leitura com e sem atrasada", async ({ page, 
   await janela.getByLabel("O que você precisa fazer?").fill("Tarefa do dia");
   await janela.getByLabel("Prazo").selectOption("hoje");
   await janela.getByRole("button", { name: "Salvar tarefa" }).click();
-  await page.getByRole("button", { name: "Voltar ao painel" }).click();
+  await page.getByRole("button", { name: "Voltar às tarefas" }).click();
   const conferir = (name: string) => expect(page.getByRole("progressbar", { name })).toBeVisible();
   await conferir("0 de 1 concluídas");
   await painel.click();

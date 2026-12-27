@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./agentes": "./agentes.ts",
     "./api": "./api.ts",
     "./atividade": "./atividade.ts",
     "./banco": "./banco.ts",

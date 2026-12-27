@@ -48,6 +48,39 @@ const VERSAO_INTERNA = "Controla concorrência e sincronização no serviço.";
 
 const PROJECOES = [
   {
+    modulo: "estudos",
+    tipo: "cursos",
+    tabela: "public.study_courses",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      created_at: "Controle de criação.",
+      changed_at: "Controle de alteração.",
+      changed_channel: "Canal da alteração.",
+    },
+  },
+  {
+    modulo: "estudos",
+    tipo: "planos",
+    tabela: "public.study_plans",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      created_at: "Controle de criação.",
+      changed_at: "Controle de alteração.",
+      changed_channel: "Canal da alteração.",
+    },
+  },
+  {
+    modulo: "estudos",
+    tipo: "preferencia",
+    tabela: "public.study_preferences",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle de alteração.",
+      changed_channel: "Canal da alteração.",
+    },
+  },
+  {
     modulo: "painel",
     tipo: "perfis",
     tabela: "public.panel_profiles",
@@ -272,6 +305,12 @@ const PROJECOES = [
     omitidas: { owner_id: VINCULO_INTERNO },
   },
   {
+    modulo: "reunioes",
+    tipo: "sugestoes-decididas",
+    tabela: "public.meeting_suggestion_decisions",
+    omitidas: { owner_id: VINCULO_INTERNO },
+  },
+  {
     modulo: "identidade",
     tipo: "perfil",
     tabela: "identity.user",
@@ -295,6 +334,7 @@ const TABELAS_TECNICAS = {
   "operation_diagnostics.alerts": "Alertas agregados da operação, sem dados da conta.",
   "operation_diagnostics.usage_totals": "Totais de uso agregados, sem referência à conta.",
   "public.meeting_summary_state": "Estado técnico transitório da geração do resumo.",
+  "public.meeting_suggestion_state": "Estado técnico transitório da procura de tarefas.",
   "public.clickup_discoveries": "Pedidos temporários de descoberta de espaços.",
   "public.clickup_loads": "Andamento de uma carga ainda não concluída.",
   "public.clickup_load_items": "Páginas temporárias, ainda não publicadas, de uma carga.",
@@ -358,6 +398,9 @@ function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
       "public.agenda_events",
       "public.agenda_google_preferences",
       "public.task_positions",
+      "public.study_courses",
+      "public.study_preferences",
+      "public.study_plans",
       "public.projects",
       "public.project_tasks",
       "public.project_links",
@@ -465,6 +508,35 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       })
     ).corpo.receipt.result,
   ).toBe("applied");
+  const curso = ambiente.novoId();
+  const estado = JSON.stringify({
+    name: "Curso sintético na cópia",
+    project_id: null,
+    notebook_id: null,
+    subjects: [],
+  });
+  expect(
+    (
+      await pessoa.comando("aceitarCurso", {
+        entity_id: curso,
+        changes: { state: { next: estado }, notebook_name: { next: null } },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+  expect(
+    (
+      await pessoa.comando("selecionarCurso", {
+        entity_id: "01990000-0000-7000-8000-000000000004",
+        observed_version: 1,
+        changes: { selected: { seen: null, next: curso } },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+  await ambiente.comoAdmin(
+    `INSERT INTO study_plans (owner_id, id, version, state, deleted, created_at, changed_at, changed_channel)
+     VALUES ($1, $2, 1, $3, false, now(), now(), 'web')`,
+    [pessoa.titular, ambiente.novoId(), JSON.stringify({ course_id: curso, sessions: [] })],
+  );
   const tarefa = ambiente.novoId();
   const instanteDaCriacao = ambiente.relogio.agora();
   const criada = await pessoa.comando("criarTarefa", {
@@ -573,6 +645,12 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       `INSERT INTO meeting_derivatives (owner_id, id, transcript_id, source_revision, kind, content, created_at)
        VALUES ($1, $2, $3, 1, 'resumo', $4::jsonb, now())`,
       [titular, ambiente.novoId(), documento, JSON.stringify({ pontos: [texto] })],
+    );
+    await ambiente.comoAdmin(
+      `INSERT INTO meeting_suggestion_decisions (owner_id, id, version, transcript_id, utterance_id,
+         utterance_print, ordinal, status, source_revision, changed_at, changed_channel)
+       VALUES ($1, $2, 2, $3, 'fala-sintetica', repeat('a', 64), 0, 'recusada', 1, now(), 'web')`,
+      [titular, ambiente.novoId(), documento],
     );
     await ambiente.comoAdmin(
       `INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at, document_id, digest)

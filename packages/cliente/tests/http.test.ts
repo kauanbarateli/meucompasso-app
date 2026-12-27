@@ -155,6 +155,27 @@ it("consulta com corpo por POST e conserva a conta fora do endereço", async () 
   );
 });
 
+it("leva à tela a espera pedida pelo serviço", async () => {
+  const dados = criarDadosHttp("conta-sintetica", {
+    buscar: async () =>
+      Response.json(
+        { error: { code: "limite", message: "Aguarde." } },
+        {
+          status: 429,
+          headers: { "retry-after": "3" },
+        },
+      ),
+  });
+  await expect(dados.enviar(operacao)).rejects.toMatchObject({ codigo: "limite", esperaMs: 3000 });
+});
+
+it("respeita a espera mesmo quando a resposta de limite não traz JSON", async () => {
+  const dados = criarDadosHttp("conta-sintetica", {
+    buscar: async () => new Response(null, { status: 429, headers: { "retry-after": "5" } }),
+  });
+  await expect(dados.enviar(operacao)).rejects.toMatchObject({ esperaMs: 5000 });
+});
+
 it("preserva o prazo da consulta externa mesmo quando ela pode ser cancelada", async () => {
   const buscar = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [] }));
   const prazo = vi.spyOn(AbortSignal, "timeout");

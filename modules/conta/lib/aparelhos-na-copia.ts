@@ -19,8 +19,13 @@ export const aparelhosNaCopia: ParteDosDadosDaConta<AparelhoDaCopia> = {
       name: { rotulo: "Nome do aparelho" },
       client_id: {
         rotulo: "Aplicativo",
-        codigos: ["app-mac", "timbro"],
-        valores: { "app-mac": "Aplicativo para Mac", timbro: "Timbro" },
+        codigos: ["app-mac", "timbro", "agente-claude-code", "agente-codex"],
+        valores: {
+          "app-mac": "Aplicativo para Mac",
+          timbro: "Timbro",
+          "agente-claude-code": "Claude Code",
+          "agente-codex": "Codex",
+        },
       },
       app_version: { rotulo: "Versão do aplicativo" },
       created_at: { rotulo: "Primeira entrada", formato: "instante" },

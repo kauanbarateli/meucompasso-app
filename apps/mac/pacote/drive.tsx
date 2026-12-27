@@ -13,7 +13,7 @@ import { type BlocoDoPainel, useAreas } from "@app/painel/interface";
 import { JanelaDoRegistro, ProjetosDoRegistro } from "@app/projetos/interface";
 import { TelaDeTranscricao } from "@app/reunioes/interface";
 import { Bloco } from "@app/ui";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
 const MUDANCA = "drive:navegacao";
 const arquivos: PortaNativaDeArquivos = { modo: "mac", ...driveDoMac(canalDoApp()) };
@@ -62,6 +62,18 @@ export function DriveMac() {
   const { dados } = useMinhaConta();
   const { dados: porta } = useCliente();
   const [transcricao, abrirTranscricao] = useState<string | null>(null);
+  const [fala, abrirNaFala] = useState<string | null>(null);
+  // Quem chega por uma ligação traz a transcrição no endereço; lida, ela sai dele.
+  useEffect(() => {
+    const busca = new URL(window.location.href);
+    const pedida = idDoDrive.safeParse(busca.searchParams.get("transcricao")).data;
+    if (!pedida) return;
+    abrirNaFala(busca.searchParams.get("fala"));
+    busca.searchParams.delete("transcricao");
+    busca.searchParams.delete("fala");
+    window.history.replaceState(window.history.state, "", busca);
+    abrirTranscricao(pedida);
+  }, []);
   const [janela, abrirJanela] = useState<{
     tipo: string;
     id: string;
@@ -81,7 +93,11 @@ export function DriveMac() {
         key={`${porta.conta}:${transcricao}`}
         id={transcricao}
         fuso={dados?.fuso ?? "UTC"}
-        voltar={() => abrirTranscricao(null)}
+        falaInicial={fala}
+        voltar={() => {
+          abrirNaFala(null);
+          abrirTranscricao(null);
+        }}
         noTopo={projetos ? <ProjetosDoRegistro tipo="reuniao" id={transcricao} /> : undefined}
       />
     );

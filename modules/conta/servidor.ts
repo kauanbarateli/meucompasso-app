@@ -21,6 +21,11 @@ import {
 } from "./contrato.ts";
 import { type Conta, FUSO_DE_RESERVA, recusaDaSenha, regiaoConhecida } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
+import {
+  type AoEncerrarAgente,
+  agentesConectados,
+  criarEncerrarAgente,
+} from "./lib/agentes-servidor.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
 import { mudarAparencia } from "./lib/aparencia-servidor.ts";
 import { alterarCapaDoPainel, lerCapa, montarCapa } from "./lib/capa-servidor.ts";
@@ -187,12 +192,14 @@ export const contaNoServidor = {
       mudarAparencia,
       alterarCapaDoPainel,
       editarPerfil,
+      encerrarAgente: criarEncerrarAgente(),
       trocarFuso: editarConta(trocaDeFuso),
       recusarFuso: editarConta(recusaDeFuso),
     },
     consultas: {
       minhaConta,
       fusoDaConta,
+      agentesConectados,
       capaDoPainel: {
         soNoAplicativo: true,
         capacidadeDoAplicativo: "conta.ler",
@@ -506,3 +513,9 @@ export async function solicitarConfirmacao(
   await enviar(prova.email, link.href, prova.codigo, prova.tipo);
   return true;
 }
+
+/** A mesma Conta, com o que a montagem faz sair junto quando a pessoa revoga um agente. */
+export const contaComRevogacaoDeAgente = (aoEncerrar: AoEncerrarAgente) => ({
+  ...contaNoServidor,
+  comandos: { ...contaNoServidor.comandos, encerrarAgente: criarEncerrarAgente(aoEncerrar) },
+});

@@ -119,7 +119,9 @@ it("OFX e CSV passam pela mesma conferência e preservam erro por linha", async 
     }),
   );
   expect(resposta.status).toBe(200);
-  expect((await resposta.json()).data.linhas).toMatchObject([
+  const dados = (await resposta.json()).data;
+  expect(dados.identidadeConta).toBe("nao_confirmada");
+  expect(dados.linhas).toMatchObject([
     { linha: 1, descricao: "Compra sintética", centavos: -300, situacao: "nova" },
     { linha: 2, erro: "data_invalida", situacao: "erro" },
   ]);
@@ -144,4 +146,105 @@ it("cliente de fora não alcança a prévia mesmo com capacidade de finanças", 
     },
   });
   expect((await rota(pedido)).status).toBe(404);
+});
+
+it("confere FITID por banco e conta, recua diante de reuso e não grava a prévia", async () => {
+  const conta = ambiente.novoId();
+  const lote = ambiente.novoId();
+  expect(
+    (
+      await a.comando("criarContaBancaria", {
+        entity_id: conta,
+        changes: {
+          name: { next: "Banco sintético" },
+          kind: { next: "corrente" },
+          initial_cents: { next: 0 },
+        },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+  await ambiente.comoAdmin(
+    `INSERT INTO statement_import_maps (owner_id,account_id,mapping,changed_at,ofx_bank_id,ofx_branch_id,ofx_account_id)
+     VALUES ($1,$2,'{}'::jsonb,now(),'001','123','007')`,
+    [a.titular, conta],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO statement_import_batches (owner_id,id,account_id,created_at,changed_at,changed_channel)
+     VALUES ($1,$2,$3,now(),now(),'web')`,
+    [a.titular, lote, conta],
+  );
+  await ambiente.comoAdmin(
+    `INSERT INTO statement_import_rows (owner_id,batch_id,account_id,row_number,occurred_on,description,amount_cents,occurrence,action,ofx_bank_id,ofx_branch_id,ofx_account_id,ofx_fitid)
+     VALUES ($1,$2,$3,1,'2027-03-18','Nome anterior',-3200,1,'create','001','123','007','f1'),
+            ($1,$2,$3,2,'2027-03-18','CSV anterior',-4500,1,'create',NULL,NULL,NULL,NULL)`,
+    [a.titular, lote, conta],
+  );
+  const linha = (id: string, valor: string, nome: string) =>
+    `<STMTTRN><DTPOSTED>20270318230000[-3:BRT]</DTPOSTED><TRNAMT>${valor}</TRNAMT><FITID>${id}</FITID><NAME>${nome}</NAME></STMTTRN>`;
+  const arquivo = (contaOfx: string, moeda = "BRL") =>
+    `<?xml version="1.0"?><OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>${moeda}</CURDEF><BANKACCTFROM><BANKID>001</BANKID><BRANCHID>123</BRANCHID><ACCTID>${contaOfx}</ACCTID></BANKACCTFROM><BANKTRANLIST>${linha("f1", "-32.00", "Nome atualizado")}${linha("repetido", "-1.00", "Primeira")}${linha("repetido", "-2.00", "Segunda")}${linha("outro", "-45.00", "CSV anterior")}</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+  async function enviar(pessoa: Pessoa, contaOfx: string, moeda = "BRL") {
+    return criarRotaDaPreviaDeExtrato(ambiente.fontes)(
+      new Request(`${ORIGEM}/api/v1/extratos/previa`, {
+        method: "POST",
+        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify({
+          account_id: conta,
+          format: "ofx",
+          content: Buffer.from(arquivo(contaOfx, moeda)).toString("base64"),
+        }),
+      }),
+    );
+  }
+  const mesma = await enviar(a, "007");
+  expect(mesma.status).toBe(200);
+  const dados = (await mesma.json()).data;
+  expect(dados.identidadeConta).toBe("correspondente");
+  expect(dados.linhas.map((linha: { situacao: string }) => linha.situacao)).toEqual([
+    "conhecida",
+    "nova",
+    "nova",
+    "conhecida",
+  ]);
+  const diferente = (await (await enviar(a, "999")).json()).data;
+  expect(diferente.identidadeConta).toBe("divergente");
+  expect(diferente.linhas[0].situacao).toBe("nova");
+  expect((await enviar(b, "007")).status).toBe(404);
+  const contaB = ambiente.novoId();
+  expect(
+    (
+      await b.comando("criarContaBancaria", {
+        entity_id: contaB,
+        changes: {
+          name: { next: "Outra conta sintética" },
+          kind: { next: "corrente" },
+          initial_cents: { next: 0 },
+        },
+      })
+    ).corpo.receipt.result,
+  ).toBe("applied");
+  const previaB = await criarRotaDaPreviaDeExtrato(ambiente.fontes)(
+    new Request(`${ORIGEM}/api/v1/extratos/previa`, {
+      method: "POST",
+      headers: { ...b.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+      body: JSON.stringify({
+        account_id: contaB,
+        format: "ofx",
+        content: Buffer.from(arquivo("007")).toString("base64"),
+      }),
+    }),
+  );
+  const dadosB = (await previaB.json()).data;
+  expect(dadosB.identidadeConta).toBe("nao_confirmada");
+  expect(dadosB.linhas[0].situacao).toBe("nova");
+  const moeda = await enviar(a, "007", "USD");
+  expect(moeda.status).toBe(400);
+  expect((await moeda.json()).error.message).toMatch(/moeda.*real|BRL/i);
+  const linhas = await ambiente.comoAdmin(
+    "SELECT row_number FROM statement_import_rows WHERE owner_id=$1",
+    [a.titular],
+  );
+  expect(linhas).toHaveLength(2);
+  expect(JSON.stringify(ambiente.diagnosticos)).not.toContain("Nome atualizado");
+  expect(JSON.stringify(ambiente.diagnosticos)).not.toContain('"ofx_fitid"');
 });

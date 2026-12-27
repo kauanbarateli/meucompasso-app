@@ -7,6 +7,7 @@ import {
   PARES_DE_COR,
   porEntrega,
   progresso,
+  progressoDoProjeto,
   selecionarFolhas,
 } from "../dominio";
 
@@ -60,6 +61,22 @@ it("a cor é sempre a mesma para o mesmo projeto e cabe nos pares", () => {
   expect(corDoProjeto(id)).toBe(corDoProjeto(id));
   expect(corDoProjeto(id)).toBeGreaterThanOrEqual(0);
   expect(corDoProjeto(id)).toBeLessThan(PARES_DE_COR);
+});
+
+it("identifica a base de aulas, inclusive quando ainda não há nenhuma", () => {
+  expect(fraseDoProgresso({ ...progresso([]), base: "aulas" })).toBe("Sem aulas");
+  expect(fraseDoProgresso({ ...progresso(["done", "open"]), base: "aulas" })).toBe("1 de 2 aulas");
+});
+
+it("troca a base do projeto pelas aulas e volta às tarefas quando não há curso", () => {
+  expect(progressoDoProjeto(["done", "open"], ["done", "open", "open"])).toMatchObject({
+    base: "aulas",
+    concluidas: 1,
+    contam: 3,
+    porcentagem: 33,
+  });
+  expect(fraseDoProgresso(progressoDoProjeto(["done"], []))).toBe("Sem aulas");
+  expect(fraseDoProgresso(progressoDoProjeto(["done", "open"], null))).toBe("1 de 2 tarefas");
 });
 
 it("as folhas mostram até duas tarefas em aberto por prazo e não alteram a lista", () => {

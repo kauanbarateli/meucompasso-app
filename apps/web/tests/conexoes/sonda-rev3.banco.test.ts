@@ -62,6 +62,9 @@ async function encerrar(pessoa: Pessoa) {
   }
   expect((await bancada.contas(pessoa)).conexoes).toEqual([]);
 }
+/** Os códigos do banco que o diagnóstico anotou. */
+const estados = (falhas: readonly unknown[]) =>
+  falhas.map((d) => /"sqlstate":"([0-9A-Z]{5})"/.exec(JSON.stringify(d))?.[1]).join(",");
 const vivas = () =>
   bancada.agenda.emitidas.filter((x) => x.includes("-acesso-") && bancada.agenda.aceita(x)).length;
 
@@ -274,8 +277,14 @@ it("G8 · corrida: reconectar, renovar, avisar e desconectar ao mesmo tempo", as
   console.log(
     `G8 ${JSON.stringify(resultados)} rejeitados=${JSON.stringify(codigos)} erros do banco=${JSON.stringify(falhasDoBanco)} vivas=${vivas()}`,
   );
-  const mortos = await admin("SELECT entity_type FROM jobs WHERE status = 'failed'");
-  expect({ vivas: vivas(), codigos, mortos, banco: falhasDoBanco.length }).toEqual({
+  const mortos = await admin(
+    "SELECT entity_type, error_type, error_code FROM jobs WHERE status = 'failed'",
+  );
+  // No começo da mensagem: o relatório corta os objetos.
+  expect(
+    { vivas: vivas(), codigos, mortos, banco: falhasDoBanco.length },
+    `banco=${estados(falhasDoBanco)} mortos=${JSON.stringify(mortos)}`,
+  ).toEqual({
     vivas: 0,
     codigos: [],
     mortos: [],
@@ -390,7 +399,10 @@ it("G10 · corridas sorteadas: nada vivo, nada duplicado, nenhum erro do banco",
   console.log(
     `G10 ${JSON.stringify(resultados)} rejeitados=${JSON.stringify(rejeitados)} banco=${JSON.stringify(doBanco)} vivas=${vivas()} repetidos=${maisDeUm}`,
   );
-  expect({ vivas: vivas(), rejeitados, banco: doBanco.length, maisDeUm }).toEqual({
+  expect(
+    { vivas: vivas(), rejeitados, banco: doBanco.length, maisDeUm },
+    `banco=${estados(doBanco)} rejeitados=${rejeitados.join(",")}`,
+  ).toEqual({
     vivas: 0,
     rejeitados: [],
     banco: 0,

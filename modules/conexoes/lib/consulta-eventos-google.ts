@@ -141,6 +141,11 @@ export const consultaDeEventosDoGoogle = (fontes: FontesDoModulo): Consulta<Entr
 type PontoOcupado = { dia: string | null; instante: string | null; fuso: string | null };
 type ProjecaoOcupada = {
   hidden_connections?: readonly string[];
+  /**
+   * Só para quem devolve horários e nada mais: as linhas vêm inteiras, para separar o dia inteiro
+   * e o convite recusado.
+   */
+  paraOcupacao?: true;
   desde: Instante;
   ate: Instante;
   expandir: (
@@ -151,7 +156,8 @@ type ProjecaoOcupada = {
 };
 
 export async function eventosGoogleParaAgenda(contexto: Contexto, projecao: ProjecaoOcupada) {
-  const detalhes = contexto.temCapacidade?.("agenda.detalhes") === true;
+  const detalhes =
+    projecao.paraOcupacao === true || contexto.temCapacidade?.("agenda.detalhes") === true;
   const lidas = await contexto.banco
     .selectFrom("google_events as e")
     .innerJoin("google_calendars as g", (juntar) =>

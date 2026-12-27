@@ -43,11 +43,13 @@ final class CopiaPorTitularTests: XCTestCase {
         XCTAssertTrue(copia.prazoVenceu(inicio + dia), "o relógio voltar não devolve o prazo")
         try copia.registrarContato(inicio + dia)
         XCTAssertFalse(copia.prazoVenceu(inicio + 2 * dia))
+        XCTAssertEqual(copia.vencimentoDoContato(inicio + 2 * dia), inicio + 31 * dia)
 
         try Data("x".utf8).write(to: pasta
             .appendingPathComponent(CopiaPorTitular.nomeDaPasta("conta-a"))
             .appendingPathComponent("contato"))
         XCTAssertTrue(copia.prazoVenceu(inicio + 2 * dia))
+        XCTAssertNil(copia.vencimentoDoContato(inicio + 2 * dia))
     }
 
     @MainActor

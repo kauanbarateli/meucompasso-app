@@ -270,3 +270,81 @@ export type ResumoDaReuniao = z.infer<typeof respostaResumoDaReuniao>;
 
 /** Como este registro aparece quando ligado a outro (ADR 0099). O Mac sem rede usa o mesmo. */
 export const TIPO_VINCULAVEL = { tipo: "reuniao", titulo: "Reuniões", icone: "legenda" } as const;
+
+const situacaoDoFalante = z.enum(["provisional", "suggested", "confirmed"]);
+// Os mesmos limites da tarefa, que os confere de novo ao nascer pelo comando dela.
+const tituloDaTarefa = z
+  .string()
+  .max(400)
+  .refine((valor) => valor.trim().length > 0 && [...valor].length <= 200 && !valor.includes("\0"));
+const prazoDaTarefa = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .nullable();
+const horaDaTarefa = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+  .nullable();
+
+/** Aceitar é o clique em uma sugestão: os campos são os que a pessoa viu e, se quis, corrigiu. */
+export const aceiteDaSugestao = z.strictObject({
+  status: z.literal("aceita"),
+  title: tituloDaTarefa,
+  due_on: prazoDaTarefa,
+  due_time: horaDaTarefa,
+});
+export const recusaDaSugestao = z.strictObject({ status: z.literal("recusada") });
+export const tarefaDaFala = z
+  .strictObject({
+    transcript: idDaPublicacao,
+    revision: z.number().int().min(1),
+    utterance: idDaPublicacao,
+    title: tituloDaTarefa,
+    due_on: prazoDaTarefa,
+    due_time: horaDaTarefa,
+  })
+  .refine((campos) => !campos.due_time || campos.due_on !== null);
+
+export const respostaSugestoesDaReuniao = z.strictObject({
+  revision: z.number().int().min(1),
+  version: z.number().int().positive().nullable(),
+  status: z.enum(["vazio", "gerando", "executando", "pronto", "falhou", "desatualizado"]),
+  availability: z.string(),
+  estimated_cents: z.number().int().min(0).nullable(),
+  items: z.array(
+    z.strictObject({
+      tarefa: z.uuid(),
+      version: z.number().int().positive(),
+      situacao: z.enum(["aberta", "desfeita"]),
+      titulo: z.string(),
+      prazo: z.string().nullable(),
+      hora: z.string().nullable(),
+      fala: z.string(),
+      falante: z.strictObject({ rotulo: z.string(), situacao: situacaoDoFalante }),
+      trecho: z.string(),
+    }),
+  ),
+  cadastradas: z.array(
+    z.strictObject({
+      tarefa: z.uuid(),
+      titulo: z.string().nullable(),
+      fala: z.string().nullable(),
+      mudou: z.boolean(),
+    }),
+  ),
+});
+export type SugestoesDaReuniao = z.infer<typeof respostaSugestoesDaReuniao>;
+export const pedidoDeOrigemDaTarefa = z.strictObject({ id: z.uuid() });
+export const respostaOrigemDaTarefa = z.strictObject({
+  origem: z
+    .strictObject({
+      transcricao: z.string(),
+      titulo: z.string(),
+      em: z.string(),
+      fala: z.string().nullable(),
+      trecho: z.string().nullable(),
+      falante: z.string().nullable(),
+      mudou: z.boolean(),
+    })
+    .nullable(),
+});

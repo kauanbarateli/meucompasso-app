@@ -1,10 +1,10 @@
 /** Os cenários de MC14-01. Rodam iguais nas duas cascas; o que depende de uma delas diz qual. */
 import type { Locator, Page } from "@playwright/test";
 import { auditarPagina } from "../e2e/auditoria.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { type Casca, expect, test } from "./casca.ts";
 import { semear } from "./habitos-dados.ts";
 
-const CAPTURAS = "../../test-results/capturas-mc14-01";
 /** Uma quarta-feira: a semana tem dias passados e dias que não chegaram. */
 const QUARTA = new Date("2026-03-18T15:00:00Z");
 
@@ -658,7 +658,25 @@ async function abrirParaAuditar(page: Page, app: Casca, tema: "light" | "dark") 
   await bloco(page).getByRole("button", { name: "Novo hábito" }).waitFor();
   return async (nome: string, seletor = "main") => {
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: `${CAPTURAS}/${nome}-${tema}.png`, fullPage: true });
+    const anterior = page.viewportSize();
+    if (process.env.CAPTURAS === "1") {
+      for (const largura of [1440, 768, 320]) {
+        await page.setViewportSize({ width: largura, height: 900 });
+        await capturarParaAprovacao(
+          page,
+          {
+            ticket: "MC14-01",
+            titulo: "Hábitos",
+            tela: "habitos",
+            estado: nome,
+            tema: tema === "dark" ? "grafite" : "claro",
+            largura,
+          },
+          { fullPage: true },
+        );
+      }
+      if (anterior) await page.setViewportSize(anterior);
+    }
     expect(await auditarPagina(page, seletor), nome).toEqual([]);
   };
 }

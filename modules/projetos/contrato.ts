@@ -36,6 +36,7 @@ const contagem = z.number().int().nonnegative();
 const situacao = z.enum(["open", "in_progress", "paused", "cancelled", "done"]);
 
 const progressoLido = z.object({
+  base: z.literal("aulas").optional(),
   concluidas: contagem,
   contam: contagem,
   canceladas: contagem,

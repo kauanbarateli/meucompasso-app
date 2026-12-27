@@ -4,7 +4,7 @@ import { createHmac, randomBytes, randomFillSync } from "node:crypto";
 import { isIP } from "node:net";
 import { criarAgendaNoServidor, podeMostrarFotoDaConta } from "@app/agenda/servidor";
 import { arquivosNoServidor, criarArquivosNoServidor } from "@app/arquivos/servidor";
-import { moduloDoAssistente } from "@app/assistente/servidor";
+import { criarPropostas, moduloDoAssistente, type Propostas } from "@app/assistente/servidor";
 import {
   avisosComEmailPendente,
   conferirAvisoParaEmail,
@@ -35,11 +35,13 @@ import {
   type Provedor,
 } from "@app/conexoes/servidor";
 import {
+  contaComRevogacaoDeAgente,
   contaNoServidor,
   contaPodeReceberAviso,
   emailConfirmadoDaConta,
   enderecoDaContaParaAviso,
 } from "@app/conta/servidor";
+import { aulasPorProjeto, estudosNoServidor } from "@app/estudos/servidor";
 import { contaAPagarAindaAvisa, criarFinancasNoServidor } from "@app/financas/servidor";
 import { habitosNoServidor } from "@app/habitos/servidor";
 import { notasNoServidor } from "@app/notas/servidor";
@@ -50,6 +52,7 @@ import {
   criarReunioesNoServidor,
   reunioesNoServidor,
 } from "@app/reunioes/servidor";
+import { criarServidorDeAgentes } from "@app/servidor/agentes";
 import {
   type Api,
   criarApi,
@@ -72,6 +75,7 @@ import { criarIdentidade, type Identidade, type Sessao } from "@app/servidor/ide
 import { criarInterruptores, desativadoPelaPessoa } from "@app/servidor/interruptores";
 import {
   agendar,
+  type Contexto,
   type ModuloDeclarado,
   type ModuloNoServidor,
   type TipoVinculavel,
@@ -122,6 +126,7 @@ export const NOMES_DOS_ALVOS = {
   projetos: "Projetos",
   clickup: "ClickUp",
   habitos: "Hábitos",
+  estudos: "Estudos",
   agenda: "Agenda",
   financas: "Finanças",
   avisos: "Avisos",
@@ -193,6 +198,7 @@ const destinoDoAviso = (tipo: string, item: string, dia?: string) => {
     tarefa: ["/tarefas", "tarefa"],
     contaapagar: ["/financas", "conta"],
     compromisso: ["/agenda", "semana"],
+    propostaDoAssistente: ["/", "proposta"],
   };
   const alvo = destinos[tipo];
   return alvo ? `${alvo[0]}?${alvo[1]}=${encodeURIComponent(dia ?? item)}` : null;
@@ -204,8 +210,12 @@ const AREAS = [
   tarefasNoServidor,
   clickupNoServidor,
   // Os tipos vinculáveis saem do próprio registro: quem chega depois só declara os seus.
-  criarProjetosNoServidor({ modulos: (): readonly ModuloNoServidor[] => MODULOS }),
+  criarProjetosNoServidor({
+    modulos: (): readonly ModuloNoServidor[] => MODULOS,
+    lerAulas: aulasPorProjeto,
+  }),
   habitosNoServidor,
+  estudosNoServidor,
   criarFinancasNoServidor({ ids }),
   agendaNoServidor,
   criarAvisosNoServidor({ fontes: FONTES_DE_AVISOS, compromissos, ids, registrar, destinoDoAviso }),
@@ -276,7 +286,11 @@ interface Montagem {
    * conferida, e a sessão não é lida de novo. Só para o pedido de que a sessão saiu.
    */
   apiDaPintura: (sessao: Sessao) => Api;
+  /** O servidor MCP dos agentes de fora (ADR 0125). */
+  agentes: (pedido: Request) => Promise<Response>;
   executor: Executor;
+  /** A porta das ações propostas, também para os agentes de fora (ADR 0127). */
+  propostas: Propostas;
   rotasDeConexao: ReturnType<typeof criarRotasDeConexao>;
   receberAvisoClickUp: ReturnType<typeof criarRotaDeAvisosClickUp>;
   simulados: ReturnType<typeof provedoresDeDesenvolvimento>;
@@ -513,11 +527,25 @@ export function montar(
     }),
   ]);
   // Por último: a busca lê o que os módulos já configurados declaram.
+  // O que o assistente propõe e o que os agentes de fora propõem passam pela mesma porta.
+  const dasPropostas = {
+    modulos: configurados,
+    desligado: (modulo: string) => interruptores.desligado("module", modulo),
+    operacoes,
+    ids,
+    // A central de avisos olha de novo a proposta que entrou ou saiu sem comando.
+    aoMudar: (contexto: Contexto, proposta: Id) =>
+      agendar(contexto, {
+        id: ids.novo(),
+        modulo: "avisos",
+        tipo: "propostaDoAssistente",
+        entidade: proposta,
+      }),
+  };
+  const propostas = criarPropostas(dasPropostas);
   const modulos = comConfigurados(configurados, [
-    resumoComIa.moduloComPerguntas({
-      modulos: configurados,
-      desligado: (modulo) => interruptores.desligado("module", modulo),
-    }),
+    resumoComIa.moduloComPerguntas(dasPropostas),
+    contaComRevogacaoDeAgente(propostas.cancelarPropostasDoCliente),
     criarBuscaNoServidor({
       modulos: configurados.filter(({ id }) => id !== "busca"),
       ids,
@@ -736,6 +764,15 @@ export function montar(
   const api = criarApi(fontes);
   const apiDaPintura = (sessao: Sessao) =>
     criarApi({ ...fontes, sessoes: { sessaoDe: async () => sessao } });
+  // Quem desliga o Assistente desliga o uso por IA, e os agentes de fora param junto.
+  const agentes = criarServidorDeAgentes({
+    ...fontes,
+    propostas,
+    origem,
+    identidade,
+    apiDaSessao: apiDaPintura,
+    exige: fontes.modulos.filter(({ id }) => id === "assistente"),
+  });
   const rotasDeConexao = criarRotasDeConexao({ ...fontes, aceitesExigidos, conexoes });
   const receberAvisoClickUp = criarRotaDeAvisosClickUp({
     banco,
@@ -750,6 +787,7 @@ export function montar(
   });
   return {
     api,
+    propostas,
     receberDiagnostico: diagnostico.ativo
       ? criarRecebimentoDeDiagnostico({
           origem,
@@ -766,6 +804,7 @@ export function montar(
     apiDeExportacao,
     fontes,
     apiDaPintura,
+    agentes,
     executor,
     identidade,
     caixaDeEmail,

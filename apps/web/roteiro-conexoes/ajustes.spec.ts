@@ -1,20 +1,25 @@
-import { fileURLToPath } from "node:url";
 import type { Contas } from "@app/conexoes/contrato";
 import { expect, type Page, test } from "@playwright/test";
-import { criarConta, entrar } from "../roteiro/casca.ts";
+import { capturarVariantes } from "../roteiro/capturas.ts";
+import { criarConta, entrar, fixarHoraDasConsultas } from "../roteiro/casca.ts";
 import { provarFechamentoAtrasado } from "./fechamento-atrasado.ts";
 
-const DESTINO = "/ajustes/conexoes";
-const CAPTURAS = new URL("../../../test-results/capturas-fn-07/", import.meta.url);
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") {
+    await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+    await fixarHoraDasConsultas(page.context());
+  }
+});
 
-async function capturar(page: Page, nome: string, fullPage = false) {
-  const tema = test.info().project.name;
-  if (tema.startsWith("safari")) return;
-  await page.screenshot({
-    path: fileURLToPath(new URL(`${tema}-${nome}.png`, CAPTURAS)),
-    animations: "disabled",
-    fullPage,
-  });
+const DESTINO = "/ajustes/conexoes";
+
+async function capturar(page: Page, nome: string, _fullPage = false) {
+  if (process.env.CAPTURAS !== "1" || test.info().project.name !== "claro") return;
+  await capturarVariantes(
+    page,
+    { ticket: "FN-07", titulo: "Contas e conexões", tela: "conexoes", estado: nome },
+    [1440, 320],
+  );
 }
 
 const secao = (page: Page) =>

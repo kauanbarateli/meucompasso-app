@@ -71,6 +71,14 @@ import { compromissoVinculavel } from "./lib/vinculavel.ts";
 
 export { type CompromissoProprio, compromissosDaAgenda } from "./lib/para-avisos.ts";
 export {
+  criarSessoesDeEstudo,
+  haSessaoGravada,
+  horariosOcupados,
+  retirarSessoesDeEstudo,
+  type SessaoNaAgenda,
+  sessoesNaAgenda,
+} from "./lib/para-estudos.ts";
+export {
   type FonteDeOcorrenciaParaTranscricao,
   ocorrenciaAutorizadaParaTranscricao,
 } from "./lib/para-transcricao.ts";
@@ -330,6 +338,14 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
       restaurarReserva,
       alterarPreferenciaGoogle,
     },
+    ferramentas: [
+      {
+        nome: "agenda_semana",
+        descricao:
+          "Os compromissos da semana de uma data (AAAA-MM-DD). Sem data, a semana de hoje.",
+        consulta: "semanaDaAgenda",
+      },
+    ],
     consultas: {
       semanaDaAgenda: {
         capacidade: LER,

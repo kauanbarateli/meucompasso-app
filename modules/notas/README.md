@@ -35,3 +35,5 @@ pnpm vitest run apps/web/tests/versoes-de-nota.banco.test.ts   # duas versões
 pnpm vitest run apps/mac/tests/notas-copia.banco.test.ts apps/mac/tests/notas-fila.test.ts   # cópia e fila do Mac
 pnpm vitest run apps/mac/tests/versao-na-nota-aberta.test.tsx   # recusa pela fila com a nota aberta
 ```
+
+A lista permite selecionar notas, arquivá-las ou movê-las em lote e desfazer pela organização existente; exclusão mostra a quantidade antes. Texto pendente impede organizar ou excluir a nota pelo lote. A organização exige a versão inteira vista, inclusive quando a mudança concorrente é em outro campo; a tela lista a recusa sem substituir o texto. Itens guardados na fila do Mac são informados como pendentes.

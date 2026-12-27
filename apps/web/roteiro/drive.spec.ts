@@ -1,11 +1,16 @@
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { capturarParaAprovacao } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.CAPTURAS === "1") await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+});
 
 test("navega pelo identificador, volta à raiz e recusa arquivo acima de 50 MB", async ({
   page,
   app,
   casca,
-}, info) => {
+}) => {
   test.skip(casca !== "next", "Usa a API e a sessão de uma conta sintética.");
   await page.route("**/api/v1/consultas/drive", async (rota) => {
     const resposta = await rota.fetch();
@@ -41,16 +46,26 @@ test("navega pelo identificador, volta à raiz e recusa arquivo acima de 50 MB",
   expect(bloco?.y).toBeCloseTo(113, 0);
   expect(bloco?.width).toBe(1156);
   const capturar = async (estado: string) => {
-    for (const tema of ["claro", "grafite"]) {
+    if (process.env.CAPTURAS !== "1") return;
+    const anterior = page.viewportSize();
+    for (const tema of ["claro", "grafite"] as const) {
       await page.evaluate(
         (modo) => document.documentElement.setAttribute("data-mc-theme", modo),
         tema,
       );
-      await page.screenshot({
-        path: info.outputPath(`drive-${estado}-${tema}.png`),
-        animations: "disabled",
-      });
+      for (const largura of [1440, 768, 320]) {
+        await page.setViewportSize({ width: largura, height: 900 });
+        await capturarParaAprovacao(page, {
+          ticket: "MC21-01",
+          titulo: "Drive",
+          tela: "drive",
+          estado,
+          tema,
+          largura,
+        });
+      }
     }
+    if (anterior) await page.setViewportSize(anterior);
   };
   const acoes = page.getByLabel("Ações de Pós em Design");
   await acoes.click();

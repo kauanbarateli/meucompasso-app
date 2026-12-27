@@ -381,8 +381,19 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
       tecnico: "client_id app_version generation created_at last_contact_at ended_at",
     }),
     guarda:
-      "Cada aparelho em que você instalou o aplicativo: o nome dele, a versão instalada e a última vez que ele falou com o serviço.",
-    para: "Dar acesso ao aplicativo instalado e deixar você encerrar o de um aparelho.",
+      "Cada aparelho em que você instalou o aplicativo e cada agente que você conectou: o nome, a versão instalada e a última vez que ele falou com o serviço.",
+    para: "Dar acesso ao aplicativo e ao agente, e deixar você encerrar o de cada um.",
+    prazo: COM_A_CONTA,
+    recebe: RECEBE,
+  },
+  {
+    tabela: "identity.agent_call_rate",
+    colunas: colunas({
+      identificacao: "owner_id",
+      tecnico: "client_id minute_start minute_calls day day_calls",
+    }),
+    guarda: "Quantas chamadas cada agente conectado fez no minuto e no dia correntes.",
+    para: "Limitar um agente que repete chamadas sem parar.",
     prazo: COM_A_CONTA,
     recebe: RECEBE,
   },

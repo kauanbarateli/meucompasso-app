@@ -3,6 +3,7 @@ import type { Id } from "@app/base/identificadores";
 import { instante } from "@app/base/tempo";
 import type {
   Campos,
+  Canal,
   ComandoComImpedimento,
   Consulta,
   Contexto,
@@ -273,4 +274,31 @@ export function criarVinculos(modulos: () => readonly ModuloNoServidor[]) {
     comandos: { vincularRegistro, desvincularRegistro, refazerVinculo },
     consultas: { itensDoProjeto, registrosVinculaveis, projetosDoRegistro },
   };
+}
+
+/** O chamador já validou os registros que cria na mesma transação. */
+export async function registrarVinculosCriados(
+  contexto: Contexto,
+  vinculos: readonly { id: Id; project: Id; kind: string; target: Id; canal: Canal }[],
+) {
+  for (const vinculo of vinculos) {
+    if (!(await projetoAberto(contexto, vinculo.project))) throw new Error("Projeto indisponível.");
+    await tabelas(contexto)
+      .insertInto("project_links")
+      .values({
+        owner_id: contexto.titular,
+        id: vinculo.id,
+        version: 1,
+        project_id: vinculo.project,
+        kind: vinculo.kind,
+        target_id: vinculo.target,
+        removed_at: null,
+        created_at: contexto.agora,
+        changed_at: contexto.agora,
+        changed_channel: vinculo.canal,
+      })
+      .execute();
+    await sql`INSERT INTO used_identifiers (owner_id, entity_type, entity_id)
+      VALUES (${contexto.titular}, 'vinculo_de_projeto', ${vinculo.id})`.execute(contexto.banco);
+  }
 }

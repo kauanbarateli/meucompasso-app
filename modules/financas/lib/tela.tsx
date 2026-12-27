@@ -197,7 +197,9 @@ export function TelaFinancas() {
   const mostrar = dados && !semInternet(erro) ? dados : null;
   // Uma releitura que falha não fecha a janela que está aberta, nem leva o que se escreveu.
   const contas = dados?.extrato.contasBancarias ?? [];
-  const fecharJanela = () => setJanela(null);
+  // Cada janela só fecha a si mesma: a anterior pode terminar de sair depois de a nova ser pedida,
+  // e o aviso dela não pode levar a nova junto.
+  const fecharJanela = () => setJanela((atual) => (atual === janela ? null : atual));
 
   return (
     <section className="financas">
