@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/montagem.banco.test.ts", "apps/web/tests/textos.test.ts", "modules/clickup/tests/apresentacao.test.ts", "modules/clickup/tests/carga.test.ts", "modules/clickup/tests/delegacao.test.ts", "modules/clickup/tests/recebimento.test.ts", "modules/clickup/tests/servidor.test.ts"]}
