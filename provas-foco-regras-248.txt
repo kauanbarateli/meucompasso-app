@@ -1,0 +1,4 @@
+provas/foco-regras-248 (31a63718226509874f85fc7cd8219f46e8c6cefb): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 47 s, 74 passaram, 0 falharam, 0 pulados
