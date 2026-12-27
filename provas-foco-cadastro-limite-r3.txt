@@ -1,0 +1,4 @@
+provas/foco-cadastro-limite-r3 (aba9dcade5b25ddf44bc0d64f0fa1e7982600bd8): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 237 s, 20 passaram, 0 falharam, 0 pulados
