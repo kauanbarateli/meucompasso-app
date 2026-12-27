@@ -1,0 +1,1 @@
+{"roteiros": ["tarefas-edicao.spec.ts", "tarefas-coberta.spec.ts"], "projetos": ["next", "next-safari"], "casos": "edita prazo e descrição, e restaura|reabre coberta|sonda de recarga", "vezes": 10}

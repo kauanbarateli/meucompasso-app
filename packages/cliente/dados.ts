@@ -1,0 +1,69 @@
+/**
+ * A porta de dados: é por ela que a tela lê e escreve, sem saber se há rede. Cada casca
+ * entrega o próprio adaptador.
+ */
+import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Relogio } from "@app/base/relogio";
+import type { Instante } from "@app/base/tempo";
+
+/** O que a tela mostrava e o que quer que passe a valer. */
+export interface Comando {
+  command: string;
+  entity_id: string;
+  /** A versão que a pessoa via. Nula na criação. */
+  observed_version: number | null;
+  /** Por campo, o valor visto e o novo. Na criação só há o novo. */
+  changes: Record<string, { seen?: unknown; next: unknown }>;
+}
+
+/** O envelope de `sync/v1`. Nasce uma vez e é reenviado igual até haver recibo. */
+export interface Operacao extends Comando {
+  contract: "sync/v1";
+  operation_id: string;
+  after: string | null;
+  created_at: Instante;
+}
+
+export interface Recibo {
+  operation_id: string;
+  entity_id: string;
+  result: "applied" | "conflict" | "rejected";
+  code: string | null;
+  message: string | null;
+  version: number | null;
+}
+
+export interface PortaDeDados {
+  /** A conta para a qual a porta foi montada. O que a tela guarda no aparelho fica preso a ela. */
+  readonly conta: string;
+  consultar(nome: string, parametros?: Record<string, string>): Promise<unknown>;
+  /** Lança `FalhaDeDados` quando não há recibo. */
+  enviar(operacao: Operacao): Promise<Recibo>;
+}
+
+/** Sem recibo e sem dado. Nada se sabe do efeito: a mesma operação pode ser reenviada. */
+export class FalhaDeDados extends Error {
+  /** `sem_resposta` ou o código estável do serviço. */
+  readonly codigo: string;
+
+  constructor(codigo: string, mensagem: string) {
+    super(mensagem);
+    this.name = "FalhaDeDados";
+    this.codigo = codigo;
+  }
+}
+
+export interface FontesDaOperacao {
+  ids: GeradorDeIds;
+  relogio: Relogio;
+}
+
+export function criarOperacao(comando: Comando, { ids, relogio }: FontesDaOperacao): Operacao {
+  return {
+    ...comando,
+    contract: "sync/v1",
+    operation_id: ids.novo(),
+    after: null,
+    created_at: relogio.agora(),
+  };
+}
