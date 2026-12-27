@@ -1,0 +1,7 @@
+provas/foco-sessao (0a380660eb22df0e4c5a090d55d4e03e6b7e60b7): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 42 s, 100 passaram, 1 falharam, 1 pulados
+  1x sessão de quem só abre a página cadastro, entrada, troca de senha e saída ainda emitem cookie ⇒ AssertionError: expected 401 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sessao.banco.test.ts:248:28 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-ap
+  diferença: - 200
+  diferença: + 401
