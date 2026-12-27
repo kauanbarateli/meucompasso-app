@@ -1,0 +1,1252 @@
+{
+  "sobre": "Vetores do formato 1 do Cofre. Só dados sintéticos. Bytes em base64url sem preenchimento.",
+  "format": 1,
+  "kdf": {
+    "algorithm": "argon2id",
+    "version": 19,
+    "memory_kib": 131072,
+    "iterations": 3,
+    "parallelism": 1,
+    "salt_bytes": 16
+  },
+  "cofres": {
+    "a": {
+      "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+      "vault_id": "0198c3a0-0000-7000-8000-0000000000a2",
+      "vault_key": "Xf0JxkQc1vgr7ZPmHldLjbVmjpbq3Ff2RssD0F86a-k",
+      "items_key": "7Tdg5uEX8oVDOL355Q9T0CWKJfUDKd97k3WQRIXLhpg",
+      "key_proof": "IAX2KtcfNq8iW2Wza33NjnXsQZ-rwzGLKPFCLjUS_D4",
+      "key_proof_hash": "mgGKmezJkPBVhxDBBZC6aj2T21pvNIkBcdVNY-oC9U8",
+      "senha": {
+        "password": "frase sintética do cofre de teste A",
+        "salt": "5EokRjaYinnkOz1Vf4bmtA",
+        "argon_salt": "3JTChq6kJgmu16rb6fDrlY2md2lXFxOGQriq44fLF6c",
+        "root": "CyS9Vv0nqnZf65_dw5BYCt-kpY-RdPoQTS2r3sOCviU",
+        "wrapping_key": "Ihr7K28lsg2K13OK7h_1Z1qCRP40g24AP5oknkO9dH4",
+        "verifier": "S3CaZwel7TAzfLjgqDZW-Uvh3LW7Usp2f5QjGEO5IT0",
+        "verifier_hash": "S_0Dtwekb8iJSyDXqMEPqefOM3pKcsWxtMvcMDXbze4",
+        "nonce": "jX_r2C7N2BkPq7BC",
+        "envelope": "AY1_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSg"
+      },
+      "recuperacao": {
+        "secret": "TI0IigWoArpq0j9BmoY_zRM0kbo",
+        "written": "9J6G-H2G5-N01B-MTPJ-7X0S-N1HZ-SM9K-94DT-FXPX",
+        "wrapping_key": "0pBewb-U2zu7tNXExMbqg1OoFlkkWTNx3QR7iUtFMmk",
+        "verifier": "XwLTcVbGfVdBEsXEgKq0OHcQqZraXugP3GS8gla2gz4",
+        "verifier_hash": "XdncsAPpDDp-yqogw4V6LIpRxRgvO09IuVaWpdHUICs",
+        "nonce": "hGgE5Ac4joz6GLcw",
+        "envelope": "AYRoBOQHOI6M-hi3MBYZxMVPXGDdV_PKfZUS7b_Uz_ns-3gtmE8HVDoZqnI4jl0gmUn5Dp0jtJED1rHxqQ"
+      },
+      "itens": [
+        {
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+          "version": 1,
+          "plaintext_utf8": "{\"title\":\"Portal sintético da faculdade\",\"kind\":\"login\",\"username\":\"pessoa.sintetica\",\"password\":\"Senha-Sintetica-9137\",\"url\":\"https://portal.exemplo.invalid\",\"note\":\"\"}",
+          "nonce": "cTCqYM6qEC7p6q0R",
+          "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G"
+        },
+        {
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e2",
+          "version": 3,
+          "plaintext_utf8": "{\"title\":\"Nota segura sintética\",\"kind\":\"note\",\"username\":\"\",\"password\":\"\",\"url\":\"\",\"note\":\"código de teste 0042, açaí e pão\"}",
+          "nonce": "15vn0m_Fo9yFdIyo",
+          "envelope": "Adeb59JvxaPchXSMqPaMfNfTEx4owhxylcxiFRzwhEReX7VQ9APnIjHqpoa2U44UQhoF3bO5fvisK2Xn6chQ96CJ8ksXcw-wZzGFMcdB-oyozhn7XUlXubONKcoujVAqg3IJhRoxiOnlo2C_a8vhOR9dwMasF-VQHhXBZcYDHmIzLYcwWyenP4ya-lzj78eWBbHXVwy9NXt4nUtHwySYyKabOiyJmVFHWVCjSQB1EZ3_rc_PNBknmLryYrfFkYgccxPuhf82lkz7J1JfbgojoGqQG2zw5QeDCPfBIrRrCJmAsKSWEN7Jzs-bxHR0JMV5i94qOZInX8NWkYNTscBCo2AFyAWVXL5v1_IGhXKp0_lejrxlXJGFojBklvGl"
+        },
+        {
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e3",
+          "version": 1,
+          "plaintext_utf8": "{\"title\":\"Limite do bloco\",\"kind\":\"note\",\"username\":\"\",\"password\":\"\",\"url\":\"\",\"note\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}",
+          "nonce": "HeW5o04N7jNmfERR",
+          "envelope": "AR3luaNODe4zZnxEUctE6DsIBpLs98vQcjSEWswgwVcdOJKS6hzIBYh8G-Zl1vKIo4FcRPxGnF0lY9WCA6qOVIcbYw_x6MMP2Izv-vUaV-m4JKXDA4laUhOTXbG-v6owtN5TQ8LWvjcZJBpvJAdsylFoA85DLXRm4aZPNw8wA6CSGQpatTfIc0vkkUoSStQUdidyYVD9yFzrOPNAiERHNF0ecfEO2FRhorZFNa_Z7XatD2zqRFJik9meg0kgh3ZhtSLPYepephDS16sG5Rqb5BIeNkf9Uh11rkpmqj4P8uAkuvsz8ltIOD-Z0NU1fNTZ5CqLh4Rgbo_NY3fZjH2HIM_l9KLbwioBWDDBguM5DRReBwh8PkYi0pbQsyjk"
+        },
+        {
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e4",
+          "version": 1,
+          "plaintext_utf8": "{\"title\":\"Limite do bloco\",\"kind\":\"note\",\"username\":\"\",\"password\":\"\",\"url\":\"\",\"note\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}",
+          "nonce": "4EauredaT_a3UgS7",
+          "envelope": "AeBGrq3nWk_2t1IEu5uznUHgWnSEPOVzlZTyjXxnUMpirWsPeWM5yYM35R0UUcTVZHDsUFIqTti62JLOX8tYB1RB1xZtzc7s_YzUfaiyoqwkc0acHaIAbwhMmTjV70SpeObG1VHsS_b8R1kS7UV_lZ32YDCQfLDyOk1c9lFMp1ibc3Vk1qnO6psN3xNKJZ2VSpO3k6zPY4CigYrn1E_m1PP7WiMzrOIF8zvKMAY8-ayMNsnDv8jrZfexpv-YpaNAJFJYzVk5nSPpUj78MwxnUK_QmA8Jti_WWmPCSSqFSG7xst2EC69EU5hegLiZD8OuPO0CBg475tNvSWMT5SmMrhfnYqr-zcMcbC9FHuBXAwSOh4Fcz_auEJG-LDbVg3dYNcpjnzQ2djc6ijmNejCxThLuFmhNiioW0R5BRbQSzKAVInVe3trnM5LHg9a_I6VtDOIQnevlR2aaO4A0QorKkdFDMxixIP9MzqnCP_GHPxzituU7SkZp01XfCqdlGDijzhkdTRIpxT-1DppKRf-lIOfZro9YMqrEMtTOzBWYl5ozZpgrFneb1FINJToAJH6Y1ryEcH-f_Sb2z1hXl_VqWqUh-gdYCztycGkfKf4S_bPOIg4AznQcPaj29HnnEPVNBT9hWXiglf_sM1LvTMlHoLCAHif0q2Tctenty6Swcl5YuvXBLdKxoXaG1mcwgZc2wAGNA8aJiZj7TvaL6A"
+        },
+        {
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e6",
+          "version": 9007199254740991,
+          "plaintext_utf8": "{\"title\":\"Item sintético na maior versão\",\"kind\":\"note\",\"username\":\"\",\"password\":\"\",\"url\":\"\",\"note\":\"\"}",
+          "nonce": "2CVYmNGvCxr5hnXQ",
+          "envelope": "AdglWJjRrwsa-YZ10Js525r6haprzTCbN1ftQd9CpGtp7_ZDrEZCEVmd9DeuxDyqiXoXKmA_QxL3vYCbDISZp7ak1Rlz4yIgw3r3c4wNH9nQCjFZs22qqDVp8k8YRlbLY5NbDz9qfdus3vhEKpjBzdR7qFj9IVun8gj3797dbE7wPUh8k9fN1-ZFTCthgBbaB4Qq0IC7bnBJPWGFMp3GWaO-WH8PHl7KnL8mHLpVq8JOKxLdtwBcFQzU-_JFLb86FRwdI3xea1E-ISJQ1CmxWuHpwJmAokWrIHL0qaYcnZZwYgSYUhZ4ufA-QF7VklCml3pGsXit_WoL5QzUa9yPGQgUxuaG5M0xwcG-K-5i6SDZmTs8QTvO_5kxymvd"
+        }
+      ]
+    },
+    "b": {
+      "account_id": "0198c3a0-0000-7000-8000-0000000000b1",
+      "vault_id": "0198c3a0-0000-7000-8000-0000000000b2",
+      "vault_key": "CtBkZZndZSjM5_7cTSMtOcErM8bBjsLwGW6On7OG1Q0",
+      "items_key": "7JhA-TW8MybI2e1JcCDL7JQf-j8rH8jxrztcps7LUyo",
+      "key_proof": "U1-ou87bLFH0g0eVvZDFvESMas6bS7V7twqVwBCsAf4",
+      "key_proof_hash": "a4fXeCXWCRhRn9GSREZR8EqXFWyZxJgSiTmYd91pvyk",
+      "senha": {
+        "password": "outra frase sintética do cofre B",
+        "salt": "K-8xc-CDko1HQNqujksx7Q",
+        "argon_salt": "z3K-jan4e13AsQq4jy_lSFm66wxpFLiQ7rg3VzHnRJM",
+        "root": "F7y_rNQufIe24UYvXb-cKGW4k3h9nciFK5fuO4fkwG0",
+        "wrapping_key": "DGpqa-2Vx85rpR0JBgcv_SC8Byb6F6h-xhJU3lXnQ6M",
+        "verifier": "L6CKVylaBDZEFr7NRDRzz4EQ1uy8jri883DcIJcRv0E",
+        "verifier_hash": "uWP65IlsX24wM4lwyAuu-3vvaTSOkb9-YHGisFFwWeU",
+        "nonce": "cV1ZjPu9WfTyZj8F",
+        "envelope": "AXFdWYz7vVn08mY_BUeFVQBjXP5GGbK2skAYXWx3VO_93DHYM7bOa2kDAZCOQoKQT9dx6QH8E03PUeB_mQ"
+      },
+      "recuperacao": {
+        "secret": "7bpPlSUAdWZQxBOdky6CBmeYiNs",
+        "written": "XPX4-Z595-01TP-CM64-2EES-6BM2-0SKS-H26V-QJ6M",
+        "wrapping_key": "FR_qM_wFkZRHh-NeFpm3aUVDpDGNlrVf6RGpr9ibORE",
+        "verifier": "wKqH1rFr4a2AGD5LGVGvZK9y7SKdM5TbDF7vU90ReY4",
+        "verifier_hash": "D8xPD3LIPgUWRXNj3QHKxivH1WkiFIEjZBcdz8niNag",
+        "nonce": "MelzeHJlynv6uzcK",
+        "envelope": "ATHpc3hyZcp7-rs3CgI__oewgwmdRP1mWObORWvBZCj5_pygS9K3HQwWlewTHWQOmKjRYMdoKPNe_VKGQQ"
+      },
+      "itens": [
+        {
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e9",
+          "version": 1,
+          "plaintext_utf8": "{\"title\":\"Item sintético de B\",\"kind\":\"login\",\"username\":\"\",\"password\":\"Outra-Sintetica-5521\",\"url\":\"\",\"note\":\"\"}",
+          "nonce": "cW5ysQMcBm5wX82o",
+          "envelope": "AXFucrEDHAZucF_NqIgQTOJlXLO7lLn7OAflsNpDGM0mFgGAVHofrWzc78gN6m1AJwDaMGiqxN6Wm-RQUHzCoEXzGjyq3b4gx65vgCMudnaFZ0E_OrejlXTwb_4hdOT7vaMIMKEgEqCpzGHZITZDD_W-Cy1-lo4r59xXQ9_-7k-NUu8vsN7fxLq8YasHxCC3eXU8ZYgAmEZI7I-goiyHeDufx48sYG4hkj102OJB0mdglogzIRDiEcorLSKQ84kWAY1IDtEmI2nsNHPWcPmJP-tixKhyAqHdNCog88oVO1v2eA7Y9OeV22i0ESy65HV4ZBLW0D35JiOZXmFeG4xXFvMXvAxtoUkHtAWf2lQRwKr0dB3YL6tyV0pWeeAQ"
+        }
+      ]
+    }
+  },
+  "senhas_equivalentes": [
+    {
+      "nome": "acento composto e decomposto",
+      "cofre": "a",
+      "passwords": [
+        "café da manhã sintético",
+        "café da manhã sintético"
+      ],
+      "salt": "1HpMdh3ZYC0YqKPHUlt2JA",
+      "root": "_ZWQzO4uYWTdpV8eQUJGxqctSoByX1j6qUCM_UB3-Eo"
+    },
+    {
+      "nome": "espaço comum e não separável",
+      "cofre": "a",
+      "passwords": [
+        "frase com espacos sinteticos",
+        "frase com espacos sinteticos"
+      ],
+      "salt": "HVnP0CQZLb8SMa-_nz6f4w",
+      "root": "uO2z0zc6IgBO7ZbE3pPHoxDSt8ii8liQFqlNhaacXtw"
+    }
+  ],
+  "chaves_equivalentes": [
+    {
+      "nome": "minúsculas e sem hifens",
+      "cofre": "a",
+      "written": "9j6gh2g5n01bmtpj7x0sn1hzsm9k94dtfxpx"
+    },
+    {
+      "nome": "O no lugar de zero e L no lugar de um",
+      "cofre": "a",
+      "written": "9J6G-H2G5-NOLB-MTPJ-7XOS-NLHZ-SM9K-94DT-FXPX"
+    },
+    {
+      "nome": "i minúsculo no lugar de um, com espaços",
+      "cofre": "a",
+      "written": " 9J6G H2G5 N0iB MTPJ 7X0S NiHZ SM9K 94DT FXPX "
+    }
+  ],
+  "sal_preso_ao_dono": {
+    "password": "frase sintética repetida em três cofres",
+    "salt": "vDObQpZwN0wc6ktZZY1jeg",
+    "donos": [
+      {
+        "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+        "vault_id": "0198c3a0-0000-7000-8000-0000000000a2",
+        "argon_salt": "Bp0iVFtDKXHMzkwkLbLL3rtB6CroPa184XY7qmcejQQ",
+        "root": "Q6iprJmN-KCcPSJ1uGFyySe2aqVBXM7hyMt-SzQxmAQ"
+      },
+      {
+        "account_id": "0198c3a0-0000-7000-8000-0000000000b1",
+        "vault_id": "0198c3a0-0000-7000-8000-0000000000b2",
+        "argon_salt": "CBdYC8kV41Dr0UAlIN7jJ6hJCJ9MZKQqDw19xc_7Zbo",
+        "root": "RR4p_aFAGvw3o-2VdyPt9tF6Ycg_Xtygtbz1M9hEOdw"
+      },
+      {
+        "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+        "vault_id": "0198c3a0-0000-7000-8000-0000000000a3",
+        "argon_salt": "AvyDRGTS0qmTQnZLUjjkmKf8ZDNdrINLQaGROji6C8Q",
+        "root": "U6NvhQm31166vQ3bcY8sMkXCrkl2mNHdTEdDYURwung"
+      }
+    ]
+  },
+  "aceitas": [
+    {
+      "nome": "trocar a senha com verificador e prova",
+      "operacao": "trocar_envelope_no_servidor",
+      "cofre": "a",
+      "via": "senha",
+      "verifier": "S3CaZwel7TAzfLjgqDZW-Uvh3LW7Usp2f5QjGEO5IT0",
+      "proof": "IAX2KtcfNq8iW2Wza33NjnXsQZ-rwzGLKPFCLjUS_D4"
+    },
+    {
+      "nome": "recuperar com verificador e prova",
+      "operacao": "trocar_envelope_no_servidor",
+      "cofre": "a",
+      "via": "recuperacao",
+      "verifier": "XwLTcVbGfVdBEsXEgKq0OHcQqZraXugP3GS8gla2gz4",
+      "proof": "IAX2KtcfNq8iW2Wza33NjnXsQZ-rwzGLKPFCLjUS_D4"
+    },
+    {
+      "nome": "configurar de novo com vault_id novo",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a3"
+    },
+    {
+      "nome": "terceira configuração com vault_id novo",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        },
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a3"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a4"
+    },
+    {
+      "nome": "configurar com vault_id novo depois do recomeço",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        },
+        {
+          "acao": "confirmar"
+        },
+        {
+          "acao": "recomecar"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a3"
+    },
+    {
+      "nome": "consulta com formato e custo aceitos",
+      "operacao": "conferir_consulta",
+      "cofre": "a",
+      "format": 1,
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16
+    },
+    {
+      "nome": "identificadores em maiúsculas são reescritos",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "account_id": "0198C3A0-0000-7000-8000-0000000000A1",
+      "vault_id": "0198C3A0-0000-7000-8000-0000000000A2",
+      "item_id": "0198C3A0-0000-7000-8000-0000000000E1",
+      "version": 1,
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "plaintext_utf8": "{\"title\":\"Portal sintético da faculdade\",\"kind\":\"login\",\"username\":\"pessoa.sintetica\",\"password\":\"Senha-Sintetica-9137\",\"url\":\"https://portal.exemplo.invalid\",\"note\":\"\"}"
+    },
+    {
+      "nome": "item no teto de tamanho",
+      "operacao": "ida_e_volta",
+      "cofre": "a",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e7",
+      "version": 1,
+      "nonce": "Gv1bQZSZuODLt4DT",
+      "plaintext_length": 32767,
+      "envelope_length": 32797,
+      "envelope_sha256": "YfwE7BgXGgP9oJ0EpMvBRk5gzuPkdCA2TxWJ2KXFwfY"
+    }
+  ],
+  "recusas": [
+    {
+      "nome": "chave de outra conta digitada",
+      "operacao": "ler_chave",
+      "cofre": "b",
+      "written": "9J6G-H2G5-N01B-MTPJ-7X0S-N1HZ-SM9K-94DT-FXPX",
+      "motivo": "conferencia_nao_bate"
+    },
+    {
+      "nome": "chave de outra conta no servidor",
+      "operacao": "conferir_no_servidor",
+      "cofre": "b",
+      "via": "recuperacao",
+      "root": "TI0IigWoArpq0j9BmoY_zRM0kbo",
+      "verifier_hash": "D8xPD3LIPgUWRXNj3QHKxivH1WkiFIEjZBcdz8niNag",
+      "motivo": "verificador_recusado"
+    },
+    {
+      "nome": "chave de outra conta no envelope",
+      "operacao": "abrir_envelope",
+      "cofre": "b",
+      "via": "recuperacao",
+      "root": "TI0IigWoArpq0j9BmoY_zRM0kbo",
+      "envelope": "ATHpc3hyZcp7-rs3CgI__oewgwmdRP1mWObORWvBZCj5_pygS9K3HQwWlewTHWQOmKjRYMdoKPNe_VKGQQ",
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "envelope movido para outra conta",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "recuperacao",
+      "root": "TI0IigWoArpq0j9BmoY_zRM0kbo",
+      "envelope": "AYRoBOQHOI6M-hi3MBYZxMVPXGDdV_PKfZUS7b_Uz_ns-3gtmE8HVDoZqnI4jl0gmUn5Dp0jtJED1rHxqQ",
+      "motivo": "nao_autentico",
+      "account_id": "0198c3a0-0000-7000-8000-0000000000b1"
+    },
+    {
+      "nome": "envelope movido para outro cofre",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "recuperacao",
+      "root": "TI0IigWoArpq0j9BmoY_zRM0kbo",
+      "envelope": "AYRoBOQHOI6M-hi3MBYZxMVPXGDdV_PKfZUS7b_Uz_ns-3gtmE8HVDoZqnI4jl0gmUn5Dp0jtJED1rHxqQ",
+      "motivo": "nao_autentico",
+      "vault_id": "0198c3a0-0000-7000-8000-0000000000b2"
+    },
+    {
+      "nome": "envelope da senha aberto como recuperação",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "recuperacao",
+      "root": "CyS9Vv0nqnZf65_dw5BYCt-kpY-RdPoQTS2r3sOCviU",
+      "envelope": "AY1_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSg",
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "o verificador não abre o Cofre",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "recuperacao",
+      "root": "XwLTcVbGfVdBEsXEgKq0OHcQqZraXugP3GS8gla2gz4",
+      "envelope": "AYRoBOQHOI6M-hi3MBYZxMVPXGDdV_PKfZUS7b_Uz_ns-3gtmE8HVDoZqnI4jl0gmUn5Dp0jtJED1rHxqQ",
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "envelope com um bit trocado",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "senha",
+      "root": "CyS9Vv0nqnZf65_dw5BYCt-kpY-RdPoQTS2r3sOCviU",
+      "envelope": "AY1_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSw",
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "nonce trocado",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "senha",
+      "root": "CyS9Vv0nqnZf65_dw5BYCt-kpY-RdPoQTS2r3sOCviU",
+      "envelope": "AYx_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSg",
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "versão de formato desconhecida",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "senha",
+      "root": "CyS9Vv0nqnZf65_dw5BYCt-kpY-RdPoQTS2r3sOCviU",
+      "envelope": "Ao1_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSg",
+      "motivo": "versao_desconhecida"
+    },
+    {
+      "nome": "envelope cortado",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "senha",
+      "root": "CyS9Vv0nqnZf65_dw5BYCt-kpY-RdPoQTS2r3sOCviU",
+      "envelope": "AY1_69guzdgZD6uwQt2kPgoU6qg",
+      "motivo": "envelope_invalido"
+    },
+    {
+      "nome": "senha errada",
+      "operacao": "abrir_com_senha",
+      "cofre": "a",
+      "password": "frase sintética errada de teste",
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "senha errada no servidor",
+      "operacao": "conferir_no_servidor",
+      "cofre": "a",
+      "via": "senha",
+      "root": "CSGYIk_XkD63wI8s2TnQx9Dhx948IlEpl3rlBylNqXk",
+      "verifier_hash": "S_0Dtwekb8iJSyDXqMEPqefOM3pKcsWxtMvcMDXbze4",
+      "motivo": "verificador_recusado"
+    },
+    {
+      "nome": "item servido como outra versão",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": 2,
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "item servido com outro identificador",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e2",
+      "version": 1,
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "item de outra conta",
+      "operacao": "abrir_item",
+      "cofre": "b",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": 1,
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "preenchimento inválido",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "Ae3O-AnCiFjpIyXRl_e1n4Efn6A9Ry7LIGB59QZ9oqh-zfq_xl0hcCelutUqhmsK6F2_jbOLVnAYvJaYEftYg9KGGDhy7skW3Swya0c9ymvILEYPwZOi6MZo7r2UiFTstfJ6Ut8mfoNqOuMeZuQkgssBUb0CJ4xkPfng_3WffwGrgnlggbte6ENEIohMM8yhhCGI4vR-s8Fi4aahFIQ8cr7CgCEHrRr1b0xKsanA2C4Nc2h_sdsxvWxJ0nrdH9HDWDVIjjXhCCaa0fO9Q0ss2ZhVbMjDe0fgeBjNa4LcNIBzhex6KtVumSpYxr8d6Bx3FDOE4oTKB5Xiv1be33Ls_k_UJNk_q8_Nt6Zk5tKm944tBjEsLsDmPQKMYDti",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e5",
+      "version": 1,
+      "motivo": "preenchimento_invalido"
+    },
+    {
+      "nome": "um caractere da chave trocado",
+      "operacao": "ler_chave",
+      "cofre": "a",
+      "written": "7J6G-H2G5-N01B-MTPJ-7X0S-N1HZ-SM9K-94DT-FXPX",
+      "motivo": "conferencia_nao_bate"
+    },
+    {
+      "nome": "chave curta",
+      "operacao": "ler_chave",
+      "cofre": "a",
+      "written": "9J6G-H2G5-N01B-MTPJ-7X0S-N1HZ-SM9K-94DT-",
+      "motivo": "chave_malformada"
+    },
+    {
+      "nome": "caractere fora do alfabeto",
+      "operacao": "ler_chave",
+      "cofre": "a",
+      "written": "UJ6G-H2G5-N01B-MTPJ-7X0S-N1HZ-SM9K-94DT-FXPX",
+      "motivo": "chave_malformada"
+    },
+    {
+      "nome": "item acima de 32 KiB",
+      "operacao": "fechar_item",
+      "cofre": "a",
+      "plaintext_length": 32768,
+      "motivo": "item_grande_demais"
+    },
+    {
+      "nome": "memória menor mandada pelo servidor",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 8192,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "uma passagem só",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 1,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "memória absurda",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 4194304,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "outro paralelismo",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 4,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "outro algoritmo",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2i",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "sal curto",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 8,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "raiz derivada com o sal sem o dono",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "senha",
+      "root": "cGt3o9GyO1WDkmJ9NHBSrekaJwO69vAkGcy-qxSloQw",
+      "envelope": "AY1_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSg",
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "raiz sem o dono no servidor",
+      "operacao": "conferir_no_servidor",
+      "cofre": "a",
+      "via": "senha",
+      "root": "cGt3o9GyO1WDkmJ9NHBSrekaJwO69vAkGcy-qxSloQw",
+      "verifier_hash": "S_0Dtwekb8iJSyDXqMEPqefOM3pKcsWxtMvcMDXbze4",
+      "motivo": "verificador_recusado"
+    },
+    {
+      "nome": "senha certa em outra conta",
+      "operacao": "abrir_com_senha",
+      "cofre": "a",
+      "account_id": "0198c3a0-0000-7000-8000-0000000000b1",
+      "password": "frase sintética do cofre de teste A",
+      "motivo": "nao_autentico"
+    },
+    {
+      "nome": "verificador certo sem a prova",
+      "operacao": "trocar_envelope_no_servidor",
+      "cofre": "a",
+      "via": "senha",
+      "verifier": "S3CaZwel7TAzfLjgqDZW-Uvh3LW7Usp2f5QjGEO5IT0",
+      "proof": null,
+      "motivo": "prova_recusada"
+    },
+    {
+      "nome": "verificador certo com a prova de outro Cofre",
+      "operacao": "trocar_envelope_no_servidor",
+      "cofre": "a",
+      "via": "senha",
+      "verifier": "S3CaZwel7TAzfLjgqDZW-Uvh3LW7Usp2f5QjGEO5IT0",
+      "proof": "U1-ou87bLFH0g0eVvZDFvESMas6bS7V7twqVwBCsAf4",
+      "motivo": "prova_recusada"
+    },
+    {
+      "nome": "recuperação sem a prova",
+      "operacao": "trocar_envelope_no_servidor",
+      "cofre": "a",
+      "via": "recuperacao",
+      "verifier": "XwLTcVbGfVdBEsXEgKq0OHcQqZraXugP3GS8gla2gz4",
+      "proof": null,
+      "motivo": "prova_recusada"
+    },
+    {
+      "nome": "o verificador no lugar da prova",
+      "operacao": "trocar_envelope_no_servidor",
+      "cofre": "a",
+      "via": "senha",
+      "verifier": "S3CaZwel7TAzfLjgqDZW-Uvh3LW7Usp2f5QjGEO5IT0",
+      "proof": "S3CaZwel7TAzfLjgqDZW-Uvh3LW7Usp2f5QjGEO5IT0",
+      "motivo": "prova_recusada"
+    },
+    {
+      "nome": "prova certa com verificador errado",
+      "operacao": "trocar_envelope_no_servidor",
+      "cofre": "a",
+      "via": "senha",
+      "verifier": "L6CKVylaBDZEFr7NRDRzz4EQ1uy8jri883DcIJcRv0E",
+      "proof": "IAX2KtcfNq8iW2Wza33NjnXsQZ-rwzGLKPFCLjUS_D4",
+      "motivo": "verificador_recusado"
+    },
+    {
+      "nome": "configurar de novo com o mesmo vault_id",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a2",
+      "motivo": "cofre_repetido"
+    },
+    {
+      "nome": "mesmo vault_id em maiúsculas",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        }
+      ],
+      "vault_id_novo": "0198C3A0-0000-7000-8000-0000000000A2",
+      "motivo": "cofre_repetido"
+    },
+    {
+      "nome": "configurar por cima de um Cofre confirmado",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        },
+        {
+          "acao": "confirmar"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a3",
+      "motivo": "cofre_ja_existe"
+    },
+    {
+      "nome": "vault_id aposentado por reconfiguração",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        },
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a3"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a2",
+      "motivo": "cofre_repetido"
+    },
+    {
+      "nome": "vault_id aposentado há duas reconfigurações",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        },
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a3"
+        },
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a4"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a2",
+      "motivo": "cofre_repetido"
+    },
+    {
+      "nome": "vault_id aposentado pelo recomeço",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        },
+        {
+          "acao": "confirmar"
+        },
+        {
+          "acao": "recomecar"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a2",
+      "motivo": "cofre_repetido"
+    },
+    {
+      "nome": "vault_id de antes do recomeço, já trocado por outro",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        },
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a3"
+        },
+        {
+          "acao": "confirmar"
+        },
+        {
+          "acao": "recomecar"
+        }
+      ],
+      "vault_id_novo": "0198c3a0-0000-7000-8000-0000000000a2",
+      "motivo": "cofre_repetido"
+    },
+    {
+      "nome": "vault_id aposentado em maiúsculas",
+      "operacao": "configurar_no_servidor",
+      "cofre": "a",
+      "passos": [
+        {
+          "acao": "configurar",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2"
+        },
+        {
+          "acao": "confirmar"
+        },
+        {
+          "acao": "recomecar"
+        }
+      ],
+      "vault_id_novo": "0198C3A0-0000-7000-8000-0000000000A2",
+      "motivo": "cofre_repetido"
+    },
+    {
+      "nome": "formato que o cliente não conhece, com o mesmo custo",
+      "operacao": "conferir_consulta",
+      "cofre": "a",
+      "format": 2,
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "versao_desconhecida"
+    },
+    {
+      "nome": "formato em texto",
+      "operacao": "conferir_consulta",
+      "cofre": "a",
+      "format": "1",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "versao_desconhecida"
+    },
+    {
+      "nome": "formato lógico",
+      "operacao": "conferir_consulta",
+      "cofre": "a",
+      "format": true,
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "versao_desconhecida"
+    },
+    {
+      "nome": "consulta sem formato",
+      "operacao": "conferir_consulta",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "versao_desconhecida"
+    },
+    {
+      "nome": "formato desconhecido é visto antes do custo",
+      "operacao": "conferir_consulta",
+      "cofre": "a",
+      "format": 2,
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 8192,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "versao_desconhecida"
+    },
+    {
+      "nome": "versão do algoritmo lógica",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": true,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "memória lógica",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": true,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "passagens lógicas",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": true,
+        "parallelism": 1,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "paralelismo lógico",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": true,
+        "salt_bytes": 16
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "tamanho do sal lógico",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": true
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "tamanho do sal declarado menor que o entregue",
+      "operacao": "derivar_com_custo",
+      "cofre": "a",
+      "kdf": {
+        "algorithm": "argon2id",
+        "version": 19,
+        "memory_kib": 131072,
+        "iterations": 3,
+        "parallelism": 1,
+        "salt_bytes": 8
+      },
+      "salt_bytes": 16,
+      "motivo": "custo_recusado"
+    },
+    {
+      "nome": "item do Cofre anterior no Cofre novo",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": 1,
+      "motivo": "nao_autentico",
+      "vault_id": "0198c3a0-0000-7000-8000-0000000000a3"
+    },
+    {
+      "nome": "versão zero",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": 0,
+      "motivo": "versao_invalida"
+    },
+    {
+      "nome": "versão negativa",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": -1,
+      "motivo": "versao_invalida"
+    },
+    {
+      "nome": "versão com fração",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": 1.5,
+      "motivo": "versao_invalida"
+    },
+    {
+      "nome": "versão em texto",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": "1",
+      "motivo": "versao_invalida"
+    },
+    {
+      "nome": "versão com zero à esquerda",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": "01",
+      "motivo": "versao_invalida"
+    },
+    {
+      "nome": "versão lógica",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": true,
+      "motivo": "versao_invalida"
+    },
+    {
+      "nome": "versão acima de 2^53-1",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "version": 9007199254740992,
+      "motivo": "versao_invalida"
+    },
+    {
+      "nome": "identificador sem hifens",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a00000700080000000000000e1",
+      "version": 1,
+      "motivo": "identificador_invalido"
+    },
+    {
+      "nome": "identificador entre chaves",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "{0198c3a0-0000-7000-8000-0000000000e1}",
+      "version": 1,
+      "motivo": "identificador_invalido"
+    },
+    {
+      "nome": "identificador com prefixo",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "urn:uuid:0198c3a0-0000-7000-8000-0000000000e1",
+      "version": 1,
+      "motivo": "identificador_invalido"
+    },
+    {
+      "nome": "identificador com espaço no fim",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1 ",
+      "version": 1,
+      "motivo": "identificador_invalido"
+    },
+    {
+      "nome": "identificador com letra fora do hexadecimal",
+      "operacao": "abrir_item",
+      "cofre": "a",
+      "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "item_id": "g198c3a0-0000-7000-8000-0000000000e1",
+      "version": 1,
+      "motivo": "identificador_invalido"
+    },
+    {
+      "nome": "conta fora da forma de UUID",
+      "operacao": "abrir_envelope",
+      "cofre": "a",
+      "via": "senha",
+      "root": "CyS9Vv0nqnZf65_dw5BYCt-kpY-RdPoQTS2r3sOCviU",
+      "envelope": "AY1_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSg",
+      "motivo": "identificador_invalido",
+      "account_id": "conta-1"
+    },
+    {
+      "nome": "envelope da chave com um byte a menos",
+      "operacao": "abrir_de_tamanho",
+      "cofre": "a",
+      "tipo": "chave",
+      "length": 60,
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "motivo": "tamanho_de_chave_invalido"
+    },
+    {
+      "nome": "envelope da chave com um byte a mais",
+      "operacao": "abrir_de_tamanho",
+      "cofre": "a",
+      "tipo": "chave",
+      "length": 62,
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "motivo": "tamanho_de_chave_invalido"
+    },
+    {
+      "nome": "envelope de item sem bloco",
+      "operacao": "abrir_de_tamanho",
+      "cofre": "a",
+      "tipo": "item",
+      "length": 29,
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "motivo": "tamanho_de_item_invalido"
+    },
+    {
+      "nome": "envelope de item com bloco incompleto",
+      "operacao": "abrir_de_tamanho",
+      "cofre": "a",
+      "tipo": "item",
+      "length": 284,
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "motivo": "tamanho_de_item_invalido"
+    },
+    {
+      "nome": "envelope de item com um byte a mais",
+      "operacao": "abrir_de_tamanho",
+      "cofre": "a",
+      "tipo": "item",
+      "length": 286,
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "motivo": "tamanho_de_item_invalido"
+    },
+    {
+      "nome": "envelope de item acima do teto",
+      "operacao": "abrir_de_tamanho",
+      "cofre": "a",
+      "tipo": "item",
+      "length": 33053,
+      "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+      "motivo": "item_grande_demais"
+    }
+  ],
+  "banco_copiado": {
+    "linhas": {
+      "vaults": [
+        {
+          "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000a2",
+          "format": 1,
+          "state": "confirmed",
+          "generation": 1,
+          "kdf": {
+            "algorithm": "argon2id",
+            "version": 19,
+            "memory_kib": 131072,
+            "iterations": 3,
+            "parallelism": 1,
+            "salt_bytes": 16
+          },
+          "key_proof_hash": "mgGKmezJkPBVhxDBBZC6aj2T21pvNIkBcdVNY-oC9U8",
+          "password_salt": "5EokRjaYinnkOz1Vf4bmtA",
+          "password_envelope": "AY1_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSg",
+          "password_verifier_hash": "S_0Dtwekb8iJSyDXqMEPqefOM3pKcsWxtMvcMDXbze4",
+          "recovery_envelope": "AYRoBOQHOI6M-hi3MBYZxMVPXGDdV_PKfZUS7b_Uz_ns-3gtmE8HVDoZqnI4jl0gmUn5Dp0jtJED1rHxqQ",
+          "recovery_verifier_hash": "XdncsAPpDDp-yqogw4V6LIpRxRgvO09IuVaWpdHUICs"
+        },
+        {
+          "account_id": "0198c3a0-0000-7000-8000-0000000000b1",
+          "vault_id": "0198c3a0-0000-7000-8000-0000000000b2",
+          "format": 1,
+          "state": "confirmed",
+          "generation": 1,
+          "kdf": {
+            "algorithm": "argon2id",
+            "version": 19,
+            "memory_kib": 131072,
+            "iterations": 3,
+            "parallelism": 1,
+            "salt_bytes": 16
+          },
+          "key_proof_hash": "a4fXeCXWCRhRn9GSREZR8EqXFWyZxJgSiTmYd91pvyk",
+          "password_salt": "K-8xc-CDko1HQNqujksx7Q",
+          "password_envelope": "AXFdWYz7vVn08mY_BUeFVQBjXP5GGbK2skAYXWx3VO_93DHYM7bOa2kDAZCOQoKQT9dx6QH8E03PUeB_mQ",
+          "password_verifier_hash": "uWP65IlsX24wM4lwyAuu-3vvaTSOkb9-YHGisFFwWeU",
+          "recovery_envelope": "ATHpc3hyZcp7-rs3CgI__oewgwmdRP1mWObORWvBZCj5_pygS9K3HQwWlewTHWQOmKjRYMdoKPNe_VKGQQ",
+          "recovery_verifier_hash": "D8xPD3LIPgUWRXNj3QHKxivH1WkiFIEjZBcdz8niNag"
+        }
+      ],
+      "vault_items": [
+        {
+          "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e1",
+          "version": 1,
+          "envelope": "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+          "deleted_at": null
+        },
+        {
+          "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e2",
+          "version": 3,
+          "envelope": "Adeb59JvxaPchXSMqPaMfNfTEx4owhxylcxiFRzwhEReX7VQ9APnIjHqpoa2U44UQhoF3bO5fvisK2Xn6chQ96CJ8ksXcw-wZzGFMcdB-oyozhn7XUlXubONKcoujVAqg3IJhRoxiOnlo2C_a8vhOR9dwMasF-VQHhXBZcYDHmIzLYcwWyenP4ya-lzj78eWBbHXVwy9NXt4nUtHwySYyKabOiyJmVFHWVCjSQB1EZ3_rc_PNBknmLryYrfFkYgccxPuhf82lkz7J1JfbgojoGqQG2zw5QeDCPfBIrRrCJmAsKSWEN7Jzs-bxHR0JMV5i94qOZInX8NWkYNTscBCo2AFyAWVXL5v1_IGhXKp0_lejrxlXJGFojBklvGl",
+          "deleted_at": null
+        },
+        {
+          "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e3",
+          "version": 1,
+          "envelope": "AR3luaNODe4zZnxEUctE6DsIBpLs98vQcjSEWswgwVcdOJKS6hzIBYh8G-Zl1vKIo4FcRPxGnF0lY9WCA6qOVIcbYw_x6MMP2Izv-vUaV-m4JKXDA4laUhOTXbG-v6owtN5TQ8LWvjcZJBpvJAdsylFoA85DLXRm4aZPNw8wA6CSGQpatTfIc0vkkUoSStQUdidyYVD9yFzrOPNAiERHNF0ecfEO2FRhorZFNa_Z7XatD2zqRFJik9meg0kgh3ZhtSLPYepephDS16sG5Rqb5BIeNkf9Uh11rkpmqj4P8uAkuvsz8ltIOD-Z0NU1fNTZ5CqLh4Rgbo_NY3fZjH2HIM_l9KLbwioBWDDBguM5DRReBwh8PkYi0pbQsyjk",
+          "deleted_at": null
+        },
+        {
+          "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e4",
+          "version": 1,
+          "envelope": "AeBGrq3nWk_2t1IEu5uznUHgWnSEPOVzlZTyjXxnUMpirWsPeWM5yYM35R0UUcTVZHDsUFIqTti62JLOX8tYB1RB1xZtzc7s_YzUfaiyoqwkc0acHaIAbwhMmTjV70SpeObG1VHsS_b8R1kS7UV_lZ32YDCQfLDyOk1c9lFMp1ibc3Vk1qnO6psN3xNKJZ2VSpO3k6zPY4CigYrn1E_m1PP7WiMzrOIF8zvKMAY8-ayMNsnDv8jrZfexpv-YpaNAJFJYzVk5nSPpUj78MwxnUK_QmA8Jti_WWmPCSSqFSG7xst2EC69EU5hegLiZD8OuPO0CBg475tNvSWMT5SmMrhfnYqr-zcMcbC9FHuBXAwSOh4Fcz_auEJG-LDbVg3dYNcpjnzQ2djc6ijmNejCxThLuFmhNiioW0R5BRbQSzKAVInVe3trnM5LHg9a_I6VtDOIQnevlR2aaO4A0QorKkdFDMxixIP9MzqnCP_GHPxzituU7SkZp01XfCqdlGDijzhkdTRIpxT-1DppKRf-lIOfZro9YMqrEMtTOzBWYl5ozZpgrFneb1FINJToAJH6Y1ryEcH-f_Sb2z1hXl_VqWqUh-gdYCztycGkfKf4S_bPOIg4AznQcPaj29HnnEPVNBT9hWXiglf_sM1LvTMlHoLCAHif0q2Tctenty6Swcl5YuvXBLdKxoXaG1mcwgZc2wAGNA8aJiZj7TvaL6A",
+          "deleted_at": null
+        },
+        {
+          "account_id": "0198c3a0-0000-7000-8000-0000000000a1",
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e6",
+          "version": 9007199254740991,
+          "envelope": "AdglWJjRrwsa-YZ10Js525r6haprzTCbN1ftQd9CpGtp7_ZDrEZCEVmd9DeuxDyqiXoXKmA_QxL3vYCbDISZp7ak1Rlz4yIgw3r3c4wNH9nQCjFZs22qqDVp8k8YRlbLY5NbDz9qfdus3vhEKpjBzdR7qFj9IVun8gj3797dbE7wPUh8k9fN1-ZFTCthgBbaB4Qq0IC7bnBJPWGFMp3GWaO-WH8PHl7KnL8mHLpVq8JOKxLdtwBcFQzU-_JFLb86FRwdI3xea1E-ISJQ1CmxWuHpwJmAokWrIHL0qaYcnZZwYgSYUhZ4ufA-QF7VklCml3pGsXit_WoL5QzUa9yPGQgUxuaG5M0xwcG-K-5i6SDZmTs8QTvO_5kxymvd",
+          "deleted_at": null
+        },
+        {
+          "account_id": "0198c3a0-0000-7000-8000-0000000000b1",
+          "item_id": "0198c3a0-0000-7000-8000-0000000000e9",
+          "version": 1,
+          "envelope": "AXFucrEDHAZucF_NqIgQTOJlXLO7lLn7OAflsNpDGM0mFgGAVHofrWzc78gN6m1AJwDaMGiqxN6Wm-RQUHzCoEXzGjyq3b4gx65vgCMudnaFZ0E_OrejlXTwb_4hdOT7vaMIMKEgEqCpzGHZITZDD_W-Cy1-lo4r59xXQ9_-7k-NUu8vsN7fxLq8YasHxCC3eXU8ZYgAmEZI7I-goiyHeDufx48sYG4hkj102OJB0mdglogzIRDiEcorLSKQ84kWAY1IDtEmI2nsNHPWcPmJP-tixKhyAqHdNCog88oVO1v2eA7Y9OeV22i0ESy65HV4ZBLW0D35JiOZXmFeG4xXFvMXvAxtoUkHtAWf2lQRwKr0dB3YL6tyV0pWeeAQ",
+          "deleted_at": null
+        }
+      ]
+    },
+    "valores_cifrados": [
+      "AY1_69guzdgZD6uwQt2kPgoU6qjJ0Lc4HT6xwZ9YeOYUHxKRtfuavqMXi5TMBtRSwzKhSK1sPJBLhqHqSg",
+      "AYRoBOQHOI6M-hi3MBYZxMVPXGDdV_PKfZUS7b_Uz_ns-3gtmE8HVDoZqnI4jl0gmUn5Dp0jtJED1rHxqQ",
+      "AXEwqmDOqhAu6eqtETnaLPIVZvkg_maBlCaNVcbo5KP0N75CUM4W7i8nLRZRpAeuB4prHxA8s4zKQd2pj_91vtvOkhqjU53fOPcMotLdS6FJCMB3zQ5AXItGvMe9sD-q-axB9FWvKa0iGMyOrKFD9dHrQ5rwsAX9ENVsaYr4rwqoNj62z3JUILgj-epg1Of0a-6MgCa0JdXNLCTUYTtPERS5X_K1qWIqvA3sJr2t-UT2F9wvLbroBqQ06Rj7TQFSJCIcARsR_wf-co9IKJ0z1YxbpnsTnuQ-TPEt4VHXWoz3uXE-cJYqpsBPCNfWhrbM-kwoc13aWyCIuB9w0PpULRqkrja85FcWiQGALgzkeN9WkSNZ1gb24XjULv5G",
+      "Adeb59JvxaPchXSMqPaMfNfTEx4owhxylcxiFRzwhEReX7VQ9APnIjHqpoa2U44UQhoF3bO5fvisK2Xn6chQ96CJ8ksXcw-wZzGFMcdB-oyozhn7XUlXubONKcoujVAqg3IJhRoxiOnlo2C_a8vhOR9dwMasF-VQHhXBZcYDHmIzLYcwWyenP4ya-lzj78eWBbHXVwy9NXt4nUtHwySYyKabOiyJmVFHWVCjSQB1EZ3_rc_PNBknmLryYrfFkYgccxPuhf82lkz7J1JfbgojoGqQG2zw5QeDCPfBIrRrCJmAsKSWEN7Jzs-bxHR0JMV5i94qOZInX8NWkYNTscBCo2AFyAWVXL5v1_IGhXKp0_lejrxlXJGFojBklvGl",
+      "AR3luaNODe4zZnxEUctE6DsIBpLs98vQcjSEWswgwVcdOJKS6hzIBYh8G-Zl1vKIo4FcRPxGnF0lY9WCA6qOVIcbYw_x6MMP2Izv-vUaV-m4JKXDA4laUhOTXbG-v6owtN5TQ8LWvjcZJBpvJAdsylFoA85DLXRm4aZPNw8wA6CSGQpatTfIc0vkkUoSStQUdidyYVD9yFzrOPNAiERHNF0ecfEO2FRhorZFNa_Z7XatD2zqRFJik9meg0kgh3ZhtSLPYepephDS16sG5Rqb5BIeNkf9Uh11rkpmqj4P8uAkuvsz8ltIOD-Z0NU1fNTZ5CqLh4Rgbo_NY3fZjH2HIM_l9KLbwioBWDDBguM5DRReBwh8PkYi0pbQsyjk",
+      "AeBGrq3nWk_2t1IEu5uznUHgWnSEPOVzlZTyjXxnUMpirWsPeWM5yYM35R0UUcTVZHDsUFIqTti62JLOX8tYB1RB1xZtzc7s_YzUfaiyoqwkc0acHaIAbwhMmTjV70SpeObG1VHsS_b8R1kS7UV_lZ32YDCQfLDyOk1c9lFMp1ibc3Vk1qnO6psN3xNKJZ2VSpO3k6zPY4CigYrn1E_m1PP7WiMzrOIF8zvKMAY8-ayMNsnDv8jrZfexpv-YpaNAJFJYzVk5nSPpUj78MwxnUK_QmA8Jti_WWmPCSSqFSG7xst2EC69EU5hegLiZD8OuPO0CBg475tNvSWMT5SmMrhfnYqr-zcMcbC9FHuBXAwSOh4Fcz_auEJG-LDbVg3dYNcpjnzQ2djc6ijmNejCxThLuFmhNiioW0R5BRbQSzKAVInVe3trnM5LHg9a_I6VtDOIQnevlR2aaO4A0QorKkdFDMxixIP9MzqnCP_GHPxzituU7SkZp01XfCqdlGDijzhkdTRIpxT-1DppKRf-lIOfZro9YMqrEMtTOzBWYl5ozZpgrFneb1FINJToAJH6Y1ryEcH-f_Sb2z1hXl_VqWqUh-gdYCztycGkfKf4S_bPOIg4AznQcPaj29HnnEPVNBT9hWXiglf_sM1LvTMlHoLCAHif0q2Tctenty6Swcl5YuvXBLdKxoXaG1mcwgZc2wAGNA8aJiZj7TvaL6A",
+      "AdglWJjRrwsa-YZ10Js525r6haprzTCbN1ftQd9CpGtp7_ZDrEZCEVmd9DeuxDyqiXoXKmA_QxL3vYCbDISZp7ak1Rlz4yIgw3r3c4wNH9nQCjFZs22qqDVp8k8YRlbLY5NbDz9qfdus3vhEKpjBzdR7qFj9IVun8gj3797dbE7wPUh8k9fN1-ZFTCthgBbaB4Qq0IC7bnBJPWGFMp3GWaO-WH8PHl7KnL8mHLpVq8JOKxLdtwBcFQzU-_JFLb86FRwdI3xea1E-ISJQ1CmxWuHpwJmAokWrIHL0qaYcnZZwYgSYUhZ4ufA-QF7VklCml3pGsXit_WoL5QzUa9yPGQgUxuaG5M0xwcG-K-5i6SDZmTs8QTvO_5kxymvd",
+      "AXFdWYz7vVn08mY_BUeFVQBjXP5GGbK2skAYXWx3VO_93DHYM7bOa2kDAZCOQoKQT9dx6QH8E03PUeB_mQ",
+      "ATHpc3hyZcp7-rs3CgI__oewgwmdRP1mWObORWvBZCj5_pygS9K3HQwWlewTHWQOmKjRYMdoKPNe_VKGQQ",
+      "AXFucrEDHAZucF_NqIgQTOJlXLO7lLn7OAflsNpDGM0mFgGAVHofrWzc78gN6m1AJwDaMGiqxN6Wm-RQUHzCoEXzGjyq3b4gx65vgCMudnaFZ0E_OrejlXTwb_4hdOT7vaMIMKEgEqCpzGHZITZDD_W-Cy1-lo4r59xXQ9_-7k-NUu8vsN7fxLq8YasHxCC3eXU8ZYgAmEZI7I-goiyHeDufx48sYG4hkj102OJB0mdglogzIRDiEcorLSKQ84kWAY1IDtEmI2nsNHPWcPmJP-tixKhyAqHdNCog88oVO1v2eA7Y9OeV22i0ESy65HV4ZBLW0D35JiOZXmFeG4xXFvMXvAxtoUkHtAWf2lQRwKr0dB3YL6tyV0pWeeAQ"
+    ],
+    "textos_que_nao_podem_aparecer": [
+      "Portal sintético da faculdade",
+      "portal.exemplo.invalid",
+      "pessoa.sintetica",
+      "Senha-Sintetica-9137",
+      "Nota segura sintética",
+      "código de teste 0042",
+      "Item sintético de B",
+      "Outra-Sintetica-5521",
+      "frase sintética do cofre de teste A",
+      "9J6G-H2G5-N01B-MTPJ-7X0S-N1HZ-SM9K-94DT-FXPX",
+      "outra frase sintética do cofre B",
+      "XPX4-Z595-01TP-CM64-2EES-6BM2-0SKS-H26V-QJ6M"
+    ],
+    "segredos_que_nao_podem_aparecer": [
+      "Xf0JxkQc1vgr7ZPmHldLjbVmjpbq3Ff2RssD0F86a-k",
+      "7Tdg5uEX8oVDOL355Q9T0CWKJfUDKd97k3WQRIXLhpg",
+      "CyS9Vv0nqnZf65_dw5BYCt-kpY-RdPoQTS2r3sOCviU",
+      "Ihr7K28lsg2K13OK7h_1Z1qCRP40g24AP5oknkO9dH4",
+      "S3CaZwel7TAzfLjgqDZW-Uvh3LW7Usp2f5QjGEO5IT0",
+      "TI0IigWoArpq0j9BmoY_zRM0kbo",
+      "0pBewb-U2zu7tNXExMbqg1OoFlkkWTNx3QR7iUtFMmk",
+      "XwLTcVbGfVdBEsXEgKq0OHcQqZraXugP3GS8gla2gz4",
+      "IAX2KtcfNq8iW2Wza33NjnXsQZ-rwzGLKPFCLjUS_D4",
+      "CtBkZZndZSjM5_7cTSMtOcErM8bBjsLwGW6On7OG1Q0",
+      "7JhA-TW8MybI2e1JcCDL7JQf-j8rH8jxrztcps7LUyo",
+      "F7y_rNQufIe24UYvXb-cKGW4k3h9nciFK5fuO4fkwG0",
+      "DGpqa-2Vx85rpR0JBgcv_SC8Byb6F6h-xhJU3lXnQ6M",
+      "L6CKVylaBDZEFr7NRDRzz4EQ1uy8jri883DcIJcRv0E",
+      "7bpPlSUAdWZQxBOdky6CBmeYiNs",
+      "FR_qM_wFkZRHh-NeFpm3aUVDpDGNlrVf6RGpr9ibORE",
+      "wKqH1rFr4a2AGD5LGVGvZK9y7SKdM5TbDF7vU90ReY4",
+      "U1-ou87bLFH0g0eVvZDFvESMas6bS7V7twqVwBCsAf4"
+    ]
+  }
+}
