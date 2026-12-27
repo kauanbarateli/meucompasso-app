@@ -1,0 +1,3 @@
+# Acesso público com conta obrigatória
+
+Qualquer pessoa poderá criar uma conta por e-mail e senha e acessar o Meu Compasso imediatamente, sem lista de espera ou convite. A identificação antecede a abertura do Painel. A primeira tarefa fica depois da autenticação. As permissões para serviços externos e a configuração do Cofre são independentes. Proposta para a prova técnica. Permitir captura imediata com sessão válida. Tratar a posse do endereço como uma verificação separada e só habilitar alertas por e-mail após essa etapa. Testar endereço incorreto, troca de endereço, confirmação repetida, retomada e recuperação de acesso antes da distribuição pública.
