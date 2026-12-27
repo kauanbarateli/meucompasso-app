@@ -1,0 +1,5 @@
+provas/foco-sonda-sessao-296 (8a11c7fc2272326d83e647e753b4630bac5cc0f5): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 88 s, 0 passaram, 2 falharam, 0 pulados
+  2x [next] estudos.spec.ts › cria o plano até a prova, mostra a prévia e fixa uma sessão ⇒ linha 135: Error: expect(received).toBe(expected) // Object.is equality Expected: "SONDA" Received: "r1:registrar:o18/0 avisa1 J:r1 r1:registrar:o18/0 pede:r1:oc0 J:r1 r1:registrar:o18/0" 133 | await page.keyboard.press("Escape"); 134 | await page.waitForTimeout(500); > 135 | expect(await page.evalu
