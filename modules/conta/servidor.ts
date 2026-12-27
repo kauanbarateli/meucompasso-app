@@ -5,12 +5,19 @@ import type { Banco } from "@app/servidor/banco";
 import type { Identidade } from "@app/servidor/identidade";
 import {
   type Comando,
+  type Contexto,
   definirServidor,
   type LeitorDeConta,
   type Transacao,
 } from "@app/servidor/modulo";
 import { sql } from "kysely";
-import { type Cadastro, RECUPERACAO_SEGUNDOS, recusaDeFuso, trocaDeFuso } from "./contrato.ts";
+import {
+  type Cadastro,
+  RECUPERACAO_SEGUNDOS,
+  recusaDeFuso,
+  semEntrada,
+  trocaDeFuso,
+} from "./contrato.ts";
 import { type Conta, FUSO_DE_RESERVA, recusaDaSenha, regiaoConhecida } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
 import { aparelhosNaCopia } from "./lib/aparelhos-na-copia.ts";
@@ -19,6 +26,7 @@ import { conta } from "./lib/entidade.ts";
 import { fusoDaConta } from "./lib/fuso-da-conta.ts";
 import { inventario } from "./lib/inventario.ts";
 import { minhaConta } from "./lib/minha-conta.ts";
+import { editarPerfil, lerPerfil } from "./lib/perfil.ts";
 import { ehComumNoBrasil } from "./lib/senhas-comuns-br.ts";
 import { SENHAS_VAZADAS } from "./lib/senhas-vazadas.ts";
 import { tabelas } from "./lib/tabelas.ts";
@@ -50,6 +58,30 @@ async function criar(banco: Transacao, { titular, fuso: regiao }: Conta, agora: 
     .insertInto("accounts")
     .values({ owner_id: titular, version: 1, timezone: fuso(regiao), created_at: agora })
     .execute();
+  await sql`INSERT INTO account_profiles (owner_id) VALUES (${titular})`.execute(banco);
+}
+
+async function lerPerfilParaCopia(contexto: Parameters<typeof lerPerfil>[0]) {
+  const perfil = await lerPerfil(contexto);
+  return perfil ? { name: perfil.name, photo_id: perfil.photo_id } : null;
+}
+
+/** Remove os dados deste módulo; a exclusão da conta é responsabilidade do fluxo completo. */
+export async function excluirDoTitular({ banco, titular }: Pick<Contexto, "banco" | "titular">) {
+  await sql`DELETE FROM account_profiles WHERE owner_id = ${titular}`.execute(banco);
+  await sql`UPDATE stored_objects SET current_key = NULL, current_version_id = NULL, current_sequence = NULL
+    WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(banco);
+  await sql`DELETE FROM stored_versions WHERE owner_id = ${titular} AND object_id IN
+    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
+    banco,
+  );
+  await sql`DELETE FROM stored_keys WHERE owner_id = ${titular} AND object_id IN
+    (SELECT id FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil')`.execute(
+    banco,
+  );
+  await sql`DELETE FROM stored_objects WHERE owner_id = ${titular} AND purpose = 'foto_perfil'`.execute(
+    banco,
+  );
 }
 
 /** Trocar de fuso e recusar a sugestão são só do aplicativo: nenhum cliente autorizado faz. */
@@ -65,12 +97,41 @@ export const contaNoServidor = {
     id: "conta",
     inventario,
     rotulosDeCapacidade: { "conta.ler": "Ler os dados da conta" },
+    finalidadesDeArquivo: {
+      foto_perfil: {
+        tamanhoMaximo: 10_000_000,
+        imagem: true,
+        tipos: ["image/jpeg", "image/png"],
+        ladoMaximo: 1024,
+      },
+    },
     comandos: {
       mudarAparencia,
+      editarPerfil,
       trocarFuso: editarConta(trocaDeFuso),
       recusarFuso: editarConta(recusaDeFuso),
     },
-    consultas: { minhaConta, fusoDaConta },
+    consultas: {
+      minhaConta,
+      fusoDaConta,
+      perfilDaConta: {
+        soNoAplicativo: true,
+        entrada: semEntrada,
+        carregar: lerPerfil,
+        montar: (perfil) =>
+          perfil
+            ? {
+                id: perfil.owner_id,
+                version: perfil.version,
+                name: perfil.name,
+                email: perfil.email,
+                fuso: perfil.fuso,
+                photo_id: perfil.photo_id,
+                links: perfil.links,
+              }
+            : null,
+      },
+    },
     dadosDaConta: {
       partesAdicionais: [aparelhosNaCopia],
       leitura: {
@@ -94,6 +155,26 @@ export const contaNoServidor = {
             },
             transparency: { rotulo: "Transparência" },
             reduce_motion: { rotulo: "Reduzir movimento" },
+          },
+        },
+        perfil: {
+          titulo: "Perfil",
+          arquivo: "perfil",
+          campos: {
+            name: { rotulo: "Nome de exibição" },
+            photo_id: { rotulo: "Foto", formato: "arquivo-da-copia" },
+          },
+        },
+        atalhos: {
+          titulo: "Atalhos pessoais",
+          arquivo: "atalhos-pessoais",
+          campos: {
+            type: {
+              rotulo: "Tipo",
+              codigos: ["portfolio", "linkedin", "instagram"],
+              valores: { portfolio: "Portfólio", linkedin: "LinkedIn", instagram: "Instagram" },
+            },
+            url: { rotulo: "Endereço" },
           },
         },
         aceites: {
@@ -134,14 +215,17 @@ export const contaNoServidor = {
             .orderBy("accepted_at")
             .orderBy("document")
             .execute(),
+          perfil: await lerPerfilParaCopia({ banco, titular }),
+          atalhos: (await lerPerfil({ banco, titular }))?.links ?? [],
         };
       },
       /**
        * Por último: os registros de todos os módulos apontam para a conta. Os aceites saem
        * juntos. A pessoa não apaga a tabela: só esta função, e só a conta da transação.
        */
-      async excluir({ banco }) {
-        await sql`SELECT delete_current_account()`.execute(banco);
+      async excluir(contexto) {
+        await excluirDoTitular(contexto);
+        await sql`SELECT delete_current_account()`.execute(contexto.banco);
       },
     },
   }),
@@ -182,6 +266,9 @@ async function criarSeFaltar(
     .values({ owner_id: titular, version: 1, timezone: fuso(regiao), created_at: agora })
     .onConflict((conflito) => conflito.column("owner_id").doNothing())
     .execute();
+  await sql`INSERT INTO account_profiles (owner_id) VALUES (${titular}) ON CONFLICT DO NOTHING`.execute(
+    banco,
+  );
 }
 
 const RECUSADAS = {
@@ -264,7 +351,7 @@ export async function mudarSenha(
   }: {
     identidade: Pick<Identidade, "senhas">;
     agora: Instante;
-    enviar?: ((para: string) => void) | undefined;
+    enviar?: ((para: string, conta: string) => void) | undefined;
   },
   dados: { token: string; senha: string } | { pedido: Request; senhaAtual: string; senha: string },
 ) {
@@ -276,6 +363,8 @@ export async function mudarSenha(
         { senha: dados.senha, senhaAtual: dados.senhaAtual, agora },
         validar,
       ));
-  if (resultado.situacao === "trocada" && resultado.email) enviar?.(resultado.email);
+  if (resultado.situacao === "trocada" && resultado.email) {
+    enviar?.(resultado.email, resultado.titular);
+  }
   return resultado;
 }

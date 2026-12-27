@@ -35,6 +35,10 @@ body {
   width: var(--mc-size-14);
   height: var(--mc-size-14);
 }
+.icone--tamanho-15 {
+  width: var(--mc-size-15);
+  height: var(--mc-size-15);
+}
 .icone--tamanho-16 {
   width: var(--mc-size-16);
   height: var(--mc-size-16);

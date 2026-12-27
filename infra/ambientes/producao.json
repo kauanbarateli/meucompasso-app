@@ -1,6 +1,7 @@
 {
   "nome": "producao",
   "origem": "https://producao.exemplo.invalid",
+  "remetente": "nao-responda@producao.exemplo.invalid",
   "regiao": "gru1",
   "projetoNaVercel": "prj_exemplo_producao",
   "impressaoDoBanco": "24da9a0a32a309dd2004fc97be01ed7134a699be87ef00608f445ae12754f614",
