@@ -1,0 +1,1 @@
+{"testes": ["apps/mac/tests/inventario-ponte-mc30.test.ts", "apps/web/tests/acesso-cruzado.banco.test.ts", "apps/web/tests/evidencias-rotas-mc30.test.ts", "apps/web/tests/montagem.banco.test.ts", "apps/web/tests/oauth.banco.test.ts", "apps/web/tests/rotas-publicas-mc30.test.ts", "apps/web/tests/textos.test.ts"]}
