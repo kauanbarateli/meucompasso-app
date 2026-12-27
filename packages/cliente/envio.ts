@@ -2,7 +2,8 @@
  * O que uma tela mostra quando a fila de envio espera a pessoa. Quem fala com o motor é a casca,
  * que entrega o estado e as ações prontos: a tela não conhece a fila.
  */
-export type ValorNaFila = string | number | boolean | null;
+export type ValorNaFila =
+  string | number | boolean | null | ValorNaFila[] | { [campo: string]: ValorNaFila };
 
 export interface CampoEmConflito {
   campo: string;

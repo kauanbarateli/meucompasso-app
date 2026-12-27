@@ -199,6 +199,8 @@ export interface Motor {
   /** Busca, envia e busca de novo até não haver o que mandar. Uma rodada por vez. */
   sincronizar(): Promise<Resultado>;
   visao(): Promise<Visao>;
+  /** Retira uma mudança ainda não entregue, se nenhuma outra depender dela. */
+  desfazer(operationId: string): Promise<void>;
   /** Decide o que espera a pessoa naquele registro, e tudo o que se apoia nisso. */
   resolver(entityId: string, escolha: Escolha, type?: string): Promise<void>;
   /** Ao trocar de sessão ou de conta: daqui em diante, nenhuma resposta grava. */
@@ -250,6 +252,26 @@ type Visivel = Omit<RegistroLocal, "entity_id" | "version">;
 /** O que havia quando uma página foi pedida. */
 type AntesDaBusca = Pick<Marcos, "paginas"> & { confirmadas: ReadonlySet<string> };
 type Novo = Omit<Comando, "contract" | "operation_id" | "created_at">;
+
+/** Aceita somente valores que o JSON mantém, inclusive objetos do contrato de cada módulo. */
+function valorRepresentavel(valor: unknown, niveis = 20): boolean {
+  if (valor === null || typeof valor === "string" || typeof valor === "boolean") return true;
+  if (typeof valor === "number") return Number.isFinite(valor);
+  if (niveis === 0 || typeof valor !== "object") return false;
+  if (Array.isArray(valor)) {
+    if (Object.getOwnPropertySymbols(valor).length) return false;
+    if (
+      Object.keys(valor).some(
+        (chave) => !/^(0|[1-9]\d*)$/.test(chave) || Number(chave) >= valor.length,
+      )
+    )
+      return false;
+    return Array.from(valor).every((item) => valorRepresentavel(item, niveis - 1));
+  }
+  if (![Object.prototype, null].includes(Object.getPrototypeOf(valor))) return false;
+  if (Object.getOwnPropertySymbols(valor).length) return false;
+  return Object.values(valor).every((item) => valorRepresentavel(item, niveis - 1));
+}
 
 const temTexto = (pendencia: Pendencia) => Object.keys(pendencia.comando.changes).length > 0;
 
@@ -385,6 +407,10 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
 
   async function registrar({ command, entityId, changes = {}, visto }: Acontecimento) {
     const entrada = acaoDe(command);
+    exigir(
+      Object.values(changes).every((valor) => valorRepresentavel(valor)),
+      "Valor inválido.",
+    );
     exigir(entrada.acao === "criar" || entityId, "Diga qual registro.");
     if (entrada.acao === "criar") {
       exigir(
@@ -428,6 +454,18 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       }
       const exclui = entrada.acao === "excluir";
       if (!exclui && Object.keys(alteracoes).length === 0) return nada;
+      if (entrada.acao === "editar") {
+        // Os acompanhantes preservam o que a tela via, mesmo sem mudança de valor.
+        for (const campo of Object.keys(alteracoes)) {
+          for (const acompanhante of entrada.acompanha?.[campo] ?? []) {
+            if (acompanhante in alteracoes) continue;
+            const seen = tela.fields[acompanhante] ?? null;
+            const limpar =
+              changes[campo] === null && entrada.limpaAoNulo?.[campo]?.includes(acompanhante);
+            alteracoes[acompanhante] = { seen, next: limpar ? null : seen };
+          }
+        }
+      }
       const parte = entrada.porCampo ? Object.keys(alteracoes).sort().join() : null;
       // Excluído em outro lugar com a tela aberta: excluir já está feito, e o texto fica guardado.
       if (!visivel && exclui) return nada;
@@ -471,13 +509,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     exigir(bytesDe(comando) <= LIMITES.bytesPorComando, "Este texto é grande demais para enviar.");
     exigir(
       Object.values(comando.changes).every(({ next, seen }) =>
-        [next, ...(seen === undefined ? [] : [seen])].every(
-          (valor) =>
-            valor === null ||
-            typeof valor === "string" ||
-            typeof valor === "boolean" ||
-            (typeof valor === "number" && Number.isFinite(valor)),
-        ),
+        [next, ...(seen === undefined ? [] : [seen])].every((valor) => valorRepresentavel(valor)),
       ),
       "Valor inválido.",
     );
@@ -1118,6 +1150,24 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
     return !recibo && recusa?.code !== "operacao_anterior_desconhecida" && !outraVersao;
   }
 
+  function desfazer(recebido: string): Promise<void> {
+    const operationId = recebido.toLowerCase();
+    return armazem.transacao((tx) => {
+      exigir(!encerrado, JA_ENCERRADO);
+      const fila = tx.fila();
+      const pendencia = fila.find((item) => item.comando.operation_id === operationId);
+      exigir(
+        pendencia && pendencia.estado === "pendente" && !pendencia.enviada,
+        "Só é possível desfazer uma mudança que ainda não foi enviada.",
+      );
+      exigir(
+        !fila.some((item) => item.comando.after === operationId),
+        "Há outra mudança apoiada nesta. Desfaça a mais recente primeiro.",
+      );
+      tx.retirar(operationId);
+    });
+  }
+
   function resolver(recebido: string, escolha: Escolha, type?: string): Promise<void> {
     const entityId = recebido.toLowerCase();
     return armazem.transacao((tx) => {
@@ -1209,6 +1259,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       return emCurso;
     },
     visao,
+    desfazer,
     resolver,
     encerrar() {
       encerrado = true;

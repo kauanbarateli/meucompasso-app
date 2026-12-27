@@ -1,7 +1,7 @@
 "use client";
 
 /** O bloco "Tarefas de hoje" do Painel e o formulário da primeira tarefa. */
-import { diaCivil, type Fuso, instante, fuso as lerFuso } from "@app/base/tempo";
+import { diaCivil, instante, fuso as lerFuso } from "@app/base/tempo";
 import {
   criarOperacao,
   FalhaDeDados,
@@ -30,14 +30,15 @@ import {
   type TarefaDoDia,
 } from "./dominio.ts";
 import type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
+import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
 import { ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
-import type { PedidoDaTarefa } from "./lib/salvamento.ts";
 import "./lib/tarefas.css";
 
 export type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
 export { RascunhoRecuperado, ResolverConflito } from "./lib/conflito-de-sincronizacao.tsx";
+export type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "./lib/escrita-local.ts";
 export { PrimeiraTarefa } from "./lib/primeira-tarefa.tsx";
 /** Para quem sai da conta: os identificadores de envio guardados neste navegador. */
 export { terminarEnvio as esquecerEnvios } from "./lib/retomada.ts";
@@ -54,25 +55,6 @@ function validarTarefasDeHoje(valor: unknown): Hoje {
 function emAberto(abertas: number) {
   if (abertas === 0) return "Nenhuma tarefa em aberto";
   return abertas === 1 ? "1 tarefa em aberto" : `${abertas} tarefas em aberto`;
-}
-
-export interface EstadoDaTarefaNoMac {
-  situacao: string;
-  acao: { tipo: "corrigir" | "conferir"; operacao: string } | null;
-  motivo: string | null;
-}
-
-export interface EscritaDeTarefasNoPainel {
-  salvar(
-    pedido: PedidoDaTarefa,
-    fuso: Fuso,
-    corrigida?: Tarefa,
-    manterPrazo?: boolean,
-  ): Promise<Tarefa>;
-  concluir(tarefa: TarefaDoDia, concluida: boolean): Promise<void>;
-  confirmarReenvio(id: string, operacao: string): Promise<void>;
-  estado(id: string): EstadoDaTarefaNoMac | undefined;
-  observar(ouvir: () => void): () => void;
 }
 
 function textoDoEnvio(estado: EstadoDaTarefaNoMac | undefined): string | undefined {
@@ -706,6 +688,7 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
     corrigir,
     mostrar,
     criar,
+    criarNoPainel,
     adicionar,
     janela,
     setJanela,
@@ -734,10 +717,11 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
         relerDia={tentarDeNovo}
         mostrar={mostrar}
         relerHoje={revalidar}
-        criar={criar}
+        criar={somenteLeitura && escrita ? criarNoPainel : criar}
         criada={criada}
         retorno={adicionar}
         somenteLeitura={somenteLeitura}
+        escritaLocal={escrita}
         motivoIndisponivel={motivoIndisponivel}
       />
       {janela !== null && dados && (
@@ -746,12 +730,12 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
           acionador={janela.acionador}
           fuso={dados.fuso}
           recuperada={recuperada}
-          indisponivel={somenteLeitura && !janela.corrigida}
+          indisponivel={somenteLeitura && !escrita && !janela.corrigida}
           motivoIndisponivel={motivoIndisponivel}
           tarefaInicial={janela.corrigida}
           motivoDaCorrecao={janela.corrigida && escrita?.estado(janela.corrigida.id)?.motivo}
           salvarNesteMac={
-            escrita && janela.corrigida
+            escrita && (somenteLeitura || janela.corrigida)
               ? (pedido, zona, manterPrazo) =>
                   escrita.salvar(pedido, zona, janela.corrigida, manterPrazo)
               : undefined

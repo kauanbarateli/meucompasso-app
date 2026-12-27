@@ -4,7 +4,7 @@ A sincronização entre a cópia local e o servidor. Os dois lados em memória s
 
 ## Promete
 
-- Um comando sai da fila só com recibo. Repetir o envio não repete o efeito.
+- Um comando sai da fila só com recibo ou quando a pessoa desfaz uma mudança ainda não enviada e sem dependentes. Repetir o envio não repete o efeito.
 - Nada escrito pela pessoa some sem escolha dela: conflito, recusa, comando parado e registro excluído ficam na fila, à espera.
 - A versão do registro e o valor visto decidem a concorrência. O relógio do aparelho não decide quem vence.
 - Nada é gravado por cima do que a pessoa não viu. "Visto" é o que a tela mostrava quando ela decidiu, e não o que a cópia tem na hora de gravar. Exclusão com mudança alheia escondida vira conflito.
@@ -18,6 +18,7 @@ A sincronização entre a cópia local e o servidor. Os dois lados em memória s
 - Comando parado além de 60 dias não sai sozinho. O prazo conta também desde o último contato com o servidor antes de o comando nascer: atrasar o relógio não o solta, e quem passou muito tempo sem rede pode ser chamado a conferir antes.
 - Depois de restaurar o servidor, exclusão pendente pede conferência, porque o número de versão pode repetir.
 - Uma conta não lê nem envia o que é de outra.
+- Valores compostos seguem o JSON do contrato do comando: números não finitos, datas, campos indefinidos e vetores incompletos são recusados antes de gravar. A forma do envelope continua a mesma na fila e no envio.
 - Ao refazer uma fila sobre um registro existente, cada ação conserva seu comando. Edições do mesmo comando se juntam; comandos diferentes conservam a sequência quando mudam o mesmo campo. Um campo que já tem o valor final no serviço não é reenviado, salvo acompanhante exigido pelo contrato.
 - "Enviar" manda só os campos que a pessoa escreveu no que está preso, ou corrigiu agora. Campo em branco no formulário de criação não apaga o que o servidor ganhou depois. Ao refazer uma criação recusada, ela leva o último valor dos campos do catálogo; ações posteriores levam apenas os outros campos e saem ligadas aos recibos novos.
 - O que o servidor confirmou continua na tela até uma leitura que o traga: nem escolha nem página pedida antes do recibo o tiram.

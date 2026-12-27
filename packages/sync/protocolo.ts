@@ -53,7 +53,7 @@ export function impressaoDoComando(valor: unknown): string {
   return escrever(valor) ?? "undefined";
 }
 
-export type Valor = string | number | boolean | null;
+export type Valor = string | number | boolean | null | Valor[] | { [campo: string]: Valor };
 export type Campos = Record<string, Valor>;
 export type Alteracoes = Record<string, { seen?: Valor; next: Valor }>;
 
@@ -180,12 +180,10 @@ export type EntradaDoCatalogo = { type: string } & (
   | { acao: "criar"; campos: readonly string[] }
   | {
       acao: "editar" | "excluir";
-      /**
-       * Os campos são independentes: dois comandos do mesmo registro só se esperam quando mexem
-       * nos mesmos. O que o serviço recusa em um não segura os outros.
-       */
+      /** Campos independentes só se apoiam em mudanças do mesmo campo. */
       porCampo?: true;
       acompanha?: Readonly<Record<string, readonly string[]>>;
+      limpaAoNulo?: Readonly<Record<string, readonly string[]>>;
     }
 );
 

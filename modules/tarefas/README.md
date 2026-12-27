@@ -29,7 +29,7 @@ Capacidades: `tarefas.ler` e `tarefas.escrever`.
 - A posição pertence ao titular. Tarefas antigas usam o identificador como posição virtual. Quando as posições vizinhas não deixam espaço, só a coluna de destino é espaçada de novo. A exportação usa números de ordem.
 - A criação manda todos os campos: o serviço não completa o que a tela não mostrou.
 - A tarefa nasce em aberto, na posição virtual correspondente ao seu identificador, entre as posições existentes. Iniciar, pausar, cancelar, concluir, reabrir, excluir e restaurar são comandos próprios, com recibo.
-- Hora é opcional e exige dia; ao limpar o dia, a hora também é limpa.
+- Hora é opcional e exige dia; ao limpar o dia, a hora também é limpa. Uma escolha de conflito decide dia e hora juntos, inclusive quando apenas um deles foi alterado nos dois aparelhos.
 - Excluir marca a tarefa por 30 dias, preservando identificador e histórico de versão; restaurar retorna a mesma tarefa. Depois do prazo, a limpeza do serviço a remove.
 - A exclusão só é aplicada à versão vista. Nas edições, campos independentes se combinam e o mesmo campo alterado em dois lugares gera conflito. A folha confere a versão antes de salvar e conserva os valores da pessoa até a confirmação.
 - A folha lateral guarda no endereço só o identificador. Usa o histórico compartilhado para voltar, protege o envio em andamento e devolve foco e posição à lista.
@@ -70,6 +70,7 @@ Na amostra local do Chromium a 1440 px, com 2.000 tarefas sintéticas no Postgre
 
 A cópia inclui a ordem escolhida no Quadro, sem expor as chaves internas de ordenação. **Ameaça:** omitir posições perde a organização; consultar sem titular expõe a de outra conta. **Motivo:** a exportação usa a leitura filtrada e a política por linha. **Limite:** a ordem e as tarefas são tipos com retratos separados e podem refletir instantes diferentes; a leitura da ordem materializa as tarefas do titular.
 
+Uma redistribuição toca no máximo 500 cartões da coluna de destino e publica cada posição alterada no diário, na mesma transação, sem avançar a versão de conteúdo dos outros cartões.
 A redistribuição de posições fora do diário de mudanças fica para MC06-03.
 
 A consulta tarefasDoSeuDia retorna até seis tarefas abertas com prazo pela mesma regra, no serviço e na cópia local.

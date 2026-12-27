@@ -345,8 +345,10 @@ const telasComAcoes =
   );
 const raiz = document.getElementById("raiz");
 if (raiz && pedidas.has("cor6")) {
-  void import("./cor6-harness.tsx").then(({ Cor6Harness }) => {
-    createRoot(raiz).render(createElement(Cor6Harness));
+  void import("./cor6-harness.tsx").then(({ Cor6Harness, Mc06Harness }) => {
+    createRoot(raiz).render(
+      createElement(pedidas.get("cor6") === "lista" ? Mc06Harness : Cor6Harness),
+    );
   });
 } else if (raiz) {
   createRoot(raiz).render(

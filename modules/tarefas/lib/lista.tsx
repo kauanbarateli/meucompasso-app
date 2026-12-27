@@ -26,6 +26,7 @@ import {
 } from "../dominio.ts";
 import type { AcaoRegistradaDaTarefa } from "./acoes-registradas.tsx";
 import { Detalhe } from "./detalhe.tsx";
+import type { EscritaDeTarefasNoPainel } from "./escrita-local.ts";
 import { MovimentoRecusado, Quadro } from "./quadro.tsx";
 import { type Acao, acoes, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 import "./lista.css";
@@ -85,6 +86,7 @@ export function ListaDeTarefas({
   criada,
   retorno,
   somenteLeitura = false,
+  escritaLocal,
   motivoIndisponivel,
   avisoDoEnvio,
 }: {
@@ -99,9 +101,21 @@ export function ListaDeTarefas({
   criada: Tarefa | null;
   retorno: RefObject<HTMLButtonElement | null>;
   somenteLeitura?: boolean;
+  escritaLocal?: EscritaDeTarefasNoPainel | undefined;
   motivoIndisponivel?: string | undefined;
 }) {
   const { dados: porta, ids, relogio, navegacao } = useCliente();
+  const podeEscreverLocal = somenteLeitura && Boolean(escritaLocal?.alterarLocal);
+  const bloqueada = somenteLeitura && !podeEscreverLocal;
+  const semRedeAtual = useRef(somenteLeitura);
+  semRedeAtual.current = somenteLeitura;
+  const usarFila = (id: string) => {
+    const estado = escritaLocal?.estado(id);
+    return Boolean(
+      escritaLocal?.alterarLocal &&
+        (semRedeAtual.current || (estado && estado.situacao !== "em_dia")),
+    );
+  };
   const observarRetomada = navegacao.observarRetomada;
   const campoFiltro = useRef<HTMLSelectElement>(null);
   const [filtro, setFiltro] = useState("");
@@ -119,7 +133,11 @@ export function ListaDeTarefas({
   const ultimoFiltro = useRef(filtro);
   const [revisao, setRevisao] = useState(0);
   const [quantidade, setQuantidade] = useState(100);
-  const [excluida, setExcluida] = useState<{ tarefa: Tarefa; operacao: Operacao } | null>(null);
+  const [excluida, setExcluida] = useState<{
+    tarefa: Tarefa;
+    operacao: Operacao;
+    local?: boolean;
+  } | null>(null);
   const pendentes = useRef(new Map<string, { tarefa: Tarefa; operacao: Operacao }>());
   const [semRecibo, setSemRecibo] = useState<readonly Tarefa[]>([]);
   const emEnvio = useRef(new Set<string>());
@@ -310,6 +328,38 @@ export function ListaDeTarefas({
     };
     let operacao = criarOperacao(pedido, { ids, relogio });
     return async () => {
+      if (usarFila(tarefa.id) && escritaLocal?.alterarLocal) {
+        const origem = colunaDoQuadro(tarefa.status);
+        if (!origem) throw new MovimentoRecusado("Essa tarefa não pode ser movida.");
+        const resultado = await escritaLocal.alterarLocal(tarefa, "moverTarefa", {
+          board_move: {
+            source_column: origem,
+            column: movimento.coluna,
+            before_id: movimento.antesDe,
+          },
+        });
+        if (!resultado.tarefa)
+          throw new MovimentoRecusado("Não foi possível abrir a tarefa neste Mac.");
+        const movida = resultado.tarefa;
+        setTarefas((anteriores) => {
+          if (!anteriores) return anteriores;
+          const chaves = new Map(
+            planejarOrdemNoQuadro(anteriores, movida.id, movimento).map(({ id, position }) => [
+              id,
+              position,
+            ]),
+          );
+          return anteriores.map((item) => {
+            const position = chaves.get(item.id);
+            const atual = item.id === movida.id ? movida : item;
+            return position ? { ...atual, position } : atual;
+          });
+        });
+        mostrar({ ...movida, completed_at: movida.completed_at ?? null });
+        setRevisao((valor) => valor + 1);
+        void relerHoje();
+        return;
+      }
       const recibo = await enviar(tarefa, operacao);
       if (recibo.result !== "applied" || recibo.version === null) {
         // Recusa respondida encerra o pedido. Sem recibo, o reenvio usa a mesma operação.
@@ -364,6 +414,14 @@ export function ListaDeTarefas({
     const escolha = acoes[acao];
     const destino = transicaoDaTarefa(tarefa.status, escolha.acao);
     if (!destino) return null;
+    if (usarFila(tarefa.id) && escritaLocal?.alterarLocal) {
+      const resultado = await escritaLocal.alterarLocal(tarefa, escolha.comando, {
+        status: destino,
+      });
+      if (!resultado.tarefa) throw new Error("Não foi possível abrir a tarefa neste Mac.");
+      atualizar(resultado.tarefa);
+      return resultado.tarefa;
+    }
     const operacao = criarOperacao(
       {
         command: escolha.comando,
@@ -389,7 +447,7 @@ export function ListaDeTarefas({
     return atualizada;
   };
   const agirNaLista = async (tarefa: Tarefa, acao: Acao) => {
-    if (somenteLeitura) return;
+    if (bloqueada) return;
     if (emEnvio.current.has(tarefa.id)) return;
     setErro(null);
     try {
@@ -409,6 +467,18 @@ export function ListaDeTarefas({
       },
       { ids, relogio },
     );
+    if (usarFila(tarefa.id) && escritaLocal?.alterarLocal) {
+      const resultado = await escritaLocal.alterarLocal(tarefa, "excluirTarefa", {});
+      if (!resultado.operationId) throw new Error("Não foi possível guardar a exclusão.");
+      setTarefas((antes) => antes?.filter((item) => item.id !== tarefa.id) ?? null);
+      setExcluida({
+        tarefa,
+        operacao: { ...operacao, operation_id: resultado.operationId },
+        local: true,
+      });
+      void relerHoje();
+      return;
+    }
     const recibo = await enviar(tarefa, operacao);
     if (recibo.result !== "applied" || !recibo.version)
       throw new FalhaDeDados(
@@ -428,6 +498,17 @@ export function ListaDeTarefas({
     });
   };
   const restaurar = async (tarefa: Tarefa, anterior?: Operacao) => {
+    if (excluida?.local && anterior && escritaLocal?.desfazerLocal) {
+      try {
+        await escritaLocal.desfazerLocal(anterior.operation_id);
+        setExcluida(null);
+        setRevisao((valor) => valor + 1);
+        void relerHoje();
+      } catch (falha) {
+        setErro(falha instanceof Error ? falha.message : "Não foi possível desfazer.");
+      }
+      return;
+    }
     if (somenteLeitura) return;
     if (emEnvio.current.has(tarefa.id)) return;
     setErro(null);
@@ -510,8 +591,8 @@ export function ListaDeTarefas({
         <Botao
           variante="principal"
           onClick={criar}
-          disabled={!hoje || somenteLeitura}
-          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+          disabled={!hoje || bloqueada}
+          aria-describedby={bloqueada ? motivoIndisponivel : undefined}
         >
           <Icone nome="mais" /> Nova tarefa
         </Botao>
@@ -608,7 +689,7 @@ export function ListaDeTarefas({
           Tarefa excluída.{" "}
           <Botao
             variante="texto"
-            disabled={somenteLeitura}
+            disabled={somenteLeitura && !excluida.local}
             onClick={() => void restaurar(excluida.tarefa, excluida.operacao)}
           >
             Desfazer
@@ -658,8 +739,8 @@ export function ListaDeTarefas({
                           somenteCaixa
                           rotulo={`${tarefa.status === "done" ? "Reabrir" : "Concluir"} ${tarefa.title}`}
                           checked={tarefa.status === "done"}
-                          disabled={somenteLeitura}
-                          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+                          disabled={bloqueada}
+                          aria-describedby={bloqueada ? motivoIndisponivel : undefined}
                           onChange={() =>
                             void agirNaLista(
                               tarefa,
@@ -711,8 +792,8 @@ export function ListaDeTarefas({
                         <CampoEscolha
                           id={`acao-${tarefa.id}`}
                           rotulo={`Ações de ${tarefa.title}`}
-                          disabled={somenteLeitura}
-                          aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+                          disabled={bloqueada}
+                          aria-describedby={bloqueada ? motivoIndisponivel : undefined}
                           variante="linha"
                           value=""
                           onChange={(evento) => {
@@ -745,8 +826,8 @@ export function ListaDeTarefas({
             className="tarefas-adicionar"
             variante="texto"
             onClick={criar}
-            disabled={somenteLeitura}
-            aria-describedby={somenteLeitura ? motivoIndisponivel : undefined}
+            disabled={bloqueada}
+            aria-describedby={bloqueada ? motivoIndisponivel : undefined}
           >
             <Icone nome="mais" /> Adicionar tarefa
           </Botao>
@@ -756,9 +837,16 @@ export function ListaDeTarefas({
         <Detalhe
           key={id}
           id={id}
-          indisponivel={somenteLeitura}
+          indisponivel={bloqueada}
+          salvarLocal={
+            usarFila(id) && escritaLocal?.alterarLocal
+              ? async (tarefa, changes) =>
+                  (await escritaLocal.alterarLocal?.(tarefa, "editarTarefa", changes))?.tarefa ??
+                  null
+              : undefined
+          }
           motivoIndisponivel={motivoIndisponivel}
-          acoesExtras={acoesExtras}
+          acoesExtras={somenteLeitura ? [] : acoesExtras}
           acionador={acionador.current?.id === id ? acionador.current.botao : null}
           focoAlternativo={{
             get current() {

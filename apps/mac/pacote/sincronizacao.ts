@@ -184,6 +184,7 @@ export function criarSincronizacaoDoMac(
     ...ciclo,
     visao: motor.visao,
     adotar: motor.adotar,
+    desfazer: motor.desfazer,
     resolver: motor.resolver,
     capturas: capturasNoServico(dados, fontes),
     ultimaLeitura: () => armazem.transacao((tx) => tx.marcos().ultimaLeitura ?? null),

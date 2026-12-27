@@ -7,6 +7,7 @@ import type { ConflitoNaFila, RascunhoNaFila } from "@app/cliente/envio";
 import { catalogoLocalDeHabitos } from "@app/habitos/local";
 import { ehDeNota } from "@app/notas/local";
 import type { OutroLado, Visao } from "@app/sync/motor";
+import { catalogoLocalDeTarefas } from "@app/tarefas/local";
 
 export interface ConflitoParaResolver extends ConflitoNaFila {
   /** O outro lado como o cartão o mostra, e que a escolha devolve ao motor. */
@@ -25,6 +26,7 @@ export function escolhasDaFila(visao: Visao): {
   // de hábito não é conflito a escolher: a tela Hábitos diz o que parou e deixa descartar.
   const deTarefas = visao.pendencias.filter(
     ({ command }) =>
+      Object.hasOwn(catalogoLocalDeTarefas, command) &&
       !ehDeCaptura(command) &&
       !ehDeNota(command) &&
       !Object.hasOwn(catalogoLocalDeHabitos, command),
@@ -71,9 +73,35 @@ export function escolhasDaFila(visao: Visao): {
       ];
     });
     if (!campos.length) continue;
+    // Dia e hora formam uma única escolha, mesmo se só um deles veio no recibo.
+    const conflitoDePrazo = campos.find(({ campo }) => campo === "due_on" || campo === "due_time");
+    if (conflitoDePrazo) {
+      const visivel = visao.registros.find(
+        (registro) => registro.type === "tarefa" && registro.entity_id === id,
+      )?.fields;
+      for (const campo of ["due_on", "due_time"]) {
+        if (campos.some((item) => item.campo === campo)) continue;
+        const escrita = minhas.findLast(({ changes }) => Object.hasOwn(changes, campo));
+        const mudanca = escrita?.changes[campo];
+        const meu = mudanca ? mudanca.next : (visivel?.[campo] ?? null);
+        campos.push({
+          campo,
+          meu,
+          meuMomento: escrita?.criadaEm ?? conflitoDePrazo.meuMomento,
+          outro: primeira.atual?.fields[campo] ?? null,
+          outroMomento: conflitoDePrazo.outroMomento,
+        });
+      }
+      const dia = campos.find((item) => item.campo === "due_on");
+      const hora = campos.find((item) => item.campo === "due_time");
+      if (dia && hora) {
+        if (dia.meu === null) hora.meu = null;
+        if (dia.outro === null) hora.outro = null;
+      }
+    }
     const titulo =
-      visao.registros.find((registro) => registro.entity_id === id)?.fields.title ??
-      primeira.atual?.fields.title;
+      visao.registros.find((registro) => registro.type === "tarefa" && registro.entity_id === id)
+        ?.fields.title ?? primeira.atual?.fields.title;
     conflitos.push({
       id,
       titulo: typeof titulo === "string" ? titulo : "Tarefa sem título",

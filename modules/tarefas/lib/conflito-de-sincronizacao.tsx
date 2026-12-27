@@ -85,37 +85,54 @@ export function ResolverConflito({
       </h3>
       <p>Mudou neste Mac e no outro aparelho. Escolha o que fica em cada campo.</p>
       {conflito.aviso && <p>{conflito.aviso}</p>}
-      {conflito.campos.map(({ campo, rotulo, meu, meuMomento, outro, outroMomento }) => (
-        <EscolhaPorCampo
-          key={campo}
-          legenda={rotulo ?? rotulos[campo] ?? campo}
-          nome={`${nome}-${campo}`}
-          escolha={escolhas[campo]}
-          aoEscolher={(lado) => setEscolhas({ ...escolhas, [campo]: lado })}
-          opcoes={[
-            {
-              valor: "meu",
-              rotulo: (
-                <span className="conflito-lado">
-                  <strong>Neste Mac</strong>
-                  <span className="conflito-valor">{escrever(campo, meu)}</span>
-                  <small>{quando(meuMomento, fuso)}</small>
-                </span>
-              ),
-            },
-            {
-              valor: "outro",
-              rotulo: (
-                <span className="conflito-lado">
-                  <strong>No outro aparelho</strong>
-                  <span className="conflito-valor">{escrever(campo, outro)}</span>
-                  {outroMomento && <small>{quando(outroMomento, fuso)}</small>}
-                </span>
-              ),
-            },
-          ]}
-        />
-      ))}
+      {conflito.campos.map(({ campo, rotulo, meu, meuMomento, outro, outroMomento }) => {
+        const dia = conflito.campos.find((item) => item.campo === "due_on");
+        const hora = conflito.campos.find((item) => item.campo === "due_time");
+        const junto = Boolean(dia && hora);
+        if (junto && campo === "due_time") return null;
+        const prazo = junto && campo === "due_on";
+        const apresentar = (lado: "meu" | "outro") =>
+          prazo && dia && hora
+            ? `${escrever("due_on", dia[lado])} · ${escrever("due_time", hora[lado])}`
+            : escrever(campo, lado === "meu" ? meu : outro);
+        return (
+          <EscolhaPorCampo
+            key={campo}
+            legenda={prazo ? "Prazo e hora" : (rotulo ?? rotulos[campo] ?? campo)}
+            nome={`${nome}-${campo}`}
+            escolha={escolhas[campo]}
+            aoEscolher={(lado) =>
+              setEscolhas((anteriores) => ({
+                ...anteriores,
+                [campo]: lado,
+                ...(prazo ? { due_time: lado } : {}),
+              }))
+            }
+            opcoes={[
+              {
+                valor: "meu",
+                rotulo: (
+                  <span className="conflito-lado">
+                    <strong>Neste Mac</strong>
+                    <span className="conflito-valor">{apresentar("meu")}</span>
+                    <small>{quando(meuMomento, fuso)}</small>
+                  </span>
+                ),
+              },
+              {
+                valor: "outro",
+                rotulo: (
+                  <span className="conflito-lado">
+                    <strong>No outro aparelho</strong>
+                    <span className="conflito-valor">{apresentar("outro")}</span>
+                    {outroMomento && <small>{quando(outroMomento, fuso)}</small>}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        );
+      })}
       {erro && (
         <p role="alert" className="erro">
           {erro}
