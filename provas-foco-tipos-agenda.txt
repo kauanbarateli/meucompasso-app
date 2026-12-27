@@ -1,38 +1,4 @@
-provas/foco-tipos-agenda (3981fcc7681dcf28ea942c3065bbfd920f9f3551): VERMELHO
+provas/foco-tipos-agenda (619487b1ab9effd956939d43435f3705a213856a): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 16 s
-  $ tsc -b
-  modules/agenda/lib/janela-evento.tsx(885,30): error TS2741: Property 'id' is missing in type '{ title: string; category: "meetings" | "personal" | "study" | "work"; location?: string | undefined; description?: string | undefined; schedule: { date: DiaCivil; time_zone: Fuso; time: string; duration_mi
-  modules/agenda/lib/janela-evento.tsx(885,30): error TS2741: Property 'id' is missing in type '{ title: string; category: "meetings" | "personal" | "study" | "work"; location?: string | undefined; description?: string | undefined; schedule: { date: DiaCivil; time_zone: Fuso; time: string; duration_mi
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  modules/agenda/lib/edicao.ts:16:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Sort the imported names.
-      14 │   type respostaDetalheDoEvento,
-      15 │ } from "../contrato.ts";
-    > 16 │ import {
-         │ ^^^^^^^^
-    > 17 │   type Categoria,
-          ...
-    > 26 │   type Repeticao,
-    > 27 │ } from "../dominio.ts";
-         │ ^^^^^^^^^^^^^^^^^^^^^^^
-      28 │ import { escreverHora, type HorarioDaSemana, type PosicaoNaSemana } from "./semana.ts";
-      29 │
-    i Safe fix: Organize imports and exports (Biome)
-       17  17 │     type Categoria,
-       18  18 │     type Compromisso,
-       19     │ - ··type·Evento,
-       20     │ - ··deslocarRepeticao,
-           19 │ + ··deslocarRepeticao,
-           20 │ + ··type·Evento,
-       21  21 │     type Horario,
-       22  22 │     mesmoHorario,
-  Checked 816 files in 449ms. No fixes applied.
-  Found 1 error.
-  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Some errors were emitted while running checks.
-  [ELIFECYCLE] Command failed with exit code 1.
-  $ node config/fronteiras/verificar.ts
-  Fronteiras: nenhuma violação.
+tipos: success, 20 s
