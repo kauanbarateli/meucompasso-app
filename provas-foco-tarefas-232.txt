@@ -1,0 +1,4 @@
+provas/foco-tarefas-232 (4eb7add87d073c8a0f3284bfb93e700eb5cd0255): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 174 s, 62 passaram, 0 falharam, 36 pulados
