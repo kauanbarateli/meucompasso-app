@@ -1,0 +1,281 @@
+/**
+ * O SQL da fila. A posse é a linha em `running` com prazo; a versão dela sobe a cada tomada e
+ * a cada desfecho, e é o que impede o executor antigo de gravar por cima do novo.
+ */
+import type { Id } from "@app/base/identificadores";
+import type { Instante } from "@app/base/tempo";
+import { sql } from "kysely";
+import type { Transacao } from "../modulo.ts";
+import { LIMITES } from "./limites.ts";
+import { type AlertaDeOperacao, IDADE_DA_FILA_MS } from "./regras-diagnostico.ts";
+
+export interface Posse {
+  titular: Id;
+  id: Id;
+  versao: number;
+  modulo: string;
+  tipo: string;
+  entidade: Id;
+  tentativas: number;
+  criadoEm: Date;
+  /** Até quando a posse vale, pelo relógio de quem a tomou. */
+  venceEm: Date;
+  /** Trabalho de uma conta em exclusão: roda na transação dela. */
+  naExclusao: boolean;
+}
+
+export const somar = (momento: Instante, ms: number) => new Date(Date.parse(momento) + ms);
+
+/**
+ * Devolve à fila o que teve a posse vencida. Quem ainda está com a linha travada não é
+ * tocado: a própria transação dele se recusa a concluir.
+ */
+export async function recuperarVencidas(banco: Transacao, agora: Instante) {
+  const suspensa = sql`NOT public.conta_ativa_para_limpeza(jobs.owner_id)`;
+  const esgotado = sql`attempts >= ${LIMITES.tentativas} AND NOT (${suspensa})`;
+  const { rows } = await sql<{ modulo: string; status: string; tentativas: number }>`
+    UPDATE jobs SET
+      status = CASE WHEN ${esgotado} THEN 'failed' ELSE 'pending' END,
+      finished_at = CASE WHEN ${esgotado} THEN ${agora}::timestamptz END,
+      lease_until = NULL,
+      attempts = CASE WHEN ${suspensa} THEN greatest(attempts - 1, 0) ELSE attempts END,
+      version = version + 1,
+      error_type = 'PosseVencida',
+      error_code = NULL
+    WHERE ctid = ANY (ARRAY(
+      SELECT ctid FROM jobs
+      WHERE status = 'running' AND lease_until <= ${agora}
+        AND public.conta_ativa_para_limpeza(owner_id) IS NOT NULL
+      FOR UPDATE SKIP LOCKED
+    ))
+    RETURNING kind AS modulo, status, attempts AS tentativas
+  `.execute(banco);
+  return rows;
+}
+
+/**
+ * Toma, de cada módulo, os vencidos mais antigos que cabem no limite dele. De cada conta
+ * conectada, só o mais antigo, e nenhum enquanto outro dela estiver em curso.
+ */
+export function consultaDeTomada(
+  modulos: readonly string[],
+  agora: Instante,
+  /** `módulo:tipo` do que ainda roda numa conta em exclusão. */
+  revogacoes: readonly string[] = [],
+) {
+  const vencido = (j: string) =>
+    sql`${sql.ref(`${j}.status`)} = 'pending'
+        AND coalesce(${sql.ref(`${j}.run_at`)}, ${sql.ref(`${j}.created_at`)}) <= ${agora}`;
+  return sql<{
+    titular: Id;
+    id: Id;
+    versao: number;
+    modulo: string;
+    tipo: string;
+    entidade: Id;
+    tentativas: number;
+    criadoEm: Date;
+    venceEm: Date;
+    naExclusao: boolean;
+  }>`
+    WITH escolhidos AS MATERIALIZED (
+      SELECT c.linha
+      FROM unnest(${[...modulos]}::text[]) AS m (kind)
+      CROSS JOIN LATERAL (
+        SELECT j.ctid AS linha FROM jobs j
+        WHERE j.kind = m.kind AND ${vencido("j")}
+          AND CASE
+            WHEN public.conta_ativa_para_limpeza(j.owner_id) THEN true
+            -- Conta suspensa só anda para revogar o que a exclusão dela precisa revogar.
+            WHEN j.kind || ':' || j.entity_type = ANY(${[...revogacoes]}::text[])
+              THEN public.em_revogacao(j.owner_id)
+            ELSE false
+          END
+          AND (j.connection_id IS NULL OR (
+            NOT EXISTS (
+              SELECT 1 FROM jobs r
+              WHERE r.connection_id = j.connection_id AND r.status = 'running'
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM jobs o
+              WHERE o.connection_id = j.connection_id AND ${vencido("o")}
+                AND (coalesce(o.run_at, o.created_at), o.id)
+                  < (coalesce(j.run_at, j.created_at), j.id)
+            )
+          ))
+        ORDER BY coalesce(j.run_at, j.created_at), j.id
+        LIMIT greatest(${LIMITES.porModulo} - (
+          SELECT count(*) FROM jobs r WHERE r.kind = m.kind AND r.status = 'running'
+        ), 0)
+        FOR UPDATE SKIP LOCKED
+      ) c
+    )
+    UPDATE jobs SET
+      status = 'running',
+      attempts = jobs.attempts + 1,
+      version = jobs.version + 1,
+      lease_until = ${somar(agora, LIMITES.posseMs)}
+    -- Pelo endereço das linhas já travadas: a junção leria a fila inteira.
+    WHERE jobs.ctid = ANY (ARRAY(SELECT linha FROM escolhidos))
+    RETURNING jobs.owner_id AS titular, jobs.id, jobs.version AS versao, jobs.kind AS modulo,
+      jobs.entity_type AS tipo, jobs.entity_id AS entidade, jobs.attempts AS tentativas,
+      jobs.created_at AS "criadoEm", jobs.lease_until AS "venceEm",
+      public.em_revogacao(jobs.owner_id) AS "naExclusao"
+  `;
+}
+
+/**
+ * Um tomador por vez, até confirmar: sem isso, dois contariam os mesmos em curso e passariam
+ * juntos do limite.
+ */
+export async function tomar(
+  banco: Transacao,
+  modulos: readonly string[],
+  agora: Instante,
+  {
+    verificarCorreio = false,
+    verificarExclusoes = false,
+    revogacoes = [] as readonly string[],
+    conferirFila = undefined as
+      | ((banco: Transacao, agora: Instante) => Promise<AlertaDeOperacao | null>)
+      | undefined,
+  } = {},
+) {
+  const corte = somar(agora, -IDADE_DA_FILA_MS);
+  const {
+    rows: [estado],
+  } = await sql<{
+    correio: boolean;
+    exclusoes: boolean;
+    atrasada: boolean;
+    alerta_ativo: boolean;
+  }>`
+    SELECT pg_advisory_xact_lock(hashtext('jobs')),
+      CASE WHEN ${verificarCorreio} THEN public.correio_pendente(${agora}::timestamptz)
+           ELSE false END AS correio,
+      CASE WHEN ${verificarExclusoes} THEN public.ha_exclusao_a_fazer(${agora}::timestamptz)
+           ELSE false END AS exclusoes,
+      CASE WHEN ${Boolean(conferirFila)} THEN EXISTS (
+        SELECT 1 FROM jobs WHERE
+          status = 'pending' AND coalesce(run_at, created_at) <= ${corte}
+          OR status = 'running' AND lease_until <= ${corte}
+      ) ELSE false END AS atrasada,
+      CASE WHEN ${Boolean(conferirFila)} THEN coalesce((
+        SELECT active FROM operation_diagnostics.episodes WHERE code = 'fila_atrasada'
+      ), false) ELSE false END AS alerta_ativo
+  `.execute(banco);
+  let alertaFila: AlertaDeOperacao | null = null;
+  if (conferirFila && (estado?.atrasada || estado?.alerta_ativo)) {
+    // Um diagnóstico indisponível não cancela a tomada dos trabalhos.
+    await sql`SAVEPOINT diagnostico_da_fila`.execute(banco);
+    try {
+      alertaFila = await conferirFila(banco, agora);
+    } catch {
+      await sql`ROLLBACK TO SAVEPOINT diagnostico_da_fila`.execute(banco);
+    }
+    await sql`RELEASE SAVEPOINT diagnostico_da_fila`.execute(banco);
+  }
+  const recuperadas = await recuperarVencidas(banco, agora);
+  const { rows } = await consultaDeTomada(modulos, agora, revogacoes).execute(banco);
+  return {
+    recuperadas,
+    posses: rows as Posse[],
+    correio: estado?.correio ?? false,
+    exclusoes: estado?.exclusoes ?? false,
+    alertaFila,
+  };
+}
+
+/** Passado o tempo, o banco encerra a conexão, e nada da transação fica. */
+export async function limitarDuracao(banco: Transacao) {
+  await sql`SELECT set_config('transaction_timeout', ${`${LIMITES.gravarMs}ms`}, true)`.execute(
+    banco,
+  );
+}
+
+/** A linha, se ainda for desta execução. */
+const daPosse = (posse: Pick<Posse, "titular" | "id" | "versao">) =>
+  sql`owner_id = ${posse.titular} AND id = ${posse.id} AND version = ${posse.versao}
+      AND status = 'running'`;
+
+/** Trava a linha até o fim da transação. Falso: a posse venceu ou passou a outro. */
+export async function travar(
+  banco: Transacao,
+  posse: Pick<Posse, "titular" | "id" | "versao">,
+  agora: Instante,
+) {
+  const { rows } = await sql`
+    SELECT 1 FROM jobs WHERE ${daPosse(posse)} AND lease_until > ${agora} FOR UPDATE
+  `.execute(banco);
+  return rows.length === 1;
+}
+
+export async function concluir(
+  banco: Transacao,
+  posse: Posse,
+  desfecho: { status: "done" | "canceled"; agora: Instante; duracaoMs: number },
+) {
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = ${desfecho.status}, finished_at = ${desfecho.agora},
+      lease_until = NULL, version = version + 1, duration_ms = ${desfecho.duracaoMs},
+      error_type = NULL, error_code = NULL
+    WHERE ${daPosse(posse)} AND lease_until > ${desfecho.agora}
+  `.execute(banco);
+  return numAffectedRows === 1n;
+}
+
+export async function falhar(
+  banco: Transacao,
+  posse: Posse,
+  falha: {
+    agora: Instante;
+    /** Espera pedida pelo provedor. */
+    esperaMs: number;
+    tipo: string;
+    codigo: string | null;
+    duracaoMs: number;
+  },
+) {
+  const definitiva = posse.tentativas >= LIMITES.tentativas;
+  const espera = Math.max(LIMITES.esperasMs[posse.tentativas - 1] ?? 0, falha.esperaMs);
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = ${definitiva ? "failed" : "pending"},
+      run_at = ${definitiva ? sql`run_at` : sql`${somar(falha.agora, espera)}`},
+      finished_at = ${definitiva ? falha.agora : null},
+      lease_until = NULL, version = version + 1,
+      error_type = ${falha.tipo}, error_code = ${falha.codigo},
+      duration_ms = ${falha.duracaoMs}
+    WHERE ${daPosse(posse)} AND lease_until > ${falha.agora}
+  `.execute(banco);
+  return numAffectedRows === 1n ? (definitiva ? "falha_definitiva" : "repetir") : "posse_perdida";
+}
+
+/**
+ * O alvo está desligado: o trabalho volta a esperar, sem gastar tentativa. Sem espera, fica com o
+ * horário que tinha.
+ */
+export async function devolver(
+  banco: Transacao,
+  posse: Posse,
+  agora: Instante,
+  esperaMs: number | null,
+) {
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = 'pending', attempts = attempts - 1,
+      run_at = ${esperaMs === null ? sql`run_at` : sql`${somar(agora, esperaMs)}`},
+      lease_until = NULL, version = version + 1,
+      error_type = 'Desligado', error_code = 'modulo_desligado'
+    WHERE ${daPosse(posse)} AND lease_until > ${agora}
+  `.execute(banco);
+  return numAffectedRows === 1n;
+}
+
+/** O módulo está desativado pela pessoa: o trabalho termina sem efeito de fora (ADR 0095). */
+export async function cancelarDesativado(banco: Transacao, posse: Posse, agora: Instante) {
+  const { numAffectedRows } = await sql`
+    UPDATE jobs SET status = 'canceled', finished_at = ${agora}, lease_until = NULL,
+      version = version + 1, error_type = 'Desativado', error_code = 'modulo_desativado'
+    WHERE ${daPosse(posse)} AND lease_until > ${agora}
+  `.execute(banco);
+  return numAffectedRows === 1n;
+}

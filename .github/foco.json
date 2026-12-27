@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests", "modules/conexoes", "modules/conta", "modules/projetos", "packages/servidor", "infra/recuperacao", "infra/banco"]}
