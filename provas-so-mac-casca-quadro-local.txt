@@ -1,4 +1,4 @@
-provas/so-mac-casca-quadro-local (40b0b4068f7ede26e2658b06521a109ade9ae1bf): VERDE
-minutos: 3
+provas/so-mac-casca-quadro-local (721ad79a5559b407df70fff30e11f0d233e870fc): VERMELHO
+minutos: 0
 Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
-roteiro-mac-casca: success, 174 s, 95 passaram, 0 falharam, 0 pulados
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
