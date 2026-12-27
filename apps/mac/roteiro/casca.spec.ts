@@ -797,6 +797,25 @@ test("acesso encerrado no meio do uso pausa, sem confundir com falta de rede", a
   await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
 });
 
+test("recusa com o acesso guardado cobre a tela, sem ir à entrada", async ({ page }) => {
+  await page.goto("/?acesso=conectado");
+  await lido(page);
+  const aviso = page.getByText("A sessão acabou. Entre de novo para continuar.");
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = true;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(aviso).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(aviso).toHaveCount(0);
+});
+
 test("texto novo para aceitar para o app e leva ao aceite no navegador", async ({ page }) => {
   await page.goto("/?acesso=conectado&aceite=pendente");
 

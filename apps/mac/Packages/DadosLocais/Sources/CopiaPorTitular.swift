@@ -162,6 +162,50 @@ public struct CopiaPorTitular {
         catch let falha as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(falha.code) {}
     }
 
+    /// Sem o serviço responder por este tempo, o que está no Mac deixa de ser mostrado.
+    public static let prazoSemContato: TimeInterval = 30 * 24 * 60 * 60
+
+    private struct Contato: Codable {
+        /// A última resposta do serviço, e o maior instante que este Mac já mostrou desde então.
+        var resposta: Date
+        var visto: Date
+    }
+
+    private var arquivoDoContato: URL { pasta.appendingPathComponent("contato") }
+
+    /// O serviço respondeu agora: o prazo recomeça.
+    public func registrarContato(_ agora: Date) throws {
+        try guardar(Contato(resposta: agora, visto: agora))
+    }
+
+    /// O relógio do Mac pode voltar: a conta usa o maior instante já visto. Sem anotação, o prazo
+    /// começa agora; anotação ilegível conta como vencida.
+    public func prazoVenceu(_ agora: Date) -> Bool {
+        do {
+            guard let dados = try lerApontador(arquivoDoContato) else {
+                try? registrarContato(agora)
+                return false
+            }
+            var contato = try JSONDecoder().decode(Contato.self, from: dados)
+            // Uma gravação por minuto basta, e não uma por leitura.
+            if agora.timeIntervalSince(contato.visto) > 60 {
+                contato.visto = agora
+                try? guardar(contato)
+            }
+            return max(agora, contato.visto).timeIntervalSince(contato.resposta) >= Self.prazoSemContato
+        } catch {
+            return true
+        }
+    }
+
+    private func guardar(_ contato: Contato) throws {
+        guard !FileManager.default.fileExists(atPath: emExclusao.path) else {
+            throw FalhaDaCopia.exclusaoEmAndamento
+        }
+        try criarPastaDaCopia(pasta)
+        try JSONEncoder().encode(contato).write(to: arquivoDoContato, options: .atomic)
+    }
+
     private var ativa: URL { pasta.appendingPathComponent("atual") }
     private var emPreparo: URL { pasta.appendingPathComponent("em-preparo") }
     private func nome(_ id: UUID) -> String { titular + "." + id.uuidString }
@@ -294,7 +338,10 @@ public struct CopiaPorTitular {
             }
             if arquivos.fileExists(atPath: pasta.path) {
                 let conteudo = try arquivos.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil)
-                    .filter { $0.lastPathComponent != arquivoDaRecusa.lastPathComponent }
+                    .filter {
+                        ![arquivoDaRecusa.lastPathComponent, arquivoDoContato.lastPathComponent]
+                            .contains($0.lastPathComponent)
+                    }
                 if !conteudo.isEmpty { return try retomarCriacao(conteudo) }
                 let nomes = try nomesDasChaves()
                 if nomes.count == 1, let nome = nomes.first, let id = idDaChave(nome) {

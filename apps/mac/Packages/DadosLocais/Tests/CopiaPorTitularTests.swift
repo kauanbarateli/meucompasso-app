@@ -27,6 +27,29 @@ final class CopiaPorTitularTests: XCTestCase {
         XCTAssertEqual(reaberta.pendenciasGuardadas(), 1)
     }
 
+    func testOPrazoSemContatoContaPeloMaiorInstanteVisto() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        var itens: [String: Data] = [:]
+        let copia = try CopiaPorTitular(pasta: pasta, titular: "conta-a", chaves: ChavesDaCopia(
+            ler: { itens[$0] }, abrir: { itens[$0] }, guardar: { itens[$1] = $0 },
+            apagar: { itens.removeValue(forKey: $0) }, nomes: { Array(itens.keys) }))
+        let (dia, inicio) = (TimeInterval(86_400), Date(timeIntervalSince1970: 1_800_000_000))
+
+        XCTAssertFalse(copia.prazoVenceu(inicio), "sem anotação, começa agora")
+        _ = try copia.preparar()
+        XCTAssertFalse(copia.prazoVenceu(inicio + 29 * dia))
+        XCTAssertTrue(copia.prazoVenceu(inicio + 30 * dia))
+        XCTAssertTrue(copia.prazoVenceu(inicio + dia), "o relógio voltar não devolve o prazo")
+        try copia.registrarContato(inicio + dia)
+        XCTAssertFalse(copia.prazoVenceu(inicio + 2 * dia))
+
+        try Data("x".utf8).write(to: pasta
+            .appendingPathComponent(CopiaPorTitular.nomeDaPasta("conta-a"))
+            .appendingPathComponent("contato"))
+        XCTAssertTrue(copia.prazoVenceu(inicio + 2 * dia))
+    }
+
     @MainActor
     func testChaveBloqueadaPreservaAChaveEAsPendencias() async throws {
         let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

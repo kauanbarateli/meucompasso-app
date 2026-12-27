@@ -673,6 +673,16 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
       tabelas: ["identity.password_recovery"],
     },
     {
+      motivo:
+        "Envio dos e-mails da conta: a mensagem com o link ainda por sair, resumos do endereço e a contagem sem pessoa.",
+      tabelas: [
+        "identity.email_outbox",
+        "identity.email_sent",
+        "identity.email_suppression",
+        "identity.email_count",
+      ],
+    },
+    {
       motivo: "Credenciais, tokens e material de autenticação ou assinatura.",
       tabelas: [
         "identity.account",

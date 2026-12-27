@@ -708,9 +708,16 @@ function Aplicacao({
         }
         if (codigo === "sem_sessao") {
           cobrir({ sessao: true });
-          // Entrando pelo navegador e sem nada a perder, a saída é a entrada.
+          // Entrando pelo navegador, sem nada a perder e com o acesso encerrado, a saída é a
+          // entrada. Com o acesso guardado (prazo sem contato), a entrada devolveria ao painel.
           if (pelaEntrada && !janelas.temTexto())
-            navegarSemAvisoDeRascunho(() => location.assign("/"));
+            void acesso.situacao().then(
+              (lido) => {
+                if (!noPainel(lido) && !janelas.temTexto())
+                  navegarSemAvisoDeRascunho(() => location.assign("/"));
+              },
+              () => {},
+            );
         } else if (codigo === "aceite_pendente") {
           cobrir(posteriorARecusa ? { sessao: false, aceite: true } : { aceite: true });
         } else if (
