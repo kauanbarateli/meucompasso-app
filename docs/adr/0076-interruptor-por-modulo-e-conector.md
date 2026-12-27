@@ -1,0 +1,24 @@
+# Interruptor por módulo e por conector
+
+Confirmado em 27/12/2026 para o banco local. Não foi exercitado num ambiente publicado.
+
+## Decisão
+
+Quem opera desliga um módulo ou um conector gravando uma linha no banco, sem publicar. O serviço lê pela porta `packages/servidor/interruptores.ts`.
+
+- **Registro que só cresce,** em `operation_switches.changes`. O estado de um alvo é a linha mais nova dele, e as anteriores são o registro de quem, quando e por quê. Ninguém altera nem apaga. Não há tabela de estado separada para divergir do registro.
+- **Papel próprio.** Só `app_operator` acrescenta linha, e não escreve as colunas que dizem quem o banco viu e quando. O serviço e a fila só leem. O papel das pessoas nem enxerga o esquema.
+- **Leitura guardada por 10 segundos** em cada processo. É o atraso do efeito, e evita uma consulta por pedido. Se a leitura falha, vale a última; sem nenhuma, o pedido é recusado.
+- **No caminho comum.** Comandos e consultas recusam antes de ler a entrada e de gravar, com o código `modulo_desligado` e sem recibo: a fila do aparelho guarda e tenta depois. Arquivos e Timbro fazem a mesma conferência. A fila de trabalhos não toma o que é de módulo desligado, e o que já tinha sido tomado volta sem gastar tentativa.
+- **Conector,** na porta por onde a credencial sai, antes de qualquer chamada, e na abertura de autorização.
+- **Código próprio,** diferente de `modulo_desativado`, que é a escolha da pessoa em Ajustes e cancela o trabalho. O interruptor nunca cancela nem apaga.
+- **Conta e cópia dos dados nunca são desligadas:** o módulo declara `nuncaDesliga`, o comando recusa e o banco tem a mesma regra.
+- **O aviso não diz o motivo.** Mostra a área e a previsão. O motivo sai de uma lista, e a anotação fica com a operação.
+
+## O que se perde
+
+- O interruptor mora no banco: com o banco fora, não dá para virar, e a página de situação diz que não sabe.
+- Até 10 segundos, um processo ainda atende o que foi desligado. Um trabalho que já passou da conferência termina.
+- A cópia para o aparelho não passa pelo interruptor: é a leitura dos próprios dados.
+- Fontes que o Assistente lê de outro módulo não são barradas pelo desligamento desse módulo.
+- A previsão vencida vai ao registro do serviço uma vez. Mandar alerta depende do caminho de alertas do OP-02.
