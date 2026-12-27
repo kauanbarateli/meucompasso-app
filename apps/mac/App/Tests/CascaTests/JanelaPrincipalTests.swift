@@ -19,8 +19,7 @@ final class JanelaPrincipalTests: XCTestCase {
     }
 
     func testRestauraTamanhoEPosicaoGravados() throws {
-        let tela = try XCTUnwrap(NSScreen.screens.first?.visibleFrame)
-        try XCTSkipIf(tela.width < 1020 || tela.height < 720, "A tela não comporta o quadro de ensaio.")
+        let tela = NSRect(x: 0, y: 0, width: 1440, height: 900)
         let chave = "janela-ensaio-\(UUID())"
         defer { NSWindow.removeFrame(usingName: chave) }
 
@@ -29,14 +28,13 @@ final class JanelaPrincipalTests: XCTestCase {
         anterior.saveFrame(usingName: chave)
 
         let conteudo = NSView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820))
-        let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: conteudo, autosave: chave)
+        let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: conteudo, autosave: chave, telas: [tela])
 
         XCTAssertEqual(janela.frame, salvo)
     }
 
     func testCincoAberturasComMolduraPreservamPosicaoETamanho() throws {
-        let tela = try XCTUnwrap(NSScreen.screens.first?.visibleFrame)
-        try XCTSkipIf(tela.width < 1020 || tela.height < 720, "A tela não comporta o quadro de ensaio.")
+        let tela = NSRect(x: 0, y: 0, width: 1440, height: 900)
         let chave = "janela-ensaio-\(UUID())"
         defer { NSWindow.removeFrame(usingName: chave) }
         let quadro = NSRect(x: tela.minX + 20, y: tela.minY + 20, width: 1000, height: 700)
@@ -45,7 +43,7 @@ final class JanelaPrincipalTests: XCTestCase {
 
         for abertura in 1...5 {
             let pagina = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 820))
-            let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: pagina, autosave: chave)
+            let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: pagina, autosave: chave, telas: [tela])
             _ = try XCTUnwrap(janela.instalarAparencia(para: pagina))
             janela.layoutIfNeeded()
             XCTAssertEqual(janela.frame, quadro, "abertura \(abertura)")
@@ -66,22 +64,34 @@ final class JanelaPrincipalTests: XCTestCase {
 
     func testPreferenciaAdulteradaAbreNoTamanhoPadrao() {
         let conteudo = NSRect(x: 0, y: 0, width: 1280, height: 820)
-        let padrao = JanelaPrincipal.montar(nome: "Ensaio", conteudo: NSView(frame: conteudo), autosave: nil)
+        let tela = NSRect(x: 0, y: 0, width: 1024, height: 700)
+        let padrao = JanelaPrincipal.montar(nome: "Ensaio", conteudo: NSView(frame: conteudo), autosave: nil, telas: [tela])
         for valor in ["100 100 nan 700 0 0 1440 900", 42] as [Any] {
             let chave = "janela-ensaio-\(UUID())"
             defer { NSWindow.removeFrame(usingName: chave) }
             UserDefaults.standard.set(valor, forKey: "NSWindow Frame \(chave)")
 
-            let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: NSView(frame: conteudo), autosave: chave)
+            let janela = JanelaPrincipal.montar(nome: "Ensaio", conteudo: NSView(frame: conteudo), autosave: chave, telas: [tela])
 
             XCTAssertEqual(janela.frame.size, padrao.frame.size)
             janela.setFrameAutosaveName("")
         }
     }
 
+    func testPrimeiraAberturaCabeEmTelasBaixas() {
+        let conteudo = NSRect(x: 0, y: 0, width: 1280, height: 820)
+        for tela in [NSRect(x: 0, y: 0, width: 1024, height: 700),
+                     NSRect(x: 0, y: 0, width: 1440, height: 800)] {
+            let janela = JanelaPrincipal.montar(
+                nome: "Ensaio", conteudo: NSView(frame: conteudo), autosave: nil, telas: [tela])
+            XCTAssertTrue(tela.contains(janela.frame), "\(janela.frame) em \(tela)")
+            XCTAssertGreaterThanOrEqual(janela.contentRect(forFrameRect: janela.frame).width, 900)
+            XCTAssertGreaterThanOrEqual(janela.contentRect(forFrameRect: janela.frame).height, 600)
+        }
+    }
+
     func testMontarEnquadraAPosicaoNaAreaDisponivel() throws {
-        let tela = try XCTUnwrap(NSScreen.screens.first?.visibleFrame)
-        try XCTSkipIf(tela.width < 1050 || tela.height < 750, "A tela não comporta o quadro de ensaio.")
+        let tela = NSRect(x: 0, y: 0, width: 1440, height: 900)
         let chave = "janela-ensaio-\(UUID())"
         defer { NSWindow.removeFrame(usingName: chave) }
         let salvo = NSRect(x: tela.minX + 20, y: tela.minY + 20, width: 1000, height: 700)

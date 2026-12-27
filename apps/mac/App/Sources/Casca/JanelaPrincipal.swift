@@ -44,38 +44,41 @@ final class JanelaPrincipal: NSWindow {
         janela.contentView = conteudo
         janela.center()
 
+        var frame = janela.frame
         if let autosave {
-            // O leitor nativo pressupõe um quadro bem-formado e pode lançar uma exceção.
-            if let salvo = UserDefaults.standard.object(forKey: "NSWindow Frame \(autosave)"),
-                !quadroGravadoValido(salvo)
-            {
-                NSWindow.removeFrame(usingName: autosave)
+            // O leitor nativo também enquadra pela tela física, antes da área informada.
+            if let salvo = UserDefaults.standard.object(forKey: "NSWindow Frame \(autosave)") {
+                if let quadro = quadroGravado(salvo) {
+                    frame = quadro
+                } else {
+                    NSWindow.removeFrame(usingName: autosave)
+                }
             }
             janela.setFrameAutosaveName(autosave)
-            janela.setFrameUsingName(autosave)
-            let minimo = janela.frameRect(forContentRect: NSRect(origin: .zero, size: janela.contentMinSize)).size
-            var frame = janela.frame
-            frame.size.width = max(minimo.width, frame.width)
-            frame.size.height = max(minimo.height, frame.height)
-            janela.setFrame(enquadrar(frame, em: telas, minimo: minimo), display: false)
         }
 
+        let minimo = janela.frameRect(forContentRect: NSRect(origin: .zero, size: janela.contentMinSize)).size
+        frame.size.width = max(minimo.width, frame.width)
+        frame.size.height = max(minimo.height, frame.height)
+        janela.setFrame(enquadrar(frame, em: telas, minimo: minimo), display: false)
         return janela
     }
 
-    private static func quadroGravadoValido(_ valor: Any) -> Bool {
-        guard let descritor = valor as? String else { return false }
+    private static func quadroGravado(_ valor: Any) -> NSRect? {
+        guard let descritor = valor as? String else { return nil }
         let partes = descritor.split(whereSeparator: \.isWhitespace)
         let numeros = partes.compactMap { Int32($0) }
-        guard partes.count == 8, numeros.count == 8 else { return false }
+        guard partes.count == 8, numeros.count == 8 else { return nil }
 
-        return [0, 4].allSatisfy { indice in
+        guard [0, 4].allSatisfy({ indice in
             let largura = Int64(numeros[indice + 2])
             let altura = Int64(numeros[indice + 3])
             return largura > 0 && altura > 0 &&
                 Int64(numeros[indice]) + largura <= Int64(Int32.max) &&
                 Int64(numeros[indice + 1]) + altura <= Int64(Int32.max)
-        }
+        }) else { return nil }
+        return NSRect(x: CGFloat(numeros[0]), y: CGFloat(numeros[1]),
+                      width: CGFloat(numeros[2]), height: CGFloat(numeros[3]))
     }
 
     static func enquadrar(_ salvo: NSRect, em telas: [NSRect], minimo: NSSize = .zero) -> NSRect {
