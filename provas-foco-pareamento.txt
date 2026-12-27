@@ -1,4 +1,4 @@
-provas/foco-pareamento (b318bcf5edcd397d9fbc899e41b77f31f7cce41f): VERDE
+provas/foco-pareamento (7c1a05ba659b1c2ea73bf01fa4b8001f1d5c2afe): VERDE
 minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 99 s, 293 passaram, 0 falharam, 0 pulados
+foco: success, 94 s, 293 passaram, 0 falharam, 0 pulados
