@@ -1,0 +1,4 @@
+provas/foco-cofre-tela-3 (a127936ec182ce6e4e3ec28d1d6cb761bd75199a): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 130 s, 1 passaram, 0 falharam, 0 pulados
