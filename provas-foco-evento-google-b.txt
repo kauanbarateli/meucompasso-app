@@ -1,0 +1,26 @@
+provas/foco-evento-google-b (68a8ba898fd36a54dfff6fb0ca78c28cbefd8554): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 57 s, 461 passaram, 10 falharam, 0 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:215:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x resposta perdida e Google mudo ficam a conferir sem reenviar ⇒ AssertionError: expected 'done' to be 'manual_review' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/agenda-google-conferencia.banco.test.ts:255:82 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/w
+  1x o catálogo migrado e o inventário têm as mesmas tabelas e colunas ⇒ AssertionError: expected [ Array(1) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:40:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_j
+  1x a conferência acusa tabela sem declaração ⇒ AssertionError: expected [ …(2) ] to deeply equal [ 'public.tasks: sem declaração' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:61:39 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite
+  1x a conferência acusa tabela declarada duas vezes ⇒ AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:65:71 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa tabela declarada que não existe ⇒ AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:72:61 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.
+  1x a conferência acusa coluna nova sem classificação, e coluna declarada que saiu ⇒ AssertionError: expected [ …(3) ] to deeply equal [ …(2) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/inventario.banco.test.ts:83:44 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'alteracaoAgendaGoogle', …(68) ] to deeply equal [ 'anotacaoClickUp', …(65) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:346:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@ty
+  1x toda tabela com dado de pessoa o serviço usa o esquema só para chamar funções, sem tocar em tabela ⇒ AssertionError: expected [ 'conta_ativa_para_limpeza', …(6) ] to deeply equal [ 'conta_ativa_para_limpeza', …(4) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1601:45 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at as
+  1x de confirmed só saem as setas do diagrama ⇒ AssertionError: expected [ 'confirmed executing', …(1) ] to deeply equal [ 'confirmed executing' ] at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/operacoes-estados.banco.test.ts:83:21 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at asyn
+  diferença: - []
+  diferença: + [
+  diferença: +   "agenda: código de recibo não enumerável em modules/agenda/lib/alteracao-externa-servidor.ts:88",
+  diferença: +   "agenda: código de recibo não enumerável em modules/agenda/lib/alteracao-externa-servidor.ts:273",
+  diferença: + ]
+  diferença: +   "public.assistant_proposals.agent_generation: coluna sem declaração",
+  diferença: +   "alteracaoAgendaGoogle",
+  diferença: +   "alteracaoAgendaSemDescricao",
+  diferença: +   "criacaoAgendaGoogle",
+  diferença: +   "limpar_operacao_da_conexao",
+  diferença: +   "omitir_nomes_da_operacao",
+  diferença: +   "confirmed canceled",
