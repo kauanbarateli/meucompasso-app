@@ -1,0 +1,4 @@
+provas/foco-percurso-297 (6a332fc1c8b661ea3c9af77d4e3dff2f03986739): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 51 s, 13 passaram, 0 falharam, 0 pulados
