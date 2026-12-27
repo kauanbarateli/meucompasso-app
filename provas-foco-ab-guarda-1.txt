@@ -1,0 +1,8 @@
+provas/foco-ab-guarda-1 (5757a91fdf1c1a9610d4f2765c0e7d0e06f34ee2): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 33 s, 9 passaram, 2 falharam, 0 pulados
+  1x Cofre recomecarCofre: B, com a própria senha, não recomeça o Cofre de A ⇒ TypeError: Cannot read properties of undefined (reading 'vault_id') at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/acesso-cruzado-guarda.banco.test.ts:278:68 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompa
+  1x Assistente perguntaLivre: o identificador da conversa de A, usado por B, não traz nada de A ⇒ AssertionError: expected { situacao: 'sem_resultado', …(4) } to match object { situacao: 'gravado' } (4 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@2
+  diferença: -   "situacao": "gravado",
+  diferença: +   "situacao": "sem_resultado",
