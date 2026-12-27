@@ -1,3 +1,5 @@
+"use client";
+
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Lista } from "@app/ui";
