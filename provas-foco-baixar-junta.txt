@@ -1,0 +1,6 @@
+provas/foco-baixar-junta (ed710e098e4f65a1057a1158d29d154360f3e417): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 35 s, 53 passaram, 1 falharam, 0 pulados
+  1x explica o que sai e o que fica no inventário do serviço ⇒ AssertionError: expected [ 'identity.account', …(26) ] to deeply equal [ 'identity.account', …(27) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:621:29 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_
+  diferença: -   "identity.password_recovery",
