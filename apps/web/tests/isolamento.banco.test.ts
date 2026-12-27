@@ -2,11 +2,15 @@
  * A conta B não lê nem altera o que é da conta A, mesmo sabendo o identificador. Entidade
  * nova entra com uma linha em `ENTIDADES`; tabela nova é conferida sozinha.
  */
+import { criarArmazenamentoEmMemoria } from "@app/conectores/armazenamento";
 import { aceitar } from "@app/conta/servidor";
+import { criarExportacao } from "@app/servidor/exportacao";
 import type { Contexto, Entidade } from "@app/servidor/modulo";
+import { criarExecutor } from "@app/servidor/trabalhos";
 import { type Ambiente, abrirAmbiente, type Pessoa } from "@app/testes/ambiente";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { FORA_DA_EXPORTACAO } from "../exportacao-configuracao.ts";
 import { textosAtuais } from "../legal/textos.ts";
 import { CONTA, MODULOS } from "../servidor/montagem.ts";
 import { camposParaCriarEvento, definicaoAgendaSintetica } from "./fixtures/agenda.ts";
@@ -200,6 +204,7 @@ it("toda entidade com comando tem uma linha nesta suíte", () => {
   expect([...registradas].sort()).toEqual(
     [
       "calendarioDoGoogle",
+      "cofre",
       "conexao",
       "permissaoDaIa",
       ...ENTIDADES.map((entidade) => entidade.tipo),
@@ -528,6 +533,38 @@ describe("toda tabela com dado de pessoa", () => {
       const feito = await a.comando(comando, { entity_id: habitoDeA, ...dados });
       expect(feito.corpo.receipt.result).toBe("applied");
     }
+    const armazenamento = criarArmazenamentoEmMemoria({
+      agora: () => new Date(ambiente.relogio.agora()),
+    });
+    const pacote = criarExportacao(ambiente.fontes, {
+      armazenamento,
+      exclusoes: FORA_DA_EXPORTACAO,
+    });
+    await contexto(a, pacote.pedir);
+    await criarExecutor({ ...ambiente.fontes, modulos: [pacote.modulo] }).executar();
+    // O retrato sai assim que os lotes terminam. Simule uma linha ainda em uso antes de testar B.
+    await contexto(a, ({ banco }) =>
+      sql`
+      INSERT INTO account_export_file_plan (owner_id, export_id, position, metadata)
+      SELECT owner_id, id, 1, '{}'::jsonb FROM account_exports WHERE owner_id = ${a.titular}
+    `.execute(banco),
+    );
+    await contexto(a, async ({ banco }) => {
+      const envelope = Buffer.alloc(61);
+      envelope[0] = 1;
+      const resumo = Buffer.alloc(32);
+      await sql`INSERT INTO vaults (
+        owner_id, id, vault_id, version, format, state, kdf, password_salt,
+        password_envelope, password_verifier_hash, recovery_envelope, recovery_verifier_hash,
+        key_proof_hash, pass_proof_hash, changed_at, changed_channel
+      ) VALUES (
+        ${a.titular}, ${ambiente.novoId()}, ${ambiente.novoId()}, 1, 1, 'unconfirmed', '{}',
+        ${Buffer.alloc(16)}, ${envelope}, ${resumo}, ${envelope}, ${resumo}, ${resumo},
+        ${resumo}, now(), 'web'
+      )`.execute(banco);
+      await sql`INSERT INTO vault_retired_ids (owner_id, vault_id)
+        VALUES (${a.titular}, ${ambiente.novoId()})`.execute(banco);
+    });
     const conexao = ambiente.novoId();
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO connections (owner_id, id, service, external_id, label, connected_at,
@@ -547,6 +584,28 @@ describe("toda tabela com dado de pessoa", () => {
         VALUES (${a.titular}, ${ambiente.novoId()}, 'x', 'x')`.execute(banco);
       await sql`INSERT INTO connection_account_deletions (owner_id, started_at)
         VALUES (${a.titular}, now())`.execute(banco);
+    });
+    const publicacao = ambiente.novoId();
+    await contexto(a, ({ banco }) =>
+      sql`INSERT INTO meeting_publications (owner_id, id, session_id, client_id, notice_version, authorized_at)
+        VALUES (${a.titular}, ${publicacao}, ${ambiente.novoId()}, 'cliente-sintetico', '1', now())`.execute(
+        banco,
+      ),
+    );
+    await contexto(a, async ({ banco }) => {
+      const documento = ambiente.novoId();
+      await sql`
+        INSERT INTO drive_entries (owner_id, id, name, modified_at, channel)
+        VALUES (${a.titular}, ${documento}, 'Transcrição sintética', now(), 'timbro')
+      `.execute(banco);
+      await sql`
+        INSERT INTO drive_transcripts (owner_id, id, content, stored_size)
+        VALUES (${a.titular}, ${documento}, '{}'::jsonb, 2)
+      `.execute(banco);
+      await sql`
+        INSERT INTO meeting_delivery_keys (owner_id, client_id, id, publication_id, received_at)
+        VALUES (${a.titular}, 'cliente-sintetico', ${ambiente.novoId()}, ${publicacao}, now())
+      `.execute(banco);
     });
     await contexto(a, async ({ banco }) => {
       await sql`INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,

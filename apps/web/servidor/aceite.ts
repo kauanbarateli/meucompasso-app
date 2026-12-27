@@ -30,7 +30,11 @@ async function pendentes(titular: Parameters<typeof aceitar>[1]) {
         ([documento, versao]) => (conta.aceitos?.[documento] ?? 0) < versao,
       )
     : Object.entries(textosAtuais());
-  return { semConta: !conta, faltam: faltam.map(([documento]) => documento as Documento) };
+  return {
+    semConta: !conta,
+    fuso: conta?.fuso ?? null,
+    faltam: faltam.map(([documento]) => documento as Documento),
+  };
 }
 
 /** Para a tela de aceite. Nulo: sem sessão. */
@@ -38,8 +42,8 @@ export async function aceitePendente(cookie: string | null) {
   if (!temCookieDeSessao(cookie)) return null;
   const sessao = await sessaoDaWeb(new Request(montagem().origem, { headers: { cookie } }));
   if (!sessao) return null;
-  const { semConta, faltam } = await pendentes(sessao.titular);
-  return { conta: sessao.titular, semConta, textos: faltam.map(versaoAtual) };
+  const { semConta, fuso, faltam } = await pendentes(sessao.titular);
+  return { conta: sessao.titular, semConta, fuso, textos: faltam.map(versaoAtual) };
 }
 
 const regiaoEscolhida = (valor: FormDataEntryValue | null) => {

@@ -20,6 +20,7 @@ import {
   ListaDeTarefas,
 } from "@app/tarefas/interface";
 import { createElement } from "react";
+import { SecaoBaixarDados } from "./baixar-dados.tsx";
 import { ConexoesWeb } from "./conexoes.tsx";
 import { blocoDoDrive, DriveWeb } from "./drive-web.tsx";
 import { ENDERECOS } from "./enderecos.ts";
@@ -69,6 +70,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 1 },
     precisaDeInternet: true,
     Secao: ConexoesWeb,
+  },
+  {
+    id: "baixar-dados",
+    modulo: "conta",
+    titulo: "Baixar meus dados",
+    icone: "lista",
+    endereco: "/ajustes/baixar-dados",
+    lugar: { coluna: "larga", ordem: 3 },
+    precisaDeInternet: true,
+    Secao: SecaoBaixarDados,
   },
   {
     id: "inteligencia-artificial",

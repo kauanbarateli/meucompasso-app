@@ -83,6 +83,12 @@ const DE_AUTORIZACAO: ReadonlyArray<{
         SELECT id FROM identity.email_delivery_rate WHERE created_at < ${corte}::timestamptz - interval '1 hour' LIMIT ${linhas})`,
   },
   {
+    tabela: "identity.unconfirmed_recovery",
+    lote: (corte, linhas) => sql`
+      DELETE FROM identity.unconfirmed_recovery WHERE token_hash IN (
+        SELECT token_hash FROM identity.unconfirmed_recovery WHERE expires_at < ${corte} LIMIT ${linhas})`,
+  },
+  {
     tabela: "identity.password_recovery",
     lote: (corte, linhas) => sql`
       DELETE FROM identity.password_recovery WHERE token_hash IN (
@@ -150,6 +156,17 @@ export const DA_IDENTIDADE: ReadonlyArray<{
     apagar: async (banco: Transacao, corte: Instante, linhas: number) =>
       Number((await lote(corte, linhas).execute(banco)).numAffectedRows ?? 0),
   })),
+  {
+    tabela: "identity.separated_access.vencidas",
+    apagar: async (banco, corte, linhas) => {
+      const { rows } = await sql<{
+        total: string;
+      }>`SELECT identity.mark_expired_separated(${corte}::timestamptz + interval '1 day', ${linhas}) AS total`.execute(
+        banco,
+      );
+      return Number(rows[0]?.total ?? 0);
+    },
+  },
   { tabela: "identity.user", apagar: apagarAcessosSemConta },
   // Não apaga linha: esvazia a resposta guardada para repetir uma renovação, vencida a janela.
   { tabela: "identity.oauthRefreshToken.copia", apagar: apagarCopiasVencidas },

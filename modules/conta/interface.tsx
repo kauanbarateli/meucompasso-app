@@ -206,3 +206,5 @@ export function MeuPerfil({
     </Bloco>
   );
 }
+
+export { BaixarMeusDados, type EstadoDoPacote, type PortaDoPacote } from "./lib/baixar-dados.tsx";

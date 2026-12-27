@@ -1,7 +1,7 @@
 /** A conta: quem é, em que região o relógio vale e o que se aceita como senha. */
 import type { Id } from "@app/base/identificadores";
+import { ehPadrao } from "@app/base/padroes-de-senha";
 import type { Fuso } from "@app/base/tempo";
-import { ehPadrao } from "./lib/padroes.ts";
 
 export interface Conta {
   titular: Id;
