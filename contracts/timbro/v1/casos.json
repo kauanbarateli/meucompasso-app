@@ -1,0 +1,916 @@
+[
+  {
+    "name": "Exemplo válido",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": null
+  },
+  {
+    "name": "Falas sobrepostas permitidas",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 3800,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["overlap"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": null
+  },
+  {
+    "name": "Áudio no corpo",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ],
+      "audio": "sintetico"
+    },
+    "code": "campo_desconhecido"
+  },
+  {
+    "name": "Áudio em fala",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": [],
+          "audio": "sintetico"
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "campo_desconhecido"
+  },
+  {
+    "name": "Caminho local",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ],
+      "localPath": "/exemplo/sintetico"
+    },
+    "code": "campo_desconhecido"
+  },
+  {
+    "name": "Identidade imposta",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ],
+      "ownerId": "conta-sintetica"
+    },
+    "code": "campo_desconhecido"
+  },
+  {
+    "name": "Anexo",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ],
+      "attachments": []
+    },
+    "code": "campo_desconhecido"
+  },
+  {
+    "name": "Pessoa ausente",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s99",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "falante_inexistente"
+  },
+  {
+    "name": "Duração excedida",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 15001,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "fora_da_duracao"
+  },
+  {
+    "name": "Fala duplicada",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "fala_duplicada"
+  },
+  {
+    "name": "Falante duplicado",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s1",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "falante_duplicado"
+  },
+  {
+    "name": "Ordem inválida",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        },
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "ordem_invalida"
+  },
+  {
+    "name": "Intervalo invertido",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 299,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "tempo_invertido"
+  },
+  {
+    "name": "Revisão nula",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": null,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "mensagem_invalida"
+  },
+  {
+    "name": "Texto em branco",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "  ",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 5000,
+          "kind": "missing"
+        }
+      ]
+    },
+    "code": "mensagem_invalida"
+  },
+  {
+    "name": "Duração zero em lacuna",
+    "kind": "transcript",
+    "body": {
+      "schemaVersion": 1,
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "publicationId": "c517d067-90b7-4577-a349-ea7b8ab30202",
+      "revision": 1,
+      "title": "Reunião sintética",
+      "startedAt": "2027-03-16T13:00:00Z",
+      "durationMs": 15000,
+      "speakers": [
+        {
+          "id": "s1",
+          "label": "Participante 1",
+          "labelStatus": "confirmed"
+        },
+        {
+          "id": "s2",
+          "label": "Participante 2",
+          "labelStatus": "provisional"
+        }
+      ],
+      "utterances": [
+        {
+          "id": "9882a355-18cd-47be-bba7-e6cd60b60303",
+          "speakerId": "s1",
+          "startMs": 300,
+          "endMs": 4200,
+          "text": "Primeira fala sintética.",
+          "flags": []
+        },
+        {
+          "id": "6bed16d6-29d3-4853-b103-98cbf7960404",
+          "speakerId": "s2",
+          "startMs": 5100,
+          "endMs": 13500,
+          "text": "Segunda fala sintética.",
+          "flags": ["uncertainVoice"]
+        }
+      ],
+      "gaps": [
+        {
+          "startMs": 4300,
+          "endMs": 4300,
+          "kind": "interrupted"
+        }
+      ]
+    },
+    "code": null
+  },
+  {
+    "name": "Manual",
+    "kind": "authorization",
+    "body": {
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "noticeVersion": "1",
+      "mode": "manual"
+    },
+    "code": null
+  },
+  {
+    "name": "Calendário",
+    "kind": "authorization",
+    "body": {
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "noticeVersion": "1",
+      "mode": "calendar",
+      "ruleId": "37ea5011-8c27-4d56-855d-c0b6cdc66384",
+      "ruleVersion": 1,
+      "occurrenceRef": "ocorrencia-sintetica"
+    },
+    "code": null
+  },
+  {
+    "name": "Regra ausente",
+    "kind": "authorization",
+    "body": {
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "noticeVersion": "1",
+      "mode": "calendar",
+      "ruleVersion": 1,
+      "occurrenceRef": "ocorrencia-sintetica"
+    },
+    "code": "mensagem_invalida"
+  },
+  {
+    "name": "Versão inválida",
+    "kind": "authorization",
+    "body": {
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "noticeVersion": "1",
+      "mode": "calendar",
+      "ruleId": "37ea5011-8c27-4d56-855d-c0b6cdc66384",
+      "ruleVersion": 0,
+      "occurrenceRef": "ocorrencia-sintetica"
+    },
+    "code": "mensagem_invalida"
+  },
+  {
+    "name": "Autorização sem modo",
+    "kind": "authorization",
+    "body": {
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "noticeVersion": "1"
+    },
+    "code": "mensagem_invalida"
+  },
+  {
+    "name": "Ocorrência ausente",
+    "kind": "authorization",
+    "body": {
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "noticeVersion": "1",
+      "mode": "calendar",
+      "ruleId": "37ea5011-8c27-4d56-855d-c0b6cdc66384",
+      "ruleVersion": 1
+    },
+    "code": "mensagem_invalida"
+  },
+  {
+    "name": "Manual com parâmetros de regra",
+    "kind": "authorization",
+    "body": {
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "noticeVersion": "1",
+      "mode": "manual",
+      "ruleId": "37ea5011-8c27-4d56-855d-c0b6cdc66384",
+      "ruleVersion": 1,
+      "occurrenceRef": "ocorrencia-sintetica"
+    },
+    "code": "campo_desconhecido"
+  },
+  {
+    "name": "Conta imposta no pedido de autorização",
+    "kind": "authorization",
+    "body": {
+      "sessionId": "2c2f8a3a-ea4d-4eb6-a720-f3cd41800101",
+      "noticeVersion": "1",
+      "mode": "manual",
+      "ownerId": "conta-sintetica"
+    },
+    "code": "campo_desconhecido"
+  }
+]
