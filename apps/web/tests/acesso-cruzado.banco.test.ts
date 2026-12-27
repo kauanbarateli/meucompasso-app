@@ -1,0 +1,2494 @@
+/**
+ * Duas contas com todos os módulos juntos (MC30-02, ADR 0135). Nada aqui nomeia uma operação:
+ * comandos, consultas, privadas, trabalhos, arquivos, vistas da cópia, busca, perguntas, ações e
+ * ferramentas saem do que os módulos declaram. Módulo novo entra com o exemplar dele, o mesmo que
+ * a recuperação já pede, sem caso escrito aqui.
+ */
+import { readFileSync } from "node:fs";
+import { criarPropostas } from "@app/assistente/servidor";
+import type { Id } from "@app/base/identificadores";
+import { fuso } from "@app/base/tempo";
+import { criarArmazenamentoS3 } from "@app/conectores/armazenamento";
+import { criarSimuladorS3 } from "@app/conectores/simulador-armazenamento";
+import { aceitar } from "@app/conta/servidor";
+import { criarApi } from "@app/servidor/api";
+import { criarApiDeArquivos } from "@app/servidor/arquivos";
+import type { Banco } from "@app/servidor/banco";
+import type { Contexto, ModuloNoServidor } from "@app/servidor/modulo";
+import { criarExecutor } from "@app/servidor/trabalhos";
+import { type Ambiente, abrirAmbiente, ORIGEM, type Pessoa } from "@app/testes/ambiente";
+import { sql } from "kysely";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { semearExclusaoDasConexoes } from "../../../packages/testes/tests/exemplares.ts";
+import { textosAtuais } from "../legal/textos.ts";
+import { CAPACIDADES_DOS_AGENTES } from "../servidor/aplicativos.ts";
+import { CONTA, MODULOS } from "../servidor/montagem.ts";
+import {
+  entradaDe,
+  entradaDoComando,
+  entradaDoEsquema,
+  frasesEm,
+  identificadoresEm,
+  linhasDe,
+  pedeIdentificador,
+  semearConta,
+  tabelasComTitular,
+} from "./acesso-cruzado-apoio.ts";
+import { ligarAgente } from "./agentes-apoio.ts";
+
+const PRAZO = 600_000;
+/** Linhas que só existem com um processo no meio do caminho: não há o que ler delas. */
+const SEM_LINHA = new Set(["public.account_erasures"]);
+
+const modulos: readonly ModuloNoServidor[] = MODULOS;
+let ambiente: Ambiente;
+let ambienteDoControle: Ambiente;
+let a: Pessoa;
+let b: Pessoa;
+let controle: Pessoa;
+let alvosDoControle: Id[];
+let tabelas: string[];
+let arquivo: { arquivo: Id; versao: Id };
+/** Um identificador da conta A por tabela, e o que só ela tem: identificadores e textos. */
+let alvos: Id[];
+let segredos: Set<string>;
+let frases: string[];
+
+beforeAll(async () => {
+  ambiente = await abrirAmbiente({ modulos: MODULOS, conta: CONTA });
+  a = await ambiente.pessoa();
+  await aceitar(ambiente.banco, a.titular, textosAtuais());
+  // O acesso de um agente, para as tabelas dele também terem linha.
+  await ligarAgente(ambiente, a, ["tarefas.ler"], {
+    modulos,
+    propostas: criarPropostas({ modulos }),
+  });
+  arquivo = await semearConta(ambiente, a);
+  // Só esta bateria mantém a exclusão em andamento para provar a tabela de conexões.
+  await semearExclusaoDasConexoes(
+    (texto, valores) => ambiente.comoAdmin(texto, valores),
+    a.titular,
+  );
+  tabelas = await tabelasComTitular(ambiente);
+  // A outra conta nasce depois: parte dos exemplares vai para "a primeira conta que houver".
+  b = await ambiente.pessoa();
+  await aceitar(ambiente.banco, b.titular, textosAtuais());
+  // Os exemplares incluem tabelas globais e instruções que escolhem a primeira conta.
+  // Uma base própria dá a mesma massa ao controle sem alterar os dados nem os globais de A.
+  ambienteDoControle = await abrirAmbiente({ modulos: MODULOS, conta: CONTA });
+  controle = await ambienteDoControle.pessoa();
+  await aceitar(ambienteDoControle.banco, controle.titular, textosAtuais());
+  await ligarAgente(ambienteDoControle, controle, ["tarefas.ler"], {
+    modulos,
+    propostas: criarPropostas({ modulos }),
+  });
+  await semearConta(ambienteDoControle, controle);
+  const linhasDoControle = await linhasDe(ambienteDoControle, tabelas, controle.titular);
+  alvosDoControle = [...new Set(identificadoresEm(JSON.stringify(linhasDoControle)))] as Id[];
+
+  const deA = await linhasDe(ambiente, tabelas, a.titular);
+  const deB = await linhasDe(ambiente, tabelas, b.titular);
+  const comuns = new Set(identificadoresEm(JSON.stringify(deB)));
+  // Os identificadores fixos das sementes valem nas duas contas.
+  segredos = new Set(
+    identificadoresEm(JSON.stringify(deA)).filter(
+      (id) => !comuns.has(id) && !id.startsWith("01990000-"),
+    ),
+  );
+  segredos.add(a.titular);
+  const frasesDeB = frasesEm(deB);
+  frases = [...frasesEm(deA)].filter((frase) => !frasesDeB.has(frase));
+  alvos = [
+    ...new Set([
+      a.titular,
+      ...Object.values(deA).flatMap((linhas) =>
+        linhas.flatMap((linha) => {
+          const registro = JSON.parse(linha) as Record<string, unknown>;
+          return [registro.id, registro.task_id, registro.object_id].filter(
+            (id): id is Id => typeof id === "string" && segredos.has(id),
+          );
+        }),
+      ),
+    ]),
+  ];
+}, PRAZO);
+afterAll(async () => {
+  try {
+    await ambienteDoControle?.fechar();
+  } finally {
+    await ambiente?.fechar();
+  }
+});
+
+/** O que a resposta mostrou da outra conta. O que o próprio pedido mandou não conta. */
+function vazou(resposta: unknown, mandado: readonly string[] = []) {
+  const texto = JSON.stringify(resposta) ?? "";
+  return [
+    ...identificadoresEm(texto).filter((id) => segredos.has(id) && !mandado.includes(id)),
+    ...frases.filter((frase) => texto.includes(JSON.stringify(frase).slice(1, -1))),
+  ];
+}
+
+/** A resposta sem o que só ecoa o pedido, para comparar um identificador com outro. */
+const semEco = (resposta: unknown, id: string) =>
+  (JSON.stringify(resposta) ?? "")
+    .replaceAll(id, "<id>")
+    .replace(/"(request_id|operation_id)":"[^"]*",?/g, "");
+
+// Uma resposta vazia ou um erro não prova que o alvo próprio existe.
+function temDadoProprio(resultado: unknown): boolean {
+  const dado =
+    typeof resultado === "object" && resultado !== null && "data" in resultado
+      ? resultado.data
+      : resultado;
+  return dado !== null && dado !== undefined && (!Array.isArray(dado) || dado.length > 0);
+}
+
+const contextoDe = (
+  pessoa: Pessoa,
+  banco: Contexto["banco"],
+  origem: Ambiente = ambiente,
+): Contexto => ({
+  banco,
+  titular: pessoa.titular,
+  fuso: fuso("America/Sao_Paulo"),
+  agora: origem.relogio.agora(),
+  cadastro: origem.relogio.agora(),
+  doAplicativo: true,
+  temCapacidade: () => true,
+  alcanca: () => true,
+});
+
+/** Roda como a conta B. A falha vira resposta: ela também não pode contar nada. */
+async function comoB(trabalho: (contexto: Contexto) => Promise<unknown>): Promise<unknown> {
+  try {
+    return await ambiente.banco.comoPessoa(b.titular, (banco) => trabalho(contextoDe(b, banco)));
+  } catch (falha) {
+    return { falha: falha instanceof Error ? falha.message : "desconhecida" };
+  }
+}
+
+/** A conta A tem de continuar exatamente como estava. */
+async function semTocarEmA(trabalho: () => Promise<void>) {
+  const antes = await linhasDe(ambiente, tabelas, a.titular);
+  await trabalho();
+  expect(await linhasDe(ambiente, tabelas, a.titular)).toEqual(antes);
+}
+
+/** Cada exclusão aparece como JSON curto, sem conteúdo da pessoa. */
+type ExclusaoDoControle = { tipo: string; modulo: string; nome: string; motivo: string };
+
+// Resultado após corrigir o exemplar: cada prova citada foi lida; null mantém a lacuna visível.
+type ExclusaoEsperada = ExclusaoDoControle & {
+  prova: { arquivo: string; caso: string } | null;
+};
+const EXCLUSOES_ESPERADAS: ExclusaoEsperada[] = [
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "restaurarEvento",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/agenda.banco.test.ts",
+      caso: "a restauração de uma série excluída pertence à conta que a criou",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "moverReserva",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/reserva.banco.test.ts",
+      caso: "B não reserva sobre tarefa de A, não vê nem move a reserva e pode usar seu próprio identificador",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "excluirReserva",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "excluirReserva não alcança a reserva da outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "restaurarReserva",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "restaurarReserva não alcança a reserva excluída da outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "criarReserva",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/reserva.banco.test.ts",
+      caso: "B não reserva sobre tarefa de A, não vê nem move a reserva e pode usar seu próprio identificador",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "proporAlteracaoAgendaGoogle",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/agenda-descricao-google.banco.test.ts",
+      caso: "guarda a descrição nova em operação aberta, mas não grava a anterior em nenhuma tabela",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "proporCriacaoAgendaGoogle",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/agenda-descricao-google.banco.test.ts",
+      caso: "guarda a descrição nova em operação aberta, mas não grava a anterior em nenhuma tabela",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "proporAgendaSemDescricao",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/agenda-descricao-google.banco.test.ts",
+      caso: "guarda a descrição nova em operação aberta, mas não grava a anterior em nenhuma tabela",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "arquivos",
+    nome: "proporEnvioGmail",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "proporEnvioGmail não propõe o rascunho da outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "avisos",
+    nome: "mudarAviso",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o aviso, a escolha e a preferência de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "avisos",
+    nome: "marcarAviso",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/avisos.banco.test.ts",
+      caso: "B não vê nem mexe no aviso de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "clickup",
+    nome: "moverTarefaClickUp",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/clickup-integracao.banco.test.ts",
+      caso: "guarda a ordem externa entre tarefas próprias, exporta e isola a preferência",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "cofre",
+    nome: "editarItemDoCofre",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "editarItemDoCofre: B não edita o item de A, nem com o passe do próprio Cofre",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "cofre",
+    nome: "recomecarCofre",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "recomecarCofre: B, com a própria senha, não recomeça o Cofre de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "cofre",
+    nome: "trocarCofrePorSenha",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "trocarCofrePorSenha: B não troca as vias do Cofre de A com provas iguais às dele",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "cofre",
+    nome: "trocarCofrePorRecuperacao",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/cofre.banco.test.ts",
+      caso: "troca as duas vias na mesma gravação, revoga passes e repete o recibo",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "cofre",
+    nome: "criarItemDoCofre",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/cofre.banco.test.ts",
+      caso: "grava só envelopes com passe, isola contas, detecta conflito e limpa o item excluído",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "conexoes",
+    nome: "desligarGmailDoGoogle",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "não desliga a conexão da outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "conexoes",
+    nome: "desligarDriveDoGoogle",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/conexoes/drive-autorizacao.banco.test.ts",
+      caso: "pede Drive só para a conexão escolhida, conserva a Agenda e não aceita conexão de outra pessoa",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "conta",
+    nome: "encerrarAgente",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem revoga o agente de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "selecionarCurso",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não lê, não altera e não escolhe o curso de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "acertarOcorrencia",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "acertarOcorrencia não altera ocorrência alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "excluirItemDaFatura",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o cartão, a compra, o item e o pagamento de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "restaurarItemDaFatura",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o cartão, a compra, o item e o pagamento de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "gerarOcorrencia",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/repeticoes.banco.test.ts",
+      caso: "B não vê a regra de A, nem a muda, nem gera dela",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "lancarNaFatura",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "lancarNaFatura não usa cartão alheio",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "painel",
+    nome: "mudarPainel",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "os perfis do Painel ficam separados mesmo com identificador fixo",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "encerrarConexaoDeTranscricao",
+    motivo: "sem entidade semeada na conta dona",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não encerra o aparelho de transcrição de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "corrigirRegistroDeLeitura",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "isola livro e registro, inclusive com os mesmos identificadores nas duas contas",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "excluirRegistroDeLeitura",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "excluirRegistroDeLeitura não exclui leitura alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "desfazerExclusaoDeLeitura",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "desfazerExclusaoDeLeitura não restaura leitura alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "desfazerAssistido",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "desfazerAssistido não altera filme alheio",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "alterarObra",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "alterarObra não edita obra alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "excluirObra",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "isola filme, registro assistido e a estante entre as contas",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "desfazerExclusaoDeObra",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "desfazerExclusaoDeObra não restaura obra alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "desligarNotaDaObra",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê, não desliga e não usa as notas ligadas às obras de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "religarNotaAObra",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê, não desliga e não usa as notas ligadas às obras de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "conexoes",
+    nome: "desligarAgendaDoGoogle",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "não desliga a conexão da outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "conexoes",
+    nome: "desligarFotosDoGoogle",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "não desliga a conexão da outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "conexoes",
+    nome: "escolherCalendarioDoGoogle",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/conexoes/calendarios-google.banco.test.ts",
+      caso: "grava cada escolha, mantém o que ainda existe e não transfere escolhas para calendários novos",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "notas",
+    nome: "escolherVersaoDaNota",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/versoes-de-nota.banco.test.ts",
+      caso: "B não lê, não guarda sobre a nota de A e não escolhe a versão de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "apagarResumoDaReuniao",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "apagarResumoDaReuniao: B não apaga resumo pronto de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "aceitarSugestao",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê, não aceita e não usa a reunião de A para criar tarefa",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "recusarSugestao",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "recusarSugestao: B não recusa sugestão da reunião de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "alterarVinculoDaTranscricao",
+    motivo: "sem entidade compatível na conta de controle",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "alterarVinculoDaTranscricao: B não altera vínculo de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "editarOcorrencia",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "editarOcorrencia não alcança a série da outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "agenda",
+    nome: "excluirEvento",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "excluirEvento não alcança o evento da outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "cofre",
+    nome: "configurarCofre",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "configurarCofre: os identificadores de A, usados por B, valem como quaisquer outros",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "pausarSessaoEstudo",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "não muda sessão alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "retomarSessaoEstudo",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "não muda sessão alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "encerrarSessaoEstudo",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "não muda sessão alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "corrigirSessaoEstudo",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "não muda sessão alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "desfazerSessaoEstudo",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "modules/estudos/tests/sessoes.banco.test.ts",
+      caso: "repetir a mesma sessão não soma duas vezes; desfazer devolve o tempo e não alcança outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "editarCurso",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não lê, não altera e não escolhe o curso de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "replanejarPlano",
+    motivo: "entrada alheia ou ausente inválida",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "replanejarPlano não altera plano alheio",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "habitos",
+    nome: "marcarDia",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código dia_sem_marca",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "marcarDia não marca o hábito de outra conta",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "agenda",
+    nome: "pendenciaAgendaGoogle",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "pendenciaAgendaGoogle não revela a operação da outra conta",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "agenda",
+    nome: "detalheDaReserva",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/reserva.banco.test.ts",
+      caso: "B não reserva sobre tarefa de A, não vê nem move a reserva e pode usar seu próprio identificador",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "assistente",
+    nome: "propostasDoAssistente",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/propostas.banco.test.ts",
+      caso: "outra conta não vê nem decide a proposta",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "assistente",
+    nome: "previaDaRegra",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "previaDaRegra: B não vê o que a regra faria no calendário de A",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "avisos",
+    nome: "avisoDoItem",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/avisos.banco.test.ts",
+      caso: "B não vê nem mexe no aviso de A",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "captura",
+    nome: "capturas",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/captura.banco.test.ts",
+      caso: "não traz nada, nem pelo identificador nem como ponto de partida da página",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "captura",
+    nome: "capturaDeOrigem",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/captura.banco.test.ts",
+      caso: "uma conta não vê, não converte e não desfaz a captura de outra",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "clickup",
+    nome: "catalogoClickUp",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "catalogoClickUp: B recebe catálogo vazio para conexão de A",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "conexoes",
+    nome: "eventosDoGoogle",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/conexoes/eventos-google.banco.test.ts",
+      caso: "consulta eventos durante a pausa sem registrar leitura nem agendar trabalho",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "estudos",
+    nome: "previaDoPlano",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "previaDoPlano não revela o curso de outra conta",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "projetos",
+    nome: "projetosDoRegistro",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê, não desliga e não usa os vínculos de A",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "reunioes",
+    nome: "origemDaReuniao",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê, não aceita e não usa a reunião de A para criar tarefa",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "reunioes",
+    nome: "transcricaoDaOcorrencia",
+    motivo: "entrada própria não passou ou não distinguiu alvo ausente",
+    prova: {
+      arquivo: "apps/web/tests/leitura-transcricao.banco.test.ts",
+      caso: "oferece eventos próximos e grava só a escolha explícita do titular",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "agenda",
+    nome: "leituraAgendaGoogle",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "leituraAgendaGoogle não lê o evento da outra conta",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "arquivos",
+    nome: "mensagemGmail",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/gmail.banco.test.ts",
+      caso: "pesquisa por conta, isola erro e nunca grava o conteúdo ou termo",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "arquivos",
+    nome: "metadadosDaCopiaDoGoogle",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/copia-drive.banco.test.ts",
+      caso: "os metadados avisam a organização e não saem para quem não escolheu o item",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "assistente",
+    nome: "perguntaLivre",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "perguntaLivre: o identificador da conversa de A, usado por B, não traz nada de A",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "conexoes",
+    nome: "arquivosGoogle",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "arquivosGoogle não lista os arquivos da outra conta",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "conexoes",
+    nome: "navegarDriveGoogle",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/conexoes/drive-seletor.banco.test.ts",
+      caso: "a navegação ampla exige concessão por conta e só lê o simulador",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "conexoes",
+    nome: "fotoDoParticipante",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/conexoes/fotos-google.banco.test.ts",
+      caso: "pede fotos separadamente, isola titulares e origens e não exporta a imagem",
+    },
+  },
+  {
+    tipo: "consulta",
+    modulo: "projetos",
+    nome: "historicoDeDelegacoesDoProjeto",
+    motivo: "provedor simulado não configurado ou entrada própria recusada",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "historicoDeDelegacoesDoProjeto: B não lê o histórico de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "registrarLeitura",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nao_encontrado",
+    prova: {
+      arquivo: "modules/biblioteca/tests/biblioteca.banco.test.ts",
+      caso: "não permite apontar um registro para um livro de outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "registrarAssistido",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nao_encontrado",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "isola filme, registro assistido e a estante entre as contas",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "biblioteca",
+    nome: "ligarNotaAObra",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nao_encontrado",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê, não desliga e não usa as notas ligadas às obras de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "gerarResumoDaReuniao",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nao_encontrado",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "gerarResumoDaReuniao: B não gera resumo de transcrição de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "procurarTarefasNaReuniao",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nao_encontrado",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "procurarTarefasNaReuniao: B não procura na transcrição de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "criarTarefaDaFala",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nao_encontrado",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê, não aceita e não usa a reunião de A para criar tarefa",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "criarRegraDeTranscricao",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nao_encontrado",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "criarRegraDeTranscricao: B não referencia o calendário de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "reunioes",
+    nome: "vincularTranscricaoAoEvento",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nao_encontrado",
+    prova: {
+      arquivo: "apps/web/tests/leitura-transcricao.banco.test.ts",
+      caso: "oferece eventos próximos e grava só a escolha explícita do titular",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "busca",
+    nome: "registrarAbertura",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código registro_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "registrarAbertura: B não registra a tarefa de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "fixarSessao",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código registro_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não lê, não altera e não escolhe o curso de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "excluirPlano",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código registro_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não lê, não altera e não escolhe o curso de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "iniciarSessaoEstudo",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código registro_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "não usa curso alheio",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "registrarSessaoEstudo",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código registro_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "não usa curso alheio",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "aceitarPlano",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código registro_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "aceitarPlano não aceita curso de outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "cofre",
+    nome: "confirmarCofre",
+    motivo: "controle próprio não foi aplicado: HTTP 400, código invalido",
+    prova: {
+      arquivo: "apps/web/tests/cofre.banco.test.ts",
+      caso: "confirma só a configuração atual e invalida a chave anterior na retomada",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "operacoes",
+    nome: "confirmarOperacao",
+    motivo: "controle próprio não foi aplicado: HTTP 400, código invalido",
+    prova: {
+      arquivo: "packages/servidor/tests/operacoes.banco.test.ts",
+      caso: "B não vê nem decide o que é de A, mesmo com o identificador e o resumo",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "operacoes",
+    nome: "encerrarOperacao",
+    motivo: "controle próprio não foi aplicado: HTTP 400, código invalido",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "encerrarOperacao: B não encerra a operação de A que está a conferir",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "operacoes",
+    nome: "reproporOperacao",
+    motivo: "controle próprio não foi aplicado: HTTP 400, código invalido",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "reproporOperacao: B não propõe de novo a operação de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "notas",
+    nome: "guardarVersaoDaNota",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código nota_excluida",
+    prova: {
+      arquivo: "apps/web/tests/versoes-de-nota.banco.test.ts",
+      caso: "B não lê, não guarda sobre a nota de A e não escolhe a versão de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "assistente",
+    nome: "desfazerExecucaoDaRegra",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código regra_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/regras-pessoais.banco.test.ts",
+      caso: "B não vê, não desliga e não desfaz a regra de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "assistente",
+    nome: "desfazerItemDaRegra",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código regra_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/regras-pessoais.banco.test.ts",
+      caso: "B não vê, não desliga e não desfaz a regra de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "assistente",
+    nome: "criarRegraPessoal",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código regra_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "criarRegraPessoal: B não liga regra sobre o calendário de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "projetos",
+    nome: "vincularTarefa",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código projeto_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o projeto de A, nem o projeto das tarefas de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "projetos",
+    nome: "vincularRegistro",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código projeto_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê, não desliga e não usa os vínculos de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "avisos",
+    nome: "adiarAviso",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código ainda_nao_tocou",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o aviso, a escolha e a preferência de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "avisos",
+    nome: "marcarAvisoVisto",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código ainda_nao_tocou",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o aviso, a escolha e a preferência de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "assistente",
+    nome: "confirmarProposta",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código acao_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/propostas.banco.test.ts",
+      caso: "outra conta não vê nem decide a proposta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "assistente",
+    nome: "prepararProposta",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código acao_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/propostas-sonda.banco.test.ts",
+      caso: "[guarda] outra conta não prepara a proposta externa",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "criarCompra",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código cartao_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o cartão, a compra, o item e o pagamento de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "pagarFatura",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código cartao_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "pagarFatura não usa cartão alheio",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "arquivos",
+    nome: "copiarDoGoogle",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código sem_permissao",
+    prova: {
+      arquivo: "apps/web/tests/copia-drive.banco.test.ts",
+      caso: "sem confirmação, sem permissão ou com destino inexistente o pedido é recusado",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "conexoes",
+    nome: "registrarArquivoGoogle",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código sem_permissao",
+    prova: {
+      arquivo: "apps/web/tests/conexoes/drive-seletor.banco.test.ts",
+      caso: "a navegação ampla exige concessão por conta e só lê o simulador",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "tarefas",
+    nome: "concluirTarefa",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código situacao_invalida",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "responde igual para o registro de A e para um identificador que não existe",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "tarefas",
+    nome: "restaurarTarefaEditada",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código versao_antiga",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "restaurarTarefaEditada: B não restaura a tarefa excluída de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "estudos",
+    nome: "ligarEstudoAoHabito",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código habito_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/estudo-no-habito.banco.test.ts",
+      caso: "uma conta não liga nem vê o hábito e o curso da outra",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "pagarConta",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código ja_paga",
+    prova: {
+      arquivo: "apps/web/tests/financas.banco.test.ts",
+      caso: "B não vê nem mexe na conta a pagar de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "excluirLancamento",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código lancamento_da_fatura",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera a conta bancária, o lançamento e a preferência de valores de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "excluirCompra",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código compra_ja_paga",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o cartão, a compra, o item e o pagamento de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "captura",
+    nome: "converterCaptura",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código destino_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/captura-conta-a-pagar.banco.test.ts",
+      caso: "B não converte a captura de A, e o mesmo identificador em B é outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "assistente",
+    nome: "desfazerProposta",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código sem_desfazer",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "desfazerProposta: B não desfaz a proposta que A confirmou",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "dividirRepeticao",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código repeticao_mudou",
+    prova: {
+      arquivo: "apps/web/tests/repeticoes.banco.test.ts",
+      caso: "B não vê a regra de A, nem a muda, nem gera dela",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "criarLancamento",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código lancamento_invalido",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "criarLancamento não usa conta bancária alheia",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "criarOrcamento",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código orcamento_do_mes_ja_existe",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-rotina.banco.test.ts",
+      caso: "criarOrcamento mantém os orçamentos de A e B separados",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "registrarAporte",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código meta_indisponivel",
+    prova: {
+      arquivo: "apps/web/tests/isolamento.banco.test.ts",
+      caso: "B não vê nem altera o orçamento, a meta e o aporte de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "financas",
+    nome: "importarExtrato",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código extrato_invalido",
+    prova: {
+      arquivo: "apps/web/tests/extrato-importacao.banco.test.ts",
+      caso: "uma conta não importa, não lê e não reverte o que é da outra",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "arquivos",
+    nome: "registrarEnvioDoDrive",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código envio_invalido",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-google.banco.test.ts",
+      caso: "registrarEnvioDoDrive não reclama o envio reservado pela outra conta",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "assistente",
+    nome: "autorizarFonteDaIa",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código politica_desatualizada",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-guarda.banco.test.ts",
+      caso: "autorizarFonteDaIa: B não autoriza a conta conectada de A",
+    },
+  },
+  {
+    tipo: "comando",
+    modulo: "modulos",
+    nome: "criarEscolhaDeModulo",
+    motivo: "controle próprio não foi aplicado: HTTP 200, código escolha_existente",
+    prova: {
+      arquivo: "apps/web/tests/acesso-cruzado-trabalho.banco.test.ts",
+      caso: "criarEscolhaDeModulo: escolhas independentes não atravessam contas",
+    },
+  },
+];
+const exclusoesDoControle: ExclusaoDoControle[] = [];
+const matrizesConcluidas = new Set<string>();
+
+function excluirDoControle(tipo: string, modulo: string, nome: string, motivo: string) {
+  exclusoesDoControle.push({ tipo, modulo, nome, motivo });
+}
+
+function ordenarExclusoes(exclusoes: readonly ExclusaoDoControle[]) {
+  const chave = ({ tipo, modulo, nome, motivo }: ExclusaoDoControle) =>
+    [tipo, modulo, nome, motivo].join("\0");
+  return [...exclusoes].sort((a, b) => (chave(a) < chave(b) ? -1 : chave(a) > chave(b) ? 1 : 0));
+}
+
+/** Uma linha JSON por módulo; listas longas são repartidas sem perder nomes. */
+function emitirLacunas(
+  modulo: string,
+  tabelasSemMassa: string[],
+  consultasSemMassa: string[],
+  rotasSemProva: string[],
+) {
+  const partes = {
+    tabelas_sem_massa: tabelasSemMassa,
+    consultas_sem_massa: consultasSemMassa,
+    rotas_sem_prova: rotasSemProva,
+  };
+  let linha = {
+    medida: "mc30-02",
+    modulo,
+    tabelas_sem_massa: [] as string[],
+    consultas_sem_massa: [] as string[],
+    rotas_sem_prova: [] as string[],
+  };
+  for (const campo of Object.keys(partes) as (keyof typeof partes)[]) {
+    for (const nome of partes[campo]) {
+      linha[campo].push(nome);
+      if (Buffer.byteLength(JSON.stringify(linha), "utf8") > 1100) {
+        linha[campo].pop();
+        console.info(JSON.stringify(linha));
+        linha = {
+          medida: "mc30-02",
+          modulo,
+          tabelas_sem_massa: [],
+          consultas_sem_massa: [],
+          rotas_sem_prova: [],
+        };
+        linha[campo].push(nome);
+      }
+    }
+  }
+  console.info(JSON.stringify(linha));
+}
+
+it(
+  "emite as lacunas por módulo em linhas JSON curtas",
+  async () => {
+    const deA = await linhasDe(ambiente, tabelas, a.titular);
+    const id = ambiente.novoId();
+    for (const modulo of modulos) {
+      const semMassa = modulo.inventario
+        .filter((item) => "guarda" in item && !deA[item.tabela]?.length)
+        .map((item) => item.tabela)
+        .sort();
+      const semEntrada = Object.entries(modulo.consultas)
+        .filter(
+          ([nome, consulta]) =>
+            !consulta.entrada.safeParse(entradaDe(consulta.entrada, id, nome)).success,
+        )
+        .map(([nome]) => nome)
+        .sort();
+      emitirLacunas(modulo.id, semMassa, semEntrada, []);
+    }
+    // Até existir uma correspondência demonstrada por rota, não se dá ausência de prova por coberta.
+    const rotas = Object.keys(
+      import.meta.glob(["../app/**/route.ts", "../app/.well-known/**/route.ts"]),
+    )
+      .map((arquivo) => arquivo.replace("../app", "").replace(/\/route\.ts$/, ""))
+      .sort();
+    const doServico = tabelas.filter(
+      (tabela) =>
+        !modulos.some((modulo) => modulo.inventario.some((item) => item.tabela === tabela)) &&
+        !deA[tabela]?.length,
+    );
+    emitirLacunas("servico", doServico, [], rotas);
+  },
+  PRAZO,
+);
+
+it("as consultas apontadas na matriz aceitam a massa sintética", () => {
+  const nomes = [
+    "previaDoPlano",
+    "semanaDaAgenda",
+    "previaDosAvisos",
+    "candidatosDeVinculoDeTranscricao",
+    "detalheDaTranscricao",
+    "resumoDaReuniao",
+    "sugestoesDaReuniao",
+    "transcricaoDaOcorrencia",
+    "trechosDaTranscricao",
+  ];
+  const consultas = modulos.flatMap((modulo) => Object.entries(modulo.consultas));
+  const id = ambiente.novoId();
+  for (const nome of nomes) {
+    const consulta = consultas.find(([chave]) => chave === nome)?.[1];
+    if (!consulta) throw new Error(`Consulta ausente: ${nome}`);
+    expect(consulta.entrada.safeParse(entradaDe(consulta.entrada, id, nome)).success, nome).toBe(
+      true,
+    );
+  }
+});
+
+it("a massa cobre toda tabela que os módulos declaram com titular", async () => {
+  const deA = await linhasDe(ambiente, tabelas, a.titular);
+  const declaradas = modulos.flatMap((modulo) => modulo.inventario.map(({ tabela }) => tabela));
+  const vazias = declaradas.filter((tabela) => deA[tabela]?.length === 0 && !SEM_LINHA.has(tabela));
+  expect(vazias).toEqual([]);
+  expect(alvos.length).toBeGreaterThan(30);
+  expect(frases.length).toBeGreaterThan(10);
+});
+
+it("as rotas de consulta e lote não revelam tarefa de outra conta", async () => {
+  // As rotas são as da aplicação, ligadas ao servidor do banco sintético.
+  vi.resetModules();
+  vi.doMock("../servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../servidor/montagem.ts")>()),
+    api: () => ambiente.api,
+  }));
+  try {
+    const lote = await import("../app/api/v1/lote-de-consultas/route.ts");
+    const consulta = await import("../app/api/v1/consultas/[nome]/route.ts");
+    const [tarefa] = await ambiente.comoAdmin<{ id: string }>(
+      "SELECT id FROM tasks WHERE owner_id = $1 AND title = $2",
+      [a.titular, "Zircônio: tarefa da conta A"],
+    );
+    if (!tarefa) throw new Error("Tarefa sintética ausente.");
+    const planos = [
+      {
+        nome: "/api/v1/consultas/[nome]",
+        pedir: (pessoa: Pessoa, id: string) => {
+          const endereco = new URL("/api/v1/consultas/detalheDaTarefa", ORIGEM);
+          endereco.searchParams.set("id", id);
+          return consulta.GET(new Request(endereco, { headers: pessoa.cabecalhos }));
+        },
+      },
+      {
+        nome: "/api/v1/lote-de-consultas",
+        pedir: (pessoa: Pessoa, id: string) =>
+          lote.POST(
+            new Request(`${ORIGEM}/api/v1/lote-de-consultas`, {
+              method: "POST",
+              headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+              body: JSON.stringify({ consultas: [{ nome: "detalheDaTarefa", params: { id } }] }),
+            }),
+          ),
+      },
+    ];
+    await semTocarEmA(async () => {
+      for (const plano of planos) {
+        const deA = await plano.pedir(a, tarefa.id);
+        expect(deA.status, plano.nome).toBe(200);
+        expect(JSON.stringify(await deA.json()), plano.nome).toContain(
+          "Zircônio: tarefa da conta A",
+        );
+        const inexistente = ambiente.novoId();
+        const vistoPorB = await plano.pedir(b, tarefa.id);
+        const nadaPorB = await plano.pedir(b, inexistente);
+        expect(vistoPorB.status, plano.nome).toBe(nadaPorB.status);
+        const corpoB: unknown = await vistoPorB.json();
+        const corpoNada: unknown = await nadaPorB.json();
+        expect(JSON.stringify(corpoB), plano.nome).not.toContain("Zircônio");
+        expect(semEco(corpoB, tarefa.id), plano.nome).toBe(semEco(corpoNada, inexistente));
+      }
+    });
+  } finally {
+    vi.doUnmock("../servidor/montagem.ts");
+  }
+});
+
+it("a rota de comando não altera tarefa alheia nem distingue id ausente", async () => {
+  const [tarefa] = await ambiente.comoAdmin<{ id: Id; version: number }>(
+    "SELECT id, version FROM tasks WHERE owner_id = $1 AND title = $2",
+    [a.titular, "Zircônio: tarefa da conta A"],
+  );
+  if (!tarefa) throw new Error("Tarefa sintética ausente.");
+  vi.resetModules();
+  vi.doMock("../servidor/montagem.ts", async (original) => ({
+    ...(await original<typeof import("../servidor/montagem.ts")>()),
+    api: () => ambiente.api,
+  }));
+  try {
+    const { POST } = await import("../app/api/v1/comandos/route.ts");
+    const pedir = async (entity_id: Id) => {
+      const operacao = b.envelope("editarTarefa", {
+        entity_id,
+        observed_version: tarefa.version,
+        changes: { title: { seen: "Zircônio: tarefa da conta A", next: "Alteração sintética" } },
+      });
+      const resposta = await POST(
+        new Request(`${ORIGEM}/api/v1/comandos`, {
+          method: "POST",
+          headers: { ...b.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+          body: JSON.stringify(operacao),
+        }),
+      );
+      return { status: resposta.status, corpo: await resposta.json() };
+    };
+    await semTocarEmA(async () => {
+      const ausente = ambiente.novoId();
+      const deA = await pedir(tarefa.id);
+      const deNada = await pedir(ausente);
+      expect(deA.status).toBe(deNada.status);
+      expect(semEco(deA.corpo, tarefa.id)).toBe(semEco(deNada.corpo, ausente));
+      expect(vazou(deA.corpo, [tarefa.id])).toEqual([]);
+    });
+  } finally {
+    vi.doUnmock("../servidor/montagem.ts");
+  }
+});
+
+it(
+  "uma consulta interrompida após a leitura não entrega dados parciais e pode ser repetida",
+  async () => {
+    const antes = await linhasDe(ambiente, tabelas, a.titular);
+    let leu = 0;
+    const banco: Banco = {
+      ...ambiente.banco,
+      comoPessoa: (titular, trabalho, opcoes) =>
+        ambiente.banco.comoPessoa(
+          titular,
+          async (tx) => {
+            await trabalho(tx);
+            leu++;
+            throw new Error("MARCADOR-QUEDA-CONSULTA");
+          },
+          opcoes,
+        ),
+      lerComoPessoa: (titular, trabalho) =>
+        ambiente.banco.lerComoPessoa(titular, async (tx) => {
+          await trabalho(tx);
+          leu++;
+          throw new Error("MARCADOR-QUEDA-CONSULTA");
+        }),
+    };
+    const quebrada = criarApi({ ...ambiente.fontes, banco });
+    const rota = `${ORIGEM}/api/v1/consultas/listaDeTarefas`;
+    const interrompida = await quebrada.tratar(new Request(rota, { headers: a.cabecalhos }));
+    expect(leu).toBeGreaterThan(0);
+    expect(interrompida.status).toBe(503);
+    const corpo = await interrompida.text();
+    expect(corpo).not.toContain("Zircônio");
+    expect(corpo).not.toContain("MARCADOR-QUEDA-CONSULTA");
+    expect(await linhasDe(ambiente, tabelas, a.titular)).toEqual(antes);
+    const repetida = await ambiente.api.tratar(new Request(rota, { headers: a.cabecalhos }));
+    expect(repetida.status).toBe(200);
+    expect(await repetida.text()).toContain("Zircônio: tarefa da conta A");
+  },
+  PRAZO,
+);
+
+it(
+  "cada tabela com titular e amostra recusa leitura, alteração e exclusão entre contas",
+  async () => {
+    const deA = await linhasDe(ambiente, tabelas, a.titular);
+    const vazias = tabelas.filter((tabela) => !deA[tabela]?.length);
+    // Tabela vazia não é prova de isolamento: a relação sai na prova para completar a massa.
+    console.info("MC30-02 tabelas sem amostra:", JSON.stringify(vazias));
+    const povoadas = tabelas.filter((tabela) => (deA[tabela]?.length ?? 0) > 0);
+    expect(povoadas.length).toBeGreaterThan(30);
+    for (const tabela of povoadas) {
+      for (const operacao of ["ler", "alterar", "excluir"] as const) {
+        try {
+          await ambiente.banco.comoPessoa(b.titular, async (banco) => {
+            // O nome é produzido pelo catálogo do Postgres, nunca pelo pedido da pessoa.
+            const nome = sql.raw(tabela);
+            const consulta =
+              operacao === "ler"
+                ? sql`SELECT 1 FROM ${nome} WHERE owner_id = ${a.titular}`
+                : operacao === "alterar"
+                  ? sql`UPDATE ${nome} SET owner_id = owner_id WHERE owner_id = ${a.titular} RETURNING 1`
+                  : sql`DELETE FROM ${nome} WHERE owner_id = ${a.titular} RETURNING 1`;
+            const resultado = await consulta.execute(banco);
+            // Se uma linha aparecer, lançar dentro da transação desfaz qualquer alteração.
+            expect(resultado.rows, `${tabela}: ${operacao}`).toEqual([]);
+          });
+        } catch (erro) {
+          // Uma tabela fora do alcance do papel da pessoa é protegida por falta de privilégio.
+          if (
+            !(typeof erro === "object" && erro !== null && "code" in erro && erro.code === "42501")
+          )
+            throw erro;
+        }
+      }
+    }
+    expect(await linhasDe(ambiente, tabelas, a.titular)).toEqual(deA);
+  },
+  PRAZO,
+);
+
+it(
+  "nenhuma consulta, pela rota ou por dentro, mostra algo da outra conta",
+  async () => {
+    const achados: string[] = [];
+    let controlesValidos = 0;
+    let total = 0;
+    let tentativas = 0;
+    let semNenhuma = 0;
+    vi.resetModules();
+    vi.doMock("../servidor/montagem.ts", async (original) => ({
+      ...(await original<typeof import("../servidor/montagem.ts")>()),
+      api: () => ambiente.api,
+    }));
+    try {
+      const { GET } = await import("../app/api/v1/consultas/[nome]/route.ts");
+      for (const modulo of modulos) {
+        for (const [nome, consulta] of Object.entries(modulo.consultas)) {
+          if (consulta.deFora || consulta.entradaNoCorpo) continue;
+          total += 1;
+          const porFora = !consulta.soNoAplicativo;
+          const perguntar = async (pessoa: Pessoa, id: string) => {
+            const entrada = entradaDe(consulta.entrada, id, nome);
+            const lida = consulta.entrada.safeParse(entrada);
+            try {
+              if (!porFora) {
+                const resultado = await ambiente.banco.comoPessoa(pessoa.titular, async (banco) => {
+                  const contexto = contextoDe(pessoa, banco);
+                  const dados = lida.success ? lida.data : (entrada as never);
+                  return consulta.montar(await consulta.carregar(contexto, dados), dados);
+                });
+                return { ok: lida.success, resultado };
+              }
+              const textos = Object.entries(entrada).flatMap(([chave, valor]) =>
+                typeof valor === "string" ? [[chave, valor] as const] : [],
+              );
+              const endereco = new URL(`/api/v1/consultas/${nome}`, ORIGEM);
+              endereco.search = new URLSearchParams(Object.fromEntries(textos)).toString();
+              const resposta = await GET(new Request(endereco, { headers: pessoa.cabecalhos }));
+              return { ok: resposta.status === 200, resultado: await resposta.json() };
+            } catch (erro) {
+              return {
+                ok: false,
+                resultado: { falha: erro instanceof Error ? erro.message : "desconhecida" },
+              };
+            }
+          };
+          const temIdentificador = pedeIdentificador(consulta.entrada, nome);
+          const nada = ambiente.novoId();
+          const proprioAusente = temIdentificador ? await perguntar(a, nada) : null;
+          const positivos: Id[] = [];
+          for (const id of temIdentificador ? alvos : [nada]) {
+            const proprio = await perguntar(a, id);
+            if (!proprio.ok || (temIdentificador && !temDadoProprio(proprio.resultado))) continue;
+            // Um 200 vazio para qualquer id não comprova que a massa pertence ao titular.
+            if (
+              temIdentificador &&
+              semEco(proprio.resultado, id) === semEco(proprioAusente?.resultado, nada)
+            )
+              continue;
+            positivos.push(id);
+          }
+          if (!positivos.length) {
+            excluirDoControle(
+              "consulta",
+              modulo.id,
+              nome,
+              "entrada própria não passou ou não distinguiu alvo ausente",
+            );
+          } else {
+            controlesValidos += 1;
+          }
+          const alvosDaTentativa = temIdentificador ? alvos : [nada];
+          if (!alvosDaTentativa.length) {
+            excluirDoControle("tentativa", modulo.id, nome, "sem identificador da conta dona");
+            if (!positivos.length) semNenhuma += 1;
+            continue;
+          }
+          tentativas += 1;
+          await semTocarEmA(async () => {
+            const semNada = await perguntar(b, nada);
+            for (const id of alvosDaTentativa) {
+              const resposta = await perguntar(b, id);
+              for (const item of vazou(resposta, [id]))
+                achados.push(`${modulo.id}.${nome}: ${item}`);
+              if (temIdentificador && semEco(resposta, id) !== semEco(semNada, nada))
+                achados.push(`${modulo.id}.${nome}: respondeu diferente para ${id}`);
+            }
+          });
+        }
+      }
+      console.info(
+        JSON.stringify({
+          medida: "mc30-02-matriz",
+          matriz: "consultas",
+          total,
+          com_controle_positivo: controlesValidos,
+          com_tentativa_alheia: tentativas,
+          sem_controle_e_sem_tentativa: semNenhuma,
+        }),
+      );
+      matrizesConcluidas.add("consultas");
+      expect(achados).toEqual([]);
+      expect(controlesValidos).toBeGreaterThan(0);
+    } finally {
+      vi.doUnmock("../servidor/montagem.ts");
+    }
+  },
+  PRAZO,
+);
+
+it(
+  "consultas de fora e consultas pelo corpo não revelam a outra conta pela API",
+  async () => {
+    const achados: string[] = [];
+    let controlesValidos = 0;
+    let total = 0;
+    let tentativas = 0;
+    let semNenhuma = 0;
+    vi.resetModules();
+    vi.doMock("../servidor/montagem.ts", async (original) => ({
+      ...(await original<typeof import("../servidor/montagem.ts")>()),
+      api: () => ambiente.api,
+    }));
+    const transporte = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("Transporte externo bloqueado na prova."));
+    try {
+      const rota = await import("../app/api/v1/consultas/[nome]/route.ts");
+      for (const modulo of modulos) {
+        for (const [nome, consulta] of Object.entries(modulo.consultas)) {
+          if (!consulta.deFora && !consulta.entradaNoCorpo) continue;
+          total += 1;
+          const pedir = async (pessoa: Pessoa, id: string) => {
+            const dados = entradaDe(consulta.entrada, id, nome);
+            const url = new URL(`/api/v1/consultas/${nome}`, ORIGEM);
+            if (!consulta.entradaNoCorpo) {
+              for (const [campo, valor] of Object.entries(dados)) {
+                if (typeof valor === "string") url.searchParams.set(campo, valor);
+              }
+            }
+            const resposta = await (consulta.entradaNoCorpo ? rota.POST : rota.GET)(
+              new Request(url, {
+                method: consulta.entradaNoCorpo ? "POST" : "GET",
+                headers: {
+                  ...pessoa.cabecalhos,
+                  origin: ORIGEM,
+                  ...(consulta.entradaNoCorpo && { "content-type": "application/json" }),
+                },
+                ...(consulta.entradaNoCorpo && { body: JSON.stringify(dados) }),
+              }),
+            );
+            return { ok: resposta.status === 200, corpo: await resposta.json() };
+          };
+          const nada = ambiente.novoId();
+          const temIdentificador = pedeIdentificador(consulta.entrada, nome);
+          const proprioAusente = temIdentificador ? await pedir(a, nada) : null;
+          const positivos: Id[] = [];
+          for (const id of temIdentificador ? alvos : [nada]) {
+            const proprio = await pedir(a, id);
+            if (!proprio.ok || (temIdentificador && !temDadoProprio(proprio.corpo))) continue;
+            if (
+              temIdentificador &&
+              semEco(proprio.corpo, id) === semEco(proprioAusente?.corpo, nada)
+            )
+              continue;
+            positivos.push(id);
+          }
+          if (!positivos.length) {
+            excluirDoControle(
+              "consulta",
+              modulo.id,
+              nome,
+              consulta.deFora
+                ? "provedor simulado não configurado ou entrada própria recusada"
+                : "entrada própria não passou ou não distinguiu alvo ausente",
+            );
+          } else {
+            controlesValidos += 1;
+          }
+          const alvosDaTentativa = temIdentificador ? alvos : [nada];
+          if (!alvosDaTentativa.length) {
+            excluirDoControle("tentativa", modulo.id, nome, "sem identificador da conta dona");
+            if (!positivos.length) semNenhuma += 1;
+            continue;
+          }
+          tentativas += 1;
+          await semTocarEmA(async () => {
+            const semNada = await pedir(b, nada);
+            for (const id of alvosDaTentativa) {
+              const resultado = await pedir(b, id);
+              for (const valor of vazou(resultado, [id]))
+                achados.push(`${modulo.id}.${nome}: ${valor}`);
+              if (temIdentificador && semEco(resultado, id) !== semEco(semNada, nada))
+                achados.push(`${modulo.id}.${nome}: resposta distingue a conta A`);
+            }
+          });
+        }
+      }
+      console.info(
+        JSON.stringify({
+          medida: "mc30-02-matriz",
+          matriz: "consultas de fora e pelo corpo",
+          total,
+          com_controle_positivo: controlesValidos,
+          com_tentativa_alheia: tentativas,
+          sem_controle_e_sem_tentativa: semNenhuma,
+        }),
+      );
+      matrizesConcluidas.add("consultas de fora e pelo corpo");
+      expect(achados).toEqual([]);
+      // A lista pode ser vazia se todas as consultas exigirem provedores não montados.
+      console.info(
+        JSON.stringify({
+          medida: "mc30-02-controle",
+          tipo: "consultas-corpo",
+          aprovados: controlesValidos,
+        }),
+      );
+    } finally {
+      transporte.mockRestore();
+      vi.doUnmock("../servidor/montagem.ts");
+    }
+  },
+  PRAZO,
+);
+
+it(
+  "nenhuma leitura privada abre o que é da outra conta",
+  () =>
+    semTocarEmA(async () => {
+      const achados: string[] = [];
+      vi.resetModules();
+      vi.doMock("../servidor/montagem.ts", async (original) => ({
+        ...(await original<typeof import("../servidor/montagem.ts")>()),
+        api: () => ambiente.api,
+      }));
+      try {
+        const rota = await import("../app/api/v1/privadas/[nome]/route.ts");
+        for (const modulo of modulos) {
+          for (const [nome, operacao] of Object.entries(modulo.privadas ?? {})) {
+            const pedir = async (id: string) => {
+              const resposta = await rota.POST(
+                new Request(`${ORIGEM}/api/v1/privadas/${nome}`, {
+                  method: "POST",
+                  headers: { ...b.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+                  body: JSON.stringify(entradaDe(operacao.entrada, id)),
+                }),
+              );
+              return { status: resposta.status, corpo: await resposta.json() };
+            };
+            const nada = ambiente.novoId();
+            const semNada = await pedir(nada);
+            for (const id of alvos) {
+              const resposta = await pedir(id);
+              for (const item of vazou(resposta, [id])) achados.push(`${nome}: ${item}`);
+              if (resposta.status !== semNada.status)
+                achados.push(`${nome}: outro código para ${id}`);
+              if (semEco(resposta.corpo, id) !== semEco(semNada.corpo, nada))
+                achados.push(`${nome}: resposta distingue o identificador alheio`);
+            }
+          }
+        }
+        expect(achados).toEqual([]);
+      } finally {
+        vi.doUnmock("../servidor/montagem.ts");
+      }
+    }),
+  PRAZO,
+);
+
+it("as vistas da cópia só têm linha do próprio titular", async () => {
+  const fontes = modulos.flatMap((modulo) => modulo.copia ?? []);
+  for (const { vista } of fontes) {
+    const donos = await ambiente.banco.comoPessoa(b.titular, async (banco) => {
+      const lidas = await sql<{ owner_id: string }>`
+        SELECT DISTINCT owner_id FROM ${sql.table(vista)}`.execute(banco);
+      return lidas.rows.map(({ owner_id }) => owner_id);
+    });
+    expect(
+      donos.filter((dono) => dono !== b.titular),
+      vista,
+    ).toEqual([]);
+  }
+  expect(fontes.length).toBeGreaterThan(0);
+});
+
+it("busca, vínculos e perguntas não alcançam a outra conta", () =>
+  semTocarEmA(async () => {
+    const achados: string[] = [];
+    const conferir = (onde: string, resposta: unknown) => {
+      for (const item of vazou(resposta)) achados.push(`${onde}: ${item}`);
+    };
+    for (const modulo of modulos) {
+      for (const fonte of modulo.busca?.fontes ?? []) {
+        const onde = `${modulo.id}.busca.${fonte.tipo}`;
+        conferir(onde, await comoB((contexto) => fonte.ler(contexto, alvos)));
+        conferir(onde, await comoB((contexto) => fonte.listar(contexto, null, 500)));
+      }
+      for (const origem of modulo.busca?.origens ?? [])
+        conferir(
+          `${modulo.id}.origem`,
+          await comoB(async (contexto) => [...(await origem.ler(contexto, alvos))]),
+        );
+      for (const tipo of modulo.vinculaveis ?? []) {
+        const onde = `${modulo.id}.vinculavel.${tipo.tipo}`;
+        conferir(onde, await comoB((contexto) => tipo.listar(contexto, 100)));
+        // O que não é dela falta na resposta ou volta como indisponível, nunca com título.
+        conferir(
+          onde,
+          await comoB(async (contexto) => [...(await tipo.ler(contexto, alvos)).values()]),
+        );
+      }
+      for (const fonte of modulo.perguntas ?? [])
+        conferir(`${modulo.id}.pergunta.${fonte.tipo}`, await comoB((c) => fonte.ler(c)));
+    }
+    expect(achados).toEqual([]);
+  }));
+
+it(
+  "nenhuma ação proponível fala do registro da outra conta",
+  () =>
+    semTocarEmA(async () => {
+      const achados: string[] = [];
+      let conferidas = 0;
+      for (const modulo of modulos) {
+        for (const acao of modulo.acoes ?? []) {
+          const conferir = async (id: string) => {
+            const lida = acao.entrada.safeParse(entradaDe(acao.entrada, id));
+            if (!lida.success) return null;
+            conferidas += 1;
+            return comoB((contexto) => acao.conferir(contexto, lida.data));
+          };
+          const nada = ambiente.novoId();
+          const semNada = await conferir(nada);
+          const ids = pedeIdentificador(acao.entrada) ? alvos : [ambiente.novoId()];
+          for (const id of ids) {
+            const resposta = await conferir(id);
+            for (const item of vazou(resposta, [id])) achados.push(`${acao.nome}: ${item}`);
+            if (semEco(resposta, id) !== semEco(semNada, nada))
+              achados.push(`${acao.nome}: respondeu diferente para ${id}`);
+          }
+        }
+      }
+      expect(achados).toEqual([]);
+      expect(conferidas).toBeGreaterThan(0);
+    }),
+  PRAZO,
+);
+
+it(
+  "o agente de B não acha nada de A, em nenhuma ferramenta",
+  () =>
+    semTocarEmA(async () => {
+      const pedir = await ligarAgente(
+        ambiente,
+        b,
+        CAPACIDADES_DOS_AGENTES.map(({ nome }) => nome),
+        { modulos, propostas: criarPropostas({ modulos }) },
+      );
+      const { tools } = (await pedir("tools/list")) as {
+        tools: { name: string; inputSchema: object }[];
+      };
+      const achados: string[] = [];
+      for (const ferramenta of tools) {
+        const comIdentificador = JSON.stringify(ferramenta.inputSchema).includes('"uuid"');
+        for (const id of comIdentificador ? alvos : [ambiente.novoId()]) {
+          // Passa da janela de um minuto, para o limite de chamadas não calar a prova.
+          ambiente.relogio.avancar(61_000);
+          const resposta = await pedir("tools/call", {
+            name: ferramenta.name,
+            arguments: entradaDoEsquema(ferramenta.inputSchema, id),
+          });
+          for (const item of vazou(resposta, [id])) achados.push(`${ferramenta.name}: ${item}`);
+        }
+      }
+      expect(achados).toEqual([]);
+      expect(tools.length).toBeGreaterThan(5);
+    }),
+  PRAZO,
+);
+
+it(
+  "arquivo da outra conta não abre, não se conclui e não se substitui",
+  () =>
+    semTocarEmA(async () => {
+      const agora = () => new Date(ambiente.relogio.agora());
+      const acesso = { accessKeyId: "SINTETICA", secretAccessKey: "segredo-sintetico" };
+      const simulador = criarSimuladorS3({ acesso, agora });
+      const api = criarApiDeArquivos({
+        ...ambiente.fontes,
+        armazenamento: criarArmazenamentoS3({
+          acesso,
+          agora,
+          origem: "https://armazenamento.exemplo.invalid",
+          regiao: "local",
+          bucket: "privado",
+          enviar: simulador.atender,
+          cabecalhosSeguros: true,
+        }),
+      });
+      vi.resetModules();
+      vi.doMock("../servidor/arquivos.ts", () => ({ apiDeArquivos: () => api }));
+      try {
+        const rota = await import("../app/api/v1/arquivos/[...caminho]/route.ts");
+        const pedir = async (caminho: string, dados?: object) => {
+          const resposta = await (dados ? rota.POST : rota.GET)(
+            new Request(`${ORIGEM}/api/v1/arquivos/${caminho}`, {
+              method: dados ? "POST" : "GET",
+              headers: { ...b.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+              ...(dados && { body: JSON.stringify(dados) }),
+            }),
+          );
+          return { status: resposta.status, corpo: await resposta.text() };
+        };
+        for (const [deA, deNada] of [
+          [await pedir(arquivo.arquivo), await pedir(ambiente.novoId())],
+          [
+            await pedir("finalizar", {
+              operation_id: ambiente.novoId(),
+              id: arquivo.arquivo,
+              version_id: arquivo.versao,
+            }),
+            await pedir("finalizar", {
+              operation_id: ambiente.novoId(),
+              id: ambiente.novoId(),
+              version_id: ambiente.novoId(),
+            }),
+          ],
+        ]) {
+          expect(deA?.status).toBe(deNada?.status);
+          expect(vazou(deA?.corpo, [arquivo.arquivo, arquivo.versao])).toEqual([]);
+          const semIds = (texto: string | undefined) =>
+            texto?.replace(
+              /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi,
+              "<id>",
+            );
+          expect(semIds(deA?.corpo)).toBe(semIds(deNada?.corpo));
+        }
+        const finalidades = modulos.flatMap((modulo) =>
+          Object.entries(modulo.finalidadesDeArquivo ?? {}),
+        );
+        for (const [purpose, finalidade] of finalidades) {
+          const resposta = await pedir("pedir", {
+            operation_id: ambiente.novoId(),
+            object_id: arquivo.arquivo,
+            purpose,
+            name: "sintetico",
+            size: Math.min(10, finalidade.tamanhoMaximo),
+            sha256: "0".repeat(64),
+          });
+          expect(vazou(resposta.corpo, [arquivo.arquivo]), purpose).toEqual([]);
+        }
+      } finally {
+        vi.doUnmock("../servidor/arquivos.ts");
+      }
+    }),
+  PRAZO,
+);
+
+it(
+  "um trabalho de B com o identificador de A não lê nem muda o que é de A",
+  async () => {
+    // Os trabalhos semeados de A sairiam na fila: aqui só importam os de B.
+    await ambiente.comoAdmin("DELETE FROM jobs WHERE owner_id = $1", [a.titular]);
+    await semTocarEmA(async () => {
+      for (const modulo of modulos) {
+        if (!modulo.trabalho) continue;
+        for (const tipo of modulo.acompanha ?? ["x"])
+          for (const id of alvos.slice(0, 12))
+            await ambiente.comoAdmin(
+              `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [b.titular, ambiente.novoId(), modulo.id, tipo, id, ambiente.relogio.agora()],
+            );
+      }
+      const executor = criarExecutor({ ...ambiente.fontes, modulos });
+      for (let rodada = 0; rodada < 3; rodada += 1) await executor.executar();
+    });
+    const deB = JSON.stringify(await linhasDe(ambiente, tabelas, b.titular));
+    expect(frases.filter((frase) => deB.includes(JSON.stringify(frase).slice(1, -1)))).toEqual([]);
+  },
+  PRAZO,
+);
+
+// Por último: criar com o identificador alheio deixa na conta B registros com ele.
+it(
+  "nenhum comando lê nem altera o registro da outra conta, mesmo com o identificador",
+  () =>
+    semTocarEmA(async () => {
+      const achados: string[] = [];
+      let apiDaRota = ambiente.api;
+      vi.resetModules();
+      vi.doMock("../servidor/montagem.ts", async (original) => ({
+        ...(await original<typeof import("../servidor/montagem.ts")>()),
+        api: () => apiDaRota,
+      }));
+      try {
+        const { POST } = await import("../app/api/v1/comandos/route.ts");
+        const codigoSeguro = (valor: unknown) =>
+          typeof valor === "string" && /^[a-z0-9_]{1,80}$/.test(valor) ? valor : "ausente";
+        const enviarPeloControle = async (operacao: ReturnType<Pessoa["envelope"]>) => {
+          apiDaRota = ambienteDoControle.api;
+          let resposta: Response;
+          try {
+            resposta = await POST(
+              new Request(`${ORIGEM}/api/v1/comandos`, {
+                method: "POST",
+                headers: {
+                  ...controle.cabecalhos,
+                  origin: ORIGEM,
+                  "content-type": "application/json",
+                },
+                body: JSON.stringify(operacao),
+              }),
+            );
+          } finally {
+            apiDaRota = ambiente.api;
+          }
+          const corpo = (await resposta.json().catch(() => null)) as {
+            receipt?: { result?: unknown; code?: unknown };
+            error?: { code?: unknown };
+          } | null;
+          return {
+            status: resposta.status,
+            resultado: codigoSeguro(corpo?.receipt?.result),
+            codigo: codigoSeguro(
+              corpo?.receipt?.code ?? corpo?.error?.code ?? corpo?.receipt?.result,
+            ),
+          };
+        };
+        const sentinela = await enviarPeloControle(
+          controle.envelope("criarTarefa", {
+            entity_id: ambienteDoControle.novoId(),
+            changes: {
+              title: { next: "Tarefa sintética do controle" },
+              description: { next: "" },
+              due_on: { next: "2026-03-18" },
+            },
+          }),
+        );
+        expect(
+          [sentinela.status, sentinela.resultado],
+          `Sentinela do controle: HTTP ${sentinela.status}, código ${sentinela.codigo}`,
+        ).toEqual([200, "applied"]);
+        const comandos = modulos.flatMap((modulo) =>
+          Object.entries(modulo.comandos).map(([nome, comando]) => ({
+            modulo: modulo.id,
+            nome,
+            comando,
+          })),
+        );
+        let controlesValidos = 0;
+        let tentativas = 0;
+        let semNenhuma = 0;
+        // Primeiro o que muda o que existe; criar com o identificador alheio vem por último.
+        const emOrdem = [...comandos].sort(
+          (um, outro) =>
+            Number(um.comando.operacao === "criar") - Number(outro.comando.operacao === "criar"),
+        );
+        for (const { modulo, nome, comando } of emOrdem) {
+          const deA = await ambiente.banco.comoPessoa(a.titular, async (banco) => {
+            for (const id of alvos) {
+              const registro = await comando.entidade.ler(contextoDe(a, banco), id);
+              if (registro) return { id, registro };
+            }
+            return null;
+          });
+          if (!deA)
+            excluirDoControle("comando", modulo, nome, "sem entidade semeada na conta dona");
+          const id = deA?.id ?? alvos[0];
+          if (!id) {
+            excluirDoControle("tentativa", modulo, nome, "sem identificador da conta dona");
+            semNenhuma += 1;
+            continue;
+          }
+          const nada = ambiente.novoId();
+          const controleAplicado = await (async () => {
+            if (!deA) return false;
+            const deControle =
+              comando.operacao === "criar"
+                ? null
+                : await ambienteDoControle.banco.comoPessoa(controle.titular, async (banco) => {
+                    for (const candidato of alvosDoControle) {
+                      const registro = await comando.entidade.ler(
+                        contextoDe(controle, banco, ambienteDoControle),
+                        candidato,
+                      );
+                      if (registro) return { id: candidato, registro };
+                    }
+                    return null;
+                  });
+            if (comando.operacao !== "criar" && !deControle) {
+              excluirDoControle(
+                "comando",
+                modulo,
+                nome,
+                "sem entidade compatível na conta de controle",
+              );
+              return false;
+            }
+            const camposDeA = comando.campos ? entradaDoComando(comando.campos, id, nome) : {};
+            const camposAusentes = comando.campos
+              ? entradaDoComando(comando.campos, nada, nome)
+              : {};
+            if (
+              comando.campos &&
+              (!comando.campos.safeParse(camposDeA).success ||
+                !comando.campos.safeParse(camposAusentes).success)
+            ) {
+              excluirDoControle("comando", modulo, nome, "entrada alheia ou ausente inválida");
+              return false;
+            }
+            const idControle = deControle?.id ?? ambienteDoControle.novoId();
+            const camposControle = comando.campos
+              ? entradaDoComando(comando.campos, idControle, nome)
+              : {};
+            if (comando.campos && !comando.campos.safeParse(camposControle).success) {
+              excluirDoControle("comando", modulo, nome, "gerador não produziu campos válidos");
+              return false;
+            }
+            const changesControle = Object.fromEntries(
+              Object.entries(camposControle).map(([campo, next]) => [
+                campo,
+                comando.operacao === "criar"
+                  ? { next }
+                  : { seen: deControle?.registro.campos[campo] ?? null, next },
+              ]),
+            );
+            const positivo = controle.envelope(nome, {
+              entity_id: idControle,
+              observed_version: deControle?.registro.versao ?? null,
+              changes: changesControle,
+            });
+            const respostaControle = await enviarPeloControle(positivo);
+            if (respostaControle.status !== 200 || respostaControle.resultado !== "applied") {
+              excluirDoControle(
+                "comando",
+                modulo,
+                nome,
+                `controle próprio não foi aplicado: HTTP ${respostaControle.status}, código ${respostaControle.codigo}`,
+              );
+              return false;
+            }
+            if (comando.operacao === "criar") alvosDoControle.push(idControle);
+            return true;
+          })();
+          if (controleAplicado) controlesValidos += 1;
+          tentativas += 1;
+          const lido = await comoB((contexto) => comando.entidade.ler(contexto, id));
+          for (const item of vazou(lido)) achados.push(`${nome} (leitura): ${item}`);
+          const pedir = async (entity_id: Id, referencia: string) => {
+            const campos = comando.campos ? entradaDoComando(comando.campos, referencia, nome) : {};
+            const changes = Object.fromEntries(
+              Object.entries(campos).map(([campo, next]) => [
+                campo,
+                comando.operacao === "criar"
+                  ? { next }
+                  : { seen: deA?.registro.campos[campo] ?? null, next },
+              ]),
+            );
+            const operacao = b.envelope(nome, {
+              entity_id,
+              observed_version: comando.operacao === "criar" ? null : (deA?.registro.versao ?? 1),
+              changes,
+            });
+            const resposta = await POST(
+              new Request(`${ORIGEM}/api/v1/comandos`, {
+                method: "POST",
+                headers: { ...b.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+                body: JSON.stringify(operacao),
+              }),
+            );
+            return (await resposta.json()) as { receipt?: { result?: string } };
+          };
+          const semNada = await pedir(nada, nada);
+          const comDeA = await pedir(id, id);
+          // Os valores que B manda podem ser os de A: o que a resposta não pode é trazer outros.
+          const mandados = [id, ...identificadoresEm(JSON.stringify(deA?.registro.campos ?? {}))];
+          for (const item of vazou(comDeA, mandados)) achados.push(`${nome}: ${item}`);
+          // Aplicado sem existir é registro próprio, como uma preferência: não há o que comparar.
+          if (
+            comando.operacao !== "criar" &&
+            semNada.receipt?.result !== "applied" &&
+            semEco(comDeA, id) !== semEco(semNada, nada)
+          )
+            achados.push(`${nome}: respondeu diferente para o registro da outra conta`);
+        }
+        console.info(
+          JSON.stringify({
+            medida: "mc30-02-matriz",
+            matriz: "comandos",
+            total: comandos.length,
+            com_controle_positivo: controlesValidos,
+            com_tentativa_alheia: tentativas,
+            sem_controle_e_sem_tentativa: semNenhuma,
+          }),
+        );
+        matrizesConcluidas.add("comandos");
+        expect(achados).toEqual([]);
+        expect(comandos.length).toBeGreaterThan(80);
+        expect(controlesValidos).toBeGreaterThan(0);
+      } finally {
+        vi.doUnmock("../servidor/montagem.ts");
+      }
+    }),
+  PRAZO,
+);
+
+// Depois das três matrizes: tanto uma exclusão nova quanto uma removida exige revisão.
+it("a lista de entradas sem controle positivo corresponde às exclusões observadas", () => {
+  expect([...matrizesConcluidas].sort()).toEqual([
+    "comandos",
+    "consultas",
+    "consultas de fora e pelo corpo",
+  ]);
+  for (const { nome, prova } of EXCLUSOES_ESPERADAS) {
+    if (!prova) continue;
+    const conteudo = readFileSync(new URL(`../../../${prova.arquivo}`, import.meta.url), "utf8");
+    expect(conteudo, `${nome}: entrada ausente em ${prova.arquivo}`).toContain(nome);
+    expect(conteudo, `${nome}: caso ausente em ${prova.arquivo}`).toContain(prova.caso);
+  }
+  expect(ordenarExclusoes(exclusoesDoControle)).toEqual(
+    ordenarExclusoes(EXCLUSOES_ESPERADAS.map(({ prova: _prova, ...exclusao }) => exclusao)),
+  );
+});
+
+it("os diagnósticos da montagem não recebem título, nome, endereço ou valor enviados", async () => {
+  const titulo = "MARCADOR-MC30-TITULO";
+  const texto = "MARCADOR-MC30-TEXTO";
+  const endereco = "marcador-mc30@exemplo.invalid";
+  const nome = "MARCADOR-MC30-NOME";
+  const valor = 947_381_263;
+  const inicio = ambiente.diagnosticos.length;
+  const tarefa = await a.comando("criarTarefa", {
+    changes: {
+      title: { next: titulo },
+      description: { next: `${texto} ${endereco}` },
+      due_on: { next: null },
+    },
+  });
+  expect(tarefa.corpo.receipt.result).toBe("applied");
+  const conta = await a.comando("criarContaBancaria", {
+    changes: {
+      name: { next: nome },
+      kind: { next: "corrente" },
+      initial_cents: { next: valor },
+    },
+  });
+  expect(conta.corpo.receipt.result).toBe("applied");
+  await a.consulta("listaDeTarefas");
+  const registros = ambiente.diagnosticos.slice(inicio);
+  expect(registros.length).toBeGreaterThanOrEqual(3);
+  const anotado = JSON.stringify(registros);
+  for (const marcador of [titulo, texto, endereco, nome, String(valor), a.titular])
+    expect(anotado).not.toContain(marcador);
+});
+
+it("nenhum registro de operação levou texto ou identificador da conta A", () => {
+  const anotado = JSON.stringify(ambiente.diagnosticos);
+  expect(frases.filter((frase) => anotado.includes(frase))).toEqual([]);
+});
