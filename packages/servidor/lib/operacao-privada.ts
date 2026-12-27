@@ -46,8 +46,6 @@ export function criarTratadorDePrivadas({
     if (operacao.passe && operacao.bloquear) throw new Recusa("invalido");
     const corpo = await lerCorpo(pedido);
     if (!corpo || typeof corpo !== "object") throw new Recusa("invalido");
-    // O aceite é conferido antes de qualquer escrita do controle de acesso.
-    await comConta(sessao, async () => undefined, true);
     const modulo = modulos.find((candidato) => Object.hasOwn(candidato.privadas ?? {}, nome));
     if (!modulo) throw new Recusa("nao_encontrado");
     const declaracao = operacao.tentativas;

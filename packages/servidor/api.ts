@@ -284,7 +284,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         const antigo = fontes.versoesMinimas && codigoPorVersao(pedido, fontes.versoesMinimas);
         if (antigo) throw new Recusa(antigo);
         const rota = escrita || nomePrivada || recebimento ? "POST" : consulta ? "GET" : null;
-        if (pedido.method !== rota) throw new Recusa("nao_encontrado");
+        if (!nomePrivada && pedido.method !== rota) throw new Recusa("nao_encontrado");
         const sessao = await sessoes.sessaoDe(pedido, relogio.agora());
         if (!sessao) throw new Recusa("sem_sessao");
         // Da biblioteca de login só interessa o cookie, renovado quando a sessão é renovada.
@@ -309,6 +309,9 @@ export function criarApi(fontes: FontesDaApi): Api {
           nota.contagem = pagina.status === "ok" ? pagina.changes.length : 0;
           corpo = pagina;
         } else if (nomePrivada) {
+          // A existência da operação e os métodos só são revelados após sessão e aceite.
+          await comConta(sessao, async () => undefined, true);
+          if (pedido.method !== "POST") throw new Recusa("nao_encontrado");
           corpo = await privada(pedido, nomePrivada, sessao, nota);
         } else {
           corpo = consulta

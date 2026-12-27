@@ -228,6 +228,36 @@ const requisicao = (nome: string, body: unknown, metodo = "POST", titular = pess
     ...(metodo === "POST" && { body: JSON.stringify(body) }),
   });
 
+it("sessão e aceite vêm antes de revelar o nome ou o método de uma operação privada", async () => {
+  const api = criarApi({ ...ambiente.fontes, modulos: [modulo] });
+  const pendente = criarApi({
+    ...ambiente.fontes,
+    modulos: [modulo],
+    aceitesExigidos: { termoSintetico: 1 },
+  });
+  const fechado = criarApi({
+    ...ambiente.fontes,
+    modulos: [{ ...modulo, liberado: () => false }],
+    aceitesExigidos: { termoSintetico: 1 },
+  });
+  for (const nome of ["lerSintetico", "nomeAusente"]) {
+    for (const metodo of ["GET", "POST"]) {
+      const semCookie = new Request(`${ORIGEM}/api/v1/privadas/${nome}`, {
+        method: metodo,
+        headers: { origin: ORIGEM },
+      });
+      expect((await api.tratar(semCookie)).status).toBe(401);
+      for (const servico of [pendente, fechado]) {
+        const resposta = await servico.tratar(requisicao(nome, {}, metodo));
+        expect(resposta.status).toBe(403);
+        expect(await resposta.json()).toMatchObject({ error: { code: "aceite_pendente" } });
+      }
+    }
+  }
+  expect((await api.tratar(requisicao("lerSintetico", {}, "GET"))).status).toBe(404);
+  expect((await api.tratar(requisicao("nomeAusente", {}))).status).toBe(404);
+});
+
 it("recebe só POST, devolve dados sem recibo e não registra o corpo nem o erro", async () => {
   const api = criarApi({ ...ambiente.fontes, modulos: [modulo] });
   const inicio = ambiente.diagnosticos.length;
