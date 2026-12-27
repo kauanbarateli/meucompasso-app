@@ -58,6 +58,8 @@ export const respostaCapturas = z.object({
   ),
   /** Verdadeiro quando há mais pendentes que as mostradas. */
   mais: z.boolean(),
+  /** A leitura veio só do que está neste aparelho, sem o serviço. */
+  so_deste_aparelho: z.boolean().optional(),
 });
 export const respostaContagem = z.object({ pendentes: z.number().int().nonnegative() });
 export const respostaOrigem = z.object({

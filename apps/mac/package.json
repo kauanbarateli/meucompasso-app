@@ -18,6 +18,7 @@
     "@app/assistente": "workspace:*",
     "@app/base": "workspace:*",
     "@app/biblioteca": "workspace:*",
+    "@app/captura": "workspace:*",
     "@app/cliente": "workspace:*",
     "@app/cofre": "workspace:*",
     "@app/conta": "workspace:*",

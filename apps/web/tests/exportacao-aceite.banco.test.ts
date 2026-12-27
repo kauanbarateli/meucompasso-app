@@ -88,7 +88,12 @@ const PROJECOES = [
     modulo: "conta",
     tipo: "conta",
     tabela: "public.accounts",
-    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle interno de quando o fuso mudou.",
+      changed_channel: "Controle interno de onde o fuso mudou.",
+    },
   },
   {
     modulo: "conta",

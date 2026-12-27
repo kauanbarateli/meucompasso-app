@@ -249,6 +249,9 @@ importers:
       '@app/biblioteca':
         specifier: workspace:*
         version: link:../../modules/biblioteca
+      '@app/captura':
+        specifier: workspace:*
+        version: link:../../modules/captura
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
@@ -524,6 +527,9 @@ importers:
       '@app/servidor':
         specifier: workspace:*
         version: link:../../packages/servidor
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@app/ui':
         specifier: workspace:*
         version: link:../../packages/ui

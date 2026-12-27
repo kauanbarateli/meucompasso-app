@@ -48,6 +48,7 @@
   "ponte-mac/v1/pedido.mover-reserva.exemplo.json": "88e869bc112b4fb73ed9f347285d58a5637fa995d2792ff052ca8fa1b264b0a6",
   "ponte-mac/v1/pedido.mover-tarefa.exemplo.json": "fa2af47e6394fe12b35285a6ef52956d42e6b6219b72a624b8bd5a447ae7629d",
   "ponte-mac/v1/pedido.mover.exemplo.json": "ed7c643b7065a330feddfeb3f7f1f9c192ef3954557e4a6a606b022375cbbe8c",
+  "ponte-mac/v1/pedido.origem-captura.exemplo.json": "6ff76f8f7488bafcb9a977ebb5c9c35a350d24558be5f5dacbd23993905af747",
   "ponte-mac/v1/pedido.pausar-habito.exemplo.json": "c1f892517eb60aec8fc1bd5154be89419a35dd80b6720e484a7ba787d1785754",
   "ponte-mac/v1/pedido.pausar.exemplo.json": "435d5059ebadba3815413c6a99391d872dbd1ba3b55c3510dbb0db52b281703b",
   "ponte-mac/v1/pedido.reabrir.exemplo.json": "ede8a281fd9da57a1ccb8b46692ffa4cc6170452c995154b01c5ad362ee067b8",
