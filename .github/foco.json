@@ -1,0 +1,1 @@
+{"testes": ["infra/operacao/tests/sonda.test.ts", "packages/servidor/tests/guarda-diagnostica.banco.test.ts", "apps/web/tests/manutencao-diagnostico.test.ts"]}
