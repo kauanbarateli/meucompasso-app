@@ -1,0 +1,5 @@
+provas/so-mac-casca-leva-215 (1dab6294fefd4102c36f2838d125ff0d8de9e13e): VERMELHO
+minutos: 4
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 239 s, 114 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › texto novo no meio de uma tarefa cobre a tela, e o que estava escrito volta depois do aceite ⇒ Test timeout of 30000ms exceeded.
