@@ -1,0 +1,6 @@
+provas/foco-estudos-tela-300 (b3a265f544465d1ac5425872cf586cb467e9c84a): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 144 s, 25 passaram, 10 falharam, 0 pulados
+  5x [next] estudos.spec.ts › preserva o rascunho quando outro aparelho muda a sessão andando ⇒ linha 365: Error: expect(received).toBe(expected) // Object.is equality Expected: true Received: false 363 | }, 364 | }); > 365 | expect(alteracao.ok()).toBe(true); | ^ 366 | expect((await alteracao.json()).receipt.result).toBe("applied"); 367 | const leitura = page.waitForResponse((resposta) => 368
+  5x [next] estudos.spec.ts › preserva o rascunho quando outro aparelho muda a sessão concluida ⇒ linha 365: Error: expect(received).toBe(expected) // Object.is equality Expected: true Received: false 363 | }, 364 | }); > 365 | expect(alteracao.ok()).toBe(true); | ^ 366 | expect((await alteracao.json()).receipt.result).toBe("applied"); 367 | const leitura = page.waitForResponse((resposta) => 368
