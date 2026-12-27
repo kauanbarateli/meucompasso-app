@@ -1,0 +1,4 @@
+provas/so-mac-ensaio-livros (3575a8611cbdeb1f094d159a4370d6512d4283dd): VERDE
+minutos: 3
+Só o Mac (ensaio-mac): o Linux não rodou nesta rodada
+ensaio-mac: success, 167 s, 10 passaram, 0 falharam, 0 pulados
