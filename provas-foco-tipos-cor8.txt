@@ -1,0 +1,50 @@
+provas/foco-tipos-cor8 (ad80a03ec609a1801552a737588d8ecf7d85c532): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 22 s
+  $ tsc -b
+  $ biome check --error-on-warnings .
+  apps/mac/tests/cor8-conflitos.test.ts:15:10 lint/suspicious/noExplicitAny ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Unexpected any. Specify a different type.
+      13 │ import { criarEnvioNaTela } from "../pacote/envio.ts";
+      14 │
+    > 15 │ const E: any = { type: "tarefa", acao: "editar" };
+         │          ^^^
+      16 │ const SITUACAO: any = {
+      17 │   iniciarTarefa: ["iniciar", "in_progress"],
+    i any disables many type checking rules. Its use should be avoided.
+    i Replace any with a specific type. If the type is not known, use unknown and narrow it before using the value.
+  apps/mac/tests/cor8-conflitos.test.ts:16:17 lint/suspicious/noExplicitAny ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Unexpected any. Specify a different type.
+      15 │ const E: any = { type: "tarefa", acao: "editar" };
+    > 16 │ const SITUACAO: any = {
+         │                 ^^^
+      17 │   iniciarTarefa: ["iniciar", "in_progress"],
+      18 │   pausarTarefa: ["pausar", "paused"],
+    i any disables many type checking rules. Its use should be avoided.
+    i Replace any with a specific type. If the type is not known, use unknown and narrow it before using the value.
+  apps/mac/tests/cor8-conflitos.test.ts:23:14 lint/suspicious/noExplicitAny ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Unexpected any. Specify a different type.
+      21 │   reabrirTarefa: ["reabrir", "open"],
+      22 │ };
+    > 23 │ const FORMA: any = {
+         │              ^^^
+      24 │   editarTarefa: contrato.edicaoDeTarefa,
+      25 │   iniciarTarefa: contrato.inicioDeTarefa,
+    i any disables many type checking rules. Its use should be avoided.
+    i Replace any with a specific type. If the type is not known, use unknown and narrow it before using the value.
+  apps/mac/tests/cor8-conflitos.test.ts:31:11 lint/suspicious/noExplicitAny ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Unexpected any. Specify a different type.
+      29 │   reabrirTarefa: contrato.reaberturaDeTarefa,
+      30 │ };
+    > 31 │ const DE: any = {
+         │           ^^^
+      32 │   status: "open",
+      33 │   title: "A",
+    i any disables many type checking rules. Its use should be avoided.
+    i Replace any with a specific type. If the type is not known, use unknown and narrow it before using the value.
+  apps/mac/tests/cor8-conflitos.test.ts:42:14 lint/suspicious/noExplicitAny ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ! Unexpected any. Specify a different type.
+      40 │   const relogio = relogioControlado(instante("2026-12-27T12:00:00.000Z"));
+      41 │   const ids = geradorRepetivel(relogio, 40_000 + n++);
+    > 42 │   let atual: any = null;
