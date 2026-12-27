@@ -1,0 +1,6 @@
+provas/foco-cofre-371 (7c712777f39e89b6049751653b8d9724ff306f83): VERMELHO
+minutos: 9
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 482 s, 0 passaram, 4 falharam, 0 pulados
+  2x cofre-regressao chromium ⇒ ERRADO bloqueio por tempo encerra a pergunta de recomeço: Error: expect(locator).toBeFocused() failed ERRADO bloqueio por casca encerra a pergunta de recomeço: Error: expect(locator).toBeFocused() failed ERRADO bloqueio por outra aba encerra a pergunta de recomeço: Error: expect(locator).toBeFocused
+  2x cofre-regressao webkit ⇒ ERRADO bloqueio por tempo encerra a pergunta de recomeço: Error: expect(locator).toBeFocused() failed ERRADO bloqueio por casca encerra a pergunta de recomeço: Error: expect(locator).toBeFocused() failed ERRADO bloqueio por outra aba encerra a pergunta de recomeço: Error: expect(locator).toBeFocused
