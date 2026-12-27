@@ -1,0 +1,43 @@
+/** No que uma captura pode virar. Só quem monta conhece a captura e os módulos dos destinos. */
+import { novoLivro } from "@app/biblioteca/contrato";
+import { lerTitulosDeLivros } from "@app/biblioteca/servidor";
+import { tituloDoTexto } from "@app/captura/dominio";
+import type { DestinosDaCaptura } from "@app/captura/servidor";
+import { LIMITES as LIMITES_DA_TAREFA } from "@app/tarefas/contrato";
+import { lerTitulosDeTarefas } from "@app/tarefas/servidor";
+import { z } from "zod";
+
+const comoCriacao = (campos: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(campos).map(([nome, next]) => [nome, { next }]));
+
+export const DESTINOS_DA_CAPTURA: DestinosDaCaptura = {
+  tarefa: {
+    rotulo: "Tarefa",
+    capacidade: "tarefas.escrever",
+    campos: z.strictObject({}),
+    criar(id, _campos, texto) {
+      const { titulo, inteiro } = tituloDoTexto(texto, LIMITES_DA_TAREFA.titulo);
+      return {
+        comando: "criarTarefa",
+        entityId: id,
+        // O que não coube no título vai inteiro para a descrição.
+        changes: comoCriacao({ title: titulo, description: inteiro ? "" : texto, due_on: null }),
+      };
+    },
+    desfazer: (id) => ({ comando: "excluirTarefa", entityId: id, observedVersion: 1 }),
+    titulos: lerTitulosDeTarefas,
+  },
+  livro: {
+    rotulo: "Livro",
+    capacidade: "biblioteca.escrever",
+    // O texto fica na captura: o livro pede o título e o que mais a Biblioteca exige.
+    campos: novoLivro,
+    criar: (id, campos) => ({
+      comando: "criarLivro",
+      entityId: id,
+      changes: comoCriacao(campos),
+    }),
+    desfazer: (id) => ({ comando: "desfazerCadastroDeLivro", entityId: id, observedVersion: 1 }),
+    titulos: lerTitulosDeLivros,
+  },
+};
