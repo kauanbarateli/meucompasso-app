@@ -1,0 +1,4 @@
+provas/foco-teste-344 (7e402c90c18b5daa769fabd0927b2512911e8b06): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 42 s, 88 passaram, 0 falharam, 0 pulados
