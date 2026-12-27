@@ -1,5 +1,4 @@
-provas/so-mac-casca-conflitos (185e4964f523101795a1924fca809b581e33022a): VERMELHO
+provas/so-mac-casca-conflitos (531f9e9ace282ba33bb433a64be30edba5949003): VERDE
 minutos: 3
 Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
-roteiro-mac-casca: failure, 130 s, 62 passaram, 1 falharam, 0 pulados
-  [mac-casca] ../../mac/roteiro/habitos.spec.ts › sem internet, Hábitos diz isso e carrega quando ela volta ⇒ Error: expect(locator).toBeVisible() failed Locator: getByText('O que depende do serviço volta quando a conexão voltar.') Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByText('O que depende do serviço volta quando a conexão voltar.') with timeout 5
+roteiro-mac-casca: success, 133 s, 71 passaram, 0 falharam, 0 pulados
