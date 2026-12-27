@@ -1,28 +1,4 @@
-provas/foco-tipos-fila (fe2f72ed9d08956d84d2e46eb6c265122cac4696): VERMELHO
+provas/foco-tipos-fila (5ee93314b05de795911d1c10c9f35b1dcce4bae8): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 17 s
-  $ tsc -b
-  $ biome check --error-on-warnings .
-  packages/sync/tests/adotar-envio.test.ts:1:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━
-    × Sort these imports.
-    > 1 │ import { expect, test } from "vitest";
-        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    > 2 │ import type { Comando } from "@app/sync/protocolo";
-        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-      3 │ import { cenario, geradorRepetivel, motorCom } from "./apoio.ts";
-      4 │
-    i Safe fix: Organize imports and exports (Biome)
-       1    │ - import·{·expect,·test·}·from·"vitest";
-       2    │ - import·type·{·Comando·}·from·"@app/sync/protocolo";
-          1 │ + import·type·{·Comando·}·from·"@app/sync/protocolo";
-          2 │ + import·{·expect,·test·}·from·"vitest";
-       3  3 │   import { cenario, geradorRepetivel, motorCom } from "./apoio.ts";
-       4  4 │
-  Checked 952 files in 569ms. No fixes applied.
-  Found 1 error.
-  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    × Some errors were emitted while running checks.
-  [ELIFECYCLE] Command failed with exit code 1.
-  $ node config/fronteiras/verificar.ts
-  Fronteiras: nenhuma violação.
+tipos: success, 19 s
