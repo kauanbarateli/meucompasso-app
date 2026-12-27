@@ -23,12 +23,16 @@ enum RespostaDoContrato {
         "versao_antiga": "Isto mudou em outro lugar. Confira e tente de novo.",
         "operacao_anterior_sem_efeito": "A alteração anterior não foi aplicada. Escolha o que manter.",
         "ainda_pode_concluir": "A ação anterior ainda pode terminar. Aguarde um instante.",
+        "confirmar_volta_de_paginas": "Confirme que deseja voltar páginas.",
+        "pagina_acima_do_total": "A página não pode passar do total do livro.",
+        "situacao_invalida": "Essa mudança de situação não está disponível.",
     ]
 
     indirect enum Formato: Sendable {
         case texto
         /// De zero para cima.
         case inteiro
+        case numero(ClosedRange<Double>)
         /// De um para cima: versão e número de mudança.
         case positivo
         case logico
@@ -37,7 +41,7 @@ enum RespostaDoContrato {
         case como(String)
         case um([String])
         case nulavel(Formato)
-        case lista(Formato)
+        case lista(Formato, quantidade: Int? = nil)
         case objeto([String: Formato], opcionais: [String: Formato] = [:])
 
         /// Nulo: fora do formato, e a resposta inteira não passa.
@@ -45,6 +49,11 @@ enum RespostaDoContrato {
             switch self {
             case .texto: return valor as? String
             case .inteiro: return Self.inteiro(valor, aPartirDe: 0)
+            case .numero(let limites):
+                guard !Self.ehSimOuNao(valor), let numero = valor as? NSNumber,
+                    limites.contains(numero.doubleValue)
+                else { return nil }
+                return numero
             case .positivo: return Self.inteiro(valor, aPartirDe: 1)
             case .logico: return Self.ehSimOuNao(valor) ? valor : nil
             case .simples: return valor is String || valor is NSNumber || valor is NSNull ? valor : nil
@@ -54,8 +63,9 @@ enum RespostaDoContrato {
                 }
             case .um(let opcoes): return (valor as? String).flatMap { opcoes.contains($0) ? $0 : nil }
             case .nulavel(let formato): return valor is NSNull ? valor : formato.ler(valor)
-            case .lista(let formato):
-                guard let itens = valor as? [Any] else { return nil }
+            case .lista(let formato, let quantidade):
+                guard let itens = valor as? [Any], quantidade == nil || itens.count == quantidade
+                else { return nil }
                 let lidos = itens.compactMap(formato.ler)
                 return lidos.count == itens.count ? lidos : nil
             case .objeto(let campos, let opcionais):
@@ -98,6 +108,27 @@ enum RespostaDoContrato {
     private static let tarefaDeHoje = Formato.objeto(
         camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 })
 
+    private static let progressoDaLeitura = Formato.objeto([
+        "pagina": .nulavel(.inteiro), "percentual": .nulavel(.numero(0...100)),
+        "minutos": .inteiro, "lido": .logico,
+    ])
+    private static let livro = Formato.objeto([
+        "id": identificador, "version": .positivo, "title": .texto, "author": .nulavel(.texto),
+        "edition": .nulavel(.texto), "page_count": .nulavel(.positivo), "progresso": progressoDaLeitura,
+    ])
+    private static let diaDaSemanaDeLeitura = Formato.objeto([
+        "dia": dia, "minutos": .inteiro, "temRegistro": .logico,
+    ])
+    private static let semanaDeLeitura = Formato.objeto([
+        "hoje": dia, "inicio": dia, "fim": dia, "minutos": .inteiro,
+        "diasDeLeitura": .inteiro, "dias": .lista(diaDaSemanaDeLeitura, quantidade: 7),
+        "ultimaSessao": .nulavel(.positivo),
+    ])
+    private static let registroDeLeitura = Formato.objeto([
+        "id": identificador, "version": .positivo, "read_on": dia,
+        "page": .nulavel(.inteiro), "minutes": .nulavel(.positivo),
+    ])
+
     /// Consulta fora daqui não sai do Mac. Consulta nova entra com o formato dela.
     static let consultas: [String: Formato] = [
         "tarefasDeHoje": .objeto([
@@ -107,6 +138,11 @@ enum RespostaDoContrato {
         "detalheDaTarefa": .nulavel(tarefa),
         "listaDeTarefas": .objeto(["tarefas": .lista(tarefa)]),
         "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
+        "leituraAtual": .objeto(["livro": .nulavel(livro), "fuso": fuso]),
+        "resumoDaBiblioteca": .objeto([
+            "livros": .lista(livro), "leituraAtual": .nulavel(identificador), "semana": semanaDeLeitura,
+        ]),
+        "historicoDeLeitura": .nulavel(.objeto(["registros": .lista(registroDeLeitura), "mais": .logico])),
     ]
 
     private static let recibo = Formato.objeto([

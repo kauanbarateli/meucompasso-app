@@ -21,7 +21,7 @@
   "ponte-mac/v1/pedido.detalhe.exemplo.json": "5d03f5d82a1f05b63ac3d89c18ff111c12a118bec5dbbabe480196e890bb5eca",
   "ponte-mac/v1/pedido.editar.exemplo.json": "d7e0ef80ad002e5ccc07e0d1ce48d1b5de1ddff0270c25308c261057f708d4ff",
   "ponte-mac/v1/pedido.entrar.exemplo.json": "10ea7c95497e41ac125dc1c3f2216d1684233f6aa03fa1dd797606309b501362",
-  "ponte-mac/v1/pedido.excluir-leitura.exemplo.json": "6decd58c16d2963882e188b5d84a534c556892b5f716455e93cc817fe36fdbe1",
+  "ponte-mac/v1/pedido.excluir-leitura.exemplo.json": "81541b749f9de3aa1682f52efd44d2a13b7323c92db307138ea035fb33a75895",
   "ponte-mac/v1/pedido.excluir.exemplo.json": "a3b60684a50497547ef1b4bab2645fc11fcc9f486e369782bea9620f0e719250",
   "ponte-mac/v1/pedido.historico-leitura.exemplo.json": "a6ec2252667bdaec6ade30de474fadd7ccaf24add639f36a8c626dd0b3a79ca6",
   "ponte-mac/v1/pedido.iniciar.exemplo.json": "e08cca6133a6f6af06249848f5151a46e7079485220a12e90626800160df8fcf",

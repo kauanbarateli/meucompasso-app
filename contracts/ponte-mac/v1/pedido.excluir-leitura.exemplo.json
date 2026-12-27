@@ -10,12 +10,15 @@
     "after": null,
     "changes": {
       "deleted": {
+        "seen": false,
         "next": true
       },
       "page": {
+        "seen": 42,
         "next": 42
       },
       "minutes": {
+        "seen": 25,
         "next": 25
       }
     },

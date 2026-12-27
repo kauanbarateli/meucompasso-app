@@ -213,3 +213,53 @@ test("uma janela nova conserva seus dados e foco quando chega o close antigo", a
   await entrar(page, await criarConta());
   await provarFechamentoAtrasado(page);
 });
+
+test("só o provedor escolhido indica a espera da autorização", async ({ page }) => {
+  await entrar(page, await criarConta());
+  await page.goto(DESTINO);
+  await secao(page).getByRole("button", { name: "Conectar serviço" }).click();
+
+  const seletor = page.getByRole("dialog", { name: "Conectar serviço" });
+  const agenda = seletor.getByRole("button", { name: "Agenda simulada", exact: true });
+  const tarefas = seletor.getByRole("button", { name: "Tarefas simuladas", exact: true });
+  async function conferirRespiro() {
+    const janela = await seletor.boundingBox();
+    const ultimo = await tarefas.boundingBox();
+    if (!janela || !ultimo) throw new Error("A janela ou o último provedor está sem medida.");
+    const respiro = janela.y + janela.height - ultimo.y - ultimo.height;
+    expect(respiro).toBeGreaterThanOrEqual(16);
+    expect(respiro).toBeLessThanOrEqual(24);
+  }
+
+  await expect(tarefas).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(agenda).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(tarefas).toBeFocused();
+  await conferirRespiro();
+  await capturar(page, "seletor-de-provedor");
+
+  const pedido = Promise.withResolvers<void>();
+  const soltar = Promise.withResolvers<void>();
+  await page.route("**/api/conexoes/agenda-simulada/autorizar", async (rota) => {
+    pedido.resolve();
+    await soltar.promise;
+    await rota.abort();
+  });
+  try {
+    await agenda.click();
+    await pedido.promise;
+    await expect(agenda).toHaveAttribute("aria-busy", "true");
+    await expect(tarefas).toBeDisabled();
+    await expect(tarefas).not.toHaveAttribute("aria-busy", "true");
+    await expect(seletor.getByRole("status")).toHaveText(
+      "Aguardando autorização de Agenda simulada.",
+    );
+    await conferirRespiro();
+    await capturar(page, "espera-da-autorizacao");
+  } finally {
+    soltar.resolve();
+  }
+  await expect(tarefas).toBeEnabled();
+  await expect(seletor.getByRole("status")).toBeEmpty();
+});

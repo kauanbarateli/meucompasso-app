@@ -82,6 +82,8 @@ interface Propriedades {
   fuso: Fuso;
 }
 
+type Andamento = Servico | "desconexao";
+
 type Abertura = { numero: number; item: Item | null; acionador: HTMLElement };
 
 interface PropriedadesDaJanela {
@@ -109,10 +111,12 @@ function JanelaDeConexao({
 }: PropriedadesDaJanela) {
   const cliente = useCliente();
   const [confirmando, confirmar] = useState(false);
-  const [ocupado, ocupar] = useState(false);
+  const [andamento, atualizarAndamento] = useState<Andamento | null>(null);
   const [falha, registrarFalha] = useState<string | null>(null);
   const operacao = useRef<ReturnType<typeof criarOperacao> | null>(null);
   const emAndamento = useRef(false);
+  const ocupado = andamento !== null;
+  const autorizando = andamento === "desconexao" ? null : andamento;
   const dialogo = useRef<HTMLDialogElement>(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
   const tituloId = useId();
@@ -128,14 +132,14 @@ function JanelaDeConexao({
     if (dialogo.current && !dialogo.current.open) dialogo.current.showModal();
   }, []);
 
-  function marcarAndamento(valor: boolean) {
-    emAndamento.current = valor;
-    ocupar(valor);
+  function marcarAndamento(valor: Andamento | null) {
+    emAndamento.current = valor !== null;
+    atualizarAndamento(valor);
   }
 
   async function autorizarServico(servico: Servico, reconectar?: string) {
     if (!autorizar || emAndamento.current) return;
-    marcarAndamento(true);
+    marcarAndamento(servico);
     registrarFalha(null);
     try {
       await autorizar(servico.servico, reconectar);
@@ -146,13 +150,13 @@ function JanelaDeConexao({
           : "Não foi possível abrir o serviço. Tente de novo.",
       );
     } finally {
-      marcarAndamento(false);
+      marcarAndamento(null);
     }
   }
 
   async function desconectar(conexao: Item) {
     if (emAndamento.current) return;
-    marcarAndamento(true);
+    marcarAndamento("desconexao");
     registrarFalha(null);
     operacao.current ??= criarOperacao(
       {
@@ -172,7 +176,7 @@ function JanelaDeConexao({
         return;
       }
       aoDesconectar(conexao.id);
-      marcarAndamento(false);
+      marcarAndamento(null);
       fechar();
       await revalidar();
     } catch (erro) {
@@ -182,7 +186,7 @@ function JanelaDeConexao({
           : "Não foi possível desconectar. Tente de novo.",
       );
     } finally {
-      marcarAndamento(false);
+      marcarAndamento(null);
     }
   }
 
@@ -214,7 +218,7 @@ function JanelaDeConexao({
           <Icone nome="fechar" />
         </Botao>
       </DialogoCabecalho>
-      <DialogoCorpo>
+      <DialogoCorpo className={item ? undefined : "conexoes-seletor"}>
         {item ? (
           confirmando ? (
             <p>
@@ -240,19 +244,28 @@ function JanelaDeConexao({
             </>
           )
         ) : (
-          <Lista>
-            {servicos.map((servico) => (
-              <li key={servico.servico}>
-                <Botao
-                  variante="contorno"
-                  carregando={ocupado}
-                  onClick={() => void autorizarServico(servico)}
-                >
-                  {servico.nome}
-                </Botao>
-              </li>
-            ))}
-          </Lista>
+          <>
+            <Lista>
+              {servicos.map((servico) => {
+                const escolhido = autorizando?.servico === servico.servico;
+                return (
+                  <li key={servico.servico}>
+                    <Botao
+                      variante="contorno"
+                      carregando={escolhido}
+                      disabled={ocupado && !escolhido}
+                      onClick={() => void autorizarServico(servico)}
+                    >
+                      {servico.nome}
+                    </Botao>
+                  </li>
+                );
+              })}
+            </Lista>
+            <span className="leitor" role="status">
+              {autorizando && `Aguardando autorização de ${autorizando.nome}.`}
+            </span>
+          </>
         )}
         {falha && <p role="alert">{falha}</p>}
       </DialogoCorpo>

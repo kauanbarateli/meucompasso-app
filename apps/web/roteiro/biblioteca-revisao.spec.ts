@@ -393,9 +393,12 @@ test("Corrigir protege a edição seguinte quando a casca barrou o fechamento", 
   } finally {
     await liberar();
   }
+  // Soltar o pedido só libera a rede. A casca ainda precisa estar coberta quando a tela recebe a leitura salva.
+  const paginaSalva = page.getByText("Página 90 de 240", { exact: true });
+  await expect(paginaSalva).toHaveCount(1);
   await expect(janela).toHaveAttribute("open", "");
   await cobrirJanela(page, casca, false);
-  await expect(page.getByText("Página 90 de 240")).toBeVisible();
+  await expect(paginaSalva).toBeVisible();
   await expect(janela).toBeVisible();
 
   await pagina.fill("96");
@@ -495,8 +498,10 @@ test("registro salvo com a janela coberta deixa um formulário novo e vazio", as
   );
   await expect(minutos).toHaveValue("");
   await expect(salvar).toBeDisabled();
+  const leituraSalva = page.getByText("7 min de leitura", { exact: true });
+  await expect(leituraSalva).toHaveCount(1);
   await cobrirJanela(page, casca, false);
-  await expect(page.getByText("7 min de leitura", { exact: true })).toBeVisible();
+  await expect(leituraSalva).toBeVisible();
   await minutos.fill("8");
   await salvar.click();
   await expect(janela).toBeHidden();

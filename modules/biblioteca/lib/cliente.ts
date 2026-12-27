@@ -12,7 +12,7 @@ import {
 const CONSULTA_ATUAL = "leituraAtual";
 export const consultaDoBloco = CONSULTA_ATUAL;
 export const useLeituraAtual = () =>
-  useConsulta(CONSULTA_ATUAL, { validar: respostaLeituraAtual.parse });
+  useConsulta(CONSULTA_ATUAL, { mudaComDia: false, validar: respostaLeituraAtual.parse });
 export const useBiblioteca = () =>
   useConsulta("resumoDaBiblioteca", { validar: respostaBiblioteca.parse });
 

@@ -66,6 +66,7 @@ export default defineConfig<OpcoesDoRoteiro>({
         "cobertura.spec.ts",
         "historico-de-janela.spec.ts",
         "painel.spec.ts",
+        "tela-estreita.spec.ts",
         "tarefas*.spec.ts",
       ],
       use: { ...devices["Desktop Safari"], viewport: TELA, baseURL: NEXT, casca: "next" },

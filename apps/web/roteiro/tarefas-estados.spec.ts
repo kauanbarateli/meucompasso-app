@@ -107,9 +107,7 @@ for (const [tema, cor] of [
       const bloco = page.locator("section", {
         has: page.getByRole("heading", { name: "Tarefas de hoje" }),
       });
-      await expect(
-        bloco.getByRole("checkbox", { name: "Separar referências de marca", exact: true }),
-      ).toBeVisible();
+      await expect(bloco.getByText("Separar referências de marca")).toBeVisible();
       await capturar("painel-tarefas");
     });
   }

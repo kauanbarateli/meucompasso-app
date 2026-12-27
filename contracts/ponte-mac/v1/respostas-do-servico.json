@@ -204,6 +204,22 @@
   },
   {
     "caso": "recibo aplicado, sem campo a mais",
+    "comandos": [
+      "criarTarefa",
+      "editarTarefa",
+      "iniciarTarefa",
+      "pausarTarefa",
+      "cancelarTarefa",
+      "concluirTarefa",
+      "reabrirTarefa",
+      "restaurarTarefa",
+      "excluirTarefa",
+      "criarLivro",
+      "registrarLeitura",
+      "corrigirRegistroDeLeitura",
+      "excluirRegistroDeLeitura",
+      "desfazerExclusaoDeLeitura"
+    ],
     "status": 200,
     "servico": {
       "receipt": {
@@ -383,6 +399,567 @@
     "pagina": {
       "codigo": "sem_resposta",
       "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "leitura atual aceita percentual fracionário e filtra o livro",
+    "consulta": "leituraAtual",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livro": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+          "version": 2,
+          "title": "Livro sintético",
+          "author": "Autoria fictícia",
+          "edition": null,
+          "page_count": 240,
+          "progresso": {
+            "pagina": 90,
+            "percentual": 37.5,
+            "minutos": 25,
+            "lido": false,
+            "segredo": "texto-do-servico"
+          },
+          "owner_id": "texto-do-servico"
+        },
+        "fuso": "America/Sao_Paulo"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "livro": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+          "version": 2,
+          "title": "Livro sintético",
+          "author": "Autoria fictícia",
+          "edition": null,
+          "page_count": 240,
+          "progresso": {
+            "pagina": 90,
+            "percentual": 37.5,
+            "minutos": 25,
+            "lido": false
+          }
+        },
+        "fuso": "America/Sao_Paulo"
+      }
+    }
+  },
+  {
+    "caso": "leitura atual vazia",
+    "consulta": "leituraAtual",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livro": null,
+        "fuso": "America/Sao_Paulo"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "livro": null,
+        "fuso": "America/Sao_Paulo"
+      }
+    }
+  },
+  {
+    "caso": "resumo filtra a semana e o catálogo",
+    "consulta": "resumoDaBiblioteca",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "version": 2,
+            "title": "Livro sintético",
+            "author": "Autoria fictícia",
+            "edition": null,
+            "page_count": 240,
+            "progresso": {
+              "pagina": 90,
+              "percentual": 37.5,
+              "minutos": 25,
+              "lido": false
+            }
+          }
+        ],
+        "leituraAtual": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "semana": {
+          "hoje": "2026-12-26",
+          "inicio": "2026-12-21",
+          "fim": "2026-12-27",
+          "minutos": 25,
+          "diasDeLeitura": 1,
+          "dias": [
+            {
+              "dia": "2026-12-21",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-22",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-23",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-24",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-25",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-26",
+              "minutos": 25,
+              "temRegistro": true
+            },
+            {
+              "dia": "2026-12-27",
+              "minutos": 0,
+              "temRegistro": false
+            }
+          ],
+          "ultimaSessao": 25,
+          "segredo": "texto-do-servico"
+        }
+      }
+    },
+    "pagina": {
+      "dados": {
+        "livros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+            "version": 2,
+            "title": "Livro sintético",
+            "author": "Autoria fictícia",
+            "edition": null,
+            "page_count": 240,
+            "progresso": {
+              "pagina": 90,
+              "percentual": 37.5,
+              "minutos": 25,
+              "lido": false
+            }
+          }
+        ],
+        "leituraAtual": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+        "semana": {
+          "hoje": "2026-12-26",
+          "inicio": "2026-12-21",
+          "fim": "2026-12-27",
+          "minutos": 25,
+          "diasDeLeitura": 1,
+          "dias": [
+            {
+              "dia": "2026-12-21",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-22",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-23",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-24",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-25",
+              "minutos": 0,
+              "temRegistro": false
+            },
+            {
+              "dia": "2026-12-26",
+              "minutos": 25,
+              "temRegistro": true
+            },
+            {
+              "dia": "2026-12-27",
+              "minutos": 0,
+              "temRegistro": false
+            }
+          ],
+          "ultimaSessao": 25
+        }
+      }
+    }
+  },
+  {
+    "caso": "histórico sai com data e medidas do registro",
+    "consulta": "historicoDeLeitura",
+    "status": 200,
+    "servico": {
+      "data": {
+        "registros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+            "version": 2,
+            "read_on": "2026-12-26",
+            "page": 90,
+            "minutes": 25,
+            "work_id": "texto-do-servico"
+          }
+        ],
+        "mais": false
+      }
+    },
+    "pagina": {
+      "dados": {
+        "registros": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a13",
+            "version": 2,
+            "read_on": "2026-12-26",
+            "page": 90,
+            "minutes": 25
+          }
+        ],
+        "mais": false
+      }
+    }
+  },
+  {
+    "caso": "histórico de livro ausente",
+    "consulta": "historicoDeLeitura",
+    "status": 200,
+    "servico": {
+      "data": null
+    },
+    "pagina": {
+      "dados": null
+    }
+  },
+  {
+    "caso": "booleano não vale como percentual",
+    "consulta": "leituraAtual",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livro": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+          "version": 2,
+          "title": "Livro sintético",
+          "author": "Autoria fictícia",
+          "edition": null,
+          "page_count": 240,
+          "progresso": {
+            "pagina": 90,
+            "percentual": true,
+            "minutos": 25,
+            "lido": false
+          }
+        },
+        "fuso": "America/Sao_Paulo"
+      }
+    },
+    "pagina": {
+      "codigo": "sem_resposta",
+      "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "percentual abaixo de zero é recusado",
+    "consulta": "leituraAtual",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livro": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+          "version": 2,
+          "title": "Livro sintético",
+          "author": "Autoria fictícia",
+          "edition": null,
+          "page_count": 240,
+          "progresso": {
+            "pagina": 90,
+            "percentual": -0.1,
+            "minutos": 25,
+            "lido": false
+          }
+        },
+        "fuso": "America/Sao_Paulo"
+      }
+    },
+    "pagina": {
+      "codigo": "sem_resposta",
+      "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "percentual acima de cem é recusado",
+    "consulta": "leituraAtual",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livro": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+          "version": 2,
+          "title": "Livro sintético",
+          "author": "Autoria fictícia",
+          "edition": null,
+          "page_count": 240,
+          "progresso": {
+            "pagina": 90,
+            "percentual": 100.1,
+            "minutos": 25,
+            "lido": false
+          }
+        },
+        "fuso": "America/Sao_Paulo"
+      }
+    },
+    "pagina": {
+      "codigo": "sem_resposta",
+      "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "página fracionária continua inválida",
+    "consulta": "leituraAtual",
+    "status": 200,
+    "servico": {
+      "data": {
+        "livro": {
+          "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12",
+          "version": 2,
+          "title": "Livro sintético",
+          "author": "Autoria fictícia",
+          "edition": null,
+          "page_count": 240,
+          "progresso": {
+            "pagina": 1.5,
+            "percentual": 37.5,
+            "minutos": 25,
+            "lido": false
+          }
+        },
+        "fuso": "America/Sao_Paulo"
+      }
+    },
+    "pagina": {
+      "codigo": "sem_resposta",
+      "mensagem": "Sem resposta. Confira a conexão e tente de novo."
+    }
+  },
+  {
+    "caso": "recibo confirmar_volta_de_paginas leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "confirmar_volta_de_paginas",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "confirmar_volta_de_paginas",
+        "message": "Confirme que deseja voltar páginas.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo pagina_acima_do_total leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "pagina_acima_do_total",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "pagina_acima_do_total",
+        "message": "A página não pode passar do total do livro.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo situacao_invalida leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "situacao_invalida",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "situacao_invalida",
+        "message": "Essa mudança de situação não está disponível.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo nao_encontrado leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "nao_encontrado",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "nao_encontrado",
+        "message": "Registro não encontrado.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo versao_antiga leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "versao_antiga",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "versao_antiga",
+        "message": "Isto mudou em outro lugar. Confira e tente de novo.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    }
+  },
+  {
+    "caso": "recibo ainda_pode_concluir leva só a frase conhecida",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "ainda_pode_concluir",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "conflict",
+        "code": "ainda_pode_concluir",
+        "message": "A ação anterior ainda pode terminar. Aguarde um instante.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
     }
   }
 ]

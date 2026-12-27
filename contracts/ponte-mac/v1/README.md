@@ -8,7 +8,7 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `resposta.schema.json` | o que volta na promessa do mesmo `postMessage` |
 | `respostas-recusadas.json` | respostas que a tela não aceita, como a de uma versão que ela não conhece; as de `tipo` `conta` são as que o app também não manda |
 | `casos.json` | pedidos aceitos e recusados, que Swift e TypeScript decidem igual |
-| `respostas-do-servico.json` | o que o serviço manda e o que o app deixa chegar à página, caso a caso |
+| `respostas-do-servico.json` | o que o serviço manda e o que o app deixa chegar à página, caso a caso. `comandos` associa os comandos que usam o mesmo recibo aplicado |
 
 ## Lista fechada
 
@@ -70,7 +70,7 @@ A promessa é rejeitada com uma destas classes, sem o conteúdo da mensagem: `me
 Nada do serviço chega à página sem passar pelo formato dela. A lista é fechada, e vive em `RespostaDoContrato.swift`.
 
 - **Erro.** Só o código, se for um de: `invalido`, `sem_sessao`, `sem_permissao`, `aceite_pendente`, `nao_encontrado`, `conflito_de_recibo`, `operacao_anterior_desconhecida`, `app_desatualizado`, `indisponivel`. A frase é a do app. O texto do serviço não é lido.
-- **Consulta.** Só `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas` e `minhaConta` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
+- **Consulta.** `tarefasDeHoje`, `detalheDaTarefa`, `listaDeTarefas`, `minhaConta`, `leituraAtual`, `resumoDaBiblioteca` e `historicoDeLeitura` saem do Mac. De cada uma, só os campos do formato dela, cada um conferido: identificador, dia, instante, opção ou número. Campo a mais fica no app. Campo que falta ou fora do formato recusa a resposta inteira, com `sem_resposta`. Consulta nova entra na lista com o formato.
 - **Recibo.** Os campos de `sync/v1`, com os mesmos cuidados. `message` é a frase do app para o `code` do recibo, ou nula. Em `conflicts`, `current` é texto, número, sim ou não, ou nulo.
 - **Segunda camada.** A resposta que repetir um segredo do próprio pedido (o token de acesso, o de renovação ou a instalação) é descartada, ainda que o segredo tenha deixado de valer antes de ela chegar.
 
