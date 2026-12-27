@@ -1,0 +1,5 @@
+provas/foco-propostas-228 (c706b9f73334c096d0cd149840441351f3063b5f): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 50 s, 87 passaram, 1 falharam, 0 pulados
+  1x a limpeza que larga a operação avisa a proposta: confirmada não fica enviando ⇒ AssertionError: expected 'confirmed' to be 'canceled' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/propostas-desfecho.banco.test.ts:217:52 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meu
