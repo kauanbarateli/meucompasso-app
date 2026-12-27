@@ -1,0 +1,329 @@
+/** A janela da busca: o campo em cima, e embaixo os recentes ou os resultados por tipo. */
+import { lerProduto } from "@app/base/produto";
+import { criarOperacao } from "@app/cliente/dados";
+import { useCliente, useConsulta, useHistoricoDoDialogo } from "@app/cliente/interface";
+import {
+  Botao,
+  Campo,
+  Dialogo,
+  DialogoCabecalho,
+  DialogoCorpo,
+  Esqueleto,
+  Icone,
+  type NomeIcone,
+} from "@app/ui";
+import { type KeyboardEvent as TeclaDoCampo, useEffect, useId, useRef, useState } from "react";
+import { respostaDosRecentes } from "../contrato.ts";
+import {
+  type Parte,
+  palavrasDoTermo,
+  quantidadeDeResultados,
+  TAMANHO_DO_TERMO,
+} from "../dominio.ts";
+import { type ProcurarNoAparelho, useBusca } from "./consulta.ts";
+import { type Grupo, grupoDosRecentes, gruposDosResultados, type Opcao } from "./opcoes.ts";
+
+export type { ProcurarNoAparelho } from "./consulta.ts";
+
+export interface BuscaDaCasca {
+  /** O ícone de cada tipo de registro. Quem monta o app sabe; a busca não. */
+  icones: Readonly<Record<string, NomeIcone>>;
+  /** No Mac sem internet, procura só no que está neste computador. */
+  procurarNoAparelho?: ProcurarNoAparelho;
+}
+
+/** Só depois de a pessoa parar de digitar o leitor de tela ouve a quantidade. */
+const ESPERA_DO_ANUNCIO = 600;
+
+const Trecho = ({ partes }: { partes: readonly Parte[] }) =>
+  partes.map((parte, i) =>
+    parte.destaque ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: as partes não mudam de lugar.
+      <strong key={i} className="busca-destaque">
+        {parte.texto}
+      </strong>
+    ) : (
+      parte.texto
+    ),
+  );
+
+export function JanelaDeBusca({
+  acionador,
+  aoFechar,
+  icones,
+  procurarNoAparelho,
+}: BuscaDaCasca & { acionador: HTMLElement; aoFechar: () => void }) {
+  const base = useId();
+  const produto = lerProduto();
+  const { navegacao, dados: porta, ids, relogio } = useCliente();
+  const [texto, setTexto] = useState("");
+  const [grupo, setGrupo] = useState<string | null>(null);
+  const [ativa, setAtiva] = useState(0);
+  const [anuncio, setAnuncio] = useState("");
+  // Sem letra nem número, ainda não há o que procurar.
+  const termo = palavrasDoTermo(texto).length ? texto.trim() : "";
+  const { achado, tentarDeNovo } = useBusca(termo, grupo, procurarNoAparelho);
+  const recentes = useConsulta("buscasRecentes", {
+    mudaComDia: false,
+    validar: (valor) => respostaDosRecentes.parse(valor),
+  });
+
+  const escolhido = useRef<Extract<Opcao, { tipo: "item" }> | null>(null);
+  const dialogoRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!dialogoRef.current?.open) dialogoRef.current?.showModal();
+  }, []);
+  const { fechar, finalizar } = useHistoricoDoDialogo({
+    dialogoRef,
+    aoFechar: () => {
+      const item = escolhido.current;
+      aoFechar();
+      if (!item) return;
+      // Depois de a janela sair do histórico: a tela do registro lê o parâmetro do endereço.
+      setTimeout(() => {
+        navegacao.irPara(item.destino.tela);
+        const url = new URL(location.href);
+        url.searchParams.set(item.destino.parametro, item.registro.id);
+        history.replaceState(history.state, "", url);
+        // A tela que já estava aberta só relê o endereço quando ele anuncia que mudou.
+        dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+      });
+    },
+  });
+
+  const noAparelho = achado.situacao === "lida" && achado.noAparelho;
+  const resposta = achado.situacao === "lida" ? achado.resposta : null;
+  const grupos: readonly Grupo[] = termo
+    ? resposta
+      ? gruposDosResultados(resposta, grupo !== null)
+      : []
+    : recentes.dados
+      ? grupoDosRecentes(recentes.dados)
+      : [];
+  const opcoes = grupos.flatMap((um) => um.opcoes);
+  const atual = Math.min(ativa, Math.max(opcoes.length - 1, 0));
+  const idDaOpcao = (opcao: Opcao) => `${base}-${opcao.chave}`;
+  const idAtivo = opcoes[atual] ? idDaOpcao(opcoes[atual]) : undefined;
+
+  useEffect(() => {
+    if (idAtivo) document.getElementById(idAtivo)?.scrollIntoView({ block: "nearest" });
+  }, [idAtivo]);
+
+  const itens = opcoes.filter((opcao) => opcao.tipo === "item").length;
+  const haMais = opcoes.some((opcao) => opcao.tipo === "mais");
+  const avisos = resposta
+    ? [
+        ...resposta.desativados.map(({ nome, por }) =>
+          por === "voce"
+            ? `${nome} está desativado em Ajustes.`
+            : `${nome} está fora do ar por um tempo.`,
+        ),
+        ...(resposta.preparando ? ["Ainda preparando a busca."] : []),
+      ]
+    : [];
+  const frase =
+    termo && resposta
+      ? [quantidadeDeResultados(itens, haMais), ...avisos].join(". ").replaceAll("..", ".")
+      : "";
+  useEffect(() => {
+    setAnuncio("");
+    if (!frase) return;
+    const espera = setTimeout(() => setAnuncio(frase), ESPERA_DO_ANUNCIO);
+    return () => clearTimeout(espera);
+  }, [frase]);
+
+  function ativar(opcao: Opcao) {
+    if (opcao.tipo === "mais") {
+      setGrupo(opcao.grupo);
+      return;
+    }
+    escolhido.current = opcao;
+    // Guardar o que foi aberto não pode atrasar nem impedir a abertura.
+    if (!noAparelho) {
+      void porta
+        .enviar(
+          criarOperacao(
+            {
+              command: "registrarAbertura",
+              entity_id: ids.novo(),
+              observed_version: null,
+              changes: {
+                record_type: { next: opcao.registro.tipo },
+                record_id: { next: opcao.registro.id },
+              },
+            },
+            { ids, relogio },
+          ),
+        )
+        .then(() => recentes.revalidar())
+        .catch(() => {});
+    }
+    fechar();
+  }
+
+  function aoTeclar(evento: TeclaDoCampo) {
+    // Com o acento ainda sendo composto, a tecla é do teclado, não da lista.
+    if (evento.nativeEvent.isComposing) return;
+    if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+      evento.preventDefault();
+      if (!opcoes.length) return;
+      const passo = evento.key === "ArrowDown" ? 1 : -1;
+      setAtiva((atual + passo + opcoes.length) % opcoes.length);
+    } else if (evento.key === "Enter") {
+      evento.preventDefault();
+      const opcao = opcoes[atual];
+      if (opcao) ativar(opcao);
+    }
+  }
+
+  function corpo() {
+    if (!termo) {
+      if (recentes.dados)
+        return grupos.length ? null : (
+          <p className="busca-vazio">O que você abrir pela busca aparece aqui.</p>
+        );
+      return recentes.erro ? (
+        <p className="busca-vazio">Os acessados recentemente precisam de internet.</p>
+      ) : (
+        <Esqueleto rotulo="Carregando…" anunciar={false} />
+      );
+    }
+    if (achado.situacao === "carregando") return <Esqueleto rotulo="Procurando…" />;
+    if (achado.situacao === "falhou") {
+      return (
+        <div className="busca-vazio" role="alert">
+          <p>
+            {achado.motivo === "sem_internet"
+              ? "A busca precisa de internet."
+              : achado.motivo === "sem_permissao"
+                ? "Este acesso não permite buscar."
+                : "Não foi possível buscar."}
+          </p>
+          {achado.motivo !== "sem_permissao" && (
+            <Botao variante="contorno" onClick={tentarDeNovo}>
+              Tentar de novo
+            </Botao>
+          )}
+        </div>
+      );
+    }
+    if (itens || resposta?.preparando) return null;
+    return <p className="busca-vazio">Nada encontrado.</p>;
+  }
+
+  return (
+    <Dialogo
+      ref={dialogoRef}
+      aria-labelledby={`${base}-titulo`}
+      className="busca-janela"
+      acionador={acionador}
+      onCancel={(evento) => {
+        evento.preventDefault();
+        fechar();
+      }}
+      onClose={finalizar}
+    >
+      <DialogoCabecalho>
+        <h2 id={`${base}-titulo`}>Buscar no {produto.nome}</h2>
+        <Botao
+          variante="texto"
+          className="botao-icone dialogo-fechar"
+          aria-label="Fechar"
+          onClick={fechar}
+        >
+          <Icone nome="fechar" />
+        </Botao>
+      </DialogoCabecalho>
+      <DialogoCorpo>
+        <Campo
+          id={`${base}-campo`}
+          rotulo="Buscar tarefas, notas e projetos"
+          rotuloOculto
+          icone="busca"
+          placeholder="Buscar tarefas, notas e projetos"
+          type="text"
+          inputMode="search"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={TAMANHO_DO_TERMO}
+          role="combobox"
+          aria-expanded={opcoes.length > 0}
+          aria-controls={`${base}-lista`}
+          aria-activedescendant={idAtivo}
+          aria-autocomplete="list"
+          value={texto}
+          onChange={(evento) => {
+            setTexto(evento.target.value);
+            setGrupo(null);
+            setAtiva(0);
+          }}
+          onKeyDown={aoTeclar}
+        />
+        {noAparelho && (
+          <p className="busca-aviso">
+            <Icone nome="offline" tamanho={16} />
+            <span>Sem internet: procurando só no que está neste Mac.</span>
+          </p>
+        )}
+        {termo &&
+          avisos.map((aviso) => (
+            <p key={aviso} className="busca-aviso">
+              <Icone nome="informacao" tamanho={16} />
+              <span>{aviso}</span>
+            </p>
+          ))}
+        {/* O foco fica no campo, que aponta a opção ativa. */}
+        <div id={`${base}-lista`} className="busca-lista" role="listbox" aria-label="Resultados">
+          {grupos.map((um) => (
+            // biome-ignore lint/a11y/useSemanticElements: grupo de opções de uma lista, não de campos.
+            <div key={um.chave} role="group" aria-labelledby={`${base}-${um.chave}`}>
+              <div id={`${base}-${um.chave}`} className="busca-grupo" role="presentation">
+                {um.titulo}
+              </div>
+              {um.opcoes.map((opcao) => (
+                // biome-ignore lint/a11y/useKeyWithClickEvents: o teclado passa pelo campo.
+                <div
+                  key={opcao.chave}
+                  id={idDaOpcao(opcao)}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={idDaOpcao(opcao) === idAtivo}
+                  className={opcao.tipo === "mais" ? "busca-linha busca-mais" : "busca-linha"}
+                  onPointerMove={() => setAtiva(opcoes.indexOf(opcao))}
+                  // O campo não perde o foco quando a pessoa aperta o ponteiro numa linha.
+                  onPointerDown={(evento) => evento.preventDefault()}
+                  onClick={() => ativar(opcao)}
+                >
+                  {opcao.tipo === "mais" ? (
+                    opcao.rotulo
+                  ) : (
+                    <>
+                      <Icone nome={icones[opcao.registro.tipo] ?? "arquivo"} tamanho={19} />
+                      <span className="busca-textos">
+                        <span className="busca-titulo">
+                          <Trecho partes={opcao.titulo} />
+                        </span>
+                        {(opcao.trecho.length > 0 || opcao.origem) && (
+                          <span className="busca-detalhe">
+                            {opcao.origem}
+                            {opcao.origem && opcao.trecho.length > 0 && " · "}
+                            <Trecho partes={opcao.trecho} />
+                          </span>
+                        )}
+                      </span>
+                      <Icone nome="avancar" tamanho={17} />
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        {corpo()}
+        <p className="leitor" role="status">
+          {anuncio}
+        </p>
+      </DialogoCorpo>
+    </Dialogo>
+  );
+}

@@ -1,0 +1,104 @@
+{
+  "conteudo": [
+    {
+      "arquivo": "202612252110_trabalhos.sql",
+      "sha256": "3bc3cfd2647941cec7968c56871ebc4ba204cdff6595c67e8cb26ab37cee448e",
+      "motivo": "Regra de estado em jobs, anterior à recusa e a qualquer publicação."
+    },
+    {
+      "arquivo": "202612252141_situacao_da_tarefa.sql",
+      "sha256": "6d272a1604538f90d61d9c0576c4a533df702eee54aa6c10eb9346f2eee7c93e",
+      "motivo": "A regra só usa colunas criadas no mesmo arquivo: as linhas antigas nascem abertas e sem data de conclusão, e o código anterior não escreve nenhuma das duas. A exceção vale porque nada foi publicado. A partir da primeira publicação, o caminho é NOT VALID e VALIDATE em dois passos."
+    },
+    {
+      "arquivo": "202612260400_aceite_dos_textos.sql",
+      "sha256": "695b6b4ab63f82bf44456406478722e7d7919931857aeaf4d0a1a4d28aaa4052",
+      "motivo": "Retira de app_person o DELETE em accounts, porque a exclusão passa a ser só pela função. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612260405_posse_arquivos.sql",
+      "sha256": "caa503a7e28b3dd4ef56c8f0ea8fb330c2630e642da2c196787d542965eb9899",
+      "motivo": "Troca duas regras de stored_versions por outras mais largas, com NOT VALID, e o VALIDATE vem em arquivo separado. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261000_detalhes_de_tarefas.sql",
+      "sha256": "6be676687a1cd6f650104e65b6ef81c2441c7da657e958b3ba122bf6cc5cab83",
+      "motivo": "Alarga a regra de situação para cinco valores e cria uma regra sobre due_time, coluna nascida no mesmo arquivo, que também lê due_on; com due_time vazio, as linhas antigas passam nas duas. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261020_aparelhos.sql",
+      "sha256": "1474e8ca9a9afead0c394063c986d958606c10f308f6650cbc3f4d8ebde07c78",
+      "motivo": "As restrições são só sobre colunas criadas no mesmo arquivo: vazias nas linhas antigas, que passam. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261040_conexoes.sql",
+      "sha256": "ce96137b5c58367237a1e8ed420ab105729ad16cfe7c7779742ea9cbd2903d79",
+      "motivo": "A unicidade em jobs só vale para kind=conexoes, que nenhuma versão gravou. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261348_fila_de_disputa.sql",
+      "sha256": "b181da4455dafd94ae98c2d125527cb1d3bf60478459187a2bdf607a5f28dedd",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. Troca a lista de tipos de e-mail por uma maior, em duas tabelas; nenhuma linha deixa de valer."
+    },
+    {
+      "arquivo": "202612261375_permissoes_google_preservadas.sql",
+      "sha256": "1744149ea55f00286e8ef5f03d06d61842783f47664b17c1ec717bef51749788",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. A regra só usa a coluna criada no mesmo arquivo, que nasce verdadeira: toda linha antiga já a cumpre."
+    },
+    {
+      "arquivo": "202612261421_retomada_das_conexoes.sql",
+      "sha256": "7a1e29327687cceb821f6756fd8a16a79a52e34d169811dfb103388fa53814d1",
+      "motivo": "Restrição sobre coluna nova, que também lê status; com a coluna vazia, as linhas antigas passam. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612261430_retira_reserva_dos_segredos.sql",
+      "sha256": "40b5fe52da3c6b2f113cea99cf032df645a87ef6337375b73a66dfb5748910ac",
+      "motivo": "Apaga colunas que nunca foram publicadas. Aceita antes da primeira publicação na produção: nada foi publicado."
+    },
+    {
+      "arquivo": "202612271120_aviso_por_email.sql",
+      "sha256": "3bba325216658a758c6502063e58a7e940f1a869be47320bc3faefece6995fe5",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. Troca a lista de tipos de e-mail por uma maior, cria índice sobre coluna nova e abre ao executor da fila só titular e horário dos avisos pendentes."
+    },
+    {
+      "arquivo": "202612271120_detalhes_eventos_google.sql",
+      "sha256": "a8340bfc36f3dc2c33de1b4a40b10ce06ca480f77fb88cd45995de2cc0493589",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. Apaga só as cargas em andamento, que são refeitas; a cópia publicada dos eventos continua até a nova carga terminar."
+    },
+    {
+      "arquivo": "202612271140_capa_do_painel.sql",
+      "sha256": "77c47b70c9255007e47b471ffedf7c3cac3ce2883c15cdf0f572b9fd3d2bd792",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. A referência usa só a coluna criada no mesmo arquivo, vazia nas linhas antigas."
+    },
+    {
+      "arquivo": "202612271170_repeticoes.sql",
+      "sha256": "e59ff8c86e6fa6b2b9dcfe2f60f2c4157ca823cf0845c83c8bb8c064059822ed",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. Troca a regra da origem do lançamento por uma mais larga e cria índice sobre colunas novas, vazias nas linhas antigas."
+    },
+    {
+      "arquivo": "202612271210_aviso_de_compromisso.sql",
+      "sha256": "603d064e2c13f1e8a649a957f9acc6e0db9a8221f48466698db8011ff7ef8297",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. Troca a lista de antecedências por uma maior; nenhuma linha deixa de valer."
+    },
+    {
+      "arquivo": "202612271220_escolhas_de_modulo.sql",
+      "sha256": "6b90193f66b8aa2fdcf68d32d913a90cb6fb533bd04124af04c28fa4967537be",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. A regra nova proíbe desligar um alvo que não existia antes deste arquivo; nenhuma linha antiga o cita."
+    },
+    {
+      "arquivo": "202612271320_series_e_filmes.sql",
+      "sha256": "9a5234bce2f1855fe08785e7d5e86f4cb1399527be6db41bd69b9765c8dd2527",
+      "motivo": "Aceita antes da primeira publicação: nada foi publicado. As regras trocadas ficam mais largas, e livro segue com a mesma exigência de página ou minutos. O texto montado só cita o nome da regra lido do catálogo."
+    }
+  ],
+  "horarioRepetido": [
+    {
+      "arquivos": ["202612252110_autorizacao.sql", "202612252110_trabalhos.sql"],
+      "motivo": "Nasceram em branches paralelas. A ordem pelo nome é sempre a mesma e nada foi publicado."
+    },
+    {
+      "arquivos": ["202612271120_aviso_por_email.sql", "202612271120_detalhes_eventos_google.sql"],
+      "motivo": "Nasceram em branches paralelas e mexem em tabelas diferentes. A ordem pelo nome é sempre a mesma e nada foi publicado."
+    }
+  ]
+}
