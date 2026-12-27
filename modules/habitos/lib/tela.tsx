@@ -200,7 +200,8 @@ export function TelaHabitos() {
     abrir: editar,
     encerrar: encerrarEdicao,
   } = useAbertura<{ habito: HabitoNaRotina; acionador: HTMLElement }>();
-  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar } = useRotina();
+  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar, pendencias } =
+    useRotina();
   const desarquivar = useDesarquivar(revalidar);
   const focarArquivado = useFocoNoArquivado(Boolean(editando), rotina);
   const nada = rotina && !rotina.habitos.length && !rotina.arquivados.length;
@@ -238,6 +239,7 @@ export function TelaHabitos() {
             desatualizado={Boolean(erro)}
             tentarDeNovo={tentarDeNovo}
           />
+          <Pendencias {...pendencias} />
           {nada && (
             <TelaEstado
               titulo="Nenhum hábito ainda"
