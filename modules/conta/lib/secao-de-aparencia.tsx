@@ -23,9 +23,12 @@ export function SecaoDeAparencia({
   return (
     <Bloco titulo="Aparência" icone="aparencia" className="conta-aparencia">
       <div className="conta-aparencia-linha">
-        <span>Tema</span>
+        <label htmlFor="aparencia-tema" aria-hidden="true">
+          Tema
+        </label>
         <CampoEscolha
           id="aparencia-tema"
+          aria-label="Tema"
           rotulo="Tema"
           variante="linha"
           value={escolha.tema}
@@ -42,9 +45,12 @@ export function SecaoDeAparencia({
         </CampoEscolha>
       </div>
       <div className="conta-aparencia-linha">
-        <span>Transparência</span>
+        <label htmlFor="aparencia-transparencia" aria-hidden="true">
+          Transparência
+        </label>
         <CampoEscolha
           id="aparencia-transparencia"
+          aria-label="Transparência"
           rotulo="Transparência"
           variante="linha"
           value={escolha.transparencia ? "ligada" : "desligada"}
@@ -58,9 +64,12 @@ export function SecaoDeAparencia({
         </CampoEscolha>
       </div>
       <div className="conta-aparencia-linha">
-        <span>Reduzir movimento</span>
+        <label htmlFor="aparencia-movimento" aria-hidden="true">
+          Reduzir movimento
+        </label>
         <CampoEscolha
           id="aparencia-movimento"
+          aria-label="Reduzir movimento"
           rotulo="Reduzir movimento"
           variante="linha"
           value={escolha.reduzirMovimento ? "ligado" : "desligado"}
