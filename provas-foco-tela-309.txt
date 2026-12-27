@@ -1,0 +1,7 @@
+provas/foco-tela-309 (9738b783c92e04b3b38042b5b0233c151da73c2b): VERMELHO
+minutos: 12
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 709 s, 122 passaram, 6 falharam, 40 pulados
+  2x [next] biblioteca-revisao.spec.ts › registro salvo com a janela coberta deixa um formulário novo e vazio ⇒ linha 523: Test timeout of 30000ms exceeded. · Error: locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'Registrar leitura', includeHidden: true }).getByLabel('Minutos lidos') - locator resolved to <input value="" id="_r_3_-minutos" autocomplete="off
+  2x [memoria] biblioteca-revisao.spec.ts › registro salvo com a janela coberta deixa um formulário novo e vazio ⇒ linha 523: Test timeout of 30000ms exceeded. · Error: locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'Registrar leitura', includeHidden: true }).getByLabel('Minutos lidos') - locator resolved to <input value="" id="_r_5_-minutos" autocomplete="off
+  2x [safari] biblioteca-revisao.spec.ts › registro salvo com a janela coberta deixa um formulário novo e vazio ⇒ linha 523: Test timeout of 30000ms exceeded. · Error: locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('dialog', { name: 'Registrar leitura', includeHidden: true }).getByLabel('Minutos lidos') 521 | await cobrirJanela(page, casca, false); 522 | await expect(leituraSa
