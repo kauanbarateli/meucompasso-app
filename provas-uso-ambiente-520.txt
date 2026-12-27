@@ -1,0 +1,6 @@
+provas/uso-ambiente-520 (a46f81702ff9ddef265a6b8d6c9d9ce49006d95f): VERDE
+minutos: 10
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 32 s
+uso: success, 488 s, 133 passaram, 0 falharam, 0 pulados
+  medida fora do ar: Fora do ar durante a atualização com a conversão: 8.5 s (máquina do GitHub).
