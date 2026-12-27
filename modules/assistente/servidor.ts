@@ -1,5 +1,5 @@
 import { instante } from "@app/base/tempo";
-import { type Consulta, definirServidor } from "@app/servidor/modulo";
+import { type Consulta, definirServidor, type Excluidos } from "@app/servidor/modulo";
 import { type AjustesDaIa, formatoDaFonte, semEntrada } from "./contrato.ts";
 import { reservarNoTeto, validarFontesDoAssistente } from "./dominio.ts";
 import { type AmbienteDaIa, executarIa, type PedidoDaIa } from "./lib/executar.ts";
@@ -68,6 +68,11 @@ function ajustesDaIa(politica: PoliticaDaIa): Consulta<object, AjustesDaIa> {
   };
 }
 
+const reservasExcluidas: Excluidos = {
+  prazoEmDias: 0,
+  apagarAnteriores: limparReservasAntigas,
+};
+
 export function moduloDoAssistente(politica: PoliticaDaIa) {
   validarFontesDoAssistente(politica.fontes);
   return definirServidor({
@@ -76,7 +81,7 @@ export function moduloDoAssistente(politica: PoliticaDaIa) {
     comandos: comandosDaIa(politica),
     consultas: { ajustesDeIa: ajustesDaIa(politica) },
     dadosDaConta: dadosDoAssistente,
-    excluidos: { prazoEmDias: 0, apagarAnteriores: limparReservasAntigas },
+    excluidos: reservasExcluidas,
   });
 }
 

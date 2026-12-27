@@ -123,7 +123,12 @@ export function AjustesDeIa() {
             </dl>
           )}
           {SITUACOES[dados.status] && <p role="status">{SITUACOES[dados.status]}</p>}
-          {dados.status === "teto_atingido" && <p>{renovacaoDoTeto(dados)}</p>}
+          {dados.status === "teto_atingido" && (
+            <>
+              <p>{renovacaoDoTeto(dados)}</p>
+              <p>Pedidos sem confirmação contam até a renovação.</p>
+            </>
+          )}
           {dados.sources.length ? (
             <Lista className="assistente-fontes">
               {dados.sources.map((item) => {

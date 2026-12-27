@@ -266,18 +266,21 @@ test("Corrigir protege alterações ao voltar, usar Escape e fechar", async ({ p
 
   await corrigir.click();
   await pagina.fill("96");
-  for (const sair of [
-    () => page.keyboard.press("Escape"),
-    () => page.evaluate(() => history.back()),
-    () => page.evaluate(() => history.go(-2)),
-    () => janela.getByRole("button", { name: "Fechar" }).click(),
-  ]) {
-    await sair();
-    await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
-    await expect(page).toHaveURL(ENDERECOS.biblioteca);
-    await expect(continuar).toBeFocused();
-    await continuar.click();
-    await expect(pagina).toHaveValue("96");
+  const saidas = {
+    Esc: () => page.keyboard.press("Escape"),
+    Voltar: () => page.evaluate(() => history.back()),
+    "Salto de duas entradas": () => page.evaluate(() => history.go(-2)),
+    Fechar: () => janela.getByRole("button", { name: "Fechar" }).click(),
+  };
+  for (const [nome, sair] of Object.entries(saidas)) {
+    await test.step(nome, async () => {
+      await sair();
+      await expect(janela.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+      await expect(page).toHaveURL(ENDERECOS.biblioteca);
+      await expect(continuar).toBeFocused();
+      await continuar.click();
+      await expect(pagina).toHaveValue("96");
+    });
   }
   await janela.getByRole("button", { name: "Cancelar" }).click();
   await janela.getByRole("button", { name: "Descartar", exact: true }).click();

@@ -14,7 +14,7 @@ Uma capacidade concedida a um cliente externo não pode revelar nem alterar a au
 
 A montagem consulta fontes e permissões antes de ler conteúdo. Antes de iniciar o transporte, confere novamente as versões das permissões e a geração e o escopo da conexão. Se qualquer trecho ficou desautorizado depois de montado, descarta o pedido inteiro. A última conferência usa travas de leitura em linhas de Conexões e de permissões. Elas duram até a gravação do resultado confirmar na mesma transação. Uma revogação que confirma primeiro descarta o resultado, mesmo que já tenha sido concedida uma autorização nova. Uma gravação que venceu a disputa conclui antes de a revogação confirmar. A revogação não consegue apagar uma requisição já iniciada no fornecedor.
 
-A lista de recuperação recebe o titular, o identificador e a versão da autorização retirada em um registro `ai_permission`. Ao reaplicar o registro, a restauração desliga a versão que existia na cópia e preserva uma autorização posterior.
+A lista de recuperação recebe o titular, o identificador e a versão da autorização retirada em um registro `ai_permission`. Ao reaplicar o registro, a restauração desliga a versão que existia na cópia e preserva uma autorização posterior. A anotação das revogações pelo serviço nessa lista ainda está pendente no OP-11.
 
 Nenhuma transação espera pela resposta da rede. A gravação toma o contador antes das fontes, na ordem dos comandos, e tem prazo de três segundos. A revogação pode prosseguir se a gravação não terminar nesse prazo.
 

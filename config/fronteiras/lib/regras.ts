@@ -110,7 +110,7 @@ export const REGRAS_DE_IMPORT: IForbiddenRuleType[] = [
   regra(
     "porta-unica-da-ia",
     { pathNot: "^(modules/assistente/|packages/conectores/simulador-ia\\.ts$)" },
-    { path: "^(packages/conectores/ia\\.ts|@app/conectores/ia)$" },
+    { path: "^(packages/conectores/ia|@app/conectores/ia)" },
   ),
   regra("import-nao-resolvido", {}, { couldNotResolve: true }),
 ];

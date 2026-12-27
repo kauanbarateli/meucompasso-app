@@ -205,16 +205,16 @@
   height: 100dvh;
   border-radius: var(--mc-radius-21) 0 0 var(--mc-radius-21);
 }
-.tarefa-lateral form {
+.tarefa-lateral > .tarefa-editor {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
-.tarefa-lateral .dialogo-cabecalho {
+.tarefa-editor > .dialogo-cabecalho {
   padding: var(--mc-space-24) var(--mc-space-25) var(--mc-space-24) var(--mc-space-28);
   align-items: start;
 }
-.tarefa-lateral .dialogo-corpo {
+.tarefa-editor > .dialogo-corpo {
   padding-inline: var(--mc-space-28);
   padding-block-end: var(--mc-space-16);
   flex: 1;
@@ -223,17 +223,17 @@
   align-content: start;
   gap: var(--mc-space-18);
 }
-.tarefa-lateral .dialogo-corpo[hidden] {
-  display: none;
+.tarefa-edicao:not([hidden]) {
+  display: contents;
 }
-.tarefa-lateral .dialogo-rodape {
+.tarefa-editor > .dialogo-rodape {
   padding: var(--mc-space-20) var(--mc-space-24);
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--mc-space-8);
 }
-.tarefa-lateral .dialogo-rodape > :last-child {
+.tarefa-editor > .dialogo-rodape > :last-child {
   justify-self: end;
   margin-inline-start: auto;
 }
@@ -285,7 +285,7 @@
   gap: var(--mc-space-8);
   flex-wrap: wrap;
 }
-.tarefa-lateral .dialogo-corpo .tarefa-concluida {
+.tarefa-editor > .dialogo-corpo .tarefa-concluida {
   color: var(--mc-estado-confirmado);
   font: var(--mc-type-acao);
 }

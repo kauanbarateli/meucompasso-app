@@ -27,6 +27,7 @@ for (const { nome, executar } of saidas) {
     await app.abrir();
     await app.tarefaDeOntem("Título inicial");
     await page.locator(`nav a[href="${ENDERECOS.tarefas}"]`).first().click();
+    await expect(page).toHaveURL(ENDERECOS.tarefas);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-vigia", "");
     await page.getByRole("button", { name: "Título inicial", exact: true }).click();
@@ -50,11 +51,28 @@ for (const { nome, executar } of saidas) {
     await expect(titulo).toHaveValue("Título salvo");
     const descricao = detalhe.getByLabel("Descrição");
     await descricao.fill("Texto novo por salvar");
+    const documento = await page.evaluate(() => performance.timeOrigin);
+    const pergunta = detalhe.getByRole("heading", { name: "Descartar alterações?" });
+    let confirmouNoNavegador = false;
+    page.on("dialog", async (aviso) => {
+      if (aviso.type() === "beforeunload") confirmouNoNavegador = true;
+      await aviso.dismiss();
+    });
     await executar(page);
-    await expect(detalhe.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
-    await detalhe.getByRole("button", { name: "Continuar editando" }).click();
+    if (nome === "duas entradas") {
+      await expect
+        .poll(async () => confirmouNoNavegador || (await pergunta.isVisible()))
+        .toBe(true);
+      if (!(await pergunta.isVisible())) await page.keyboard.press("Escape");
+    }
+    await expect(pergunta).toBeVisible();
+    const continuar = detalhe.getByRole("button", { name: "Continuar editando" });
+    await expect(continuar).toBeFocused();
+    await continuar.click();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documento);
     await expect(descricao).toHaveValue("Texto novo por salvar");
-    await expect(descricao).toBeFocused();
+    if (confirmouNoNavegador) await expect(detalhe.locator(":focus")).toHaveCount(1);
+    else await expect(descricao).toBeFocused();
 
     await page.keyboard.press("Escape");
     await detalhe.getByRole("button", { name: "Descartar", exact: true }).click();

@@ -132,14 +132,15 @@ async function continuamAutorizadas(
 }
 
 const quantidade = z.number().int().nonnegative();
+const milionesimos = z.number().nonnegative().max(Number.MAX_SAFE_INTEGER).transform(Math.ceil);
 const respostaDaIa = z.strictObject({
   texto: z.string().min(1).max(128_000),
   tokensEntrada: quantidade,
   tokensSaida: quantidade,
-  custoEmMilionesimos: quantidade,
+  custoEmMilionesimos: milionesimos,
 });
 
-const custoDoProvedor = z.object({ custoEmMilionesimos: quantidade });
+const custoDoProvedor = z.object({ custoEmMilionesimos: milionesimos });
 const tokensDoProvedor = z.object({ tokensEntrada: quantidade, tokensSaida: quantidade });
 type RespostaDoProvedor = { resposta: unknown } | { falha: unknown };
 
@@ -179,7 +180,7 @@ async function processar<T>(
 
   const carga = trechos.map(({ texto }) => ({ texto }));
   const fontes = trechos.map(({ fonte }) => fonte);
-  const reserva = centavosDoCusto(configuracao.provedor.reservar(carga));
+  const reserva = centavosDoCusto(milionesimos.parse(configuracao.provedor.reservar(carga)));
   const id = ids.novo();
   const despacho: { resposta?: Promise<RespostaDoProvedor> } = {};
   let confirmado = false;

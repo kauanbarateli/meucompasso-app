@@ -85,6 +85,7 @@ test("Ajustes avisa quando a IA atinge o teto e a lista de tarefas continua aces
   await page.getByRole("link", { name: /minha conta/i }).click();
   await expect(page.getByText(/O limite mensal foi atingido/)).toBeVisible();
   await expect(page.getByText("Renova em 31/12 às 21:00.")).toBeVisible();
+  await expect(page.getByText("Pedidos sem confirmação contam até a renovação.")).toBeVisible();
   await page.getByRole("link", { name: "Tarefas", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
 });

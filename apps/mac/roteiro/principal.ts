@@ -147,20 +147,20 @@ function TelaDeTexto() {
 
 // A mesma casca do app. As telas de prova entram só quando o roteiro pede.
 const pedidas = new URLSearchParams(location.search);
-// Ações registradas na folha da tarefa: cada tela passa a ser a de prova, dentro da mesma casca.
-const acoes = pedidas.get("acoesDeTarefas");
-const comAcoes =
-  acoes &&
-  TELAS.map((tela) => ({
-    ...tela,
-    Tela: () => createElement(AcoesDeTarefasDeProva, { modo: acoes }),
-  }));
+const modoDasAcoes = pedidas.get("acoesDeTarefas");
+const telas = pedidas.has("blocosDeProva") ? TELAS_DE_PROVA : TELAS;
+const telasComAcoes =
+  modoDasAcoes &&
+  telas.map((tela) =>
+    tela.id === "tarefas" || (modoDasAcoes === "painel" && tela.id === "painel")
+      ? { ...tela, Tela: () => createElement(AcoesDeTarefasDeProva, { modo: modoDasAcoes }) }
+      : tela,
+  );
 const raiz = document.getElementById("raiz");
 if (raiz) {
   createRoot(raiz).render(
     createElement(CascaDoMac, {
-      ...(pedidas.has("blocosDeProva") && { telas: TELAS_DE_PROVA }),
-      ...(comAcoes && { telas: comAcoes }),
+      ...(telasComAcoes ? { telas: telasComAcoes } : pedidas.has("blocosDeProva") && { telas }),
       ...(pedidas.has("secoesDeProva") && { secoes: SECOES_DE_PROVA }),
       ...(pedidas.has("telaDeTexto") && {
         telas: [

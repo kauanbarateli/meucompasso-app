@@ -422,6 +422,24 @@ it.each(["vazio", "enorme", "formato errado", "erro após cobrança"])(
   },
 );
 
+it("acerta o custo fracionário do provedor no centavo acima", async () => {
+  const { a, montar, simulador, ambiente } = await cenario(2);
+  const ia = montar();
+  await ia.autorizar(a, tarefas);
+  simulador.reservar = () => 20_000;
+  simulador.chamar = async () => ({
+    texto: "Resposta sintética",
+    tokensEntrada: 10,
+    tokensSaida: 5,
+    custoEmMilionesimos: 10_000.25,
+  });
+
+  expect(await ia.executar(a, [tarefas])).toMatchObject({ codigo: "gravado" });
+  expect(
+    await ambiente.comoAdmin("SELECT cost_cents FROM ai_usage WHERE owner_id = $1", [a.titular]),
+  ).toEqual([{ cost_cents: "2" }]);
+});
+
 it("devolve a reserva se cair antes de iniciar o transporte", async () => {
   const real = bancada.ambiente.banco;
   let transacoes = 0;
