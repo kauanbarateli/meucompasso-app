@@ -1,0 +1,4 @@
+provas/foco-tipos-mc27-03-e (f4888e0aa9300113a69f2d269c9f09068bf13c25): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 30 s
