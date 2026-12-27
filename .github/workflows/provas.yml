@@ -508,8 +508,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      # O ensaio repassa às cópias só PATH, HOME e TMPDIR, e elas instalam sem rede. Os pacotes
+      # têm de estar no lugar padrão, e não no que o action-setup aponta por PNPM_HOME.
+      - run: env -u PNPM_HOME -u XDG_DATA_HOME pnpm install --frozen-lockfile
       - name: ensaiar
         run: |
           set -o pipefail
@@ -591,8 +592,8 @@ jobs:
           for (let vez = 1; testes.length > 0 && vez <= vezes; vez += 1) {
             const saida = spawnSync(
               "pnpm",
-              ["vitest", "run", ...testes, "--reporter=json", `--outputFile=${join(RUNNER_TEMP, `vitest-${vez}.json`)}`],
-              { stdio: ["ignore", "ignore", openSync(join(RUNNER_TEMP, "vitest.erro"), "a")] },
+              ["vitest", "run", ...testes, "--reporter=default", "--reporter=json", `--outputFile.json=${join(RUNNER_TEMP, `vitest-${vez}.json`)}`],
+              { stdio: ["ignore", openSync(join(RUNNER_TEMP, "vitest.saida"), "a"), openSync(join(RUNNER_TEMP, "vitest.erro"), "a")] },
             ).status ?? 1;
             fim ||= saida;
           }
@@ -674,7 +675,7 @@ jobs:
           if (!rodou || parte.passaram + parte.falharam === 0) {
             parte.situacao = "failure";
             // Diz por quê: a compilação que caiu, ou o que o executor reclamou.
-            const cauda = ["compilacao.txt", "roteiro.saida", "vitest.erro"].map((nome) => join(RUNNER_TEMP, nome)).filter((nome) => existsSync(nome))
+            const cauda = ["compilacao.txt", "roteiro.saida", "vitest.erro", "vitest.saida"].map((nome) => join(RUNNER_TEMP, nome)).filter((nome) => existsSync(nome))
               .flatMap((nome) => {
                 const linhas = readFileSync(nome, "utf8").split("\n").map(umaLinha).filter(Boolean);
                 const erro = linhas.findIndex((linha) => /error|failed|erro|cannot find/i.test(linha));
@@ -683,6 +684,11 @@ jobs:
             parte.nomes.push("(nenhum caso rodou: a compilação caiu ou o filtro não achou nada)", ...cauda.slice(0, 16));
           }
           for (const nome of parte.nomes.slice(0, 10)) console.log(`::error::${nome.replaceAll("%", "%25")}`);
+          // Medidas impressas em JSON pelos testes do vitest.
+          const saidaDoVitest = join(RUNNER_TEMP, "vitest.saida");
+          if (existsSync(saidaDoVitest)) for (const linha of readFileSync(saidaDoVitest, "utf8").split("\n")) {
+            if (/^\{.*\}$/.test(linha.trim())) impressas.set(linha.trim().slice(0, 1200), (impressas.get(linha.trim().slice(0, 1200)) ?? 0) + 1);
+          }
           const porQuantidade = [...impressas].sort(([, uma], [, outra]) => outra - uma);
           medidas.push(...porQuantidade.slice(0, 20).map(([chave, quantas]) => `medida ${quantas}x ${chave}`));
           if (porQuantidade.length > 20) medidas.push(`(mais ${porQuantidade.length - 20} medidas diferentes)`);
@@ -1118,10 +1124,28 @@ jobs:
         run: |
           node --input-type=module <<'FIM'
           import { spawnSync } from "node:child_process";
-          import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-          import { join } from "node:path";
+          import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { dirname, join } from "node:path";
           const id = process.env.GITHUB_REF_NAME.replace(/^provas\/capturas-/, "").replace(/-[0-9a-f]{7}$/, "");
           const pasta = "apps/web/roteiro";
+          // O Cofre tem roteiro próprio: um pacote à parte, sem serviço, com PNG na pasta de saída.
+          if (id === "cofre") {
+            const saida = join(process.env.RUNNER_TEMP, "cofre");
+            const rodar = (...argumentos) => spawnSync("node", argumentos, { stdio: "ignore" }).status ?? 1;
+            writeFileSync(join(process.env.RUNNER_TEMP, "id"), id);
+            let caiu = rodar("modules/cofre/tests/empacotar-vetores.ts", saida, "--somente-empacotar");
+            for (const motor of ["chromium", "webkit"]) {
+              const um = rodar(join(pasta, "cofre-local.ts"), saida, motor, "telas");
+              if (um !== 0) console.log(`::error::As telas do Cofre caíram em ${motor}`);
+              caiu ||= um;
+            }
+            for (const png of readdirSync(saida, { recursive: true }).filter((um) => um.endsWith(".png"))) {
+              const destino = join("test-results/fidelidade/MC27-01", png);
+              mkdirSync(dirname(destino), { recursive: true });
+              copyFileSync(join(saida, png), destino);
+            }
+            process.exit(caiu);
+          }
           const escolhidos = [];
           const projetos = new Set();
           const variaveis = { CAPTURAS: "1" };
