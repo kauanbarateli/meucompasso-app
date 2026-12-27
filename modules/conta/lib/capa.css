@@ -1,0 +1,27 @@
+.conta-capa-ajuste {
+  padding: var(--mc-space-12);
+  display: grid;
+  gap: var(--mc-space-8);
+}
+.conta-capa-ajuste h3,
+.conta-capa-ajuste p,
+.conta-capa-recorte p {
+  margin: 0;
+}
+.conta-capa-recorte {
+  display: grid;
+  gap: var(--mc-space-12);
+}
+.conta-capa-recorte canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+.conta-capa-recorte canvas:focus-visible {
+  outline: var(--mc-foco-largura) solid var(--mc-controle-foco);
+  outline-offset: var(--mc-foco-distancia);
+}
+.conta-capa-recorte canvas[aria-label="Prévia estreita"] {
+  max-width: var(--mc-largura-previa-capa-estreita);
+}
