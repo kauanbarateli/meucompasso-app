@@ -1,0 +1,4 @@
+provas/foco-visual-453 (24798b021b337573e368833fcc4cfbaae9d8e9d5): VERDE
+minutos: 6
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 343 s, 181 passaram, 0 falharam, 138 pulados
