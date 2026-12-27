@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "incremental": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/base.tsbuildinfo"
+  },
+  "include": ["*.ts", "lib/**/*.ts"]
+}
