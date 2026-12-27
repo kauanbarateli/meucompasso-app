@@ -1,0 +1,8 @@
+provas/foco-sonda-pulo-286 (17c97613704123b8b4743bb346471a0ddc9ac204): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 150 s, 0 passaram, 4 falharam, 0 pulados
+  1x [next] sonda-pulo-1.spec.ts › sonda 1: o que empurra o Painel ao abrir ⇒ linha 42: Error: expect(received).toBe(expected) // Object.is equality Expected: "SONDA" Received: "PULOS [+250 span.conta-rodape-texto y845>835 h19>38; +282 div. y519>543 h262>262; +282 div. y775>799 h125>101; +282 div.bloco-acao y883>883 h17>17; +300 div. y799>823 h101>77; +391 div. y485>515 h365>
+  1x [next] sonda-pulo-2.spec.ts › sonda 2: o que empurra o Painel ao abrir ⇒ linha 42: Error: expect(received).toBe(expected) // Object.is equality Expected: "SONDA" Received: "PULOS [+334 span.conta-rodape-texto y845>835 h19>38; +372 div.bloco-acao y883>883 h17>17; +388 div. y519>543 h262>271; +388 div. y775>823 h125>77; +455 div. y485>515 h365>365; +455 div. y859>889 h41>1
+  1x [next] sonda-pulo-3.spec.ts › sonda 3: o que empurra o Painel ao abrir ⇒ linha 42: Error: expect(received).toBe(expected) // Object.is equality Expected: "SONDA" Received: "PULOS [+306 span.conta-rodape-texto y845>835 h19>38; +328 div.bloco-acao y883>883 h17>17; +374 div. y775>799 h125>101; +401 div. y519>543 h271>271; +401 div. y799>823 h101>77; +458 div. y485>515 h365>
+  1x [next] sonda-pulo-4.spec.ts › sonda 4: o que empurra o Painel ao abrir ⇒ linha 42: Error: expect(received).toBe(expected) // Object.is equality Expected: "SONDA" Received: "PULOS [+296 span.conta-rodape-texto y845>835 h19>38; +313 div.bloco-acao y883>883 h17>17; +338 div. y519>543 h262>262; +338 div. y775>799 h125>101; +348 div. y799>823 h101>77; +403 div. y485>515 h365>
