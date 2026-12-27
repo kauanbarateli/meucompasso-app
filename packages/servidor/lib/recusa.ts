@@ -1,0 +1,48 @@
+import { LIMITES } from "./limites.ts";
+
+/** Recusa sem recibo: nada foi gravado, e quem a lança desfaz a transação. */
+const RECUSAS = {
+  invalido: [400, "Confira os campos e tente de novo."],
+  imagem_grande: [
+    400,
+    "Reduza as dimensões, a profundidade de cor ou os metadados da imagem. Cada lado aceita até 16.384 pixels; imagens complexas têm limite menor.",
+  ],
+  sem_sessao: [401, "Entre de novo para continuar."],
+  sem_permissao: [403, "Este acesso não permite essa ação."],
+  aceite_pendente: [
+    403,
+    "Há um texto novo para aceitar. Abra /aceite, leia, aceite e tente de novo.",
+  ],
+  nao_encontrado: [404, "Registro não encontrado."],
+  conflito_de_recibo: [409, "Esta operação já foi enviada com outro conteúdo."],
+  em_andamento: [409, "A conferência está em andamento. Tente de novo."],
+  envio_vencido: [409, "O prazo deste envio venceu. Peça outro envio."],
+  envio_cancelado: [409, "Este envio foi cancelado."],
+  versao_preterida: [409, "Uma versão mais recente já foi salva."],
+  operacao_anterior_desconhecida: [409, "Envie antes a alteração anterior e tente de novo."],
+  app_desatualizado: [426, "Atualize o app para continuar."],
+  limite_envios: [
+    429,
+    `Você já tem ${LIMITES.arquivos.enviosAbertos} envios abertos. Conclua um deles ou espere vencer.`,
+  ],
+  indisponivel: [503, "Não foi possível concluir agora. Tente de novo."],
+} as const;
+
+export type CodigoSemRecibo = keyof typeof RECUSAS;
+
+export function codigoSemRecibo(codigo: string): codigo is CodigoSemRecibo {
+  return Object.hasOwn(RECUSAS, codigo);
+}
+
+export class Recusa extends Error {
+  readonly codigo: CodigoSemRecibo;
+  readonly status: number;
+
+  constructor(codigo: CodigoSemRecibo) {
+    const [status, mensagem] = RECUSAS[codigo];
+    super(mensagem);
+    this.name = "Recusa";
+    this.codigo = codigo;
+    this.status = status;
+  }
+}
