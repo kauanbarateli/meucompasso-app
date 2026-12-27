@@ -1,0 +1,4 @@
+provas/foco-acesso-444 (9634e2d72e3c834e42094a8e38780462155276be): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 378 s, 194 passaram, 0 falharam, 146 pulados
