@@ -1,0 +1,40 @@
+provas/foco-tipos-mc25-01-b (fc4a1738aecf2da1e09148956ca024d24239a6e4): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 27 s
+  $ tsc -b
+  modules/assistente/servidor.ts(207,20): error TS2339: Property 'apagarPropostasDaConversa' does not exist on type 'OpcoesDasPropostas & OpcoesDasRegras & { trabalho?: Trabalho<unknown>; retomarTrabalho?: (contexto: Contexto) => Promise<void>; perguntaLivre?: Consulta<...>; operacoesDeConversas?: ...
+  modules/assistente/servidor.ts(208,50): error TS2339: Property 'apagarPropostasDaConversa' does not exist on type 'OpcoesDasPropostas & OpcoesDasRegras & { trabalho?: Trabalho<unknown>; retomarTrabalho?: (contexto: Contexto) => Promise<void>; perguntaLivre?: Consulta<...>; operacoesDeConversas?: ...
+  modules/assistente/tests/aviso-da-pergunta.test.tsx(1,38): error TS2307: Cannot find module 'react-dom/server' or its corresponding type declarations.
+  modules/assistente/servidor.ts(207,20): error TS2339: Property 'apagarPropostasDaConversa' does not exist on type 'OpcoesDasPropostas & OpcoesDasRegras & { trabalho?: Trabalho<unknown>; retomarTrabalho?: (contexto: Contexto) => Promise<void>; perguntaLivre?: Consulta<...>; operacoesDeConversas?: ...
+  modules/assistente/servidor.ts(208,50): error TS2339: Property 'apagarPropostasDaConversa' does not exist on type 'OpcoesDasPropostas & OpcoesDasRegras & { trabalho?: Trabalho<unknown>; retomarTrabalho?: (contexto: Contexto) => Promise<void>; perguntaLivre?: Consulta<...>; operacoesDeConversas?: ...
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2128 files in 1554ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  ✖ import-nao-resolvido: modules/assistente/tests/aviso-da-pergunta.test.tsx → react-dom/server
+    Import que não aponta para nada escapa das outras regras.
+  ✖ porta-unica-da-ia: apps/web/tests/pergunta-livre-sonda.banco.test.ts → packages/conectores/ia.ts
+    O Assistente é o único consumidor do transporte de inteligência artificial.
+  2 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
