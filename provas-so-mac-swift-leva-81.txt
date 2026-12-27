@@ -1,0 +1,6 @@
+provas/so-mac-swift-leva-81 (a327cfb97d2ba34d574ffc8743e3be0099365efd): VERMELHO
+minutos: 4
+Só o Mac (swift): o Linux não rodou nesta rodada
+swift: failure, 217 s, 337 passaram, 2 falharam, 1 pulados
+  DadosLocaisTests.AreasEmCopiaTests › testGuardaSoAsDesativadasNaCopiaDoTitularECifradas
+  DadosLocaisTests.ArmazemDoMotorTests › testNasceDaCopiaComAVersaoDaNota
