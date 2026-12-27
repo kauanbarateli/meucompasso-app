@@ -17,6 +17,8 @@ enum RespostaDoContrato {
         "sem_sessao": "Entre de novo para continuar.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "aceite_pendente": "Há um texto novo para aceitar.",
+        "conta_suspensa": "A conta está suspensa.",
+        "conta_excluida": "A conta foi excluída.",
         "nao_encontrado": "Registro não encontrado.",
         "conflito_de_recibo": "Esta operação já foi enviada com outro conteúdo.",
         "operacao_anterior_desconhecida": "Envie antes a alteração anterior e tente de novo.",
@@ -30,6 +32,7 @@ enum RespostaDoContrato {
         "cofre_ja_existe": "O Cofre já foi configurado.",
         "cofre_repetido": "Abra a configuração novamente para gerar outra chave.",
         "cofre_desatualizado": "A configuração mudou. Abra o Cofre novamente.",
+        "dia_sem_marca": "Este dia não recebe marca.",
         "nome_repetido": "Já existe um item com este nome na pasta.",
         "pasta_cheia": "A pasta está cheia.",
         "destino_invalido": "O destino escolhido não está disponível.",
@@ -135,11 +138,21 @@ enum RespostaDoContrato {
 
     private static let camposDaTarefa: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
-        "due_on": .nulavel(dia), "status": .um(["open", "done"]),
+        "due_on": .nulavel(dia), "status": .um(TarefaEmCopia.situacoesConhecidas),
     ]
-    private static let tarefa = Formato.objeto(camposDaTarefa)
+    /// A conclusão falta no detalhe de quem não concluiu.
+    private static let tarefa = Formato.objeto(
+        camposDaTarefa, opcionais: ["due_time": .nulavel(hora), "completed_at": .nulavel(instante)])
+    /// Só a lista leva a posição: é por ela que o Quadro guarda a ordem dos cartões.
+    private static let tarefaDaLista = Formato.objeto(
+        camposDaTarefa,
+        opcionais: [
+            "due_time": .nulavel(hora), "completed_at": .nulavel(instante),
+            "position": .nulavel(.como("[0-9a-f]{32}")),
+        ])
     private static let tarefaDeHoje = Formato.objeto(
-        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 })
+        camposDaTarefa.merging(["completed_at": .nulavel(instante), "atrasada": .logico]) { $1 },
+        opcionais: ["due_time": .nulavel(hora)])
 
     private static let hora = Formato.como("([01][0-9]|2[0-3]):[0-5][0-9]")
     private static let baseDoHorario = ["date": dia, "time_zone": fuso]
@@ -193,6 +206,13 @@ enum RespostaDoContrato {
         "page": .nulavel(.inteiro), "minutes": .nulavel(.positivo),
     ])
 
+    private static let iconeDoHabito = Formato.um(["target", "steps", "book", "graduation", "sprout", "flame"])
+    private static let habito = Formato.objeto([
+        "id": identificador, "version": .positivo, "nome": .texto, "icone": iconeDoHabito, "inicio": dia,
+        "metas": .lista(.objeto(["desde": dia, "vezes": .positivo])),
+        "paradas": .lista(.objeto(["motivo": .um(["pausa", "arquivo"]), "de": dia, "ate": .nulavel(dia)])),
+        "marcas": .lista(dia),
+    ])
     private static let politicaDaIa = Formato.como(#"[\s\S]{1,120}"#)
     private static let fonteDaIa = Formato.objeto([
         "source": .alternativas([
@@ -228,12 +248,22 @@ enum RespostaDoContrato {
             ])),
             "total_bytes": .inteiro, "trash_bytes": .inteiro,
         ], opcionais: ["uploads_available": .logico]),
+        "rotinaDeHabitos": .objeto(["hoje": dia, "fuso": fuso, "habitos": .lista(habito)]),
+        "listaDeHabitos": .objeto([
+            "habitos": .lista(.objeto([
+                "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            ]))
+        ]),
+        "detalheDoHabito": .nulavel(.objeto([
+            "id": identificador, "version": .positivo, "name": .texto, "icon": iconeDoHabito,
+            "weekly_target": .inteiro, "paused": .logico, "archived": .logico,
+        ])),
         "tarefasDeHoje": .objeto([
             "hoje": dia, "fuso": fuso, "tarefas": .lista(tarefaDeHoje), "abertas": .inteiro,
             "concluidas": .inteiro,
         ]),
         "detalheDaTarefa": .nulavel(tarefa),
-        "listaDeTarefas": .objeto(["tarefas": .lista(tarefa)]),
+        "listaDeTarefas": .objeto(["tarefas": .lista(tarefaDaLista)]),
         "minhaConta": .nulavel(.objeto(["nome": .texto, "email": .texto, "fuso": fuso])),
         "semanaDaAgenda": .objeto(resumoDaAgenda.merging(["limited": .logico]) { $1 }),
         "agendaDoPainel": .objeto(resumoDaAgenda),

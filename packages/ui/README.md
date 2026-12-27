@@ -38,3 +38,5 @@ Para uma escolha dentro do texto, use `<CampoEscolha id="prazo" rotulo="Prazo" v
 Componentes não definem margem externa; a tela é responsável pelo espaçamento entre eles.
 
 No WebKit do macOS 13.3, sem `field-sizing`, a escolha em linha conserva a largura da opção mais longa.
+
+`useAdotarCampo` lê uma vez, antes da pintura, o valor ou a marcação já presentes em um controle referenciado e os entrega ao estado da tela. Ameaça: perder uma edição ou restauração feita antes de a interface ficar viva. Motivo: o estado inicial do React pode não refletir o DOM. Limite: o aceite de textos exige gesto da pessoa e não pode adotar uma marca restaurada; a tela deve tratá-lo separadamente. A peça não armazena nem registra valores.

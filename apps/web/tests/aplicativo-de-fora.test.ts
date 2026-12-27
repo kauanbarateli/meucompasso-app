@@ -16,15 +16,17 @@ const nomes = (reservada: boolean) =>
     .map(([nome]) => nome)
     .sort();
 
-it("reserva ao aplicativo Cofre, IA, conexões, lixeira e quadro", () => {
+it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira e a organização do quadro", () => {
   expect(nomes(true)).toEqual([
     "ajustesDeIa",
     "alterarFonteDaIa",
     "autorizarFonteDaIa",
+    "calendariosDoGoogle",
     "configurarCofre",
     "confirmarCofre",
     "contasConectadas",
     "desconectarServico",
+    "escolherCalendarioDoGoogle",
     "esvaziarLixeiraDoDrive",
     "moverTarefa",
     "situacaoDoCofre",
@@ -40,6 +42,8 @@ it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
     "tarefas.escrever",
     "agenda.ler",
     "agenda.escrever",
+    "habitos.ler",
+    "habitos.escrever",
     "biblioteca.ler",
     "biblioteca.escrever",
     "arquivos:ler",
@@ -61,23 +65,29 @@ it("o app do Mac pede as capacidades exatas do Drive", () => {
   }
 });
 
-it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Biblioteca, Drive e Conta", () => {
+it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábitos, Biblioteca, Drive e Conta", () => {
   expect(nomes(false)).toEqual([
     "agendaDoPainel",
+    "arquivarHabito",
     "cancelarTarefa",
     "concluirTarefa",
     "corrigirRegistroDeLeitura",
     "criarEvento",
+    "criarHabito",
     "criarLivro",
     "criarPasta",
     "criarReserva",
     "criarTarefa",
+    "desarquivarHabito",
     "desfazerExclusaoDeLeitura",
+    "desmarcarDia",
     "detalheDaReserva",
     "detalheDaTarefa",
     "detalheDoEvento",
+    "detalheDoHabito",
     "drive",
     "editarEvento",
+    "editarHabito",
     "editarItemDoDrive",
     "editarOcorrencia",
     "editarTarefa",
@@ -89,9 +99,12 @@ it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Bibliot
     "historicoDeLeitura",
     "iniciarTarefa",
     "leituraAtual",
+    "listaDeHabitos",
     "listaDeTarefas",
+    "marcarDia",
     "minhaConta",
     "moverReserva",
+    "pausarHabito",
     "pausarTarefa",
     "reabrirTarefa",
     "registrarEnvioDoDrive",
@@ -101,6 +114,8 @@ it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Bibliot
     "restaurarReserva",
     "restaurarTarefa",
     "resumoDaBiblioteca",
+    "retomarHabito",
+    "rotinaDeHabitos",
     "semanaDaAgenda",
     "tarefasDeHoje",
   ]);

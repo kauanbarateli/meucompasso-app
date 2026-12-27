@@ -89,10 +89,20 @@ function descartar(navegar: () => void) {
   navegarSemAvisoDeRascunho(navegar);
 }
 
+/** O aviso do HTML cede lugar à conta conferida ou ao aviso da sessão. */
+function retirarAvisoDeInicio() {
+  const aviso = document.querySelector<HTMLElement>("[data-aviso-de-inicio]");
+  if (aviso) aviso.hidden = true;
+  for (const tela of document.querySelectorAll("[data-com-conta][inert]")) {
+    tela.removeAttribute("inert");
+  }
+}
+
 /** O único lugar que descobre a página. */
 function descobrir(desta: number, atual: number) {
   if (descartada || desta !== atual || document.visibilityState !== "visible") return false;
   pausada = false;
+  retirarAvisoDeInicio();
   cobrir(false);
   return true;
 }
@@ -243,7 +253,10 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
     if (aviso.current && !aviso.current.open) aviso.current.showModal();
   };
   useEffect(() => {
-    if (mostrado) abrir();
+    if (mostrado) {
+      retirarAvisoDeInicio();
+      abrir();
+    }
   });
 
   // Só existe quando aparece: a página não guarda uma janela fechada.

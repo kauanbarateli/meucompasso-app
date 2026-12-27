@@ -5,6 +5,7 @@ import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import { useMinhaConta } from "@app/conta/interface";
+import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
   CabecalhoDoPainel,
@@ -26,6 +27,7 @@ import { MeuPerfilWeb } from "./perfil-web.tsx";
 
 export const BLOCOS: readonly BlocoDoPainel[] = [
   blocoDeTarefasDeHoje,
+  blocoDeHabitos,
   blocoDoDrive,
   blocoDeLeituraAtual,
   blocoDaAgenda,
@@ -90,6 +92,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     Contador: ContadorDeTarefas,
   },
   telaDaAgenda,
+  {
+    id: "habitos",
+    titulo: "Hábitos",
+    endereco: ENDERECOS.habitos,
+    icone: "alvo",
+    Tela: TelaHabitos,
+  },
   {
     id: "biblioteca",
     titulo: "Biblioteca",
