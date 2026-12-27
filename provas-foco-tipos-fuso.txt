@@ -1,11 +1,4 @@
-provas/foco-tipos-fuso (a23df55e1448ca563ba72cbe0193d7ebd31adcd5): VERMELHO
+provas/foco-tipos-fuso (aba82cf53475557edd5f12b8751c5aa26673233f): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 23 s
-  $ tsc -b
-  packages/cliente/tests/memoria-da-conta.test.ts(3,37): error TS6142: Module '../interface.tsx' was resolved to '/home/runner/work/meucompasso-app/meucompasso-app/packages/cliente/interface.tsx', but '--jsx' is not set.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 1091 files in 1296ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  Fronteiras: nenhuma violação.
+tipos: success, 24 s
