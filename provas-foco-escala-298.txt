@@ -1,0 +1,10 @@
+provas/foco-escala-298 (d5d61aaa049eb52ef8051448f9e0d0d170a98812): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 222 s, 3 passaram, 0 falharam, 0 pulados
+  medida 1x {"arquivos":4000,"tempo_ms":16361.365457999998,"memoria_rss_pico_bytes":452747264}
+  medida 1x {"arquivos":8000,"tempo_ms":33907.11496,"memoria_rss_pico_bytes":495845376}
+  medida 1x {"arquivos":4000,"tempo_ms":16321.879107,"memoria_rss_pico_bytes":454848512}
+  medida 1x {"arquivos":8000,"tempo_ms":33825.765644,"memoria_rss_pico_bytes":529305600}
+  medida 1x {"arquivos":4000,"tempo_ms":16230.799763,"memoria_rss_pico_bytes":453316608}
+  medida 1x {"arquivos":8000,"tempo_ms":33723.331665,"memoria_rss_pico_bytes":495431680}
