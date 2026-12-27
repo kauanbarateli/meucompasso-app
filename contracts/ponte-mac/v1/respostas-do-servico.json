@@ -4376,9 +4376,7 @@
   },
   {
     "caso": "o Mac aceita o recibo de encerramento da conexão de transcrição",
-    "comandos": [
-      "encerrarConexaoDeTranscricao"
-    ],
+    "comandos": ["encerrarConexaoDeTranscricao"],
     "status": 200,
     "servico": {
       "receipt": {
