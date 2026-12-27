@@ -1,0 +1,4 @@
+provas/foco-sonda-op11-85 (855fb970aba85672abdff7e4c0692e122b88916c): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 47 s, 3 passaram, 0 falharam, 0 pulados
