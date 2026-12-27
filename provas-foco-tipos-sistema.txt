@@ -1,4 +1,4 @@
-provas/foco-tipos-sistema (d8a85da7d6bdd561123de8587822e1934749d0e3): VERDE
+provas/foco-tipos-sistema (1ba60e8ac28158705bb312e9e77518104e6d62d1): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 20 s
+tipos: success, 22 s
