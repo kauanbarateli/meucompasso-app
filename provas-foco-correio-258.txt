@@ -1,0 +1,4 @@
+provas/foco-correio-258 (939df290f61db7d2152e588c19f5143e98236e5c): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 148 s, 306 passaram, 0 falharam, 3 pulados
