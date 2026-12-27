@@ -1,0 +1,57 @@
+# Recuperar o banco e os arquivos
+
+O procedimento executável é um [ensaio local](../../infra/recuperacao/README.md) com dados sintéticos. A rotina de produção depende de OP-06 e OP-11 e será exercitada em MC29-04.
+
+## Repetir o ensaio local
+
+1. Abra a raiz do repositório com o Docker local ligado. Use `recuperacao-ensaio` como alvo. O comando cria contêineres locais descartáveis e só remove os que confirmam a marca da rodada. Um alvo já ocupado é recusado.
+2. Rode uma falha por vez. Neste Mac, execute cada linha pela fila da máquina.
+
+   ```sh
+   node infra/recuperacao/ensaio.ts --alvo recuperacao-ensaio --falha perda-do-projeto
+   node infra/recuperacao/ensaio.ts --alvo recuperacao-ensaio --falha arquivo-corrompido
+   node infra/recuperacao/ensaio.ts --alvo recuperacao-ensaio --falha registro-removido
+   node infra/recuperacao/ensaio.ts --alvo recuperacao-ensaio --falha rotina-parada
+   node infra/recuperacao/ensaio.ts --alvo recuperacao-ensaio --falha rotina-parada --aceitar-atraso "aceito o ponto 3 com 130 minutos"
+   ```
+
+3. Na rotina parada, o primeiro comando deve recusar o ponto de 130 minutos. O segundo confirma a volta após aceitar esse atraso.
+4. Leia `aprovado`, `perdaDeDados` e `tempoForaDoAr`. `aprovado` indica que as conferências do cenário bateram, inclusive as recusas esperadas. `dentroDos60Minutos` informa se a volta respeitou a meta. Em caso de interrupção, repita o comando desde o início.
+
+## Restaurar um acervo existente
+
+`node infra/recuperacao/restaurar.ts`, com a pasta do acervo, o arquivo da chave e a identidade da origem ([parâmetros](../../infra/recuperacao/README.md#restaurar-um-acervo-que-já-existe)). Restaura em um contêiner descartável e entrega o relatório; não abre o serviço.
+
+## Preparar uma recuperação
+
+1. Registre a hora da falha. Preserve a cópia e o armazenamento que sobreviveu.
+2. Separe o acesso ao destino, a chave de cópia de 32 bytes e os segredos do serviço e do banco. Guarde a identidade da origem junto da chave. Guarde as duas fora do acervo e do repositório.
+3. Mantenha o serviço desconectado da base isolada. Na base de recuperação, mantenha desligados e-mail, IA, conectores, agendador e limpeza do armazenamento.
+4. Abra uma base vazia para o ponto escolhido. Use um armazenamento vazio ou preserve o que sobreviveu. A restauração reaplica exclusões antes de repor os arquivos e preserva os objetos já gravados.
+
+| O que você vê | O que fazer |
+|---|---|
+| O projeto inteiro se perdeu | Use o último ponto íntegro. Confira a reaplicação das exclusões antes de trocar os endereços e segredos. |
+| Um trecho ou dump está corrompido | Escolha pelo número um ponto que o banco consiga montar. Confira também os arquivos daquele ponto. |
+| Há linha de arquivo atual sem conteúdo íntegro | Se a origem conserva os bytes, faça uma cópia completa e tente de novo. Se um objeto sobrevivente está corrompido, recomece em uma base nova com armazenamento vazio. Se os bytes se perderam, procure um ponto anterior íntegro. Se for preciso prosseguir com faltas, registre a decisão e as contagens por conta. |
+| Um registro foi apagado por engano | Restaure o ponto anterior ao engano em base isolada e recupere só o registro necessário. Se conservar o identificador, grave uma versão maior que a anotada na exclusão para manter o registro na próxima restauração. Ainda não há comando para copiar um único registro para o serviço em uso. |
+| A cópia tem mais de 60 minutos | Confira o motivo da parada e as perdas desde o ponto. Registre a decisão e use a frase exata exibida na recusa. A idade do ponto é distinta do tempo para voltar a atender. |
+| Falta um item ou a referência da lista de exclusões | Recupere o original íntegro da lista antes de liberar a base. Sem ele, uma exclusão pode reaparecer. |
+| O registro do último ponto sumiu ou a cabeceira está atrasada | Confira os pontos indicados, escolha explicitamente o número e confira os arquivos dele. |
+| A restauração parou antes de liberar a base | Mantenha essa base fechada. Recomece pelo mesmo ponto em outra base vazia. O armazenamento reutiliza os objetos íntegros da tentativa anterior. Se um deles estiver corrompido, use armazenamento vazio. |
+
+## Conferir antes de liberar
+
+1. Leia a contagem de linhas sem arquivo atual, versões antigas sem arquivo e arquivos sem linha por conta. Registre só identificadores e totais. `owner_id: null` indica que o inventário não conseguiu identificar a conta. Preserve as sobras para a limpeza autorizada.
+2. Confirme que exclusões e revogações seguem válidas e que uma sessão antiga falha. **Todas as sessões, tokens e códigos foram derrubados.** As pessoas entram de novo no navegador e em cada aparelho. Senha e e-mail trocados depois do ponto voltam ao valor anterior. Avise as pessoas afetadas e informe o ponto restaurado.
+3. Confira os trabalhos pendentes antes de religar o agendador. Avise que envios de arquivo interrompidos precisam ser enviados de novo.
+4. Faça uma cópia completa da base restaurada. A época do diário muda na restauração, e o aplicativo refaz a cópia local; o que ainda não tinha sido enviado continua na fila dele. Esse caminho ainda não foi exercitado com o aplicativo de verdade.
+5. Os avisos já vencidos na hora da restauração não saem de novo por e-mail. Se algum não tinha saído antes da falha, ele continua só na central.
+
+## O que falta para valer no serviço
+
+1. A captura virar migração. [ADR 0032](../adr/0032-copia-por-chaves-e-ponto-no-destino.md)
+2. O serviço anotar exclusões e revogações fora do banco, na hora.
+3. A rotina, o destino e os alertas (OP-11 e OP-06), com a retenção de 30 dias.
+4. O armazenamento real listar os arquivos com o inventário privado de chaves e titulares (OP-06).
+5. Um exercício no ambiente real, incluindo a publicação e o tempo completo até voltar a atender (MC29-04).
