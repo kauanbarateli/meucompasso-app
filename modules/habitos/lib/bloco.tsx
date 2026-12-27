@@ -2,7 +2,7 @@
 import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone } from "@app/ui";
 import { NovoHabito, useAbertura } from "./janelas.tsx";
-import { Avisos, CaixaDoDia, ENDERECO, SemLeitura, TITULO } from "./pecas.tsx";
+import { Avisos, CaixaDoDia, ENDERECO, Pendencias, SemLeitura, TITULO } from "./pecas.tsx";
 import { comecaEm, DIAS, INICIAIS } from "./textos.ts";
 import { CONSULTA, useRotina } from "./usar-rotina.ts";
 
@@ -12,7 +12,8 @@ export function HabitosDoPainel() {
     abrir: criar,
     encerrar: encerrarCriacao,
   } = useAbertura<{ acionador: HTMLElement }>();
-  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar } = useRotina();
+  const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar, pendencias } =
+    useRotina({ soHoje: true });
   const { navegacao } = useCliente();
   if (!rotina) {
     return erro ? (
@@ -47,6 +48,7 @@ export function HabitosDoPainel() {
         }
       >
         <Avisos falha={falha} desatualizado={Boolean(erro)} tentarDeNovo={tentarDeNovo} />
+        <Pendencias {...pendencias} />
         {rotina.habitos.length === 0 ? (
           <div className="habitos-vazio">
             <p>Nenhum hábito ainda.</p>

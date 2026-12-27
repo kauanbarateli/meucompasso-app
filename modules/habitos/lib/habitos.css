@@ -505,6 +505,30 @@ button.habito-caixa {
   overflow-wrap: anywhere;
 }
 
+/* Vazia, sai do fluxo para não abrir vão, e continua podendo receber o foco. */
+.habitos-pendencias:empty {
+  position: absolute;
+}
+
+.habitos-pendencias ul {
+  display: grid;
+  gap: var(--mc-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.habitos-pendencias li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-8);
+}
+
+.habitos-pendencias p {
+  margin: 0;
+}
+
 .habitos-desatualizados,
 .habitos-vazio {
   display: flex;

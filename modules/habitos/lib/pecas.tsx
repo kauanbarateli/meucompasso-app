@@ -1,8 +1,10 @@
 /** O que o bloco do Painel e a tela Hábitos desenham igual. */
 import type { DiaCivil } from "@app/base/tempo";
 import { Botao, Icone, TelaEstado } from "@app/ui";
+import { useEffect, useRef, useState } from "react";
 import type { Dia, HabitoNaRotina } from "../dominio.ts";
 import { ICONE, nomeDoDia } from "./textos.ts";
+import type { Pendencia } from "./usar-rotina.ts";
 
 export const TITULO = "Hábitos";
 export const ENDERECO = "/habitos";
@@ -102,6 +104,92 @@ export function SemLeitura({
         </Botao>
       )}
     </TelaEstado>
+  );
+}
+
+interface Resolver {
+  tentar: (chave: string) => void;
+  descartar: (chave: string) => void;
+}
+
+/** Uma linha por marca sem confirmação que não tem botão no dia. Descartar pede confirmação. */
+function ItemPendente({ item, tentar, descartar }: { item: Pendencia } & Resolver) {
+  const [perguntando, setPerguntando] = useState(false);
+  const pergunta = useRef<HTMLButtonElement>(null);
+  const pedido = useRef<HTMLButtonElement>(null);
+  const jaPerguntou = useRef(false);
+  // O foco acompanha a troca dos botões, e começa no que não apaga.
+  useEffect(() => {
+    if (perguntando) pergunta.current?.focus();
+    else if (jaPerguntou.current) pedido.current?.focus();
+    jaPerguntou.current = perguntando;
+  }, [perguntando]);
+  const dia = nomeDoDia(item.dia);
+  const o = item.marcado ? `a marca de ${dia}` : `o desfazer de ${dia}`;
+  const final = item.marcado ? "confirmada" : "confirmado";
+  return (
+    <li>
+      <p>
+        {item.arquivado
+          ? `${item.nome} está arquivado, e ${o} não foi ${final}.`
+          : `${o.charAt(0).toUpperCase()}${o.slice(1)} em ${item.nome} não foi ${final}.`}
+      </p>
+      {perguntando ? (
+        <>
+          <p>
+            {item.marcado
+              ? "Descartar? A marca deixa de ser enviada."
+              : "Descartar? A marca continua gravada."}
+          </p>
+          <Botao variante="contorno" onClick={() => descartar(item.chave)}>
+            Descartar
+          </Botao>
+          <Botao ref={pergunta} variante="texto" onClick={() => setPerguntando(false)}>
+            Voltar
+          </Botao>
+        </>
+      ) : (
+        <>
+          {item.podeTentar && (
+            <Botao variante="contorno" onClick={() => tentar(item.chave)}>
+              Tentar de novo
+            </Botao>
+          )}
+          <Botao ref={pedido} variante="texto" onClick={() => setPerguntando(true)}>
+            {item.marcado ? "Descartar a marca" : "Descartar o desfazer"}
+          </Botao>
+        </>
+      )}
+    </li>
+  );
+}
+
+export function Pendencias({
+  itens,
+  tentar,
+  descartar,
+}: { itens: readonly Pendencia[] } & Resolver) {
+  // A linha resolvida leva os botões embora: o foco fica onde ela estava.
+  const aqui = useRef<HTMLDivElement>(null);
+  const ficando = (resolver: (chave: string) => void) => (chave: string) => {
+    aqui.current?.focus();
+    resolver(chave);
+  };
+  return (
+    <div ref={aqui} tabIndex={-1} className="habitos-pendencias">
+      {itens.length > 0 && (
+        <ul aria-label="Marcas sem confirmação">
+          {itens.map((item) => (
+            <ItemPendente
+              key={item.chave}
+              item={item}
+              tentar={ficando(tentar)}
+              descartar={ficando(descartar)}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
