@@ -12,3 +12,5 @@ Controla a autorização de inteligência artificial por módulo e por conta con
 Tudo começa desligado. O Cofre fica fora do catálogo. Retirar a autorização durante a chamada descarta o resultado. O registro de uso guarda data, fonte, quantidade e custo. O teto é por titular e por mês UTC. Custo positivo abaixo de um centavo ocupa um centavo. Sem informação confiável sobre o valor cobrado, o máximo reservado continua contado.
 
 O simulador sintético está em `@app/conectores/simulador-ia`. Rode `pnpm vitest run modules/assistente/tests/dominio.test.ts apps/web/tests/assistente.banco.test.ts --maxWorkers=2` pela fila da máquina. Veja as ameaças e os limites em [ADR 0056](../../docs/adr/0056-autorizacao-por-fonte-da-ia.md).
+
+A cópia inclui as permissões e o uso de inteligência artificial. **Ameaça:** uma leitura sem filtro pode expor escolhas de outra conta. **Motivo:** as projeções filtram o titular e usam a política por linha. **Limite:** o retrato legado materializa as linhas deste módulo e pode ter instante diferente dos demais.

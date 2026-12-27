@@ -45,6 +45,20 @@ describe.each([
   });
 });
 
+it("descreve as cópias de segurança sem expor as pendências de publicação", async () => {
+  const tela = await html(Privacidade());
+  expect(tela).toContain("<h2>Cópias de segurança</h2>");
+  expect(tela).toContain("cópias cifradas do banco de dados e dos arquivos em outro serviço");
+  expect(tela).toContain(
+    "uma cópia por dia durante sete dias e uma por semana até completar 30 dias",
+  );
+  expect(tela).toContain("podem ficar nessas cópias por até 30 dias");
+  expect(tela).toContain("aplicamos a exclusão antes de liberar o acesso");
+  expect(tela).not.toContain("Fornecedor das cópias de segurança");
+  expect(tela).not.toContain("País do processamento das cópias de segurança");
+  expect(tela).not.toContain("será informado antes da publicação");
+});
+
 it.each([
   ["privacidade", Privacidade, PrivacidadeAntiga],
   ["termos", Termos, TermosAntigos],

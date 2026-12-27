@@ -21,7 +21,13 @@ it("deixa uma janela protegida segurar a volta antes do roteador", () => {
     __appVoltas?: Set<(evento: Event) => void>;
   };
   const tela = { removeAttribute() {} };
-  const documento = { currentScript: { parentElement: tela }, addEventListener() {} };
+  const documento = {
+    currentScript: { parentElement: tela },
+    addEventListener() {},
+    querySelector() {
+      return null;
+    },
+  };
   runInNewContext(trecho ?? "", { document: documento, window: janela });
 
   const passos: string[] = [];
@@ -54,6 +60,9 @@ it("espera o histórico de uma janela antiga antes de mostrar a página recarreg
     currentScript: { parentElement: tela },
     visibilityState: "visible",
     addEventListener() {},
+    querySelector() {
+      return null;
+    },
   };
   const executar = (state: object | null) => {
     const janela = Object.assign(new EventTarget(), { history: { state } });
@@ -63,4 +72,47 @@ it("espera o histórico de uma janela antiga antes de mostrar a página recarreg
   expect(removidas).toEqual([]);
   executar(null);
   expect(removidas).toEqual(["data-sessao-por-conferir"]);
+});
+
+it("entrega o aviso oculto com um botão que pode recarregar antes do React", () => {
+  const html = renderToStaticMarkup(<PaginaComConta numero="n1">conteúdo</PaginaComConta>);
+  expect(html).toMatch(/<section[^>]+hidden=""[^>]+data-aviso-de-inicio=""/);
+  expect(html).toContain("Recarregar a página</button>");
+  expect(html.match(/<script\b/g)).toHaveLength(1);
+});
+
+it("isola a conta enquanto o aviso de início está visível", () => {
+  const html = renderToStaticMarkup(<PaginaComConta>conteúdo</PaginaComConta>);
+  const trecho = html.match(/<script>([\s\S]+?)<\/script>/)?.[1] ?? "";
+  const marcas = new Set<string>();
+  const tela = {
+    isConnected: true,
+    setAttribute(marca: string) {
+      marcas.add(marca);
+    },
+    removeAttribute(marca: string) {
+      marcas.delete(marca);
+    },
+  };
+  const botao = { addEventListener() {}, focus() {} };
+  const aviso = { hidden: true, querySelector: () => botao };
+  let prazo = () => {};
+  const janela = Object.assign(new EventTarget(), {
+    history: { state: null },
+    setTimeout: (acao: () => void) => {
+      prazo = acao;
+    },
+  });
+  const documento = {
+    currentScript: { parentElement: tela },
+    visibilityState: "visible",
+    documentElement: { hasAttribute: () => false },
+    addEventListener() {},
+    querySelector: () => aviso,
+    querySelectorAll: () => [tela],
+  };
+  runInNewContext(trecho, { document: documento, window: janela });
+  prazo();
+  expect(aviso.hidden).toBe(false);
+  expect(marcas.has("inert")).toBe(true);
 });

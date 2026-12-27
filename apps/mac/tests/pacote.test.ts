@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+const ASSINATURA = "assinatura.svg";
+
 let pasta: string;
 let arquivos: string[];
 let modulos: string[];
@@ -37,6 +39,11 @@ describe("pacote do app de Mac", () => {
     expect(arquivos).toEqual(expect.arrayContaining(["index.html", "vitrine.html"]));
     expect(modulos.some((id) => id.endsWith("modules/tarefas/interface.tsx"))).toBe(true);
     expect(modulos.some((id) => id.endsWith("apps/web/vitrine-interface.tsx"))).toBe(true);
+  });
+
+  it("leva a assinatura pública da web sem alterar o arquivo", async () => {
+    const original = await readFile(new URL(`../../web/public/${ASSINATURA}`, import.meta.url));
+    expect(await readFile(join(pasta, ASSINATURA))).toEqual(original);
   });
 
   it("copia o aviso de cada biblioteca de terceiro que leva", async () => {

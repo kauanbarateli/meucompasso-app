@@ -245,6 +245,7 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
 
   return definirServidor({
     id: "agenda",
+    rotulosDeCapacidade: { [LER]: "Ler a agenda", [ESCREVER]: "Alterar a agenda" },
     comandos: {
       criarEvento,
       editarEvento,
@@ -371,6 +372,30 @@ export function criarAgendaNoServidor(registrar: (registro: DiagnosticoDaSemana)
       },
     ],
     dadosDaConta: {
+      leitura: {
+        eventos: {
+          titulo: "Compromissos da Agenda",
+          arquivo: "compromissos-da-agenda",
+          campos: {
+            version: { rotulo: "Versão" },
+            definition: { rotulo: "Compromisso e repetição" },
+            created_at: { rotulo: "Criado em", formato: "instante" },
+            changed_at: { rotulo: "Alterado em", formato: "instante" },
+            deleted_at: { rotulo: "Exclusão", formato: "instante" },
+          },
+        },
+        reservas: {
+          titulo: "Reservas de tempo",
+          arquivo: "reservas-de-tempo",
+          campos: {
+            version: { rotulo: "Versão" },
+            definition: { rotulo: "Reserva e tarefa vinculada" },
+            created_at: { rotulo: "Criada em", formato: "instante" },
+            changed_at: { rotulo: "Alterada em", formato: "instante" },
+            deleted_at: { rotulo: "Exclusão", formato: "instante" },
+          },
+        },
+      },
       exportar: exportarAgenda,
       excluir: removerEventos,
     },

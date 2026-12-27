@@ -340,6 +340,7 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         case falha(any Error)
         case redirecionar(String)
         case presa(Int, String, Retida)
+        case falhaPresa(URLError, Retida)
     }
     /// Uma resposta que o teste segura, para outra passar na frente.
     final class Retida: @unchecked Sendable {
@@ -381,6 +382,12 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         passos.append(.presa(status, corpo, retida))
         return retida
     }
+    static func prenderFalha(_ codigo: URLError.Code) -> Retida {
+        let retida = Retida()
+        passos.append(.falhaPresa(URLError(codigo), retida))
+        return retida
+    }
+
     static func responder(_ status: Int, _ corpo: String, _ cabecalhos: [String: String] = [:]) {
         passos.append(.resposta(status, corpo, cabecalhos))
     }
@@ -445,12 +452,18 @@ final class Servidor: URLProtocol, @unchecked Sendable {
         case .resposta(let status, let texto, let extras):
             entregar(status, texto, extras)
         case .presa(let status, let texto, let retida):
-            // Quem solta é o teste, de outra linha: a entrega volta para a desta carga.
-            let linha = RunLoop.current
-            retida.guardar { [self] in
-                linha.perform { self.entregar(status, texto, [:]) }
-                CFRunLoopWakeUp(linha.getCFRunLoop())
-            }
+            segurar(retida) { [self] in entregar(status, texto, [:]) }
+        case .falhaPresa(let erro, let retida):
+            segurar(retida) { [self] in client?.urlProtocol(self, didFailWithError: erro) }
+        }
+    }
+
+    private func segurar(_ retida: Retida, entregar: @escaping @Sendable () -> Void) {
+        // Quem solta é o teste, de outra linha: a entrega volta para a desta carga.
+        let linha = RunLoop.current
+        retida.guardar {
+            linha.perform(entregar)
+            CFRunLoopWakeUp(linha.getCFRunLoop())
         }
     }
 

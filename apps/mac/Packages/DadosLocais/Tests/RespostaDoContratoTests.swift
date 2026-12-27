@@ -71,6 +71,24 @@ final class RespostaDoContratoTests: XCTestCase {
         try JSONSerialization.jsonObject(with: dados, options: .fragmentsAllowed)
     }
 
+    func testListaFiltradaPreservaSituacaoHoraEConclusao() async throws {
+        let sessao = URLSessionConfiguration.ephemeral
+        sessao.protocolClasses = [Servidor.self]
+        let cliente = try XCTUnwrap(ClienteDaAPI(
+            origem: URL(string: "http://127.0.0.1:3201")!, portador: PortadorDeMentira(),
+            versoes: VersoesDoApp(app: "0.1.0", contrato: 1), sessao: sessao))
+        Servidor.responder(200, #"{"data":{"tarefas":[{"id":"01990000-0000-7000-8000-000000000021","version":2,"title":"Tarefa sintética","description":"Descrição","status":"paused","due_on":"2026-03-17","due_time":"08:30","completed_at":null}]}}"#)
+        let resposta = await cliente.consultar("listaDeTarefas", parametros: ["status": "paused"], tela: 1)
+        guard case .dados(let dados) = resposta.resultado else {
+            return XCTFail("O filtro de pausa deve trazer a tarefa")
+        }
+        let lista = try XCTUnwrap(try valor(dados) as? [String: Any])
+        let tarefa = try XCTUnwrap((lista["tarefas"] as? [[String: Any]])?.first)
+        XCTAssertEqual(tarefa["status"] as? String, "paused")
+        XCTAssertEqual(tarefa["due_time"] as? String, "08:30")
+        XCTAssertTrue(tarefa["completed_at"] is NSNull)
+    }
+
     func testConsultaForaDoContratoNaoSaiDoMac() async throws {
         let sessao = URLSessionConfiguration.ephemeral
         sessao.protocolClasses = [Servidor.self]

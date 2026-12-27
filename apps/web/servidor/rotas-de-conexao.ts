@@ -7,7 +7,7 @@ import { SegredoIlegivel } from "@app/servidor/segredos";
 
 type Fontes = Pick<
   FontesDaApi,
-  "banco" | "sessoes" | "conta" | "relogio" | "origem" | "ids" | "registrar"
+  "banco" | "sessoes" | "conta" | "relogio" | "origem" | "ids" | "registrar" | "gatilho"
 > & {
   aceitesExigidos: NonNullable<FontesDaApi["aceitesExigidos"]>;
   conexoes: Conexoes;
@@ -62,6 +62,7 @@ export function criarRotasDeConexao({
   origem,
   ids,
   registrar,
+  gatilho,
   conexoes,
 }: Fontes) {
   function registrarFalha(
@@ -155,6 +156,7 @@ export function criarRotasDeConexao({
             return atual?.canal === "web" && atual.titular === sessao.titular;
           },
         });
+        if (fim.resultado === "conectado" || fim.resultado === "conectado_em_parte") gatilho?.();
         return voltar(fim, headers);
       } catch (erro) {
         if (erro instanceof Recusa) {
