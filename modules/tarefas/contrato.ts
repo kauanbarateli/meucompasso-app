@@ -50,6 +50,7 @@ export const reaberturaDeTarefa = z.object({ status: z.literal("open") });
 
 export const movimentoDaTarefa = z.strictObject({
   board_move: z.strictObject({
+    source_column: z.enum(COLUNAS_DO_QUADRO),
     column: z.enum(COLUNAS_DO_QUADRO),
     before_id: z.uuid().toLowerCase().nullable(),
   }),
