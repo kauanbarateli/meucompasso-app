@@ -1,0 +1,6 @@
+provas/so-mac-casca-leva-36 (f6f91d4acbb8e4a278cb41a61ff7b5143c33a283): VERMELHO
+minutos: 4
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 205 s, 92 passaram, 2 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/casca.spec.ts › versão nova › com um impedimento, diz qual e não abre o pacote ⇒ Error: expect(locator).toHaveText(expected) failed Locator: getByRole('alert') Expected: "Há um envio em andamento." Error: strict mode violation: getByRole('alert') resolved to 2 elements: 1) <p role="alert">Há um envio em andamento.</p> aka getByText('Há um envio em andamento.') 2) <span role="ale
+  [mac-casca] ../../mac/roteiro/consumo.spec.ts › a casca e o motor em repouso contam as chamadas à ponte de rede por oito horas ⇒ Test timeout of 30000ms exceeded.
