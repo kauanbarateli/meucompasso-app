@@ -1,0 +1,24 @@
+provas/foco-tipos-leva-15 (515b4a451d1c83d6c4c84163035f15ce28bdded8): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 21 s
+  $ tsc -b
+  modules/financas/lib/janela.tsx(189,84): error TS2322: Type 'string | null' is not assignable to type 'string'.
+    Type 'null' is not assignable to type 'string'.
+  apps/web/tests/acoes-uteis.test.ts(9,42): error TS2339: Property 'acaoUtil' does not exist on type '{ readonly soNoAplicativo: true; readonly capacidadeDoAplicativo: "financas.escrever"; readonly operacao: "excluir"; readonly entidade: Entidade; } | { readonly soNoAplicativo: true; readonly capacida
+    Property 'acaoUtil' does not exist on type '{ readonly soNoAplicativo: true; readonly capacidadeDoAplicativo: "financas.escrever"; readonly operacao: "excluir"; readonly entidade: Entidade; }'.
+  modules/financas/lib/janela.tsx(189,84): error TS2322: Type 'string | null' is not assignable to type 'string'.
+    Type 'null' is not assignable to type 'string'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1378 files in 931ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
