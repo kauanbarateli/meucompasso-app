@@ -221,6 +221,11 @@ export default {
           prazo: "Enquanto a conta existir.",
         },
         {
+          nome: "As escolhas de tema, transparência e movimento.",
+          paraQue: "Aplicar a aparência escolhida nos aparelhos.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "Que versão de cada texto você aceitou, e quando.",
           paraQue: "Provar o que foi aceito e pedir de novo quando o texto mudar.",
           prazo: "Enquanto a conta existir.",
