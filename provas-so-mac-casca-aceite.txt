@@ -1,0 +1,4 @@
+provas/so-mac-casca-aceite (b69f5a0a2913ad9ca1eaff790395e39b92e1425a): VERDE
+minutos: 2
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: success, 111 s, 44 passaram, 0 falharam, 0 pulados
