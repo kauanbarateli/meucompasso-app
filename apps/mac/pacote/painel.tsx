@@ -1,0 +1,108 @@
+/** O registro das telas do app de Mac: módulo novo entra com uma linha. */
+import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
+import { useCliente } from "@app/cliente/interface";
+import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
+import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
+import {
+  type BlocoDoPainel,
+  CabecalhoDoPainel,
+  Painel,
+  type SecaoDeAjustes,
+  type TelaRegistrada,
+} from "@app/painel/interface";
+import {
+  type AcaoRegistradaDaTarefa,
+  blocoDeTarefasDeHoje,
+  ContadorDeTarefas,
+  ListaDeTarefas,
+} from "@app/tarefas/interface";
+import { Bloco, Botao } from "@app/ui";
+import { createElement } from "react";
+import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
+
+export const BLOCOS: readonly BlocoDoPainel[] = [
+  blocoDeTarefasDeHoje,
+  blocoDeHabitos,
+  blocoDoDriveNoMac,
+  blocoDeLeituraAtual,
+  blocoDaAgenda,
+];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
+
+const TelaPainel = () => {
+  const { dados, erro } = useMinhaConta();
+  const { relogio } = useCliente();
+  return createElement(
+    "div",
+    null,
+    createElement(CabecalhoDoPainel, {
+      pessoa: dados?.fuso ? { ...dados, fuso: dados.fuso } : null,
+      agora: relogio.agora(),
+      erro: Boolean(erro || (dados && !dados.fuso)),
+    }),
+    createElement(Painel, { blocos: BLOCOS }),
+  );
+};
+
+const TelaTarefas = () => createElement(ListaDeTarefas);
+
+const ConexoesNoMac = () => (
+  <Bloco titulo="Contas e conexões" icone="plug">
+    <p id="conexoes-no-navegador">Para conectar um serviço, abra Ajustes no navegador.</p>
+    <Botao variante="contorno" disabled aria-describedby="conexoes-no-navegador">
+      Conectar serviço pelo navegador
+    </Botao>
+  </Bloco>
+);
+
+export const SECOES: readonly SecaoDeAjustes[] = [
+  {
+    id: "perfil",
+    modulo: "conta",
+    titulo: "Meu perfil",
+    icone: "perfil",
+    endereco: "/ajustes/perfil",
+    lugar: { coluna: "estreita", ordem: 1 },
+    precisaDeInternet: false,
+    Secao: MeuPerfil,
+  },
+  {
+    id: "conexoes",
+    modulo: "conexoes",
+    titulo: "Contas e conexões",
+    icone: "plug",
+    endereco: "/ajustes/conexoes",
+    lugar: { coluna: "larga", ordem: 1 },
+    precisaDeInternet: false,
+    Secao: ConexoesNoMac,
+  },
+];
+
+export const TELAS: readonly TelaRegistrada[] = [
+  { id: "painel", titulo: "Painel", endereco: "/", icone: "painel", Tela: TelaPainel },
+  {
+    id: "tarefas",
+    titulo: "Tarefas",
+    endereco: "/tarefas",
+    icone: "tarefas",
+    Tela: TelaTarefas,
+    Contador: ContadorDeTarefas,
+  },
+  telaDaAgenda,
+  {
+    id: "habitos",
+    titulo: "Hábitos",
+    endereco: "/habitos",
+    icone: "alvo",
+    Tela: TelaHabitos,
+  },
+  {
+    id: "biblioteca",
+    titulo: "Biblioteca",
+    endereco: "/biblioteca",
+    icone: "biblioteca",
+    Tela: Biblioteca,
+  },
+  { id: "drive", titulo: "Drive", endereco: "/drive", icone: "drive", Tela: DriveMac },
+];
