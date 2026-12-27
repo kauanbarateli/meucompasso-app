@@ -5,6 +5,7 @@ import { FalhaDeDados } from "@app/cliente/dados";
 import {
   type Cliente,
   criarRegistroDeJanelas,
+  navegarSemAvisoDeRascunho,
   ProvedorDoCliente,
   useCliente,
   useDiaDeHoje,
@@ -63,7 +64,7 @@ function navegacao(estaCoberta: () => boolean): Cliente["navegacao"] {
   return {
     endereco: naTela,
     irPara(destino) {
-      if (!destino.startsWith("/")) location.assign("/");
+      if (!destino.startsWith("/")) navegarSemAvisoDeRascunho(() => location.assign("/"));
       else {
         history.pushState(null, "", destino);
         naTela = destino;
@@ -87,7 +88,7 @@ function navegacao(estaCoberta: () => boolean): Cliente["navegacao"] {
 /** Recarrega do começo: nada da conta que estava na tela fica em memória. */
 function sairDaPagina() {
   esquecerEnvios();
-  location.assign("/");
+  navegarSemAvisoDeRascunho(() => location.assign("/"));
 }
 
 /** Cobre a tela sem desmontá-la: o que está escrito continua ali. A tecla Escape não a fecha. */
@@ -446,7 +447,8 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
         else if (nova.codigo === "sem_sessao") {
           cobrir({ sessao: true });
           // Entrando pelo navegador e sem nada a perder, a saída é a entrada.
-          if (pelaEntrada && !janelas.temTexto()) location.assign("/");
+          if (pelaEntrada && !janelas.temTexto())
+            navegarSemAvisoDeRascunho(() => location.assign("/"));
         }
         // O serviço só cobra o aceite de quem tem sessão: a cobertura dela sai, e a dele entra.
         else if (nova.codigo === "aceite_pendente") cobrir({ sessao: false, aceite: true });

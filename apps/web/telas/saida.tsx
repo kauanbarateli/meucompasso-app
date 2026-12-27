@@ -8,6 +8,7 @@
  * tela fica coberta sem perder o que foi escrito, e só a conta dela a reabre.
  */
 import { FalhaDeDados, type PortaDeDados } from "@app/cliente/dados";
+import { navegarSemAvisoDeRascunho } from "@app/cliente/interface";
 import { esquecerEnvios } from "@app/tarefas/interface";
 import { Botao } from "@app/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -76,16 +77,16 @@ export function pausandoSemSessao(dados: PortaDeDados): PortaDeDados {
 }
 
 /** Esta conta acabou nesta página: cobre, limpa e sai. Vale o primeiro destino. */
-function descartar(destino: "/" | "/entrar") {
+function descartar(navegar: () => void) {
   if (descartada) return;
   descartada = true;
   cobrir(true);
   esquecerEnvios();
   // Voltar pelo histórico traz a página descartada: sai de novo, sem consultar.
   window.addEventListener("pageshow", (evento) => {
-    if (evento.persisted) window.location.replace("/entrar");
+    if (evento.persisted) navegarSemAvisoDeRascunho(() => window.location.replace("/entrar"));
   });
-  window.location.replace(destino);
+  navegarSemAvisoDeRascunho(navegar);
 }
 
 /** O único lugar que descobre a página. */
@@ -115,17 +116,18 @@ export function FormularioDeSair({ conta }: { conta: string }) {
         body: new URLSearchParams({ conta }),
       });
       // Outra conta entrou neste navegador: nada saiu, e a tela se refaz para ela.
-      if (resposta.url.includes("erro=conta")) return window.location.assign(resposta.url);
+      if (resposta.url.includes("erro=conta")) {
+        descartar(() => window.location.assign(resposta.url));
+        return;
+      }
       if (!resposta.ok) throw new Error("Não saiu.");
     } catch {
-      // Sem confirmação, o envio simples mostra o que aconteceu. A aba navega daqui e não
-      // volta a este código: o que ficou por enviar sai agora.
-      esquecerEnvios();
-      formulario.submit();
+      // Sem confirmação, o envio simples mostra o que aconteceu.
+      descartar(() => formulario.submit());
       return;
     }
     canalDeSaida().postMessage(conta);
-    descartar("/");
+    descartar(() => window.location.replace("/"));
   }
   // Sem JavaScript, é um formulário comum.
   return (
@@ -209,7 +211,7 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
     const ouvir = ({ data }: MessageEvent) => {
       if (data !== conta) return;
       setMostrado(null);
-      descartar("/entrar");
+      descartar(() => window.location.replace("/entrar"));
     };
     canalDeSaida().addEventListener("message", ouvir);
     document.addEventListener("visibilitychange", aoMudar);
@@ -265,7 +267,7 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
             variante="contorno"
             onClick={() => {
               setMostrado(null);
-              descartar("/entrar");
+              descartar(() => window.location.replace("/entrar"));
             }}
           >
             Sair desta página

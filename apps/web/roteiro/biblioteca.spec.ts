@@ -1,6 +1,6 @@
 import type { ResumoBiblioteca } from "@app/biblioteca/contrato";
 import { type Browser, type Locator, type Page, webkit } from "@playwright/test";
-import { type OpcoesDoRoteiro, expect, test } from "./casca.ts";
+import { expect, type OpcoesDoRoteiro, test } from "./casca.ts";
 
 const estreitas = process.env.MC16_CAPTURAS === "estreitas";
 const capturasPedidas = estreitas || process.env.MC16_CAPTURAS === "1";
@@ -105,6 +105,7 @@ async function guardarLeitura(page: Page, botao: Locator, comando: string) {
 test.describe("leitura entre navegadores", () => {
   test.skip(({ casca }) => casca !== "next", "A casca em memória usa o armazém da aba.");
   let navegador: Browser;
+  // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão vazio.
   test.beforeAll(async ({}, { project }) => {
     if ((project.use as Partial<OpcoesDoRoteiro>).casca === "memoria") return;
     // O projeto next passa --lang ao Chromium. O WebKit no Linux encerra com esse argumento.

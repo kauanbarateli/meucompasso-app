@@ -13,7 +13,15 @@ test.skip(({ casca }) => casca !== "next", "Precisa do serviço.");
 
 test("abrir o Painel dois dias depois renova o cookie", async ({ page, context }) => {
   const acesso = await criarConta();
+  await page.route("**/api/v1/**", async (rota) => {
+    const resposta = await rota.fetch();
+    await rota.fulfill({ response: resposta });
+  });
   await entrar(page, acesso);
+  await page.goto("about:blank");
+  // O navegador pode cancelar o pedido quando sai da página, mas o servidor ainda pode
+  // estar renovando a sessão. Espere o envio interceptado terminar antes de adiantar o relógio.
+  await page.unrouteAll({ behavior: "wait" });
   const daSessao = async () => {
     const cookie = (await context.cookies()).find((c) => c.name.endsWith("session_token"));
     if (!cookie) throw new Error("Sem cookie de sessão.");
@@ -32,7 +40,6 @@ test("abrir o Painel dois dias depois renova o cookie", async ({ page, context }
   } finally {
     await banco.fechar();
   }
-  await page.goto("about:blank");
   await context.addCookies([{ ...(await daSessao()), expires: Date.now() / 1000 + 28 * DIA }]);
 
   await page.goto(ENDERECOS.painel);

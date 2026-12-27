@@ -10,6 +10,17 @@ import { criarIdentidade } from "@app/servidor/identidade";
 import { exigirBancoLocal } from "@app/testes/banco-local";
 import { test as base, expect, type Page } from "@playwright/test";
 import { textosAtuais } from "../legal/textos.ts";
+import { type DesfechoDoEnvio, recusaDeProva } from "./envios.ts";
+
+/** Mantém a página se o navegador perguntar e deixa a prova conferir se isso ocorreu. */
+export function ouvirAvisosDeSaida(page: Page) {
+  const avisos: string[] = [];
+  page.on("dialog", async (aviso) => {
+    if (aviso.type() === "beforeunload") avisos.push(aviso.type());
+    await aviso.dismiss();
+  });
+  return avisos;
+}
 
 export interface OpcoesDoRoteiro {
   casca: "next" | "memoria";
@@ -76,7 +87,7 @@ export interface Casca {
   /** O próximo envio é aplicado e a resposta se perde no caminho. */
   perderProximaResposta(): Promise<void>;
   /** Deixa o próximo envio no ar. Quem solta diz o que acontece com ele. */
-  segurarEnvio(): Promise<(fim?: "sem_chegar" | "sem_resposta") => Promise<void>>;
+  segurarEnvio(): Promise<(fim?: DesfechoDoEnvio) => Promise<void>>;
   /**
    * Chamada antes de recarregar: a pergunta pela tarefa de antes fica sem resposta. Devolve quem
    * a responde.
@@ -123,8 +134,8 @@ function cascaNext(page: Page): Casca {
       return async () => soltar();
     },
     async segurarEnvio() {
-      let soltar: (fim?: "sem_chegar" | "sem_resposta") => void = () => {};
-      const solto = new Promise<"sem_chegar" | "sem_resposta" | undefined>((pronto) => {
+      let soltar: (fim?: DesfechoDoEnvio) => void = () => {};
+      const solto = new Promise<DesfechoDoEnvio | undefined>((pronto) => {
         soltar = pronto;
       });
       await page.route(
@@ -132,6 +143,11 @@ function cascaNext(page: Page): Casca {
         async (rota) => {
           const fim = await solto;
           if (!fim) return rota.continue();
+          if (fim === "recusada") {
+            return rota.fulfill({
+              json: { receipt: recusaDeProva(rota.request().postDataJSON()) },
+            });
+          }
           // Sem resposta: o serviço aplica, e ela se perde na volta.
           if (fim === "sem_resposta") await rota.fetch();
           await rota.abort("connectionfailed");

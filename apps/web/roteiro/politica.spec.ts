@@ -4,6 +4,8 @@
  * execução.
  */
 import { readdirSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import type { Page, Response } from "@playwright/test";
 import { FORNECEDORES, foraDaLista } from "../servidor/fornecedores.ts";
@@ -49,6 +51,35 @@ async function vigiarBarrados(page: Page) {
 }
 
 const coberta = (page: Page) => page.locator("[data-com-conta][data-sessao-por-conferir]");
+
+/** O que o navegador viu, para a linha de diagnóstico. */
+function acompanhar(page: Page) {
+  const visto: string[] = [];
+  page.on("request", (r) => visto.push(`request ${r.url()}`));
+  page.on("response", (r) => visto.push(`response ${r.status()} ${r.url()}`));
+  page.on("requestfailed", (r) => visto.push(`requestfailed ${r.url()} ${r.failure()?.errorText}`));
+  page.on("console", (m) => visto.push(`console ${m.type()} ${m.text().slice(0, 200)}`));
+  page.on("frameattached", () => visto.push("frameattached"));
+  page.on("framenavigated", (quadro) => visto.push(`framenavigated ${quadro.url()}`));
+  return visto;
+}
+
+/** O site de outra pessoa, num servidor de verdade e em outra porta, com a página numa moldura. */
+async function outroSite(alvo: string) {
+  const servidor = createServer((_pedido, resposta) => {
+    resposta.setHeader("content-type", "text/html; charset=utf-8");
+    resposta.end(`<!doctype html><title>outro</title><iframe src="${alvo}"></iframe>`);
+  });
+  await new Promise<void>((pronto) => servidor.listen(0, "127.0.0.1", pronto));
+  const { port } = servidor.address() as AddressInfo;
+  return {
+    endereco: `http://127.0.0.1:${port}/`,
+    fechar: () => {
+      servidor.closeAllConnections();
+      servidor.close();
+    },
+  };
+}
 
 test.skip(({ casca }) => casca !== "next", "Só o serviço manda cabeçalho.");
 
@@ -127,22 +158,38 @@ test("um script embutido que não veio do serviço é barrado", async ({ page })
   expect(await page.evaluate(() => "invadido" in window)).toBe(false);
 });
 
-test("a página não abre dentro da de outro site", async ({ page, baseURL }) => {
-  // Outra origem, também desta máquina; a resposta é a do roteiro.
-  const FORA = "http://localhost:47999/";
-  await page.route(FORA, (rota) =>
-    rota.fulfill({
-      contentType: "text/html",
-      body: `<!doctype html><iframe src="${baseURL}/entrar"></iframe>`,
-    }),
-  );
+test("a página não abre dentro da de outro site", async ({ page, baseURL }, info) => {
+  const alvo = `${baseURL}/entrar`;
+  const site = await outroSite(alvo);
+  const visto = acompanhar(page);
+  const dentro = page.frameLocator("iframe").getByRole("button", { name: "Entrar" });
+  try {
+    // Contraprova: a mesma montagem, sem `frame-ancestors` no cabeçalho, mostra o conteúdo.
+    await page.route(alvo, async (rota) => {
+      const resposta = await rota.fetch();
+      const cabecalhos = resposta.headers();
+      const politica = cabecalhos["content-security-policy"] ?? "";
+      await rota.fulfill({
+        response: resposta,
+        headers: {
+          ...cabecalhos,
+          "content-security-policy": politica.replace("frame-ancestors 'none'", ""),
+        },
+      });
+    });
+    await page.goto(site.endereco, { waitUntil: "load" });
+    await expect(dentro).toBeVisible();
 
-  // A resposta chegou: a moldura vazia é recusa, e não demora.
-  const pedida = page.waitForResponse(`${baseURL}/entrar`);
-  await page.goto(FORA, { waitUntil: "domcontentloaded" });
-  await pedida;
-
-  await expect(page.frameLocator("iframe").getByRole("button")).toHaveCount(0);
+    // Com o cabeçalho como o serviço o manda. O `load` da página de fora espera a moldura.
+    await page.unroute(alvo);
+    visto.push("--- com o cabeçalho");
+    await page.goto(site.endereco, { waitUntil: "load" });
+    expect(visto.slice(visto.indexOf("--- com o cabeçalho"))).toContain(`request ${alvo}`);
+    await expect(dentro).toHaveCount(0);
+  } finally {
+    console.log(JSON.stringify({ moldura: info.project.name, visto }));
+    site.fechar();
+  }
 });
 
 test("o erro do serviço também sai com os cabeçalhos", async ({ request }) => {

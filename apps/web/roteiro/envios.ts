@@ -1,10 +1,27 @@
 /** O que os roteiros do cadastro e da retomada dividem: ver e programar os envios. */
+import type { Recibo } from "@app/cliente/dados";
 import type { Page } from "@playwright/test";
 
 export interface Envio {
   command: string;
   entity_id: string;
   operation_id: string;
+}
+
+export type DesfechoDoEnvio = "sem_chegar" | "sem_resposta" | "recusada";
+
+export function recusaDeProva({
+  operation_id,
+  entity_id,
+}: Pick<Envio, "operation_id" | "entity_id">): Recibo {
+  return {
+    operation_id,
+    entity_id,
+    result: "rejected",
+    code: "invalido",
+    message: "Gravação recusada para a prova.",
+    version: null,
+  };
 }
 
 export const COMANDOS = "**/api/v1/comandos";
