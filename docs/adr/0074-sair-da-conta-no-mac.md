@@ -9,6 +9,13 @@
 - **Saem** o acesso, a cópia, as chaves dela, a fila, as sobras do Drive em disco, o que a janela web guardou e a janela com o histórico. **Ficam** o valor de instalação, que faz o serviço reconhecer o mesmo Mac, e as preferências de janela e zoom. O arquivo original do Drive nunca é tocado.
 - **Cada conta tem a sua pasta,** com um resumo do identificador no nome, e as suas chaves.
 
+## Enquanto a conta está no Mac
+
+- **Cada pedido confere a conta da fila contra a do acesso,** antes de sair. Divergindo, não sai.
+- **30 dias sem o serviço responder travam a leitura** e pedem entrada, sem apagar nada. A primeira resposta do serviço libera. O prazo usa o maior instante que o Mac já mostrou, e anotação ilegível conta como vencida. Saber a conta sem rede não vale como contato.
+- **Aparelho encerrado a distância** trava no próximo contato, pausa o envio e mantém as pendências.
+- **Pendência parada há mais de 60 dias** vai para conferência e não sai sozinha: é a regra do motor de sincronização.
+
 ## No serviço
 
 - **`POST /oauth/aparelho/encerrar` encerra o aparelho do próprio acesso,** e nenhum outro. Só vale o acesso de um aplicativo da lista, sem cookie. `/oauth/oauth2/revoke` continua sem atendimento: a biblioteca derrubaria todos os aparelhos da pessoa.

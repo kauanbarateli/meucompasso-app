@@ -10,6 +10,7 @@ O serviço: sessão, caminho único dos comandos, consultas, fila de trabalhos, 
 | `exportacao.ts` | pedido, montagem em segundo plano, entrega e remoção da cópia da conta |
 | `marca-da-sessao.ts` | uma marca da sessão do navegador, para prender a ela o retorno de um serviço de fora |
 | `segredos.ts` | a credencial de um serviço de fora: cifrada antes do banco, com o número da chave ao lado e a troca de chave |
+| `email.ts` | `criarCorreio`: a fila de envio dos e-mails da conta, cifrada, com repetição, limite por endereço, supressão e contagem do dia; `modeloDeEmail` ([ADR 0063](../../docs/adr/0063-fila-de-email.md)) |
 | `inventario.ts` | `inventarioDoServico`: os dados pessoais das tabelas do serviço |
 | `operacoes.ts` | `criarOperacoes`: o que sai para um serviço de fora, da proposta à conferência |
 | `trabalhos.ts` | `criarExecutor`: `executar`, `disparar` (depois da resposta), `atender` (o agendador) e `limpar`; `falhas` e `reprocessar` para quem opera |
