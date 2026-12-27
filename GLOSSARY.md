@@ -1,0 +1,123 @@
+# Meu Compasso
+
+Reúne registros pessoais em um painel e oferece formas diferentes de consultar e atualizar cada um deles.
+
+## Identidade e organização
+
+**Conta do Meu Compasso**:
+A identidade da pessoa no produto, responsável por suas preferências e vínculos.
+_Evitar_: usuário, perfil
+
+**Cópia dos dados**:
+O pacote que a pessoa pede em Ajustes para ler e guardar seus registros e arquivos. Fica disponível por sete dias depois de pronto e pode ser dividido em partes numeradas.
+
+**Conta conectada**:
+Uma identidade externa que a pessoa autorizou para fins determinados. Uma pessoa pode conectar várias contas Google sem criar outra **Conta do Meu Compasso**.
+
+**Conexão de serviço**:
+A autorização que liga uma **Conta conectada** à conta do produto, com permissões escolhidas pela pessoa. Reconectar recupera o acesso à mesma conta de origem. Desconectar retira a autorização e apaga a cópia local do conteúdo de origem.
+
+**Aceite**:
+O registro de que a **Conta do Meu Compasso** marcou que leu uma versão dos termos ou da política de privacidade, com o **Instante**.
+_Evitar_: consentimento
+
+**Perfil do Painel**:
+A seleção e a posição dos resumos na Home, como Visão geral, Trabalho ou Faculdade. Trocar de perfil preserva os registros e seus vínculos.
+_Evitar_: perfil
+
+**Módulo**:
+Uma área do produto, como Estudos. Ocultar o atalho preserva a atividade; desativar o módulo suspende as operações e conexões dele.
+
+**Projeto**:
+Um conjunto de entregas e materiais ligados a um objetivo. Sua pasta é uma representação visual.
+
+**Capa do Painel**:
+A imagem de fundo escolhida nos Ajustes, independente da foto de perfil, da capa de cada **Projeto** e das fotos de **Convidados**.
+
+**Pessoa ativa**:
+Uma **Conta do Meu Compasso** com pelo menos uma ação útil nos últimos 30 dias.
+
+## Registros
+
+**Tarefa**:
+Algo que a pessoa anota para fazer, com título, descrição e prazo opcional. A hora só existe junto de um dia. A tarefa pode estar **a fazer**, **em andamento**, **pausada**, **concluída** ou **cancelada**. Concluídas e canceladas podem ser reabertas.
+
+**Tarefa excluída**:
+Tarefa retirada da lista e das contagens. Durante 30 dias, pode ser restaurada com o mesmo identificador. Depois do prazo, a limpeza do serviço pode removê-la definitivamente.
+
+**Tarefa atrasada**:
+Tarefa em aberto cujo prazo é anterior ao dia de hoje da pessoa.
+_Evitar_: vencida
+
+## Tempo
+
+**Dia civil**:
+Um dia do calendário, sem hora. Que dia é agora depende do **Fuso** da conta.
+_Evitar_: data e hora
+
+**Instante**:
+Um momento exato, igual em qualquer lugar.
+
+**Fuso**:
+A região cujo relógio vale para a conta.
+
+## Sincronização
+
+**Pendência**:
+Uma mudança feita neste aparelho que a cópia ainda não mostra como confirmada. Espera o envio, a resposta ou uma escolha da pessoa.
+
+**Rascunho**:
+O texto de uma mudança que não tem mais onde ser gravada, como a de um registro excluído em outro lugar. Fica guardado até a pessoa descartar.
+
+**Época**:
+O trecho do histórico do servidor entre duas restaurações. Numa época nova, um número de versão pode repetir com outro conteúdo.
+
+## Conhecimento, reuniões e assistente
+
+**Convidado**:
+Pessoa listada em um evento da Agenda. Foto visível ou confirmação de presença não comprova quem falou.
+
+**Falante**:
+Pessoa ou rótulo associado a um trecho de transcrição, com nome sugerido ou confirmado.
+
+**Timbro**:
+O aplicativo que transcreve reuniões e o personagem que o representa nas telas. No código, é só o aplicativo.
+
+**Assistente**:
+Quem conversa e propõe ações dentro do produto, independentemente do aplicativo de transcrição. Nas telas, chama-se **Timbro**.
+
+**Transcrição autorizada**:
+O texto de uma reunião que a pessoa escolheu disponibilizar no Drive do produto. Não contém áudio.
+
+**Sugestão de tarefa**:
+Um possível compromisso identificado em uma reunião. Vira tarefa por confirmação ou por regra pessoal autorizada.
+
+**Tarefa de origem externa**:
+Tarefa cujo sistema de origem controla o estado compartilhado. Pode ter anotações e reservas de tempo particulares.
+
+**Sessão de estudo**:
+Um período de estudo planejado ou concluído, que pode contribuir para um hábito vinculado.
+
+## Dinheiro e segredo
+
+**Baixa**:
+O registro de que uma conta a pagar foi quitada. Registrar a baixa não movimenta dinheiro.
+
+**Cofre**:
+O espaço individual de credenciais com desbloqueio próprio, fora da busca geral, dos vínculos e do alcance do **Assistente**.
+
+## Leitura
+
+**Biblioteca**:
+Área para cadastrar livros e registrar página, tempo ou ambos. Leitura atual é o livro do último registro ativo.
+
+**Registro de leitura**:
+Página em que a pessoa parou, minutos que leu ou as duas medidas, em um dia civil. A página inicial informada no cadastro vira um registro. Corrigir ou excluir recalcula a posição e o tempo.
+
+## Arquivos
+
+**Drive**:
+O espaço privado da conta para guardar arquivos em pastas e consultar o espaço usado.
+
+**Lixeira**:
+Os arquivos e pastas excluídos que a conta ainda pode restaurar. Seus bytes continuam no uso do Drive enquanto estiverem guardados.
