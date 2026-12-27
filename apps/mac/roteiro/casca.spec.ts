@@ -851,22 +851,30 @@ test("sem serviço publicado, diz isso e não mostra botão", async ({ page }) =
 
 test("o pedido do menu altera a transparência da conta fora dos Ajustes", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Minha conta/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clara Sintética — Minha conta" })).toBeVisible();
   await page.evaluate(() =>
     window.dispatchEvent(new CustomEvent("app:transparencia-da-janela", { detail: false })),
   );
-  await expect(page.locator("html")).toHaveAttribute("data-mc-sem-transparencia", "");
-  await page.getByRole("link", { name: /Minha conta/ }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.hasAttribute("data-mc-sem-transparencia")),
+    )
+    .toBe(true);
+  await page.getByRole("link", { name: "Clara Sintética — Minha conta" }).click();
   await expect(page.getByRole("combobox", { name: "Transparência" })).toHaveValue("desligada");
 });
 
 test("o menu devolve a escolha e avisa quando está sem conexão", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Minha conta/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clara Sintética — Minha conta" })).toBeVisible();
   await page.evaluate(() => {
     window.ponteSimulada.semInternet = true;
     window.dispatchEvent(new CustomEvent("app:transparencia-da-janela", { detail: false }));
   });
-  await expect(page.getByRole("alert")).toContainText("Sem resposta");
-  await expect(page.locator("html")).not.toHaveAttribute("data-mc-sem-transparencia", "");
+  await expect(page.getByRole("alert").filter({ hasText: "Sem resposta" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.hasAttribute("data-mc-sem-transparencia")),
+    )
+    .toBe(false);
 });
