@@ -1,0 +1,4 @@
+provas/foco-tipos-volta-8 (12a97eaf14292c8f478b6fda9ff0a0d89647bf14): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 29 s
