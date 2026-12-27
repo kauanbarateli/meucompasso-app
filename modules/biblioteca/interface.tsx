@@ -1,0 +1,738 @@
+"use client";
+
+import { type Comando, FalhaDeDados, type Recibo } from "@app/cliente/dados";
+import { useCliente } from "@app/cliente/interface";
+import {
+  type Aviso,
+  Bloco,
+  Botao,
+  Esqueleto,
+  Icone,
+  Lista,
+  PilhaAvisos,
+  TelaEstado,
+} from "@app/ui";
+import {
+  type ComponentType,
+  type MouseEventHandler,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import type { ObraAssistida, ResumoBiblioteca } from "./contrato.ts";
+import {
+  consultaDoBloco,
+  erroDeLeitura,
+  useBiblioteca,
+  useEnvioDeLeitura,
+  useEstante,
+  useHistorico,
+  useLeituraAtual,
+} from "./lib/cliente.ts";
+import { type AcaoDeLeitura, JanelaBiblioteca } from "./lib/janela.tsx";
+import { LivroAtual, mostrarDiaDoRegistro, mostrarMinutos, mostrarNumero } from "./lib/livro.tsx";
+import {
+  type AcaoDeVideo,
+  assistir,
+  type Desfazivel,
+  FilmesESeries,
+  JanelaDeVideo,
+  mudarSituacao,
+  type NoVideo,
+  nomeDaSituacao,
+} from "./lib/video.tsx";
+import "./lib/biblioteca.css";
+
+const diaCurto = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short" });
+const dataCompleta = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "long",
+});
+const diaDoMes = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "numeric" });
+const data = (dia: string) => new Date(`${dia}T00:00:00.000Z`);
+
+function FalhaNaBiblioteca({ erro, reler }: { erro: unknown; reler: () => void }) {
+  const proibido = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
+  const semRede = erro instanceof FalhaDeDados && erro.codigo === "sem_resposta";
+  return (
+    <TelaEstado
+      titulo={proibido ? "Sem permissão" : semRede ? "Sem conexão" : "Biblioteca indisponível"}
+      icone={proibido ? "permissao" : semRede ? "offline" : "erro"}
+      descricao={erroDeLeitura(erro)}
+    >
+      {!proibido && (
+        <Botao variante="contorno" onClick={reler}>
+          Tentar de novo
+        </Botao>
+      )}
+    </TelaEstado>
+  );
+}
+
+function AvisoDeReleitura({
+  origem,
+  erro,
+  reler,
+}: {
+  origem: "A Biblioteca" | "A leitura atual" | "O histórico";
+  erro: unknown;
+  reler: () => void;
+}) {
+  return (
+    <div className="biblioteca-releitura">
+      <p role="status">A atualização falhou. {origem} mostra os últimos dados disponíveis.</p>
+      {!(erro instanceof FalhaDeDados && erro.codigo === "sem_permissao") && (
+        <Botao variante="contorno" onClick={reler}>
+          Tentar atualizar
+        </Botao>
+      )}
+    </div>
+  );
+}
+
+function Adicionar({
+  alvo,
+  abrir,
+}: {
+  alvo: RefObject<HTMLButtonElement | null>;
+  abrir: MouseEventHandler<HTMLButtonElement>;
+}) {
+  return (
+    <Botao
+      ref={alvo}
+      variante="texto"
+      className="biblioteca-adicionar"
+      aria-label="Adicionar livro"
+      onClick={abrir}
+    >
+      <Icone nome="mais" tamanho={18} />
+    </Botao>
+  );
+}
+
+function Avisos({
+  origem,
+  aviso,
+  dispensar,
+}: {
+  origem: RefObject<HTMLElement | null>;
+  aviso: Aviso | null;
+  dispensar: () => void;
+}) {
+  return <PilhaAvisos origemRef={origem} avisos={aviso ? [aviso] : []} dispensar={dispensar} />;
+}
+
+function LeituraAtual() {
+  const leitura = useLeituraAtual();
+  const livro = leitura.dados?.livro ?? null;
+  const retorno = useRef<HTMLButtonElement>(null);
+  const aberturas = useRef(0);
+  const [acao, setAcao] = useState<(AcaoDeLeitura & { abertura: number }) | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const proximoAviso = useRef(0);
+  const abrirJanela = (nova: AcaoDeLeitura) => setAcao({ ...nova, abertura: ++aberturas.current });
+  const abrir: MouseEventHandler<HTMLButtonElement> = ({ currentTarget }) =>
+    abrirJanela({ tipo: "livro", acionador: currentTarget });
+  const salvou = (_recibo: unknown, feita: AcaoDeLeitura) => {
+    void leitura.revalidar();
+    setAviso({
+      id: ++proximoAviso.current,
+      texto: feita.tipo === "livro" ? "Livro adicionado." : "Leitura salva.",
+      tipo: "sucesso",
+    });
+  };
+  return (
+    <Bloco
+      titulo="Leitura atual"
+      icone="biblioteca"
+      className="biblioteca-painel"
+      acao={livro ? <Adicionar alvo={retorno} abrir={abrir} /> : undefined}
+    >
+      {leitura.dados && leitura.erro && (
+        <AvisoDeReleitura
+          origem="A leitura atual"
+          erro={leitura.erro}
+          reler={leitura.tentarDeNovo}
+        />
+      )}
+      {!leitura.dados && leitura.erro ? (
+        <FalhaNaBiblioteca erro={leitura.erro} reler={leitura.tentarDeNovo} />
+      ) : !leitura.dados ? (
+        <Esqueleto rotulo="Carregando leitura atual" />
+      ) : livro ? (
+        <LivroAtual
+          livro={livro}
+          pequeno
+          registrar={({ currentTarget }) =>
+            abrirJanela({ tipo: "leitura", livro, acionador: currentTarget })
+          }
+        />
+      ) : (
+        <div className="biblioteca-vazio">
+          <p>Adicione um livro para acompanhar sua leitura.</p>
+          <Botao ref={retorno} variante="suave" onClick={abrir}>
+            <Icone nome="mais" tamanho={16} /> Adicionar livro
+          </Botao>
+        </div>
+      )}
+      <Avisos origem={retorno} aviso={aviso} dispensar={() => setAviso(null)} />
+      {acao && (
+        <JanelaBiblioteca
+          key={acao.abertura}
+          alvo={acao}
+          retorno={retorno}
+          fechou={(conferir) => {
+            setAcao((atual) => (atual === acao ? null : atual));
+            if (conferir) void leitura.revalidar();
+          }}
+          conferirEnvio={leitura.revalidar}
+          salvou={salvou}
+        />
+      )}
+    </Bloco>
+  );
+}
+
+function useAcompanhamento() {
+  const leitura = useLeituraAtual();
+  return {
+    disponivel: Boolean(leitura.dados),
+    fuso: leitura.dados?.fuso ?? null,
+    demorado: leitura.demorado,
+    atualizadoEm: leitura.atualizadoEm,
+    tentarDeNovo: leitura.tentarDeNovo,
+  };
+}
+
+export const blocoDeLeituraAtual = {
+  id: "leitura-atual",
+  modulo: "biblioteca",
+  titulo: "Leitura atual",
+  Bloco: LeituraAtual,
+  lugar: { coluna: "estreita", ordem: 2 } as const,
+  acompanhamento: { consulta: consultaDoBloco, useLeitura: useAcompanhamento },
+};
+
+function RitmoDeLeitura({ semana }: { semana: ResumoBiblioteca["semana"] }) {
+  const tabela = useId();
+  const [tabelaAberta, setTabelaAberta] = useState(false);
+  const maior = Math.max(1, ...semana.dias.map((dia) => dia.minutos));
+  const inicio = data(semana.inicio);
+  const fim = data(semana.fim);
+  const de =
+    inicio.getUTCMonth() === fim.getUTCMonth()
+      ? diaDoMes.format(inicio)
+      : dataCompleta.format(inicio);
+  return (
+    <Bloco
+      titulo="Ritmo de leitura"
+      icone="ritmo-leitura"
+      className="biblioteca-ritmo"
+      contador={`${de} a ${dataCompleta.format(fim)}`}
+    >
+      <div className="biblioteca-ritmo-resumo">
+        <strong>{mostrarMinutos(semana.minutos)}</strong>
+        <span>
+          {mostrarNumero(semana.diasDeLeitura) +
+            (semana.diasDeLeitura === 1 ? " dia de leitura" : " dias de leitura")}
+        </span>
+      </div>
+      <div className="biblioteca-grafico-cabecalho">
+        <span>Minutos por dia</span>
+        <Botao
+          variante="texto"
+          aria-expanded={tabelaAberta}
+          aria-controls={tabela}
+          onClick={() => setTabelaAberta(!tabelaAberta)}
+        >
+          {tabelaAberta ? "Ocultar tabela" : "Ver em tabela"}
+        </Botao>
+      </div>
+      <div className="biblioteca-grafico" aria-hidden="true">
+        {semana.dias.map(({ dia, minutos, temRegistro }) => (
+          <div className="biblioteca-coluna" data-hoje={dia === semana.hoje} key={dia}>
+            <div className="biblioteca-altura">
+              <div
+                className="biblioteca-barra"
+                data-tempo={minutos > 0}
+                data-registro={temRegistro}
+                style={{ "--biblioteca-altura": `${(minutos / maior) * 74}%` }}
+              >
+                {minutos > 0 && (
+                  <span className="biblioteca-barra-valor">{mostrarNumero(minutos)}</span>
+                )}
+              </div>
+            </div>
+            <span>{diaCurto.format(data(dia)).replace(".", "")}</span>
+          </div>
+        ))}
+      </div>
+      <p className="biblioteca-ultima">
+        <Icone nome="tempo-leitura" tamanho={17} /> <span>Última sessão</span>
+        <strong>{semana.ultimaSessao === null ? "—" : mostrarMinutos(semana.ultimaSessao)}</strong>
+      </p>
+      <div className="biblioteca-tabela" id={tabela} hidden={!tabelaAberta}>
+        <table>
+          <caption className="leitor">Minutos por dia da semana</caption>
+          <thead>
+            <tr>
+              <th scope="col">Dia</th>
+              <th scope="col">Tempo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {semana.dias.map(({ dia, minutos, temRegistro }) => (
+              <tr key={dia} tabIndex={0} data-hoje={dia === semana.hoje}>
+                <th scope="row">
+                  {dataCompleta.format(data(dia))}
+                  {dia === semana.hoje && <span className="leitor"> (hoje)</span>}
+                </th>
+                <td>
+                  {minutos > 0
+                    ? mostrarMinutos(minutos)
+                    : temRegistro
+                      ? "Sem tempo anotado"
+                      : "Sem registro"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Bloco>
+  );
+}
+
+/**
+ * O encaixe da nota ligada à obra. Quem registrar o vínculo entre nota e obra entrega o bloco;
+ * sem ele, a coluna não existe e os filmes e séries tomam a largura.
+ */
+export type NotaDaObra = ComponentType<{
+  obra: { id: string; tipo: "book" | "series" | "film"; titulo: string };
+}>;
+
+export function Biblioteca({
+  noLivro: NoLivro,
+  noVideo: NoVideo,
+  notaDaObra: NotaDaObra,
+}: {
+  /** Encaixe junto do livro aberto. Quem monta o aplicativo diz o que entra. */
+  noLivro?: ComponentType<{ livro: { id: string } }> | undefined;
+  /** O mesmo, em cada série e filme. */
+  noVideo?: NoVideo | undefined;
+  notaDaObra?: NotaDaObra | undefined;
+}) {
+  const leitura = useBiblioteca();
+  const estante = useEstante();
+  const { ids } = useCliente();
+  const [acaoDeVideo, setAcaoDeVideo] = useState<AcaoDeVideo & { abertura: number }>();
+  const [desfazivel, setDesfazivel] = useState<Desfazivel>();
+  const retorno = useRef<HTMLButtonElement>(null);
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  useEffect(() => {
+    const endereco = new URL(location.href);
+    const pedido = endereco.searchParams.get("livro");
+    if (!pedido) return;
+    endereco.searchParams.delete("livro");
+    history.replaceState(history.state, "", endereco);
+    setEscolhido(pedido);
+  }, []);
+  const aberturas = useRef(0);
+  const [acao, setAcao] = useState<(AcaoDeLeitura & { abertura: number }) | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const proximoAviso = useRef(0);
+  const [excluido, setExcluido] = useState<{ id: string; versao: number }>();
+  const botaoDesfazer = useRef<HTMLButtonElement>(null);
+  const levarFocoAoDesfazer = useRef(false);
+  useEffect(() => {
+    if (!acao && excluido && levarFocoAoDesfazer.current) {
+      levarFocoAoDesfazer.current = false;
+      botaoDesfazer.current?.focus();
+    }
+  }, [acao, excluido]);
+  const dados = leitura.dados;
+  const livro = dados?.livros.find(({ id }) => id === (escolhido ?? dados.leituraAtual));
+  const historico = useHistorico(livro?.id ?? null);
+  const { enviar, enviando } = useEnvioDeLeitura();
+  const avisar = (texto: string, tipo: Aviso["tipo"] = "sucesso") =>
+    setAviso({ id: ++proximoAviso.current, texto, tipo });
+  const abrirJanela = (nova: AcaoDeLeitura) => setAcao({ ...nova, abertura: ++aberturas.current });
+  const abrir: MouseEventHandler<HTMLButtonElement> = ({ currentTarget }) =>
+    abrirJanela({ tipo: "livro", acionador: currentTarget });
+  const abrirVideo = (nova: AcaoDeVideo) =>
+    setAcaoDeVideo({ ...nova, abertura: ++aberturas.current });
+  const videos = estante.dados?.obras ?? [];
+  const doLivro = estante.dados?.livros.find(({ id }) => id === livro?.id);
+  const relerTudo = () =>
+    Promise.all([leitura.revalidar(), estante.revalidar(), historico.reler()]);
+
+  /** O que acontece depois de um comando de série, filme ou obra ser aplicado. */
+  function guardouVideo(recibo: Recibo, comando: Comando) {
+    void relerTudo();
+    const versao = recibo.version;
+    if (versao === null) return;
+    if (comando.command === "registrarAssistido") {
+      setDesfazivel({ tipo: "registro", id: recibo.entity_id, versao });
+    } else if (comando.command === "excluirObra") {
+      setDesfazivel({ tipo: "obra", id: recibo.entity_id, versao });
+    } else {
+      avisar(comando.command === "alterarObra" ? "Obra atualizada." : "Obra adicionada.");
+    }
+  }
+
+  async function mandarVideo(comando: Comando) {
+    try {
+      const recibo = await enviar(comando);
+      if (!recibo) return false;
+      if (recibo.result !== "applied") {
+        avisar(recibo.message ?? "Não foi possível salvar. Confira e tente de novo.", "erro");
+        void relerTudo();
+        return false;
+      }
+      guardouVideo(recibo, comando);
+      return true;
+    } catch {
+      avisar("Não foi possível salvar. Confira a conexão e tente de novo.", "erro");
+      return false;
+    }
+  }
+
+  async function marcar(obra: ObraAssistida, acionador: HTMLButtonElement) {
+    const proximo = obra.proximo;
+    if (!proximo) return;
+    const marcado = await mandarVideo(
+      assistir(obra, ids.novo(), {
+        season: proximo.temporada,
+        episode: proximo.episodio,
+        minute: null,
+      }),
+    );
+    // O último da temporada abre a escolha do que vem agora; concluir é decisão da pessoa.
+    if (marcado && proximo.episodio === obra.totalDaTemporada) {
+      await estante.revalidar();
+      const atual = estante.ler()?.obras.find(({ id }) => id === obra.id);
+      if (atual) abrirVideo({ tipo: "fim", obra: atual, acionador });
+    }
+  }
+
+  async function desfazerNaEstante() {
+    if (!desfazivel) return;
+    const desfez = await mandarVideo({
+      command: desfazivel.tipo === "registro" ? "desfazerAssistido" : "desfazerExclusaoDeObra",
+      entity_id: desfazivel.id,
+      observed_version: desfazivel.versao,
+      changes: {
+        deleted:
+          desfazivel.tipo === "registro"
+            ? { seen: false, next: true }
+            : { seen: true, next: false },
+      },
+    });
+    if (!desfez) return;
+    setDesfazivel(undefined);
+    avisar(desfazivel.tipo === "registro" ? "Progresso desfeito." : "Obra restaurada.");
+    retorno.current?.focus();
+  }
+
+  async function desfazer() {
+    if (!excluido) return;
+    try {
+      const recibo = await enviar({
+        command: "desfazerExclusaoDeLeitura",
+        entity_id: excluido.id,
+        observed_version: excluido.versao,
+        changes: {
+          deleted: { seen: true, next: false },
+          confirmed_rewind: { seen: false, next: true },
+        },
+      });
+      if (!recibo) return;
+      if (recibo.result !== "applied") {
+        avisar(recibo.message ?? "Não foi possível desfazer a exclusão.", "erro");
+        return;
+      }
+      setExcluido(undefined);
+      void leitura.revalidar();
+      void historico.reler();
+      avisar("Registro restaurado.");
+      retorno.current?.focus();
+    } catch {
+      avisar("Não foi possível desfazer. Confira a conexão e tente de novo.", "erro");
+    }
+  }
+
+  return (
+    <div className="biblioteca-tela">
+      <header className="biblioteca-titulo">
+        <h1 tabIndex={-1}>Biblioteca</h1>
+        {dados && (
+          <Botao
+            variante="suave"
+            onClick={({ currentTarget }) =>
+              abrirVideo({ tipo: "cadastrar", acionador: currentTarget })
+            }
+          >
+            <Icone nome="mais" tamanho={16} /> Adicionar filme ou série
+          </Botao>
+        )}
+      </header>
+      {dados && leitura.erro && (
+        <AvisoDeReleitura origem="A Biblioteca" erro={leitura.erro} reler={leitura.tentarDeNovo} />
+      )}
+      {!dados && leitura.erro ? (
+        <FalhaNaBiblioteca erro={leitura.erro} reler={leitura.tentarDeNovo} />
+      ) : !dados ? (
+        <Esqueleto rotulo="Carregando Biblioteca" />
+      ) : (
+        <div className="biblioteca-grade">
+          <Bloco
+            titulo="Leitura atual"
+            icone="biblioteca"
+            className="biblioteca-atual"
+            acao={livro ? <Adicionar alvo={retorno} abrir={abrir} /> : undefined}
+          >
+            {livro && doLivro && (
+              <p className="biblioteca-situacao">
+                <span>{nomeDaSituacao(doLivro.situacao, "book")}</span>
+                <Botao
+                  variante="texto"
+                  aria-label={`Editar ${livro.title}`}
+                  onClick={({ currentTarget }) =>
+                    abrirVideo({
+                      tipo: "editar",
+                      obra: { ...doLivro, kind: "book", title: livro.title },
+                      acionador: currentTarget,
+                    })
+                  }
+                >
+                  Editar
+                </Botao>
+              </p>
+            )}
+            {livro ? (
+              <>
+                <LivroAtual
+                  livro={livro}
+                  registrar={({ currentTarget }) =>
+                    abrirJanela({ tipo: "leitura", livro, acionador: currentTarget })
+                  }
+                />
+                {NoLivro && <NoLivro key={livro.id} livro={{ id: livro.id }} />}
+              </>
+            ) : (
+              <div className="biblioteca-vazio">
+                <p>Adicione um livro para acompanhar sua leitura.</p>
+                <Botao ref={retorno} variante="horizonte" onClick={abrir}>
+                  <Icone nome="mais" tamanho={16} /> Adicionar livro
+                </Botao>
+              </div>
+            )}
+          </Bloco>
+          <RitmoDeLeitura semana={dados.semana} />
+          {livro && (
+            <Bloco
+              titulo="Histórico de leitura"
+              className="biblioteca-largura-toda"
+              icone="biblioteca"
+            >
+              {excluido && (
+                <div className="biblioteca-desfazer">
+                  <span role="status">Registro excluído.</span>
+                  <Botao
+                    ref={botaoDesfazer}
+                    className="biblioteca-acao-historico"
+                    variante="contorno"
+                    carregando={enviando}
+                    onClick={() => void desfazer()}
+                  >
+                    Desfazer
+                  </Botao>
+                </div>
+              )}
+              {historico.disponivel && Boolean(historico.erro) && (
+                <AvisoDeReleitura
+                  origem="O histórico"
+                  erro={historico.erro}
+                  reler={() => void historico.reler()}
+                />
+              )}
+              {!historico.disponivel && historico.erro ? (
+                <FalhaNaBiblioteca erro={historico.erro} reler={() => void historico.reler()} />
+              ) : !historico.disponivel && historico.carregando ? (
+                <Esqueleto rotulo="Carregando histórico" />
+              ) : historico.registros.length ? (
+                <Lista role="list" aria-label="Registros de leitura" className="biblioteca-lista">
+                  {historico.registros.map((registro) => (
+                    <li key={registro.id}>
+                      <time dateTime={registro.read_on}>
+                        {mostrarDiaDoRegistro(registro.read_on)}
+                      </time>
+                      <span>
+                        {registro.page === null
+                          ? "Sem página anotada"
+                          : `Página ${mostrarNumero(registro.page)}`}
+                      </span>
+                      <span>
+                        {registro.minutes === null
+                          ? "Sem tempo anotado"
+                          : mostrarMinutos(registro.minutes)}
+                      </span>
+                      <div>
+                        <Botao
+                          variante="texto"
+                          onClick={({ currentTarget }) =>
+                            abrirJanela({
+                              tipo: "corrigir",
+                              livro,
+                              registro,
+                              acionador: currentTarget,
+                            })
+                          }
+                        >
+                          Corrigir
+                        </Botao>
+                        <Botao
+                          variante="texto"
+                          onClick={({ currentTarget }) =>
+                            abrirJanela({
+                              tipo: "excluir",
+                              livro,
+                              registro,
+                              acionador: currentTarget,
+                            })
+                          }
+                        >
+                          Excluir
+                        </Botao>
+                      </div>
+                    </li>
+                  ))}
+                </Lista>
+              ) : (
+                <p>Nenhum registro de leitura para este livro.</p>
+              )}
+              {historico.mais && !historico.erro && (
+                <Botao
+                  variante="contorno"
+                  carregando={historico.carregando}
+                  onClick={() => void historico.verMais()}
+                >
+                  Ver mais
+                </Botao>
+              )}
+            </Bloco>
+          )}
+          {!estante.dados && Boolean(estante.erro) && (
+            <Bloco titulo="Filmes e séries" className="biblioteca-largura-toda">
+              <FalhaNaBiblioteca erro={estante.erro} reler={estante.tentarDeNovo} />
+            </Bloco>
+          )}
+          {videos.length > 0 && (
+            <FilmesESeries
+              obras={videos}
+              noVideo={NoVideo}
+              ocupado={enviando}
+              abrir={abrirVideo}
+              marcar={(obra, acionador) => void marcar(obra, acionador)}
+              concluir={(obra) => void mandarVideo(mudarSituacao(obra, "concluido"))}
+              className={NotaDaObra && livro ? "" : "biblioteca-largura-toda"}
+            />
+          )}
+          {NotaDaObra && livro && (
+            <div className={videos.length ? "" : "biblioteca-largura-toda"}>
+              <NotaDaObra obra={{ id: livro.id, tipo: "book", titulo: livro.title }} />
+            </div>
+          )}
+          {desfazivel && (
+            <div className="biblioteca-desfazer biblioteca-largura-toda">
+              <span role="status">
+                {desfazivel.tipo === "registro" ? "Progresso salvo." : "Obra excluída."}
+              </span>
+              <Botao
+                variante="contorno"
+                carregando={enviando}
+                onClick={() => void desfazerNaEstante()}
+              >
+                Desfazer
+              </Botao>
+            </div>
+          )}
+          {dados.livros.length > 1 && (
+            <Bloco titulo="Livros" className="biblioteca-largura-toda">
+              <Lista role="list" className="biblioteca-lista" aria-label="Livros">
+                {dados.livros.map((item) => (
+                  <li key={item.id}>
+                    <Botao
+                      variante="texto"
+                      aria-pressed={livro?.id === item.id}
+                      onClick={() => setEscolhido(item.id)}
+                    >
+                      {item.title}
+                    </Botao>
+                    {item.author && <span>{item.author}</span>}
+                    {item.progresso.pagina !== null && (
+                      <span>{`Página ${mostrarNumero(item.progresso.pagina)}`}</span>
+                    )}
+                  </li>
+                ))}
+              </Lista>
+            </Bloco>
+          )}
+        </div>
+      )}
+      <Avisos origem={retorno} aviso={aviso} dispensar={() => setAviso(null)} />
+      {acaoDeVideo && (
+        <JanelaDeVideo
+          key={acaoDeVideo.abertura}
+          alvo={acaoDeVideo}
+          retorno={retorno}
+          fechou={() => setAcaoDeVideo((atual) => (atual === acaoDeVideo ? undefined : atual))}
+          salvou={guardouVideo}
+        />
+      )}
+      {acao && (
+        <JanelaBiblioteca
+          key={acao.abertura}
+          alvo={acao}
+          retorno={retorno}
+          fechou={(conferir) => {
+            setAcao((atual) => (atual === acao ? null : atual));
+            if (conferir) {
+              void leitura.revalidar();
+              void historico.reler();
+            }
+          }}
+          conferirEnvio={() => Promise.all([leitura.revalidar(), historico.reler()])}
+          atualizeRegistro={historico.lerRegistro}
+          salvou={(recibo, feita) => {
+            if (feita.tipo === "excluir" && recibo.version !== null) {
+              levarFocoAoDesfazer.current = true;
+              setExcluido({ id: recibo.entity_id, versao: recibo.version });
+            } else {
+              avisar(
+                feita.tipo === "livro"
+                  ? "Livro adicionado."
+                  : feita.tipo === "corrigir"
+                    ? "Registro corrigido."
+                    : "Leitura salva.",
+              );
+            }
+            void estante.revalidar();
+            void leitura.revalidar().then(() => {
+              if (
+                feita.tipo === "livro" &&
+                leitura.ler()?.livros.some(({ id }) => id === recibo.entity_id)
+              ) {
+                setEscolhido(recibo.entity_id);
+              }
+            });
+            if (feita.tipo !== "livro") void historico.reler();
+          }}
+        />
+      )}
+    </div>
+  );
+}
