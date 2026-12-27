@@ -2,9 +2,9 @@ import type { Id } from "@app/base/identificadores";
 import type { Relogio } from "@app/base/relogio";
 import type { Diagnostico } from "./lib/diagnostico.ts";
 import {
-  enviarComRepeticao,
   type EntradaDaEntrega,
   type EnviarAlerta,
+  enviarComRepeticao,
 } from "./lib/regras-diagnostico.ts";
 
 export { catalogoDeDiagnostico, type Diagnostico, filtrarDiagnostico } from "./lib/diagnostico.ts";

@@ -1,8 +1,7 @@
 "use client";
 
-import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
-
 import { lerProduto } from "@app/base/produto";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 import { useCliente, useDiaDeHoje } from "@app/cliente/interface";
 import { RodapeDaConta, useMinhaConta } from "@app/conta/interface";
 import { Estrutura, type SecaoDeAjustes, type TelaRegistrada } from "@app/painel/interface";

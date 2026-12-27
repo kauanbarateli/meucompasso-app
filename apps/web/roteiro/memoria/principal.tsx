@@ -1,8 +1,8 @@
 import "@app/ui/estilos.css";
 import { criarGeradorDeIds } from "@app/base/gerador-de-ids";
 import { fuso, instante } from "@app/base/tempo";
-import { ProvedorDoCliente } from "@app/cliente/interface";
 import { observarErrosDaInterface } from "@app/cliente/diagnostico";
+import { ProvedorDoCliente } from "@app/cliente/interface";
 import { createRoot } from "react-dom/client";
 import { EstruturaDaCasca } from "../../telas/estrutura.tsx";
 import { observarRetomada } from "../../telas/retomada-da-pagina.ts";

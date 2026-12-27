@@ -1,8 +1,7 @@
 "use client";
 
-import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
-
 import type { Fuso, Instante } from "@app/base/tempo";
+import { relatarFalhaDeRenderizacao } from "@app/cliente/diagnostico";
 /** O Painel recebe seus pontos de extensão de quem monta o aplicativo. */
 import {
   ProvedorDeConsultasDoBloco,

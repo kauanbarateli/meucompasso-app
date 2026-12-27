@@ -88,7 +88,13 @@ const PROJECOES = [
     modulo: "conta",
     tipo: "conta",
     tabela: "public.accounts",
-    omitidas: { owner_id: VINCULO_INTERNO, version: VERSAO_INTERNA },
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      changed_at: "Controle interno de quando o fuso mudou.",
+      changed_channel: "Controle interno de onde o fuso mudou.",
+      diagnostic_ref: "Referência interna de falha que ligaria o diagnóstico à conta.",
+    },
   },
   {
     modulo: "conta",
@@ -146,6 +152,10 @@ const PROJECOES = [
 ];
 
 const TABELAS_TECNICAS = {
+  "operation_diagnostics.events": "Falhas técnicas com referência interna, fora da cópia da conta.",
+  "operation_diagnostics.episodes": "Estado dos alertas de operação, sem dados da conta.",
+  "operation_diagnostics.alerts": "Alertas agregados da operação, sem dados da conta.",
+  "operation_diagnostics.usage_totals": "Totais de uso agregados, sem referência à conta.",
   "public.meeting_delivery_keys": "Chaves técnicas de repetição e recibos de envio.",
   "public.connection_requests": "Autorização transitória com marcas internas de estado e sessão.",
   "public.connection_revocations": "Fila técnica de revogação dos acessos.",
@@ -158,9 +168,14 @@ const TABELAS_TECNICAS = {
 };
 
 function conferirTabelas(modulos: readonly ModuloNoServidor[]) {
-  const tabelas = modulos.flatMap(({ inventario, dadosDaConta }) =>
-    dadosDaConta.soNoAplicativo ? [] : inventario.map(({ tabela }) => tabela),
-  );
+  const tabelas = [
+    ...modulos.flatMap(({ inventario, dadosDaConta }) =>
+      dadosDaConta.soNoAplicativo ? [] : inventario.map(({ tabela }) => tabela),
+    ),
+    ...inventarioDoServico
+      .filter(({ tabela }) => tabela.startsWith("operation_diagnostics."))
+      .map(({ tabela }) => tabela),
+  ];
   expect(tabelas.sort()).toEqual(
     [
       ...PROJECOES.filter(
@@ -277,6 +292,20 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
   expect(pasta.corpo.receipt.result).toBe("applied");
   const outra = await ambiente.pessoa();
   await aceitar(ambiente.banco, outra.titular, textosAtuais());
+  const referencias = await ambiente.comoAdmin<{ referencia: string }>(
+    "SELECT diagnostic_ref::text AS referencia FROM accounts WHERE owner_id IN ($1, $2)",
+    [pessoa.titular, outra.titular],
+  );
+  expect(referencias).toHaveLength(2);
+  for (const { referencia } of referencias) {
+    await ambiente.comoAdmin(
+      `INSERT INTO operation_diagnostics.events
+        (request_id, event, code, observed_at, server_error, record)
+       VALUES (gen_random_uuid(), 'consulta', 'indisponivel', now(), true,
+         jsonb_build_object('account_ref', $1::text))`,
+      [referencia],
+    );
+  }
   for (const [titular, texto] of [
     [pessoa.titular, "Transcrição sintética de A"],
     [outra.titular, "Transcrição sintética de B"],
@@ -501,6 +530,8 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
     leitura.some((parte) => /segredo-sintetico|token-sintetico|Aplicativo de B/.test(parte)),
   ).toBe(false);
   conferirColunas(dados);
+  for (const { referencia } of referencias) expect(JSON.stringify(dados)).not.toContain(referencia);
+  expect(JSON.stringify(dados)).not.toContain("diagnostic_ref");
   expect(JSON.stringify(dados)).toContain("Transcrição sintética de A");
   expect(JSON.stringify(dados)).not.toContain("Transcrição sintética de B");
   expect(dados.filter(({ modulo, tipo }) => modulo === "agenda" && tipo === "eventos")).toEqual([
@@ -666,6 +697,16 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     {
       motivo: "Segredo de recuperação de acesso, válido por uma hora.",
       tabelas: ["identity.password_recovery"],
+    },
+    {
+      motivo:
+        "Envio dos e-mails da conta: a mensagem com o link ainda por sair, resumos do endereço e a contagem sem pessoa.",
+      tabelas: [
+        "identity.email_outbox",
+        "identity.email_sent",
+        "identity.email_suppression",
+        "identity.email_count",
+      ],
     },
     {
       motivo: "Credenciais, tokens e material de autenticação ou assinatura.",

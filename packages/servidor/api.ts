@@ -51,6 +51,8 @@ export interface FontesDaApi {
   /** Chave do resumo de conteúdo guardado no recibo. */
   chave: string;
   registrar: RegistrarDiagnostico;
+  /** A falha de papel precisa de destino que não dependa do banco. */
+  registrarFalhaDePapel?: RegistrarDiagnostico;
   diagnostico?: MetadadosDoDiagnostico;
   /**
    * Chamado depois de montar a resposta a quem tem sessão, para a fila rodar sem atrasar a
@@ -122,10 +124,11 @@ export function recusarPorVersao(pedido: Request, minimas: VersoesMinimas): Resp
 export function criarApi(fontes: FontesDaApi): Api {
   const { banco, sessoes, modulos, relogio } = fontes;
   let semSessao = 0;
-  const registrar = protegerRegistro(
-    fontes.registrar,
-    catalogoDeDiagnostico(modulos),
-    fontes.diagnostico,
+  const catalogo = catalogoDeDiagnostico(modulos);
+  const registrar = protegerRegistro(fontes.registrar, catalogo, fontes.diagnostico);
+  const registrarFalhaDePapel = protegerRegistro(
+    fontes.registrarFalhaDePapel ?? ((registro) => console.error(JSON.stringify(registro))),
+    catalogo,
   );
   /**
    * O nome vem do cliente. Um módulo fechado é invisível, inclusive nos diagnósticos, e a
@@ -320,8 +323,9 @@ export function criarApi(fontes: FontesDaApi): Api {
       }
 
       nota.duracao_ms = Math.round(performance.now() - inicio);
-      if (titular) registrar(nota, titular);
-      else semSessao++;
+      if (!titular) semSessao++;
+      if (nota.falha?.tipo === "PapelRecusado") registrarFalhaDePapel(nota);
+      else if (titular) registrar(nota, titular);
       // O canal só existe com sessão: sem ela, ninguém faz o banco trabalhar.
       if (nota.canal) disparar(nota.request_id);
       return Response.json(
