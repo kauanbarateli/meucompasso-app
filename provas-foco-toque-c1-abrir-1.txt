@@ -1,0 +1,4 @@
+provas/foco-toque-c1-abrir-1 (80bcab7f069ec20acaf3f9a6bc582eb54e72f0df): VERDE
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 209 s, 25 passaram, 0 falharam, 0 pulados
