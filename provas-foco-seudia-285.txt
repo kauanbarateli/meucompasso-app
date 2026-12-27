@@ -1,0 +1,5 @@
+provas/foco-seudia-285 (a590c77ffb81fb05887b36ee2f76d5f63a8decd3): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 189 s, 12 passaram, 3 falharam, 0 pulados
+  3x [next] seu-dia.spec.ts › a conclusão da última prioridade não desloca o alvo sob o ponteiro ⇒ linha 217: Test timeout of 30000ms exceeded. · Error: page.waitForResponse: Test timeout of 30000ms exceeded. =========================== logs =========================== waiting for response "**/api/v1/comandos" ============================================================ at casca.ts:217 215 | asyn
