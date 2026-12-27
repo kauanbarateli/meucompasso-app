@@ -434,7 +434,7 @@
     }
   },
   {
-    "caso": "a conta sai com nome, e-mail e fuso",
+    "caso": "a conta sai com nome, e-mail, fuso e aparência",
     "consulta": "minhaConta",
     "status": 200,
     "servico": {
@@ -442,6 +442,12 @@
         "nome": "Pessoa Sintética",
         "email": "pessoa@exemplo.invalid",
         "fuso": "America/Sao_Paulo",
+        "aparencia": {
+          "theme": "grafite",
+          "transparency": false,
+          "reduce_motion": true,
+          "version": 2
+        },
         "sessao": "texto-do-servico"
       }
     },
@@ -449,7 +455,13 @@
       "dados": {
         "nome": "Pessoa Sintética",
         "email": "pessoa@exemplo.invalid",
-        "fuso": "America/Sao_Paulo"
+        "fuso": "America/Sao_Paulo",
+        "aparencia": {
+          "theme": "grafite",
+          "transparency": false,
+          "reduce_motion": true,
+          "version": 2
+        }
       }
     }
   },
@@ -3465,8 +3477,9 @@
     }
   },
   {
-    "caso": "a ponte do Mac entrega o recibo das duas alterações de autorização da IA",
-    "comandos": ["autorizarFonteDaIa", "alterarFonteDaIa"],
+    "caso": "a ponte do Mac entrega recibos de autorização da IA e aparência",
+    "comandos": ["autorizarFonteDaIa", "alterarFonteDaIa", "mudarAparencia"],
+    "pedido": "pedido.mudar-aparencia.exemplo.json",
     "status": 200,
     "servico": {
       "receipt": {
@@ -4484,6 +4497,136 @@
         "last_change": null
       }
     }
+  },
+  {
+    "caso": "o perfil traz nome e atalhos da própria conta",
+    "consulta": "perfilDaConta",
+    "status": 200,
+    "servico": {
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "name": "Pessoa Sintética",
+        "email": "pessoa@exemplo.invalid",
+        "fuso": "America/Sao_Paulo",
+        "photo_id": null,
+        "links": [
+          {
+            "type": "portfolio",
+            "url": "https://exemplo.invalid/"
+          },
+          {
+            "type": "linkedin",
+            "url": null
+          },
+          {
+            "type": "instagram",
+            "url": null
+          }
+        ],
+        "segredo": "não passa"
+      }
+    },
+    "pagina": {
+      "dados": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "name": "Pessoa Sintética",
+        "email": "pessoa@exemplo.invalid",
+        "fuso": "America/Sao_Paulo",
+        "photo_id": null,
+        "links": [
+          {
+            "type": "portfolio",
+            "url": "https://exemplo.invalid/"
+          },
+          {
+            "type": "linkedin",
+            "url": null
+          },
+          {
+            "type": "instagram",
+            "url": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "caso": "o Mac aceita o recibo aplicado de editarPerfil",
+    "comandos": ["editarPerfil"],
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T13:50:00.000Z"
+        }
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "applied",
+        "code": null,
+        "message": null,
+        "version": 2,
+        "change_number": 7,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": {
+          "channel": "mac",
+          "at": "2026-12-26T13:50:00.000Z"
+        }
+      }
+    }
+  },
+  {
+    "caso": "o Mac reconhece foto indisponível",
+    "status": 200,
+    "servico": {
+      "receipt": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "foto_indisponivel",
+        "message": "texto-do-servico",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "pagina": {
+      "recibo": {
+        "contract": "sync/v1",
+        "operation_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a15",
+        "entity_id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14",
+        "result": "rejected",
+        "code": "foto_indisponivel",
+        "message": "Esta foto ainda não está pronta.",
+        "version": null,
+        "change_number": null,
+        "recorded_at": "2026-12-26T13:04:05.000Z",
+        "conflicts": [],
+        "last_change": null
+      }
+    },
+    "comandos": ["editarPerfil"]
   },
   {
     "caso": "as capturas saem só com os campos delas",

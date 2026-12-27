@@ -1972,7 +1972,20 @@ describe("quando a trilha não basta", () => {
         agora: () => AGORA,
       }),
     ).rejects.toThrow(/sem anotação de mudança em public.sobra/);
-    expect(armazem.listar("")).toEqual([]);
+    // A cabeça vazia das exclusões é preparada antes da captura; não publica ponto.
+    expect(armazem.listar("")).toEqual(["cabecas/exclusoes"]);
+    expect(numeroDoUltimoPonto(armazem)).toBeNull();
+    expect(armazem.listar("pontos/")).toEqual([]);
+
+    await cenario.sql(origem.base, "DROP TABLE sobra");
+    const retomada = await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    expect(retomada.ponto).toBe(1);
+    expect(numeroDoUltimoPonto(armazem)).toBe(1);
   });
 
   it.each([

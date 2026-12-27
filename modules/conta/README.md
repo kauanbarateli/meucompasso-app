@@ -1,5 +1,6 @@
 # `@app/conta`
 
+Promete a conta mínima (titular e fuso), o cadastro por e-mail e senha, o perfil e seus atalhos, e a consulta `minhaConta`. É apoio: qualquer módulo pode usar, menos o Cofre.
 Promete a conta mínima (titular e fuso), o cadastro por e-mail e senha a consulta `minhaConta` e a troca do fuso (`fusoDaConta`, `trocarFuso`, `recusarFuso`). É apoio: qualquer módulo pode usar, menos o Cofre.
 
 | Porta | Promete |
@@ -10,6 +11,9 @@ Promete a conta mínima (titular e fuso), o cadastro por e-mail e senha a consul
 | `servidor.ts` | `cadastrar`, que exige o aceite; `aceitar`; `contaNoServidor`: a consulta `minhaConta`, ler e criar a conta, exportar e excluir os dados |
 
 ## Invariantes
+
+- O perfil tem uma linha por titular; nome, foto e atalhos alteram-se pelo caminho comum de comandos. A foto só pode apontar para um objeto pronto do titular. Fotos antigas permanecem disponíveis para desfazer até a exclusão da conta.
+- Atalhos guardam HTTPS sem credenciais; LinkedIn e Instagram aceitam somente seus domínios e subdomínios. A ordem é explícita.
 
 - `minhaConta` devolve `{ nome, email, fuso }` de quem está na sessão, sem parâmetro. Pede a capacidade `conta.ler`, que cliente autorizado nenhum recebe por padrão. Nome e e-mail não entram em sessão, diagnóstico nem recibo ([ADR 0024](../../docs/adr/0024-login-dentro-do-servico.md)).
 - A conta nunca muda de fuso sozinha. `fusoSugerido` oferece o do aparelho quando é outro que o da conta, por identificador e não pela diferença de horas, e a pessoa ainda não o recusou. Duas grafias da mesma região são o mesmo fuso.
@@ -51,4 +55,4 @@ As duas formas de troca encerram as sessões anteriores, as autorizações de cl
 
 A web usa a mesma rota de saída nos Ajustes e no aceite. O serviço já expõe a porta interna `Identidade.aparelhos.encerrar` para encerrar um aparelho ativo. A decisão sobre desligar o acesso local, conservar pendências e retirar a sessão do Chaveiro cabe ao MC02-06.
 
-Preferências e exclusão com prazo chegam em tickets próprios. Testar: `pnpm vitest run modules/conta apps/web`.
+A aparência é da conta e pode ser alterada nos Ajustes das duas cascas. A leitura ao voltar ao foco busca a escolha atual; sem rede permanece a última aparência aplicada, e a gravação pede conexão. A primeira pintura usa somente as escolhas guardadas no aparelho. Exclusão com prazo chega em ticket próprio. Testar: `pnpm vitest run modules/conta apps/web`.

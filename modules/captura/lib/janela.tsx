@@ -134,7 +134,15 @@ export function JanelaDeCaptura({
     else if (passo === "destino") primeiroDestino.current?.focus();
     // Quem continua volta a escrever; quem volta da escolha, à linha do destino.
     else if (modo.tipo === "converter" || antes === "destino") linhaDoDestino.current?.focus();
-    else campo.current?.focus();
+    else {
+      // No quadro seguinte, com o campo já de volta à tela, e o cursor no fim do texto.
+      const quadro = requestAnimationFrame(() => {
+        const alvo = campo.current;
+        alvo?.focus();
+        alvo?.setSelectionRange(alvo.value.length, alvo.value.length);
+      });
+      return () => cancelAnimationFrame(quadro);
+    }
   }, [passo, modo.tipo]);
 
   /** Escape volta um passo; no texto, pede para fechar. */
