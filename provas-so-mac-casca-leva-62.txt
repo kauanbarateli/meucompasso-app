@@ -1,0 +1,5 @@
+provas/so-mac-casca-leva-62 (f61d50474b1c26584a75c9ebc6899261454064cc): VERMELHO
+minutos: 7
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+roteiro-mac-casca: failure, 388 s, 94 passaram, 1 falharam, 0 pulados
+  [mac-casca] ../../mac/roteiro/consumo.spec.ts › a casca e o motor em repouso contam as chamadas à ponte de rede por oito horas ⇒ Test timeout of 180000ms exceeded.
