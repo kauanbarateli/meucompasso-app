@@ -1,0 +1,32 @@
+provas/foco-saldo-227 (063be67d68ac6a9f2ec512c5df2ed27f723f2543): VERMELHO
+minutos: 4
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 190 s, 423 passaram, 7 falharam, 1 pulados
+  1x as rotas que não tratam imagens não incluem sharp no grafo de dependências ⇒ AssertionError: expected true to be false // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/rota-sem-sharp.test.ts:25:86 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+  1x a cópia abastecida pela rota mostra os mesmos projetos que o serviço, só da conta ⇒ AssertionError: expected { …(3) } to deeply equal { tipos: [ { …(2) }, { …(2) } ], …(2) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/paridade-projetos.banco.test.ts:194:73 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/ru
+  1x adiar, ver e desligar desligar o tipo cancela os próximos e mantém o histórico; religar devolve ⇒ AssertionError: expected { …(6) } to match object { proximos: [], …(2) } (3 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2.9.1
+  1x a elegibilidade do endereço confirmado respeita conta e supressão ⇒ TestTimeoutError: Test timed out in 20000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+
+  1x montagem do serviço registra as operações de todos os módulos na API do site e no executor ⇒ AssertionError: expected [ { id: 'conta', …(2) }, …(21) ] to deeply equal [ { id: 'conta', …(2) }, …(21) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/montagem.banco.test.ts:197:37 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file://
+  1x o executor só ultrapassa as próprias permissões por estas funções ⇒ AssertionError: expected [ …(21) ] to deeply equal [ …(20) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/papeis-da-exclusao.banco.test.ts:28:54 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meu
+  1x um link vence ao completar uma hora ⇒ AssertionError: expected 200 to be 410 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/senha.banco.test.ts:271:41 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app
+  diferença: - false
+  diferença: + true
+  diferença: -     {
+  diferença: -       "tipo": "caderno",
+  diferença: -       "titulo": "Cadernos",
+  diferença: -     },
+  diferença: +       "rotulo": "Tarefas",
+  diferença: +       "rotulo": "Contas a pagar",
+  diferença: +       "rotulo": "Confirmações pendentes",
+  diferença: +       "tipo": "propostadoassistente",
+  diferença: +     },
+  diferença: +     {
+  diferença: +       "ligado": true,
+  diferença: +       "rotulo": "Regras pessoais",
+  diferença: +       "tipo": "regrapessoal",
+  diferença: +       "rotulo": "Compromissos",
+  diferença: +       "pesquisarGmail",
+  diferença: +       "mensagemGmail",
+  diferença: +   "identity.discard_expired_network_keys",
+  diferença: - 410
+  diferença: + 200
