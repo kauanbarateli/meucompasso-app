@@ -1,0 +1,10 @@
+1 a 10: interrupções cifradas verificadas no app; zero=4 completas=6
+11 a 20: interrupções cifradas verificadas no app; zero=4 completas=6
+21 a 30: interrupções cifradas verificadas no app; zero=3 completas=7
+31 a 40: interrupções cifradas verificadas no app; zero=4 completas=6
+41 a 50: interrupções cifradas verificadas no app; zero=4 completas=6
+51 a 60: interrupções cifradas verificadas no app; zero=4 completas=6
+61 a 70: interrupções cifradas verificadas no app; zero=2 completas=8
+71 a 80: interrupções cifradas verificadas no app; zero=4 completas=6
+81 a 90: interrupções cifradas verificadas no app; zero=3 completas=7
+91 a 100: interrupções cifradas verificadas no app; zero=3 completas=7
