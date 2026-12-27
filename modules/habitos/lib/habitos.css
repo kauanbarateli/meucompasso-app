@@ -522,6 +522,10 @@ button.habito-caixa {
   height: var(--mc-size-56);
   margin: 0 calc(-1 * var(--mc-space-3)) 0 0;
 }
+.bloco.habitos-do-painel {
+  container-name: habitos-bloco;
+  container-type: inline-size;
+}
 .habitos-lista thead tr {
   height: 22px;
 }
@@ -786,5 +790,46 @@ button.habito-caixa:focus-visible,
     height: 44px;
     padding-top: var(--mc-space-4);
     vertical-align: top;
+  }
+}
+
+/* Bloco estreito: ao lado dos sete dias não cabe o nome. Ele passa para cima deles, inteiro. */
+@container habitos-bloco (max-width: 399px) {
+  .habitos-lista,
+  .habitos-lista thead,
+  .habitos-lista tbody {
+    display: block;
+  }
+  .habitos-lista thead tr,
+  .habitos-lista tbody tr {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    height: auto;
+  }
+  /* O título da coluna do nome já é só para quem ouve: sai da grade dos dias. */
+  .habitos-lista thead th:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .habitos-lista .habitos-lista-habito {
+    grid-column: 1 / -1;
+    max-width: none;
+    padding-top: var(--mc-space-8);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* Em 320, os mínimos dos dois botões somados passam da janela: Salvar fica com o que sobra. */
+@media (max-width: 359px) {
+  .habito-janela .habito-cancelar {
+    min-width: 0;
+  }
+  .habito-janela .dialogo-salvar {
+    min-width: 0;
+    flex: 1;
   }
 }

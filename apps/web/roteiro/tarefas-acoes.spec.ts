@@ -1,4 +1,5 @@
 import { ENDERECOS } from "../telas/enderecos.ts";
+import { conferirPixelsDaCaptura } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
 for (const modo of ["lista", "painel"]) {
@@ -47,7 +48,10 @@ test("a captura do detalhe é idêntica com registro ausente ou vazio", async ({
     await expect(detalhe.getByLabel("Título", { exact: true })).toHaveValue(
       "Uma tarefa sem ações extras",
     );
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     return detalhe.screenshot({ animations: "disabled", caret: "hide" });
   }
-  expect(await capturar("vazia")).toEqual(await capturar("ausentes"));
+  const vazia = await capturar("vazia");
+  const ausente = await capturar("ausentes");
+  await conferirPixelsDaCaptura(page, vazia, ausente, "Detalhes sem ações extras");
 });

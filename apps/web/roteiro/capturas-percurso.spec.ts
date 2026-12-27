@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { conferirPixelsDaCaptura } from "./capturas.ts";
 import { expect, test } from "./casca.ts";
 
 const NOME = "Pessoa Sintética de Nome Muito Comprido";
@@ -79,9 +80,7 @@ for (const tema of ["light", "dark"] as const) {
         });
         const referencia = await cabecalho.screenshot();
         await anterior.evaluate((el) => el.parentNode?.removeChild(el));
-        expect(atual.equals(referencia), `${saudacao} deve ser igual a 04f2ddc em ${largura}`).toBe(
-          true,
-        );
+        await conferirPixelsDaCaptura(page, atual, referencia, `${saudacao} em ${largura}`);
       }
     }
     await page.screenshot({ path: info.outputPath(`painel-${tema}.png`) });

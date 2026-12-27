@@ -6,6 +6,11 @@ for (const largura of [320, 390, 719]) {
   test(`faixa superior e conteúdo sem corte em ${largura} px`, async ({ page, app }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await app.abrir();
+    // O nome no rodapé e o aviso são o que se mede, e chegam depois da primeira pintura.
+    await expect(page.locator(".conta-rodape-subtitulo")).toBeAttached();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Esta janela é estreita" }),
+    ).toBeVisible();
     const menu = page.locator("aside.menu");
     const principal = page.locator("main");
     const painel = page.getByRole("link", { name: "Painel", exact: true });
@@ -127,7 +132,7 @@ for (const tema of ["light", "dark"] as const) {
 
     const tecla = browserName === "webkit" ? "Alt+Tab" : "Tab";
     const voltar = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
-    const nomes = ["Painel", "Tarefas", "Hábitos"];
+    const nomes = ["Painel", "Tarefas", "Hábitos", "Biblioteca", "Drive"];
     // Com cada tela como a atual, o foco anda de ponta a ponta e volta.
     for (const atual of nomes) {
       const link = page.locator(".menu nav a", { hasText: atual });
@@ -160,10 +165,10 @@ for (const tema of ["light", "dark"] as const) {
       });
     }
     // Abrindo a tela do último item, ele aparece inteiro no lugar dele, sem cobrir o vizinho.
-    await page.goto("/habitos");
+    await page.goto("/drive");
     await expect(page.locator(".menu-contador")).toHaveText("12");
-    await expect.poll(() => inteiroNoMenu(page, "Hábitos"), "ao abrir").toBe(true);
-    await expect.poll(() => inteiroNoMenu(page, "Tarefas"), "ao abrir, o vizinho").toBe(true);
+    await expect.poll(() => inteiroNoMenu(page, "Drive"), "ao abrir").toBe(true);
+    await expect.poll(() => inteiroNoMenu(page, "Biblioteca"), "ao abrir, o vizinho").toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await semRolagemDaPagina();
   });

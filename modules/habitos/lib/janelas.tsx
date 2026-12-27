@@ -285,11 +285,14 @@ export function EditarHabito({
   habito,
   acionador,
   aoMudar,
+  aoArquivar,
   aoFechar,
 }: {
   habito: HabitoNaRotina;
   acionador: HTMLElement;
   aoMudar: () => void;
+  /** O serviço aceitou arquivar: a linha de quem abriu a janela vai sair da tela. */
+  aoArquivar: () => void;
   aoFechar: () => void;
 }) {
   // O que a janela mostrou ao abrir: é contra isso que o serviço compara.
@@ -304,10 +307,10 @@ export function EditarHabito({
     aoFechar();
   });
   const comandar = (command: string, changes: Record<string, { seen: unknown; next: unknown }>) =>
-    void enviar(
-      { command, entity_id: visto.id, observed_version: visto.version, changes },
-      janela.fechar,
-    );
+    void enviar({ command, entity_id: visto.id, observed_version: visto.version, changes }, () => {
+      if (command === "arquivarHabito") aoArquivar();
+      janela.fechar();
+    });
 
   function salvar() {
     const recusa = recusaDoNome(nome);

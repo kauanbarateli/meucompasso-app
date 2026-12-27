@@ -122,9 +122,9 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
     await admin.query(`CREATE ROLE ${papel} LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS`);
     criouPapel = true;
     await admin.query(`
-      GRANT USAGE ON SCHEMA public, identity, migrations, storage_private, recovery TO ${papel};
-      GRANT SELECT ON ALL TABLES IN SCHEMA public, identity, migrations, storage_private, recovery TO ${papel};
-      GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
       GRANT UPDATE ON recovery.state TO ${papel};
       GRANT DELETE ON recovery.changes TO ${papel};
@@ -460,6 +460,12 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT "clientId", (SELECT owner_id FROM accounts ORDER BY owner_id LIMIT 1), '[]', now(), now()
          FROM identity."oauthClient"`,
     `INSERT INTO identity."oauthClientAssertion" ("expiresAt") VALUES (now() + interval '1 hour')`,
+    `INSERT INTO identity.answered_consent (request_hash, expires_at)
+       VALUES (repeat('a', 43), now() + interval '10 minutes')`,
+    // O aparelho do app, que o ajudante de aparelho autorizado não cria.
+    `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
+       SELECT owner_id, 'app-mac', repeat('b', 43), 'Mac sintético', '1.0.0', now()
+         FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
        SELECT owner_id, gen_random_uuid(), 'ensaio', 'tarefa', id, now() FROM tasks LIMIT 1`,
     `INSERT INTO external_operations
@@ -468,10 +474,49 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM accounts LIMIT 1`,
     `INSERT INTO storage_private.removal_queue (storage_key, remove_after)
        VALUES (gen_random_uuid(), now() + interval '1 day')`,
+    `INSERT INTO habits (owner_id, id, name, started_on, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Hábito sintético', '2026-03-18', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO habit_goals (owner_id, habit_id, effective_from, weekly_target)
+       SELECT owner_id, id, '2026-03-16', 3 FROM habits`,
+    `INSERT INTO habit_marks (owner_id, habit_id, marked_on, created_at)
+       SELECT owner_id, id, '2026-03-18', now() FROM habits`,
+    `INSERT INTO habit_pauses (owner_id, habit_id, reason, starts_on)
+       SELECT owner_id, id, 'pause', '2026-03-19' FROM habits`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
        WHERE name = (SELECT min(name) FROM migrations.applied)`,
   ]) {
     await cenario.sql(origem.base, sql);
+  }
+
+  // A cópia trata as credenciais como bytes opacos. Os bytes do ensaio são sintéticos.
+  for (const sql of [
+    `INSERT INTO connections
+       (owner_id, id, service, external_id, label, connected_at, changed_at, changed_channel)
+       VALUES ($1, gen_random_uuid(), 'agenda-simulada', 'conta-da-copia',
+               'Conta sintética para a cópia', now(), now(), 'web')`,
+    `INSERT INTO connection_permissions (owner_id, connection_id, permission)
+       SELECT owner_id, id, 'ver' FROM connections WHERE owner_id = $1`,
+    `INSERT INTO connection_requests
+       (owner_id, id, service, connection_id, state_hash, session_hash, created_at, expires_at)
+       SELECT owner_id, gen_random_uuid(), service, id, decode(repeat('12', 32), 'hex'),
+              decode(repeat('34', 32), 'hex'), now(), now() + interval '10 minutes'
+         FROM connections WHERE owner_id = $1`,
+    `INSERT INTO connection_revocations (owner_id, id, service, external_id)
+       VALUES ($1, gen_random_uuid(), 'agenda-simulada', 'outra-conta-sintetica')`,
+    `INSERT INTO connection_private.connection_secrets (owner_id, id, key_number, sealed)
+       SELECT owner_id, id, 1, decode(repeat('ab', 32), 'hex')
+         FROM connections WHERE owner_id = $1
+       UNION ALL
+       SELECT owner_id, id, 1, decode(repeat('cd', 32), 'hex')
+         FROM connection_revocations WHERE owner_id = $1
+       UNION ALL
+       SELECT owner_id, id, 1, decode(repeat('ef', 32), 'hex')
+         FROM connection_requests WHERE owner_id = $1`,
+    `INSERT INTO connection_account_deletions (owner_id, started_at)
+       SELECT owner_id, now() FROM accounts WHERE owner_id <> $1 LIMIT 1`,
+  ]) {
+    await cenario.sql(origem.base, sql, [a]);
   }
 
   const catalogo = await cenario.sql<{ tabela: string }>(

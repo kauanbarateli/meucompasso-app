@@ -166,6 +166,7 @@ export function criarDadosEmMemoria(fusoPedido: Fuso | null, relogio: Relogio) {
       controle.consultas++;
       controle.consultasPorNome[nome] = (controle.consultasPorNome[nome] ?? 0) + 1;
       await new Promise((pronto) => setTimeout(pronto, controle.atrasoDasConsultas));
+      if (nome === "contasConectadas") return { servicos: [], conexoes: [], conectando: [] };
       if (nome === "exemploOutra") return { pronto: true };
       if (nome === "exemploExpiracao") {
         if (controle.semSessaoDeProva) throw new FalhaDeDados("sem_sessao", "Entre de novo.");

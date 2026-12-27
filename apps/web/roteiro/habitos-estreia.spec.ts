@@ -28,6 +28,33 @@ async function porNovo(page: Page) {
   await page.reload();
 }
 
+/** Um hábito pausado na semana: no Painel, "Pausado" também precisa aparecer inteiro. */
+async function porPausado(page: Page) {
+  const pausado = {
+    id: randomUUID(),
+    version: 1,
+    nome: "Escrever antes de dormir",
+    icone: "target",
+    inicio: "2026-03-16",
+    metas: [{ desde: "2026-03-16", vezes: 3 }],
+    paradas: [{ motivo: "pausa", de: "2026-03-18", ate: null }],
+    marcas: [],
+  } as unknown as HabitoEmMemoria;
+  await page.evaluate((lista) => window.memoria.comHabitos(lista), [pausado]);
+  await page.reload();
+}
+
+/** O anel de foco de Salvar cabe na janela: 3 px de traço e 1 de afastamento. */
+async function salvarComFoco(page: Page, onde: string) {
+  await page.getByRole("button", { name: "Salvar" }).focus();
+  const sobra = await page.evaluate(() => {
+    const botao = document.activeElement as HTMLElement;
+    const janela = botao.closest("dialog") as HTMLElement;
+    return botao.getBoundingClientRect().right + 4 - janela.getBoundingClientRect().right;
+  });
+  expect.soft(sobra, `${onde}: anel de Salvar além da janela`).toBeLessThanOrEqual(0);
+}
+
 /** O texto da estreia não passa da borda do cartão, em largura nenhuma. */
 async function dentroDoCartao(page: Page, onde: string) {
   const sobra = await page.evaluate(() => {
@@ -44,12 +71,25 @@ async function dentroDoCartao(page: Page, onde: string) {
   expect.soft(sobra, `${onde}: texto além do cartão`).toBe(0);
 }
 
+/** No bloco do Painel, nome e situação aparecem inteiros: nada cortado por reticências. */
+async function nomesInteiros(page: Page, onde: string) {
+  const cortados = await page.evaluate(() =>
+    [...document.querySelectorAll(".habitos-lista-habito")]
+      .filter((celula) => celula.scrollWidth > celula.clientWidth)
+      .map((celula) => celula.textContent),
+  );
+  expect.soft(cortados, `${onde}: nomes cortados`).toEqual([]);
+}
+
 async function fotografar(page: Page, nome: string, seletor = "main") {
+  const janela = seletor !== "main";
   for (const largura of LARGURAS) {
     await page.setViewportSize({ width: largura, height: 900 });
     await page.evaluate(() => document.fonts.ready);
+    if (janela) await salvarComFoco(page, `${nome} em ${largura}`);
     await dentroDoCartao(page, `${nome} em ${largura}`);
-    const inteira = seletor === "main";
+    await nomesInteiros(page, `${nome} em ${largura}`);
+    const inteira = !janela;
     await page.screenshot({ path: `${CAPTURAS}/${nome}-${largura}.png`, fullPage: inteira });
     expect.soft(await auditarPagina(page, seletor), `${nome} em ${largura}`).toEqual([]);
   }
@@ -83,7 +123,9 @@ for (const [tema, sufixo] of [
     await semear(page);
     await expect(page.getByText("Começa em 23 de março").first()).toBeVisible();
     await fotografar(page, `comeca-em-tela-${sufixo}`);
+    await porPausado(page);
     await page.goto("/");
+    await expect(page.locator(".habitos-do-painel")).toContainText("Pausado");
     await expect(page.locator(".habitos-do-painel")).toContainText("Começa em 23 de março");
     await fotografar(page, `comeca-em-painel-${sufixo}`);
   });

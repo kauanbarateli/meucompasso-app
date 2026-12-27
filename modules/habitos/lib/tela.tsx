@@ -3,7 +3,7 @@
 import { criarOperacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HabitoNaRotina, Rotina } from "../dominio.ts";
 import { EditarHabito, NovoHabito, useAbertura } from "./janelas.tsx";
 import { Mes } from "./mes.tsx";
@@ -202,6 +202,7 @@ export function TelaHabitos() {
   } = useAbertura<{ habito: HabitoNaRotina; acionador: HTMLElement }>();
   const { rotina, erro, semPermissao, tentarDeNovo, revalidar, falha, marcar } = useRotina();
   const desarquivar = useDesarquivar(revalidar);
+  const focarArquivado = useFocoNoArquivado(Boolean(editando), rotina);
   const nada = rotina && !rotina.habitos.length && !rotina.arquivados.length;
   const semana = rotina?.habitos[0]?.dias.map(({ dia }) => dia);
 
@@ -270,6 +271,7 @@ export function TelaHabitos() {
                     <IconeDoHabito habito={habito} />
                     <span className="habito-arquivado-nome">{habito.nome}</span>
                     <Botao
+                      id={idDeDesarquivar(habito.id)}
                       variante="contorno"
                       aria-label={`Desarquivar ${habito.nome}`}
                       carregando={desarquivar.enviando === habito.id}
@@ -298,11 +300,35 @@ export function TelaHabitos() {
           habito={editando.habito}
           acionador={editando.acionador}
           aoMudar={() => void revalidar()}
+          aoArquivar={() => focarArquivado(editando.habito.id, editando.acionador)}
           aoFechar={() => encerrarEdicao(editando.abertura)}
         />
       )}
     </div>
   );
+}
+
+const idDeDesarquivar = (id: string) => `desarquivar-${id}`;
+
+/**
+ * Arquivar tira da tela a linha de quem abriu a janela, e o foco cairia no corpo da página.
+ * Ele vai para o Desarquivar do mesmo hábito, a menos que a pessoa já o tenha posto em outro lugar.
+ */
+function useFocoNoArquivado(janelaAberta: boolean, rotina: unknown) {
+  const pendente = useRef<{ id: string; acionador: HTMLElement } | null>(null);
+  // Sem lista de dependências: a janela e a releitura terminam em qualquer ordem.
+  useEffect(() => {
+    if (!pendente.current || janelaAberta || !rotina) return;
+    const { id, acionador } = pendente.current;
+    const botao = document.getElementById(idDeDesarquivar(id));
+    if (!botao) return;
+    pendente.current = null;
+    const foco = document.activeElement;
+    if (foco === document.body || foco === acionador) botao.focus();
+  });
+  return (id: string, acionador: HTMLElement) => {
+    pendente.current = { id, acionador };
+  };
 }
 
 function useDesarquivar(revalidar: () => Promise<void>) {

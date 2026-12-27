@@ -289,6 +289,15 @@ test("passar de editar a criar antes de a janela fechar deixa uma janela só", a
   await expect(page.locator("dialog")).toHaveCount(0);
 });
 
+test("ao arquivar, o foco vai para o Desarquivar do mesmo hábito", async ({ page, app }) => {
+  await abrirComHabito(page, app);
+  await irParaATela(page);
+  await page.getByRole("button", { name: "Caminhar: editar" }).press("Enter");
+  await dialogo(page, "Editar hábito").getByRole("button", { name: "Arquivar" }).press("Enter");
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Desarquivar Caminhar" })).toBeFocused();
+});
+
 test("o envio que não chega volta ao que o serviço tem, e diz", async ({ page, app }) => {
   await abrirComHabito(page, app);
   const hoje = bloco(page).getByRole("button", { name: hojeDe("Caminhar") });
