@@ -1,0 +1,11 @@
+provas/foco-teste-454 (d63eef10c34364c61901ced62454459dbf1a574e): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 64 s, 322 passaram, 1 falharam, 0 pulados
+  1x a releitura que marcamos para depois não é o ClickUp pedindo para esperar ⇒ AssertionError: expected { itens: [ { …(9) }, …(2) ], …(7) } to match object { esperando: false, …(2) } (5 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+nod
+  diferença: -   "cargas": [
+  diferença: -     {
+  diferença: -       "adiada": true,
+  diferença: -     },
+  diferença: -   ],
+  diferença: +   "cargas": [],
