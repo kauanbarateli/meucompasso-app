@@ -132,6 +132,26 @@ export function ligarTarefasAoMotor(
 
   const dados: PortaDeDados = {
     conta: base.conta,
+    async corrigirEnvioGuardado(operacao, campos) {
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+      const visao = await motor.visao();
+      const presa = visao.pendencias.find((p) => p.operationId === operacao.operation_id);
+      const visto = visao.registros.find((r) => r.entity_id === operacao.entity_id);
+      if (!presa || presa.entityId !== operacao.entity_id || !visto)
+        throw new FalhaDeDados("copia_mudou", "Confira a tarefa antes de salvar.");
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+      await motor.registrar({
+        command: "editarTarefa",
+        entityId: operacao.entity_id,
+        visto,
+        changes: campos as { title: string; description: string; due_on: string | null },
+      });
+      await atualizar();
+      if (encerrada || !aceitaDadosLocais() || base.conta !== dados.conta)
+        throw new FalhaDeDados("copia_mudou", "Confira a conta antes de salvar.");
+    },
     async consultar(nome, parametros, opcoes) {
       if (opcoes?.somenteServico) return base.consultar(nome, parametros, opcoes);
       await primeiraLeitura;
@@ -164,7 +184,9 @@ export function ligarTarefasAoMotor(
           !aceitaDadosLocais() ||
           !(erro instanceof FalhaDeDados) ||
           !["indisponivel", "sem_internet", "sem_resposta"].includes(erro.codigo) ||
-          !["criarTarefa", "concluirTarefa", "reabrirTarefa"].includes(operacao.command)
+          !["criarTarefa", "editarTarefa", "concluirTarefa", "reabrirTarefa"].includes(
+            operacao.command,
+          )
         )
           throw erro;
         await motor.adotar(base.conta, operacao as Comando);

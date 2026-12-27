@@ -2,44 +2,23 @@
  * O que a fila do Mac tem à espera da pessoa: campos em conflito e texto de tarefa excluída em
  * outro lugar. Só lê a visão do motor; quem decide é a escolha dela.
  */
+import type { ConflitoNaFila, RascunhoNaFila } from "@app/cliente/envio";
 import type { OutroLado, Visao } from "@app/sync/motor";
-import type { Campos, Valor } from "@app/sync/protocolo";
 
-export interface CampoEmConflito {
-  campo: string;
-  meu: Valor;
-  meuMomento: string;
-  outro: Valor;
-  /** Quando o outro lado mudou, se o serviço disse. */
-  outroMomento: string | null;
-}
-
-export interface ConflitoDeTarefa {
-  id: string;
-  titulo: string;
-  /** A primeira operação parada, que a escolha substitui. */
-  operacao: string;
+export interface ConflitoParaResolver extends ConflitoNaFila {
   /** O outro lado como o cartão o mostra, e que a escolha devolve ao motor. */
   visto: OutroLado | null;
-  campos: CampoEmConflito[];
-}
-
-export interface RascunhoDeTarefa {
-  id: string;
-  /** Só o que a pessoa escreveu: os demais campos foram embora com a exclusão. */
-  escrito: Campos;
-  momento: string;
 }
 
 const PARADAS = new Set(["conflito", "corrigir", "atencao", "conferir", "defeito"]);
 
 export function escolhasDaFila(visao: Visao): {
-  conflitos: ConflitoDeTarefa[];
-  rascunhos: RascunhoDeTarefa[];
+  conflitos: ConflitoParaResolver[];
+  rascunhos: RascunhoNaFila[];
 } {
   const porRegistro = Map.groupBy(visao.pendencias, ({ entityId }) => entityId);
-  const conflitos: ConflitoDeTarefa[] = [];
-  const rascunhos: RascunhoDeTarefa[] = [];
+  const conflitos: ConflitoParaResolver[] = [];
+  const rascunhos: RascunhoNaFila[] = [];
   for (const [id, pendencias] of porRegistro) {
     const guardadas = pendencias.filter(({ estado }) => estado === "rascunho");
     if (guardadas.length) {

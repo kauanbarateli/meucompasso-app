@@ -4,11 +4,11 @@
  * antes dela.
  */
 import { diaCivil, type Fuso } from "@app/base/tempo";
+import type { ConflitoNaFila, RascunhoNaFila } from "@app/cliente/envio";
 import { Botao, Campo } from "@app/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { recusaDaTarefa, type Situacao } from "../dominio.ts";
 import { EscolhaPorCampo } from "./escolha-por-campo.tsx";
-import type { ConflitoDeTarefa, RascunhoDeTarefa } from "./escolhas-da-fila.ts";
 import { nomesDasSituacoes } from "./situacoes.ts";
 import "./lista.css";
 import "./conflito.css";
@@ -60,7 +60,7 @@ export function ResolverConflito({
   aoSalvar,
   aoVoltar,
 }: {
-  conflito: ConflitoDeTarefa;
+  conflito: ConflitoNaFila;
   fuso: Fuso;
   ocupado?: boolean;
   erro?: string | null;
@@ -142,7 +142,7 @@ export function RascunhoRecuperado({
   aoDescartar,
   aoVoltar,
 }: {
-  rascunho: RascunhoDeTarefa;
+  rascunho: RascunhoNaFila;
   /** O título que a tarefa tinha, quando a tela ainda o sabe. */
   tituloConhecido?: string | undefined;
   fuso: Fuso;
