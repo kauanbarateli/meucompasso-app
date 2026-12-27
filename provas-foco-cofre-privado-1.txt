@@ -1,0 +1,4 @@
+provas/foco-cofre-privado-1 (278f076bd872b9d9ebb65f8a85edaed8431c1d14): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 30 s, 3 passaram, 0 falharam, 0 pulados
