@@ -216,7 +216,11 @@ const telasComAcoes =
       : tela,
   );
 const raiz = document.getElementById("raiz");
-if (raiz) {
+if (raiz && pedidas.has("cor6")) {
+  void import("./cor6-harness.tsx").then(({ Cor6Harness }) => {
+    createRoot(raiz).render(createElement(Cor6Harness));
+  });
+} else if (raiz) {
   createRoot(raiz).render(
     createElement(CascaDoMac, {
       ...(telasComAcoes ? { telas: telasComAcoes } : pedidas.has("blocosDeProva") && { telas }),
