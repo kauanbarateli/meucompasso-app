@@ -1,22 +1,18 @@
-provas/foco-captura (e59b0f8d2c75805400e3b22bfcc394a58b9d456e): VERMELHO
-minutos: 5
+provas/foco-captura (88aee46b2f24acc460384efa69e810a8a4525115): VERMELHO
+minutos: 7
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 289 s, 786 passaram, 7 falharam, 0 pulados
-  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(3) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:187:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
-  1x a política de agora promete o prazo que a limpeza cumpre, e não o que ela usa de corte ⇒ AssertionError: expected '[{"titulo":"Em poucas palavras","para…' not to match /(?<!\d)(30|90|91|31|92|32) dias/ at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/textos.test.ts:84:57 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types
-  1x converter em tarefa duas vezes, a mesma captura dá uma tarefa só ⇒ AssertionError: expected { …(2) } to deeply equal { …(2) } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/captura.banco.test.ts:130:28 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app
-  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(28) ] to deeply equal [ …(27) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:164:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.
-  1x prepara cópias com vínculos em crescimento próximo ao volume ⇒ AssertionError: expected 'preparing' to be 'ready' // Object.is equality at medir (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-escala.banco.test.ts:112:23) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async /home/runner/work/meucom
-  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'calendarioDoGoogle', …(11) ] to deeply equal [ 'calendarioDoGoogle', 'cofre', …(9) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:204:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5
-  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: captures sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:623:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-ap
-  diferença: - []
-  diferença: + [
-  diferença: +   "biblioteca.desfazerCadastroDeLivro: falta exemplo de recibo aplicado em respostas-do-servico.json",
-  diferença: +   "biblioteca: falta código de recibo livro_com_registros em frasesDoRecibo",
-  diferença: +   "biblioteca: falta exemplo do código de recibo livro_com_registros em respostas-do-servico.json",
-  diferença: + ]
-  diferença: -   "request_id": "019cf6f2-4b00-782d-aeac-4f2647f05038",
-  diferença: +   "request_id": "019cf6f2-4b00-7a95-8552-23b2e03fbfcd",
-  diferença: +   "public.captures",
-  diferença: +   "captura",
-  medida 1x {"arquivos":4000,"tempo_ms":37485.733909999995,"memoria_rss_pico_bytes":440537088}
+foco: failure, 364 s, 1190 passaram, 8 falharam, 17 pulados
+  1x [next] captura.spec.ts › abre, recebe o foco e salva só pelo teclado ⇒ linha 23: Error: expect(locator).toBeFocused() failed Locator: getByRole('dialog', { name: 'Capturar' }).getByLabel('O que você quer guardar?') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" getByRole('dialog', { name: 'Capturar' }).getByLabel('O que v
+  1x [next] captura.spec.ts › fechar com texto pergunta, e o foco volta a quem abriu ⇒ linha 43: Error: expect(locator).toBeFocused() failed Locator: getByRole('dialog', { name: 'Capturar' }).getByLabel('O que você quer guardar?') Expected: focused Received: inactive Timeout: 5000ms Call log: - Expect "toBeFocused" getByRole('dialog', { name: 'Capturar' }).getByLabel('O que você quer 
+  1x [next] captura.spec.ts › com destino, vira tarefa que diz de onde veio ⇒ linha 61: Error: expect(locator).toContainText(expected) failed Locator: locator('.captura-aviso') Expected substring: "Virou tarefa." Timeout: 5000ms Error: element(s) not found Call log: - Expect "toContainText" locator('.captura-aviso') with timeout 5000ms - waiting for locator('.captura-aviso')
+  1x [next] captura.spec.ts › desfazer no aviso devolve a captura às pendentes ⇒ linha ?: Test timeout of 30000ms exceeded.
+  1x [next] captura.spec.ts › perder a resposta e salvar de novo não duplica ⇒ linha 94: Error: expect(locator).toHaveCount(expected) failed Locator: getByRole('dialog', { name: 'Capturar' }) Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect "toHaveCount" getByRole('dialog', { name: 'Capturar' }) with timeout 5000ms - waiting for getByRole('dialog', { name: 'Capturar'
+  1x [next] captura.spec.ts › na página, converte em livro, arquiva e exclui com volta ⇒ linha 104: Error: expect(locator).toHaveCount(expected) failed Locator: getByRole('dialog', { name: 'Capturar' }) Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect "toHaveCount" getByRole('dialog', { name: 'Capturar' }) with timeout 5000ms - waiting for getByRole('dialog', { name: 'Capturar
+  1x mantém a preferência até a exclusão definitiva e exporta a ordem como número ⇒ AssertionError: expected { posicoes: [] } to match object { Object (tarefas) } (1 matching property omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.7.0_yaml@2
+  1x exporta a excluída, apaga na exclusão da conta e permite restauração repetida ⇒ AssertionError: expected undefined to deeply equal ArrayContaining{…} at /home/runner/work/meucompasso-app/meucompasso-app/modules/tarefas/tests/servidor-extra-mc06-01.banco.test.ts:58:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work
+  diferença: -   "tarefas": [
+  diferença: -     {
+  diferença: -       "id": "019cf6f2-4b00-7dd3-84c2-d541deb33c8f",
+  diferença: -     },
+  diferença: -   ],
+  diferença: +   "posicoes": [],
