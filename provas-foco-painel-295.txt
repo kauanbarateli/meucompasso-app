@@ -1,0 +1,4 @@
+provas/foco-painel-295 (f3707d67d9630d9ccd865e6e6ba9924309357c8c): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 419 s, 147 passaram, 0 falharam, 45 pulados
