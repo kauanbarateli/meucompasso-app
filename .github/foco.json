@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/conexoes/ordem-das-travas.banco.test.ts", "apps/web/tests/conexoes/sonda-rev3.banco.test.ts", "apps/web/tests/conexoes/sonda-mc09-02.banco.test.ts", "apps/web/tests/conexoes/drive-seletor.banco.test.ts", "apps/web/tests/conexoes/google-na-copia.banco.test.ts", "apps/web/tests/trabalhos.banco.test.ts", "packages/servidor/tests/papeis.banco.test.ts"]}
