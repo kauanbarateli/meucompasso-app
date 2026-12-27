@@ -3,8 +3,8 @@
 import { fuso, nomeDoFuso } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
-import { type MouseEventHandler, type ReactNode, useState } from "react";
+import { Bloco, Botao, Campo, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import { type FormEvent, type MouseEventHandler, type ReactNode, useId, useState } from "react";
 import { respostaMinhaConta } from "./contrato.ts";
 import "./lib/conta.css";
 
@@ -65,9 +65,48 @@ export function RodapeDaConta({
 }
 
 export function AvisoDeEmailPendente() {
-  const { dados } = useMinhaConta();
+  const { dados, tentarDeNovo } = useMinhaConta();
+  const { dados: porta } = useCliente();
+  const id = useId();
   const [dispensado, dispensar] = useState(false);
+  const [ocupado, ocupar] = useState(false);
+  const [mensagem, setMensagem] = useState("");
+  const [erro, setErro] = useState("");
   if (!dados || dados.emailConfirmado || dispensado) return null;
+
+  async function enviar(caminho: string, corpo: object) {
+    if (ocupado) return;
+    ocupar(true);
+    setMensagem("");
+    setErro("");
+    try {
+      const resposta = await fetch(caminho, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-app-account": porta.conta },
+        body: JSON.stringify(corpo),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!resposta.ok) {
+        const resultado = (await resposta.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        setErro(resultado?.error?.message ?? "Não foi possível concluir. Tente de novo.");
+      } else if (caminho === "/api/confirmar-email") {
+        setMensagem("E-mail confirmado.");
+        tentarDeNovo();
+      } else setMensagem("Se houver um envio disponível, o código chegará em alguns minutos.");
+    } catch {
+      setErro("Sem resposta. Confira a conexão e tente de novo.");
+    } finally {
+      ocupar(false);
+    }
+  }
+
+  function confirmar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const codigo = String(new FormData(evento.currentTarget).get("codigo") ?? "");
+    void enviar("/api/confirmar-email", { codigo });
+  }
   return (
     <section className="conta-email-pendente" aria-label="E-mail não confirmado">
       <p>
@@ -80,6 +119,34 @@ export function AvisoDeEmailPendente() {
           </>
         )}
       </p>
+      {dados.email !== null && (
+        <>
+          <form onSubmit={confirmar}>
+            <Campo
+              id={id}
+              name="codigo"
+              rotulo="Código de confirmação"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              required
+            />
+            <Botao type="submit" variante="contorno" carregando={ocupado}>
+              Confirmar e-mail
+            </Botao>
+          </form>
+          <Botao
+            variante="texto"
+            disabled={ocupado}
+            onClick={() => void enviar("/api/reenviar-confirmacao", {})}
+          >
+            Reenviar código
+          </Botao>
+        </>
+      )}
+      {mensagem && <p role="status">{mensagem}</p>}
+      {erro && <p role="alert">{erro}</p>}
       <Botao variante="texto" onClick={() => dispensar(true)}>
         Dispensar aviso
       </Botao>

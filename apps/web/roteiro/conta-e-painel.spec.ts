@@ -337,3 +337,33 @@ test("informa o risco de e-mail pendente e permite dispensar o aviso", async ({ 
   await page.getByRole("link", { name: "Minha conta" }).click();
   await expect(page.getByRole("region", { name: "E-mail não confirmado" })).toBeVisible();
 });
+
+test("o aviso envia o código e mostra a confirmação", async ({ page, app }) => {
+  await app.abrir();
+  await page.route("**/api/confirmar-email", async (rota) => {
+    expect(rota.request().postDataJSON()).toEqual({ codigo: "123456" });
+    await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+  });
+  const aviso = page.getByRole("region", { name: "E-mail não confirmado" });
+  await aviso.getByLabel("Código de confirmação").fill("123456");
+  await aviso.getByRole("button", { name: "Confirmar e-mail" }).click();
+  await expect(aviso.getByRole("status")).toHaveText("E-mail confirmado.");
+});
+
+test("o link retira o segredo do endereço e espera confirmação explícita", async ({
+  page,
+  app,
+}) => {
+  await app.abrir();
+  let chamadas = 0;
+  await page.route("**/api/confirmar-email", async (rota) => {
+    chamadas++;
+    await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+  });
+  await page.goto(`/confirmar-email#${"a".repeat(43)}`);
+  await expect(page).toHaveURL(/\/confirmar-email$/);
+  expect(chamadas).toBe(0);
+  await page.getByRole("button", { name: "Confirmar e-mail" }).click();
+  await expect(page.getByRole("status")).toHaveText("E-mail confirmado.");
+  expect(chamadas).toBe(1);
+});
