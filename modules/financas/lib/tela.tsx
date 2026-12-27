@@ -1,0 +1,292 @@
+/** A tela Finanças: o resumo, as contas a pagar do mês e os lançamentos. */
+import { useCliente, useEsquecer } from "@app/cliente/interface";
+import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type ExtratoLido, type MesLido, respostaDoExtrato, respostaDoMes } from "../contrato.ts";
+import { somarMeses } from "../dominio.ts";
+import { useDesfazer } from "./desfazer.tsx";
+import { JanelaDaConta } from "./janela.tsx";
+import { JanelaDeBanco } from "./janela-de-banco.tsx";
+import { JanelaDeLancamento } from "./janela-de-lancamento.tsx";
+import { Lancamentos, Resumo } from "./lancamentos.tsx";
+import { motivoDaFalha, semInternet } from "./leitura-da-tela.ts";
+import { Linhas } from "./linha.tsx";
+import { Coberto, Quantia } from "./quantia.tsx";
+import { mesComAno, nomeDoMes } from "./textos.ts";
+import { cobrirExtrato, cobrirMes } from "./valores.tsx";
+
+interface Lido {
+  mes: MesLido;
+  extrato: ExtratoLido;
+}
+
+/** Nulo: o mês de hoje, que quem sabe é o serviço, pelo fuso da conta. */
+function useMes(mes: string | null) {
+  const { dados: porta } = useCliente();
+  const [estado, setEstado] = useState<{ dados?: Lido; erro?: unknown }>({});
+  const [volta, setVolta] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a volta pede a mesma leitura de novo.
+  useEffect(() => {
+    let vale = true;
+    const pedido = mes ? { mes } : {};
+    Promise.all([porta.consultar("contasDoMes", pedido), porta.consultar("extratoDoMes", pedido)])
+      .then(([contas, extrato]) => {
+        if (!vale) return;
+        setEstado({
+          dados: { mes: respostaDoMes.parse(contas), extrato: respostaDoExtrato.parse(extrato) },
+        });
+      })
+      .catch((erro: unknown) => {
+        if (vale) setEstado(({ dados }) => ({ ...(dados && { dados }), erro }));
+      });
+    return () => {
+      vale = false;
+    };
+  }, [porta, mes, volta]);
+  const recarregar = useCallback(() => setVolta((atual) => atual + 1), []);
+  /** Tira da tela os números que acabaram de ser ocultados. */
+  const cobrir = useCallback(
+    () =>
+      setEstado(({ dados }) =>
+        dados
+          ? { dados: { mes: cobrirMes(dados.mes), extrato: cobrirExtrato(dados.extrato) } }
+          : {},
+      ),
+    [],
+  );
+  return { ...estado, recarregar, cobrir };
+}
+
+type Janela = { acionador: HTMLElement } & (
+  | { de: "conta"; id: string | null }
+  | { de: "lancamento"; id: string | null; transferencia: boolean }
+  | { de: "banco"; id: string | null }
+);
+
+const OPCOES = [
+  ["Conta a pagar", { de: "conta", id: null }],
+  ["Lançamento", { de: "lancamento", id: null, transferencia: false }],
+  ["Transferência", { de: "lancamento", id: null, transferencia: true }],
+] as const;
+
+/** Uma ação de criar, com as três opções escritas. */
+function Criar({ escolher }: { escolher: (janela: Janela) => void }) {
+  const caixa = useRef<HTMLDetailsElement>(null);
+  const acionador = useRef<HTMLElement>(null);
+  const fechar = () => caixa.current?.removeAttribute("open");
+  return (
+    <details
+      ref={caixa}
+      className="financas-criar"
+      onKeyDown={(evento) => {
+        if (evento.key !== "Escape") return;
+        fechar();
+        acionador.current?.focus();
+      }}
+    >
+      <summary ref={acionador} className="botao botao--principal">
+        <Icone nome="mais" tamanho={16} />
+        Criar
+      </summary>
+      <div className="financas-criar-opcoes">
+        {OPCOES.map(([rotulo, janela]) => (
+          <Botao
+            key={rotulo}
+            variante="texto"
+            onClick={() => {
+              fechar();
+              // A janela devolve o foco para quem fica à vista.
+              if (acionador.current) escolher({ ...janela, acionador: acionador.current });
+            }}
+          >
+            {rotulo}
+          </Botao>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+export function TelaFinancas() {
+  const [mes, setMes] = useState<string | null>(null);
+  const { dados, erro, recarregar, cobrir } = useMes(mes);
+  const [janela, setJanela] = useState<Janela | null>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const { guardar, aviso } = useDesfazer(recarregar);
+  const esquecer = useEsquecer();
+  const abrirConta = (id: string | null, acionador: HTMLElement) =>
+    setJanela({ de: "conta", id, acionador });
+
+  // Quem vem da Central traz a conta no endereço, que sai dali assim que ela abre.
+  useEffect(() => {
+    const url = new URL(location.href);
+    const id = url.searchParams.get("conta");
+    if (!id || !titulo.current) return;
+    url.searchParams.delete("conta");
+    history.replaceState(history.state, "", url);
+    setJanela({ de: "conta", id, acionador: titulo.current });
+  }, []);
+
+  function mudouOculto(oculto: boolean) {
+    if (oculto) cobrir();
+    // O Painel também guarda números, e mostrar faz um pedido novo.
+    void esquecer(["contasDoPainel"]);
+    recarregar();
+  }
+
+  // Sem internet, nenhum valor guardado aparece.
+  const mostrar = dados && !semInternet(erro) ? dados : null;
+  const contas = mostrar?.extrato.contasBancarias ?? [];
+  const fecharJanela = () => setJanela(null);
+
+  return (
+    <section className="financas">
+      <header className="financas-cabecalho">
+        <div>
+          <h1 ref={titulo} tabIndex={-1}>
+            Finanças
+          </h1>
+          {mostrar && <p>{mesComAno(mostrar.mes.mes)}</p>}
+        </div>
+        <Criar escolher={setJanela} />
+      </header>
+      {aviso}
+      {mostrar ? (
+        <>
+          {erro ? (
+            <p role="status">Não foi possível atualizar. O que está aqui pode ter mudado.</p>
+          ) : null}
+          <Resumo
+            extrato={mostrar.extrato}
+            aPagar={mostrar.mes.aPagar}
+            aoMudar={mudouOculto}
+            adicionarBanco={(acionador) => setJanela({ de: "banco", id: null, acionador })}
+            editarBanco={(id, acionador) => setJanela({ de: "banco", id, acionador })}
+          />
+          <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
+          <Lancamentos
+            extrato={mostrar.extrato}
+            novo={(acionador) =>
+              setJanela({ de: "lancamento", id: null, transferencia: false, acionador })
+            }
+            abrir={(lancamento, acionador) =>
+              setJanela({
+                de: "lancamento",
+                id: lancamento.id,
+                transferencia: lancamento.tipo === "transferencia",
+                acionador,
+              })
+            }
+          />
+        </>
+      ) : erro ? (
+        <TelaEstado titulo="Finanças" descricao={motivoDaFalha(erro)} icone="erro">
+          <Botao variante="contorno" onClick={recarregar}>
+            Tentar de novo
+          </Botao>
+        </TelaEstado>
+      ) : (
+        <Esqueleto rotulo="Carregando as finanças…" />
+      )}
+      {janela?.de === "conta" && (
+        <JanelaDaConta
+          key={janela.id ?? "nova"}
+          id={janela.id}
+          acionador={janela.acionador}
+          aoFechar={fecharJanela}
+          aoMudar={(desfazivel) => {
+            guardar(desfazivel ?? null);
+            recarregar();
+          }}
+        />
+      )}
+      {janela?.de === "lancamento" && mostrar && (
+        <JanelaDeLancamento
+          lancamento={mostrar.extrato.lancamentos.find(({ id }) => id === janela.id) ?? null}
+          transferencia={janela.transferencia}
+          contas={contas}
+          hoje={mostrar.extrato.hoje}
+          acionador={janela.acionador}
+          aoFechar={fecharJanela}
+          aoMudar={(desfazivel) => {
+            guardar(desfazivel ?? null);
+            recarregar();
+          }}
+        />
+      )}
+      {janela?.de === "banco" && (
+        <JanelaDeBanco
+          conta={contas.find(({ id }) => id === janela.id) ?? null}
+          acionador={janela.acionador}
+          aoFechar={fecharJanela}
+          aoMudar={recarregar}
+        />
+      )}
+    </section>
+  );
+}
+
+function ContasDoMes({
+  dados,
+  abrir,
+  irPara,
+}: {
+  dados: MesLido;
+  abrir: (id: string | null, acionador: HTMLElement) => void;
+  irPara: (mes: string) => void;
+}) {
+  const rotulo = `Contas de ${nomeDoMes(dados.mes)}`;
+  return (
+    <Bloco
+      titulo={rotulo}
+      icone="calendar-days"
+      className="financas-do-mes"
+      acao={
+        <>
+          <Botao variante="suave" onClick={() => irPara(somarMeses(dados.mes, -1))}>
+            Mês anterior
+          </Botao>
+          <Botao variante="suave" onClick={() => irPara(somarMeses(dados.mes, 1))}>
+            Mês seguinte
+          </Botao>
+        </>
+      }
+    >
+      {dados.oculto ? (
+        <Coberto />
+      ) : (
+        <>
+          {dados.vencidas.length > 0 && (
+            <>
+              <h4>Vencidas de outros meses</h4>
+              <Linhas
+                contas={dados.vencidas}
+                hoje={dados.hoje}
+                abrir={abrir}
+                rotulo="Vencidas de outros meses"
+              />
+              <p className="financas-total">
+                <span>Total vencido</span>
+                <strong>
+                  <Quantia valor={dados.vencidasAPagar} />
+                </strong>
+              </p>
+              <h4>Do mês</h4>
+            </>
+          )}
+          {dados.contas.length ? (
+            <Linhas contas={dados.contas} hoje={dados.hoje} abrir={abrir} rotulo={rotulo} />
+          ) : (
+            <p>Nenhuma conta a pagar neste mês.</p>
+          )}
+          <p className="financas-total">
+            <span>Total a pagar</span>
+            <strong>
+              <Quantia valor={dados.aPagar} />
+            </strong>
+          </p>
+        </>
+      )}
+    </Bloco>
+  );
+}
