@@ -1,17 +1,22 @@
-import DadosLocais
 import Foundation
 import ShellKit
 import XCTest
+
+@testable import DadosLocais
 
 /// O que passa do serviço para a página, caso a caso, como em `contracts/ponte-mac/v1`.
 final class RespostaDoContratoTests: XCTestCase {
     override func setUp() { Servidor.zerar() }
 
-    private func casos() throws -> [[String: Any]] {
+    private func pastaDoContrato() -> URL {
         var raiz = URL(fileURLWithPath: #filePath)
         // Tests, DadosLocais, Packages, mac, apps: daqui para a raiz do repositório.
         for _ in 0..<6 { raiz.deleteLastPathComponent() }
-        let arquivo = raiz.appendingPathComponent("contracts/ponte-mac/v1/respostas-do-servico.json")
+        return raiz.appendingPathComponent("contracts/ponte-mac/v1")
+    }
+
+    private func casos() throws -> [[String: Any]] {
+        let arquivo = pastaDoContrato().appendingPathComponent("respostas-do-servico.json")
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: arquivo)) as? [[String: Any]])
     }
 
@@ -33,8 +38,12 @@ final class RespostaDoContratoTests: XCTestCase {
             let resposta =
                 if let consulta = caso["consulta"] as? String {
                     await cliente.consultar(consulta, tela: 1)
+                } else if caso["rota"] as? String == "pedir" {
+                    await cliente.arquivo(.reservar(Data("{}".utf8)), tela: 1)
+                } else if caso["rota"] as? String == "finalizar" {
+                    await cliente.arquivo(.finalizar(Data("{}".utf8)), tela: 1)
                 } else {
-                    await cliente.enviar(Data("{}".utf8), tela: 1)
+                    await cliente.enviar(try operacaoDoCaso(caso), tela: 1)
                 }
 
             let obtido: [String: Any]
@@ -46,6 +55,16 @@ final class RespostaDoContratoTests: XCTestCase {
             }
             XCTAssertEqual(obtido as NSDictionary, try XCTUnwrap(caso["pagina"] as? NSDictionary), nome)
         }
+    }
+
+    private func operacaoDoCaso(_ caso: [String: Any]) throws -> Data {
+        guard let pedido = caso["pedido"] as? String else { return Data("{}".utf8) }
+        let arquivo = pastaDoContrato().appendingPathComponent(pedido)
+        let objeto = try XCTUnwrap(try valor(Data(contentsOf: arquivo)) as? [String: Any])
+        let operacao = try XCTUnwrap(objeto["operation"] as? [String: Any])
+        let comando = try XCTUnwrap(operacao["command"] as? String)
+        XCTAssertTrue((caso["comandos"] as? [String])?.contains(comando) == true)
+        return try JSONSerialization.data(withJSONObject: operacao)
     }
 
     private func valor(_ dados: Data) throws -> Any {

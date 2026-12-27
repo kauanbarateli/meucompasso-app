@@ -18,6 +18,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { CadastroRecusado, CriarConta, type DadosDoCadastro } from "./criar-conta.tsx";
 import { Entrada } from "./entrada.tsx";
 import { EstruturaDaCasca } from "./estrutura.tsx";
+import { ContextoDoPerfilWeb } from "./perfil-web.tsx";
 import { PrimeiroAcesso } from "./primeiro-acesso.tsx";
 import { observarRetomada } from "./retomada-da-pagina.ts";
 import { estaCoberta, observarCobertura, pausandoSemSessao, VigiaDaSessao } from "./saida.tsx";
@@ -150,7 +151,7 @@ function ComConta({
   useEffect(() => observarCobertura(() => cliente.registroDeJanelas?.notificar()), [cliente]);
   return (
     <ProvedorDoCliente {...cliente} iniciais={{ tarefasDeHoje, minhaConta }}>
-      {children}
+      <ContextoDoPerfilWeb value={conta}>{children}</ContextoDoPerfilWeb>
       <VigiaDaSessao conta={conta} dados={cliente.dados} />
     </ProvedorDoCliente>
   );

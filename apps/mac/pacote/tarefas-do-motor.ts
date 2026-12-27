@@ -1,8 +1,14 @@
 import { identificador } from "@app/base/identificadores";
 import { diaCivilDe, type Fuso } from "@app/base/tempo";
-import { FalhaDeDados, type FontesDaOperacao, type PortaDeDados } from "@app/cliente/dados";
+import {
+  FalhaDeDados,
+  FalhaGuardadaNaFila,
+  type FontesDaOperacao,
+  type PortaDeDados,
+} from "@app/cliente/dados";
 import type { CanalDaPonte, FalhaDaPonte, PortaDeDadosDoMac } from "@app/cliente/mac";
 import type { Visao } from "@app/sync/motor";
+import type { Comando } from "@app/sync/protocolo";
 import { prazoDaEscolha } from "@app/tarefas/dominio";
 import type { EscritaDeTarefasNoPainel, EstadoDaTarefaNoMac } from "@app/tarefas/interface";
 import {
@@ -73,6 +79,9 @@ export function ligarTarefasAoMotor(
     }
   }
 
+  // A primeira consulta espera conhecer a fila persistida antes de escolher o serviço.
+  const primeiraLeitura = atualizar();
+
   async function lerLocal(nome: string, parametros?: Record<string, string>) {
     if (!aceitaDadosLocais() || !CONSULTAS_LOCAIS.has(nome) || parametros?.status === "deleted")
       return;
@@ -99,6 +108,7 @@ export function ligarTarefasAoMotor(
     conta: base.conta,
     async consultar(nome, parametros, opcoes) {
       if (opcoes?.somenteServico) return base.consultar(nome, parametros, opcoes);
+      await primeiraLeitura;
       if (aceitaDadosLocais() && (semRede() || temAlteracaoLocal)) {
         const local = await lerSeDisponivel(nome, parametros);
         if (local !== undefined) return local;
@@ -116,9 +126,24 @@ export function ligarTarefasAoMotor(
       }
     },
     async enviar(operacao) {
-      const recibo = await base.enviar(operacao);
-      if (recibo.result === "applied") void motor.retomar();
-      return recibo;
+      try {
+        const recibo = await base.enviar(operacao);
+        if (recibo.result === "applied") void motor.retomar();
+        return recibo;
+      } catch (erro) {
+        if (
+          encerrada ||
+          !aceitaDadosLocais() ||
+          !(erro instanceof FalhaDeDados) ||
+          !["indisponivel", "sem_internet", "sem_resposta"].includes(erro.codigo) ||
+          !["criarTarefa", "concluirTarefa", "reabrirTarefa"].includes(operacao.command)
+        )
+          throw erro;
+        await motor.adotar(base.conta, operacao as Comando);
+        await atualizar();
+        if (encerrada || !aceitaDadosLocais()) throw erro;
+        throw new FalhaGuardadaNaFila(operacao.entity_id);
+      }
     },
   };
 
@@ -194,7 +219,6 @@ export function ligarTarefasAoMotor(
     mudarFoco();
     if (aceitaDadosLocais()) void motor.retomar();
   }
-  void atualizar();
   mudarFoco();
   window.addEventListener("focus", retomar);
   window.addEventListener("online", retomar);

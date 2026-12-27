@@ -1,6 +1,6 @@
 /** A janela "Nova tarefa" e a confirmação "Tarefa salva", no mesmo diálogo. */
 import { type DiaCivil, diaCivilDe, type Fuso, somarDias } from "@app/base/tempo";
-import { FalhaDeDados } from "@app/cliente/dados";
+import { FalhaDeDados, FalhaGuardadaNaFila } from "@app/cliente/dados";
 import { useCliente, useHistoricoDoDialogo, useProtegerRascunho } from "@app/cliente/interface";
 import {
   Botao,
@@ -72,7 +72,7 @@ export function NovaTarefa({
   aoMudar: () => void;
   aoFechar: () => void;
 }) {
-  const { relogio } = useCliente();
+  const { dados, relogio } = useCliente();
   const janela = useRef<HTMLDialogElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
@@ -143,6 +143,21 @@ export function NovaTarefa({
       setSalva(tarefa);
       aoMudar();
     } catch (erro) {
+      if (erro instanceof FalhaGuardadaNaFila) {
+        try {
+          const tarefa = (await dados.consultar("detalheDaTarefa", {
+            id: erro.entityId,
+          })) as Tarefa;
+          setSalvaNesteMac(true);
+          aoSalvar(tarefa);
+          setSalva(tarefa);
+          aoMudar();
+          return;
+        } catch {
+          setFalha("Salvo neste aparelho. Abra a lista para conferir.");
+          return;
+        }
+      }
       setAceitePendente(erro instanceof FalhaDeDados && erro.codigo === "aceite_pendente");
       setFalha(
         erro instanceof FalhaDeDados || erro instanceof SalvamentoRecusado

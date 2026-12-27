@@ -188,6 +188,8 @@ export interface Motor {
   registrar(
     acontecimento: Acontecimento,
   ): Promise<{ entityId: string; operationId: string | null }>;
+  /** Guarda sem alterar o envelope cujo envio ficou sem resposta, para conferência. */
+  adotar(titular: string, comando: Comando): Promise<void>;
   /** Busca, envia e busca de novo até não haver o que mandar. Uma rodada por vez. */
   sincronizar(): Promise<Resultado>;
   visao(): Promise<Visao>;
@@ -418,6 +420,48 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
         tela,
       );
       return { entityId: alvo, operationId };
+    });
+  }
+
+  async function adotar(titular: string, comando: Comando): Promise<void> {
+    exigir(titular === armazem.titular, "A operação pertence a outra conta.");
+    const entrada = acaoDe(comando.command);
+    exigir(comando.contract === CONTRATO, "Contrato desconhecido.");
+    exigir(
+      comando.entity_id === comando.entity_id.toLowerCase() &&
+        comando.operation_id === comando.operation_id.toLowerCase(),
+      "Identificador inválido.",
+    );
+    exigir(bytesDe(comando) <= LIMITES.bytesPorComando, "Este texto é grande demais para enviar.");
+    exigir(
+      Object.values(comando.changes).every(({ next, seen }) =>
+        [next, ...(seen === undefined ? [] : [seen])].every(
+          (valor) => valor === null || ["string", "number", "boolean"].includes(typeof valor),
+        ),
+      ),
+      "Valor inválido.",
+    );
+    await armazem.transacao((tx) => {
+      exigir(!encerrado, JA_ENCERRADO);
+      const existente = tx.fila().find((p) => p.comando.operation_id === comando.operation_id);
+      if (existente) {
+        exigir(
+          JSON.stringify(existente.comando) === JSON.stringify(comando),
+          "Operação já existe com outro conteúdo.",
+        );
+        return;
+      }
+      const marcos = tx.marcos();
+      tx.enfileirar({
+        comando: structuredClone(comando),
+        type: entrada.type,
+        estado: "conferir",
+        enviada: true,
+        criadaEm: comando.created_at,
+        ancora: marcos.horaDoServidor,
+        nascidaNoServidor: marcos.horaDoServidor,
+        epocaDaVersao: comando.observed_version ? marcos.epoca : null,
+      });
     });
   }
 
@@ -986,6 +1030,12 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const aSair = vivas.filter((p) => p.estado !== "recebido");
       const marcos = tx.marcos();
       const mesmas = aSair.every((p) => serveDeNovo(p, visto, marcos));
+      // Sem recibo, trocar o envelope pode repetir um efeito que já chegou ao serviço.
+      const emDuvida = aSair.some((p) => p.estado === "conferir" && p.enviada && !p.recibo);
+      exigir(
+        !emDuvida || (!comoNova && !correcoes && mesmas),
+        "O envio ainda está em dúvida. Confira o recibo antes de alterá-lo.",
+      );
       if (comoNova || correcoes || !mesmas) {
         refazer(tx, entityId, naFila.slice(0, primeira), vivas, { visto, correcoes, comoNova });
         return;
@@ -1015,6 +1065,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
 
   return {
     registrar,
+    adotar,
     sincronizar() {
       if (encerrado) return Promise.resolve(ENCERRADO);
       pedidaDeNovo = true;

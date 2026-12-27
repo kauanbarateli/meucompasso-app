@@ -1,12 +1,24 @@
 import type { Id } from "@app/base/identificadores";
-import type { Campos, ComandoComImpedimento, Contexto } from "../modulo.ts";
+import type { Campos, ComandoComImpedimento, Contexto, Registro } from "../modulo.ts";
 
 export async function recusarPorImpedimento(
   comando: ComandoComImpedimento,
   contexto: Contexto,
   id: Id,
   campos: Campos,
+  atual?: Registro,
 ) {
   const impedido = await comando.impedimento?.(contexto, id, campos);
-  return impedido ? { result: "rejected" as const, ...impedido, version: null } : null;
+  if (!impedido) return null;
+  if ("conflito" in impedido) {
+    return {
+      result: "conflict" as const,
+      code: null,
+      message: null,
+      version: atual?.versao ?? null,
+      conflicts: [{ field: impedido.conflito }],
+      last_change: atual ? { channel: atual.canal, at: atual.alteradoEm } : null,
+    };
+  }
+  return { result: "rejected" as const, ...impedido, version: null };
 }

@@ -1590,5 +1590,211 @@
         "cursor": null
       }
     }
+  },
+  {
+    "caso": "Agenda com data de outro formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "28/12/2026"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com data seguida de quebra de linha",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "2026-12-28\n"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com semana e parâmetro a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "2026-12-28",
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+      }
+    }
+  },
+  {
+    "caso": "Agenda no Painel com parâmetro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "agendaDoPainel",
+      "params": {
+        "date": "2026-12-28"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de evento",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDoEvento",
+      "params": {
+        "id": "evento"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de reserva",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaReserva",
+      "params": {
+        "id": "reserva"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de tarefa",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "reservasDaTarefa",
+      "params": {
+        "id": "tarefa"
+      }
+    }
+  },
+  {
+    "caso": "Drive escolherArquivos",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": true
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive iniciarEnvio",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "outro.pdf"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive iniciarEnvio retry",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "novo.pdf"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive estadoDaTransferencia",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "estadoDaTransferencia",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive cancelarTransferencia",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "cancelarTransferencia",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive abrirArquivo",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirArquivo",
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": null
+  },
+  {
+    "caso": "Drive gesto declarado pela pagina",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": true,
+      "gesture": true
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive nome com caminho",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "d/p.pdf"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive identificador junto com url",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "abrirArquivo",
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "url": "https://example.invalid"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive pasta ausente",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive modo numerico",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "escolherArquivos",
+      "multiple": 1
+    },
+    "recusa": "campo_invalido"
+  },
+  {
+    "caso": "Drive identificadores de duas modalidades",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "iniciarEnvio",
+      "selection_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "parent_id": null,
+      "object_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "outro.pdf",
+      "transfer_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    "recusa": "campo_invalido"
   }
 ]

@@ -128,15 +128,16 @@ export function criarApi(fontes: FontesDaApi): Api {
 
   /** A reservada ao aplicativo nem chega aqui para quem é de fora; a recusa fica por garantia. */
   function autorizar(sessao: Sessao, acesso: AcessoDaOperacao) {
-    if (acesso.soNoAplicativo) {
-      if (!sessao.doAplicativo) throw new Recusa("sem_permissao");
-    } else if (sessao.capacidades !== "todas" && !sessao.capacidades.has(acesso.capacidade)) {
+    if (acesso.soNoAplicativo && !sessao.doAplicativo) throw new Recusa("sem_permissao");
+    const capacidade = acesso.soNoAplicativo ? acesso.capacidadeDoAplicativo : acesso.capacidade;
+    if (capacidade && sessao.capacidades !== "todas" && !sessao.capacidades.has(capacidade)) {
       throw new Recusa("sem_permissao");
     }
   }
 
   /** Conta e trabalho na mesma transação, já no papel da pessoa. */
   function comConta<T>(sessao: Sessao, trabalho: (contexto: Contexto) => Promise<T>) {
+    const { capacidades } = sessao;
     return banco.comoPessoa(sessao.titular, async (transacao: Transacao) => {
       const dados = await contaComAceite(fontes, transacao, sessao.titular);
       return trabalho({
@@ -144,6 +145,7 @@ export function criarApi(fontes: FontesDaApi): Api {
         titular: sessao.titular,
         fuso: dados.fuso,
         agora: relogio.agora(),
+        temCapacidade: (capacidade) => capacidades === "todas" || capacidades.has(capacidade),
       });
     });
   }

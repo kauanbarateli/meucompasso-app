@@ -44,7 +44,8 @@ import {
 } from "react";
 import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./aviso-da-copia.tsx";
 import { canalComCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
-import { ProvedorDaReferenciaDoPainel, SECOES, TELAS } from "./painel.tsx";
+import { EnviosDoMac } from "./drive.tsx";
+import { ACOES_DAS_TAREFAS, ProvedorDaReferenciaDoPainel, SECOES, TELAS } from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
 import { ligarTarefasAoMotor } from "./tarefas-do-motor.ts";
 import "./casca.css";
@@ -263,6 +264,7 @@ function Telas({
         somenteLeitura={somenteLeitura}
         escrita={escrita}
         motivoIndisponivel={somenteLeitura ? MOTIVO_EDICAO_SEM_INTERNET : undefined}
+        acoesExtras={ACOES_DAS_TAREFAS}
       >
         {estrutura}
       </ProvedorDeTarefas>
@@ -653,9 +655,11 @@ function Aplicacao({
         </div>
         {cliente && (
           <ProvedorDoCliente {...cliente} dados={tarefasLocais?.dados ?? cliente.dados}>
-            <ProvedorDaReferenciaDoPainel value={referencia}>
-              <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
-            </ProvedorDaReferenciaDoPainel>
+            <EnviosDoMac>
+              <ProvedorDaReferenciaDoPainel value={referencia}>
+                <Telas {...registro} somenteLeitura={somenteLeitura} escrita={escrita} />
+              </ProvedorDaReferenciaDoPainel>
+            </EnviosDoMac>
           </ProvedorDoCliente>
         )}
       </div>

@@ -27,6 +27,7 @@ import {
   excluirTarefaPelaApi,
   NOVA_TAREFA,
   pdf,
+  semearAgenda,
   semearDriveELivro,
   titulares,
 } from "../sinteticos.ts";
@@ -483,10 +484,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
   await semear(cenario.servico(origem.base));
   const [a] = await titulares(origem.servidor);
   await cenario.aparelho(origem.base, a as string);
-  await semearDriveELivro(cenario.servico(origem.base), {
-    email: "a@exemplo.invalid",
-    titular: a as string,
-  });
+  const pessoa = { email: "a@exemplo.invalid", titular: a as string };
+  await semearDriveELivro(cenario.servico(origem.base), pessoa);
+  await semearAgenda(cenario.servico(origem.base), pessoa);
   await enviarArquivo(cenario.servico(origem.base), cenario.arquivos, {
     email: "a@exemplo.invalid",
     conteudo: pdf("catálogo"),
@@ -506,17 +506,30 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
        SELECT "clientId", (SELECT owner_id FROM accounts ORDER BY owner_id LIMIT 1), '[]', now(), now()
          FROM identity."oauthClient"`,
     `INSERT INTO identity."oauthClientAssertion" ("expiresAt") VALUES (now() + interval '1 hour')`,
+    `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
+       SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
     `INSERT INTO identity.answered_consent (request_hash, expires_at)
        VALUES (repeat('a', 43), now() + interval '10 minutes')`,
     // O aparelho do app, que o ajudante de aparelho autorizado não cria.
     `INSERT INTO identity.device (owner_id, client_id, id, name, app_version, last_contact_at)
        SELECT owner_id, 'app-mac', repeat('b', 43), 'Mac sintético', '1.0.0', now()
          FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO task_positions (owner_id, task_id, position)
+       SELECT owner_id, id, repeat('4', 32) FROM tasks ORDER BY owner_id, id LIMIT 1`,
     `INSERT INTO jobs (owner_id, id, kind, entity_type, entity_id, created_at)
        SELECT owner_id, gen_random_uuid(), 'ensaio', 'tarefa', id, now() FROM tasks LIMIT 1`,
     `INSERT INTO external_operations
          (owner_id, id, kind, provider, connection_id, content, changed_channel, changed_at, proposed_at)
        SELECT owner_id, gen_random_uuid(), 'enviar', 'simulado', gen_random_uuid(), '{}', 'web', now(), now()
+         FROM accounts LIMIT 1`,
+    `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version,
+         changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'tarefas', 'prova', TRUE, 1, now(), 'web'
+         FROM accounts LIMIT 1`,
+    `INSERT INTO ai_usage (owner_id, id, month, requested_at, sources, reserved_cents,
+         tokens, cost_cents)
+       SELECT owner_id, gen_random_uuid(), '2026-03', now(), ARRAY['modulo:tarefas'], 1, 15, 1
          FROM accounts LIMIT 1`,
     `INSERT INTO storage_private.removal_queue (storage_key, remove_after)
        VALUES (gen_random_uuid(), now() + interval '1 day')`,
@@ -1038,6 +1051,48 @@ describe("a lista externa de exclusões", () => {
   });
 });
 
+it("descarta links de senha ainda válidos antes de liberar a base restaurada", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(
+    origem.base,
+    `INSERT INTO identity.password_recovery (token_hash, owner_id, expires_at)
+       SELECT repeat('r', 43), owner_id, now() + interval '1 hour'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+  );
+  await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+
+  const base = await restaurarEmBaseNova(armazem, 1);
+
+  expect(await cenario.sql(base, "SELECT token_hash FROM identity.password_recovery")).toEqual([]);
+});
+
+it("restaura um ponto anterior à tabela de links de senha", async () => {
+  const origem = await cenario.origem();
+  const { armazem } = destino();
+  await cenario.sql(origem.base, "DROP TABLE identity.password_recovery");
+  await cenario.sql(origem.base, "DELETE FROM migrations.applied WHERE name = $1", [
+    "202612261170_recuperacao_de_senha.sql",
+  ]);
+  await copiar({
+    origem: origem.servidor,
+    armazem,
+    armazenamento: cenario.arquivos,
+    agora: () => AGORA,
+  });
+
+  const base = await restaurarEmBaseNova(armazem, 1);
+
+  expect(
+    await cenario.sql(base, "SELECT to_regclass('identity.password_recovery') AS tabela"),
+  ).toEqual([{ tabela: null }]);
+});
+
 describe("exclusões e revogações posteriores à cópia", () => {
   it("não reaparecem, mesmo com o banco perdido", async () => {
     const origem = await cenario.origem();
@@ -1111,6 +1166,47 @@ describe("exclusões e revogações posteriores à cópia", () => {
     );
     expect(restam).toEqual([{ aparelhos: 0, aceites: 0, tokens: 0, links: 0 }]);
     await expect(cenario.entrar(base, "b@exemplo.invalid")).rejects.toThrow();
+  });
+
+  it("reaplica a revogação de IA posterior à cópia, sem afetar a permissão de outro titular", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [a, b] = await titulares(origem.servidor);
+    const id = "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a14";
+    await cenario.sql(
+      origem.base,
+      `INSERT INTO ai_permissions (owner_id, id, source_module, policy, enabled, version, changed_at, changed_channel)
+       VALUES ($1, $3, 'tarefas', 'prova', TRUE, 1, now(), 'web'),
+              ($2, $3, 'tarefas', 'prova', TRUE, 1, now(), 'web')`,
+      [a, b, id],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    await registrarExclusao(
+      armazem,
+      { kind: "ai_permission", owner_id: a as string, id, version: "2" },
+      DEPOIS(5),
+    );
+
+    const base = await restaurarEmBaseNova(armazem);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT enabled, version FROM ai_permissions WHERE owner_id = $1 AND id = $2",
+        [a, id],
+      ),
+    ).toEqual([{ enabled: false, version: 2 }]);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT enabled, version FROM ai_permissions WHERE owner_id = $1 AND id = $2",
+        [b, id],
+      ),
+    ).toEqual([{ enabled: true, version: 1 }]);
   });
 
   it("retira um aceite sem revogar o aparelho", async () => {
@@ -1793,7 +1889,7 @@ describe("quando a trilha não basta", () => {
   it.each([
     ["a origem voltou no tempo", "UPDATE recovery.state SET last_point = 'de-antes'"],
     ["o esquema mudou", "INSERT INTO migrations.applied (name, checksum) VALUES ('nova', 'x')"],
-    ["uma tabela foi esvaziada", "TRUNCATE tasks"],
+    ["uma tabela foi esvaziada", "TRUNCATE task_positions, tasks"],
   ])("faz outra completa quando %s", async (_caso, mudanca) => {
     const { origem, armazem } = await doisPontos();
     await cenario.sql(origem.base, mudanca);

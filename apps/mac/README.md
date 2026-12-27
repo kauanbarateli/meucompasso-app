@@ -8,7 +8,7 @@ O aplicativo de Mac: uma janela WebKit com as mesmas telas do navegador, instala
 | `Packages/ShellKit` | regras puras: a ponte ([`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md)), a política de navegação e o que o pacote entrega |
 | `Packages/DadosLocais` | o cliente da API pela rede nativa e a cópia local cifrada por titular |
 | `App/Sources/Casca` | janela, menus, WebKit e o ensaio |
-| `pacote/` | o que é instalado com o app: a casca do Mac em TypeScript, o registro das telas e a vitrine. Tela nova entra em `painel.ts`, aqui e na casca web |
+| `pacote/` | o que é instalado com o app: a casca do Mac em TypeScript, o registro das telas e a vitrine. Tela nova entra em `painel.tsx` e no registro da casca web |
 | `roteiro/` | o mesmo pacote com a ponte simulada, para o roteiro de navegador |
 | `scripts/` | montar, ensaiar, instalar, abrir, ver a situação e remover |
 
@@ -35,6 +35,14 @@ Atualizar, abrir ou remover uma instalação a partir de uma cópia pede as depe
 **Num Mac com o app instalado**, `instalar.sh` e `remover.sh` sem variáveis agem sobre ele. Os ensaios usam sempre destino, dados e portas próprios, e o ensaio com janela usa a porta 3257.
 
 Os dois ensaios de instalação só rodam quando pedidos. Cada etapa (`-t "etapa N:"`) cabe em uma vez na fila; o estado fica no disco e a última remove tudo.
+
+## Janela
+
+A janela tem mínimo de 900 × 600 pontos, lembra o tamanho e a posição e volta para um monitor presente ao reabrir. Os controles e a tela cheia são do macOS. O conteúdo e a barra lateral têm fundo sólido. No macOS 26 ou posterior, **Visualizar → Transparência da barra do título** alterna o vidro nativo do título. Reduzir transparência ou Aumentar contraste deixam o título sólido na hora, e o menu explica a restrição. Reduzir movimento desativa as animações configuráveis da janela. A escolha da transparência fica neste aparelho. O tema segue o sistema até a página informar Claro ou Grafite pela ponte.
+
+A prova de janela roda com `MC02_07_ENSAIO` na pasta de um app de ensaio isolado, `MC02_07_CAPTURAS` na pasta de saída e `MC02_07_MEDIDOR` no executável compilado a partir de `tests/medir-contraste.swift`. Rode `pnpm exec vitest run --project unidade --maxWorkers 1 apps/mac/tests/contraste-da-janela.test.ts` na fila de tela. O ensaio usa uma janela de fundo sintética, captura só pelo número da janela do app e registra as duas notificações do AppKit na ida e na volta da tela cheia. No macOS 15, o teste `testSistemaAnteriorCaiNoSolidoPelaDisponibilidadeRealDaAPI` cobre a variante sólida pela disponibilidade real do sistema.
+
+A contraprova de vidro usa `MC02_07_COMPOSTAS` como pasta de saída e roda `apps/mac/tests/contraste-com-fundo.test.ts` com o mesmo app e medidor. O ScreenCaptureKit recebe somente os dois números de janela do processo de ensaio. O roteiro confere a cor exposta do fundo e registra os RGB da barra longe do título e as seis razões de contraste.
 
 ## Entrada
 
@@ -101,6 +109,7 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 ## Segurança
 
 - O app roda isolado pelo macOS (App Sandbox), com as permissões de cliente e de servidor de rede, a segunda só para o retorno da entrada em `127.0.0.1`, e com o ambiente endurecido.
+- O [Drive no Mac](../../docs/adr/0054-transferir-arquivos-do-drive-no-mac.md) prevê permissão de leitura e gravação limitada ao que a pessoa escolher nos painéis nativos. Sem permissão de execução, acesso geral a Downloads ou acesso persistente.
 - A página só carrega o que veio no pacote, por `pacote://app/`, sem rede própria (`connect-src 'none'`). O endereço de uma tela, como `pacote://app/tarefas`, recebe a mesma página.
 - A ponte atende só o quadro principal dessa origem, com lista fechada de mensagens, campos, tipos e tamanho. O registro guarda só a classe da recusa.
 - Não há volta a um documento anterior: menu, gesto e histórico são recusados. Trocar de tela dentro da página continua valendo. Quando a conta muda, o app troca a janela web, e a página anterior e o histórico dela saem junto.
@@ -109,6 +118,7 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 - Quem fala com o serviço é o Swift. Resposta que repete um token é descartada antes de chegar à página. Com a conta de ensaio, a sessão fica só na memória; na entrada pelo navegador, o acesso fica no Chaveiro.
 - O pedido fica preso à conta da tela: com cookie ela vai em `x-app-account`; com o token do aparelho, o app confere antes de enviar. Se o acesso passar a ser de outra conta, nada da tela vai para ela.
 - Sessão recusada cobre a tela sem descartar o que está escrito, e, coberta, a janela aberta não fecha com Voltar nem Esc, e a tela não troca por baixo do aviso: dali a pessoa entra de novo pelo navegador, sem a página recarregar. A mesma conta devolve texto, janela e foco; outra conta faz o app trocar a janela web; cancelar, falhar ou ficar sem internet mantém a cobertura com o motivo. "Sair desta página" recarrega do começo, e o que não foi salvo se perde. Entrando pelo navegador, só a casca decide: com texto por salvar em janela ou tela, ela cobre; sem texto, abre a entrada. Com a conta de ensaio, o Swift entra de novo sozinho; a página só vê a recusa quando a conta é outra ou a entrada falha.
+- Quem já entrou antes da Biblioteca precisa entrar de novo pelo navegador e autorizar a leitura e a escrita de livros e registros. A nova autorização na mesma conta preserva os dados já guardados.
 - Não há página de aceite dentro do app. Com aceite pendente, ele cobre a tela e pausa toda a fila. A pessoa aceita no navegador. Ao voltar ao app, uma leitura real confirma o aceite antes de descobrir a tela e retomar o envio. "Já aceitei" também faz essa conferência. A trava vale igual, e só solta depois que as duas coberturas saíram. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente.
 
 ## Sem internet
@@ -147,6 +157,10 @@ A medida nativa e a decisão da cifra estão no [ADR 0037](../../docs/adr/0037-c
 A abertura offline do Painel será conferida no app instalado. A ponte entregará as tarefas
 em páginas abaixo de 1 MB, sempre da mesma leitura da cópia.
 
+Ao entrar pelo navegador, o app pede acesso para ver, criar e alterar compromissos. Um aparelho autorizado antes da chegada da Agenda precisa aceitar essas permissões ao entrar de novo.
+
+A Agenda precisa de rede para ler e gravar. Se a conexão cai, o bloco do Painel e a semana avisam. A janela aberta conserva o rascunho em memória e permite repetir um envio sem recibo quando a rede voltar.
+
 ## Assinatura
 
 Hoje a assinatura é local (`codesign --sign -`), sem conta da Apple: serve para este Mac. Em outro, o macOS recusa abrir o app baixado. O requisito é só o identificador, para uma versão nova ser o mesmo app.
@@ -166,3 +180,10 @@ Quando houver equipe na Apple:
 - Resposta acima de 1 MB é recusada como grande demais.
 - Aberto sem rede, o app só envia depois de o serviço responder uma vez.
 - Um `KILL` no `instalar.sh` não mata o que ele tinha mandado rodar (compilação, migração, `pg_restore`), e esses não seguram a trava. Rodar de novo com um deles ainda no ar não foi medido.
+
+### Prova humana do salvamento pelo painel
+
+1. No app assinado de ensaio, abra um PDF sintético no Drive.
+2. No painel, selecione um `prova.pdf` já existente em uma imagem de disco de teste e autorize a substituição.
+3. Confira se é o PDF novo e se `xattr -p com.apple.quarantine prova.pdf` confirma a marca no destino.
+4. Abra o PDF pelo Finder e anote se o macOS mostra um aviso.

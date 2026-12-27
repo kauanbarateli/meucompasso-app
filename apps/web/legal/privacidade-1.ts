@@ -42,6 +42,12 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
         },
         {
+          nome: "Seus eventos e reservas na Agenda",
+          paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar um compromisso da Agenda até o 30º dia após a exclusão. A limpeza diária apaga o compromisso em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Seus livros e seu histórico de leitura",
           paraQue: "Retomar o livro e acompanhar a página, o tempo e o ritmo de leitura.",
           prazo:
@@ -68,7 +74,7 @@ export default {
           nome: "Que você entrou",
           paraQue: "Manter você conectado. Não guardamos o endereço de rede nem o navegador.",
           prazo:
-            "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+            "A sessão vale por 30 dias sem uso. O registro vencido sai na limpeza diária, depois de um dia de folga.",
         },
       ],
     },
@@ -174,6 +180,17 @@ export default {
             "Enquanto a conta existir. Você pode restaurar uma tarefa até o 30º dia após a exclusão. A limpeza diária apaga a tarefa em até 33 dias após a exclusão.",
         },
         {
+          nome: "A ordem em que você organiza suas tarefas no quadro.",
+          paraQue: "Mostrar os cartões na ordem que você escolheu.",
+          prazo: "Até a tarefa ser apagada de vez ou a conta ser excluída.",
+        },
+        {
+          nome: "Título, local, descrição, categoria, horário, repetição e exceções de eventos na Agenda. Nas reservas, horário e identificador da tarefa ligada.",
+          paraQue: "Mostrar os compromissos da semana e permitir desfazer uma exclusão.",
+          prazo:
+            "Enquanto a conta existir. Você pode restaurar um compromisso da Agenda até o 30º dia após a exclusão. A limpeza diária apaga o compromisso em até 33 dias após a exclusão.",
+        },
+        {
           nome: "Os livros que você cadastrou: título, autor, edição e total de páginas.",
           paraQue: "Organizar a Biblioteca e mostrar a sua leitura atual.",
           prazo: "Até você excluir a conta.",
@@ -200,7 +217,12 @@ export default {
           nome: "Que você entrou: um código de sessão e a validade dele. Não guardamos o endereço de rede nem o navegador.",
           paraQue: "Manter você conectado sem pedir a senha a cada vez.",
           prazo:
-            "A sessão vale por 30 dias sem uso. O registro vencido ainda não é apagado sozinho: fica até a conta ser excluída.",
+            "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
+        },
+        {
+          nome: "O resumo do link de recuperação, a conta e o prazo.",
+          paraQue: "Conferir o link uma vez antes de definir uma nova senha.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
         },
         {
           nome: "Códigos temporários usados quando outro aplicativo pede para entrar na sua conta.",
@@ -336,6 +358,16 @@ export default {
         {
           nome: "Quando começou a etapa de desconectar serviços na exclusão da conta.",
           paraQue: "Impedir novas conexões e controlar o prazo de encerramento dos acessos.",
+          prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "As fontes que você autorizou para inteligência artificial e quando mudou a escolha.",
+          paraQue: "Usar só as fontes e as condições que você aceitou.",
+          prazo: "Até a conta ser excluída.",
+        },
+        {
+          nome: "A data, as fontes, a quantidade e o custo do uso da inteligência artificial.",
+          paraQue: "Conferir o uso de cada fonte e respeitar o teto mensal.",
           prazo: "Até a conta ser excluída.",
         },
         {

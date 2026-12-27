@@ -113,14 +113,6 @@ it.each([
     if (recusa === "antes") await motor.sincronizar();
     await mudarSituacao(motor, entityId, "done");
     if (reabre) await mudarSituacao(motor, entityId, "open");
-    const [vista] = (await motor.visao()).registros;
-    if (!vista) throw new Error("A tarefa desapareceu da visão local.");
-    await motor.registrar({
-      command: "editarTarefa",
-      entityId,
-      visto: vista,
-      changes: { description: "Texto final" },
-    });
     if (recusa === "depois") await motor.sincronizar();
 
     const { pendencias } = await motor.visao();
@@ -135,7 +127,7 @@ it.each([
     await motor.resolver(entityId, {
       tipo: "enviar",
       visto: criacao?.atual ?? null,
-      correcoes: { title: "Tarefa corrigida" },
+      correcoes: { title: "Tarefa corrigida", description: "Texto final" },
     });
     await motor.sincronizar();
 
@@ -209,7 +201,7 @@ it("depois de perder o recibo, só a confirmação repete o mesmo identificador"
   }
 });
 
-it("criação recusada usa título corrigido por edição na API", async () => {
+it("criação recusada usa título corrigido na API", async () => {
   const ambiente = await abrirAmbiente({
     modulos: [contaNoServidor, tarefasNoServidor],
     conta: contaNoServidor,
@@ -223,16 +215,12 @@ it("criação recusada usa título corrigido por edição na API", async () => {
       changes: { title: "x".repeat(201), description: "", due_on: null },
     });
     await motor.sincronizar();
-    const [vista] = (await motor.visao()).registros;
-    if (!vista) throw new Error("A tarefa desapareceu da visão local.");
-    await motor.registrar({
-      command: "editarTarefa",
-      entityId,
-      visto: vista,
-      changes: { title: "Corrigida" },
-    });
     const [presa] = (await motor.visao()).pendencias;
-    await motor.resolver(entityId, { tipo: "enviar", visto: presa?.atual ?? null });
+    await motor.resolver(entityId, {
+      tipo: "enviar",
+      visto: presa?.atual ?? null,
+      correcoes: { title: "Corrigida" },
+    });
     await motor.sincronizar();
     expect((await pessoa.consulta("listaDeTarefas")).corpo.data?.tarefas).toMatchObject([
       { id: entityId, title: "Corrigida" },

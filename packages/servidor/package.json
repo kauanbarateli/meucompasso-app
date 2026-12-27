@@ -17,9 +17,11 @@
   "dependencies": {
     "@app/base": "workspace:*",
     "@app/conectores": "workspace:*",
+    "@better-auth/kysely-adapter": "1.7.32",
     "@better-auth/oauth-provider": "1.7.32",
     "ajv": "8.20.0",
     "better-auth": "1.7.32",
+    "better-call": "1.4.6",
     "kysely": "0.29.10",
     "pg": "8.23.1",
     "sharp": "0.35.6",

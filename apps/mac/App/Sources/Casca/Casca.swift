@@ -1,3 +1,4 @@
+import DadosLocais
 import os
 import ShellKit
 import WebKit
@@ -9,6 +10,7 @@ import WebKit
 public final class Casca: NSObject {
     /// Troca quando a conta muda: quem precisa da janela web a pede aqui a cada vez.
     public private(set) var webView: WKWebView
+    var drive: DriveNoMac?
     private let pacote: Pacote
     private let dados: WKWebsiteDataStore
     /// A conta da última página que a perguntou.
@@ -58,6 +60,7 @@ public final class Casca: NSObject {
     /// A conta mudou: a página e o histórico dela saem junto com a janela web que os guardava.
     /// Esconder não bastaria, porque o que sobrasse poderia ser gravado na conta nova.
     private func descartarAPagina() {
+        drive?.invalidar()
         let antiga = webView
         antiga.configuration.userContentController.removeAllScriptMessageHandlers()
         (antiga.navigationDelegate, antiga.uiDelegate) = (nil, nil)
@@ -65,7 +68,9 @@ public final class Casca: NSObject {
         ligar()
         webView.pageZoom = antiga.pageZoom
         webView.frame = antiga.frame
-        if let janela = antiga.window, janela.contentView === antiga {
+        if let janela = antiga.window as? JanelaPrincipal {
+            janela.substituir(antiga, por: webView)
+        } else if let janela = antiga.window, janela.contentView === antiga {
             janela.contentView = webView
             janela.makeFirstResponder(webView)
         }
@@ -115,6 +120,12 @@ extension Casca: WKScriptMessageHandlerWithReply {
         case .success(.copia(let pedido)):
             guard quemPediu === webView, let copia else { return recusar(.tipoDesconhecido) }
             return (responder(await copia.responder(pedido, tela: tela)), nil)
+        case .success(.drive(let pedido)):
+            guard quemPediu === webView else { return recusar(.origemRecusada) }
+            guard let drive else {
+                return (Ponte.resposta(.falha(codigo: "indisponivel", mensagem: "Os arquivos ainda não estão disponíveis.")), nil)
+            }
+            return (responder(await drive.responder(pedido, tela: tela, janela: webView.window)), nil)
         case .success(.enviar(let operacao)):
             return (responder(await servico.enviar(operacao, tela: tela)), nil)
         case .success(.acesso):
@@ -189,7 +200,9 @@ extension Casca: WKNavigationDelegate, WKUIDelegate {
 
     /// Documento novo na janela: o que a tela anterior sabia da conta não vale para ele.
     public func webView(_ webView: WKWebView, didCommit navegacao: WKNavigation!) {
+        guard webView === self.webView else { return }
         tela += 1
+        drive?.invalidar()
     }
 
     /// Sem recarga automática: poderia repetir uma gravação em curso. ⌘R recarrega.

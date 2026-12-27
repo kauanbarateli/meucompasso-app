@@ -2,7 +2,12 @@
 
 /** O bloco "Tarefas de hoje" do Painel e o formulário da primeira tarefa. */
 import type { Fuso } from "@app/base/tempo";
-import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import {
+  criarOperacao,
+  FalhaDeDados,
+  FalhaGuardadaNaFila,
+  type Operacao,
+} from "@app/cliente/dados";
 import { useCliente, useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, ItemLista, Lista, TelaEstado } from "@app/ui";
 import {
@@ -297,6 +302,12 @@ function useEstadoDeTarefas(
           gravada = { ...comSituacao(gravada, status), version: recibo.version };
           mostrar(gravada);
         } catch (erro) {
+          if (erro instanceof FalhaGuardadaNaFila && erro.entityId === id) {
+            semRecibo.current.delete(id);
+            gravada = comSituacao(gravada, status);
+            mostrar(gravada);
+            continue;
+          }
           if (!gravarNoMac) semRecibo.current.set(id, operacao);
           const semSessao = erro instanceof FalhaDeDados && erro.codigo === "sem_sessao";
           falhou(semSessao ? erro.message : undefined);

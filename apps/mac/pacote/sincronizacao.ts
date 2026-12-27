@@ -165,6 +165,7 @@ export function criarSincronizacaoDoMac(
   return {
     ...ciclo,
     visao: motor.visao,
+    adotar: motor.adotar,
     resolver: motor.resolver,
     temLeituraConferida: () => armazem.transacao((tx) => Boolean(tx.marcos().ultimaLeitura)),
     fuso: (): Fuso => zona,

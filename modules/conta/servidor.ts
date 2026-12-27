@@ -5,7 +5,7 @@ import type { Banco } from "@app/servidor/banco";
 import type { Identidade } from "@app/servidor/identidade";
 import { definirServidor, type LeitorDeConta, type Transacao } from "@app/servidor/modulo";
 import { type Kysely, sql } from "kysely";
-import type { Cadastro } from "./contrato.ts";
+import { type Cadastro, RECUPERACAO_SEGUNDOS } from "./contrato.ts";
 import { type Conta, recusaDaSenha } from "./dominio.ts";
 import { type Aceite, gravarAceites } from "./lib/aceites.ts";
 import { inventario } from "./lib/inventario.ts";
@@ -172,4 +172,50 @@ export async function cadastrar(
   const { titular, cookies } = sessao;
   const aceitos = await aceitar(banco, titular, textos, { fuso: regiao, agora });
   return { situacao: "entrou", conta: titular, cookies, aceitos };
+}
+
+export async function solicitarRecuperacao(
+  {
+    identidade,
+    origem,
+    agora,
+    enviar,
+  }: {
+    identidade: Pick<Identidade, "senhas">;
+    origem: string;
+    agora: Instante;
+    enviar: (para: string, link: string) => void;
+  },
+  email: string,
+) {
+  const para = email.toLowerCase();
+  const token = await identidade.senhas.emitirRecuperacao(para, agora, RECUPERACAO_SEGUNDOS);
+  if (!token) return;
+  const link = new URL("/nova-senha", origem);
+  link.hash = token;
+  enviar(para, link.href);
+}
+
+export async function mudarSenha(
+  {
+    identidade,
+    agora,
+    enviar,
+  }: {
+    identidade: Pick<Identidade, "senhas">;
+    agora: Instante;
+    enviar?: ((para: string) => void) | undefined;
+  },
+  dados: { token: string; senha: string } | { pedido: Request; senhaAtual: string; senha: string },
+) {
+  const validar = (email: string) => recusaDaSenha(dados.senha, email, RECUSADAS);
+  const resultado = await ("token" in dados
+    ? identidade.senhas.redefinirSenha({ ...dados, agora }, validar)
+    : identidade.senhas.trocarSenha(
+        dados.pedido,
+        { senha: dados.senha, senhaAtual: dados.senhaAtual, agora },
+        validar,
+      ));
+  if (resultado.situacao === "trocada" && resultado.email) enviar?.(resultado.email);
+  return resultado;
 }

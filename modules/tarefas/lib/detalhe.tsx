@@ -15,6 +15,7 @@ import {
   type FormEvent,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -109,6 +110,14 @@ export function Detalhe({
   );
   useProtegerRascunho(alterados.length > 0);
 
+  // A resposta pode chegar depois de a pessoa começar a escrever.
+  const receberLeitura = useEffectEvent((tarefa: Tarefa) => {
+    if (aguardando.current || envioSemRecibo.current || fechamentoPendente) return;
+    if (tarefaVisivel && tarefa.version < tarefaVisivel.version) return;
+    if (alterados.length > 0 && tarefa.version === tarefaVisivel?.version) return;
+    mostrarLeitura(tarefa);
+  });
+
   useEffect(() => {
     if (!dialogo.current?.open) dialogo.current?.showModal();
   }, []);
@@ -123,9 +132,7 @@ export function Detalhe({
       .consultar("detalheDaTarefa", { id })
       .then((valor) => {
         if (!ativo) return;
-        const tarefa = valor as Tarefa;
-        setOriginal(tarefa);
-        setRascunho(valoresDe(tarefa));
+        receberLeitura(valor as Tarefa);
       })
       .catch((falha) => {
         if (!ativo) return;

@@ -62,6 +62,13 @@ export class FalhaDeDados extends Error {
   }
 }
 
+/** Envio sem resposta, guardado na fila da mesma conta para conferência. */
+export class FalhaGuardadaNaFila extends FalhaDeDados {
+  constructor(readonly entityId: string) {
+    super("guardado_na_fila", "Salvo neste aparelho. Confira o envio.");
+  }
+}
+
 export interface FontesDaOperacao {
   ids: GeradorDeIds;
   relogio: Relogio;

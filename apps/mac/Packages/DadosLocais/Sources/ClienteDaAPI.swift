@@ -52,6 +52,7 @@ public actor ClienteDaAPI: Servico {
     private let versoes: VersoesDoApp
     private let origem: String
     private let sessao: URLSession
+    private let sessaoDeFinalizacao: URLSession
     /// Depois de `app_desatualizado`, nada mais é enviado até o app ser trocado.
     private var desatualizado: ResultadoDoServico?
     /// A conta da sessão, dita pela entrada. Sessão e conta vivem só na memória, juntas.
@@ -94,6 +95,11 @@ public actor ClienteDaAPI: Servico {
         sessao.timeoutIntervalForResource = 15
         sessao.waitsForConnectivity = false
         self.sessao = URLSession(configuration: sessao, delegate: SemRedirecionar(), delegateQueue: nil)
+        let finalizacao = sessao.copy() as! URLSessionConfiguration
+        finalizacao.timeoutIntervalForRequest = 120
+        finalizacao.timeoutIntervalForResource = 120
+        self.sessaoDeFinalizacao = URLSession(
+            configuration: finalizacao, delegate: SemRedirecionar(), delegateQueue: nil)
     }
 
     public func consultar(_ nome: String, parametros: [String: String] = [:], tela: Int) async
@@ -174,6 +180,30 @@ public actor ClienteDaAPI: Servico {
         guard let conferida = LeitorDaCopia.codificarParaMotor(dados, pedido: consulta)
         else { return RespostaDoServico(Self.semResposta, hora: resposta.hora) }
         return RespostaDoServico(.dados(conferida), hora: resposta.hora)
+    }
+
+    enum RotaDeArquivo {
+        case reservar(Data)
+        case finalizar(Data)
+        case abrir(UUID)
+    }
+
+    /// Respostas de arquivos ficam na camada nativa, inclusive os endereços assinados.
+    func arquivo(_ rota: RotaDeArquivo, tela: Int) async -> RespostaDoServico {
+        if let desatualizado { return RespostaDoServico(desatualizado) }
+        let resposta: RespostaDoServico
+        switch rota {
+        case .reservar(let corpo):
+            resposta = await autenticado(pedido("POST", "/api/v1/arquivos/pedir", corpo), tela: tela, leitura: .arquivo)
+        case .finalizar(let corpo):
+            resposta = await autenticado(
+                pedido("POST", "/api/v1/arquivos/finalizar", corpo), tela: tela, leitura: .finalizacaoDeArquivo)
+        case .abrir(let id):
+            resposta = await autenticado(
+                pedido("GET", "/api/v1/arquivos/" + id.uuidString.lowercased()), tela: tela, leitura: .arquivo)
+        }
+        if case .falha("app_desatualizado", _) = resposta.resultado { desatualizado = resposta.resultado }
+        return resposta
     }
 
     private func pedido(_ metodo: String, _ caminho: String, _ corpo: Data? = nil) -> URLRequest {
@@ -358,7 +388,11 @@ public actor ClienteDaAPI: Servico {
         let dados: Data
         let resposta: URLResponse
         do {
-            (dados, resposta) = try await sessao.data(for: pedido)
+            if case .finalizacaoDeArquivo = leitura {
+                (dados, resposta) = try await sessaoDeFinalizacao.data(for: pedido)
+            } else {
+                (dados, resposta) = try await sessao.data(for: pedido)
+            }
         } catch let erro as URLError where Self.naoAlcancou.contains(erro.code) {
             return RespostaDoServico(Self.semInternet)
         } catch let erro as NSError where erro.domain == NSPOSIXErrorDomain && erro.code == Int(EPERM) {
@@ -386,6 +420,8 @@ public actor ClienteDaAPI: Servico {
         case consulta(RespostaDoContrato.Formato)
         case recibo
         case recebimento
+        case arquivo
+        case finalizacaoDeArquivo
         /// A entrada da conta de ensaio: fica no app e não segue para a página.
         case entrada
     }
@@ -408,7 +444,7 @@ public actor ClienteDaAPI: Servico {
             case .consulta(let formato): corpo["data"].flatMap(formato.ler)
             case .recibo: corpo["receipt"].flatMap(RespostaDoContrato.lerRecibo)
             case .recebimento: corpo
-            case .entrada: corpo["data"]
+            case .entrada, .arquivo, .finalizacaoDeArquivo: corpo["data"]
             }
         guard let valor,
             let json = try? JSONSerialization.data(

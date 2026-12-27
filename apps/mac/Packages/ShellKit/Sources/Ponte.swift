@@ -43,6 +43,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case cancelarEntrada
     case abrirAceite
     case copia(PedidoDaCopiaNaPonte)
+    case drive(PedidoDoDrive)
 }
 
 public enum Ponte {
@@ -54,11 +55,15 @@ public enum Ponte {
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        "detalheDaReserva": ["id": formatoDeIdentificador],
         "detalheDaTarefa": ["id": formatoDeIdentificador],
+        "detalheDoEvento": ["id": formatoDeIdentificador],
         "historicoDeLeitura": [
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],
-        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"]
+        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
+        "reservasDaTarefa": ["id": formatoDeIdentificador],
+        "semanaDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
     ]
 
     public static func ler(_ corpo: Any) -> Result<PedidoDaPonte, RecusaDaPonte> {
@@ -113,6 +118,9 @@ public enum Ponte {
         else { throw RecusaDaPonte.mensagemInvalida }
         guard bytes <= limite else { throw RecusaDaPonte.grandeDemais }
         guard pedido["contract"] as? String == contrato else { throw RecusaDaPonte.contratoDesconhecido }
+        if let tipo = pedido["type"] as? String, PedidoDoDrive.tipos.contains(tipo) {
+            return .drive(try PedidoDoDrive.ler(tipo, pedido))
+        }
         switch pedido["type"] as? String {
         case "consultar":
             let esperados: Set<String> = ["contract", "type", "name"]

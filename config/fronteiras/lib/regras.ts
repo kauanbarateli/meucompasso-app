@@ -27,6 +27,8 @@ export const MOTIVOS = {
   "tokens-visuais":
     "Cores e medidas visuais usam tokens semânticos; style só define propriedades personalizadas.",
   "import-nao-resolvido": "Import que não aponta para nada escapa das outras regras.",
+  "porta-unica-da-ia":
+    "O Assistente é o único consumidor do transporte de inteligência artificial.",
 } as const;
 
 export type Regra = keyof typeof MOTIVOS;
@@ -106,6 +108,11 @@ export const REGRAS_DE_IMPORT: IForbiddenRuleType[] = [
     "base-impura",
     { path: "^packages/base/", pathNot: "^packages/base/tests/" },
     { pathNot: "^packages/base/|^produto\\.json$" },
+  ),
+  regra(
+    "porta-unica-da-ia",
+    { pathNot: "^(modules/assistente/|packages/conectores/simulador-ia\\.ts$)" },
+    { path: "^(packages/conectores/ia|@app/conectores/ia)" },
   ),
   regra("import-nao-resolvido", {}, { couldNotResolve: true }),
 ];
