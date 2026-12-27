@@ -1,0 +1,4 @@
+provas/foco-tipos-clickup-volta-2 (2ad1e8319ee1de97778e5542e95f8dad07680dde): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 35 s
