@@ -1,22 +1,4 @@
-provas/foco-tipos-quadro-local (769abaaf7dbca16f5e8a4b1a7fd862e1340ac09e): VERMELHO
+provas/foco-tipos-quadro-local (0d3399b2ee9d61dd06104032a2204e8e31b187ac): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 22 s
-  $ tsc -b
-  $ biome check --error-on-warnings .
-  Checked 1455 files in 1155ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
-  ✖ sem-ciclos: modules/tarefas/interface.tsx → modules/tarefas/lib/lista.tsx
-    Dois arquivos não dependem um do outro.
-  ✖ tabela-de-portas: modules/tarefas/lib/lista.tsx → modules/tarefas/interface.tsx (alcançado a partir de interface.tsx)
-    Cada porta só importa o que a tabela de portas permite (AGENTS.md).
-  2 violação(ões) de fronteira.
-  [ELIFECYCLE] Command failed with exit code 1.
+tipos: success, 24 s
