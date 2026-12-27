@@ -1,13 +1,4 @@
-provas/foco-recarga-historico (c7a247dd430738c29e3ba3b53b0b34466908a62b): VERMELHO
-minutos: 1
+provas/foco-recarga-historico (eebe69a419260d7b4f140b5da583ba9853b66c92): VERDE
+minutos: 6
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 58 s, 0 passaram, 0 falharam, 0 pulados
-  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
-  ../../packages/cliente/interface.tsx(369,19): error TS2345: Argument of type '() => (() => boolean) | undefined' is not assignable to parameter of type 'EffectCallback'.
-  Type '(() => boolean) | undefined' is not assignable to type 'void | Destructor'.
-  Type '() => boolean' is not assignable to type 'void | Destructor'.
-  Type '() => boolean' is not assignable to type 'Destructor'.
-  Type 'boolean' is not assignable to type 'void | { [UNDEFINED_VOID_ONLY]: never; }'.
-  Failed to type check.
-  [ELIFECYCLE] Command failed with exit code 1.
-  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+foco: success, 353 s, 180 passaram, 0 falharam, 20 pulados
