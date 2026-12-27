@@ -1,0 +1,4 @@
+provas/so-mac-casca-sync-tipos (8a0d50264a9ff0374c6caa4120f6840fe70e5705): VERMELHO
+minutos: 0
+Só o Mac (roteiro-mac-casca): o Linux não rodou nesta rodada
+sem relatório: roteiro-mac-casca (não rodou: em geral, faltou máquina da Apple; mande de novo)
