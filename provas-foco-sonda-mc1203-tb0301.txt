@@ -1,0 +1,11 @@
+provas/foco-sonda-mc1203-tb0301 (76b0f9507e56985f24b7165b774b57da2d8e9bb0): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 29 s, 8 passaram, 2 falharam, 0 pulados
+  1x 4. HOJE FALHA: a leitura em partes percebe que o texto mudou no meio ⇒ AssertionError: expected false to be true // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-a.banco.test.ts:212:67 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompass
+  1x 5. HOJE FALHA: o recebimento e a recusa por antiguidade chegam ao diagnóstico, sem texto ⇒ AssertionError: expected [ null, null, null ] to deeply equal [ 'ok', 'ok', 'revisao_antiga' ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-a.banco.test.ts:223:55 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/
+  diferença: - true
+  diferença: + false
+  diferença: -   "ok",
+  diferença: -   "revisao_antiga",
+  diferença: +   null,
