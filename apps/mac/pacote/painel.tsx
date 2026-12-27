@@ -1,4 +1,7 @@
 /** O registro das telas do app de Mac: módulo novo entra com uma linha. */
+import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import { AjustesDeIa } from "@app/assistente/interface";
+import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
 import {
@@ -8,11 +11,23 @@ import {
   type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
-import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/tarefas/interface";
+import {
+  type AcaoRegistradaDaTarefa,
+  blocoDeTarefasDeHoje,
+  ContadorDeTarefas,
+  ListaDeTarefas,
+} from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
 import { createElement } from "react";
+import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
 
-export const BLOCOS: readonly BlocoDoPainel[] = [blocoDeTarefasDeHoje];
+export const BLOCOS: readonly BlocoDoPainel[] = [
+  blocoDeTarefasDeHoje,
+  blocoDoDriveNoMac,
+  blocoDeLeituraAtual,
+  blocoDaAgenda,
+];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
 
 const TelaPainel = () => {
   const { dados, erro } = useMinhaConta();
@@ -61,6 +76,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     precisaDeInternet: false,
     Secao: ConexoesNoMac,
   },
+  {
+    id: "inteligencia-artificial",
+    modulo: "assistente",
+    titulo: "Inteligência artificial",
+    icone: "permissao",
+    endereco: "/ajustes/inteligencia-artificial",
+    lugar: { coluna: "larga", ordem: 6 },
+    precisaDeInternet: true,
+    Secao: AjustesDeIa,
+  },
 ];
 
 export const TELAS: readonly TelaRegistrada[] = [
@@ -73,4 +98,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     Tela: TelaTarefas,
     Contador: ContadorDeTarefas,
   },
+  telaDaAgenda,
+  {
+    id: "biblioteca",
+    titulo: "Biblioteca",
+    endereco: "/biblioteca",
+    icone: "biblioteca",
+    Tela: Biblioteca,
+  },
+  { id: "drive", titulo: "Drive", endereco: "/drive", icone: "drive", Tela: DriveMac },
 ];

@@ -144,7 +144,7 @@ export function CalendariosVisiveis({
           </Botao>
         </>
       ) : lista === null ? (
-        <Esqueleto rotulo="Carregando calendários…" />
+        <Esqueleto rotulo="Buscando calendários…" />
       ) : lista.length ? (
         <>
           {!lista.some(visivel) && <p>Nenhum calendário visível.</p>}

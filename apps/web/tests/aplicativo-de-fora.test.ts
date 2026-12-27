@@ -16,51 +16,91 @@ const nomes = (reservada: boolean) =>
     .map(([nome]) => nome)
     .sort();
 
-it("é só do aplicativo mexer em serviço conectado e apagar arquivo de vez", () => {
+it("reserva ao aplicativo as permissões da IA, as conexões, o esvaziamento da lixeira e a organização do quadro", () => {
   expect(nomes(true)).toEqual([
+    "ajustesDeIa",
+    "alterarFonteDaIa",
+    "autorizarFonteDaIa",
     "calendariosDoGoogle",
     "contasConectadas",
     "desconectarServico",
     "escolherCalendarioDoGoogle",
     "esvaziarLixeiraDoDrive",
+    "moverTarefa",
   ]);
 });
 
 it("o app de Mac não pede acesso a módulo que não tem tela nele", () => {
   expect(CAPACIDADES_DOS_APLICATIVOS.map((capacidade) => capacidade.nome)).toEqual([
+    "assistente.ler",
+    "assistente.escrever",
     "conta.ler",
     "tarefas.ler",
     "tarefas.escrever",
+    "agenda.ler",
+    "agenda.escrever",
+    "biblioteca.ler",
+    "biblioteca.escrever",
+    "arquivos:ler",
+    "arquivos:escrever",
   ]);
 });
 
-it("o que um cliente de fora alcança é o conteúdo de Tarefas, Biblioteca, Drive e Conta", () => {
+it("o app do Mac pede as capacidades exatas do Drive", () => {
+  const permitidas = new Set(CAPACIDADES_DOS_APLICATIVOS.map(({ nome }) => nome));
+  for (const nome of [
+    "drive",
+    "criarPasta",
+    "registrarEnvioDoDrive",
+    "editarItemDoDrive",
+    "excluirItemDoDrive",
+  ]) {
+    const operacao = operacoes.find(([registrada]) => registrada === nome)?.[1];
+    expect(permitidas.has(operacao?.capacidade ?? ""), nome).toBe(true);
+  }
+});
+
+it("o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Biblioteca, Drive e Conta", () => {
   expect(nomes(false)).toEqual([
+    "agendaDoPainel",
     "cancelarTarefa",
     "concluirTarefa",
     "corrigirRegistroDeLeitura",
+    "criarEvento",
     "criarLivro",
     "criarPasta",
+    "criarReserva",
     "criarTarefa",
     "desfazerExclusaoDeLeitura",
+    "detalheDaReserva",
     "detalheDaTarefa",
+    "detalheDoEvento",
     "drive",
+    "editarEvento",
     "editarItemDoDrive",
+    "editarOcorrencia",
     "editarTarefa",
+    "excluirEvento",
     "excluirItemDoDrive",
     "excluirRegistroDeLeitura",
+    "excluirReserva",
     "excluirTarefa",
     "historicoDeLeitura",
     "iniciarTarefa",
     "leituraAtual",
     "listaDeTarefas",
     "minhaConta",
+    "moverReserva",
     "pausarTarefa",
     "reabrirTarefa",
     "registrarEnvioDoDrive",
     "registrarLeitura",
+    "reservasDaTarefa",
+    "restaurarEvento",
+    "restaurarReserva",
     "restaurarTarefa",
     "resumoDaBiblioteca",
+    "semanaDaAgenda",
     "tarefasDeHoje",
   ]);
 });

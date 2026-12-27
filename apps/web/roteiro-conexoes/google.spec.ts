@@ -186,3 +186,42 @@ test("escolhe os calendários do Google e foca o alerta de gravação com a caix
   await expect(calendario).toBeChecked();
   await expect(alerta).toHaveCount(0);
 });
+
+test("depois de permitir a Agenda aguarda a lista e a relê automaticamente", async ({ page }) => {
+  await entrar(page, await criarConta());
+  await page.goto(AJUSTES);
+  await page.getByRole("button", { name: "Conectar serviço", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Google", exact: true }).click();
+  await conceder(page, "Conceder tudo");
+  const linha = page.getByRole("button", { name: /Google · Conta 1/ });
+  await linha.click();
+  let detalhe = page.getByRole("dialog", { name: "Google" });
+  await expect(detalhe.getByRole("checkbox", { name: "Agenda pessoal" })).toBeVisible();
+  await detalhe.getByRole("button", { name: "Reconectar" }).click();
+  await conceder(page, "Conceder só a identidade");
+  await linha.click();
+  detalhe = page.getByRole("dialog", { name: "Google" });
+  await detalhe.getByRole("button", { name: "Reconectar" }).click();
+  let buscando = true;
+  let leituras = 0;
+  await page.route("**/api/v1/consultas/contasConectadas", async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    if (buscando) {
+      for (const conexao of corpo.data.conexoes) conexao.atualizadaEm = null;
+    }
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+  await page.route("**/api/v1/consultas/calendariosDoGoogle**", async (rota) => {
+    leituras += 1;
+    await rota.continue();
+  });
+  await conceder(page, "Conceder tudo");
+  await linha.click();
+  detalhe = page.getByRole("dialog", { name: "Google" });
+  await expect(detalhe.getByText("Nenhum calendário nesta conta.")).toHaveCount(0);
+  await expect(detalhe.getByText(/buscando calendários/i)).toBeVisible();
+  buscando = false;
+  await expect(detalhe.getByRole("checkbox", { name: "Agenda pessoal" })).toBeVisible();
+  expect(leituras).toBeGreaterThan(0);
+});

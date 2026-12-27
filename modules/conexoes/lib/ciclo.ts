@@ -40,7 +40,7 @@ export const RENOVAR = "renovarConexao";
 const REVOGAR = "revogarConexao";
 const APAGAR_COPIA = "apagarCopiaDeConexao";
 const FOLGA_MS = 60_000;
-type Tipo = typeof RENOVAR | typeof REVOGAR | typeof APAGAR_COPIA;
+type Tipo = typeof RENOVAR | typeof REVOGAR | typeof APAGAR_COPIA | typeof LISTAR_CALENDARIOS;
 
 export async function garantirRevogacao(fontes: FontesDoModulo, contexto: Contexto, id: Id) {
   if (!(await temTrabalhoVivo(contexto, id, REVOGAR))) {
@@ -377,7 +377,7 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
       if (tipo === APAGAR_COPIA) return apagarCopia(fontes, contexto, conexao);
       if (preparado?.tipo === LISTAR_CALENDARIOS) {
         if (conexao.servico !== GOOGLE || !aceitaResultado(conexao, preparado.geracao)) return;
-        if (preparado.lista)
+        if (preparado.lista) {
           await publicarCalendariosDoGoogle(
             fontes.ids,
             contexto,
@@ -385,7 +385,26 @@ export function trabalhoDasConexoes(fontes: FontesDoModulo): Trabalho<Preparado>
             preparado.geracao,
             preparado.lista,
           );
-        else await aplicarOcorrencia(fontes, contexto, conexao, { tipo: "falhou_por_enquanto" });
+          await contexto.banco
+            .updateTable("connections")
+            .set({ retry_count: 0 })
+            .where("owner_id", "=", contexto.titular)
+            .where("id", "=", id)
+            .execute();
+        } else if (preparado.credencialRejeitada) {
+          const credencial = await lerCredencial(fontes.segredos, contexto, id);
+          if (credencial) {
+            const imediata = { ...credencial, renovarEm: contexto.agora };
+            await fontes.segredos.guardar(contexto.banco, contexto.titular, id, imediata);
+            await planejarRenovacao(fontes, contexto, id, imediata);
+          } else {
+            await aplicarOcorrencia(fontes, contexto, conexao, { tipo: "falhou_por_enquanto" });
+            await reagendar(fontes, contexto, conexao, LISTAR_CALENDARIOS);
+          }
+        } else {
+          await aplicarOcorrencia(fontes, contexto, conexao, { tipo: "falhou_por_enquanto" });
+          await reagendar(fontes, contexto, conexao, LISTAR_CALENDARIOS);
+        }
         return;
       }
       if (

@@ -1,6 +1,12 @@
 export const ESCOPO_DE_CALENDARIOS_GOOGLE =
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 
+export class CredencialRejeitadaPeloGoogle extends Error {
+  constructor() {
+    super("Não foi possível consultar os calendários do Google.");
+  }
+}
+
 export interface CalendarioDoGoogle {
   id: string;
   nome: string;
@@ -65,6 +71,7 @@ export async function listarCalendariosDoGoogle({
           signal: sinal,
         }),
       );
+      if (resposta.status === 401) throw new CredencialRejeitadaPeloGoogle();
       if (!resposta.ok) throw new Error();
       const lida = lerPagina(await resposta.json());
       sinal.throwIfAborted();
@@ -73,7 +80,8 @@ export async function listarCalendariosDoGoogle({
     } while (pagina);
 
     return calendarios;
-  } catch {
+  } catch (erro) {
+    if (erro instanceof CredencialRejeitadaPeloGoogle) throw erro;
     // O provedor e o transporte podem repetir os dados recebidos na mensagem de erro.
     throw new Error("Não foi possível consultar os calendários do Google.");
   }

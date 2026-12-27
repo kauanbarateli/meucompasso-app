@@ -4,6 +4,7 @@ import { instante } from "@app/base/tempo";
 import type { Autorizador } from "@app/conectores/autorizacao";
 import {
   type CalendarioDoGoogle,
+  CredencialRejeitadaPeloGoogle,
   ESCOPO_DE_CALENDARIOS_GOOGLE,
   listarCalendariosDoGoogle,
 } from "@app/conectores/google/calendarios";
@@ -94,9 +95,16 @@ export type ListaPreparada = {
   tipo: typeof LISTAR_CALENDARIOS;
   geracao: number;
   lista: CalendarioDoGoogle[] | null;
+  credencialRejeitada: boolean;
 };
 
-const respostaDaLista = z.array(z.object({ id: z.string().min(1), nome: z.string().min(1) }));
+const respostaDaLista = z.discriminatedUnion("situacao", [
+  z.object({
+    situacao: z.literal("lista"),
+    lista: z.array(z.object({ id: z.string().min(1), nome: z.string().min(1) })),
+  }),
+  z.object({ situacao: z.literal("credencial_rejeitada") }),
+]);
 
 export async function prepararListaDoGoogle(
   fontes: FontesDoModulo,
@@ -119,10 +127,23 @@ export async function prepararListaDoGoogle(
         provedor,
         "listar_calendarios",
         fontes,
-        (sinal) => listar(acesso, sinal),
+        async (sinal) => {
+          try {
+            return { situacao: "lista", lista: await listar(acesso, sinal) };
+          } catch (erro) {
+            if (erro instanceof CredencialRejeitadaPeloGoogle)
+              return { situacao: "credencial_rejeitada" };
+            throw erro;
+          }
+        },
         respostaDaLista,
       );
-      preparada = { tipo: LISTAR_CALENDARIOS, geracao, lista };
+      preparada = {
+        tipo: LISTAR_CALENDARIOS,
+        geracao,
+        lista: lista?.situacao === "lista" ? lista.lista : null,
+        credencialRejeitada: lista?.situacao === "credencial_rejeitada",
+      };
     },
   );
   return preparada;

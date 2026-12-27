@@ -1,1 +1,1 @@
-{"testes": ["apps/web/tests/conexoes/prazo-calendarios.banco.test.ts", "apps/web/tests/conexoes/calendarios-google.banco.test.ts", "packages/conectores/tests/google-calendarios.test.ts", "apps/web/tests/textos.test.ts"]}
+{"testes": ["apps/web/tests/conexoes", "packages/conectores/tests/google-autorizacao.test.ts", "apps/web/tests/isolamento.banco.test.ts"]}

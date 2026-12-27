@@ -1,8 +1,6 @@
 import type { Id } from "@app/base/identificadores";
-import { fuso } from "@app/base/tempo";
 import { criarGoogleSimulado } from "@app/conectores/google/simulador";
 import { provedorDoGoogle } from "@app/conexoes/servidor";
-import type { Contexto } from "@app/servidor/modulo";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { type Bancada, conta, montarBancada, type Pessoa } from "./apoio.ts";
 
@@ -30,16 +28,6 @@ beforeEach(async () => {
   ]);
 });
 afterEach(() => bancada?.fechar());
-
-const naConta = <T>(pessoa: Pessoa, fazer: (contexto: Contexto) => Promise<T>) =>
-  bancada.ambiente.banco.comoPessoa(pessoa.titular, (banco) =>
-    fazer({
-      banco,
-      titular: pessoa.titular,
-      fuso: fuso("America/Sao_Paulo"),
-      agora: bancada.ambiente.relogio.agora(),
-    }),
-  );
 
 async function autorizar(pessoa: Pessoa, id: string, alvo?: Id, escopos?: string[]) {
   const endereco = await bancada.abrir(pessoa, GOOGLE, alvo);

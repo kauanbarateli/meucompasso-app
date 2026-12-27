@@ -39,6 +39,7 @@ export interface Envio {
   pasta: string | null;
   progresso: number;
   falha?: string;
+  mensagem?: string;
   nomeRepetido?: boolean;
   podeTentarDeNovo?: boolean;
   item?: string;
@@ -84,7 +85,7 @@ function finalidade(arquivo: File) {
 }
 
 export function useEnvios(
-  porta: PortaDeArquivos,
+  porta: PortaDeArquivos | null,
   novoId: () => string,
   registrar: (id: string, nome: string, pasta: string | null) => Promise<void>,
   desistir: (id: string) => Promise<void>,
@@ -107,7 +108,7 @@ export function useEnvios(
       anteriores.map((linha) => (linha.chave === chave ? { ...linha, ...mudanca } : linha)),
     );
 
-  async function reservar(tentativa: Tentativa, signal: AbortSignal) {
+  async function reservar(porta: PortaDeArquivos, tentativa: Tentativa, signal: AbortSignal) {
     const { arquivo } = tentativa;
     const purpose = finalidade(arquivo);
     const bytes = await arquivo.arrayBuffer();
@@ -131,7 +132,7 @@ export function useEnvios(
 
   async function iniciar(tentativa: Tentativa) {
     const { arquivo, pasta, chave } = tentativa;
-    if (emAndamento.current.has(chave)) return;
+    if (!porta || emAndamento.current.has(chave)) return;
     const controle = new AbortController();
     const { signal } = controle;
     emAndamento.current.set(chave, controle);
@@ -147,7 +148,7 @@ export function useEnvios(
     ]);
     try {
       const reserva: Awaited<ReturnType<PortaDeArquivos["pedir"]>> =
-        tentativa.enviado ?? (await reservar(tentativa, signal));
+        tentativa.enviado ?? (await reservar(porta, tentativa, signal));
       signal.throwIfAborted();
       if (!tentativa.item) {
         await registrar(reserva.id, tentativa.nome, pasta);

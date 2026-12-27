@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Autorizador, Concessao } from "../autorizacao.ts";
 import { ESCOPO_DE_CALENDARIOS_GOOGLE } from "./calendarios.ts";
 
@@ -51,7 +52,7 @@ export function escoposDeAutorizacaoGoogle(escopos: readonly string[]) {
 }
 
 /** Só recebe o ID token da resposta HTTPS autenticada do endpoint de troca. */
-function lerIdentidade(idToken: unknown, cliente: string, agoraMs: number) {
+function lerIdentidade(idToken: unknown, cliente: string, agoraMs: number, nonce: string) {
   if (typeof idToken !== "string") return null;
   const partes = idToken.split(".");
   if (partes.length !== 3 || partes.some((parte) => !/^[A-Za-z0-9_-]+$/.test(parte))) return null;
@@ -77,6 +78,7 @@ function lerIdentidade(idToken: unknown, cliente: string, agoraMs: number) {
     )
       return null;
 
+    if (dados.nonce !== nonce) return null;
     const id = dados.sub;
     if (typeof id !== "string" || !/^[\x21-\x7e]{1,255}$/.test(id)) return null;
     const email = texto(dados.email);
@@ -133,6 +135,7 @@ export function criarAutorizadorGoogle({
         response_type: "code",
         state: estado,
         code_challenge: desafio,
+        nonce: desafio,
         code_challenge_method: "S256",
         access_type: "offline",
         prompt: "consent select_account",
@@ -156,7 +159,8 @@ export function criarAutorizadorGoogle({
         if (!resposta.ok) throw new Error();
         const dados = objeto(await resposta.json());
         const recebida = credencial(dados);
-        const identidade = lerIdentidade(dados.id_token, cliente, agora());
+        const nonce = createHash("sha256").update(verificador).digest("base64url");
+        const identidade = lerIdentidade(dados.id_token, cliente, agora(), nonce);
         // A troca já emitiu acesso. A camada que chamou ainda precisa dar destino a ele.
         if (!identidade) return { situacao: "identidade_indisponivel", ...recebida };
         return {
