@@ -1,0 +1,4 @@
+provas/foco-icone-telas-505 (6a7077c8da41846bb6c15c241de0e1e4e9e29f31): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 117 s, 22 passaram, 0 falharam, 2 pulados
