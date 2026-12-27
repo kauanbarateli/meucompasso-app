@@ -56,7 +56,8 @@ package final class DriveNoMac {
         abrir?.cancel()
         escolhas.removeAll()
         for envio in transferencias.values {
-            envio.tarefa?.cancel()
+            if let tarefa = envio.tarefa { tarefa.cancel() }
+            else { envio.soltarCopia() }
         }
         transferencias.removeAll()
     }
@@ -228,14 +229,22 @@ package final class DriveNoMac {
         try await transporte.baixar(fresco, para: reserva.arquivo)
         try Task.checkCancellation()
         guard geracao == atual else { throw FalhaDoDrive.invalido }
-        try QuarentenaDoDrive.salvar(reserva.arquivo, em: destino, substituir: escolha.existe, escolha: escolha)
+        let salvamento = Task.detached(priority: .utility) {
+            try Task.checkCancellation()
+            try QuarentenaDoDrive.salvar(reserva.arquivo, em: destino, substituir: escolha.existe, escolha: escolha)
+        }
+        try await withTaskCancellationHandler {
+            try await salvamento.value
+        } onCancel: {
+            salvamento.cancel()
+        }
     }
 
     private func leitura(_ id: UUID, tela: Int) async throws -> DriveTransporte.Leitura {
         let resposta = await cliente.arquivo(.abrir(id), tela: tela)
         let dados = try FalhaDoDrive.doServico(resposta)
         let leitura = try JSONDecoder().decode(DriveTransporte.Leitura.self, from: dados)
-        guard leitura.id == idDoDrive(id), (1...leitura.type.limiteDeBytes).contains(leitura.size)
+        guard leitura.id == idDoDrive(id), (1...TipoDoDrive.limiteDoArquivoGuardado).contains(leitura.size)
         else { throw FalhaDoDrive.integridade }
         return leitura
     }
@@ -261,6 +270,7 @@ package final class DriveNoMac {
         }
         if let erro = erro as? QuarentenaDoDrive.Recusa {
             switch erro {
+            case .disco: return .disco
             case .volumeIncompativel:
                 return FalhaDoDrive(codigo: "outro_disco",
                     mensagem: "Este disco não permite guardar o arquivo com segurança. Escolha outro disco.")
@@ -270,7 +280,15 @@ package final class DriveNoMac {
             default: return .quarentena
             }
         }
-        if let cota = erro as? CotaDoDrive.Recusa { return cota == .selecao ? .escolha : .disco }
+        if let cota = erro as? CotaDoDrive.Recusa {
+            switch cota {
+            case .selecao, .tamanho: return .escolha
+            case .aguardarVaga:
+                return FalhaDoDrive(codigo: "aguarde", mensagem: "Aguarde uma vaga para continuar.")
+            case .disco: return .disco
+            case .temporario: return .resposta
+            }
+        }
         if erro is DestinoDoDrive.Recusa { return .indisponivel }
         if let erro = erro as? URLError, [.notConnectedToInternet, .networkConnectionLost].contains(erro.code) {
             return FalhaDoDrive(codigo: "sem_internet", mensagem: "Sem internet. Confira a conexão e tente de novo.")

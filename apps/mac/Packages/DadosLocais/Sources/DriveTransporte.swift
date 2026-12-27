@@ -58,13 +58,15 @@ struct DriveTransporte: Sendable {
 
     init(destino: DestinoDoDrive, configurar: () -> URLSessionConfiguration = { .ephemeral }) {
         self.destino = destino
-        self.envio = Self.sessao(configurar(), prazo: 900)
-        self.leitura = Self.sessao(configurar(), prazo: 60)
+        self.envio = Self.sessao(configurar(), inatividade: 900, total: 900)
+        self.leitura = Self.sessao(configurar(), inatividade: 60, total: 1_800)
     }
 
-    private static func sessao(_ sessao: URLSessionConfiguration, prazo: TimeInterval) -> URLSession {
-        sessao.timeoutIntervalForRequest = prazo
-        sessao.timeoutIntervalForResource = prazo
+    private static func sessao(
+        _ sessao: URLSessionConfiguration, inatividade: TimeInterval, total: TimeInterval
+    ) -> URLSession {
+        sessao.timeoutIntervalForRequest = inatividade
+        sessao.timeoutIntervalForResource = total
         sessao.waitsForConnectivity = false
         sessao.httpShouldSetCookies = false
         sessao.httpCookieStorage = nil
@@ -90,7 +92,7 @@ struct DriveTransporte: Sendable {
     }
 
     func baixar(_ arquivo: Leitura, para temporario: URL) async throws {
-        guard (1...arquivo.type.limiteDeBytes).contains(arquivo.size),
+        guard (1...TipoDoDrive.limiteDoArquivoGuardado).contains(arquivo.size),
             arquivo.sha256.range(of: #"\A[0-9a-f]{64}\z"#, options: .regularExpression) != nil
         else { throw FalhaDoDrive.integridade }
         let pedido = try destino.pedido(arquivo.url, para: .ler, cabecalhos: [:])
