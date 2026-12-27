@@ -1,0 +1,50 @@
+/** Os formatos do que a busca recebe e responde. */
+import { z } from "zod";
+import { TAMANHO_DO_TERMO } from "./dominio.ts";
+
+const tipo = z.string().regex(/^[a-z0-9_]{1,40}$/);
+const id = z.uuid().toLowerCase();
+
+export const filtroDaBusca = z.strictObject({
+  termo: z.string().max(TAMANHO_DO_TERMO),
+  /** Um grupo só, com mais itens: é o "Ver mais". */
+  grupo: tipo.optional(),
+});
+export const semEntrada = z.strictObject({});
+export const abertura = z.strictObject({ record_type: tipo, record_id: id });
+
+const parte = z.strictObject({ texto: z.string(), destaque: z.boolean() });
+const destino = z.strictObject({
+  tela: z.string().regex(/^\/[a-z-]*$/),
+  parametro: z.string().regex(/^[a-z]{1,20}$/),
+});
+/** "voce": desativado em Ajustes. "operacao": desligado no serviço. */
+const desativado = z.strictObject({ nome: z.string(), por: z.enum(["voce", "operacao"]) });
+
+export const respostaDaBusca = z.strictObject({
+  grupos: z.array(
+    z.strictObject({
+      tipo,
+      nome: z.string(),
+      destino,
+      mais: z.boolean(),
+      itens: z.array(
+        z.strictObject({
+          id,
+          titulo: z.array(parte),
+          trecho: z.array(parte),
+          origem: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+  desativados: z.array(desativado),
+  /** Há registro que o índice ainda não leu. */
+  preparando: z.boolean(),
+});
+export type RespostaDaBusca = z.infer<typeof respostaDaBusca>;
+
+export const respostaDosRecentes = z.strictObject({
+  itens: z.array(z.strictObject({ tipo, grupo: z.string(), destino, id, titulo: z.string() })),
+});
+export type RespostaDosRecentes = z.infer<typeof respostaDosRecentes>;
