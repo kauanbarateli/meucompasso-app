@@ -1,0 +1,8 @@
+{
+  "contract": "ponte-mac/v1",
+  "ok": false,
+  "error": {
+    "code": "grande_demais",
+    "message": "A resposta é grande demais para abrir aqui."
+  }
+}
