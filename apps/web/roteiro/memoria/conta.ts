@@ -34,6 +34,7 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
         nome: "Clara Sintética",
         email: "clara@exemplo.invalid",
         fuso: fuso ?? "America/Sao_Paulo",
+        aparencia: { theme: "sistema", transparency: true, reduce_motion: false, version: 1 },
       });
     },
   };

@@ -4,7 +4,7 @@ import { fuso, nomeDoFuso } from "@app/base/tempo";
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
-import type { MouseEventHandler, ReactNode } from "react";
+import { type MouseEventHandler, type ReactNode, useEffect } from "react";
 import { respostaMinhaConta } from "./contrato.ts";
 import "./lib/conta.css";
 
@@ -22,6 +22,14 @@ export function useMinhaConta() {
     validar: validarMinhaConta,
   });
   const conta = consulta.dados;
+  useEffect(() => {
+    if (!conta) return;
+    aplicarAparencia(document.documentElement, {
+      tema: conta.aparencia.theme,
+      transparencia: conta.aparencia.transparency,
+      reduzirMovimento: conta.aparencia.reduce_motion,
+    });
+  }, [conta]);
   let regiao = null;
   try {
     if (conta) regiao = fuso(conta.fuso);
