@@ -1,0 +1,22 @@
+# Entrar e criar conta dentro do aplicativo
+
+**Aceito.** Muda uma decisão do [ADR 0029](0029-aparelho-com-vida-propria.md): o app de Mac passa a entrar na própria janela. O navegador continua como alternativa, para quem usa o gerenciador de senhas nele, e para o Google, a chave do ClickUp e a exclusão da conta.
+
+## Decisão
+
+Rotas próprias do aplicativo (`/api/aplicativo/*`) conferem a senha e devolvem um **código de uso único**, preso ao PKCE do app. O par do aparelho sai na troca que já existe, com o mesmo registro de aparelho, Chaveiro e renovação.
+
+Cada rota chama por dentro a mesma rota da web. Limite de senha, desafio, cota de cadastro, senha vazada, aceite e versão mínima são os de lá, sem segunda regra e sem limite mudado.
+
+A alternativa (o Swift refazer os passos do navegador com uma sessão que não persiste) reusaria as mesmas rotas, mas poria cookie, página de aceite e redirecionamentos dentro do app, que teria de ler HTML.
+
+## Ameaça, motivo e limite
+
+- **Página da web usando a rota.** O pedido com `Origin`, `Cookie`, `Authorization` ou `Sec-Fetch-*` é recusado; o navegador manda `Origin` em todo POST. **Limite:** um programa nativo imita o app. Contra ele valem a senha, o desafio e os limites, os mesmos de quem abre o site.
+- **Senha no caminho.** Vai da página ao Swift pelo canal privado da ponte e do Swift ao serviço, só na origem fechada. Não entra em fila, banco local, registro, diagnóstico, erro nem endereço. **Limite:** quem digita na janela do app confia no app; o navegador mostrava o endereço do serviço, o app não.
+- **Código interceptado.** Não serve sem o verificador, que não sai do Swift. O endereço de retorno é fixo e ninguém ouve nele.
+- **Sem tela de aceite do aplicativo.** Digitar a senha no próprio app é o aceite, e as capacidades são as mesmas da lista fechada. A tela do app deve dizer que ele abre o Cofre quando a conta tiver acesso. Outros clientes e agentes continuam com a tela.
+- **Sessão da entrada.** O cookie nunca sai do serviço. Quando não vira código, a sessão é encerrada. **Limite:** quando vira, ela fica no banco, sem dono do cookie, até vencer (30 dias) ou a senha mudar; encerrá-la antes da troca invalidaria o código.
+- **Conta que não existe e senha errada** dão a mesma resposta, pela mesma rota da web.
+- **Resposta perdida no cadastro.** Repetir com o mesmo e-mail e senha entra na mesma conta.
+- **Conta suspensa** (exclusão pedida) não entra pelo app: desistir é no navegador.
