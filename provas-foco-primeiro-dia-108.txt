@@ -1,0 +1,5 @@
+provas/foco-primeiro-dia-108 (7010c7aef05155f11e420d3655a1d2044d09e266): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 82 s, 3 passaram, 1 falharam, 0 pulados
+  1x [next] primeiro-dia.spec.ts › cria o primeiro registro de cada área, recarrega e busca ⇒ linha 266: Error: expect(locator).toBeVisible() failed Locator: getByRole('heading', { name: 'Mudança de casa', level: 1 }) Expected: visible Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeVisible" getByRole('heading', { name: 'Mudança de casa', level: 1 }) with timeout 5000ms -
