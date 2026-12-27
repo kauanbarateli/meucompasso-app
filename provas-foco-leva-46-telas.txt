@@ -1,0 +1,13 @@
+provas/foco-leva-46-telas (dfa0a539abf38ffc3a3b27d01917a95881e4a70e): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 68 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  tests/aviso-de-compromisso.banco.test.ts(349,39): error TS2339: Property 'centralDeAvisos' does not exist on type 'Record<string, Consulta<any, any>> | { readonly minhaConta: Consulta<object, Linhas>; readonly fusoDaConta: Consulta<object, FusoDaConta | null>; readonly perfilDaConta: ...; } | ... 12
+  Property 'centralDeAvisos' does not exist on type '{ readonly minhaConta: Consulta<object, Linhas>; readonly fusoDaConta: Consulta<object, FusoDaConta | null>; readonly perfilDaConta: { readonly soNoAplicativo: true; readonly entrada: ZodObject<...>; readonly carregar: ...; readonly montar: ...; }; 
+  tests/aviso-de-compromisso.banco.test.ts(358,27): error TS7006: Parameter 'nome' implicitly has an 'any' type.
+  ../../modules/reunioes/servidor.ts(406,29): error TS2304: Cannot find name 'Consulta'.
+  ../../modules/reunioes/servidor.ts(410,16): error TS7031: Binding element 'banco' implicitly has an 'any' type.
+  ../../modules/reunioes/servidor.ts(410,23): error TS7031: Binding element 'titular' implicitly has an 'any' type.
+  ../../modules/reunioes/servidor.ts(410,36): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  ../../modules/reunioes/servidor.ts(411,12): error TS7006: Parameter 'dados' implicitly has an 'any' type.
