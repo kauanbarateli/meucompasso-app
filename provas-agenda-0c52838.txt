@@ -1,0 +1,34 @@
+provas/agenda-0c52838 (eae10698e8a555fef70d280cfc2060db8676d455): VERMELHO
+minutos: 44
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+compilacao: success, 27 s
+roteiro-1de4: failure, 292 s (preparo 51 s), 163 passaram, 3 falharam, 171 pulados
+  [next] biblioteca.spec.ts › o mesmo livro retoma na página certa em outro navegador
+  [memoria] tarefas-historico.spec.ts › a travessia a partir de / preserva a folha com texto
+  [safari] tarefas-historico.spec.ts › a travessia a partir de / preserva a folha com texto
+roteiro-2de4: success, 290 s (preparo 62 s), 158 passaram, 0 falharam, 72 pulados
+roteiro-3de4: failure, 690 s (preparo 61 s), 250 passaram, 12 falharam, 91 pulados
+  [next-safari] cadastro.spec.ts › da entrada ao Painel com a primeira tarefa, sem abrir o e-mail
+  [next] historico-de-janela.spec.ts › tema light › salto durante envio conserva o texto se falhar
+  [next-safari] historico-de-janela.spec.ts › tema light › salto durante envio conserva o texto se falhar
+  [next] historico-de-janela.spec.ts › tema light › duas voltas durante envio conserva o texto se falhar
+  [next-safari] historico-de-janela.spec.ts › tema light › duas voltas durante envio conserva o texto se falhar
+  [next] historico-de-janela.spec.ts › tema dark › salto durante envio conserva o texto se falhar
+  [next-safari] historico-de-janela.spec.ts › tema dark › salto durante envio conserva o texto se falhar
+  [next] historico-de-janela.spec.ts › tema dark › duas voltas durante envio conserva o texto se falhar
+  [next-safari] historico-de-janela.spec.ts › tema dark › duas voltas durante envio conserva o texto se falhar
+  [safari] nevoa-camadas.spec.ts › a névoa permanece atrás das letras do título e da data
+  [next] tarefas-edicao.spec.ts › Voltar protege o rascunho durante o envio e depois devolve o foco
+  [next-safari] tarefas-edicao.spec.ts › Voltar protege o rascunho durante o envio e depois devolve o foco
+roteiro-4de4: failure, 749 s (preparo 73 s), 288 passaram, 5 falharam, 116 pulados
+  [next] capturas-percurso.spec.ts › percurso com nome longo e contador em dark
+  [next] painel.spec.ts › o alvo da caixa não cobre o título nem a linha vizinha
+  [memoria] painel.spec.ts › o alvo da caixa não cobre o título nem a linha vizinha
+  [next-safari] painel.spec.ts › o alvo da caixa não cobre o título nem a linha vizinha
+  [safari] painel.spec.ts › o alvo da caixa não cobre o título nem a linha vizinha
+testes-1de2: failure, 95 s (preparo 15 s), 1349 passaram, 2 falharam, 89 pulados
+  packages/base/tests/tempo.test.ts › faixa de anos: 0001 a 9999, a que o banco aceita o dia e a hora de um instante que o fuso empurra para fora são erro
+  apps/web/tests/isolamento.banco.test.ts › itemDoDrive sem o filtro do código, a política do banco ainda recusa a leitura
+testes-2de2: failure, 272 s (preparo 16 s), 953 passaram, 1 falharam, 72 pulados
+  infra/recuperacao/tests/banco.banco.test.ts › cada tabela de dados do catálogo leva uma linha pelo trecho
+tipos: success, 25 s
