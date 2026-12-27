@@ -1,20 +1,4 @@
-provas/foco-tipos-recarga (86008841e3c71590170eaf1069d4bb0c89daa938): VERMELHO
+provas/foco-tipos-recarga (0a9cd7d8812d9d48a07ad48ab869c475304caec9): VERDE
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 16 s
-  $ tsc -b
-  packages/cliente/interface.tsx(369,19): error TS2345: Argument of type '() => (() => boolean) | undefined' is not assignable to parameter of type 'EffectCallback'.
-    Type '(() => boolean) | undefined' is not assignable to type 'void | Destructor'.
-      Type '() => boolean' is not assignable to type 'void | Destructor'.
-        Type '() => boolean' is not assignable to type 'Destructor'.
-          Type 'boolean' is not assignable to type 'void | { [UNDEFINED_VOID_ONLY]: never; }'.
-  packages/cliente/interface.tsx(369,19): error TS2345: Argument of type '() => (() => boolean) | undefined' is not assignable to parameter of type 'EffectCallback'.
-    Type '(() => boolean) | undefined' is not assignable to type 'void | Destructor'.
-      Type '() => boolean' is not assignable to type 'void | Destructor'.
-        Type '() => boolean' is not assignable to type 'Destructor'.
-          Type 'boolean' is not assignable to type 'void | { [UNDEFINED_VOID_ONLY]: never; }'.
-  [ELIFECYCLE] Command failed with exit code 2.
-  $ biome check --error-on-warnings .
-  Checked 756 files in 510ms. No fixes applied.
-  $ node config/fronteiras/verificar.ts
-  Fronteiras: nenhuma violação.
+tipos: success, 20 s
