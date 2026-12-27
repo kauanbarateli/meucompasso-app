@@ -129,6 +129,12 @@ package final class DriveNoMac {
         }
     }
 
+    /// Saindo da conta: o que uma execução interrompida deixou em disco também vai.
+    package func recolherSobras() {
+        do { try PastaTemporariaDoDrive.recolher(raiz) }
+        catch { PastaTemporariaDoDrive.registrar("pasta_nao_limpa") }
+    }
+
     func cota() async throws -> CotaDoDrive {
         if let cotaDaSessao { return try await cotaDaSessao.value }
         let raiz = self.raiz

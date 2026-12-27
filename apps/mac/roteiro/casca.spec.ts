@@ -797,6 +797,25 @@ test("acesso encerrado no meio do uso pausa, sem confundir com falta de rede", a
   await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
 });
 
+test("recusa com o acesso guardado cobre a tela, sem ir à entrada", async ({ page }) => {
+  await page.goto("/?acesso=conectado");
+  await lido(page);
+  const aviso = page.getByText("A sessão acabou. Entre de novo para continuar.");
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = true;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(aviso).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+
+  await page.evaluate(() => {
+    window.ponteSimulada.semSessao = false;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(aviso).toHaveCount(0);
+});
+
 test("texto novo para aceitar para o app e leva ao aceite no navegador", async ({ page }) => {
   await page.goto("/?acesso=conectado&aceite=pendente");
 
@@ -858,6 +877,8 @@ test.describe("sair da conta", () => {
     page,
   }) => {
     await page.goto("/");
+    // Sem a tela montada ninguém escuta o pedido, e quem pergunta é o app.
+    await lido(page);
     await page.evaluate(() => {
       window.ponteSimulada.pendencias = 2;
     });
@@ -880,6 +901,7 @@ test.describe("sair da conta", () => {
 
   test("o número que muda entre a escolha e o pedido volta a ser perguntado", async ({ page }) => {
     await page.goto("/");
+    await lido(page);
     await page.evaluate(() => {
       window.ponteSimulada.pendencias = 1;
     });
@@ -897,6 +919,7 @@ test.describe("sair da conta", () => {
 
   test("sem nada pendente, pede uma confirmação e sai", async ({ page }) => {
     await page.goto("/");
+    await lido(page);
     await page.evaluate(pedirSaida);
     const saida = page.locator(".casca-saida");
     await expect(saida.getByRole("heading")).toHaveText("Sair da conta neste Mac?");

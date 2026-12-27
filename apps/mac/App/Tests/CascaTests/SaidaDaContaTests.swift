@@ -1,4 +1,5 @@
 import AppKit
+import DadosLocais
 import ShellKit
 import XCTest
 
@@ -16,7 +17,14 @@ private final class CopiaDeMentira: CopiaNaCasca {
         situacao(tela: tela)
     }
     func pendencias(de titular: String) -> Int? { pendentes }
-    func apagar(de titular: String) async throws { apagadas.append(titular) }
+    var falhas = 0
+    func apagar(de titular: String) async throws {
+        if falhas > 0 {
+            falhas -= 1
+            throw CocoaError(.fileWriteUnknown)
+        }
+        apagadas.append(titular)
+    }
 }
 
 @MainActor
@@ -65,7 +73,7 @@ final class SaidaDaContaTests: XCTestCase {
         XCTAssertEqual(resposta, ["pendencias": 0, "saiu": true])
         XCTAssertEqual(copia.apagadas, ["conta-a"])
         let pedidos = await entrada.pedidos
-        XCTAssertEqual(pedidos, ["sair"])
+        XCTAssertEqual(pedidos, ["encerrar", "sair"])
     }
 
     func testSemAPaginaQuemConfirmaEOMacEContinuarNaoApaga() async throws {
@@ -79,4 +87,89 @@ final class SaidaDaContaTests: XCTestCase {
         XCTAssertEqual(perguntadas, [2])
         XCTAssertEqual(copia.apagadas, [])
     }
+    private func marca() throws -> SaidaEmAndamento {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: pasta) }
+        let marca = SaidaEmAndamento(pasta: pasta)
+        try marca.anotar("conta-a")
+        return marca
+    }
+
+    func testASaidaInterrompidaTerminaAntesDeQualquerTela() async throws {
+        let (casca, copia, entrada) = await montar()
+        casca.marcaDaSaida = try marca()
+
+        XCTAssertTrue(casca.temSaidaPorTerminar)
+        let segue = await casca.retomarSaida()
+
+        XCTAssertTrue(segue)
+        XCTAssertEqual(copia.apagadas, ["conta-a"])
+        let pedidos = await entrada.pedidos
+        XCTAssertEqual(pedidos, ["encerrar", "sair"])
+        XCTAssertFalse(casca.temSaidaPorTerminar)
+        XCTAssertNil(casca.webView.url)
+    }
+
+    func testALimpezaQueFalhaERepetidaENaoAbreNada() async throws {
+        let (casca, copia, _) = await montar()
+        casca.marcaDaSaida = try marca()
+        copia.falhas = 1
+        var avisos = 0
+        casca.avisarSaidaIncompleta = { [weak casca] _ in
+            avisos += 1
+            casca?.abrir()
+            XCTAssertNil(casca?.webView.url)
+            return true
+        }
+
+        let segue = await casca.retomarSaida()
+
+        XCTAssertTrue(segue)
+        XCTAssertEqual(avisos, 1)
+        XCTAssertEqual(copia.apagadas, ["conta-a"])
+    }
+
+    func testDesistirDaLimpezaEncerraEDeixaAMarca() async throws {
+        let (casca, copia, _) = await montar()
+        casca.marcaDaSaida = try marca()
+        copia.falhas = 1
+        casca.avisarSaidaIncompleta = { _ in false }
+        var encerrou = false
+        casca.encerrarOApp = { encerrou = true }
+
+        let segue = await casca.retomarSaida()
+
+        XCTAssertFalse(segue)
+        XCTAssertTrue(encerrou)
+        XCTAssertTrue(casca.temSaidaPorTerminar)
+    }
+
+    func testSeNadaSaiuAEscolhaNaoFicaParaDepois() async throws {
+        let (casca, copia, entrada) = await montar()
+        casca.marcaDaSaida = try marca()
+        try casca.marcaDaSaida?.concluir()
+        await entrada.negarSaida()
+
+        let resposta = await casca.atenderASaida(.sair(vistas: 2))
+
+        guard case .falha("falha_local", _) = resposta.resultado else {
+            return XCTFail("\(resposta.resultado)")
+        }
+        XCTAssertEqual(copia.apagadas, [])
+        XCTAssertFalse(casca.temSaidaPorTerminar)
+    }
+    func testSemOServicoASaidaAconteceEAvisaQueOAparelhoContinuaNaLista() async throws {
+        let (casca, copia, entrada) = await montar()
+        casca.marcaDaSaida = try marca()
+        await entrada.perderOServico()
+        var avisos = 0
+        casca.avisarAparelhoNaLista = { _ in avisos += 1 }
+
+        let segue = await casca.retomarSaida()
+
+        XCTAssertTrue(segue)
+        XCTAssertEqual(copia.apagadas, ["conta-a"])
+        XCTAssertEqual(avisos, 1)
+    }
 }
+

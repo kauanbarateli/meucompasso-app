@@ -12,12 +12,21 @@ public final class Casca: NSObject {
     public private(set) var webView: WKWebView
     var drive: DriveNoMac?
     private let pacote: Pacote
-    private let dados: WKWebsiteDataStore
+    let dados: WKWebsiteDataStore
     /// A conta da última página que a perguntou.
     var conta: String?
     private let servico: any Servico
     let copia: (any CopiaNaCasca)?
     let entrada: any PortaDeEntrada
+    /// Onde fica anotada a saída começada. Sem ela, uma queda no meio não é retomada.
+    var marcaDaSaida: SaidaEmAndamento?
+    /// Enquanto a saída interrompida termina, nenhuma página é carregada.
+    var terminandoSaida = false
+    /// A limpeza falhou: verdadeiro tenta de novo, falso encerra o app.
+    var avisarSaidaIncompleta: @MainActor (NSWindow?) async -> Bool = ConfirmacaoDaCopia.saidaIncompleta
+    /// Saiu, e o serviço não confirmou o encerramento deste aparelho.
+    var avisarAparelhoNaLista: @MainActor (NSWindow?) async -> Void = ConfirmacaoDaCopia.aparelhoNaLista
+    var encerrarOApp: @MainActor () -> Void = { NSApp.terminate(nil) }
     /// Quem confirma a saída quando a página não mostra a tela dela.
     var confirmarSaida: @MainActor (Int?, NSWindow?) async -> Bool = ConfirmacaoDaCopia.sair
     /// A tela de aceite do serviço. Nulo sem serviço.
@@ -167,7 +176,7 @@ public final class Casca: NSObject {
     }
 
     public func abrir(_ caminho: String = "") {
-        guard let url = URL(string: Identidade.inicio + caminho) else { return }
+        guard !terminandoSaida, let url = URL(string: Identidade.inicio + caminho) else { return }
         webView.load(URLRequest(url: url))
     }
 

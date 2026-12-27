@@ -124,6 +124,21 @@ final class ClienteComAcessoTests: XCTestCase {
         XCTAssertEqual(nova, .conta("conta-b"))
     }
 
+    func testOPedidoDaFilaDeUmaContaNaoSaiComOAcessoDeOutra() async throws {
+        let portador = PortadorDeMentira()
+        let cliente = try cliente(portador)
+        await portador.trocarConta("conta-b")
+
+        // Tela ainda sem conta: quem diz de quem é o pedido é a fila.
+        let envio = await cliente.enviar(Data("{}".utf8), tela: 1, daFila: "conta-a").resultado
+
+        guard case .falha("sem_sessao", _) = envio else { return XCTFail("\(envio)") }
+        XCTAssertTrue(Servidor.pedidos.isEmpty)
+        Servidor.responder(200, Servidor.blocoVazio)
+        _ = await cliente.enviar(Data("{}".utf8), tela: 1, daFila: "conta-b")
+        XCTAssertEqual(Servidor.pedidos.count, 1)
+    }
+
     func testRespostaQueRepeteOTokenNaoChegaAPagina() async throws {
         Servidor.responder(200, Servidor.tarefaComTitulo("Bearer acesso-1"))
         Servidor.responder(400, #"{"error":{"code":"invalido","message":"token acesso-1 recusado"}}"#)

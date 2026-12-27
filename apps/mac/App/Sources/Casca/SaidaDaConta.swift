@@ -1,4 +1,5 @@
 import AppKit
+import DadosLocais
 import ShellKit
 import WebKit
 
@@ -6,6 +7,7 @@ import WebKit
 extension Casca {
     /// "Sair da conta…", no menu. Sem a página assumir no prazo, quem confirma é uma pergunta do Mac.
     public func pedirSaida() {
+        guard !terminandoSaida else { return }
         final class Vez { var usada = false }
         let vez = Vez()
         let seguir: @MainActor (Bool) -> Void = { [weak self] daPagina in
@@ -43,20 +45,69 @@ extension Casca {
         _ = await sair(titular)
     }
 
-    /// Falso: algo ficou, e a pessoa precisa saber.
+    /// Falso: nada terminou, e a pessoa precisa saber.
     private func sair(_ titular: String?) async -> Bool {
-        do {
-            // O acesso sai primeiro: sem ele, nada é lido nem enviado enquanto o resto sai.
-            try await entrada.sair()
-            if let titular { try await copia?.apagar(de: titular) }
-        } catch {
+        do { try marcaDaSaida?.anotar(titular) }
+        catch {
             registrarFalhaDaSaida()
             return false
         }
-        drive?.invalidar()
+        let fim = await terminarSaida(titular, retomando: false)
+        guard fim != .incompleta else { return false }
         conta = nil
         descartarAPagina()
+        if fim == .comOAparelhoNaLista { await avisarAparelhoNaLista(webView.window) }
         return true
+    }
+
+    public var temSaidaPorTerminar: Bool { marcaDaSaida?.pendente() != nil }
+
+    /// Antes da primeira tela: termina a saída que um fechamento interrompeu. Falso: o app está
+    /// encerrando, e nada deve ser aberto.
+    public func retomarSaida() async -> Bool {
+        guard let pendente = marcaDaSaida?.pendente() else { return true }
+        terminandoSaida = true
+        let fim = await terminarSaida(pendente.titular, retomando: true)
+        guard fim != .incompleta else { return false }
+        terminandoSaida = false
+        if fim == .comOAparelhoNaLista { await avisarAparelhoNaLista(webView.window) }
+        return true
+    }
+
+    private enum FimDaSaida { case incompleta, completa, comOAparelhoNaLista }
+
+    /// Tudo o que é da conta: o acesso, a cópia com as chaves e a fila, as sobras do Drive, o que a
+    /// janela guardou e a marca, por último. Cada passo pode ser repetido.
+    private func terminarSaida(_ titular: String?, retomando: Bool) async -> FimDaSaida {
+        var (semAcesso, naLista) = (false, false)
+        while true {
+            // Antes de o acesso sair: é com ele que o serviço encerra este aparelho, e só ele.
+            if !(await entrada.encerrarNoServico()) { naLista = true }
+            do {
+                // O acesso sai primeiro: sem ele, nada é lido nem enviado enquanto o resto sai.
+                try await entrada.sair()
+                semAcesso = true
+                if let titular { try await copia?.apagar(de: titular) }
+                drive?.invalidar()
+                drive?.recolherSobras()
+                await dados.removeData(
+                    ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+                try marcaDaSaida?.concluir()
+                return naLista ? .comOAparelhoNaLista : .completa
+            } catch {
+                registrarFalhaDaSaida()
+                // Nada saiu ainda: a escolha não fica valendo para depois, quando pode haver
+                // mudança que a pessoa não viu.
+                if !semAcesso, !retomando {
+                    try? marcaDaSaida?.concluir()
+                    return .incompleta
+                }
+                guard await avisarSaidaIncompleta(webView.window) else {
+                    encerrarOApp()
+                    return .incompleta
+                }
+            }
+        }
     }
 
     func atenderASaida(_ pedido: PedidoDeSaida) async -> RespostaDoServico {
