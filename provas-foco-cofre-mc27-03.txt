@@ -1,0 +1,24 @@
+provas/foco-cofre-mc27-03 (1076b912edcce4ee457155852018d63e019f5910): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 45 s, 393 passaram, 7 falharam, 0 pulados
+  1x toda operação dos módulos montados no Mac tem formato, recibo, capacidade e exemplo ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/mac/tests/contrato-dos-modulos.test.ts:206:18 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_
+  1x reserva ao aplicativo o dinheiro, os avisos, as permissões da IA, as conexões, o esvaziamento da lixeira, a organização do quadro, a busca e o fuso da conta ⇒ AssertionError: expected [ 'abrirCofrePorRecuperacao', …(195) ] to deeply equal [ 'abrirCofrePorRecuperacao', …(194) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:22:23 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/v
+  1x o que um cliente de fora alcança é o conteúdo de Agenda, Tarefas, Hábitos, Biblioteca, Captura, Notas, Drive e Conta ⇒ AssertionError: expected [ 'agendaDoPainel', …(88) ] to deeply equal [ 'agendaDoPainel', …(87) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/aplicativo-de-fora.test.ts:273:24 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+no
+  1x API privada do Cofre o Mac de primeira parte pode confirmar a senha da conta no recomeço ⇒ AssertionError: expected 403 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cofre.banco.test.ts:688:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_erasures', …(111) ] to deeply equal [ 'account_erasures', …(112) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1461:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///
+  1x toda tabela com dado de pessoa só o executor da fila atravessa contas, e só nestas tabelas e colunas ⇒ AssertionError: expected [ { presa: false } ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1473:54 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meuco
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: meeting_withdrawals sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:2217:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/me
+  diferença: - []
+  diferença: + [
+  diferença: +   "tarefas.restaurarTarefaEditada: falta exemplo de recibo aplicado em respostas-do-servico.json",
+  diferença: +   "clickup.tarefasClickUpDoAgente: falta capacidade delegável em aplicativos.ts",
+  diferença: + ]
+  diferença: +   "restaurarTarefaEditada",
+  diferença: +   "tarefasClickUpDoAgente",
+  diferença: - 200
+  diferença: + 403
+  diferença: -   "meeting_withdrawals",
+  diferença: +   {
+  diferença: +     "presa": false,
+  diferença: +   },
