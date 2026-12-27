@@ -1,0 +1,39 @@
+provas/foco-lg02-109 (dc3ba8784524b15321f441c5f14050bc5b263b82): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 167 s, 808 passaram, 11 falharam, 0 pulados
+  1x não sobra nada de A, e B fica igual, linha por linha ⇒ error: Chave de arquivo inválida. at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async Object.comoAdmin (/home/runner/work/meucompas
+  1x o app de uma conta excluída ouve conta_excluida, na API e na renovação ⇒ AssertionError: expected 401 to be 410 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/eliminacao-da-conta.banco.test.ts:357:54 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/m
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: expected [ …(85) ] to deeply equal [ …(80) ] at conferirTabelas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:278:26) at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.
+  1x toda tabela com dado de pessoa tem titular, versão e política por linha ligada para o papel da pessoa ⇒ AssertionError: expected [ 'account_erasures', …(82) ] to deeply equal [ 'account_erasures', …(89) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1212:51 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///ho
+  1x toda tabela com dado de pessoa o serviço usa o esquema só para chamar funções, sem tocar em tabela ⇒ AssertionError: expected [ 'clickup_notice_owner', …(5) ] to deeply equal [ 'conta_ativa_para_limpeza', …(4) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1294:45 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async 
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: clickup_notice_channels sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:1751:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wor
+  1x nenhuma tabela fora dos módulos referencia a de um módulo ⇒ AssertionError: expected [ { …(2) }, { …(2) }, { …(2) }, …(7) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/ordem-da-exclusao.banco.test.ts:54:59 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/wor
+  1x responde com o código do pedido antes de um destino demorado e depois permite localizá-lo ⇒ AssertionError: expected 200 to be 503 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/guarda-diagnostica.banco.test.ts:155:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompas
+  1x proposta e confirmação o canal assistente não confirma ⇒ AssertionError: expected 400 to be 403 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/operacoes.banco.test.ts:174:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x proposta e confirmação o canal agente não confirma ⇒ AssertionError: expected 400 to be 403 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/operacoes.banco.test.ts:174:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  1x proposta e confirmação o canal timbro não confirma ⇒ AssertionError: expected 400 to be 403 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/operacoes.banco.test.ts:174:29 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+  diferença: - 410
+  diferença: + 401
+  diferença: +   "public.clickup_notice_channels",
+  diferença: +   "public.clickup_notice_events",
+  diferença: +   "public.clickup_notice_losses",
+  diferença: +   "public.clickup_notice_pending",
+  diferença: +   "public.clickup_notice_watermarks",
+  diferença: -   "clickup_notice_channels",
+  diferença: -   "clickup_notice_events",
+  diferença: -   "clickup_notice_losses",
+  diferença: -   "clickup_notice_pending",
+  diferença: -   "clickup_notice_watermarks",
+  diferença: -   "statement_import_maps",
+  diferença: -   "statement_import_rows",
+  diferença: +   "clickup_notice_owner",
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "de": "activity_private.test_accounts",
+  diferença: +     "para": "public.accounts",
+  diferença: +   },
+  diferença: +     "de": "identity.email_outbox",
+  diferença: +     "de": "identity.password_recovery",
+  diferença: +     "de": "public.account_erasures",
