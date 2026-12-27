@@ -76,6 +76,32 @@ A compilação não precisa de nenhuma. Sem elas, o primeiro pedido à API falha
 - Após `pnpm --filter @app/web vitrine:next:build` e `pnpm --filter @app/web vitrine:build`, `pnpm --filter @app/web vitrine:testar` exercita as duas compilações com um navegador e um trabalhador.
 - `pnpm --filter @app/web autorizacao:testar` confere, no Chromium e no WebKit, que o retorno do aceite OAuth chega ao cliente. Usa o Postgres desta cópia e não compila o Next.
 
+## Cabeçalhos de segurança
+
+`proxy.ts` põe em toda página a política de `servidor/cabecalhos.ts`, com um número sorteado
+por pedido, e mais `x-content-type-options`, `referrer-policy: same-origin`,
+`permissions-policy` e, só publicado em `https`, `strict-transport-security`.
+
+- **Ameaça:** um texto de fora virar código na tela de quem tem conta, e a tela ser posta dentro
+  da de outro site para colher cliques.
+- **Script:** só com o número do pedido e o que um script com número carregar. Em
+  desenvolvimento entra `unsafe-eval`, que o React usa para montar as pilhas de erro.
+- **Estilo:** folhas da própria origem e `<style>` com o número. Fica aberto o atributo
+  `style=""` (`style-src-attr 'unsafe-inline'`), que o React pinta no servidor nas medidas do
+  Painel e da Biblioteca. Atributo não roda código; quem conseguisse injetar HTML poderia mudar
+  a aparência, e com a política não há como carregar nada de fora a partir dele. Em
+  desenvolvimento o estilo embutido fica liberado, para o Next.
+- **Fornecedores:** um endereço novo entra em `enderecos`, na lista de fornecedores, e a
+  política passa a liberá-lo para imagem e conexão. O armazenamento de arquivos publicado
+  entra assim; sem isso o navegador barra o envio. Em casa, o armazenamento simulado escuta em
+  porta sorteada de `127.0.0.1`, liberada só ali.
+- **Página nova:** nada a fazer. A raiz (`app/layout.tsx`) faz toda página ser pintada a
+  cada pedido; uma pronta desde a compilação sairia sem o número e teria os scripts barrados.
+- **Fora daqui:** `/api` e `/oauth` mandam os próprios cabeçalhos; os arquivos de `_next/static`
+  saem sem nenhum.
+- **App de Mac:** a política do pacote (`Pacote.swift`) é mais fechada: não fala com a rede,
+  não envia formulário e não usa número, porque nada é pintado no servidor.
+
 ## Lista de fornecedores
 
 Endereço externo liberado na política de conteúdo sem fornecedor em `servidor/fornecedores.ts` derruba a suíte, em duas camadas: a leitura do código (`tests/fornecedores.test.ts`) e o cabeçalho de verdade das páginas e das telas de autorização (`roteiro/politica.spec.ts`, `e2e-autorizacao/politica.spec.ts`). Limites: o código não mostra endereço montado em execução; numa diretiva desconhecida, o endereço é reconhecido pelo formato; e o cabeçalho só é conferido nas rotas que os dois testes visitam. Hoje as páginas não mandam política nenhuma, e só as telas de autorização mandam. No cabeçalho, o retorno do aplicativo da pessoa só passa escrito como a origem inteira daquele pedido; no código, o que aponta para o computador local não conta.

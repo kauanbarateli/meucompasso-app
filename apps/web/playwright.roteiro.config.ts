@@ -69,6 +69,7 @@ export default defineConfig<OpcoesDoRoteiro>({
         "senha.spec.ts",
         "sessao-rascunho.spec.ts",
         "cobertura.spec.ts",
+        "politica.spec.ts",
         "historico-de-janela.spec.ts",
         "painel.spec.ts",
         "tela-estreita.spec.ts",
