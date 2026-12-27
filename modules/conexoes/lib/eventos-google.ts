@@ -10,12 +10,11 @@ import { geracaoDoConteudo } from "./conteudo.ts";
 import { em } from "./fila.ts";
 import type { FontesDoModulo } from "./fontes.ts";
 import { CONSULTAR_EVENTOS, GOOGLE } from "./google-constantes.ts";
-import { inicioDaJanela } from "./janela-google.ts";
+import { inicioDaJanela, intervaloDeConferencia } from "./janela-google.ts";
 import { lerConexao } from "./linhas.ts";
 import { chamar, lerCredencial } from "./provedor.ts";
 
 export const SINCRONIZAR_EVENTOS = "sincronizarEventosDoGoogle";
-const INTERVALO_MS = 15 * 60_000;
 const MINUTO_MS = 60_000;
 const ESPERAS = [1, 5, 15, 30, 60, 180, 360] as const;
 
@@ -312,13 +311,22 @@ export async function gravarEventos(
     .where("owner_id", "=", titular)
     .where("id", "=", id)
     .execute();
+  const leitura = await banco
+    .selectFrom("connections")
+    .select("events_read_at")
+    .where("owner_id", "=", titular)
+    .where("id", "=", preparada.conexao)
+    .executeTakeFirst();
   await agendar(contexto, {
     id: fontes.ids.novo(),
     modulo: "conexoes",
     tipo: SINCRONIZAR_EVENTOS,
     entidade: id,
     conta: id,
-    para: em(agora, INTERVALO_MS),
+    para: em(
+      agora,
+      intervaloDeConferencia(agora, (leitura?.events_read_at as Date | null) ?? null),
+    ),
   });
 }
 

@@ -22,6 +22,7 @@ import {
 } from "./lib/calendarios-google.ts";
 import { informarOcorrencia, type OcorrenciaDoConector, trabalhoDasConexoes } from "./lib/ciclo.ts";
 import { consultaDeContas } from "./lib/consulta.ts";
+import { consultaDeEventosDoGoogle } from "./lib/consulta-eventos-google.ts";
 import {
   type AlvoDoConteudo,
   comAcessoDoConector,
@@ -126,6 +127,7 @@ function definirModulo(fontes: FontesDoModulo) {
     consultas: {
       contasConectadas: consultaDeContas(fontes.provedores),
       calendariosDoGoogle: consultaDeCalendariosDoGoogle,
+      eventosDoGoogle: consultaDeEventosDoGoogle(fontes),
     },
     trabalho: trabalhoDasConexoes(fontes),
     excluidos: {

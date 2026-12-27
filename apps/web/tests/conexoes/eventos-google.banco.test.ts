@@ -91,6 +91,7 @@ async function conectar(pessoa: Pessoa, identidade = "conta-sintetica") {
     }),
   );
   expect((await resposta.json()).receipt.result).toBe("applied");
+  await lerEventos(pessoa, conexao);
   return { conexao, calendario };
 }
 
@@ -443,4 +444,103 @@ it("consulta séries com COUNT e conserva exceção movida e resultados incertos
   await bancada.executor.limpar();
   await bancada.executor.executar();
   expect(consultasDeInstancias.sort()).toEqual(["exato", "falha"]);
+});
+
+async function lerEventos(pessoa: Pessoa, conexao: Id) {
+  const url = new URL("http://localhost:3000/api/v1/consultas/eventosDoGoogle");
+  url.searchParams.set("conexao", conexao);
+  const resposta = await bancada.api.tratar(
+    new Request(url, { headers: { cookie: pessoa.cookie, "x-app-account": pessoa.titular } }),
+  );
+  expect(resposta.status).toBe(200);
+  return (await resposta.json()).data as { title: string | null }[];
+}
+
+it("ler a cópia adia o registro por dez minutos e adianta sem duplicar uma conferência atrasada", async () => {
+  const pessoa = await bancada.pessoa();
+  const outra = await bancada.pessoa();
+  const { conexao, calendario } = await conectar(pessoa);
+  await bancada.executor.executar();
+  bancada.ambiente.relogio.avancar(20 * 60_000);
+  const distante = new Date(
+    Date.parse(bancada.ambiente.relogio.agora()) + 60 * 60_000,
+  ).toISOString();
+  await bancada.ambiente.comoAdmin(
+    "UPDATE jobs SET run_at=$3 WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status='pending'",
+    [pessoa.titular, calendario, distante],
+  );
+  expect(await lerEventos(outra, conexao)).toEqual([]);
+  expect(await lerEventos(pessoa, conexao)).toHaveLength(3);
+  const registros = async () =>
+    bancada.ambiente.comoAdmin(
+      "SELECT events_read_at FROM connections WHERE owner_id=$1 AND id=$2",
+      [pessoa.titular, conexao],
+    );
+  const primeiraLeitura = await registros();
+  const pendentes = async () =>
+    bancada.ambiente.comoAdmin(
+      "SELECT run_at FROM jobs WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status='pending'",
+      [pessoa.titular, calendario],
+    );
+  expect(await pendentes()).toHaveLength(1);
+  expect((await pendentes())[0]?.run_at.toISOString()).toBe(bancada.ambiente.relogio.agora());
+  bancada.ambiente.relogio.avancar(5 * 60_000);
+  await lerEventos(pessoa, conexao);
+  expect(await registros()).toEqual(primeiraLeitura);
+  expect(await pendentes()).toHaveLength(1);
+  bancada.ambiente.relogio.avancar(5 * 60_000);
+  await lerEventos(pessoa, conexao);
+  expect(await registros()).not.toEqual(primeiraLeitura);
+});
+
+it.each([
+  [29, 15],
+  [30, 60],
+  [23 * 60, 60],
+  [24 * 60, 360],
+  [null, 360],
+])("ajusta a próxima conferência com leitura há %s minutos", async (idade, espera) => {
+  const pessoa = await bancada.pessoa();
+  const { conexao, calendario } = await conectar(pessoa);
+  const agora = bancada.ambiente.relogio.agora();
+  const leitura =
+    idade === null ? null : new Date(Date.parse(agora) - idade * 60_000).toISOString();
+  await bancada.ambiente.comoAdmin(
+    "UPDATE connections SET events_read_at=$3 WHERE owner_id=$1 AND id=$2",
+    [pessoa.titular, conexao, leitura],
+  );
+  await bancada.executor.executar();
+  const trabalhos = await bancada.ambiente.comoAdmin(
+    "SELECT run_at FROM jobs WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status='pending'",
+    [pessoa.titular, calendario],
+  );
+  expect(trabalhos).toHaveLength(1);
+  expect(trabalhos[0]?.run_at.toISOString()).toBe(
+    new Date(Date.parse(agora) + espera * 60_000).toISOString(),
+  );
+});
+
+it("ler enquanto o trabalho está em curso não cria outra posse", async () => {
+  const pessoa = await bancada.pessoa();
+  const { conexao, calendario } = await conectar(pessoa);
+  let liberar = () => {};
+  let avisar = () => {};
+  bloquearEventos = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  const chegou = new Promise<void>((resolve) => {
+    avisar = resolve;
+  });
+  chegouNoGoogle = avisar;
+  const passo = bancada.executor.executar();
+  await chegou;
+  expect(await lerEventos(pessoa, conexao)).toEqual([]);
+  const vivos = await bancada.ambiente.comoAdmin(
+    "SELECT status FROM jobs WHERE owner_id=$1 AND connection_id=$2 AND entity_type='sincronizarEventosDoGoogle' AND status IN ('pending','running')",
+    [pessoa.titular, calendario],
+  );
+  expect(vivos).toEqual([{ status: "running" }]);
+  bloquearEventos = null;
+  liberar();
+  await passo;
 });

@@ -66,6 +66,7 @@ const PROJECOES = [
       generation: "Descarta resultados de uma conexão que já perdeu a autorização.",
       retry_count: "Controla as tentativas de encerrar o acesso.",
       deletion_started_at: "Relógio interno da revogação durante a exclusão da conta.",
+      events_read_at: "Relógio técnico da última leitura de eventos pela tela.",
     },
     complementares: ["permissions", "service_name", "permission_names"],
   },
@@ -76,6 +77,19 @@ const PROJECOES = [
     omitidas: {
       owner_id: VINCULO_INTERNO,
       external_id: "Identificador da origem que pode correlacionar contas externas.",
+      sync_cursor: "Cursor técnico da sincronização com a origem.",
+      synced_at: "Momento técnico da última sincronização.",
+      sync_failures: "Contador técnico de novas tentativas.",
+    },
+  },
+  {
+    modulo: "conexoes",
+    tipo: "eventos_google",
+    tabela: "public.google_events",
+    omitidas: {
+      owner_id: VINCULO_INTERNO,
+      version: VERSAO_INTERNA,
+      next_retention_check: "Data técnica da próxima conferência de retenção.",
     },
   },
   {
@@ -208,7 +222,7 @@ function conferirColunas(dados: readonly RegistroExportado[]) {
   // A permissão sai agrupada pela conexão; owner, connection_id e version são vínculos e controle.
   const permissoes = INVENTARIO.find(({ tabela }) => tabela === "public.connection_permissions");
   expect(Object.keys(permissoes?.colunas ?? {}).sort()).toEqual(
-    ["owner_id", "connection_id", "permission", "version"].sort(),
+    ["owner_id", "connection_id", "permission", "version", "disabled_at", "granted"].sort(),
   );
 
   // O módulo dos pacotes guarda apenas andamento, retomada e referências privadas da própria cópia.
@@ -373,6 +387,20 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       instanteDaConclusao,
     ],
   );
+  await ambiente.comoAdmin(
+    `INSERT INTO google_events (owner_id,id,calendar_id,external_id,title,start_day,end_day,changed_at)
+     VALUES ($1,$3,$5,'evento-a','Evento sintético de A','2026-03-16','2026-03-17',$7),
+            ($2,$4,$6,'evento-b','Evento sintético de B','2026-03-16','2026-03-17',$7)`,
+    [
+      pessoa.titular,
+      outra.titular,
+      ambiente.novoId(),
+      ambiente.novoId(),
+      calendarioA,
+      calendarioB,
+      instanteDaConclusao,
+    ],
+  );
   const segredoDeTeste = "credencial de conexão sintética A";
   await ambiente.comoAdmin(
     `
@@ -530,6 +558,18 @@ it("entrega a cópia com aceite pendente e mantém as demais consultas bloqueada
       }),
     }),
   ]);
+  expect(
+    dados.filter(({ modulo, tipo }) => modulo === "conexoes" && tipo === "eventos_google"),
+  ).toEqual([
+    expect.objectContaining({
+      registro: expect.objectContaining({
+        title: "Evento sintético de A",
+        start_day: "2026-03-16",
+        end_day: "2026-03-17",
+      }),
+    }),
+  ]);
+  expect(JSON.stringify(dados)).not.toContain("Evento sintético de B");
   const conexoes = dados.filter(({ tipo }) => tipo === "conexoes");
   expect(conexoes).toEqual([
     expect.objectContaining({
@@ -671,6 +711,16 @@ it("explica o que sai e o que fica no inventário do serviço", () => {
     {
       motivo: "Segredo de recuperação de acesso, válido por uma hora.",
       tabelas: ["identity.password_recovery"],
+    },
+    {
+      motivo:
+        "Envio dos e-mails da conta: a mensagem com o link ainda por sair, resumos do endereço e a contagem sem pessoa.",
+      tabelas: [
+        "identity.email_outbox",
+        "identity.email_sent",
+        "identity.email_suppression",
+        "identity.email_count",
+      ],
     },
     {
       motivo: "Credenciais, tokens e material de autenticação ou assinatura.",

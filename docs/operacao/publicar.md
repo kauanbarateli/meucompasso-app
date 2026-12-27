@@ -44,6 +44,7 @@ Vêm do ambiente de quem roda, nunca de arquivo do repositório.
 | `RECIBO_CHAVE` | resumo dos recibos. Trocar invalida reenvios | sim |
 | `CRON_SECRET` | o agendador da fila | sim |
 | `SAUDE_SEGREDO` | quem pode perguntar se o banco responde | sim |
+| `EMAIL_SEGREDO` | cifra a fila de e-mail. Só onde há [envio de verdade](email.md) | sim, quando exigido |
 
 Na Vercel, mais estas, também só do ambiente:
 
