@@ -74,6 +74,12 @@
                 for item in (NSApp.mainMenu?.items ?? []).flatMap({ $0.submenu?.items ?? [] })
                 where item.title == ordem["item"] {
                     if let acao = item.action {
+                        // Encerrar espera a resposta num laço próprio. Chamado de dentro desta tarefa,
+                        // ele prenderia a fila principal, e o ensaio pararia de atender.
+                        if acao == #selector(NSApplication.terminate(_:)) {
+                            NSApp.perform(acao, with: item, afterDelay: 0)
+                            return ["feito": true]
+                        }
                         return ["feito": NSApp.sendAction(acao, to: item.target, from: item)]
                     }
                 }

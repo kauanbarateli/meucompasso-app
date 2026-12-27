@@ -10,7 +10,11 @@ import { useProtegerRascunho } from "@app/cliente/interface";
 import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AcoesDeTarefasDeProva } from "../../web/roteiro/memoria/acoes-de-tarefas.tsx";
-import { SECOES_DE_PROVA, TELAS_DE_PROVA } from "../../web/roteiro/memoria/blocos-de-prova.tsx";
+import {
+  SECOES_DE_PROVA,
+  TELA_DA_BIBLIOTECA,
+  TELAS_DE_PROVA,
+} from "../../web/roteiro/memoria/blocos-de-prova.tsx";
 import { comContaSintetica } from "../../web/roteiro/memoria/conta.ts";
 import { criarDadosEmMemoria } from "../../web/roteiro/memoria/dados.ts";
 import { CascaDoMac } from "../pacote/casca.tsx";
@@ -162,6 +166,7 @@ if (raiz) {
     createElement(CascaDoMac, {
       ...(telasComAcoes ? { telas: telasComAcoes } : pedidas.has("blocosDeProva") && { telas }),
       ...(pedidas.has("secoesDeProva") && { secoes: SECOES_DE_PROVA }),
+      ...(pedidas.has("telaDaBiblioteca") && { telas: [...TELAS, TELA_DA_BIBLIOTECA] }),
       ...(pedidas.has("telaDeTexto") && {
         telas: [
           ...TELAS,

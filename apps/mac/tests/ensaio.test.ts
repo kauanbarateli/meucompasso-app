@@ -217,7 +217,9 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.menu("Painel");
     await app.ate(comTexto("Tarefas de hoje"));
     expect((await app.estado()).url).toBe("pacote://app/");
-    await app.fechar();
+    // Sem texto por salvar, encerrar não pergunta nada.
+    await app.menu(`Encerrar ${NOME}`);
+    await app.fim;
   });
 
   it("recarregada com o envio sem recibo, confirma a tarefa em vez de criar outra", async () => {
@@ -255,7 +257,9 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.js(clicar("Continuar editando"));
     await app.ate(`!${pergunta}`);
     expect(
-      await app.js(`return [window.marcaDoEnsaio, document.querySelector("dialog[open] input").value];`),
+      await app.js(
+        `return [window.marcaDoEnsaio, document.querySelector("dialog[open] input").value];`,
+      ),
     ).toEqual([true, TITULO]);
     await app.menu("Recarregar");
     await app.ate(pergunta);
@@ -272,20 +276,60 @@ describe.skipIf(!PASTA)("o app de Mac com janela", { timeout: 60_000 }, () => {
     await app.fechar();
   });
 
-  it("com a página travada, ⌘R recarrega assim mesmo", async () => {
+  it("com texto por salvar, Ir > Painel e Encerrar perguntam antes", async () => {
+    const app = await abrir(instalada);
+    await app.ate(comTexto("Tarefa do ensaio"));
+    const pergunta = `document.querySelector(".casca-descarte")`;
+    const campo = `document.querySelector("dialog[open] input")`;
+    const escrever = async () => {
+      await app.js(`document.querySelector('button[aria-label="Adicionar tarefa"]').click();`);
+      await app.ate(campo);
+      await app.js(`
+        const campo = ${campo};
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, "Ainda por salvar");
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+      `);
+    };
+    await escrever();
+    for (const item of ["Painel", `Encerrar ${NOME}`]) {
+      await app.menu(item);
+      await app.ate(pergunta);
+      await app.js(clicar("Continuar editando"));
+      await app.ate(`!${pergunta}`);
+      expect(await app.js(`return ${campo}.value;`)).toBe("Ainda por salvar");
+    }
+    await app.menu("Painel");
+    await app.ate(pergunta);
+    await app.js(clicar("Descartar"));
+    await app.ate(`!${campo} && ${comTexto("Tarefa do ensaio")}`);
+
+    await escrever();
+    await app.menu(`Encerrar ${NOME}`);
+    await app.ate(pergunta);
+    // O clique sai depois da resposta desta ordem: o app acaba em seguida.
+    await app.js(`setTimeout(() => { ${clicar("Descartar")} }, 100);`);
+    await app.fim;
+  });
+
+  it("com a página travada, ⌘R recarrega e Encerrar encerra assim mesmo", async () => {
     const app = await abrir(instalada);
     await app.ate(comTexto("Tarefa do ensaio"));
     // O laço tem fim: um conserto que falhe não deixa um processo preso para sempre.
-    await app.js(`
-      window.marcaDoEnsaio = true;
-      setTimeout(() => { const fim = Date.now() + 30_000; while (Date.now() < fim); }, 100);
-    `);
-    await pausa(500);
+    const travar = async () => {
+      await app.js(`
+        window.marcaDoEnsaio = true;
+        setTimeout(() => { const fim = Date.now() + 30_000; while (Date.now() < fim); }, 100);
+      `);
+      await pausa(500);
+    };
+    await travar();
     await app.menu("Recarregar");
     // A casca espera 2 segundos pela resposta antes de trocar a janela web.
     await pausa(3_000);
     await app.ate(`!window.marcaDoEnsaio && ${comTexto("Tarefa do ensaio")}`);
-    await app.fechar();
+    await travar();
+    await app.menu(`Encerrar ${NOME}`);
+    await app.fim;
   });
 
   it("manda o link externo ao navegador do sistema, sem mudar a janela", async () => {

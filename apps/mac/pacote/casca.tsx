@@ -458,8 +458,12 @@ function useDevolverFoco() {
   );
 }
 
-/** O que o app dispara na página ao receber ⌘R. Cancelado, a página é quem recarrega. */
-const RECARGA = "casca:recarregar";
+/**
+ * O que o app dispara antes de largar a página, em ⌘R, Ir > Painel e Encerrar. Cancelado, ele
+ * espera a escolha, que a página diz em `DECIDIDO`: verdadeiro é descartar.
+ */
+const LARGAR = "casca:largar";
+const DECIDIDO = "casca:decidido";
 
 /** A pergunta de descarte das janelas, para o que larga a página inteira. */
 function Descarte({ continuar, descartar }: { continuar: () => void; descartar: () => void }) {
@@ -481,15 +485,15 @@ function Descarte({ continuar, descartar }: { continuar: () => void; descartar: 
 }
 
 /** O link dos textos, do próprio pacote: seguido, trocaria o documento que está na janela. */
-function levaAoAceite(alvo: EventTarget | null) {
+function linkDoAceite(alvo: EventTarget | null) {
   const link = alvo instanceof Element ? alvo.closest<HTMLAnchorElement>("a[href]") : null;
-  if (!link) return false;
+  if (!link) return null;
   const destino = new URL(link.href);
-  return (
+  const doAceite =
     destino.protocol === location.protocol &&
     destino.host === location.host &&
-    destino.pathname === "/aceite"
-  );
+    destino.pathname === "/aceite";
+  return doAceite ? link : null;
 }
 
 /** O que cobre a tela agora. Os dois motivos podem valer ao mesmo tempo. */
@@ -517,45 +521,54 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
     focoAntes.current = null;
     if (onde instanceof HTMLElement && onde.isConnected) onde.focus();
   }, [motivos]);
-  // Recarregar e sair largam o texto: com texto por salvar, a casca pergunta antes.
-  const [descarte, setDescarte] = useState<(() => void) | null>(null);
-  const perguntando = useRef(false);
-  const continuar = useCallback(() => {
-    perguntando.current = false;
-    setDescarte(null);
+  // Recarregar, ir ao Painel, encerrar e sair largam o texto: com texto por salvar, a casca
+  // pergunta antes. A referência guarda quem espera a escolha, e é lida no instante da tecla.
+  const aEscolher = useRef<((descartar: boolean) => void) | null>(null);
+  const [perguntando, setPerguntando] = useState(false);
+  const decidir = useCallback((descartar: boolean) => {
+    const escolher = aEscolher.current;
+    aEscolher.current = null;
+    setPerguntando(false);
+    escolher?.(descartar);
   }, []);
-  const perguntar = useCallback((largar: () => void) => {
-    perguntando.current = true;
-    setDescarte(() => largar);
+  const perguntar = useCallback((escolher: (descartar: boolean) => void) => {
+    aEscolher.current = escolher;
+    setPerguntando(true);
   }, []);
   useEffect(() => {
-    const aoRecarregar = (evento: Event) => {
+    const aoLargar = (evento: Event) => {
       if (!janelas.temTexto()) return;
       evento.preventDefault();
-      perguntar(() => navegarSemAvisoDeRascunho(() => location.reload()));
+      perguntar((descartar) =>
+        window.dispatchEvent(new CustomEvent(DECIDIDO, { detail: descartar })),
+      );
     };
     // Registrado antes de qualquer janela: Escape encerra a pergunta, e não o que está por baixo.
     const aoTeclar = (evento: KeyboardEvent) => {
-      if (evento.key !== "Escape" || !perguntando.current) return;
+      if (evento.key !== "Escape" || !aEscolher.current) return;
       evento.preventDefault();
       evento.stopImmediatePropagation();
-      continuar();
+      decidir(false);
     };
-    window.addEventListener(RECARGA, aoRecarregar);
+    window.addEventListener(LARGAR, aoLargar);
     window.addEventListener("keydown", aoTeclar, true);
     return () => {
-      window.removeEventListener(RECARGA, aoRecarregar);
+      window.removeEventListener(LARGAR, aoLargar);
       window.removeEventListener("keydown", aoTeclar, true);
     };
-  }, [janelas, perguntar, continuar]);
-  const sair = () => (janelas.temTexto() ? perguntar(sairDaPagina) : sairDaPagina());
+  }, [janelas, perguntar, decidir]);
+  const sair = () =>
+    janelas.temTexto() ? perguntar((descartar) => descartar && sairDaPagina()) : sairDaPagina();
   // Em qualquer tela: o módulo só põe o link, e quem sabe o que fazer com ele no app é a casca.
   const [lendo, setLendo] = useState(false);
   const [confirmacoes, setConfirmacoes] = useState(0);
   useEffect(() => {
     const aoClicar = (evento: MouseEvent) => {
-      if (!levaAoAceite(evento.target)) return;
+      const link = linkDoAceite(evento.target);
+      if (!link) return;
       evento.preventDefault();
+      // No WebKit o clique não dá foco ao link: sem isto, fechada a tela, o foco não volta a ele.
+      link.focus();
       setLendo(true);
     };
     document.addEventListener("click", aoClicar, true);
@@ -593,7 +606,7 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
     }).then((dados) => {
       if (!montado) return;
       // Coberta ou perguntando, a casca segura a janela aberta e a tela: Voltar não leva o texto.
-      const estaCoberta = () => coberta.current || perguntando.current;
+      const estaCoberta = () => coberta.current || aEscolher.current !== null;
       setCliente({
         dados,
         navegacao: navegacao(estaCoberta),
@@ -650,15 +663,7 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
       ) : (
         motivos.aceite && <Aceite conferir={conferirAceite} />
       )}
-      {descarte && (
-        <Descarte
-          continuar={continuar}
-          descartar={() => {
-            continuar();
-            descarte();
-          }}
-        />
-      )}
+      {perguntando && <Descarte continuar={() => decidir(false)} descartar={() => decidir(true)} />}
     </>
   );
 }

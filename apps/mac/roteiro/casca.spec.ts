@@ -491,14 +491,16 @@ test("aceite confirmado tira o aviso da Nova tarefa e põe o foco em Salvar tare
   await page.evaluate(() => window.ponteSimulada.pedirAceite());
   await salvar.click();
   await expect(page.locator(".casca-aceite")).toBeVisible();
-  await expect(link).toHaveCount(1);
+  // Coberta, a janela some das buscas por papel: o aviso é achado pela estrutura.
+  const aviso = page.locator('dialog [role="alert"] a[href="/aceite"]');
+  await expect(aviso).toHaveCount(1);
   expect(await enviados()).toBe(1);
 
   await page.evaluate(() => window.ponteSimulada.aceitar());
   await page.getByRole("button", { name: "Já aceitei" }).click();
   await expect(salvar).toBeFocused();
   await expect(link).toHaveCount(0);
-  await expect(page.getByText("Há um texto novo para aceitar.")).toHaveCount(0);
+  await expect(page.locator('dialog [role="alert"]')).toHaveCount(0);
   await expect(campo).toHaveValue("Escrito antes do texto novo");
   // Nada é salvo sozinho.
   expect(await enviados()).toBe(1);
@@ -507,6 +509,37 @@ test("aceite confirmado tira o aviso da Nova tarefa e põe o foco em Salvar tare
   await expect(campo).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "Escrito antes do texto novo" })).toHaveCount(1);
   expect(await enviados()).toBe(2);
+});
+
+test("aceite confirmado tira o aviso de Registrar leitura e põe o foco em Salvar leitura", async ({
+  page,
+}) => {
+  await page.goto("/?telaDaBiblioteca");
+  await lido(page);
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar livro" }).first().click();
+  const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
+  await cadastro.getByLabel("Título").fill("Livro sintético");
+  await cadastro.getByLabel("Página atual").fill("84");
+  await cadastro.getByLabel("Total de páginas").fill("240");
+  await cadastro.getByRole("button", { name: "Adicionar ao painel" }).click();
+  await expect(cadastro).toBeHidden();
+
+  await page.getByRole("button", { name: "Registrar leitura" }).first().click();
+  const minutos = page.getByLabel("Minutos lidos");
+  await minutos.fill("20");
+  const salvar = page.getByRole("button", { name: "Salvar leitura" });
+  await page.evaluate(() => window.ponteSimulada.pedirAceite());
+  await salvar.click();
+  await expect(page.locator(".casca-aceite")).toBeVisible();
+  const aviso = page.locator('dialog [role="alert"] a[href="/aceite"]');
+  await expect(aviso).toHaveCount(1);
+
+  await page.evaluate(() => window.ponteSimulada.aceitar());
+  await page.getByRole("button", { name: "Já aceitei" }).click();
+  await expect(salvar).toBeFocused();
+  await expect(page.locator('dialog [role="alert"]')).toHaveCount(0);
+  await expect(minutos).toHaveValue("20");
 });
 
 test("o link dos textos abre o aceite por cima da janela, e o rascunho fica", async ({
@@ -563,9 +596,25 @@ test("o link dos textos abre o aceite por cima da janela, e o rascunho fica", as
   await intacto();
 });
 
-/** O que o app faz no ⌘R: pergunta à página, e `false` é a página dizendo que ela mesma resolve. */
-const pedirRecarga = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => window.dispatchEvent(new Event("casca:recarregar", { cancelable: true })));
+/**
+ * O que a casca Swift faz em ⌘R, Ir > Painel e Encerrar: pergunta à página, e `false` é a página
+ * segurando o pedido. A escolha chega depois, no evento que a casca espera.
+ */
+const pedirParaLargar = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => {
+    const casca = window as unknown as { escolha?: boolean };
+    delete casca.escolha;
+    window.addEventListener(
+      "casca:decidido",
+      (evento) => {
+        casca.escolha = (evento as CustomEvent<boolean>).detail;
+      },
+      { once: true },
+    );
+    return window.dispatchEvent(new Event("casca:largar", { cancelable: true }));
+  });
+const escolha = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => (window as unknown as { escolha?: boolean }).escolha);
 
 async function escreverNovaTarefa(page: import("@playwright/test").Page, texto: string) {
   await page.getByRole("button", { name: "Adicionar tarefa" }).first().click();
@@ -574,26 +623,30 @@ async function escreverNovaTarefa(page: import("@playwright/test").Page, texto: 
   return campo;
 }
 
-test("recarregar sem texto por salvar segue direto", async ({ page }) => {
+test("sem texto por salvar, o pedido da casca segue sem pergunta", async ({ page }) => {
   await page.goto("/");
   await lido(page);
-  expect(await pedirRecarga(page)).toBe(true);
+  expect(await pedirParaLargar(page)).toBe(true);
   await expect(page.locator(".casca-descarte")).toHaveCount(0);
 });
 
-test("recarregar com texto por salvar pergunta, e só descartar recarrega", async ({ page }) => {
+test("com texto por salvar, o pedido da casca pergunta e diz o que foi escolhido", async ({
+  page,
+}) => {
   await page.goto("/");
   await lido(page);
   const campo = await escreverNovaTarefa(page, "Ainda por salvar");
   const pergunta = page.locator(".casca-descarte");
   const intacto = async () => {
     await expect(pergunta).toHaveCount(0);
+    expect(await escolha(page)).toBe(false);
     await expect(campo).toHaveValue("Ainda por salvar");
     await expect(campo).toBeFocused();
   };
   const perguntar = async () => {
-    expect(await pedirRecarga(page)).toBe(false);
+    expect(await pedirParaLargar(page)).toBe(false);
     await expect(pergunta.getByRole("heading", { name: "Descartar alterações?" })).toBeVisible();
+    expect(await escolha(page)).toBeUndefined();
   };
 
   await perguntar();
@@ -614,8 +667,8 @@ test("recarregar com texto por salvar pergunta, e só descartar recarrega", asyn
 
   await perguntar();
   await pergunta.getByRole("button", { name: "Descartar", exact: true }).click();
-  await expect(campo).toHaveCount(0);
-  await lido(page);
+  await expect(pergunta).toHaveCount(0);
+  expect(await escolha(page)).toBe(true);
 });
 
 test("sair da página com texto por salvar pergunta antes", async ({ page }) => {
