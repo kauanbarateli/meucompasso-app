@@ -1,4 +1,11 @@
-provas/foco-sonda-email (59732f1e4cac52bec65430ffd9b6cd699cd9b221): VERDE
+provas/foco-sonda-email (cb9228a8763943fdbda6357a4d91548e4a8c7508): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: success, 50 s, 9 passaram, 0 falharam, 0 pulados
+foco: failure, 55 s, 34 passaram, 17 falharam, 0 pulados
+  3x REV 0 ⇒ Error: REV L1 troca=200 aviso na hora=nada links já entregues=410,410,410,410,410 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-limite.banco.test.ts:94:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@
+  3x REV 1 ⇒ Error: REV L1 minuto 1: resposta=200 chegou=nada at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-limite.banco.test.ts:94:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.
+  3x REV 2 ⇒ Error: REV L1 minuto 15: resposta=200 chegou=nada at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-limite.banco.test.ts:94:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2
+  2x REV 3 ⇒ Error: REV L1 minuto 30: resposta=200 chegou=nada at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-limite.banco.test.ts:94:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2
+  2x REV 4 ⇒ Error: REV L1 minuto 45: resposta=200 chegou=nada at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-limite.banco.test.ts:94:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2
+  2x REV 5 ⇒ Error: REV L1 minuto 59: resposta=200 chegou=nada at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-limite.banco.test.ts:94:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2
+  2x REV 6 ⇒ Error: REV L1 minuto 61: resposta=200 chegou=senha_trocada,recuperacao at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/sonda-limite.banco.test.ts:94:74 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@type
