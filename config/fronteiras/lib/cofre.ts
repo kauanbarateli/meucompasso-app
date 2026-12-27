@@ -40,7 +40,10 @@ const INSCRICOES = new Set([
 ]);
 const COFRE = /^modules\/cofre\//;
 const TESTE = /\/tests\/|\.test\.[cm]?[jt]sx?$/;
-const MIGRACAO = "infra/banco/migracoes/202612261160_configura_cofre.sql";
+const MIGRACOES = new Set([
+  "infra/banco/migracoes/202612261160_configura_cofre.sql",
+  "infra/banco/migracoes/202612270010_itens_do_cofre.sql",
+]);
 const TABELA = "((?:vaults|vault_retired_ids|vault_items))";
 const QUALIFICADA = `(?:["]?public["]?\\s*\\.\\s*)?["]?${TABELA}["]?`;
 const TABELA_LITERAL = new RegExp(
@@ -55,7 +58,18 @@ const LISTA_SQL =
   /\bfrom\s+([^;]+?)(?=\b(?:where|join|group|order|having|limit|returning)\b|;|$)/gi;
 const ITEM_SQL = new RegExp(`^\\s*(?:only\\s+)?${QUALIFICADA}(?![\\w])`, "i");
 const CAMINHO_DO_COFRE = /(?:^|\/)cofre(?:\/|$)/;
-const OPERACOES = new Set(["situacaoDoCofre", "configurarCofre", "confirmarCofre"]);
+const OPERACOES = new Set([
+  "situacaoDoCofre",
+  "configurarCofre",
+  "confirmarCofre",
+  "abrirCofrePorSenha",
+  "abrirCofrePorRecuperacao",
+  "pedirPasseDoCofre",
+  "bloquearCofre",
+  "listarItensDoCofre",
+  "criarItemDoCofre",
+  "editarItemDoCofre",
+]);
 
 function semComentariosSql(fonte: string): string {
   return fonte.replace(
@@ -89,7 +103,7 @@ function nomesNoSql(fonte: string): string[] {
 
 function conferirArquivo(arquivo: string, fonte: string): string[] {
   const doCofre = COFRE.test(arquivo);
-  if (arquivo.endsWith(".sql")) return arquivo === MIGRACAO ? [] : tabelasNaMigracao(fonte);
+  if (arquivo.endsWith(".sql")) return MIGRACOES.has(arquivo) ? [] : tabelasNaMigracao(fonte);
   if (doCofre && arquivo.endsWith(".json")) {
     const chaves = [...fonte.matchAll(/"([^"]+)"\s*:/g)].map((achado) => achado[1] ?? "");
     return chaves.filter((nome) => INSCRICOES.has(nome.toLowerCase()));

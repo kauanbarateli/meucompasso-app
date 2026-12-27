@@ -54,6 +54,13 @@ const modulo = definirServidor({
         validadeSegundos: 300,
       },
     },
+    editarExato: {
+      ...comandoSemCapacidade,
+      operacao: "editar",
+      soNoAplicativo: true,
+      campos: z.strictObject({ label: z.string() }),
+      versaoExata: true,
+    },
     trocarSintetico: {
       ...comandoSemCapacidade,
       soNoAplicativo: true,
@@ -185,6 +192,25 @@ const modulo = definirServidor({
       },
       executar: async () => ({ comprovada: false }),
     },
+    lerComPasseSintetico: {
+      soNoAplicativo: true,
+      entrada: z.strictObject({
+        resource_id: z.string().uuid(),
+        generation: z.number().int().positive(),
+        authorization: z.string(),
+      }),
+      exigirPasse: {
+        grupo: "sintetico",
+        campoRecurso: "resource_id",
+        campoGeracao: "generation",
+        campoAutorizacao: "authorization",
+        validadeSegundos: 300,
+      },
+      executar: async () => {
+        if (pausaDaProva) await pausaDaProva();
+        return { dado: "conteudo-sintetico" };
+      },
+    },
     bloquearSintetico: {
       soNoAplicativo: true,
       entrada: z.strictObject({
@@ -227,6 +253,35 @@ const requisicao = (nome: string, body: unknown, metodo = "POST", titular = pess
     headers: { ...titular.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
     ...(metodo === "POST" && { body: JSON.stringify(body) }),
   });
+
+it("edição de versão exata recusa observação antiga mesmo com o campo visto atualizado", async () => {
+  const api = criarApi({ ...ambiente.fontes, modulos: [modulo] });
+  const criada = pessoa.envelope("criarAnotacao", {
+    changes: { label: { next: "primeira" }, secret: { next: "" } },
+  });
+  expect((await pessoa.enviar(criada)).corpo.receipt.result).toBe("applied");
+  async function editar(seen: string, next: string) {
+    return api.tratar(
+      new Request(`${ORIGEM}/api/v1/comandos`, {
+        method: "POST",
+        headers: { ...pessoa.cabecalhos, origin: ORIGEM, "content-type": "application/json" },
+        body: JSON.stringify(
+          pessoa.envelope("editarExato", {
+            entity_id: criada.entity_id,
+            observed_version: 1,
+            changes: { label: { seen, next } },
+          }),
+        ),
+      }),
+    );
+  }
+  expect(await (await editar("primeira", "segunda")).json()).toMatchObject({
+    receipt: { result: "applied", version: 2 },
+  });
+  expect(await (await editar("segunda", "terceira")).json()).toMatchObject({
+    receipt: { result: "conflict", version: 2 },
+  });
+});
 
 it("sessão e aceite vêm antes de revelar o nome ou o método de uma operação privada", async () => {
   const api = criarApi({ ...ambiente.fontes, modulos: [modulo] });
@@ -384,6 +439,46 @@ it("passe de A não vale para B, outra sessão ou depois de troca", async () => 
   const troca = await comando("trocarSintetico", cookieA, titular, authorization);
   expect(await troca.json()).toMatchObject({ receipt: { result: "applied" } });
   expect((await comando("criarProtegido", cookieA, titular, authorization)).status).toBe(403);
+});
+
+it("uma leitura atrasada não entrega dados depois do bloqueio do passe", async () => {
+  const api = criarApi({ ...ambiente.fontes, modulos: [modulo] });
+  const resource_id = ambiente.novoId();
+  const pedido = { resource_id, generation: 1 };
+  const emitida = await api.tratar(requisicao("abrirSintetico", { ...pedido, proof: "correta" }));
+  const authorization = z
+    .object({ authorization: z.string() })
+    .parse(await emitida.json()).authorization;
+  let chegou = () => {};
+  let liberar = () => {};
+  const iniciada = new Promise<void>((resolve) => {
+    chegou = resolve;
+  });
+  const suspensa = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  pausaDaProva = async () => {
+    chegou();
+    await suspensa;
+  };
+  try {
+    const leitura = api.tratar(requisicao("lerComPasseSintetico", { ...pedido, authorization }));
+    await iniciada;
+    const bloqueio = await api.tratar(
+      requisicao("bloquearSintetico", { ...pedido, authorization }),
+    );
+    expect(bloqueio.status).toBe(200);
+    liberar();
+    const resposta = await leitura;
+    expect(resposta.status).toBe(403);
+    expect(await resposta.text()).not.toContain("conteudo-sintetico");
+    expect(
+      (await api.tratar(requisicao("lerComPasseSintetico", { ...pedido, authorization }))).status,
+    ).toBe(403);
+  } finally {
+    liberar();
+    pausaDaProva = undefined;
+  }
 });
 
 it("troca durante a conferência não cria passe para a época anterior", async () => {

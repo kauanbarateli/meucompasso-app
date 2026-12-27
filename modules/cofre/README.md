@@ -4,7 +4,7 @@ Configura a senha própria do Cofre e exige confirmação da chave de recuperaç
 
 - `dominio.ts` normaliza e valida a senha. `contrato.ts` confere os campos e o formato aceito.
 - `interface.tsx` monta a experiência e executa a criptografia no aparelho. A implementação segue o formato 1 de [PR-08](../../docs/provas/PR-08/desenho.md), com WebCrypto e trabalhador dedicado usando `hash-wasm` 4.13.0, de Dani Biró, sob licença MIT.
-- `servidor.ts` registra as operações privadas no caminho comum. Sem a lista `COFRE_CONTAS_DE_TESTE` de UUIDs separados por vírgulas, a consulta e os comandos são invisíveis para todas as contas.
+- `servidor.ts` abre cada envelope só depois de contar e conferir o verificador; a prova própria gera passe curto preso à sessão, ao Cofre e à geração. Bloquear revoga os passes. Sem a lista `COFRE_CONTAS_DE_TESTE` de UUIDs separados por vírgulas, a consulta e os comandos são invisíveis para todas as contas.
 
 No Mac, a ponte limita a consulta aos campos públicos previstos e substitui as frases dos recibos por textos locais, para não repassar conteúdo inesperado do serviço. A conferência exata de formato e custo segue na página, antes da derivação; a filtragem da ponte não autentica o serviço.
 
