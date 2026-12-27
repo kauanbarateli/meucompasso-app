@@ -1,0 +1,42 @@
+provas/foco-tipos-leva-332 (e629c85679e9dced076034225f269c3645782a09): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 38 s
+  $ tsc -b
+  modules/cofre/tests/tela.tsx(30,7): error TS2769: No overload matches this call.
+    The last overload gave the following error.
+      Object literal may only specify known properties, and 'observarFoco' does not exist in type 'Attributes'.
+  modules/cofre/tests/tela.tsx(30,22): error TS7006: Parameter 'temCampo' implicitly has an 'any' type.
+  modules/financas/lib/importacao-de-extrato.ts(185,44): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+    Type 'null' is not assignable to type 'string'.
+  apps/web/roteiro/cofre-regressao.ts(275,14): error TS2352: Conversion of type 'Window & typeof globalThis' to type 'Window & { __cofreTemCampoLembrado: boolean; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown'
+    Property '__cofreTemCampoLembrado' is missing in type 'Window & typeof globalThis' but required in type '{ __cofreTemCampoLembrado: boolean; }'.
+  apps/web/roteiro/cofre-regressao.ts(572,14): error TS2352: Conversion of type 'Window & typeof globalThis' to type 'Window & { __cofreTemCampoLembrado: boolean; }' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown'
+    Property '__cofreTemCampoLembrado' is missing in type 'Window & typeof globalThis' but required in type '{ __cofreTemCampoLembrado: boolean; }'.
+  modules/financas/lib/importacao-de-extrato.ts(185,44): error TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string'.
+    Type 'null' is not assignable to type 'string'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2203 files in 3s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
