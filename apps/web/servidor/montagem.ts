@@ -114,10 +114,11 @@ interface Montagem {
   /** Pede a mensagem sem esperar por ela: sai depois da resposta. */
   enviarEmail?: EnviarEmail;
   /**
-   * Para quem já está depois da resposta: prepara, guarda na fila e tenta enviar. Sem o que
-   * enviar, o passe de envio roda do mesmo jeito.
+   * O pedido anônimo de recuperação, já depois da resposta: um de cada vez, prepara, guarda na
+   * fila e tenta enviar. Sem o que enviar, o passe de envio roda do mesmo jeito. O que o serviço
+   * manda depois de um ato de quem entrou usa `enviarEmail`, que não espera esta vez.
    */
-  entregarEmail?: (preparar: PrepararEmail) => Promise<void>;
+  entregarRecuperacao?: (preparar: PrepararEmail) => Promise<void>;
   /** O trabalho roda com a resposta já pronta, e o que falhar nele fica no registro. */
   depoisDaResposta: (trabalho: () => Promise<void>) => void;
   /** Sem provedor, não há fila: hoje, na produção. */
@@ -233,7 +234,7 @@ function montar(): Montagem {
     return vez;
   };
   const fila = correio;
-  const entregarEmail: Montagem["entregarEmail"] = fila
+  const entregarRecuperacao: Montagem["entregarRecuperacao"] = fila
     ? async (preparar) => {
         await umaPorVez(async () => {
           const mensagem = await preparar();
@@ -242,8 +243,12 @@ function montar(): Montagem {
         await despacharEmails();
       }
     : undefined;
-  const enviarEmail: EnviarEmail | undefined = entregarEmail
-    ? (mensagem) => depoisDaResposta(() => entregarEmail(() => mensagem))
+  const enviarEmail: EnviarEmail | undefined = fila
+    ? (mensagem) =>
+        depoisDaResposta(async () => {
+          await fila.enfileirar(mensagem);
+          await despacharEmails();
+        })
     : undefined;
   const fontes: Montagem["fontes"] = {
     aceitesExigidos,
@@ -290,7 +295,7 @@ function montar(): Montagem {
     identidade,
     caixaDeEmail,
     ...(enviarEmail && { enviarEmail }),
-    ...(entregarEmail && { entregarEmail }),
+    ...(entregarRecuperacao && { entregarRecuperacao }),
     depoisDaResposta,
     correio,
     despacharEmails,

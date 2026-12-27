@@ -31,7 +31,10 @@ const AVISOS: readonly TipoDeEmail[] = ["senha_trocada", "email_trocado"];
 export const LIMITES_DE_EMAIL = {
   /** Na recuperação, contam só os envios cujo link ainda vale. Ajustar à cota do provedor. */
   porHoraEEndereco: 5,
-  /** Fora o aviso de segurança. Segura quem usa o envio para encher a caixa de outra pessoa. */
+  /**
+   * Por tipo de mensagem, fora o aviso de segurança. Passado o teto, a recuperação não para: sai
+   * uma por hora, para quem a gastou por outra pessoa não a deixar sem recuperar a conta.
+   */
   porDiaEEndereco: 10,
   /** O aviso de segurança não tem este teto: só o prazo dele encerra. */
   tentativas: 6,
@@ -250,7 +253,9 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     const antecipar = aviso && pretendido > ultima && new Date(agora()) < ultima;
     const quando = antecipar ? ultima : pretendido;
     if (esgotado || quando >= linha.expires_at) {
-      return descartar(linha, "desistencia", "desistencia");
+      // O descarte pelo teto do dia guarda o motivo, no registro e na contagem.
+      const motivo = codigo === "limite_do_dia" ? codigo : "desistencia";
+      return descartar(linha, motivo, motivo);
     }
     await conexoes.query(
       "UPDATE identity.email_outbox SET lease_until = NULL, next_attempt_at = $3, attempts = $4" +
@@ -264,16 +269,24 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
   const resumoDoLink = (link: string) =>
     createHash("sha256").update(new URL(link).hash.slice(1)).digest("base64url");
 
-  /** Quando abre a próxima vaga do dia; nulo se há vaga agora. */
-  async function vagaNoDia(para: string) {
-    const { rows } = await conexoes.query<{ total: number; primeiro: Date | null }>(
-      "SELECT count(*)::int AS total, min(sent_at) AS primeiro FROM identity.email_sent" +
-        " WHERE address_hash = ANY($1) AND kind <> ALL($2) AND sent_at > $3",
-      [resumos(para), AVISOS, depois(-DIA)],
+  /** Quando abre a próxima vaga do dia, por tipo de mensagem; nulo se há vaga agora. */
+  async function vagaNoDia(kind: TipoDeEmail, para: string) {
+    const { rows } = await conexoes.query<{
+      total: number;
+      primeiro: Date | null;
+      ultimo: Date | null;
+    }>(
+      "SELECT count(*)::int AS total, min(sent_at) AS primeiro, max(sent_at) AS ultimo" +
+        " FROM identity.email_sent WHERE address_hash = ANY($1) AND kind = $2 AND sent_at > $3",
+      [resumos(para), kind, depois(-DIA)],
     );
-    const { total, primeiro } = rows[0] ?? { total: 0, primeiro: null };
-    const cheio = total >= LIMITES_DE_EMAIL.porDiaEEndereco;
-    return cheio && primeiro ? new Date(primeiro.getTime() + DIA) : null;
+    const { total, primeiro, ultimo } = rows[0] ?? { total: 0, primeiro: null, ultimo: null };
+    if (total < LIMITES_DE_EMAIL.porDiaEEndereco || !primeiro || !ultimo) return null;
+    const vaga =
+      kind === "recuperacao"
+        ? new Date(ultimo.getTime() + HORA)
+        : new Date(primeiro.getTime() + DIA);
+    return vaga > new Date(agora()) ? vaga : null;
   }
 
   /** Quando abre a próxima vaga da hora; nulo se há vaga agora. */
@@ -327,8 +340,8 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
     }
 
     if (!AVISOS.includes(linha.kind)) {
-      const amanha = await vagaNoDia(conteudo.para);
-      if (amanha) return adiar(linha, amanha, "limite_do_dia", { contaTentativa: false });
+      const noDia = await vagaNoDia(linha.kind, conteudo.para);
+      if (noDia) return adiar(linha, noDia, "limite_do_dia", { contaTentativa: false });
       const vaga = await vagaNaHora(linha.kind, conteudo.para);
       if (vaga) return adiar(linha, vaga, "limite_por_endereco", { contaTentativa: false });
     }
@@ -400,8 +413,10 @@ export function criarCorreio(fontes: FontesDoCorreio): Correio {
       "UPDATE identity.email_outbox SET lease_until = $2, lease_number = lease_number + 1" +
         " WHERE id = (SELECT id FROM identity.email_outbox WHERE next_attempt_at <= $1" +
         " AND (lease_until IS NULL OR lease_until <= $1)" +
-        " ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
-      [agora(), depois(LIMITES_DE_EMAIL.posseMs)],
+        // O aviso de segurança passa na frente do que mais houver.
+        " ORDER BY kind = ANY($3) DESC, next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)" +
+        " RETURNING *",
+      [agora(), depois(LIMITES_DE_EMAIL.posseMs), AVISOS],
     );
     return rows[0];
   }

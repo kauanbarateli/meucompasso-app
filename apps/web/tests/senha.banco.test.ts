@@ -162,6 +162,68 @@ it("a entrega não usa o conjunto de conexões que atende as pessoas", async () 
   }
 });
 
+it("dez pedidos sem sessão não tiram a recuperação da dona: passado o teto, ela espaça", {
+  timeout: 60_000,
+}, async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const inicio = Date.now();
+  const aos = (minutos: number) => vi.setSystemTime(inicio + minutos * 60_000);
+  const { email, cabecalhos } = await conta();
+  const recebe = async () => {
+    await pedir(email);
+    return (await caixa(email)).map((m) => m.tipo);
+  };
+  for (const minuto of [0, 61]) {
+    aos(minuto);
+    for (let n = 0; n < 5; n++) await recebe();
+  }
+  aos(62);
+  const troca = await enviar(
+    trocar,
+    "trocar-senha",
+    { senhaAtual: SENHA, senha: NOVA },
+    cabecalhos,
+  );
+  expect(troca.status).toBe(200);
+  expect((await caixa(email)).map((m) => m.tipo)).toEqual(["senha_trocada"]);
+
+  // Logo depois do teto, espera a vaga de uma hora.
+  aos(66);
+  expect(await recebe()).toEqual([]);
+  for (const minuto of [126, 6 * 60, 12 * 60, 23 * 60]) {
+    aos(minuto);
+    expect(await recebe()).toEqual(["recuperacao"]);
+  }
+});
+
+it("uma fila de pedidos anônimos não atrasa o aviso de segurança", async () => {
+  const { email, cabecalhos } = await conta();
+  await montagem().assentarEntregas();
+  const liberar = Promise.withResolvers<void>();
+  const emissao = vi
+    .spyOn(montagem().identidade.senhas, "emitirRecuperacao")
+    .mockImplementation(async () => liberar.promise.then(() => null));
+  try {
+    // A primeira procura fica presa, e as demais na fila atrás dela.
+    for (let n = 0; n < 3; n++) await pedir(emailNovo());
+    const troca = await enviar(
+      trocar,
+      "trocar-senha",
+      { senhaAtual: SENHA, senha: NOVA },
+      cabecalhos,
+    );
+    expect(troca.status).toBe(200);
+
+    await vi.waitFor(() =>
+      expect(montagem().caixaDeEmail?.retirar(email)?.[0]?.tipo).toBe("senha_trocada"),
+    );
+  } finally {
+    liberar.resolve();
+    await montagem().assentarEntregas();
+    emissao.mockRestore();
+  }
+});
+
 it("o mesmo link só troca a senha uma vez, mesmo com dois pedidos juntos", async () => {
   const { email } = await conta();
   const token = await obterLink(email);
