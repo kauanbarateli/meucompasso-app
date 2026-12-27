@@ -1,0 +1,52 @@
+provas/foco-letra-nova (8fa3e82094bf07c7cfb62e4da3cec1d49ed40936): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 164 s, 16 passaram, 0 falharam, 0 pulados
+  medida 1x passou {"letra":"/","pintura":352,"pedida":128,"chegou":262,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":236,"pedida":42,"chegou":170,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":224,"pedida":29,"chegou":162,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":276,"pedida":57,"chegou":194,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":216,"pedida":28,"chegou":166,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":216,"pedida":25,"chegou":157,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":304,"pedida":53,"chegou":185,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":216,"pedida":38,"chegou":166,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":232,"pedida":28,"chegou":157,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":336,"pedida":48,"chegou":180,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":264,"pedida":43,"chegou":182,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":252,"pedida":38,"chegou":167,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":268,"pedida":50,"chegou":183,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":220,"pedida":37,"chegou":165,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":228,"pedida":30,"chegou":157,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":268,"pedida":48,"chegou":180,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":204,"pedida":24,"chegou":160,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":224,"pedida":34,"chegou":162,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":276,"pedida":60,"chegou":191,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":204,"pedida":25,"chegou":155,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":216,"pedida":25,"chegou":164,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":280,"pedida":61,"chegou":190,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":212,"pedida":26,"chegou":165,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":196,"pedida":24,"chegou":155,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":-1,"pedida":116,"chegou":116,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":-1,"pedida":151,"chegou":155,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":-1,"pedida":42,"chegou":43,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":-1,"pedida":121,"chegou":124,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":244,"pedida":162,"chegou":163,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":214,"pedida":196,"chegou":197,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":247,"pedida":53,"chegou":55,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":222,"pedida":156,"chegou":170,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":41,"pedida":23,"chegou":23,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":261,"pedida":78,"chegou":79,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":219,"pedida":147,"chegou":156,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":43,"pedida":26,"chegou":26,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":293,"pedida":112,"chegou":113,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":217,"pedida":148,"chegou":149,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":45,"pedida":26,"chegou":26,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":252,"pedida":70,"chegou":70,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":238,"pedida":147,"chegou":150,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":40,"pedida":23,"chegou":23,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":255,"pedida":65,"chegou":66,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":215,"pedida":148,"chegou":150,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":39,"pedida":21,"chegou":21,"vezes":1}
+  medida 1x passou {"letra":"/","pintura":274,"pedida":93,"chegou":93,"vezes":1}
+  medida 1x passou {"letra":"/financas","pintura":236,"pedida":165,"chegou":167,"vezes":1}
+  medida 1x passou {"letra":"/habitos","pintura":89,"pedida":71,"chegou":71,"vezes":1}
