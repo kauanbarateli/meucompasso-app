@@ -1,0 +1,197 @@
+/** Como o caminho de comandos lê e grava uma conta a pagar. Pagar é uma edição dela. */
+import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Id } from "@app/base/identificadores";
+import { type DiaCivil, diaCivilDe } from "@app/base/tempo";
+import type { Campos, Contexto, Entidade, Impedimento } from "@app/servidor/modulo";
+import { sql } from "kysely";
+import { type Categoria, DIAS_PARA_DESFAZER_EXCLUSAO, recusaDoPagamento } from "../dominio.ts";
+import { contasDoTitular, momento } from "./leitura.ts";
+import { contaBancariaInexistente } from "./razao.ts";
+import { tabelas } from "./tabelas.ts";
+
+/** O tipo do registro, que os avisos acompanham. "conta" é a de quem usa o produto. */
+export const TIPO = "contaapagar";
+
+export function entidades(ids: GeradorDeIds) {
+  const conta: Entidade = {
+    tipo: TIPO,
+    async ler(contexto, id) {
+      const [lida] = await contasDoTitular(contexto, { ids: [id] });
+      if (!lida) return null;
+      return {
+        versao: lida.version,
+        campos: {
+          name: lida.nome,
+          amount_cents: lida.valorCadastrado,
+          due_on: lida.vencimento,
+          alert_time: lida.horaDoAviso,
+          paid_on: lida.pagaEm,
+          account_id: lida.contaBancaria,
+          category: lida.categoria,
+        },
+        alteradoEm: momento(lida.alteradaEm),
+        canal: lida.canal,
+      };
+    },
+    async inserir(contexto, id, { versao, campos, agora, canal }) {
+      const { name, amount_cents, due_on, alert_time } = campos as {
+        name: string;
+        amount_cents: number;
+        due_on: string;
+        alert_time: string | null;
+      };
+      await tabelas(contexto)
+        .insertInto("bills")
+        .values({
+          owner_id: contexto.titular,
+          id,
+          version: versao,
+          name,
+          amount_cents,
+          due_on,
+          alert_time,
+          created_at: agora,
+          changed_at: agora,
+          changed_channel: canal,
+        })
+        .execute();
+    },
+    async atualizar(contexto, id, { versao, campos, agora, canal }) {
+      const { paid_on, account_id, category, ...dados } = campos as {
+        paid_on?: string | null;
+        account_id?: string | null;
+        category?: Categoria | null;
+        name?: string;
+        amount_cents?: number;
+        due_on?: string;
+        alert_time?: string | null;
+      };
+      const banco = tabelas(contexto);
+      // Baixa e lançamento nascem e se desfazem juntos, nesta transação.
+      if (paid_on === null) {
+        const desfeito = await banco
+          .updateTable("bill_payments")
+          .set({ undone_at: agora, version: sql<number>`version + 1` })
+          .where("owner_id", "=", contexto.titular)
+          .where("bill_id", "=", id)
+          .where("undone_at", "is", null)
+          .returning("id")
+          .executeTakeFirst();
+        if (desfeito) {
+          await banco
+            .updateTable("ledger_entries")
+            .set({
+              deleted_at: agora,
+              version: sql<number>`version + 1`,
+              changed_at: agora,
+              changed_channel: canal,
+            })
+            .where("owner_id", "=", contexto.titular)
+            .where("id", "=", desfeito.id)
+            .execute();
+        }
+      } else if (paid_on !== undefined) {
+        const conta = await banco
+          .selectFrom("bills")
+          .select(["name", "amount_cents"])
+          .where("owner_id", "=", contexto.titular)
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow();
+        const pago = await banco
+          .insertInto("bill_payments")
+          .values({
+            owner_id: contexto.titular,
+            id: ids.novo(),
+            bill_id: id,
+            amount_cents: conta.amount_cents,
+            paid_on,
+            created_at: agora,
+          })
+          // A mesma baixa que chega de dois lugares grava um pagamento.
+          .onConflict((conflito) =>
+            conflito.columns(["owner_id", "bill_id"]).where("undone_at", "is", null).doNothing(),
+          )
+          .returning("id")
+          .executeTakeFirst();
+        if (pago) {
+          await banco
+            .insertInto("ledger_entries")
+            .values({
+              owner_id: contexto.titular,
+              id: pago.id,
+              kind: "saida",
+              amount_cents: conta.amount_cents,
+              occurred_on: paid_on,
+              description: conta.name,
+              category: category ?? null,
+              account_id: account_id ?? null,
+              destination_id: null,
+              origin: "conta_a_pagar",
+              created_at: agora,
+              changed_at: agora,
+              changed_channel: canal,
+            })
+            .execute();
+        }
+      }
+      await banco
+        .updateTable("bills")
+        .set({ ...dados, version: versao, changed_at: agora, changed_channel: canal })
+        .where("owner_id", "=", contexto.titular)
+        .where("id", "=", id)
+        .execute();
+    },
+    async remover(contexto, id) {
+      await tabelas(contexto)
+        .updateTable("bills")
+        .set({ deleted_at: contexto.agora, version: sql<number>`version + 1` })
+        .where("owner_id", "=", contexto.titular)
+        .where("id", "=", id)
+        .where("deleted_at", "is", null)
+        .execute();
+    },
+  };
+
+  /** Para o desfazer, enxerga tanto a excluída recente quanto a já restaurada. */
+  const paraRestaurar: Entidade = {
+    ...conta,
+    async ler(contexto, id) {
+      const [lida] = await contasDoTitular(contexto, { ids: [id], comExcluidas: true });
+      if (!lida) return null;
+      const limite = Date.parse(contexto.agora) - DIAS_PARA_DESFAZER_EXCLUSAO * 86_400_000;
+      if (lida.excluidaEm && new Date(lida.excluidaEm).getTime() <= limite) return null;
+      return {
+        versao: lida.version,
+        campos: { deleted: lida.excluidaEm !== null },
+        alteradoEm: momento(lida.alteradaEm),
+        canal: lida.canal,
+      };
+    },
+    async atualizar(contexto, id, { versao, agora, canal }) {
+      await tabelas(contexto)
+        .updateTable("bills")
+        .set({ deleted_at: null, version: versao, changed_at: agora, changed_channel: canal })
+        .where("owner_id", "=", contexto.titular)
+        .where("id", "=", id)
+        .execute();
+    },
+  };
+
+  return { conta, paraRestaurar };
+}
+
+/** Pagamento no futuro, ou um segundo dia para o que já foi pago, não entram. */
+export async function impedimentoDoPagamento(
+  contexto: Contexto,
+  id: Id,
+  campos: Campos,
+): Promise<Impedimento | null> {
+  const pagaEm = campos.paid_on as DiaCivil;
+  const recusa = recusaDoPagamento(pagaEm, diaCivilDe(contexto.agora, contexto.fuso));
+  if (recusa) return { code: "pagamento_no_futuro", message: recusa };
+  const [conta] = await contasDoTitular(contexto, { ids: [id] });
+  if (conta?.pagaEm && conta.pagaEm !== pagaEm) {
+    return { code: "ja_paga", message: "Esta conta já está paga." };
+  }
+  return contaBancariaInexistente(contexto, [campos.account_id as Id | null | undefined]);
+}
