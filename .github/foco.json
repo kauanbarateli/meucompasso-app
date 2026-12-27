@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/plano-estudos.banco.test.ts", "modules/tarefas/tests/origens.banco.test.ts", "packages/servidor/tests/lote.banco.test.ts", "apps/web/tests/painel-custo.banco.test.ts", "apps/web/tests/pagina-sessao.banco.test.ts"], "vezes": 3}
