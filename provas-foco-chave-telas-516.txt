@@ -1,0 +1,4 @@
+provas/foco-chave-telas-516 (3dcfc7d4f5a185f2ef18e8cf13e4bf98afdf2b14): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 114 s, 76 passaram, 0 falharam, 20 pulados
