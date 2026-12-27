@@ -1,0 +1,13 @@
+provas/foco-google-telas-517 (75223f03971bb77a066a67178eb702e6b320baee): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 72 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  tests/guarda-do-simulado.test.ts(154,10): error TS2532: Object is possibly 'undefined'.
+  ../../packages/conectores/google/envio-gmail.ts(155,11): error TS2322: Type '(pedido: PedidoExterno, sinal: AbortSignal) => Promise<{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | ... | ...>' is not assignable to type '(pedido: PedidoExtern
+  Type 'Promise<{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | { motivo?: never; situacao: "limite_de_uso"; esperarSegundos: number; } | ...>' is not assignable to type 'Promise<RespostaExterna>'.
+  Type '{ situacao: "nao_enviado"; motivo: "anexo_indisponivel" | "mensagem_invalida"; esperarSegundos?: never; } | { motivo?: never; situacao: "limite_de_uso"; esperarSegundos: number; } | ...' is not assignable to type 'RespostaExterna'.
+  Type '{ motivo?: never; esperarSegundos?: never; situacao: "feito" | "sem_permissao"; }' is not assignable to type 'RespostaExterna'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
