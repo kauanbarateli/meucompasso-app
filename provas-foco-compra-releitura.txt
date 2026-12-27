@@ -1,0 +1,4 @@
+provas/foco-compra-releitura (6d499f4c11f66028fabb60a2304a6076953cd141): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 140 s, 5 passaram, 0 falharam, 0 pulados
