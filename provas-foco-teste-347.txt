@@ -1,0 +1,6 @@
+provas/foco-teste-347 (932f0f7d719156b79288378c7ee26a164b4219ea): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 57 s, 225 passaram, 0 falharam, 0 pulados
+  medida 1x {"medida":"mc20","linhas":5000,"vazia":{"confirmarMs":778,"reverterMs":591,"outroEsperouMs":576,"pedidoBytes":265759,"reciboBytes":342},"com5000Anteriores":{"confirmarMs":821,"reverterMs":644,"outroEsperouMs":621,"pedidoBytes":265759,"reciboBytes":346}}
+  medida 1x {"medida":"mc20-baixas","baixas":300,"confirmarMs":349,"reverterMs":81,"outroEsperouMs":149}
