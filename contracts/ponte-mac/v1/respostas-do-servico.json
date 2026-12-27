@@ -442,6 +442,7 @@
         "nome": "Pessoa Sintética",
         "email": "pessoa@exemplo.invalid",
         "emailConfirmado": false,
+        "trocaEmailPendente": false,
         "fuso": "America/Sao_Paulo",
         "sessao": "texto-do-servico"
       }
@@ -451,6 +452,7 @@
         "nome": "Pessoa Sintética",
         "email": "pessoa@exemplo.invalid",
         "emailConfirmado": false,
+        "trocaEmailPendente": false,
         "fuso": "America/Sao_Paulo"
       }
     }

@@ -64,7 +64,11 @@ export function RodapeDaConta({
   );
 }
 
-export function AvisoDeEmailPendente() {
+export function AvisoDeEmailPendente({
+  somenteNavegador = false,
+}: {
+  somenteNavegador?: boolean;
+} = {}) {
   const { dados, tentarDeNovo } = useMinhaConta();
   const { dados: porta } = useCliente();
   const id = useId();
@@ -72,7 +76,7 @@ export function AvisoDeEmailPendente() {
   const [ocupado, ocupar] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
-  if (!dados || dados.emailConfirmado || dispensado) return null;
+  if (!dados || (dados.emailConfirmado && !dados.trocaEmailPendente) || dispensado) return null;
 
   async function enviar(caminho: string, corpo: object) {
     if (ocupado) return;
@@ -110,7 +114,9 @@ export function AvisoDeEmailPendente() {
   return (
     <section className="conta-email-pendente" aria-label="E-mail não confirmado">
       <p>
-        {dados.email === null ? (
+        {dados.trocaEmailPendente ? (
+          <strong>Confirme seu novo endereço de e-mail.</strong>
+        ) : dados.email === null ? (
           <strong>Este endereço passou para outra pessoa. Informe outro e-mail.</strong>
         ) : (
           <>
@@ -119,31 +125,35 @@ export function AvisoDeEmailPendente() {
           </>
         )}
       </p>
-      {dados.email !== null && (
-        <>
-          <form onSubmit={confirmar}>
-            <Campo
-              id={id}
-              name="codigo"
-              rotulo="Código de confirmação"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-            />
-            <Botao type="submit" variante="contorno" carregando={ocupado}>
-              Confirmar e-mail
+      {somenteNavegador ? (
+        <p>Confirme pelo navegador.</p>
+      ) : (
+        dados.email !== null && (
+          <>
+            <form onSubmit={confirmar}>
+              <Campo
+                id={id}
+                name="codigo"
+                rotulo="Código de confirmação"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+              />
+              <Botao type="submit" variante="contorno" carregando={ocupado}>
+                Confirmar e-mail
+              </Botao>
+            </form>
+            <Botao
+              variante="texto"
+              disabled={ocupado}
+              onClick={() => void enviar("/api/reenviar-confirmacao", {})}
+            >
+              Reenviar código
             </Botao>
-          </form>
-          <Botao
-            variante="texto"
-            disabled={ocupado}
-            onClick={() => void enviar("/api/reenviar-confirmacao", {})}
-          >
-            Reenviar código
-          </Botao>
-        </>
+          </>
+        )
       )}
       {mensagem && <p role="status">{mensagem}</p>}
       {erro && <p role="alert">{erro}</p>}
@@ -154,7 +164,13 @@ export function AvisoDeEmailPendente() {
   );
 }
 
-export function MeuPerfil({ children }: { children?: ReactNode }) {
+export function MeuPerfil({
+  children,
+  somenteNavegador = false,
+}: {
+  children?: ReactNode;
+  somenteNavegador?: boolean;
+}) {
   const { dados, erro, tentarDeNovo } = useMinhaConta();
   const { relogio } = useCliente();
   if ((!dados && erro) || (dados && !dados.fuso))
@@ -185,7 +201,7 @@ export function MeuPerfil({ children }: { children?: ReactNode }) {
       ) : (
         <Esqueleto rotulo="Carregando perfil…" />
       )}
-      <AvisoDeEmailPendente />
+      <AvisoDeEmailPendente somenteNavegador={somenteNavegador} />
       {children}
     </Bloco>
   );

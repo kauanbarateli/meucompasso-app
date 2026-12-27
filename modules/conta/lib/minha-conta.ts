@@ -7,6 +7,7 @@ import type { MinhaConta } from "../dominio.ts";
 interface Linhas {
   perfil: { name: string; email: string | null } | undefined;
   confirmado: boolean;
+  trocaPendente: boolean;
   fuso: MinhaConta["fuso"];
 }
 
@@ -19,9 +20,25 @@ export const minhaConta: Consulta<object, Linhas> = {
       SELECT name, email FROM current_owner_profile()`.execute(banco);
     const estado = await sql<{
       confirmado: boolean;
-    }>`SELECT current_owner_email_confirmed() AS confirmado`.execute(banco);
-    return { perfil: rows[0], confirmado: estado.rows[0]?.confirmado === true, fuso };
+      troca_pendente: boolean;
+    }>`SELECT current_owner_email_confirmed() AS confirmado, current_owner_email_change_pending() AS troca_pendente`.execute(
+      banco,
+    );
+    return {
+      perfil: rows[0],
+      confirmado: estado.rows[0]?.confirmado === true,
+      trocaPendente: estado.rows[0]?.troca_pendente === true,
+      fuso,
+    };
   },
-  montar: ({ perfil, confirmado, fuso }): MinhaConta | null =>
-    perfil ? { nome: perfil.name, email: perfil.email, emailConfirmado: confirmado, fuso } : null,
+  montar: ({ perfil, confirmado, trocaPendente, fuso }): MinhaConta | null =>
+    perfil
+      ? {
+          nome: perfil.name,
+          email: perfil.email,
+          emailConfirmado: confirmado,
+          trocaEmailPendente: trocaPendente,
+          fuso,
+        }
+      : null,
 };

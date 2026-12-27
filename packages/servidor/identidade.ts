@@ -31,6 +31,7 @@ import { confirmacaoDeEmail } from "./lib/confirmacao-de-email.ts";
 import { descreverFalha } from "./lib/diagnostico.ts";
 import { bancoComProvaDaSenha, comProvaDaSenha, verificarSenha } from "./lib/entrada-com-senha.ts";
 import { senhasDeAcesso } from "./lib/senhas-de-acesso.ts";
+import { trocaDeEmail } from "./lib/troca-de-email.ts";
 import type { Canal } from "./modulo.ts";
 
 export type { CapacidadeDoAplicativo } from "./lib/aplicativos.ts";
@@ -100,6 +101,7 @@ export interface Identidade extends VerificadorDeSessao {
     ): ReturnType<ReturnType<typeof senhasDeAcesso>["trocarSenha"]>;
   };
   confirmacaoDeEmail: ReturnType<typeof confirmacaoDeEmail>;
+  trocarEmail: ReturnType<typeof trocaDeEmail>;
   aparelhos: {
     /** Recusa o próximo pedido dele. Falso: a conta não tem este aparelho ativo. */
     encerrar(titular: Id, cliente: string, aparelho: string): Promise<boolean>;
@@ -458,6 +460,7 @@ export function criarIdentidade(fontes: FontesDaIdentidade): Identidade {
   const senhas = senhasDeAcesso(fontes.conexoes, VALIDADE_DA_SESSAO);
   const portas: Identidade = {
     confirmacaoDeEmail: confirmacaoDeEmail(fontes.conexoes, fontes.segredo),
+    trocarEmail: trocaDeEmail(fontes.conexoes),
     senhas: {
       ...senhas,
       async trocarSenha(pedido, dados, validar) {

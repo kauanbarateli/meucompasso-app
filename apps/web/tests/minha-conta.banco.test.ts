@@ -51,12 +51,14 @@ it("cada pessoa recebe o próprio nome, e-mail e fuso", async () => {
     nome: "Ana Sintética",
     email: emailDeA,
     emailConfirmado: false,
+    trocaEmailPendente: false,
     fuso: "America/Manaus",
   });
   expect((await b.consulta("minhaConta")).corpo.data).toEqual({
     nome: "Bruno Sintético",
     email: emailDeB,
     emailConfirmado: false,
+    trocaEmailPendente: false,
     fuso: "Europe/Lisbon",
   });
 });

@@ -82,6 +82,14 @@ export const inventarioDoServico: readonly DeclaracaoDeTabela[] = [
     recebe: RECEBE,
   },
   {
+    tabela: "identity.pending_email_change",
+    colunas: colunas({ identificacao: "owner_id address", tecnico: "requested_at" }),
+    guarda: "O endereço solicitado e o horário do pedido.",
+    para: "Confirmar a posse antes de trocar o endereço da conta.",
+    prazo: COM_O_ACESSO(),
+    recebe: RECEBE,
+  },
+  {
     tabela: "identity.email_confirmation",
     colunas: colunas({
       identificacao: "owner_id token_hash code_hash address_hash",

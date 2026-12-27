@@ -33,6 +33,7 @@ export function comContaSintetica(porta: PortaDeDados, fuso: Fuso | null): Porta
       return Promise.resolve({
         nome: "Clara Sintética",
         emailConfirmado: false,
+        trocaEmailPendente: false,
         email: "clara@exemplo.invalid",
         fuso: fuso ?? "America/Sao_Paulo",
       });

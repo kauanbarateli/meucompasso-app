@@ -13,6 +13,7 @@ export interface MinhaConta {
   nome: string;
   email: string | null;
   emailConfirmado: boolean;
+  trocaEmailPendente: boolean;
   fuso: Fuso;
 }
 
