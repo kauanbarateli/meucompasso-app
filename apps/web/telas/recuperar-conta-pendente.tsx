@@ -7,13 +7,45 @@ import { CascaDaEntrada } from "./entrada.tsx";
 type Textos = Record<string, number>;
 export function RecuperarContaPendente({ nome, textos }: { nome: string; textos: Textos }) {
   const token = useRef("");
+  const formulario = useRef<HTMLFormElement | null>(null);
+  const pedido = useRef<AbortController | null>(null);
   const [outra, escolherOutra] = useState(false);
   const [minha, escolherMinha] = useState(false);
   const [enviando, enviar] = useState(false);
   const [falha, falhar] = useState("");
   useEffect(() => {
-    token.current = window.location.hash.slice(1);
-    window.history.replaceState(window.history.state, "", window.location.pathname);
+    const esquecer = () => {
+      token.current = "";
+      pedido.current?.abort();
+      formulario.current?.reset();
+      falhar("Este link não vale mais. Peça outro para continuar.");
+    };
+    const lerLink = () => {
+      const novo = window.location.hash.slice(1);
+      if (!novo) return;
+      pedido.current?.abort();
+      formulario.current?.reset();
+      token.current = novo;
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      escolherOutra(false);
+      escolherMinha(false);
+      falhar("");
+      enviar(false);
+    };
+    const aoVoltar = (evento: PageTransitionEvent) => {
+      if (evento.persisted) esquecer();
+    };
+    if (window.location.hash) lerLink();
+    else esquecer();
+    window.addEventListener("hashchange", lerLink);
+    window.addEventListener("pagehide", esquecer);
+    window.addEventListener("pageshow", aoVoltar);
+    return () => {
+      pedido.current?.abort();
+      window.removeEventListener("hashchange", lerLink);
+      window.removeEventListener("pagehide", esquecer);
+      window.removeEventListener("pageshow", aoVoltar);
+    };
   }, []);
   async function criar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -21,6 +53,8 @@ export function RecuperarContaPendente({ nome, textos }: { nome: string; textos:
     const dados = new FormData(evento.currentTarget);
     enviar(true);
     falhar("");
+    const abortar = new AbortController();
+    pedido.current = abortar;
     try {
       const resposta = await fetch("/api/comecar-outra-conta", {
         method: "POST",
@@ -32,8 +66,9 @@ export function RecuperarContaPendente({ nome, textos }: { nome: string; textos:
           fuso: String(dados.get("fuso")),
           aceite: textos,
         }),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.any([abortar.signal, AbortSignal.timeout(15_000)]),
       });
+      if (abortar.signal.aborted) return;
       if (resposta.ok) window.location.assign("/");
       else {
         const corpo = (await resposta.json().catch(() => null)) as {
@@ -42,16 +77,17 @@ export function RecuperarContaPendente({ nome, textos }: { nome: string; textos:
         falhar(corpo?.error?.message ?? "Não foi possível continuar. Tente de novo.");
       }
     } catch {
-      falhar("Sem resposta. Tente entrar com o endereço e a senha que escolheu.");
+      if (!abortar.signal.aborted)
+        falhar("Sem resposta. Tente entrar com o endereço e a senha que escolheu.");
     } finally {
-      enviar(false);
+      if (!abortar.signal.aborted) enviar(false);
     }
   }
   return (
     <CascaDaEntrada nome={nome}>
       <Bloco titulo="Recuperar acesso">
         {outra ? (
-          <form className="entrada-formulario" onSubmit={criar}>
+          <form ref={formulario} className="entrada-formulario" onSubmit={criar}>
             <p>Você começará uma conta nova.</p>
             <Campo id="nome-da-conta" name="nome" rotulo="Nome" autoComplete="name" required />
             <CampoSenha

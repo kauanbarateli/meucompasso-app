@@ -375,3 +375,83 @@ test("conta separada com troca pendente oferece o código e reenvio", async ({ p
   await expect(aviso.getByLabel("Código de confirmação")).toBeVisible();
   await expect(aviso.getByRole("button", { name: "Reenviar código" })).toBeVisible();
 });
+
+test("link de confirmação substituído usa o novo fragmento e o retira do endereço", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A página pública pertence à casca web.");
+  await app.abrir();
+  const provas: string[] = [];
+  await page.route("**/api/confirmar-email", async (rota) => {
+    provas.push(rota.request().postDataJSON().token);
+    await rota.fulfill({ status: 200, json: { data: { ok: true } } });
+  });
+  await page.goto(`/confirmar-email#${"a".repeat(43)}`);
+  await expect(page).toHaveURL(/\/confirmar-email$/);
+  await page.evaluate(() => {
+    location.hash = "b".repeat(43);
+  });
+  await expect(page).toHaveURL(/\/confirmar-email$/);
+  await page.getByRole("button", { name: "Confirmar e-mail" }).click();
+  await expect(page.getByRole("status")).toHaveText("E-mail confirmado.");
+  expect(provas).toEqual(["b".repeat(43)]);
+});
+
+test("recuperação substitui o fragmento antes de iniciar outra conta", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A página pública pertence à casca web.");
+  await app.abrir();
+  const provas: string[] = [];
+  await page.route("**/api/comecar-outra-conta", async (rota) => {
+    provas.push(rota.request().postDataJSON().token);
+    await rota.fulfill({ status: 400, json: { error: { message: "Link sintético recusado." } } });
+  });
+  await page.goto(`/recuperar-conta#${"a".repeat(43)}`);
+  await expect(page).toHaveURL(/\/recuperar-conta$/);
+  await page.evaluate(() => {
+    location.hash = "b".repeat(43);
+  });
+  await expect(page).toHaveURL(/\/recuperar-conta$/);
+  await page.getByRole("button", { name: "Não reconheço esta conta" }).click();
+  await page.getByLabel("Nome", { exact: true }).fill("Pessoa sintética");
+  await page.getByLabel("Senha", { exact: true }).fill("outra-trilha-sintetica");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Criar outra conta" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Link sintético recusado.");
+  expect(provas).toEqual(["b".repeat(43)]);
+});
+
+test("falha após iniciar outra conta orienta a entrar com a senha escolhida", async ({
+  page,
+  app,
+  casca,
+}) => {
+  test.skip(casca !== "next", "A página pública pertence à casca web.");
+  await app.abrir();
+  await page.route("**/api/comecar-outra-conta", (rota) =>
+    rota.fulfill({
+      status: 503,
+      json: {
+        error: {
+          code: "indisponivel",
+          message:
+            "Não foi possível concluir. Tente entrar com o endereço e a senha que escolheu; se não conseguir, tente o cadastro com os mesmos dados.",
+        },
+      },
+    }),
+  );
+  await page.goto(`/recuperar-conta#${"a".repeat(43)}`);
+  await page.getByRole("button", { name: "Não reconheço esta conta" }).click();
+  await page.getByLabel("Nome", { exact: true }).fill("Pessoa sintética");
+  await page.getByLabel("Senha", { exact: true }).fill("outra-trilha-sintetica");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Criar outra conta" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "entrar com o endereço e a senha que escolheu",
+  );
+});

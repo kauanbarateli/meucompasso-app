@@ -1,6 +1,6 @@
 /** O que o cadastro e a consulta aceitam. A regra da senha é do domínio: aqui só o tamanho. */
 import { z } from "zod";
-import { regiaoConhecida } from "./dominio.ts";
+import { enderecoDoAtalho, regiaoConhecida, tiposDeAtalho } from "./dominio.ts";
 
 export const LIMITES = { nome: 100, email: 254, senhaLida: 1024 } as const;
 
@@ -88,4 +88,73 @@ export const respostaMinhaConta = z.object({
   emailConfirmado: z.boolean(),
   trocaEmailPendente: z.boolean(),
   fuso: z.string().min(1),
+  aparencia: z.object({
+    theme: z.enum(["sistema", "claro", "grafite"]),
+    transparency: z.boolean(),
+    reduce_motion: z.boolean(),
+    version: z.number().int().positive(),
+  }),
 });
+
+/** Formato compartilhado pelas duas cascas e pela persistência da conta. */
+export const aparencia = z
+  .object({
+    tema: z.enum(["sistema", "claro", "grafite"]),
+    transparencia: z.boolean(),
+    reduzirMovimento: z.boolean(),
+  })
+  .strict();
+
+/** Os nomes da resposta e do comando são os do formato de rede. */
+export const aparenciaDoServico = z.object({
+  theme: z.enum(["sistema", "claro", "grafite"]),
+  transparency: z.boolean(),
+  reduce_motion: z.boolean(),
+});
+export const respostaAparencia = aparenciaDoServico.extend({
+  version: z.number().int().positive(),
+});
+
+const nomeDoPerfil = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (nome) => nome.isWellFormed() && !/[\p{Cc}]/u.test(nome) && [...nome].length <= LIMITES.nome,
+  );
+const linkDoPerfil = z
+  .strictObject({
+    type: z.enum(tiposDeAtalho),
+    url: z.string().max(2048).nullable(),
+  })
+  .superRefine((link, contexto) => {
+    if (link.url !== null && enderecoDoAtalho(link.url, link.type) !== link.url) {
+      contexto.addIssue({
+        code: "custom",
+        message: "Informe um endereço HTTPS válido para este atalho.",
+      });
+    }
+  });
+export const atalhosDoPerfil = z
+  .array(linkDoPerfil)
+  .length(3)
+  .refine((links) => new Set(links.map((link) => link.type)).size === 3);
+export const alteracaoDoPerfil = z
+  .strictObject({
+    name: nomeDoPerfil.optional(),
+    photo_id: z.uuid().nullable().optional(),
+    links: atalhosDoPerfil.optional(),
+  })
+  .refine((dados) => Object.keys(dados).length > 0);
+
+/** Resposta da própria conta, usada por todas as superfícies do perfil. */
+export const respostaDoPerfil = z.strictObject({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  name: nomeDoPerfil,
+  email: z.email().max(LIMITES.email).nullable(),
+  fuso: z.string().min(1),
+  photo_id: z.uuid().nullable(),
+  links: atalhosDoPerfil,
+});
+export type PerfilDaConta = z.infer<typeof respostaDoPerfil>;

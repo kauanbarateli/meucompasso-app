@@ -4,7 +4,13 @@ import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/in
 import { AjustesDeIa } from "@app/assistente/interface";
 import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
-import { AvisoDeEmailPendente, SugestaoDeFuso, useMinhaConta } from "@app/conta/interface";
+import {
+  AjustesDeAparencia,
+  AtalhosDoPerfil,
+  AvisoDeEmailPendente,
+  SugestaoDeFuso,
+  usePessoaDoPerfil,
+} from "@app/conta/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import {
   type BlocoDoPainel,
@@ -36,19 +42,20 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
 ];
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
 const TelaPainel = () => {
-  const { dados, erro } = useMinhaConta();
+  const { pessoa, erro } = usePessoaDoPerfil();
   const { relogio } = useCliente();
   return createElement(
     "div",
     null,
     createElement(CabecalhoDoPainel, {
-      pessoa: dados?.fuso ? { ...dados, fuso: dados.fuso } : null,
+      pessoa,
       agora: relogio.agora(),
-      erro: Boolean(erro || (dados && !dados.fuso)),
+      erro,
     }),
     createElement(AvisoDeEmailPendente),
     createElement(SugestaoDeFuso, { Previa: PrazosNaPrevia }),
     createElement(Painel, { blocos: BLOCOS }),
+    createElement(AtalhosDoPerfil),
   );
 };
 const TelaTarefas = () => createElement(ListaDeTarefas);
@@ -82,6 +89,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     lugar: { coluna: "larga", ordem: 3 },
     precisaDeInternet: true,
     Secao: SecaoBaixarDados,
+  },
+  {
+    id: "aparencia",
+    modulo: "conta",
+    titulo: "Aparência",
+    icone: "aparencia",
+    endereco: "/ajustes/aparencia",
+    lugar: { coluna: "larga", ordem: 4 },
+    precisaDeInternet: false,
+    Secao: AjustesDeAparencia,
   },
   {
     id: "inteligencia-artificial",

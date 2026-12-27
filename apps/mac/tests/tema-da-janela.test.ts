@@ -20,3 +20,22 @@ it("informa o tema do sistema, Claro e Grafite sem repetir o tema atual", () => 
   const esperado = [...exemplos.temas, exemplos.temas[0]].map((tema) => [tema]);
   expect(postMessage.mock.calls).toEqual(esperado);
 });
+
+it("envia apenas as três escolhas e ignora repetições", async () => {
+  const { criarAvisoDeAparencia } = await import("../pacote/tema-da-janela.ts");
+  const postMessage = vi.fn();
+  const atributos = new Set(["data-mc-sem-transparencia", "data-mc-reduzir-movimento"]);
+  const raiz = {
+    dataset: { mcTheme: "grafite" },
+    hasAttribute: (nome: string) => atributos.has(nome),
+  } as unknown as HTMLElement;
+  const avisar = criarAvisoDeAparencia({ postMessage });
+  avisar(raiz);
+  avisar(raiz);
+  expect(postMessage).toHaveBeenCalledOnce();
+  expect(postMessage).toHaveBeenCalledWith({
+    theme: "grafite",
+    transparency: false,
+    reduce_motion: true,
+  });
+});

@@ -8,25 +8,56 @@ type Estado = "pronto" | "enviando" | "confirmado" | "recusado" | "sem_resposta"
 
 export function ConfirmarEmail({ nome }: { nome: string }) {
   const token = useRef("");
+  const pedido = useRef<AbortController | null>(null);
   const [estado, setEstado] = useState<Estado>("pronto");
   useEffect(() => {
-    token.current = window.location.hash.slice(1);
-    window.history.replaceState(window.history.state, "", window.location.pathname);
+    const esquecer = () => {
+      token.current = "";
+      pedido.current?.abort();
+      setEstado("recusado");
+    };
+    const lerLink = () => {
+      const novo = window.location.hash.slice(1);
+      if (!novo) return;
+      pedido.current?.abort();
+      token.current = novo;
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      setEstado("pronto");
+    };
+    const aoVoltar = (evento: PageTransitionEvent) => {
+      if (evento.persisted) esquecer();
+    };
+    if (window.location.hash) lerLink();
+    else esquecer();
+    window.addEventListener("hashchange", lerLink);
+    window.addEventListener("pagehide", esquecer);
+    window.addEventListener("pageshow", aoVoltar);
+    return () => {
+      pedido.current?.abort();
+      window.removeEventListener("hashchange", lerLink);
+      window.removeEventListener("pagehide", esquecer);
+      window.removeEventListener("pageshow", aoVoltar);
+    };
   }, []);
 
   async function confirmar() {
     if (!token.current || estado === "enviando") return;
     setEstado("enviando");
+    const abortar = new AbortController();
+    pedido.current = abortar;
     try {
       const resposta = await fetch("/api/confirmar-email", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token: token.current }),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.any([abortar.signal, AbortSignal.timeout(15_000)]),
       });
-      setEstado(resposta.ok ? "confirmado" : resposta.status === 400 ? "recusado" : "sem_resposta");
+      if (!abortar.signal.aborted)
+        setEstado(
+          resposta.ok ? "confirmado" : resposta.status === 400 ? "recusado" : "sem_resposta",
+        );
     } catch {
-      setEstado("sem_resposta");
+      if (!abortar.signal.aborted) setEstado("sem_resposta");
     }
   }
 

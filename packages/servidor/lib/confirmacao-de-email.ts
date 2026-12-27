@@ -100,6 +100,11 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
       try {
         confirmado = await transacao(pool, async (cliente) => {
           await travarEnderecos(cliente, segredo, [inicial.email, inicial.pendente]);
+          // A recuperação prende a credencial antes de emitir ou consumir um link.
+          await cliente.query(
+            'SELECT id FROM identity.account WHERE "userId" = $1 ORDER BY id FOR UPDATE',
+            [titular],
+          );
           const usuario = await cliente.query<{ email: string; confirmado: boolean }>(
             'SELECT email, "emailVerified" AS confirmado FROM identity."user" WHERE id = $1 FOR UPDATE',
             [titular],
@@ -156,6 +161,9 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
             [titular, agora, destino],
           );
           if (pendente.rows[0]) {
+            await cliente.query("DELETE FROM identity.password_recovery WHERE owner_id = $1", [
+              titular,
+            ]);
             await cliente.query("DELETE FROM identity.pending_email_change WHERE owner_id = $1", [
               titular,
             ]);

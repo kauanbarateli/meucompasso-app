@@ -32,6 +32,12 @@ export default {
             "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
         },
         {
+          nome: "Seu perfil, foto e atalhos pessoais",
+          paraQue: "Mostrar seu nome e sua foto e abrir os atalhos que você escolheu.",
+          prazo:
+            "Enquanto a conta existir. Fotos anteriores ficam disponíveis para desfazer até a exclusão da conta.",
+        },
+        {
           nome: "Sua senha",
           paraQue:
             "Conferir a senha quando você entra. Guardamos só um código, do qual não se volta à senha.",
@@ -142,7 +148,9 @@ export default {
     },
     {
       titulo: "Cookie",
-      paragrafos: ["Usamos cookie para manter você conectado. Não há cookie de propaganda."],
+      paragrafos: [
+        "Usamos cookie para manter você conectado. Outro guarda apenas tema, transparência e movimento neste navegador, por até um ano, inclusive após sair, para aplicar a aparência ao abrir. Ele não identifica sua conta. Não há cookie de propaganda.",
+      ],
     },
     {
       titulo: "Quem recebe os seus dados",
@@ -214,8 +222,18 @@ export default {
           prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
         },
         {
+          nome: "O nome de exibição, a referência à foto e os atalhos pessoais.",
+          paraQue: "Mostrar seu perfil e os atalhos que você escolheu.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
           nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As escolhas de tema, transparência e movimento.",
+          paraQue: "Aplicar a aparência escolhida nos aparelhos.",
           prazo: "Enquanto a conta existir.",
         },
         {
@@ -289,6 +307,33 @@ export default {
           paraQue: "Manter você conectado sem pedir a senha a cada vez.",
           prazo:
             "A sessão vale por 30 dias sem uso. O executor apaga o registro vencido depois de um dia de folga.",
+        },
+        {
+          nome: "Resumo do endereço e horário dos pedidos de mensagem.",
+          paraQue: "Limitar envios repetidos ao mesmo endereço.",
+          prazo: "Até a limpeza dos registros vencidos.",
+        },
+        {
+          nome: "O endereço solicitado e o horário do pedido.",
+          paraQue: "Confirmar a posse antes de trocar o endereço da conta.",
+          prazo:
+            "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "Resumo do link e do endereço e prazo de recuperação.",
+          paraQue: "Conferir a prova do endereço ainda não confirmado.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
+        },
+        {
+          nome: "A separação do endereço e o prazo para informar outro.",
+          paraQue: "Conservar o acesso anterior e marcar o prazo vencido.",
+          prazo:
+            "Enquanto a conta existir. Um cadastro que não chega a virar conta é apagado em até 3 dias.",
+        },
+        {
+          nome: "Resumos de confirmação de endereço, tentativas e prazo.",
+          paraQue: "Confirmar o endereço na sessão da própria conta.",
+          prazo: "Apagado na limpeza diária, até 3 dias depois de vencer.",
         },
         {
           nome: "O resumo do link de recuperação, a conta e o prazo.",
