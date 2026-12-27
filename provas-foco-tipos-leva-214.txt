@@ -1,0 +1,34 @@
+provas/foco-tipos-leva-214 (7a7d8172169ca1414e9389c623b8b4255cd821d9): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 39 s
+  $ tsc -b
+  apps/web/tests/clickup-anotacao.banco.test.ts(64,26): error TS2339: Property 'excluir' does not exist on type 'DadosDaConta'.
+    Property 'excluir' does not exist on type '{ excluirDoTitular(contexto: Contexto): Promise<void>; } & { soNoAplicativo?: never; partes?: readonly ParteDosDadosDaConta<object>[]; partesAdicionais?: ...; exportar(contexto: Contexto): Promise<...>; leitura?: Readonly<...>; }'.
+  packages/conectores/tests/clickup-publicacao.test.ts(248,10): error TS2571: Object is of type 'unknown'.
+  packages/conectores/tests/clickup-publicacao.test.ts(363,34): error TS2339: Property 'custom_fields' does not exist on type '{}'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2084 files in 3s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
