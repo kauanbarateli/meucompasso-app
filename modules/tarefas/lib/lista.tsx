@@ -14,6 +14,7 @@ import {
 } from "react";
 import {
   agruparTarefas,
+  colunaDoQuadro,
   type MovimentoDoQuadro,
   planejarOrdemNoQuadro,
   situacaoDoMovimento,
@@ -24,7 +25,7 @@ import {
 } from "../dominio.ts";
 import type { AcaoRegistradaDaTarefa } from "./acoes-registradas.tsx";
 import { Detalhe } from "./detalhe.tsx";
-import { Quadro } from "./quadro.tsx";
+import { MovimentoRecusado, Quadro } from "./quadro.tsx";
 import { type Acao, acoes, acoesDisponiveis, nomesDasSituacoes } from "./situacoes.ts";
 import "./lista.css";
 
@@ -108,7 +109,6 @@ export function ListaDeTarefas({
   const [excluida, setExcluida] = useState<{ tarefa: Tarefa; operacao: Operacao } | null>(null);
   const pendentes = useRef(new Map<string, { tarefa: Tarefa; operacao: Operacao }>());
   const [semRecibo, setSemRecibo] = useState<readonly Tarefa[]>([]);
-  const [falhasDoQuadro, setFalhasDoQuadro] = useState<readonly Tarefa["id"][]>([]);
   const emEnvio = useRef(new Set<string>());
   const gravacoes = useRef(0);
   const leiturasEmCurso = useRef(new Map<string, Promise<void>>());
@@ -283,7 +283,11 @@ export function ListaDeTarefas({
       changes: {
         board_move: {
           seen: null,
-          next: { column: movimento.coluna, before_id: movimento.antesDe },
+          next: {
+            source_column: colunaDoQuadro(tarefa.status),
+            column: movimento.coluna,
+            before_id: movimento.antesDe,
+          },
         },
       },
     };
@@ -293,7 +297,9 @@ export function ListaDeTarefas({
       if (recibo.result !== "applied" || recibo.version === null) {
         // Recusa respondida encerra o pedido. Sem recibo, o reenvio usa a mesma operação.
         operacao = criarOperacao(pedido, { ids, relogio });
-        throw new Error(recibo.message ?? "Não foi possível mover a tarefa.");
+        setRevisao((valor) => valor + 1);
+        void relerHoje();
+        throw new MovimentoRecusado(recibo.message ?? "Não foi possível mover a tarefa.");
       }
       const versao = recibo.version;
       const status = situacaoDoMovimento(tarefa.status, movimento.coluna);
@@ -301,8 +307,16 @@ export function ListaDeTarefas({
       const atualizarSituacao = (anterior: Tarefa) => ({
         ...anterior,
         version: versao,
-        status: situacaoDoMovimento(anterior.status, movimento.coluna) ?? anterior.status,
-        completed_at: status === "done" ? (anterior.completed_at ?? relogio.agora()) : null,
+        status:
+          colunaDoQuadro(tarefa.status) === movimento.coluna
+            ? anterior.status
+            : (situacaoDoMovimento(anterior.status, movimento.coluna) ?? anterior.status),
+        completed_at:
+          colunaDoQuadro(tarefa.status) === movimento.coluna
+            ? (anterior.completed_at ?? null)
+            : status === "done"
+              ? (anterior.completed_at ?? relogio.agora())
+              : null,
       });
       setTarefas((anteriores) => {
         if (!anteriores || filtroAtual.current === "deleted") return anteriores;
@@ -548,9 +562,7 @@ export function ListaDeTarefas({
         </div>
       )}
       {semRecibo
-        .filter(
-          (tarefa) => tarefa.id !== id && (!quadroVisivel || !falhasDoQuadro.includes(tarefa.id)),
-        )
+        .filter((tarefa) => tarefa.id !== id)
         .map((tarefa) => (
           <div key={tarefa.id} role="alert">
             Não foi possível confirmar a alteração em {tarefa.title}.{" "}
@@ -589,7 +601,6 @@ export function ListaDeTarefas({
           criar={criar}
           abrir={abrir}
           preparar={prepararMovimento}
-          aoMostrarFalhas={setFalhasDoQuadro}
           agora={() => relogio.agora()}
           prazo={(tarefa) =>
             textoDaData(

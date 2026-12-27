@@ -37,6 +37,8 @@
   "ponte-mac/v1/pedido.leitura-atual.exemplo.json": "e8f6b2a4c1b021327f8a3136a1b06bdb499cf296aeebedf58cb56b8817338ded",
   "ponte-mac/v1/pedido.lista-filtrada.exemplo.json": "19ce5580c3969f7a29b58f5f936929e4e19ba527382f0ec1a78880b4e20a64f4",
   "ponte-mac/v1/pedido.mover-reserva.exemplo.json": "88e869bc112b4fb73ed9f347285d58a5637fa995d2792ff052ca8fa1b264b0a6",
+  "ponte-mac/v1/pedido.mover-tarefa.exemplo.json": "fa2af47e6394fe12b35285a6ef52956d42e6b6219b72a624b8bd5a447ae7629d",
+  "ponte-mac/v1/pedido.mover.exemplo.json": "ed7c643b7065a330feddfeb3f7f1f9c192ef3954557e4a6a606b022375cbbe8c",
   "ponte-mac/v1/pedido.pausar.exemplo.json": "435d5059ebadba3815413c6a99391d872dbd1ba3b55c3510dbb0db52b281703b",
   "ponte-mac/v1/pedido.reabrir.exemplo.json": "ede8a281fd9da57a1ccb8b46692ffa4cc6170452c995154b01c5ad362ee067b8",
   "ponte-mac/v1/pedido.registrar-leitura.exemplo.json": "cd9809f7dd99e8f21a67ebc69e0e3c55465c7f7388221459e62fa43f4aad36ce",
