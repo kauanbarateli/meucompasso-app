@@ -1,0 +1,4 @@
+provas/foco-tipos-ab-google-1 (d954e5e6e022a3ce9ccefa512f013afbf4ea0d80): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 33 s
