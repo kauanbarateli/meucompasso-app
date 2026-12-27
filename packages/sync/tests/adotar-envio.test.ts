@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
 import type { Comando } from "@app/sync/protocolo";
+import { expect, test } from "vitest";
 import { cenario, geradorRepetivel, motorCom } from "./apoio.ts";
 
 test.each([true, false])(
@@ -58,10 +58,16 @@ test("não adota envelope de outra conta", async () => {
   expect((await motor.visao()).pendencias).toEqual([]);
 });
 
-test("não troca o identificador nem altera o envio em dúvida sem recusa definitiva", async () => {
+test("retomadas preservam o envelope; só a escolha como nova troca os identificadores", async () => {
   const mundo = cenario();
   const ids = geradorRepetivel(mundo.relogio, 433);
-  const motor = motorCom(mundo);
+  const enviados: Comando[] = [];
+  const motor = motorCom(mundo, (direto) => ({
+    async enviar(pedido) {
+      enviados.push(...structuredClone(pedido.commands));
+      return direto.enviar(pedido);
+    },
+  }));
   const comando: Comando = {
     contract: "sync/v1",
     operation_id: ids.novo(),
@@ -70,17 +76,44 @@ test("não troca o identificador nem altera o envio em dúvida sem recusa defini
     created_at: mundo.relogio.agora(),
     observed_version: null,
     after: null,
-    changes: { title: { next: "Original" }, description: { next: "" }, due_on: { next: null } },
+    changes: {
+      title: { next: "x".repeat(201) },
+      description: { next: "" },
+      due_on: { next: null },
+    },
   };
   await motor.adotar("conta-a", comando);
-  await expect(
-    motor.resolver(comando.entity_id, {
-      tipo: "enviar",
-      visto: null,
-      correcoes: { title: "Outro" },
-    }),
-  ).rejects.toThrow("dúvida");
-  expect((await motor.visao()).pendencias).toMatchObject([
-    { operationId: comando.operation_id, estado: "conferir", changes: comando.changes },
-  ]);
+  await motor.adotar("conta-a", comando);
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    await motor.sincronizar();
+    expect((await motor.visao()).pendencias).toMatchObject([
+      {
+        operationId: comando.operation_id,
+        entityId: comando.entity_id,
+        estado: "conferir",
+        changes: comando.changes,
+      },
+    ]);
+    expect(enviados).toEqual([]);
+  }
+
+  let [presa] = (await motor.visao()).pendencias;
+  if (!presa) throw new Error("A operação em dúvida sumiu.");
+  await motor.resolver(comando.entity_id, { tipo: "enviar", visto: presa.atual });
+  await motor.sincronizar();
+  expect(enviados).toEqual([comando]);
+  [presa] = (await motor.visao()).pendencias;
+  expect(presa).toMatchObject({ estado: "corrigir", recibo: { code: "invalido" } });
+  if (!presa) throw new Error("A recusa não ficou na fila.");
+
+  await motor.resolver(comando.entity_id, {
+    tipo: "enviar_como_nova",
+    visto: presa.atual,
+    correcoes: { title: "Corrigida" },
+  });
+  const [nova] = (await motor.visao()).pendencias;
+  expect(nova?.operationId).not.toBe(comando.operation_id);
+  expect(nova?.entityId).not.toBe(comando.entity_id);
+  await motor.sincronizar();
+  expect(mundo.servidor.registros("conta-a")).toMatchObject([{ fields: { title: "Corrigida" } }]);
 });
