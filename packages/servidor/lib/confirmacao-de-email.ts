@@ -53,13 +53,13 @@ export function confirmacaoDeEmail(pool: Pool, segredo: string) {
         );
         if (Number(limite.rows[0]?.quantidade ?? 0) >= 3) return null;
         await cliente.query(
-          "INSERT INTO identity.email_delivery_rate (address_hash, created_at) VALUES ($1, $2)",
+          "INSERT INTO identity.email_delivery_rate (address_hash, created_at) VALUES ($1, greatest($2::timestamptz, clock_timestamp()))",
           [endereco, agora],
         );
         const token = randomBytes(32).toString("base64url");
         const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
         await cliente.query(
-          "INSERT INTO identity.email_confirmation (owner_id, token_hash, code_hash, address_hash, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $5::timestamptz + interval '1 hour')",
+          "INSERT INTO identity.email_confirmation (owner_id, token_hash, code_hash, address_hash, created_at, expires_at) VALUES ($1, $2, $3, $4, greatest($5::timestamptz, clock_timestamp()), greatest($5::timestamptz, clock_timestamp()) + interval '1 hour')",
           [
             titular,
             resumo("token", token),

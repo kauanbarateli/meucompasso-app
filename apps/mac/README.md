@@ -5,9 +5,8 @@ O aplicativo de Mac: uma janela WebKit com as mesmas telas do navegador, instala
 | Onde | O quê |
 |---|---|
 | `identidade.json` | identificador, nome do arquivo, esquema de links, pasta de dados, nome no Chaveiro e versões |
-| `Packages/ShellKit` | regras puras: a ponte ([`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md)), a tentativa de entrada, a política de navegação, o que o pacote entrega e as portas entre os pacotes |
-| `Packages/Acesso` | a entrada pelo navegador, o retorno em 127.0.0.1, o Chaveiro e a renovação ([`autorizacao/v1`](../../contracts/autorizacao/v1/README.md)) |
-| `Packages/DadosLocais` | o cliente da API pela rede nativa. A cópia local (MC02-03) entra aqui |
+| `Packages/ShellKit` | regras puras: a ponte ([`ponte-mac/v1`](../../contracts/ponte-mac/v1/README.md)), a política de navegação e o que o pacote entrega |
+| `Packages/DadosLocais` | o cliente da API pela rede nativa e a cópia local cifrada por titular |
 | `App/Sources/Casca` | janela, menus, WebKit e o ensaio |
 | `pacote/` | o que é instalado com o app: a casca do Mac em TypeScript, o registro das telas e a vitrine. Tela nova entra em `painel.tsx` e no registro da casca web |
 | `roteiro/` | o mesmo pacote com a ponte simulada, para o roteiro de navegador |
@@ -32,17 +31,6 @@ Todos são pesados e passam pela fila de comandos pesados desta máquina. Precis
 | `ENSAIO_DA_ATUALIZACAO=<pasta temporária> pnpm vitest run --project unidade apps/mac/tests/atualizacao-real -t "etapa 1:"` | uma das 19 etapas do ensaio de atualização, com migração quebrada, migração que derruba as versões, erro de compilação, Ctrl-C, cortes sem aviso, porta real que não sobe e volta pela cópia do banco, nas portas 3247 e 3248 |
 
 Atualizar, abrir ou remover uma instalação a partir de uma cópia pede as dependências nela: num clone novo, rode `pnpm install` antes (os três scripts conferem e dizem). Numa cópia que só andou de versão, o próprio pnpm instala o que faltar antes de compilar.
-
-O ensaio da entrada usa o app de ensaio compilado só com o endereço de um serviço de mentira, na porta 3261, e um WebKit descartável no lugar do navegador. Ele troca o identificador do app para `br.organizacaopessoal.mac.entrada.ensaio`, para não dividir dados nem Chaveiro com os outros. As capturas saem em `test-results/capturas-mc02-02`:
-
-```sh
-mkdir -p dist/mac/entrada
-printf '{"api":"http://127.0.0.1:3261"}\n' >dist/mac/entrada/conta.json
-printf '{"name":"Nome Trocado no Ensaio"}\n' >dist/mac/entrada/produto.json
-bash apps/mac/scripts/construir.sh --ensaio --conta dist/mac/entrada/conta.json --destino dist/mac/entrada/antes
-bash apps/mac/scripts/construir.sh --ensaio --conta dist/mac/entrada/conta.json --produto dist/mac/entrada/produto.json --destino dist/mac/entrada/depois
-ENSAIO_DA_ENTRADA="$PWD/dist/mac/entrada" pnpm vitest run --project unidade apps/mac/tests/entrada
-```
 
 **Num Mac com o app instalado**, `instalar.sh` e `remover.sh` sem variáveis agem sobre ele. Os ensaios usam sempre destino, dados e portas próprios, e o ensaio com janela usa a porta 3257.
 
@@ -131,11 +119,45 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 - O pedido fica preso à conta da tela: com cookie ela vai em `x-app-account`; com o token do aparelho, o app confere antes de enviar. Se o acesso passar a ser de outra conta, nada da tela vai para ela.
 - Sessão recusada cobre a tela sem descartar o que está escrito, e, coberta, a janela aberta não fecha com Voltar nem Esc, e a tela não troca por baixo do aviso: dali a pessoa entra de novo pelo navegador, sem a página recarregar. A mesma conta devolve texto, janela e foco; outra conta faz o app trocar a janela web; cancelar, falhar ou ficar sem internet mantém a cobertura com o motivo. "Sair desta página" recarrega do começo, e o que não foi salvo se perde. Entrando pelo navegador, só a casca decide: com texto por salvar em janela ou tela, ela cobre; sem texto, abre a entrada. Com a conta de ensaio, o Swift entra de novo sozinho; a página só vê a recusa quando a conta é outra ou a entrada falha.
 - Quem já entrou antes da Biblioteca precisa entrar de novo pelo navegador e autorizar a leitura e a escrita de livros e registros. A nova autorização na mesma conta preserva os dados já guardados.
-- Não há página de aceite dentro do app. Com aceite pendente, ele cobre a tela sem descartar o que está escrito e abre a página da web no navegador; "Já aceitei" só descobre a tela quando uma leitura passa. A trava vale igual, e só solta depois que as duas coberturas saíram. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente.
+- O mesmo vale para quem entrou antes de Hábitos: entra de novo e autoriza ver e mudar os hábitos.
+- Hábitos precisa de internet no app: o módulo não tem `local.ts`. Sem conexão, a tela diz que não carregou e oferece tentar de novo, e o que já estava na tela fica.
+- Não há página de aceite dentro do app. Com aceite pendente, ele cobre a tela e pausa toda a fila. A pessoa aceita no navegador. Ao voltar ao app, uma leitura real confirma o aceite antes de descobrir a tela e retomar o envio. "Já aceitei" também faz essa conferência. A trava vale igual, e só solta depois que as duas coberturas saíram. Ao atualizar, a conta sintética do app de teste aceita o que a versão nova pede, como na semente.
 
 ## Sem internet
 
-O app abre igual, porque as telas estão no pacote. A casca mostra o aviso "Sem internet" quando um pedido não alcança o serviço, e tira quando um pedido dá certo. O que já estava na tela continua.
+O app abre o pacote local e a casca avisa quando um pedido não alcança o serviço.
+A primeira carga começa depois de conhecer a conta. Sem conexão, Hoje, a Lista e o
+detalhe usam a última cópia conferida e mostram de quando são os dados. No Painel,
+essa cópia permite criar, concluir e reabrir tarefas. O Mac guarda a ação cifrada,
+envia na ordem ao voltar a rede e repete com o mesmo identificador se perder a resposta.
+Para editar outros campos, a pessoa precisa de internet. A troca de conta cancela
+a leitura e o trabalho anterior antes de abrir a nova janela web.
+
+O recebimento usa páginas de até 500 mudanças. A ponte limita as respostas a 1 MB.
+O SQLite grava as mudanças da cópia e os marcos do motor na mesma transação da fila.
+Durante a primeira carga ou quando o cursor vence, a cópia anterior fica disponível
+até a nova ser conferida. O Painel e a Lista mostram o estado do envio por tarefa.
+Uma recusa por regra mantém o texto para correção.
+
+Com o serviço acessível, a carga da cópia acontece por trás da tela. Sem conexão, a tela
+distingue a primeira carga, a leitura disponível, a falta de espaço e a perda da cópia.
+O Chaveiro guarda uma chave por geração do titular. Uma chave bloqueada só pede autorização
+ao macOS quando a pessoa escolhe abrir a chave. Se o acesso for recusado ou a chave sumir,
+a pessoa pode preparar outra cópia. A escolha segue quando a rede voltar e preserva
+as pendências da geração anterior. A contagem continua disponível quando o conteúdo fica
+ilegível. Um SQLite da cópia danificado é substituído por um arquivo conferido, com a mesma
+chave e sem abrir as pendências.
+
+A exportação local entrega as tarefas conferidas, o horário da cópia e a contagem de
+pendências em JSON legível. A resposta `conta_suspensa` pausa a cópia. `conta_excluida` encerra
+a leitura local e remove as gerações, as pendências, as chaves e o fuso, retomando a remoção se o
+Chaveiro falhar no meio.
+
+Para testar a leitura cifrada, o Chaveiro e a retomada, use `swift test --package-path apps/mac --scratch-path dist/mac/swift
+--filter 'BancoLocalTests|ChaveDosDadosTests|ArmazemDaCopiaTests|CopiaPorTitularTests|CicloDaCopiaTests|DisponibilidadeDaCopiaTests'`, pela fila.
+A medida nativa e a decisão da cifra estão no [ADR 0037](../../docs/adr/0037-copia-local-do-mac.md).
+A abertura offline do Painel será conferida no app instalado. A ponte entregará as tarefas
+em páginas abaixo de 1 MB, sempre da mesma leitura da cópia.
 
 Ao entrar pelo navegador, o app pede acesso para ver, criar e alterar compromissos. Um aparelho autorizado antes da chegada da Agenda precisa aceitar essas permissões ao entrar de novo.
 
@@ -149,7 +171,7 @@ Quando houver equipe na Apple:
 
 1. assinar com o certificado `Developer ID Application` e tirar o requisito escrito à mão, que passa a citar a equipe;
 2. enviar para notarização (`notarytool`) e grampear o resultado (`stapler`);
-3. passar o Chaveiro para o que só sai deste aparelho, com o grupo de acesso que exige a equipe;
+3. declarar o grupo de acesso ao Chaveiro, que exige a equipe (MC02-02), e migrar a chave dos dados para o Chaveiro deste aparelho;
 4. conferir a troca de uma instalação local por uma assinada, que não foi medida.
 
 ## Limites

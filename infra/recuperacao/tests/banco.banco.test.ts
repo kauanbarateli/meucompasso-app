@@ -126,6 +126,8 @@ async function leitorDaCopia(origem: Awaited<ReturnType<Cenario["origem"]>>) {
       GRANT USAGE ON SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT SELECT ON ALL TABLES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
       GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, connection_private, identity, migrations, storage_private, recovery TO ${papel};
+      GRANT USAGE ON SCHEMA sync_meta TO ${papel};
+      GRANT SELECT ON sync_meta.journal_epoch TO ${papel};
       GRANT INSERT ON recovery.origin, recovery.state TO ${papel};
       GRANT UPDATE ON recovery.state TO ${papel};
       GRANT DELETE ON recovery.changes TO ${papel};
@@ -282,7 +284,7 @@ it.each(["trecho", "resumo da completa", "lista de arquivos", "pg_dump"] as cons
           "SELECT seq::text FROM recovery.changes ORDER BY recovery.changes.seq",
         );
       const anterior = await lerTrilha();
-      const ultimaTabela = '"storage_private"."removal_queue"';
+      const ultimaTabela = '"sync_meta"."journal_epoch"';
       const noDump = etapa === "pg_dump";
 
       const tabela = etapa === "lista de arquivos" ? "public.stored_versions" : "public.tasks";
@@ -333,6 +335,47 @@ it.each(["trecho", "resumo da completa", "lista de arquivos", "pg_dump"] as cons
       expect(numeroDoUltimoPonto(armazem)).toBe(1);
       expect(armazem.listar("pontos/")).toHaveLength(1);
       expect(await lerTrilha()).toEqual(anterior);
+    } finally {
+      await fechar();
+    }
+  },
+);
+
+it.each(["USAGE ON SCHEMA sync_meta", "SELECT ON sync_meta.journal_epoch"] as const)(
+  "a cópia preserva o ponto sem %s e retoma ao devolver o acesso à época",
+  async (acesso) => {
+    const origem = await cenario.origem();
+    const { servidor, admin, papel, fechar } = await leitorDaCopia(origem);
+    const { armazem } = destino();
+    const rodar = (minutos: number) =>
+      copiar({
+        origem: servidor,
+        armazem,
+        armazenamento: cenario.arquivos,
+        agora: () => DEPOIS(minutos),
+        completa: true,
+      });
+    try {
+      const anterior = await rodar(0);
+      await admin.query("UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
+      const trilha = () =>
+        cenario.sql(origem.base, "SELECT seq::text FROM recovery.changes ORDER BY seq");
+      const pendentes = await trilha();
+      expect(pendentes.length).toBeGreaterThan(0);
+
+      await admin.query(`REVOKE ${acesso} FROM ${papel}`);
+      await expect(rodar(5)).rejects.toMatchObject({
+        code: "42501",
+        tabela: "sync_meta.journal_epoch",
+      });
+      expect(numeroDoUltimoPonto(armazem)).toBe(anterior.ponto);
+      expect(await trilha()).toEqual(pendentes);
+
+      await admin.query(`GRANT ${acesso} TO ${papel}`);
+      const nova = await rodar(6);
+      expect(nova.ponto).toBeGreaterThan(anterior.ponto);
+      expect(numeroDoUltimoPonto(armazem)).toBe(nova.ponto);
+      expect(await trilha()).toEqual([]);
     } finally {
       await fechar();
     }
@@ -448,6 +491,9 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
     email: "a@exemplo.invalid",
     conteudo: pdf("catálogo"),
   });
+  // A migração já fornece a única linha da época. A atualização viaja no trecho.
+  await cenario.sql(origem.base, "UPDATE sync_meta.journal_epoch SET epoch = gen_random_uuid()");
+
   // As tabelas que a API desse ensaio não aciona ainda precisam de um exemplar.
   for (const sql of [
     `INSERT INTO identity.jwks ("publicKey", "privateKey", "createdAt")
@@ -487,6 +533,15 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
          FROM accounts LIMIT 1`,
     `INSERT INTO storage_private.removal_queue (storage_key, remove_after)
        VALUES (gen_random_uuid(), now() + interval '1 day')`,
+    `INSERT INTO habits (owner_id, id, name, started_on, created_at, changed_at, changed_channel)
+       SELECT owner_id, gen_random_uuid(), 'Hábito sintético', '2026-03-18', now(), now(), 'web'
+         FROM accounts ORDER BY owner_id LIMIT 1`,
+    `INSERT INTO habit_goals (owner_id, habit_id, effective_from, weekly_target)
+       SELECT owner_id, id, '2026-03-16', 3 FROM habits`,
+    `INSERT INTO habit_marks (owner_id, habit_id, marked_on, created_at)
+       SELECT owner_id, id, '2026-03-18', now() FROM habits`,
+    `INSERT INTO habit_pauses (owner_id, habit_id, reason, starts_on)
+       SELECT owner_id, id, 'pause', '2026-03-19' FROM habits`,
     `UPDATE migrations.applied SET applied_at = applied_at + interval '1 second'
        WHERE name = (SELECT min(name) FROM migrations.applied)`,
   ]) {
