@@ -1,50 +1,50 @@
-provas/foco-tipos-baixar (73836c025725f8afca0eea6a5b616927492c1ac6): VERMELHO
+provas/foco-tipos-baixar (12add37c0c615990476d6dbadbcf7bd1bba47f48): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 21 s
+tipos: failure, 23 s
   $ tsc -b
-  modules/tarefas/tests/comandos.banco.test.ts(511,56): error TS2339: Property 'partes' does not exist on type '{ readonly partesAdicionais: readonly [ParteDosDadosDaConta<{ description: string; due_on: DiaCivil | null; due_time: string | null; id: string; status: "cancelled" | "done" | "in_progress" 
-  apps/web/tests/agenda.banco.test.ts(217,5): error TS2722: Cannot invoke an object which is possibly 'undefined'.
-  apps/web/tests/assistente.banco.test.ts(260,46): error TS2345: Argument of type '((contexto: Contexto) => Promise<unknown>) | undefined' is not assignable to parameter of type '(contexto: Contexto) => Promise<unknown>'.
-    Type 'undefined' is not assignable to type '(contexto: Contexto) => Promise<unknown>'.
-  apps/web/tests/assistente.banco.test.ts(267,35): error TS2345: Argument of type '((contexto: Contexto) => Promise<unknown>) | undefined' is not assignable to parameter of type '(contexto: Contexto) => Promise<unknown>'.
-    Type 'undefined' is not assignable to type '(contexto: Contexto) => Promise<unknown>'.
-  apps/web/tests/assistente.banco.test.ts(268,35): error TS2345: Argument of type '((contexto: Contexto) => Promise<unknown>) | undefined' is not assignable to parameter of type '(contexto: Contexto) => Promise<unknown>'.
-    Type 'undefined' is not assignable to type '(contexto: Contexto) => Promise<unknown>'.
-  packages/servidor/tests/operacao-privada.banco.test.ts(163,22): error TS2571: Object is of type 'unknown'.
-  packages/servidor/tests/operacao-privada.banco.test.ts(178,12): error TS2571: Object is of type 'unknown'.
-  [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
-  packages/servidor/arquivos.ts:16:15 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
-    ! Several of these imports are unused.
-      14 │ import { Recusa } from "./lib/recusa.ts";
-      15 │ import { codigoPorVersao } from "./lib/versao.ts";
-    > 16 │ import type { FinalidadeDeArquivo, Transacao } from "./modulo.ts";
-         │               ^^^^^^^^^^^^^^^^^^^
-      17 │
-      18 │ async function lerCorpo(pedido: Request): Promise<Record<string, unknown> | null> {
-    i Unused imports might be the result of an incomplete refactoring.
-    i Unsafe fix: Remove the unused imports.
-      16 │ import·type·{·FinalidadeDeArquivo,·Transacao·}·from·"./modulo.ts";
-         │               ---------------------
-  apps/mac/pacote/casca.tsx format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  apps/web/roteiro/google-ajustes.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
-      503 503 │           {cliente && (
-      504 504 │             <ProvedorDoCliente {...cliente}>
-      505     │ - ············<EnviosDoMac><Telas·{...registro}·/></EnviosDoMac>
-          505 │ + ············<EnviosDoMac>
-          506 │ + ··············<Telas·{...registro}·/>
-          507 │ + ············</EnviosDoMac>
-      506 508 │             </ProvedorDoCliente>
-      507 509 │           )}
-  apps/web/roteiro/drive-mac-retomada.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+       78  78 │   }
+       79  79 │
+       80     │ - for·(const·[tema,·esquema]·of·[["claro",·"light"],·["grafite",·"dark"]]·as·const)·{
+           80 │ + for·(const·[tema,·esquema]·of·[
+           81 │ + ··["claro",·"light"],
+           82 │ + ··["grafite",·"dark"],
+           83 │ + ]·as·const)·{
+       81  84 │     test.describe(tema, () => {
+       82  85 │       test.use({ colorScheme: esquema, reducedMotion: "reduce" });
+  apps/web/roteiro/tarefas.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     × Formatter would have printed the following content:
-      13 13 │       ({ ITEM, SELECOES, ENVIOS }) => {
-      14 14 │         type Pedido = { type: string; name?: string; transfer_id?: string; selection_id?: string };
-      15    │ - ······const·canal·=·(window·as·unknown·as·{
-      16    │ - ········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
-      17    │ - ······}).webkit.messageHandlers.ponte;
-         15 │ + ······const·canal·=·(
-         16 │ + ········window·as·unknown·as·{
-         17 │ + ··········webkit:·{·messageHandlers:·{·ponte:·{·postMessage(p:·Pedido):·Promise<unknown>·}·}·};
-         18 │ + ········}
+       85  85 │     await page.reload();
+       86  86 │     await expect(filtro).toHaveValue("cancelled");
+       87     │ -
+       88  87 │   });
+       89  88 │
+  apps/web/telas/criar-conta.tsx:18:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+    × Sort these imports.
+      16 │ import { type FormEvent, useEffect, useRef, useState } from "react";
+      17 │ import "./entrada.css";
+    > 18 │ import fusos from "./fusos.json";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    > 19 │ import { CascaDaEntrada } from "./entrada.tsx";
+         │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      20 │
+      21 │ const marcaAceite = { "data-protecao-aceite": "" };
+    i Safe fix: Organize imports and exports (Biome)
+       16  16 │   import { type FormEvent, useEffect, useRef, useState } from "react";
+       17  17 │   import "./entrada.css";
+       18     │ - import·fusos·from·"./fusos.json";
+       19     │ - import·{·CascaDaEntrada·}·from·"./entrada.tsx";
+           18 │ + import·{·CascaDaEntrada·}·from·"./entrada.tsx";
+           19 │ + import·fusos·from·"./fusos.json";
+       20  20 │
+       21  21 │   const marcaAceite = { "data-protecao-aceite": "" };
+  Checked 917 files in 1047ms. No fixes applied.
+  Found 3 errors.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some errors were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  Fronteiras: nenhuma violação.
