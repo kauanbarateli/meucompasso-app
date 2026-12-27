@@ -1,0 +1,44 @@
+provas/foco-tipos-mc26-01 (704ee9d6244678f6915d0ad07b00939c63aa2e06): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 27 s
+  $ tsc -b
+  packages/servidor/agentes.ts(10,25): error TS2305: Module '"@app/base/tempo"' has no exported member 'Relogio'.
+  packages/servidor/agentes.ts(10,25): error TS2305: Module '"@app/base/tempo"' has no exported member 'Relogio'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  apps/web/servidor/resumo-ia.ts:10:25 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+    ! Several of these imports are unused.
+       8 │ import { dividirFalas, lerResumo } from "@app/reunioes/dominio";
+       9 │ import { desativadoPelaPessoa, exigirModuloLigado } from "@app/servidor/interruptores";
+    > 10 │ import type { Contexto, ModuloNoServidor, Trabalho } from "@app/servidor/modulo";
+         │                         ^^^^^^^^^^^^^^^^
+      11 │ import { travarContadorDeMudancas } from "@app/servidor/modulo";
+      12 │ import { sql } from "kysely";
+    i Unused imports might be the result of an incomplete refactoring.
+    i Unsafe fix: Remove the unused imports.
+      10 │ import·type·{·Contexto,·ModuloNoServidor,·Trabalho·}·from·"@app/servidor/modulo";
+         │                         ------------------
+  Checked 1935 files in 1592ms. No fixes applied.
+  Found 1 warning.
+  check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    × Some warnings were emitted while running checks.
+  [ELIFECYCLE] Command failed with exit code 1.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  Fronteiras: nenhuma violação.
