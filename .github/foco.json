@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/pagina.test.tsx", "apps/web/tests/exportacao-escala.banco.test.ts", "apps/mac/tests/situacoes.test.ts", "apps/web/tests/aplicativo-de-fora.test.ts"], "roteiros": ["tela-estreita.spec.ts", "cor4-foco.spec.ts", "tarefas.spec.ts"], "projetos": ["next", "next-safari", "safari", "memoria"], "vezes": 1}
