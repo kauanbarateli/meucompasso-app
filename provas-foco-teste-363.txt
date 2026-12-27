@@ -1,0 +1,4 @@
+provas/foco-teste-363 (e041e0d1c877e8969cc9927b7b5522476f7639f6): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 46 s, 477 passaram, 0 falharam, 1 pulados
