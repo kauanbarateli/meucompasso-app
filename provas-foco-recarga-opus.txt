@@ -1,7 +1,7 @@
-provas/foco-recarga-opus (07d2a46c7bdd215bea86264dbeaca29c160145f5): VERMELHO
-minutos: 3
+provas/foco-recarga-opus (fa0da30dc0236e608203852e455b326cf56c667b): VERMELHO
+minutos: 5
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 125 s, 10 passaram, 10 falharam, 0 pulados
-  10x [next-safari] tarefas-recarga-foco.spec.ts › sonda do foco depois de recarregar com a folha aberta ⇒ linha 46: Error: expect(received).toBe(expected) // Object.is equality Expected: "Descrição sintética" Received: ""
-  medida 10x passou {"valor":"Descrição sintética","eventos":["à vista","coberta","abrir coberta","aberta, ativo body:","à vista","escrever","focusin textarea:descricao","focusout textarea:descricao","focusin button:Fechar","input textarea:descricao","focusout button:Fechar","focusin textarea:descricao"]}
-  medida 10x caiu {"valor":"","eventos":["à vista","coberta","abrir coberta","aberta, ativo body:","à vista","escrever","focusin textarea:descricao","focusout textarea:descricao","focusin button:Fechar"]}
+foco: failure, 253 s, 0 passaram, 20 falharam, 0 pulados
+  10x [next] tarefas-coberta.spec.ts › a folha que reabre coberta deixa escrever no primeiro campo escolhido ⇒ linha 128: Error: expect(locator).toBeFocused() failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('D
+  10x [next-safari] tarefas-coberta.spec.ts › a folha que reabre coberta deixa escrever no primeiro campo escolhido ⇒ linha 128: Error: expect(locator).toBeFocused() failed Locator: getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('Descrição') Expected: focused Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeFocused" getByRole('dialog', { name: 'Detalhes da tarefa' }).getByLabel('D
+  medida 20x caiu {"gesto":"clique e teclas uma a uma","aberta":false,"descricao":null,"ativo":"BUTTON"}
