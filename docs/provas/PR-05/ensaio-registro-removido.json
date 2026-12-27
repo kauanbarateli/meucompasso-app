@@ -1,0 +1,132 @@
+{
+  "falha": "registro-removido",
+  "tarefasNaOrigem": 3000,
+  "aprovado": true,
+  "conferencias": [
+    {
+      "confere": "o registro apagado por engano está de volta",
+      "ok": true
+    },
+    {
+      "confere": "o arquivo perdido na origem volta do destino",
+      "ok": true
+    },
+    {
+      "confere": "nenhuma sessão, token ou código voltou",
+      "ok": true
+    },
+    {
+      "confere": "25 tabelas iguais ao esperado, linha a linha",
+      "ok": true
+    },
+    {
+      "confere": "a conta B entra com a mesma senha",
+      "ok": true
+    },
+    {
+      "confere": "3 linhas de arquivo, cada uma com o conteúdo dela",
+      "ok": true
+    },
+    {
+      "confere": "uma sessão aberta antes da falha não vale mais",
+      "ok": true
+    },
+    {
+      "confere": "a conta A entra de novo com a mesma senha",
+      "ok": true
+    }
+  ],
+  "recusaSemEscolhaExplicita": null,
+  "perdaDeDados": {
+    "ponto": 3,
+    "cobertoAte": "2026-03-16T13:00:00.000Z",
+    "idadeDoPontoMinutos": 40,
+    "dentroDos60Minutos": true,
+    "gravacoesSinteticasPerdidas": 0,
+    "arquivosSinteticosPerdidos": 0,
+    "exclusoesReaplicadas": 0,
+    "exclusoesSemEfeito": 0,
+    "arquivos": {
+      "restaurados": 3,
+      "linhasSemArquivo": 0,
+      "versoesAntigasSemArquivo": 0,
+      "arquivosSemLinha": 0,
+      "porConta": []
+    }
+  },
+  "avisosParaQuemRestaura": [
+    "Todas as sessões, tokens e códigos foram derrubados: cada pessoa entra de novo, no navegador e em cada aparelho.",
+    "Senha e e-mail trocados depois de 2026-03-16T13:00:00.000Z voltaram ao valor antigo: avise quem fez a troca."
+  ],
+  "tempoForaDoAr": {
+    "ambienteNovoMs": 2786,
+    "restauracaoMs": 420
+  },
+  "conferenciaDosPontos": [
+    {
+      "ponto": 1,
+      "tipo": "completa",
+      "duracaoMs": 737,
+      "bancoBytesMaximoAmostrado": 14186175,
+      "bancoComWalBytesMaximoAmostrado": 47740607,
+      "falhaDoTrecho": null
+    },
+    {
+      "ponto": 2,
+      "tipo": "trecho",
+      "duracaoMs": 474,
+      "bancoBytesMaximoAmostrado": 14202559,
+      "bancoComWalBytesMaximoAmostrado": 47756991,
+      "falhaDoTrecho": null
+    },
+    {
+      "ponto": 3,
+      "tipo": "trecho",
+      "duracaoMs": 331,
+      "bancoBytesMaximoAmostrado": 14202559,
+      "bancoComWalBytesMaximoAmostrado": 47756991,
+      "falhaDoTrecho": null
+    },
+    {
+      "ponto": 4,
+      "tipo": "trecho",
+      "duracaoMs": 400,
+      "bancoBytesMaximoAmostrado": 14202559,
+      "bancoComWalBytesMaximoAmostrado": 47756991,
+      "falhaDoTrecho": null
+    }
+  ],
+  "bytes": {
+    "saidaDaOrigemPorCopia": [
+      {
+        "tipo": "completa",
+        "bytesDoBanco": 3843292,
+        "bytesDeArquivos": 50,
+        "mudancas": 3081
+      },
+      {
+        "tipo": "trecho",
+        "bytesDoBanco": 6405,
+        "bytesDeArquivos": 0,
+        "mudancas": 3
+      },
+      {
+        "tipo": "trecho",
+        "bytesDoBanco": 9535,
+        "bytesDeArquivos": 22,
+        "mudancas": 19
+      },
+      {
+        "tipo": "trecho",
+        "bytesDoBanco": 5062,
+        "bytesDeArquivos": 0,
+        "mudancas": 1
+      }
+    ],
+    "noDestino": {
+      "completas": 184697,
+      "trechos": 1686,
+      "arquivos": 228
+    }
+  }
+}
