@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/gerenciador-de-rascunhos.test.ts"], "roteiros": ["cor-rascunhos.spec.ts", "cor2-rascunhos.spec.ts", "rascunhos-recuperacao.spec.ts", "rascunho-da-nota.spec.ts"], "projetos": ["next", "safari"], "vezes": 1}
