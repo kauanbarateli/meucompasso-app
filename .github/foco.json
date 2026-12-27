@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/conexoes/lote-fotos.banco.test.ts", "apps/web/tests/lote-sozinhas.test.ts", "packages/servidor/tests/lote-limites.banco.test.ts", "packages/servidor/tests/lote.banco.test.ts", "apps/web/tests/privadas.banco.test.ts"]}
