@@ -97,7 +97,7 @@ async function obterLink(email: string) {
   return url.hash.slice(1);
 }
 
-it("recuperação responde igual e só a conta confirmada recebe o link", async () => {
+it("recuperação responde igual e separa os links de senha e de endereço pendente", async () => {
   const [confirmada, pendente] = await Promise.all([conta(), conta(false)]);
   const ausente = emailNovo();
   const respostas = await Promise.all([confirmada.email, pendente.email, ausente].map(pedir));
@@ -110,7 +110,7 @@ it("recuperação responde igual e só a conta confirmada recebe o link", async 
   expect(new Set(corpos).size).toBe(1);
   expect((await caixa(confirmada.email)).map((m) => m.tipo)).toEqual(["recuperacao"]);
   expect(await caixa(ausente)).toEqual([]);
-  expect(await caixa(pendente.email)).toEqual([]);
+  expect((await caixa(pendente.email)).map((m) => m.tipo)).toEqual(["disputa"]);
 });
 
 it("o mesmo link só troca a senha uma vez, mesmo com dois pedidos juntos", async () => {

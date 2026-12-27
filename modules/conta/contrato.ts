@@ -60,6 +60,9 @@ export const cadastro = z.object({
 });
 
 export type Cadastro = z.infer<typeof cadastro>;
+export const cadastroPorDisputa = cadastro
+  .omit({ email: true })
+  .extend({ token: tokenDeRecuperacao });
 
 /** A resposta da própria conta é validada antes de chegar à interface. */
 export const respostaMinhaConta = z.object({

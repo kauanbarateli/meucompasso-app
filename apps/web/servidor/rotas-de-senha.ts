@@ -101,6 +101,21 @@ export const recuperar = rota(
         entrada.data.email,
       );
     }
+    if (enviarEmail) {
+      const email = entrada.data.email.trim().toLowerCase();
+      const token = await identidade.disputa.emitir(email, relogio.agora());
+      if (token) {
+        const link = new URL("/recuperar-conta", origem);
+        link.hash = token;
+        await enviarEmail({
+          tipo: "disputa",
+          para: email,
+          link: link.href,
+          assunto: "Recuperação do endereço",
+          texto: "Abra o link para escolher como continuar. Ele vale por uma hora.",
+        });
+      }
+    }
     return recebido();
   },
   { emFalha: recebido },

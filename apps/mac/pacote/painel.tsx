@@ -45,6 +45,8 @@ export const BLOCOS: readonly BlocoDoPainel[] = [
 ];
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
 
+const AvisoDeEmailNoMac = () => <AvisoDeEmailPendente somenteNavegador />;
+
 const TelaPainel = () => {
   const { dados, erro } = useMinhaConta();
   const { relogio } = useCliente();
@@ -56,7 +58,7 @@ const TelaPainel = () => {
       agora: relogio.agora(),
       erro: Boolean(erro || (dados && !dados.fuso)),
     }),
-    createElement(AvisoDeEmailPendente, { somenteNavegador: true }),
+    createElement(AvisoDeEmailNoMac),
     createElement(Painel, { blocos: BLOCOS }),
   );
 };
