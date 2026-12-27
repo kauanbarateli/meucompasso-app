@@ -598,6 +598,15 @@ export function Bloco({
   );
 }
 
+/** Uma região pode impedir que janelas externas conservem seus elementos após a desmontagem. */
+export function focoParaRetorno(alvo: EventTarget | null, alternativa: HTMLElement | null = null) {
+  const seguro = (elemento: EventTarget | null): elemento is HTMLElement =>
+    typeof HTMLElement !== "undefined" &&
+    elemento instanceof HTMLElement &&
+    !elemento.closest("[data-sem-retorno-de-foco]");
+  return seguro(alvo) ? alvo : seguro(alternativa) ? alternativa : null;
+}
+
 type NomeDialogo =
   | { "aria-label": string; "aria-labelledby"?: string }
   | { "aria-label"?: string; "aria-labelledby": string };
@@ -627,6 +636,17 @@ export function Dialogo({
   useLayoutEffect(() => {
     const elemento = dialogo.current;
     if (!elemento) return;
+    const anterior = document.activeElement;
+    if (
+      anterior instanceof HTMLElement &&
+      anterior.closest("[data-sem-retorno-de-foco]") &&
+      !elemento.closest("[data-sem-retorno-de-foco]")
+    ) {
+      // O diálogo nativo também lembra o foco anterior: retire-o da região antes de abrir.
+      const seguro = focoParaRetorno(acionador ?? null);
+      if (seguro) seguro.focus();
+      else anterior.blur();
+    }
     // O foco da abertura vem dentro de showModal(). Quando a página está coberta ele não vem, e
     // o primeiro foco depois disso é escolha da pessoa: desviá-lo faria o texto dela se perder.
     const observador = new MutationObserver(() => {
@@ -636,14 +656,14 @@ export function Dialogo({
     });
     observador.observe(elemento, { attributeFilter: ["open"] });
     return () => observador.disconnect();
-  }, []);
+  }, [acionador]);
   useEffect(() => {
     const registrar = (evento: Event) => {
       if (dialogo.current?.open || !(evento.target instanceof Element)) return;
       const alvo = evento.target.closest<HTMLElement>(
         "button, a[href], input, select, textarea, [tabindex]",
       );
-      if (alvo) ultimoAcionador.current = alvo;
+      if (alvo) ultimoAcionador.current = focoParaRetorno(alvo);
     };
     for (const tipo of ["pointerdown", "click", "keydown", "focusin"])
       document.addEventListener(tipo, registrar, true);
@@ -683,9 +703,8 @@ export function Dialogo({
         if (acabouDeAbrir.current && evento.currentTarget.open) {
           acabouDeAbrir.current = false;
           const anterior = evento.relatedTarget;
-          focoAntesDeAbrir.current = anterior instanceof HTMLElement ? anterior : null;
-          origem.current =
-            ultimoAcionador.current ?? (anterior instanceof HTMLElement ? anterior : null);
+          focoAntesDeAbrir.current = focoParaRetorno(anterior);
+          origem.current = ultimoAcionador.current ?? focoParaRetorno(anterior);
           const indicado = focoInicialRef?.current;
           const primeiro = [
             ...evento.currentTarget.querySelectorAll<HTMLElement>(
@@ -1094,9 +1113,11 @@ export function TelaEstado({
 }
 
 export {
+  avisoSemConcluir,
   avisoSemServico,
   COMO_LIGAR,
   SERVICO_PARADO,
+  semResposta,
   servicoDesteMac,
   tituloSemServico,
 } from "./servico-parado.ts";

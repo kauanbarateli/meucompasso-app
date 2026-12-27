@@ -23,7 +23,7 @@ test("Finanças e a Central de avisos abrem pela ponte", async ({ page }) => {
 test("sem internet, Finanças e Avisos dizem isso e Finanças carrega quando ela volta", async ({
   page,
 }) => {
-  // Entra por Tarefas, para nada disto ter sido lido.
+  // Guarda a leitura da Central antes da queda de rede.
   await page.goto("/tarefas");
   await expect(page.getByRole("heading", { level: 1, name: "Tarefas" })).toBeVisible();
   await page.getByRole("button", { name: "Avisos", exact: true }).click();
@@ -43,8 +43,116 @@ test("sem internet, Finanças e Avisos dizem isso e Finanças carrega quando ela
   await page.locator('nav a[href="/"]').first().click();
   await page.getByRole("button", { name: "Avisos", exact: true }).click();
   await expect(central.getByText("Os avisos precisam de internet.")).toBeVisible();
+  const tentar = central.getByRole("button", { name: "Tentar de novo" });
+  await expect(tentar).toBeEnabled();
+  // A ponte comprova que o clique pediu uma nova leitura, ainda sem rede.
+  const leituras = await page.evaluate(
+    () => window.ponteSimulada.consultas.filter((nome) => nome === "centralDeAvisos").length,
+  );
+  await tentar.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.ponteSimulada.consultas.filter((nome) => nome === "centralDeAvisos").length,
+      ),
+    )
+    .toBeGreaterThan(leituras);
+  await expect(central.getByText("Os avisos precisam de internet.")).toBeVisible();
+  await expect(tentar).toBeEnabled();
   await semInternet(page, false);
-  await central.getByRole("button", { name: "Tentar de novo" }).click();
+  const proximos = central.getByRole("button", { name: "Próximos" });
+  if (await tentar.isVisible()) {
+    try {
+      await tentar.click({ timeout: 2_000 });
+    } catch (erro) {
+      // A sonda pode concluir a releitura enquanto o clique está sendo preparado.
+      try {
+        await expect(proximos).toBeVisible({ timeout: 2_000 });
+      } catch {
+        throw erro;
+      }
+    }
+  }
+  await expect(proximos).toBeVisible();
+});
+
+test("a Central aceita tentar de novo quando a rede volta e o serviço falha uma vez", async ({
+  page,
+}) => {
+  await page.goto("/tarefas");
+  await expect(page.getByRole("heading", { level: 1, name: "Tarefas" })).toBeVisible();
+  const sino = page.getByRole("button", { name: "Avisos", exact: true });
+  await sino.click();
+  const central = page.getByRole("dialog", { name: "Central de avisos" });
+  await expect(central.getByRole("button", { name: "Próximos" })).toBeVisible();
+  await central.getByRole("button", { name: "Fechar" }).click();
+  await expect(central).toBeHidden();
+  await semInternet(page, true);
+  await sino.click();
+  await expect(central.getByText("Os avisos precisam de internet.")).toBeVisible();
+
+  await page.evaluate(() => {
+    const controle = window as typeof window & { falhasDaCentral?: number };
+    controle.falhasDaCentral = 0;
+    const ponte = (
+      window as unknown as {
+        webkit: {
+          messageHandlers: {
+            ponte: {
+              postMessage: (pedido: { type: string; name?: string }) => Promise<unknown>;
+            };
+          };
+        };
+      }
+    ).webkit.messageHandlers.ponte;
+    const enviar = ponte.postMessage.bind(ponte);
+    ponte.postMessage = async (pedido) => {
+      if (
+        pedido.type === "consultar" &&
+        pedido.name === "centralDeAvisos" &&
+        !window.ponteSimulada.semInternet &&
+        controle.falhasDaCentral === 0
+      ) {
+        controle.falhasDaCentral = 1;
+        return {
+          contract: "ponte-mac/v1",
+          ok: false,
+          error: { code: "sem_internet", message: "Falha sintética." },
+        };
+      }
+      return enviar(pedido);
+    };
+    // A rede volta no gesto, antes de a ação pedir a leitura à ponte.
+    document.addEventListener(
+      "pointerdown",
+      () => {
+        window.ponteSimulada.semInternet = false;
+      },
+      { once: true, capture: true },
+    );
+  });
+
+  const tentar = central.getByRole("button", { name: "Tentar de novo" });
+  await expect(tentar).toBeEnabled();
+  await tentar.click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as typeof window & { falhasDaCentral?: number }).falhasDaCentral),
+    )
+    .toBe(1);
+  await expect(central.getByText("Os avisos precisam de internet.")).toBeVisible();
+  await expect(tentar).toBeEnabled();
+  const antes = await page.evaluate(
+    () => window.ponteSimulada.consultas.filter((nome) => nome === "centralDeAvisos").length,
+  );
+  await tentar.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.ponteSimulada.consultas.filter((nome) => nome === "centralDeAvisos").length,
+      ),
+    )
+    .toBeGreaterThan(antes);
   await expect(central.getByRole("button", { name: "Próximos" })).toBeVisible();
 });
 

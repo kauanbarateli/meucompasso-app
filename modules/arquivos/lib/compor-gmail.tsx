@@ -3,6 +3,8 @@ import { criarOperacao, type Operacao as Pedido } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
   AreaDeTexto,
+  avisoSemConcluir,
+  avisoSemServico,
   Botao,
   Campo,
   CampoEscolha,
@@ -174,7 +176,9 @@ export function ComporGmail({
   );
   useEffect(() => {
     void ler()
-      .catch(() => setErro("Não foi possível carregar. Confira a conexão."))
+      .catch((causa) =>
+        setErro(avisoSemServico("Não foi possível carregar. Confira a conexão.", causa)),
+      )
       .finally(() => setCarregando(false));
   }, [ler]);
   useEffect(() => {
@@ -244,7 +248,11 @@ export function ComporGmail({
         falha instanceof ErroDeRascunho ||
           (falha instanceof Error && falha.message.startsWith("Este rascunho mudou"))
           ? falha.message
-          : "Não foi possível concluir. Confira a conexão e os dados e tente novamente.",
+          : avisoSemConcluir(
+              "Não foi possível concluir. Confira a conexão e os dados e tente novamente.",
+              falha,
+              "Se ele já estiver no ar, confira os dados.",
+            ),
       );
     } finally {
       setOcupado(false);

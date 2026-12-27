@@ -276,3 +276,40 @@ export async function projetosDoRegistro(
     ),
   );
 }
+
+/** Últimas ligações ainda acessíveis na cópia, sem inventar nomes dos tipos ausentes. */
+export async function materiaisRecentesNoAparelho(
+  leitura: LeituraLocalDeProjetos,
+  registro: RegistroNoAparelho,
+) {
+  const projetos = new Map(
+    leitura.projetos
+      .filter((projeto) => !projeto.archived)
+      .map((projeto) => [projeto.id, projeto.name]),
+  );
+  const materiais: {
+    id: string;
+    projeto: string;
+    origem: string;
+    icone: string;
+    titulo: string;
+    destino: string;
+  }[] = [];
+  for (const ligacao of [...leitura.ligacoes].sort((a, b) => emOrdem(b, a))) {
+    const projeto = projetos.get(ligacao.project_id);
+    const tipo = registro.find((item) => item.tipo === ligacao.kind);
+    if (!projeto || !tipo?.ler) continue;
+    const item = tipo.ler(leitura.visao, [ligacao.target_id]).get(ligacao.target_id);
+    if (!item || "indisponivel" in item) continue;
+    materiais.push({
+      id: ligacao.id,
+      projeto,
+      origem: tipo.titulo,
+      icone: tipo.icone,
+      titulo: item.titulo,
+      destino: item.destino,
+    });
+    if (materiais.length === 3) break;
+  }
+  return { materiais };
+}

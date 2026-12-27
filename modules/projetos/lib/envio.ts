@@ -21,6 +21,8 @@ export function useEnvio() {
   const noAr = useRef(false);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
+  /** A falha do último envio, ou o recibo recusado: diz se houve resposta. */
+  const causa = useRef<unknown>(undefined);
 
   /**
    * O recibo, quando o serviço aplicou, ou a versão que ele vai gravar, quando a mudança ficou na
@@ -31,6 +33,7 @@ export function useEnvio() {
     noAr.current = true;
     setEnviando(true);
     setFalha(null);
+    causa.current = undefined;
     const conteudo = JSON.stringify(comando);
     const operacao =
       anterior.current?.conteudo === conteudo
@@ -42,6 +45,7 @@ export function useEnvio() {
       anterior.current = null;
       revalidar(AFETADAS);
       if (recibo.result === "applied") return recibo;
+      causa.current = recibo;
       setFalha(recibo.message ?? "Isto mudou em outro lugar. Confira e tente de novo.");
     } catch (erro) {
       if (erro instanceof FalhaGuardadaNaFila) {
@@ -49,6 +53,7 @@ export function useEnvio() {
         revalidar(AFETADAS);
         return { version: (comando.observed_version ?? 0) + 1 };
       }
+      causa.current = erro;
       setFalha(
         erro instanceof FalhaDeDados ? erro.message : "Não foi possível salvar. Tente de novo.",
       );
@@ -59,5 +64,5 @@ export function useEnvio() {
     return null;
   }
 
-  return { enviar, enviando, falha, noAr };
+  return { enviar, enviando, falha, causa, noAr };
 }

@@ -14,6 +14,7 @@ import { PrimeiraTarefa, useTarefasDeHoje } from "@app/tarefas/interface";
 import { Botao, Grupo, Icone } from "@app/ui";
 import { useState } from "react";
 import { BLOCOS, enderecoDoItem } from "./painel.ts";
+import { esquecerPrimeirosEnvios } from "./primeiro-envio.ts";
 import { PrimeiroRegistro, type RascunhosIniciais } from "./primeiro-registro.tsx";
 import "./primeiro-acesso.css";
 
@@ -48,7 +49,8 @@ export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolea
   const [tipo, setTipo] = useState<"tarefa" | "leitura" | "conta" | "nota" | "habito">("tarefa");
   const [ultimoTipo, setUltimoTipo] = useState<"leitura" | "conta" | "nota" | "habito">("leitura");
   const [ocupado, setOcupado] = useState(false);
-  const [tarefaRecuperada, setTarefaRecuperada] = useState(false);
+  const [salvo, setSalvo] = useState(false);
+  const [versaoDaTarefa, setVersaoDaTarefa] = useState(0);
   const [outros, setOutros] = useState<RascunhosIniciais>({
     leitura: "",
     conta: "",
@@ -68,6 +70,34 @@ export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolea
   const texto = tipo === "tarefa" ? rascunho : outros[tipo];
   const [concluido, setConcluido] = useState(false);
   const irAoPainel = () => (doAplicativo ? setConcluido(true) : navegacao.irPara("inicio"));
+  const pular = () => {
+    esquecerPrimeirosEnvios();
+    irAoPainel();
+  };
+  const aoSalvar = (salva: "tarefa" | "leitura" | "conta" | "nota" | "habito") => {
+    const sobrou =
+      (salva !== "tarefa" && rascunho.length > 0) ||
+      Object.entries(outros).some(([campo, valor]) => {
+        const dono = campo === "valor" || campo === "vencimento" ? "conta" : campo;
+        return dono !== salva && valor.length > 0;
+      });
+    if (!sobrou) {
+      irAoPainel();
+      return;
+    }
+    if (salva === "tarefa") {
+      setRascunho("");
+      setVersaoDaTarefa((anterior) => anterior + 1);
+      setOcupado(false);
+    } else {
+      setOutros((anterior) => ({
+        ...anterior,
+        [salva]: "",
+        ...(salva === "conta" ? { valor: "", vencimento: "" } : {}),
+      }));
+    }
+    setSalvo(true);
+  };
 
   return (
     <>
@@ -127,29 +157,22 @@ export function PrimeiroAcesso({ doAplicativo = false }: { doAplicativo?: boolea
                   <p role="status">Carregando tarefas…</p>
                 ))}
               <PrimeiraTarefa
+                key={versaoDaTarefa}
                 fuso={dados?.fuso ?? null}
                 aoDigitar={setRascunho}
-                aoSalvar={() => {
-                  if (tipo !== "tarefa" && Object.values(outros).some((valor) => valor.trim()))
-                    setTarefaRecuperada(true);
-                  else irAoPainel();
-                }}
-                aoPular={irAoPainel}
+                aoSalvar={() => aoSalvar("tarefa")}
+                aoPular={pular}
                 aoOcupar={setOcupado}
               />
             </div>
-            {tarefaRecuperada && (
-              <p role="status">
-                A tarefa anterior foi salva. Os outros textos continuam nesta página.
-              </p>
-            )}
+            {salvo && <p role="status">Salvo. Os outros textos continuam aqui.</p>}
             <div hidden={tipo === "tarefa"}>
               <PrimeiroRegistro
                 tipo={ultimoTipo}
                 rascunhos={outros}
                 mudar={(campo, valor) => setOutros((anterior) => ({ ...anterior, [campo]: valor }))}
-                aoSalvar={irAoPainel}
-                aoPular={irAoPainel}
+                aoSalvar={() => aoSalvar(ultimoTipo)}
+                aoPular={pular}
                 aoOcupar={setOcupado}
               />
             </div>

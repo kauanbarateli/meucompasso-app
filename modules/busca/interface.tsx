@@ -3,7 +3,7 @@
 /** A busca na casca: o botão do menu, o atalho do teclado e a janela. */
 import type { ComandoDeTeclado } from "@app/cliente/comandos";
 import { useJanelaAberta } from "@app/cliente/interface";
-import { Icone } from "@app/ui";
+import { focoParaRetorno, Icone } from "@app/ui";
 import { useEffect, useRef } from "react";
 import { type BuscaDaCasca, JanelaDeBusca } from "./lib/janela.tsx";
 import {
@@ -40,7 +40,7 @@ export function Busca({ comandos = SEM_COMANDOS, ...props }: BuscaDaCasca) {
       if (evento.defaultPrevented || document.querySelector("dialog[open]")) return;
       evento.preventDefault();
       const foco = document.activeElement;
-      const volta = foco instanceof HTMLElement && foco !== document.body ? foco : botao.current;
+      const volta = focoParaRetorno(foco !== document.body ? foco : null, botao.current);
       if (volta) abrirJanela(volta);
     };
     window.addEventListener("keydown", aoTeclar);

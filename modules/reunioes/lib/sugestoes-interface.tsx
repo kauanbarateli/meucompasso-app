@@ -8,6 +8,8 @@ import {
   useMemoriaDaConta,
 } from "@app/cliente/interface";
 import {
+  avisoSemConcluir,
+  avisoSemServico,
   Bloco,
   Botao,
   Campo,
@@ -204,8 +206,11 @@ export function Sugestoes({
         avisar("");
         if (["gerando", "executando"].includes(resposta.status))
           prazo = setTimeout(() => void carregar(), 2000);
-      } catch {
-        if (!cancelado) avisar("Não foi possível carregar as sugestões. Confira sua conexão.");
+      } catch (causa) {
+        if (!cancelado)
+          avisar(
+            avisoSemServico("Não foi possível carregar as sugestões. Confira sua conexão.", causa),
+          );
       }
     }
     void carregar();
@@ -238,8 +243,8 @@ export function Sugestoes({
       }
       if (recusas.length) informar(recusas[0] as string);
       return !recusas.length;
-    } catch {
-      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } catch (causa) {
+      informar(avisoSemConcluir("Sem resposta. Confira a conexão e tente novamente.", causa));
       return false;
     } finally {
       ocupar(false);
@@ -371,8 +376,8 @@ export function Sugestoes({
             )}
             {dados.cadastradas.length > 0 && (
               <>
-                <h3>Cadastradas desta reunião</h3>
-                <ul className="sugestoes">
+                <h3 id={`${id}-cadastradas`}>Cadastradas desta reunião</h3>
+                <ul className="sugestoes" aria-labelledby={`${id}-cadastradas`}>
                   {dados.cadastradas.map((item) => (
                     <li key={item.tarefa} className="sugestao">
                       <p>{item.titulo ?? "Tarefa excluída"}</p>
@@ -646,8 +651,8 @@ export function TarefaDaFala({
         ajustar(null);
       }
       informar("Tarefa criada.");
-    } catch {
-      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } catch (causa) {
+      informar(avisoSemConcluir("Sem resposta. Confira a conexão e tente novamente.", causa));
     } finally {
       ocupar(false);
     }

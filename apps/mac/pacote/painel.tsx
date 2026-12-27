@@ -53,7 +53,7 @@ import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financ
 import { COMANDOS_DOS_HABITOS } from "@app/habitos/dominio";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
 import { COMANDOS_DAS_NOTAS } from "@app/notas/dominio";
-import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
+import { CriarNotaRapida, TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
   type BlocoDoPainel,
@@ -105,6 +105,7 @@ import { AjustesDaCapturaNoMac } from "./ajustes-captura.tsx";
 import { AlertasDesteMac } from "./alertas.tsx";
 import { BaixarDadosNoMac } from "./baixar-dados.tsx";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
+import { ExcluirContaNoMac } from "./excluir-conta.tsx";
 import { PreviaNaTroca } from "./previa-do-fuso.tsx";
 import { AjustesDoWidget } from "./widget.tsx";
 
@@ -215,17 +216,18 @@ export const COLUNA_DAS_TAREFAS = colunaDoProjeto;
 
 const AvisoDeEmailNoMac = () => <AvisoDeEmailPendente somenteNavegador />;
 /** Onde cada tipo de aviso abre o seu item. */
-const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> = {
-  tarefa: { tela: "/tarefas", parametro: "tarefa" },
-  contaapagar: { tela: "/financas", parametro: "conta", rotulo: "Abrir conta" },
-  compromisso: { tela: "/agenda", parametro: "semana", rotulo: "Abrir na Agenda" },
-  regrapessoal: {
-    tela: "/ajustes/inteligencia-artificial",
-    parametro: "regra",
-    rotulo: "Abrir nos Ajustes",
-  },
-};
-const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
+export const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> =
+  {
+    tarefa: { tela: "/tarefas", parametro: "tarefa" },
+    contaapagar: { tela: "/financas", parametro: "conta", rotulo: "Abrir conta" },
+    compromisso: { tela: "/agenda", parametro: "semana", rotulo: "Abrir na Agenda" },
+    regrapessoal: {
+      tela: "/ajustes/inteligencia-artificial",
+      parametro: "regra",
+      rotulo: "Abrir nos Ajustes",
+    },
+  };
+export const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 
 export const SinoDaCasca = () =>
   createElement(SeAtiva, { modulo: "avisos" }, createElement(SinoDeAvisos, { enderecoDoItem }));
@@ -308,14 +310,15 @@ const TelaTarefas = () =>
       tarefa.source?.id === "estudos"
         ? createElement(SessaoNaTarefa, { id: tarefa.id, aoMudar, aoFechar: destino?.aoFechar })
         : createElement(
-            SeAtiva,
-            { modulo: "clickup" },
-            createElement(
-              Fragment,
-              null,
-              createElement(AlterarNoClickUp, { tarefa, aoMudar, destino }),
-              !destino && createElement(ComentarNoClickUp, { tarefa }),
-            ),
+            Fragment,
+            null,
+            createElement(AlterarNoClickUp, { tarefa, aoMudar, destino }),
+            !destino &&
+              createElement(
+                SeAtiva,
+                { modulo: "clickup" },
+                createElement(ComentarNoClickUp, { tarefa }),
+              ),
           ),
   });
 const TelaDasCapturas = () => {
@@ -324,6 +327,7 @@ const TelaDasCapturas = () => {
 };
 export const CAPTURAS: TelaRegistrada = {
   id: "capturas",
+  aceitaAssistente: true,
   modulo: "captura",
   titulo: "Capturas",
   endereco: "/capturas",
@@ -344,7 +348,7 @@ const ConexoesNoMac = () => (
 );
 
 /** Os comandos que os módulos declaram. O Cofre não declara nenhum. */
-const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
+export const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
   ...COMANDOS_DA_CAPTURA,
   ...COMANDOS_DAS_TAREFAS,
   ...COMANDOS_DAS_NOTAS,
@@ -392,12 +396,22 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     Secao: ConexoesNoMac,
   },
   {
+    id: "excluir-conta",
+    modulo: "conta",
+    titulo: "Excluir minha conta",
+    icone: "lista",
+    endereco: "/ajustes/excluir-conta",
+    lugar: { coluna: "larga", ordem: 10 },
+    precisaDeInternet: false,
+    Secao: ExcluirContaNoMac,
+  },
+  {
     id: "timbro",
     modulo: "reunioes",
     titulo: "Timbro",
     icone: "permissao",
     endereco: "/ajustes/timbro",
-    lugar: { coluna: "larga", ordem: 7 },
+    lugar: { coluna: "larga", ordem: 9 },
     precisaDeInternet: true,
     Secao: AjustesDeTranscricao,
   },
@@ -525,7 +539,14 @@ export const SECOES: readonly SecaoDeAjustes[] = [
   },
 ];
 
-const obrasDaNota = { id: "biblioteca", Acao: ObrasDaNota };
+/** O trecho é desenhado por Notas, e de qual obra a nota é, pela Biblioteca: nenhum importa o outro. */
+const TrechoNaBiblioteca = ({ nota }: { nota: { id: string } }) =>
+  createElement(SeAtiva, { modulo: "notas" }, createElement(TrechoDaNota, { nota }));
+const obrasDaNota = {
+  id: "biblioteca",
+  Acao: ({ nota }: { nota: { id: string } }) =>
+    createElement(SeAtiva, { modulo: "biblioteca" }, createElement(ObrasDaNota, { nota })),
+};
 const TelaDasNotas = () => {
   const { dados } = useMinhaConta();
   return createElement(TelaNotas, {
@@ -533,26 +554,38 @@ const TelaDasNotas = () => {
     extras: [origemDaNota, obrasDaNota, projetosDaNota],
   });
 };
-const TelaDaBiblioteca = () =>
-  createElement(Biblioteca, {
+const TelaDaBiblioteca = () => {
+  const { desativadas } = useAreas();
+  return createElement(Biblioteca, {
     noLivro: ProjetosNoLivro,
     noVideo: ProjetosNoVideo,
-    trechoDaNota: TrechoDaNota,
+    trechoDaNota: TrechoNaBiblioteca,
+    criarNota: desativadas.has("notas") ? undefined : CriarNotaRapida,
   });
+};
 
 export const TELAS: readonly TelaRegistrada[] = [
-  { id: "painel", titulo: "Painel", endereco: "/", icone: "painel", Tela: TelaPainel },
+  {
+    id: "painel",
+    aceitaAssistente: true,
+    titulo: "Painel",
+    endereco: "/",
+    icone: "painel",
+    Tela: TelaPainel,
+  },
   {
     id: "tarefas",
+    aceitaAssistente: true,
     titulo: "Tarefas",
     endereco: "/tarefas",
     icone: "tarefas",
     Tela: TelaTarefas,
     Contador: ContadorDeTarefas,
   },
-  { ...telaDaAgenda, Tela: TelaDaAgendaComAviso },
+  { ...telaDaAgenda, aceitaAssistente: true, Tela: TelaDaAgendaComAviso },
   {
     id: "projetos",
+    aceitaAssistente: true,
     titulo: "Projetos",
     endereco: "/projetos",
     icone: "pastas",
@@ -560,6 +593,7 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   {
     id: "habitos",
+    aceitaAssistente: true,
     titulo: "Hábitos",
     endereco: "/habitos",
     icone: "alvo",
@@ -567,7 +601,16 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   { id: "estudos", titulo: "Estudos", endereco: "/estudos", icone: "capelo", Tela: EstudosDaCasca },
   {
+    id: "notas",
+    aceitaAssistente: true,
+    titulo: "Notas",
+    endereco: "/notas",
+    icone: "arquivo",
+    Tela: TelaDasNotas,
+  },
+  {
     id: "financas",
+    aceitaAssistente: true,
     titulo: "Finanças",
     endereco: "/financas",
     icone: "carteira",
@@ -575,6 +618,7 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   {
     id: "biblioteca",
+    aceitaAssistente: true,
     titulo: "Biblioteca",
     endereco: "/biblioteca",
     icone: "biblioteca",
@@ -582,11 +626,11 @@ export const TELAS: readonly TelaRegistrada[] = [
   },
   {
     id: "drive",
+    aceitaAssistente: true,
     modulo: "arquivos",
     titulo: "Drive",
     endereco: "/drive",
     icone: "drive",
     Tela: DriveMac,
   },
-  { id: "notas", titulo: "Notas", endereco: "/notas", icone: "arquivo", Tela: TelaDasNotas },
 ];

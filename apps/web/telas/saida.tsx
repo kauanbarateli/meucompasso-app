@@ -185,14 +185,16 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
   const conferir = useRef(async () => {});
 
   useEffect(() => {
-    let foco: Element | null = null;
+    let foco: WeakRef<HTMLElement> | null = null;
     // Cada vez que a tela é coberta, a conferência anterior deixa de valer: uma confirmação
     // pedida antes pode chegar depois de a sessão ter acabado.
     let vez = 0;
     const guardar = () => {
       vez += 1;
       // Com o aviso na frente, o foco a devolver continua sendo o de antes dele.
-      if (!aviso.current?.contains(document.activeElement)) foco ??= document.activeElement;
+      const atual = document.activeElement;
+      if (!aviso.current?.contains(atual) && atual instanceof HTMLElement)
+        foco ??= new WeakRef(atual);
       cobrir(true);
     };
     aoPausar = () => {
@@ -208,8 +210,9 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
         // Fechado antes de devolver o foco: atrás de uma janela modal nada o recebe.
         aviso.current?.close();
         setMostrado(null);
-        if (foco instanceof HTMLElement && foco.isConnected) foco.focus();
+        const anterior = foco?.deref();
         foco = null;
+        if (anterior?.isConnected) anterior.focus();
       };
       try {
         await dados.consultar("minhaConta");
@@ -276,7 +279,11 @@ export function VigiaDaSessao({ conta, dados }: { conta: string; dados: PortaDeD
 
   // Janela modal: fica por cima e recebe o clique mesmo com outra aberta.
   const abrir = () => {
-    if (aviso.current && !aviso.current.open) aviso.current.showModal();
+    if (aviso.current && !aviso.current.open) {
+      const atual = document.activeElement;
+      if (atual instanceof HTMLElement && atual.closest("[data-sem-retorno-de-foco]")) atual.blur();
+      aviso.current.showModal();
+    }
   };
   useEffect(() => {
     if (mostrado) {

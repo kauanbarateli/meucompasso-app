@@ -26,10 +26,14 @@
   font: var(--mc-type-linha);
 }
 .financas-do-mes .bloco-acao,
-.financas-do-painel .bloco-acao {
+.financas-do-painel .bloco-acao,
+.financas-lancamentos .bloco-acao {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mc-space-8);
+}
+.financas-mes-anterior {
+  transform: rotate(180deg);
 }
 .financas-linhas {
   margin: 0;
@@ -260,6 +264,13 @@
   gap: var(--mc-space-8);
 }
 @media (max-width: 599px) {
+  .financas-do-mes .bloco-cabecalho,
+  .financas-lancamentos .bloco-cabecalho {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--mc-size-61);
+    padding-block: var(--mc-space-8);
+  }
   .financas-resumo {
     grid-template-columns: minmax(0, 1fr);
   }

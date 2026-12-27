@@ -82,6 +82,7 @@ export function criarRecorteDoMac(
             avisar(
               avisoSemServico(
                 "Sem conexão com o serviço. A imagem espera a conexão voltar.",
+                undefined,
                 "A imagem espera o serviço voltar.",
               ),
             );

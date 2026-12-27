@@ -20,7 +20,10 @@ if (process.argv.includes("--somente-empacotar")) {
     build: {
       outDir: navegador,
       rollupOptions: {
-        input: [join(import.meta.dirname, "pagina.html"), ...(temTela ? [tela] : [])],
+        input: [
+          join(import.meta.dirname, "pagina.html"),
+          ...(temTela ? [tela, join(import.meta.dirname, "tela-vigia.html")] : []),
+        ],
       },
     },
   });

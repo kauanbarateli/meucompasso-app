@@ -15570,5 +15570,39 @@
         ]
       }
     }
+  },
+  {
+    "caso": "materiais recentes mostram o destino e a origem",
+    "consulta": "materiaisRecentes",
+    "status": 200,
+    "servico": {
+      "request_id": "r",
+      "data": {
+        "materiais": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c11",
+            "projeto": "Projeto sintético",
+            "origem": "Notas",
+            "icone": "nota",
+            "titulo": "Material sintético",
+            "destino": "/notas?nota=0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c12"
+          }
+        ]
+      }
+    },
+    "pagina": {
+      "dados": {
+        "materiais": [
+          {
+            "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c11",
+            "projeto": "Projeto sintético",
+            "origem": "Notas",
+            "icone": "nota",
+            "titulo": "Material sintético",
+            "destino": "/notas?nota=0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0c12"
+          }
+        ]
+      }
+    }
   }
 ]

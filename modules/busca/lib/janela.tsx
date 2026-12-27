@@ -172,6 +172,7 @@ export function JanelaDeBusca({
   const fora = noAparelho && resposta?.fora?.length ? resposta.fora.join(" e ") : null;
   const semRede = `${avisoSemServico(
     "Sem internet: procurando só no que está neste Mac.",
+    undefined,
     "Procurando só no que está neste Mac.",
   )}${fora ? ` Ficam de fora: ${fora}.` : ""}`;
   const frase =

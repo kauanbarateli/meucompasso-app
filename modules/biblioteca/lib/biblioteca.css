@@ -792,3 +792,20 @@
     min-height: calc(2 * var(--mc-size-20));
   }
 }
+
+.biblioteca-titulo :where(div) {
+  flex: 1;
+  min-width: 0;
+}
+.biblioteca-titulo > div p {
+  margin: var(--mc-space-4) 0 0;
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-corpo);
+}
+
+.biblioteca-acoes-leitura {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-8);
+}

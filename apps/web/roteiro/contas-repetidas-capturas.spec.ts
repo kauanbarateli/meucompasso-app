@@ -26,7 +26,7 @@ test("mostra a escolha de valor a receber e a repetição de uma conta", async (
   await capturarVariantes(page, { ...dados, estado: "valor-a-receber" }, [1440, 768, 320]);
   await receber.getByRole("button", { name: "Cancelar" }).click();
   await page.locator('summary[aria-label="Outras opções de criação"]').click();
-  await page.getByRole("button", { name: "Conta a pagar" }).click();
+  await page.getByRole("button", { name: "Conta a pagar", exact: true }).click();
   const conta = page.getByRole("dialog", { name: "Adicionar conta" });
   await conta.getByLabel("Nome da conta").fill("Conta sintética");
   await conta.getByLabel("Valor em R$").fill("0,01");

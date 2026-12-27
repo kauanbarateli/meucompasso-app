@@ -3,7 +3,7 @@
 import { useComando } from "@app/cliente/comandos";
 import type { Comando } from "@app/cliente/dados";
 import { useCliente, useRevalidar } from "@app/cliente/interface";
-import { Botao, Icone, useCliqueAntesDaCarga } from "@app/ui";
+import { Botao, focoParaRetorno, Icone, useCliqueAntesDaCarga } from "@app/ui";
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 import { respostaCapturas } from "../contrato.ts";
 import { CONSULTAS, desfazerConversao, editar, excluir } from "./comandos.ts";
@@ -113,7 +113,9 @@ export function ProvedorDeCaptura({
 
   const abrir = useCallback((modo: Modo = { tipo: "nova" }, acionador?: HTMLElement | null) => {
     const foco = document.activeElement;
-    const origem = acionador ?? (foco instanceof HTMLElement ? foco : null);
+    const alternativa =
+      botaoFlutuante.current ?? document.querySelector<HTMLButtonElement>(".busca-botao");
+    const origem = focoParaRetorno(acionador ?? foco, alternativa);
     setAviso(null);
     // Fechada, a janela só sai daqui no aviso seguinte: um pedido nesse intervalo abre outra.
     setAberta((atual) =>

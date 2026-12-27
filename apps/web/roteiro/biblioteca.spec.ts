@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 const capturasPedidas = process.env.CAPTURAS === "1";
 
 const cadastrar = async (page: Page, total = "240") => {
-  await page.getByRole("button", { name: "Adicionar livro", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar livro", exact: true }).first().click();
   const janela = page.getByRole("dialog", { name: "Adicionar livro" });
   await expect(janela.getByLabel("Título")).toBeFocused();
   await janela.getByLabel("Título").fill("Design para todos");
@@ -316,7 +316,7 @@ test("capturas complementares para aprovação em 1440 e 420", async ({ page, ap
 
   const ir = (nome: string) => page.getByRole("link", { name: nome, exact: true }).click();
   const adicionar = () =>
-    page.getByRole("button", { name: "Adicionar livro", exact: true }).click();
+    page.getByRole("button", { name: "Adicionar livro", exact: true }).first().click();
   const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
   const registrar = page.getByRole("dialog", { name: "Registrar leitura" });
   const dispensar = () => page.getByRole("button", { name: /^Dispensar:/ }).click();
@@ -561,4 +561,21 @@ test("recusa o minuto acima da duração, mantém o escrito e exclui com desfaze
   await expect(filmes).toHaveCount(0);
   await page.getByRole("button", { name: "Desfazer" }).click();
   await expect(filmes.getByText("42 de 108 minutos")).toBeVisible();
+});
+
+test("cria uma nota pela leitura e oferece ligá-la à mesma obra", async ({ page, app, casca }) => {
+  test.skip(casca !== "next", "A criação usa a área real de Notas.");
+  await app.abrir();
+  await cadastrar(page);
+  await page.getByRole("link", { name: "Biblioteca", exact: true }).click();
+  await page.getByRole("button", { name: "Nova nota", exact: true }).click();
+  const nova = page.getByRole("dialog", { name: "Nova nota" });
+  await nova.getByLabel("Anotação").fill("Anotação sintética para a leitura");
+  await nova.getByRole("button", { name: "Salvar", exact: true }).click();
+  const vinculo = page.getByRole("dialog", { name: "Notas de Design para todos" });
+  await expect(vinculo).toBeVisible();
+  await expect(vinculo.getByLabel("Nota", { exact: true })).not.toHaveValue("");
+  await vinculo.getByRole("button", { name: "Ligar nota" }).click();
+  await expect(vinculo).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Nota de leitura" })).toBeVisible();
 });

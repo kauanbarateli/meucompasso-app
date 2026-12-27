@@ -14,4 +14,6 @@ Testar o contrato com `pnpm vitest run modules/cofre/tests/formato.test.ts` e a 
 
 A cópia geral da conta não inclui os dados desta área: o acesso exige desbloqueio próprio. A exclusão da conta continua removendo-os. A exportação própria depende de uma forma de abertura aprovada.
 
+Cada aba conta sua própria inatividade e se bloqueia após cinco minutos sem uso, sem chamar o serviço; o passe expira por seu próprio prazo. A releitura e a gravação tentam renovar o passe recusado. Bloqueio explícito, saída, troca de conta, proteção da casca e alteração do Cofre continuam protegendo as outras abas. Veja [ADR 0139](../../docs/adr/0139-bloqueio-do-cofre-por-aba.md).
+
 A restauração de item excluído em até 30 dias foi proposta no ticket, mas não é critério de aceite: os envelopes excluídos permanecem cifrados por esse prazo, sem restauração na interface desta etapa.

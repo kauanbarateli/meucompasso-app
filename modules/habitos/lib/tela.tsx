@@ -2,7 +2,15 @@
 // biome-ignore-all lint/a11y/noRedundantRoles: a tabela se reorganiza no estreito, e sem os papéis escritos há navegador que deixa de anunciá-la como tabela.
 import { criarOperacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { AcaoDoCabecalho, Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import {
+  AcaoDoCabecalho,
+  avisoSemConcluir,
+  Bloco,
+  Botao,
+  Esqueleto,
+  Icone,
+  TelaEstado,
+} from "@app/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { HabitoNaRotina, Rotina } from "../dominio.ts";
 import { PRECISA_DE_INTERNET, useHabitosNoMac } from "./escrita-no-mac.tsx";
@@ -396,8 +404,13 @@ function useDesarquivar(revalidar: () => Promise<void>) {
           ),
         );
         if (recibo.result !== "applied") setFalha("Este hábito mudou em outro lugar.");
-      } catch {
-        setFalha("Não foi possível desarquivar. Confira a conexão e tente de novo.");
+      } catch (causa) {
+        setFalha(
+          avisoSemConcluir(
+            "Não foi possível desarquivar. Confira a conexão e tente de novo.",
+            causa,
+          ),
+        );
       } finally {
         await revalidar();
         setEnviando(null);

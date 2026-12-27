@@ -105,6 +105,9 @@ it("não acrescenta armazenamento do navegador fora dos usos conhecidos", async 
     [
       "apps/mac/pacote/tarefas-do-motor.ts:localStorage",
       "apps/web/telas/conheca/gerar-imagens.ts:sessionStorage",
+      // Identificadores aleatórios por tipo retomam o envio, sem conta, título ou valor;
+      // são removidos ao salvar, pular e sair.
+      ...Array<string>(3).fill("apps/web/telas/primeiro-envio.ts:sessionStorage"),
       ...Array<string>(4).fill("modules/tarefas/lib/retomada.ts:sessionStorage"),
     ].sort(),
   );

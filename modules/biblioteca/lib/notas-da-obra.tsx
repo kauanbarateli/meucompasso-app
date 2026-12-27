@@ -85,8 +85,10 @@ const VAZIO: Escrito = { chapter: "", page: "", season: "", episode: "" };
 export function JanelaDeNotas({
   obra,
   notas,
+  notaInicial,
   ...janela
 }: Omit<Janela, "alvo"> & {
+  notaInicial?: string | undefined;
   alvo: { acionador: HTMLButtonElement };
   obra: ObraComNotas;
   notas: NotasDasObras;
@@ -95,7 +97,7 @@ export function JanelaDeNotas({
   const { ids } = useCliente();
   const abrir = useAbrirDestino();
   const [novoId] = useState(() => ids.novo());
-  const [nota, setNota] = useState("");
+  const [nota, setNota] = useState(notaInicial ?? "");
   const [escrito, setEscrito] = useState(VAZIO);
   const daObra = notas.ligacoes.filter((ligacao) => ligacao.obra.id === obra.id);
   const livres = (notas.disponiveis ?? []).filter(

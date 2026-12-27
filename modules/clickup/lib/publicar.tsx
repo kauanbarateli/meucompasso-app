@@ -10,6 +10,7 @@ import {
 } from "@app/cliente/interface";
 import {
   AreaDeTexto,
+  avisoSemConcluir,
   avisoSemServico,
   Botao,
   Campo,
@@ -257,13 +258,15 @@ function Janela({
         erro instanceof FalhaDeDados && erro.codigo === "sem_internet"
           ? avisoSemServico(
               "Sem internet. Conecte-se para continuar; seu texto continua aqui.",
+              undefined,
               "Seu texto continua aqui.",
             )
           : // A recusa do serviço diz o motivo, e não é falta de conexão.
             erro instanceof NaoAplicado && erro.recibo.message
             ? erro.recibo.message
-            : avisoSemServico(
+            : avisoSemConcluir(
                 "Não foi possível falar com o serviço. Confira a conexão e tente de novo; seu texto continua aqui.",
+                erro,
                 "Seu texto continua aqui.",
               ),
       ),

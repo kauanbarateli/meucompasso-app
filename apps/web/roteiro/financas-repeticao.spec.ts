@@ -19,8 +19,9 @@ function mes(dia: string, adiante: number) {
   return new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(data);
 }
 async function criar(page: Page, opcao: string) {
-  await page.locator('summary[aria-label="Outras opções de criação"]').click();
-  await page.getByRole("button", { name: opcao }).click();
+  const menu = page.locator("details.financas-criar");
+  await menu.locator("summary").click();
+  await menu.getByRole("button", { name: opcao, exact: true }).click();
 }
 
 test("cria uma conta mensal, muda só um mês e a tela pergunta o alcance", async ({ page, app }) => {

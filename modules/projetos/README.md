@@ -18,6 +18,7 @@ Projeto com as tarefas ligadas a ele, o quanto falta, com a conta à mostra, e o
 - **Arquivar** tira da lista, das entregas e do Painel. Projeto arquivado não recebe tarefa.
 - **Vínculo é ligação:** tipo e identificador, sem cópia de título ou conteúdo (ADR 0099). Cada módulo declara os seus tipos em `vinculaveis`; Projetos não conhece nenhum, e o Cofre é recusado.
 - **Desligar não toca o original.** O excluído ou sem acesso aparece sem nome.
+- A tela reúne os três vínculos mais recentes de projetos ativos, lendo títulos e destinos nas origens; no Mac sem internet, usa apenas os tipos acessíveis na cópia.
 - **Os outros vínculos não mudam o progresso.** Um curso ligado fornece a base por registro.
 - **Só no aplicativo.** As leituras trazem títulos.
 - O nome do projeto não vai para recibo, diário nem diagnóstico.

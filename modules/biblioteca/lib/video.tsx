@@ -2,6 +2,7 @@
 import type { Comando, Recibo } from "@app/cliente/dados";
 import { useCliente, useJanelaComRascunho } from "@app/cliente/interface";
 import {
+  avisoSemConcluir,
   BarraDeProgresso,
   Bloco,
   Botao,
@@ -321,8 +322,10 @@ export function Moldura({
       } else {
         setErro(recibo.message ?? "Não foi possível salvar. Confira os campos.");
       }
-    } catch {
-      setErro("Não foi possível salvar. Confira a conexão e tente de novo.");
+    } catch (causa) {
+      setErro(
+        avisoSemConcluir("Não foi possível salvar. Confira a conexão e tente de novo.", causa),
+      );
     }
   }
 

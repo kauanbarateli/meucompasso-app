@@ -19,6 +19,7 @@ const porConta = new WeakMap<PortaDeDados, PedidoDeEvento>();
 
 export const avisoDoEventoIncerto = avisoSemServico(
   "Ainda não chegou a confirmação. A Agenda precisa de internet para enviar novamente.",
+  undefined,
   "Ainda não chegou a confirmação.",
 );
 

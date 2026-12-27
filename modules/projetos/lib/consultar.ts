@@ -8,6 +8,7 @@ import {
   respostaDoProjeto,
   respostaDoRegistro,
   respostaDosItens,
+  respostaDosMateriaisRecentes,
   respostaDosProjetos,
   respostaDosRegistros,
   respostaDosVinculos,
@@ -70,6 +71,7 @@ function useRegistro<Lida>(
     de?: string;
     lido?: Lida;
     erro?: "ausente" | "falha";
+    causa?: unknown;
   }>({});
   const [volta, setVolta] = useState(0);
   const chave = JSON.stringify(parametros);
@@ -88,7 +90,7 @@ function useRegistro<Lida>(
           erro instanceof FalhaDeDados &&
           (erro.codigo === "nao_encontrado" ||
             (semPermissaoComoAusente && erro.codigo === "sem_permissao"));
-        setEstado({ de, erro: ausente ? "ausente" : "falha" });
+        setEstado({ de, erro: ausente ? "ausente" : "falha", causa: erro });
       });
     return () => {
       vale = false;
@@ -97,7 +99,12 @@ function useRegistro<Lida>(
 
   const reler = useCallback(() => setVolta((atual) => atual + 1), []);
   const vale = estado.de === de;
-  return { lido: vale ? estado.lido : undefined, erro: vale ? estado.erro : undefined, reler };
+  return {
+    lido: vale ? estado.lido : undefined,
+    erro: vale ? estado.erro : undefined,
+    causa: vale ? estado.causa : undefined,
+    reler,
+  };
 }
 
 export const useHistoricoDeDelegacoes = (id: string, antes: string | null) =>
@@ -158,3 +165,9 @@ export const useRegistros = (id: string, tipo: string | null) =>
   useRegistro("registrosVinculaveis", tipo ? { id, tipo } : { id }, respostaDosRegistros, id);
 export const useProjetosDoRegistro = (tipo: string, alvo: string) =>
   useRegistro("projetosDoRegistro", { tipo, alvo }, respostaDoRegistro);
+
+export const useMateriaisRecentes = () =>
+  useConsulta("materiaisRecentes", {
+    mudaComDia: false,
+    validar: (valor) => conferido(respostaDosMateriaisRecentes, valor),
+  });

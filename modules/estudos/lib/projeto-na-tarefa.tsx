@@ -2,7 +2,7 @@
 
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Botao } from "@app/ui";
+import { avisoSemServico, Botao } from "@app/ui";
 import { estadoDoCurso } from "../contrato.ts";
 import { projetoDaSessaoPlanejada } from "../dominio.ts";
 import { planoGuardado } from "./plano-contrato.ts";
@@ -27,7 +27,10 @@ export function ProjetoDaTarefaDeEstudo({
           (erro) => erro instanceof FalhaDeDados && erro.codigo === "sem_permissao",
         )
           ? "Você não tem permissão para ver o projeto do curso."
-          : "Não foi possível consultar o projeto do curso. Confira a conexão."}{" "}
+          : avisoSemServico(
+              "Não foi possível consultar o projeto do curso. Confira a conexão.",
+              planos.erro ?? cursos.erro,
+            )}{" "}
         <Botao
           variante="texto"
           onClick={() => {

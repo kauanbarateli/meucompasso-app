@@ -39,6 +39,7 @@ export function AjustesDeAtalhos({ comandos }: { comandos: readonly ComandoDeTec
             : codigo === "sem_resposta"
               ? avisoSemServico(
                   "Trocar atalhos precisa de internet. Valem os de fábrica.",
+                  undefined,
                   "Valem os de fábrica.",
                 )
               : "Não foi possível carregar os atalhos."

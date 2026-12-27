@@ -277,8 +277,25 @@ export function TelaFinancas() {
             aoMudar={mudouOculto}
           />
           <div className="financas-acompanhamento">
-            <Gastos extrato={mostrar.extrato} />
-            <div className="financas-planos">
+            <div className="financas-coluna">
+              <Gastos extrato={mostrar.extrato} />
+              <Lancamentos
+                extrato={mostrar.extrato}
+                importar={(acionador) => abrirJanela({ de: "extrato", acionador })}
+                novo={(acionador) =>
+                  abrirJanela({ de: "lancamento", id: null, transferencia: false, acionador })
+                }
+                abrir={(lancamento, acionador) =>
+                  abrirJanela({
+                    de: "lancamento",
+                    id: lancamento.id,
+                    transferencia: lancamento.tipo === "transferencia",
+                    acionador,
+                  })
+                }
+              />
+            </div>
+            <div className="financas-coluna">
               <Orcamento
                 mes={mostrar.mes.mes}
                 extrato={mostrar.extrato}
@@ -290,25 +307,8 @@ export function TelaFinancas() {
                 abrirJanela={janelaDaMeta.abrir}
                 aoCobrir={definirMetasCobertas}
               />
+              <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
             </div>
-          </div>
-          <div className="financas-acompanhamento">
-            <Lancamentos
-              extrato={mostrar.extrato}
-              importar={(acionador) => abrirJanela({ de: "extrato", acionador })}
-              novo={(acionador) =>
-                abrirJanela({ de: "lancamento", id: null, transferencia: false, acionador })
-              }
-              abrir={(lancamento, acionador) =>
-                abrirJanela({
-                  de: "lancamento",
-                  id: lancamento.id,
-                  transferencia: lancamento.tipo === "transferencia",
-                  acionador,
-                })
-              }
-            />
-            <ContasDoMes dados={mostrar.mes} abrir={abrirConta} irPara={setMes} />
           </div>
           <Previsao dados={mostrar.previsao} abrir={abrirConta} />
           <Cartoes
@@ -459,16 +459,26 @@ function ContasDoMes({
           <Botao
             variante="suave"
             className="botao-icone"
+            aria-label="Mês anterior"
+            onClick={() => irPara(somarMeses(dados.mes, -1))}
+          >
+            <Icone nome="avancar" tamanho={18} className="financas-mes-anterior" />
+          </Botao>
+          <Botao
+            variante="suave"
+            className="botao-icone"
+            aria-label="Mês seguinte"
+            onClick={() => irPara(somarMeses(dados.mes, 1))}
+          >
+            <Icone nome="avancar" tamanho={18} />
+          </Botao>
+          <Botao
+            variante="suave"
+            className="botao-icone"
             aria-label="Adicionar conta a pagar"
             onClick={(e) => abrir(null, e.currentTarget)}
           >
             <Icone nome="mais" tamanho={18} />
-          </Botao>
-          <Botao variante="suave" onClick={() => irPara(somarMeses(dados.mes, -1))}>
-            Mês anterior
-          </Botao>
-          <Botao variante="suave" onClick={() => irPara(somarMeses(dados.mes, 1))}>
-            Mês seguinte
           </Botao>
         </>
       }

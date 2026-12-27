@@ -1,5 +1,21 @@
 import { stripVTControlCharacters } from "node:util";
+import { diaCivil, somarDias } from "@app/base/tempo";
 import type { QuadroDoPercurso } from "./percurso-dos-quadros.ts";
+
+/** Datas dos dados sintéticos seguem o dia civil devolvido pelo serviço para a conta. */
+export function diaDoServico(resposta: unknown, deslocamento = 0): string {
+  if (
+    typeof resposta !== "object" ||
+    resposta === null ||
+    !("data" in resposta) ||
+    typeof resposta.data !== "object" ||
+    resposta.data === null ||
+    !("hoje" in resposta.data) ||
+    typeof resposta.data.hoje !== "string"
+  )
+    throw new Error("A consulta de tarefas não devolveu o dia do serviço.");
+  return somarDias(diaCivil(resposta.data.hoje), deslocamento);
+}
 
 /** Preserva os detalhes de asserções e oculta endereços ou credenciais. */
 export function motivoDaFalha(erro: unknown): string {

@@ -4,7 +4,7 @@ import { expect, test } from "./casca.ts";
 
 const botao = (page: Page, nome: string) => page.getByRole("button", { name: nome, exact: true });
 async function preparar(page: Page) {
-  await botao(page, "Adicionar livro").click();
+  await botao(page, "Adicionar livro").first().click();
   const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
   await cadastro.getByLabel("Título").fill("Livro sintético");
   await cadastro.getByLabel("Página atual").fill("84");
@@ -195,7 +195,7 @@ test("mantém o livro visível enquanto atualiza após o segundo cadastro", asyn
     { times: 1 },
   );
   try {
-    await botao(page, "Adicionar livro").click();
+    await botao(page, "Adicionar livro").first().click();
     const cadastro = page.getByRole("dialog", { name: "Adicionar livro" });
     await cadastro.getByLabel("Título").fill("Segundo livro sintético");
     await cadastro.getByLabel("Página atual").fill("10");

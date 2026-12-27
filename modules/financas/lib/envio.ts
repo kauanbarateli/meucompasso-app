@@ -9,6 +9,8 @@ export function useEnvio() {
   const noAr = useRef(false);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
+  /** A falha do último envio, ou o recibo recusado: diz se houve resposta. */
+  const causa = useRef<unknown>(undefined);
 
   /** Verdadeiro quando o serviço aplicou. Em conflito, `aoConflitar` atualiza a tela e diz o quê. */
   async function enviar(
@@ -20,6 +22,7 @@ export function useEnvio() {
     noAr.current = true;
     setEnviando(true);
     setFalha(null);
+    causa.current = undefined;
     const conteudo = JSON.stringify(comando);
     const operacao =
       anterior.current?.conteudo === conteudo
@@ -34,8 +37,10 @@ export function useEnvio() {
         return true;
       }
       const relido = recibo.result === "conflict" ? await aoConflitar?.() : undefined;
+      causa.current = recibo;
       setFalha(relido ?? recibo.message ?? "Isto mudou em outro lugar. Feche e confira.");
     } catch (erro) {
+      causa.current = erro;
       setFalha(
         erro instanceof FalhaDeDados ? erro.message : "Não foi possível salvar. Tente de novo.",
       );
@@ -46,5 +51,5 @@ export function useEnvio() {
     return false;
   }
 
-  return { enviar, enviando, falha, noAr };
+  return { enviar, enviando, falha, causa, noAr };
 }

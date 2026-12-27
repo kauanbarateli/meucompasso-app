@@ -21,6 +21,7 @@ import {
   refazimentoDeVinculo,
   registroPedido,
   registrosPedidos,
+  semEntrada,
   VINCULOS,
 } from "../contrato.ts";
 import { projetoGuardado, projetosVivos } from "./leitura.ts";
@@ -341,9 +342,70 @@ export function criarVinculos(modulos: () => readonly ModuloNoServidor[]) {
     montar: (lidos) => lidos,
   };
 
+  const materiaisRecentes = consultaDeForaPeloEndereco({
+    ...RESERVADO,
+    entrada: semEntrada,
+    async deFora(ler, _entrada, _contar, gravar) {
+      const candidatos = await ler(async (contexto) => {
+        const linhas = await tabelas(contexto)
+          .selectFrom("project_links as l")
+          .innerJoin("projects as p", (join) =>
+            join.onRef("p.owner_id", "=", "l.owner_id").onRef("p.id", "=", "l.project_id"),
+          )
+          .select(["l.id", "l.kind", "l.target_id", "p.name as projeto"])
+          .where("l.owner_id", "=", contexto.titular)
+          .where("l.removed_at", "is", null)
+          .where("p.deleted_at", "is", null)
+          .where("p.archived", "=", false)
+          .orderBy("l.created_at", "desc")
+          .orderBy("l.id", "desc")
+          .execute();
+        const porTipo = Map.groupBy(linhas, (linha) => linha.kind);
+        const leituras = new Map<string, ReadonlyMap<Id, RegistroVinculado>>();
+        for (const [nome, grupo] of porTipo) {
+          const tipo = tipoDe(contexto, nome);
+          if (tipo)
+            leituras.set(
+              nome,
+              await tipo.ler(
+                contexto,
+                grupo.map((linha) => linha.target_id as Id),
+              ),
+            );
+        }
+        return linhas.map((linha) => ({
+          linha,
+          tipo: tipoDe(contexto, linha.kind),
+          lido: leituras.get(linha.kind)?.get(linha.target_id as Id),
+        }));
+      });
+      const materiais = [];
+      for (const { linha, tipo, lido } of candidatos) {
+        if (!tipo || !lido || "indisponivel" in lido) continue;
+        let atual = lido;
+        if (tipo.lerNaOrigem) {
+          const fora = await tipo.lerNaOrigem(ler, gravar, [linha.target_id as Id]);
+          const confirmado = fora.get(linha.target_id as Id);
+          if (!confirmado || "indisponivel" in confirmado) continue;
+          atual = confirmado;
+        }
+        materiais.push({
+          id: linha.id,
+          projeto: linha.projeto,
+          origem: tipo.titulo,
+          icone: tipo.icone,
+          titulo: atual.titulo,
+          destino: atual.destino,
+        });
+        if (materiais.length === 3) break;
+      }
+      return { materiais };
+    },
+  });
+
   return {
     comandos: { vincularRegistro, desvincularRegistro, refazerVinculo },
-    consultas: { itensDoProjeto, registrosVinculaveis, projetosDoRegistro },
+    consultas: { itensDoProjeto, registrosVinculaveis, projetosDoRegistro, materiaisRecentes },
   };
 }
 

@@ -5,8 +5,10 @@
   align-items: start;
   gap: var(--mc-space-18);
 }
-.financas-planos {
+.financas-coluna {
   display: grid;
+  align-content: start;
+  min-inline-size: 0;
   gap: var(--mc-space-18);
 }
 .orcamento p,
@@ -115,5 +117,8 @@ li.orcamento-linha--estudo > .orcamento-barra > .orcamento-feito {
 @media (max-width: 1199px) {
   .financas-acompanhamento {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .financas-coluna {
+    display: contents;
   }
 }

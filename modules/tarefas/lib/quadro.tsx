@@ -1,6 +1,6 @@
 import type { Id } from "@app/base/identificadores";
 import type { Instante } from "@app/base/tempo";
-import { Botao, Icone, Selecao } from "@app/ui";
+import { avisoSemConcluir, Botao, Icone, Selecao } from "@app/ui";
 import { MenuDeContexto } from "@app/ui/menu-de-contexto";
 import type { useSelecaoMultipla } from "@app/ui/selecao-multipla";
 import {
@@ -206,7 +206,9 @@ export function Quadro({
     } catch (falha) {
       if (falha instanceof MovimentoRecusado) return;
       const mensagem =
-        falha instanceof Error ? falha.message : "Confira a conexão e tente de novo.";
+        falha instanceof Error
+          ? falha.message
+          : avisoSemConcluir("Confira a conexão e tente de novo.", falha);
       setFalhas((anteriores) =>
         new Map(anteriores).set(id, {
           fila,

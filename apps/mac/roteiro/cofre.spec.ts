@@ -29,3 +29,36 @@ test("abre o Cofre na casca e informa o tempo até a tela", async ({ page }, inf
   console.log(`Abertura do Cofre na casca: ${duracao} ms`);
   await expect(page).toHaveURL(/\/cofre$/);
 });
+
+for (const [caso, local] of [
+  ["com o serviço neste Mac", true],
+  ["com o serviço fora deste Mac", false],
+] as const) {
+  test(`${caso}, o Cofre ${local ? "avisa" : "não avisa"} que é só para teste`, async ({
+    page,
+  }) => {
+    await page.addInitScript((marcado) => {
+      Object.defineProperty(globalThis, "__servicoDesteMac", { value: marcado });
+      let webkit: unknown;
+      Object.defineProperty(window, "webkit", {
+        configurable: true,
+        get: () => webkit,
+        set: (valor) => {
+          const ponte = valor.messageHandlers.ponte;
+          const enviar = ponte.postMessage.bind(ponte);
+          ponte.postMessage = (mensagem: { type: string; name?: string }) =>
+            mensagem.type === "consultar" && mensagem.name === "situacaoDoCofre"
+              ? Promise.resolve({ contract: "ponte-mac/v1", ok: true, data: { state: "empty" } })
+              : enviar(mensagem);
+          webkit = valor;
+        },
+      });
+    }, local);
+    await page.goto("/cofre");
+
+    await expect(page.getByRole("heading", { name: "Cofre bloqueado" })).toBeVisible();
+    await expect(page.getByText("Só para teste. Não guarde senha de verdade ainda.")).toHaveCount(
+      local ? 1 : 0,
+    );
+  });
+}

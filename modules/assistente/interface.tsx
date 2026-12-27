@@ -3,7 +3,7 @@
 import { fuso, instante, paredeDe } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { avisoSemServico, Bloco, Botao, Esqueleto, Lista } from "@app/ui";
+import { avisoSemConcluir, Bloco, Botao, Esqueleto, Lista } from "@app/ui";
 import { useRef, useState } from "react";
 import { type AjustesDaIa, fonteDoFormato, respostaAjustesDaIa } from "./contrato.ts";
 import { chaveDaFonte } from "./dominio.ts";
@@ -17,9 +17,8 @@ const SITUACOES = {
   teto_atingido: "O limite mensal foi atingido. Você pode continuar usando as outras áreas.",
   disponivel: null,
 };
-const SEM_RESPOSTA = avisoSemServico(
-  "Sem resposta. Confira a conexão com a internet e tente de novo.",
-);
+const fraseDaFalha = (erro: unknown) =>
+  avisoSemConcluir("Sem resposta. Confira a conexão com a internet e tente de novo.", erro);
 
 function renovacaoDoTeto({ renews_at, timezone }: AjustesDaIa) {
   if (!renews_at) return null;
@@ -79,8 +78,8 @@ export function AjustesDeIa() {
         return;
       }
       confirmar(ativa ? "Fonte autorizada." : "Autorização retirada.");
-    } catch {
-      avisar(SEM_RESPOSTA);
+    } catch (causa) {
+      avisar(fraseDaFalha(causa));
     } finally {
       emCurso.current = false;
       ocupar(null);
@@ -100,7 +99,7 @@ export function AjustesDeIa() {
               {proibida
                 ? "Você não pode alterar estas permissões nesta sessão."
                 : semRede
-                  ? SEM_RESPOSTA
+                  ? fraseDaFalha(erro)
                   : "Não foi possível carregar as permissões."}
             </p>
             {!proibida && (

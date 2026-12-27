@@ -14,10 +14,14 @@ export function useFocoNoTitulo(nome: string) {
 
 /** Quem abre por cima devolve o foco ao sair: ele volta para onde estava, se ainda existir. */
 export function useDevolverFoco() {
-  const [antes] = useState(() => document.activeElement);
+  const [antes] = useState(() => {
+    const atual = document.activeElement;
+    return atual instanceof HTMLElement ? new WeakRef(atual) : null;
+  });
   useEffect(
     () => () => {
-      if (antes instanceof HTMLElement && antes.isConnected) antes.focus();
+      const anterior = antes?.deref();
+      if (anterior?.isConnected) anterior.focus();
     },
     [antes],
   );

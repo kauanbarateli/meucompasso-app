@@ -96,6 +96,7 @@ export function AvisoDaCopia({
             titulo="Preparando outra cópia"
             descricao={avisoSemServico(
               "A nova cópia das tarefas será preparada quando a conexão voltar.",
+              undefined,
               "A nova cópia das tarefas será preparada depois.",
             )}
             icone="offline"
@@ -111,6 +112,7 @@ export function AvisoDaCopia({
           }
           descricao={avisoSemServico(
             "As tarefas ficam disponíveis para leitura depois que a cópia carregar pela internet.",
+            undefined,
             "As tarefas ficam disponíveis para leitura depois que a cópia carregar.",
           )}
           icone="offline"

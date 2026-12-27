@@ -17,6 +17,8 @@ A situação (quero ver, em andamento, concluído e abandonado) escolhida vale a
 
 Livro, série e filme são tipos que se ligam a projeto (`vinculaveis`).
 
+A tela oferece criar uma nota em Notas e, depois de salvá-la, apresenta a escolha de vínculo à obra. Se a releitura falhar, a nota permanece em Notas.
+
 Uma nota de Notas se liga a uma ou mais obras, com capítulo e página (livro) ou temporada e episódio (série), tudo opcional. Aqui fica só o identificador dela: título e endereço chegam a cada leitura pelo tipo `nota` do registro de vinculáveis, que a montagem entrega em `criarBibliotecaNoServidor`. A nota excluída some da obra e volta se for restaurada; excluir a obra preserva a nota e acaba o vínculo, e desfazer o devolve. O começo da nota na tela é desenhado por Notas (`trechoDaNota`), e a nota mostra de qual obra é (`ObrasDaNota`). Essas operações são reservadas ao aplicativo, porque trazem títulos de Notas.
 
 Os testes entram pelo domínio e pela API. Para conferir o módulo na fila, rode `pnpm vitest run modules/biblioteca --maxWorkers=4` com Postgres local.

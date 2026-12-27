@@ -124,6 +124,7 @@ export function TelaCapturas({ fuso }: { fuso?: string | undefined }) {
         <p role="status">
           {avisoSemServico(
             "Sem internet: aqui aparece só o que foi capturado neste Mac.",
+            undefined,
             "Aqui aparece só o que foi capturado neste Mac.",
           )}
         </p>

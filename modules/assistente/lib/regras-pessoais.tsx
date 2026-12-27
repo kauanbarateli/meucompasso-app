@@ -4,7 +4,7 @@
 import { fuso, instante, paredeDe } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useMemoriaDaConta } from "@app/cliente/interface";
-import { avisoSemServico, Bloco, Botao, Campo, CampoEscolha, Esqueleto, Selecao } from "@app/ui";
+import { avisoSemConcluir, Bloco, Botao, Campo, CampoEscolha, Esqueleto, Selecao } from "@app/ui";
 import { useRef, useState } from "react";
 import {
   type PreviaDaRegra,
@@ -20,9 +20,8 @@ type Execucao = Regra["runs"][number];
 type Item = Execucao["items"][number];
 type Comando = Parameters<typeof criarOperacao>[0];
 
-const SEM_RESPOSTA = avisoSemServico(
-  "Sem resposta. Confira a conexão com a internet e tente de novo.",
-);
+const fraseDaFalha = (erro: unknown) =>
+  avisoSemConcluir("Sem resposta. Confira a conexão com a internet e tente de novo.", erro);
 const SITUACAO = {
   ativa: "Ligada",
   desligada: "Desligada",
@@ -82,8 +81,8 @@ export function RegrasPessoais() {
         return true;
       }
       avisar(recibo.message ?? "A regra mudou. Confira de novo.");
-    } catch {
-      avisar(SEM_RESPOSTA);
+    } catch (causa) {
+      avisar(fraseDaFalha(causa));
     } finally {
       ocupar(false);
     }
@@ -333,8 +332,8 @@ function NovaRegra({
       );
       if (resposta) mostrar(respostaPreviaDaRegra.parse(resposta));
       else avisar("Confira o calendário e o nome.");
-    } catch {
-      avisar(SEM_RESPOSTA);
+    } catch (causa) {
+      avisar(fraseDaFalha(causa));
     } finally {
       ler(false);
     }

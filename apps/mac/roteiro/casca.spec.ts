@@ -1,5 +1,5 @@
 /** O que é só da casca do Mac, e por isso não está no roteiro das duas. */
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const ANTERIOR = "Tarefa da conta anterior";
 
@@ -1180,4 +1180,129 @@ test("a busca abre e focaliza a fala na transcrição do Mac", async ({ page }) 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Reunião sintética" })).toBeVisible();
   await expect(page.locator(`#fala-${fala}`)).toBeFocused();
+});
+
+for (const [caso, codigo, frase] of [
+  [
+    "o serviço responde com erro",
+    "indisponivel",
+    "Não foi possível concluir agora. Tente de novo.",
+  ],
+  ["o serviço não responde", "sem_resposta", "Serviço deste Mac parado."],
+] as const) {
+  test(`com o serviço neste Mac, quando ${caso}, o aviso diz o que houve`, async ({ page }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(globalThis, "__servicoDesteMac", { value: true }),
+    );
+    await page.goto("/ajustes/aparencia");
+    const tema = page.getByRole("combobox", { name: "Tema" });
+    await expect(tema).toBeEnabled();
+    await page.evaluate((code) => {
+      const ponte = (
+        window as unknown as {
+          webkit: {
+            messageHandlers: {
+              ponte: { postMessage(mensagem: { type: string }): Promise<unknown> };
+            };
+          };
+        }
+      ).webkit.messageHandlers.ponte;
+      const enviar = ponte.postMessage.bind(ponte);
+      ponte.postMessage = (mensagem) =>
+        mensagem.type === "enviar"
+          ? Promise.resolve({
+              contract: "ponte-mac/v1",
+              ok: false,
+              error: { code, message: "Falha sintética." },
+            })
+          : enviar(mensagem);
+    }, codigo);
+
+    await tema.selectOption("grafite");
+
+    await expect(page.locator("section.conta-aparencia").getByRole("alert")).toContainText(frase);
+    if (codigo === "indisponivel")
+      await expect(page.getByText("Serviço deste Mac parado")).toHaveCount(0);
+  });
+}
+
+/** As leituras da janela do Timbro, respondidas como o serviço. A pergunta livre não chega. */
+async function comTimbroSimulado(page: Page) {
+  await page.evaluate(() => {
+    const ponte = (
+      window as unknown as {
+        webkit: {
+          messageHandlers: {
+            ponte: { postMessage(mensagem: { type: string; name?: string }): Promise<unknown> };
+          };
+        };
+      }
+    ).webkit.messageHandlers.ponte;
+    const enviar = ponte.postMessage.bind(ponte);
+    const respostas: Record<string, unknown> = {
+      ajustesDeIa: {
+        status: "disponivel",
+        policy: null,
+        provider: "Fornecedor sintético",
+        retention: null,
+        renews_at: null,
+        timezone: "America/Sao_Paulo",
+        sources: [],
+      },
+      respostaProntaDeHoje: {
+        situacao: "encontrada",
+        fonte: "Tarefas",
+        total: 1,
+        registros: [
+          {
+            id: "01900000-0000-7000-8000-000000000001",
+            titulo: "Revisar o relatório sintético",
+            destino: "/tarefas",
+            hora: "11:00",
+          },
+        ],
+      },
+    };
+    ponte.postMessage = (mensagem) => {
+      const data = mensagem.type === "consultar" ? respostas[mensagem.name ?? ""] : undefined;
+      if (data) return Promise.resolve({ contract: "ponte-mac/v1", ok: true, data });
+      if (mensagem.name === "perguntaLivre")
+        return Promise.resolve({
+          contract: "ponte-mac/v1",
+          ok: false,
+          error: { code: "sem_internet", message: "Sem internet." },
+        });
+      return enviar(mensagem);
+    };
+  });
+}
+
+test("o Timbro abre no app e responde pelo serviço", async ({ page }) => {
+  await page.goto("/tarefas");
+  await comTimbroSimulado(page);
+
+  await page.getByRole("button", { name: "Perguntar ao Timbro" }).click();
+  const janela = page.getByRole("dialog", { name: "Timbro" });
+  await janela.getByRole("button", { name: "O que falta fazer hoje?" }).click();
+
+  await expect(janela).toContainText("Você tem 1 tarefa em aberto.");
+  await expect(janela.getByRole("link", { name: "Revisar o relatório sintético" })).toBeVisible();
+});
+
+test("com o serviço deste Mac parado, o Timbro diz isso e guarda a pergunta", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(globalThis, "__servicoDesteMac", { value: true }),
+  );
+  await page.goto("/tarefas");
+  await comTimbroSimulado(page);
+  await page.getByRole("button", { name: "Perguntar ao Timbro" }).click();
+  const janela = page.getByRole("dialog", { name: "Timbro" });
+  const pergunta = janela.getByRole("textbox", { name: "Sua pergunta" });
+  await pergunta.fill("O que vence amanhã?");
+
+  await janela.getByRole("button", { name: "Perguntar", exact: true }).click();
+  await expect(janela.getByRole("alert")).toContainText("Serviço deste Mac parado.");
+  await janela.getByRole("button", { name: "Outra pergunta" }).click();
+
+  await expect(pergunta).toHaveValue("O que vence amanhã?");
 });

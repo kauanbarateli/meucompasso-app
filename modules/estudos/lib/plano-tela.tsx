@@ -415,24 +415,24 @@ const NAO_VOLTA = "Desfazer a exclusão do curso não traz o plano de estudos de
 /** Na confirmação de excluir o curso: o que sai da agenda e o que fica. */
 export function AvisoDoPlanoNaExclusao({ cursoId }: { cursoId: string }) {
   const cliente = useCliente();
-  const [lido, setLido] = useState<NaExclusao | "falhou" | null>(null);
+  const [lido, setLido] = useState<NaExclusao | { causa: unknown } | null>(null);
   useEffect(() => {
     let vale = true;
     setLido(null);
     cliente.dados
       .consultar("planoNaExclusaoDoCurso", { id: cursoId }, { somenteServico: true })
       .then((resposta) => vale && setLido(resposta as NaExclusao))
-      .catch(() => vale && setLido("falhou"));
+      .catch((causa) => vale && setLido({ causa }));
     return () => {
       vale = false;
     };
   }, [cliente, cursoId]);
   if (!lido) return <p role="status">Conferindo o plano de estudos…</p>;
-  if (lido === "falhou")
+  if ("causa" in lido)
     return (
       <p>
-        {avisoSemServico("Sem internet não dá para contar.")} Saem da agenda as sessões de estudo
-        futuras que não estão fixadas. {NAO_VOLTA}
+        {avisoSemServico("Sem internet não dá para contar.", lido.causa)} Saem da agenda as sessões
+        de estudo futuras que não estão fixadas. {NAO_VOLTA}
       </p>
     );
   const { plans, leaving, staying } = lido;
@@ -663,9 +663,12 @@ export function PlanoDaMateria({
     caixa.abrir("ver");
     try {
       setDetalhe((await cliente.dados.consultar("planoDeEstudos", { id: atual.id })) as Detalhe);
-    } catch {
+    } catch (causa) {
       setAviso(
-        avisoSemServico("Não foi possível abrir o plano. Confira a internet e tente de novo."),
+        avisoSemServico(
+          "Não foi possível abrir o plano. Confira a internet e tente de novo.",
+          causa,
+        ),
       );
     }
   }

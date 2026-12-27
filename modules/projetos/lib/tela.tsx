@@ -14,6 +14,7 @@ import {
   Botao,
   Esqueleto,
   Icone,
+  type NomeIcone,
   Selecao,
   TelaEstado,
 } from "@app/ui";
@@ -23,7 +24,13 @@ import { useSelecaoMultipla } from "@app/ui/selecao-multipla";
 import { type ComponentType, useEffect, useRef, useState } from "react";
 
 import { fraseDoProgresso } from "../dominio.ts";
-import { type JanelaDeRetorno, type ProjetosLidos, useProjetos } from "./consultar.ts";
+import { useAbrirDestino } from "./abrir.ts";
+import {
+  type JanelaDeRetorno,
+  type ProjetosLidos,
+  useMateriaisRecentes,
+  useProjetos,
+} from "./consultar.ts";
 import { useEnvio } from "./envio.ts";
 import { JanelaDoNome } from "./janelas.tsx";
 import { LinhaDeTarefa } from "./linhas.tsx";
@@ -391,6 +398,7 @@ function Lidos({
             <p>
               {avisoSemServico(
                 "Sem internet, as alterações entram na fila deste Mac.",
+                undefined,
                 "As alterações entram na fila deste Mac.",
               )}
             </p>
@@ -482,47 +490,53 @@ function Lidos({
                     }
                   />
                 </MenuDeContexto>
+                {projeto.descricao && (
+                  <p className="projetos-cartao-descricao">{projeto.descricao}</p>
+                )}
               </li>
             ))}
           </ul>
         )}
       </Bloco>
-      <Bloco
-        titulo="Próximas entregas"
-        icone="lista-simples"
-        acao={
-          <Botao
-            variante="suave"
-            className="botao-icone"
-            aria-label="Ver todas as tarefas"
-            onClick={() => navegacao.irPara("/tarefas")}
-          >
-            <Icone nome="seta-diagonal" tamanho={17} />
-          </Botao>
-        }
-      >
-        {dados.entregas.length === 0 ? (
-          <p className="projetos-vazio">Nenhuma entrega com prazo nos projetos.</p>
-        ) : (
-          <ul className="projetos-linhas">
-            {dados.entregas.map((entrega) => (
-              <LinhaDeTarefa
-                key={entrega.id}
-                tarefa={entrega}
-                hoje={dados.hoje}
-                legenda={entrega.nomeDoProjeto}
-                ocupada={enviando}
-                concluir={(alvo) => void concluir(alvo)}
-              />
-            ))}
-          </ul>
-        )}
-        {falha && (
-          <p role="alert" className="erro">
-            {falha}
-          </p>
-        )}
-      </Bloco>
+      <div className="projetos-entregas-materiais">
+        <Bloco
+          titulo="Próximas entregas"
+          icone="lista-simples"
+          acao={
+            <Botao
+              variante="suave"
+              className="botao-icone"
+              aria-label="Ver todas as tarefas"
+              onClick={() => navegacao.irPara("/tarefas")}
+            >
+              <Icone nome="seta-diagonal" tamanho={17} />
+            </Botao>
+          }
+        >
+          {dados.entregas.length === 0 ? (
+            <p className="projetos-vazio">Nenhuma entrega com prazo nos projetos.</p>
+          ) : (
+            <ul className="projetos-linhas">
+              {dados.entregas.map((entrega) => (
+                <LinhaDeTarefa
+                  key={entrega.id}
+                  tarefa={entrega}
+                  hoje={dados.hoje}
+                  legenda={entrega.nomeDoProjeto}
+                  ocupada={enviando}
+                  concluir={(alvo) => void concluir(alvo)}
+                />
+              ))}
+            </ul>
+          )}
+          {falha && (
+            <p role="alert" className="erro">
+              {falha}
+            </p>
+          )}
+        </Bloco>
+        <MateriaisRecentes />
+      </div>
       {arquivados.length > 0 && (
         <Bloco titulo="Arquivados" icone="pasta">
           <ul className="projetos-arquivados">
@@ -550,5 +564,46 @@ function Lidos({
         </Bloco>
       )}
     </div>
+  );
+}
+
+function MateriaisRecentes() {
+  const leitura = useMateriaisRecentes();
+  const abrir = useAbrirDestino();
+  return (
+    <Bloco titulo="Materiais recentes" icone="arquivos">
+      {leitura.erro && (
+        <AvisoDeFalha
+          texto="Não foi possível ler os materiais recentes."
+          tentar={leitura.tentarDeNovo}
+        />
+      )}
+      {!leitura.dados && !leitura.erro && <Esqueleto rotulo="Carregando materiais…" />}
+      {leitura.dados?.materiais.length === 0 && (
+        <p className="projetos-vazio">Nenhum material ligado a projetos.</p>
+      )}
+      <ul className="projetos-arquivados">
+        {leitura.dados?.materiais.map((item) => (
+          <li key={item.id} className="projetos-item">
+            <span className="projetos-placa" aria-hidden="true">
+              <Icone nome={item.icone as NomeIcone} />
+            </span>
+            <span className="projetos-linha-texto">
+              <a
+                className="projetos-linha-titulo"
+                href={item.destino}
+                onClick={abrir(item.destino)}
+              >
+                {item.titulo}
+              </a>
+              <span className="projetos-linha-legenda">
+                {item.origem} · {item.projeto}
+              </span>
+            </span>
+            <Icone nome="avancar" tamanho={18} />
+          </li>
+        ))}
+      </ul>
+    </Bloco>
   );
 }

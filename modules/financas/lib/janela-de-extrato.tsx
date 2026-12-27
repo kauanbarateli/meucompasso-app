@@ -1,7 +1,7 @@
 /** O arquivo fica só na memória desta janela e viaja no corpo da leitura ao serviço. */
 import { FalhaDeDados } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { avisoSemServico, Botao, Campo, CampoEscolha, Selecao } from "@app/ui";
+import { avisoSemConcluir, avisoSemServico, Botao, Campo, CampoEscolha, Selecao } from "@app/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   type ContaBancariaLida,
@@ -45,7 +45,7 @@ export function JanelaDeExtrato({
   aoMudar: () => void;
 }) {
   const { dados, ids } = useCliente();
-  const { enviar, enviando, falha, noAr } = useEnvio();
+  const { enviar, enviando, falha, causa, noAr } = useEnvio();
   const base = useId();
   const tituloDaPrevia = useRef<HTMLHeadingElement>(null);
   const sequencia = useRef(0);
@@ -296,7 +296,12 @@ export function JanelaDeExtrato({
         concluido.current = true;
         aoMudar();
       } else if (!feito)
-        setErro("A importação não apareceu na lista. Confira a conexão e tente novamente.");
+        setErro(
+          avisoSemConcluir(
+            "A importação não apareceu na lista. Confira a conexão e tente novamente.",
+            causa.current,
+          ),
+        );
       else
         setErro("A importação foi confirmada, mas ainda não apareceu na lista. Atualize a lista.");
     } catch {
@@ -331,9 +336,14 @@ export function JanelaDeExtrato({
         setConfirmarReversao(null);
         aoMudar();
       } else if (!feito)
-        setErro("Não foi possível confirmar a reversão. Confira a conexão e tente novamente.");
-    } catch {
-      setErro(avisoSemServico("Sem conexão para conferir o resultado da reversão."));
+        setErro(
+          avisoSemConcluir(
+            "Não foi possível confirmar a reversão. Confira a conexão e tente novamente.",
+            causa.current,
+          ),
+        );
+    } catch (causa) {
+      setErro(avisoSemConcluir("Sem conexão para conferir o resultado da reversão.", causa));
     } finally {
       noAr.current = false;
       setResolvendo(false);

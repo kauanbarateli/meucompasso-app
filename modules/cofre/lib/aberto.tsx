@@ -63,6 +63,8 @@ export function CofreAbertoNaTela({
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
   const [revisao, setRevisao] = useState(0);
+  const recusarPasseAtual = useRef(aoRecusarPasse);
+  recusarPasseAtual.current = aoRecusarPasse;
   const montada = useRef(true);
   const salvando = useRef(false);
   const pendente = useRef<{ operacao: Operacao; id: string; excluir: boolean } | null>(null);
@@ -118,12 +120,42 @@ export function CofreAbertoNaTela({
         let after: string | null = null;
         const cursores = new Set<string>();
         do {
-          const resposta = await porta.executar("listarItensDoCofre", {
-            vault_id: aberto.cofre,
-            generation: aberto.geracao,
-            authorization: aberto.passe,
-            ...(after && { after }),
-          });
+          const lerPagina = () =>
+            porta.executar("listarItensDoCofre", {
+              vault_id: aberto.cofre,
+              generation: aberto.geracao,
+              authorization: aberto.passe,
+              ...(after && { after }),
+            });
+          let resposta: Awaited<ReturnType<typeof lerPagina>>;
+          try {
+            resposta = await lerPagina();
+          } catch (falha) {
+            if (!(falha instanceof FalhaDeDados) || falha.codigo !== "sem_permissao") throw falha;
+            aberto.controle.signal.throwIfAborted();
+            if (!ativa) return;
+            try {
+              const novo = await porta.executar("pedirPasseDoCofre", {
+                vault_id: aberto.cofre,
+                generation: aberto.geracao,
+                proof: aberto.provaDoPasse,
+              });
+              aberto.controle.signal.throwIfAborted();
+              if (!ativa) return;
+              if (!novo.authorization) throw new Error("passe_invalido");
+              aberto.passe = novo.authorization;
+              resposta = await lerPagina();
+            } catch (outraFalha) {
+              if (
+                ativa &&
+                !aberto.controle.signal.aborted &&
+                outraFalha instanceof FalhaDeDados &&
+                outraFalha.codigo === "sem_permissao"
+              )
+                recusarPasseAtual.current();
+              throw outraFalha;
+            }
+          }
           aberto.controle.signal.throwIfAborted();
           const lida = pagina.parse(resposta.data);
           for (const linha of lida.items) {

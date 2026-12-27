@@ -328,8 +328,13 @@ it("preserva a descrição criada sem rede na projeção e no envio", async () =
       description: { next: "Texto do projeto" },
     }),
   ).rejects.toMatchObject(guardado);
+  expect(
+    (await motor.visao()).registros.find((item) => item.entity_id === novo)?.fields,
+  ).toMatchObject({ name: "Boreal", description: "Texto do projeto" });
   expect(await porta.consultar("projetos")).toMatchObject({
-    projetos: expect.arrayContaining([{ nome: "Boreal", descricao: "Texto do projeto" }]),
+    projetos: expect.arrayContaining([
+      expect.objectContaining({ nome: "Boreal", descricao: "Texto do projeto" }),
+    ]),
   });
   rede(true);
   await motor.sincronizar();

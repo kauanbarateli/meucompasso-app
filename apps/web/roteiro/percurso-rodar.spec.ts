@@ -5,11 +5,19 @@ import { limparDiagnostico, observarPagina } from "./percurso-observacao.ts";
 import {
   corpoSintetico,
   dependenciasDoQuadro,
+  diaDoServico,
   executarQuadro,
   motivoDaFalha,
   referenciaDoQuadro,
   tentarFotografia,
 } from "./percurso-rodar.ts";
+
+test("as datas do percurso acompanham o dia do serviço e atravessam o mês", () => {
+  expect(diaDoServico({ data: { hoje: "2026-12-27" } })).toBe("2026-12-27");
+  expect(diaDoServico({ data: { hoje: "2026-12-27" } }, -7)).toBe("2026-12-20");
+  expect(diaDoServico({ data: { hoje: "2026-12-27" } }, 20)).toBe("2027-01-16");
+  expect(() => diaDoServico({ data: { hoje: "não é um dia" } })).toThrow();
+});
 
 test("o relatório limita o motivo e remove endereço e e-mail", () => {
   expect(

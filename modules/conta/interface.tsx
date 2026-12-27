@@ -9,6 +9,8 @@ import {
   useJanelaComRascunho,
 } from "@app/cliente/interface";
 import {
+  avisoSemConcluir,
+  avisoSemServico,
   Bloco,
   Botao,
   Campo,
@@ -234,7 +236,7 @@ export function AvisoDeEmailPendente({
         tentarDeNovo();
       } else setMensagem("Se houver um envio disponível, o código chegará em alguns minutos.");
     } catch {
-      setErro("Sem resposta. Confira a conexão e tente de novo.");
+      setErro(avisoSemServico("Sem resposta. Confira a conexão e tente de novo."));
     } finally {
       ocupar(false);
     }
@@ -1069,7 +1071,7 @@ export function AjustesDeAparencia({ perfil }: { perfil?: ReactNode }) {
       definirErro(
         falha instanceof FalhaDeDados && falha.codigo === "sem_permissao"
           ? "Você não tem permissão para alterar a aparência."
-          : "Sem resposta. Confira a conexão e tente de novo.",
+          : avisoSemConcluir("Sem resposta. Confira a conexão e tente de novo.", falha),
       );
     } finally {
       definirProvisoria(null);
@@ -1083,7 +1085,12 @@ export function AjustesDeAparencia({ perfil }: { perfil?: ReactNode }) {
       <Bloco titulo="Aparência" icone="aparencia">
         {consulta.erro ? (
           <>
-            <p role="alert">Não foi possível carregar a aparência. Confira a conexão.</p>
+            <p role="alert">
+              {avisoSemServico(
+                "Não foi possível carregar a aparência. Confira a conexão.",
+                consulta.erro,
+              )}
+            </p>
             <Botao variante="contorno" onClick={consulta.tentarDeNovo}>
               Tentar novamente
             </Botao>
@@ -1178,9 +1185,9 @@ export function GerenteDaTransparenciaDoMac() {
           }
           await revalidar();
         })
-        .catch(() => {
+        .catch((causa) => {
           aplicarAparencia(document.documentElement, anterior);
-          definirErro("Sem resposta. Confira a conexão e tente de novo.");
+          definirErro(avisoSemConcluir("Sem resposta. Confira a conexão e tente de novo.", causa));
         })
         .finally(() => {
           ocupada.current = false;

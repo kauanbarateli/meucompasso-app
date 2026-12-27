@@ -349,10 +349,12 @@ export const test = base.extend<OpcoesDoRoteiro & { app: Casca }>({
       info.setTimeout(info.timeout + 180_000);
       await page.addInitScript(() => sessionStorage.setItem("capturas-sinteticas", "1"));
       // Os testes que instalam o relógio precisam fazê-lo antes de qualquer outra operação nele.
-      if (!readFileSync(info.file, "utf8").includes(".clock.install(")) {
-        await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+      if (process.env.MC30_PERCURSO !== "1") {
+        if (!readFileSync(info.file, "utf8").includes(".clock.install(")) {
+          await page.clock.setFixedTime(new Date("2026-03-18T15:00:00Z"));
+        }
+        await fixarHoraDasConsultas(page.context());
       }
-      await fixarHoraDasConsultas(page.context());
     }
     await usar(page);
   },

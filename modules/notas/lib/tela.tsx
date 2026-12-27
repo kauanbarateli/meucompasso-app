@@ -18,6 +18,7 @@ import {
   Icone,
   type NomeIcone,
   Selecao,
+  servicoDesteMac,
   TelaEstado,
 } from "@app/ui";
 import { ConfirmarExclusao } from "@app/ui/confirmar-exclusao";
@@ -69,7 +70,7 @@ export function TelaNotas({
   fuso?: string | undefined;
   extras?: readonly ExtraDaNota[];
 }) {
-  const { dados: porta, ids, relogio } = useCliente();
+  const { dados: porta, ids, relogio, semInternet } = useCliente();
   const destinoId = useId();
   const revalidar = useRevalidar();
   const cadernos = useConsulta("cadernos", {
@@ -228,10 +229,14 @@ export function TelaNotas({
       if (nota?.content == null) {
         setFalha(
           nota
-            ? avisoSemServico(
-                "Esta nota não abre sem internet ou não pôde ser lida.",
-                "A nota não abre agora.",
-              )
+            ? // Com o serviço no ar, a nota que não vem não é serviço parado.
+              semInternet || !servicoDesteMac()
+              ? avisoSemServico(
+                  "Esta nota não abre sem internet ou não pôde ser lida.",
+                  undefined,
+                  "A nota não abre agora.",
+                )
+              : "A nota não abre agora."
             : "Esta nota não existe mais.",
         );
         revalidar(["notas"]);

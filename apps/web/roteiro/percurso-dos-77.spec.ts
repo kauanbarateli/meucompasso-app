@@ -1,7 +1,7 @@
 // capturas: MC30-01 --project=next
 /** Conta nova e dados sintéticos percorrem os caminhos preparados da matriz. */
 import { randomBytes } from "node:crypto";
-import type { Page, Response, Route } from "@playwright/test";
+import type { BrowserContext, Page, Response, Route } from "@playwright/test";
 import { capturarParaAprovacao } from "./capturas.ts";
 import { cartaoDaNota, expect, notaSalva, test } from "./casca.ts";
 import { QUADROS, type QuadroDoPercurso } from "./percurso-dos-quadros.ts";
@@ -19,6 +19,7 @@ import { observarPagina } from "./percurso-observacao.ts";
 import {
   corpoSintetico,
   dependenciasDoQuadro,
+  diaDoServico,
   executarQuadro,
   motivoDaFalha,
   referenciaDoQuadro,
@@ -164,20 +165,18 @@ async function fotografar(
 
 type Preparar = (nome: string, executar: () => Promise<void>) => Promise<void>;
 
-/** Dias civis acompanham o dia da conta, sem fixar março nas capturas. */
+const contasDoPercurso = new WeakMap<BrowserContext, string>();
+
+/** Lê o dia da conta no serviço, mesmo se o relógio do navegador estiver diferente. */
 async function diaDoPercurso(page: Page, deslocamento = 0): Promise<string> {
-  return page.evaluate((dias) => {
-    const hoje = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Sao_Paulo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
-    const [ano, mes, dia] = hoje.split("-").map(Number);
-    return new Date(Date.UTC(ano ?? 0, (mes ?? 1) - 1, (dia ?? 1) + dias))
-      .toISOString()
-      .slice(0, 10);
-  }, deslocamento);
+  const conta = contasDoPercurso.get(page.context());
+  if (!conta) throw new Error("A conta sintética ainda não foi identificada na página.");
+  const resposta = await page.request.get("/api/v1/consultas/tarefasDeHoje", {
+    headers: { "x-app-account": conta },
+    timeout: 10_000,
+  });
+  if (!resposta.ok()) throw new Error(`Consultar dia do serviço: HTTP ${resposta.status()}.`);
+  return diaDoServico(await resposta.json(), deslocamento);
 }
 
 async function prepararDados(page: Page, executar: Preparar) {
@@ -326,19 +325,7 @@ async function prepararDados(page: Page, executar: Preparar) {
     const conta = janela(page, "Adicionar conta");
     await conta.getByLabel("Nome da conta").fill("Energia elétrica");
     await conta.getByLabel("Valor em R$").fill("148,00");
-    const hoje = await test.step(
-      "Ler dia sintético",
-      () =>
-        page.evaluate(() =>
-          new Intl.DateTimeFormat("en-CA", {
-            timeZone: "America/Sao_Paulo",
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-          }).format(new Date()),
-        ),
-      { timeout: 10_000 },
-    );
+    const hoje = await diaDoPercurso(page);
     await conta.getByLabel("Vencimento").fill(hoje);
     await conta.getByRole("button", { name: "Salvar conta" }).click();
     await expect(conta).toHaveCount(0);
@@ -353,12 +340,7 @@ async function prepararDados(page: Page, executar: Preparar) {
     const aviso = janela(page, "Adicionar conta");
     await aviso.getByLabel("Nome da conta").fill("Conta sintética de aviso");
     await aviso.getByLabel("Valor em R$").fill("10,00");
-    const futuro = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Sao_Paulo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date(Date.now() + 2 * 86_400_000));
+    const futuro = await diaDoPercurso(page, 2);
     await aviso.getByLabel("Vencimento").fill(futuro);
     await aviso.getByLabel("Horário do aviso").fill("17:00");
     await aviso.getByRole("button", { name: "Salvar conta", exact: true }).click();
@@ -622,12 +604,7 @@ async function chegar(page: Page, quadro: QuadroDoPercurso) {
     case "sessao-estudo": {
       await botao(page, "Criar plano").click();
       const criarPlano = janela(page, "Criar plano de estudos");
-      const dataDaProva = await test.step(
-        "Ler dia para o plano",
-        () =>
-          page.evaluate(() => new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)),
-        { timeout: 10_000 },
-      );
+      const dataDaProva = await diaDoPercurso(page, 20);
       await criarPlano.getByLabel("Data da prova").fill(dataDaProva);
       await criarPlano.getByLabel("Minutos por dia").fill("60");
       await criarPlano.getByText("Ajustar dias e aulas", { exact: true }).click();
@@ -985,6 +962,10 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
   test.setTimeout(45 * 60_000);
   page.setDefaultTimeout(10_000);
   page.setDefaultNavigationTimeout(10_000);
+  page.context().on("request", (pedido) => {
+    const conta = pedido.headers()["x-app-account"];
+    if (conta) contasDoPercurso.set(page.context(), conta);
+  });
   const falhas: string[] = [];
   const diagnosticos: string[] = [];
   const mensagens = new Set<string>();
@@ -1098,6 +1079,9 @@ test("percorre os 77 quadros preparados", async ({ page, casca }, info) => {
     await botao(page, "Salvar no painel").click();
     await page.waitForURL((url) => url.pathname === "/", { waitUntil: "load" });
     await expect(page.getByRole("heading", { name: "Tarefas de hoje" })).toBeVisible();
+    await expect(page.locator(".tarefas-de-hoje li").filter({ hasText: TITULO })).toContainText(
+      "Hoje",
+    );
   });
   if (!preparacoes.has("primeira tarefa")) {
     await fotografar(page, painel, observacaoInicial, (motivo) =>

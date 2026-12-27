@@ -1216,7 +1216,7 @@ jobs:
             }
           };
           const { SITUACAO, INICIO, PROJETO, RUNNER_TEMP } = process.env;
-          const umaLinha = (texto) => texto.replace(/\s+/g, " ").trim().slice(0, 300);
+          const umaLinha = (texto) => { const t = texto.replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+/g, " ").trim(); return t.length > 1500 ? `${t.slice(0, 500)} … ${t.slice(-1000)}` : t; };
           // Dados sintéticos e nenhum segredo neste trabalho: o começo do motivo pode sair.
           const porque = (motivo) => (motivo ? ` ⇒ ${umaLinha(motivo.replace(/\u001b\[[0-9;]*m/g, ""))}` : "");
           const parte = {

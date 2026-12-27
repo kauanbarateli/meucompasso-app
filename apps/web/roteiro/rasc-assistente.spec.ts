@@ -96,11 +96,24 @@ test("falha no envio conserva a pergunta", async ({ app, casca, page }) => {
 
 test("resultado vazio gravado aparece ao receber o pedido", async ({ app, casca, page }) => {
   test.skip(casca !== "next", "O serviço sintético é simulado na casca web.");
+  const ajustes = ajustesDeIaDeProva(true);
+  const tarefas = ajustes.sources.find(
+    (fonte) => "module" in fonte.source && fonte.source.module === "tarefas",
+  );
+  if (!tarefas || !ajustes.policy) throw new Error("Fonte sintética de Tarefas ausente.");
+  tarefas.authorized = true;
+  tarefas.permission = {
+    id: "01800000-0000-7000-8000-000000000003",
+    version: 1,
+    enabled: true,
+    policy: ajustes.policy,
+  };
   await page.route("**/api/v1/consultas/ajustesDeIa", (rota) =>
-    rota.fulfill({ json: { data: ajustesDeIaDeProva(true) } }),
+    rota.fulfill({ json: { data: ajustes } }),
   );
   let id = "";
   let envios = 0;
+  let leituras = 0;
   await page.route("**/api/v1/consultas/perguntaLivre", (rota) => {
     const pedido = rota.request().postDataJSON() as { id: string };
     id = pedido.id;
@@ -109,27 +122,31 @@ test("resultado vazio gravado aparece ao receber o pedido", async ({ app, casca,
       json: { data: { situacao: envios === 1 ? "sem_resultado" : "respondida" } },
     });
   });
-  await page.route("**/api/v1/consultas/conversasDoAssistente", (rota) =>
-    rota.fulfill({
-      json: {
-        data: {
-          conversas: [
-            {
-              id,
-              pergunta: "Pergunta sintética",
-              estado: "respondida",
-              version: 2,
-              criadaEm: "2026-03-18T15:00:00.000Z",
-              resposta: {
-                texto: "Não encontrei resultados nas fontes consultadas.",
-                referencias: [],
-                contagem: null,
+  await page.route(
+    (url) => url.pathname === "/api/v1/consultas/conversasDoAssistente",
+    (rota) => {
+      leituras++;
+      return rota.fulfill({
+        json: {
+          data: {
+            conversas: [
+              {
+                id,
+                pergunta: "Pergunta sintética",
+                estado: "respondida",
+                version: 2,
+                criadaEm: "2026-03-18T15:00:00.000Z",
+                resposta: {
+                  texto: "Não encontrei resultados nas fontes consultadas.",
+                  referencias: [],
+                  contagem: null,
+                },
               },
-            },
-          ],
+            ],
+          },
         },
-      },
-    }),
+      });
+    },
   );
   await app.abrir();
   await page.getByRole("button", { name: "Perguntar ao Timbro" }).click();
@@ -140,4 +157,5 @@ test("resultado vazio gravado aparece ao receber o pedido", async ({ app, casca,
     "Não encontrei resultados nas fontes consultadas.",
   );
   expect(envios).toBe(1);
+  expect(leituras).toBe(1);
 });

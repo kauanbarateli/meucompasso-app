@@ -364,9 +364,7 @@ test("uma falha ao ler o resumo permite tentar novamente", async ({ app, casca, 
   }
   await page.getByRole("link", { name: "Drive", exact: true }).click();
   await page.getByRole("button", { name: "Reunião sintética curta", exact: true }).click();
-  await expect(
-    page.getByText("Não foi possível carregar o resumo. Confira sua conexão."),
-  ).toBeVisible();
+  await expect(page.getByText("Não foi possível carregar agora. Tente de novo.")).toBeVisible();
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByText("Ainda não há resumo desta reunião.")).toBeVisible();
 });
@@ -591,10 +589,10 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   await expect(revisao.getByText("Sugestões da transcrição autorizada do Timbro.")).toBeVisible();
   await expect(revisao.getByRole("button", { name: "Cancelar" })).toBeInViewport({ ratio: 1 });
   const cadastradas = page.getByRole("dialog", { name: "Tarefas cadastradas" });
-  // O título cadastrado está também na janela que fecha: procure no bloco da reunião.
-  const doBloco = page
-    .locator("section.bloco")
-    .filter({ has: page.getByRole("heading", { name: "Tarefas sugeridas" }) });
+  // A janela fica dentro do bloco e ainda guarda o título enquanto fecha: conte só na lista.
+  const naLista = page
+    .getByRole("list", { name: "Cadastradas desta reunião" })
+    .getByRole("listitem");
   const primeira = page
     .locator("li.sugestao")
     .filter({ has: page.getByRole("checkbox", { name: /Enviar proposta|Proposta revisada/ }) });
@@ -612,7 +610,7 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   await expect(cadastradas.getByRole("link", { name: "Consultar tarefas" })).toBeVisible();
   await cadastradas.getByRole("button", { name: "Voltar à reunião" }).click();
   await expect(cadastradas).toHaveCount(0);
-  await expect(doBloco.getByText("Proposta revisada", { exact: true })).toBeVisible();
+  await expect(naLista.filter({ hasText: "Proposta revisada" })).toHaveCount(1);
   await page.getByRole("button", { name: "Revisar tarefas" }).click();
   await page
     .locator("li.sugestao")
@@ -631,7 +629,9 @@ test("procura, edita e aceita, recusa, aceita desfeita e conserva abertas se a p
   await expect(desfeita).toHaveCount(0);
   await cadastradas.getByRole("button", { name: "Voltar à reunião" }).click();
   await expect(cadastradas).toHaveCount(0);
-  await expect(doBloco.getByText("Tarefa restaurada editada", { exact: true })).toBeVisible();
+  // Aceita de novo, a desfeita é a mesma tarefa: aparece uma vez, ao lado da primeira.
+  await expect(naLista.filter({ hasText: "Tarefa restaurada editada" })).toHaveCount(1);
+  await expect(naLista).toHaveCount(2);
   await servico.falharProcura();
   await page.getByRole("button", { name: "Procurar de novo" }).click();
   await expect(page.getByText("Não foi possível procurar tarefas. Tente de novo.")).toBeVisible();

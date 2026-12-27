@@ -72,6 +72,66 @@ for (const tema of ["claro", "grafite"]) {
       await noTitulo(page, "Há um texto novo para aceitar");
     });
 
+    for (const desmontar of [false, true]) {
+      test(`a cobertura ${desmontar ? "não devolve foco à área desmontada" : "devolve o foco ao campo reservado"}`, async ({
+        page,
+      }) => {
+        await page.goto("/");
+        await expect(page.getByText("Nenhuma tarefa para hoje.")).toBeVisible();
+        await page.evaluate(() => {
+          const area = document.createElement("section");
+          area.setAttribute("data-sem-retorno-de-foco", "");
+          const campo = document.createElement("input");
+          campo.id = "campo-reservado-sintetico";
+          campo.value = "Rascunho sintético";
+          area.append(campo);
+          const destino = document.querySelector(".casca-conteudo");
+          if (!destino) throw new Error("Casca ausente.");
+          destino.append(area);
+          (window as typeof window & { campoFraco?: WeakRef<HTMLInputElement> }).campoFraco =
+            new WeakRef(campo);
+          const original = HTMLDialogElement.prototype.showModal;
+          HTMLDialogElement.prototype.showModal = function () {
+            document.documentElement.dataset.modalComFocoReservado = String(
+              Boolean(document.activeElement?.closest("[data-sem-retorno-de-foco]")),
+            );
+            return original.call(this);
+          };
+          campo.focus();
+          window.ponteSimulada.semSessao = true;
+          window.dispatchEvent(new Event("focus"));
+        });
+        await expect(page.getByRole("button", { name: "Entrar de novo" })).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-modal-com-foco-reservado",
+          "false",
+        );
+        if (desmontar)
+          await page.evaluate(() => document.querySelector("[data-sem-retorno-de-foco]")?.remove());
+        await page.evaluate(() => {
+          window.ponteSimulada.semSessao = false;
+        });
+        await page.getByRole("button", { name: "Entrar de novo" }).click();
+        await expect(page.getByRole("button", { name: "Entrar de novo" })).toHaveCount(0);
+        if (desmontar) {
+          expect(
+            await page.evaluate(
+              () =>
+                document.activeElement ===
+                (
+                  window as typeof window & { campoFraco?: WeakRef<HTMLInputElement> }
+                ).campoFraco?.deref(),
+            ),
+          ).toBe(false);
+        } else {
+          await expect(page.locator("#campo-reservado-sintetico")).toBeFocused();
+          await expect(page.locator("#campo-reservado-sintetico")).toHaveValue(
+            "Rascunho sintético",
+          );
+        }
+      });
+    }
+
     test("sessão recusada leva o foco para a cobertura", async ({ page }) => {
       await page.goto("/");
       // Com a primeira leitura em voo, a sessão derrubada não provoca leitura nova.

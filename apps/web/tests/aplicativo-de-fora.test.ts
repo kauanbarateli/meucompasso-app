@@ -163,6 +163,7 @@ it("reserva ao aplicativo o dinheiro, os avisos, as permiss√µes da IA, as conex√
     "listarItensDoCofre",
     "marcarAviso",
     "marcarAvisoVisto",
+    "materiaisRecentes",
     "mensagemGmail",
     "metadadosDaCopiaDoGoogle",
     "metasDaConta",

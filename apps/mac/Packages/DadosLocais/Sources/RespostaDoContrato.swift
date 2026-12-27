@@ -1109,14 +1109,14 @@ enum RespostaDoContrato {
             "total_bytes": .inteiro, "trash_bytes": .inteiro,
         ], opcionais: ["uploads_available": .logico]),
         "projetos": .objeto([
-            "hoje": dia, "projetos": .lista(.objeto(camposDoProjeto)),
+            "hoje": dia, "projetos": .lista(.objeto(camposDoProjeto, opcionais: ["descricao": .texto])),
             "entregas": .lista(.objeto(
                 camposDaTarefaDoProjeto.merging(["projeto": identificador, "nomeDoProjeto": .texto]) { $1 },
                 opcionais: ["externa": .logico])),
         ], opcionais: ["indisponiveis": .lista(.texto)]),
         "detalheDoProjeto": .nulavel(.objeto([
             "hoje": dia,
-            "projeto": .objeto(camposDoProjeto.merging(["inicio": dia]) { $1 }),
+            "projeto": .objeto(camposDoProjeto.merging(["inicio": dia]) { $1 }, opcionais: ["descricao": .texto]),
             "tarefas": .lista(tarefaDoProjeto), "semProjeto": .lista(tarefaDoProjeto),
         ], opcionais: ["indisponiveis": .lista(.texto)])),
         "projetoDaTarefa": .nulavel(.objeto([
@@ -1126,6 +1126,10 @@ enum RespostaDoContrato {
         "projetosDasTarefas": .objeto([
             "vinculos": .lista(.objeto(["tarefa": identificador, "projeto": identificador, "nome": .texto])),
         ]),
+        "materiaisRecentes": .objeto(["materiais": .lista(.objeto([
+            "id": identificador, "projeto": .texto, "origem": .texto, "icone": .texto,
+            "titulo": .texto, "destino": .texto,
+        ]))]),
         "itensDoProjeto": .nulavel(.objeto([
             "grupos": .lista(.objeto(
                 [

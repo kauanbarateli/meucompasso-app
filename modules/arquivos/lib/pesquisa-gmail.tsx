@@ -1,7 +1,7 @@
 "use client";
 
 import { useCliente } from "@app/cliente/interface";
-import { Botao, Campo, Lista, Selecao } from "@app/ui";
+import { avisoSemServico, Botao, Campo, Lista, Selecao } from "@app/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { prepararResposta } from "../dominio.ts";
 import { ComporGmail } from "./compor-gmail.tsx";
@@ -125,9 +125,14 @@ export function PesquisaGmail({
         })),
       );
       mudarContas(resposta.resultados.map(({ conta }) => conta));
-    } catch {
+    } catch (causa) {
       if (chamada === geracao.current)
-        mudarErro("Não foi possível carregar as contas. Confira a conexão e tente de novo.");
+        mudarErro(
+          avisoSemServico(
+            "Não foi possível carregar as contas. Confira a conexão e tente de novo.",
+            causa,
+          ),
+        );
     } finally {
       if (chamada === geracao.current) mudarOcupado(false);
     }
@@ -152,9 +157,11 @@ export function PesquisaGmail({
       })) as Resultado;
       if (chamada !== geracao.current) return;
       mudarResultado(resposta);
-    } catch {
+    } catch (causa) {
       if (chamada === geracao.current)
-        mudarErro("Não foi possível pesquisar. Confira a conexão e tente de novo.");
+        mudarErro(
+          avisoSemServico("Não foi possível pesquisar. Confira a conexão e tente de novo.", causa),
+        );
     } finally {
       if (chamada === geracao.current) mudarOcupado(false);
     }

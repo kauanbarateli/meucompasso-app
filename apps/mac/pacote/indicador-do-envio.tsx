@@ -52,7 +52,11 @@ export function fraseDoEnvio({ situacao, esperando }: ResumoDoEnvio): string {
   const espera = esperando === 1 ? "espera" : "esperam";
   if (situacao === "sem_internet") {
     if (!esperando)
-      return avisoSemServico("Sem internet. Nada espera para sair.", "Nada espera para sair.");
+      return avisoSemServico(
+        "Sem internet. Nada espera para sair.",
+        undefined,
+        "Nada espera para sair.",
+      );
     const oque = servicoDesteMac() ? "o serviço deste Mac ligar" : "a internet";
     return `${contadas(esperando)} ${espera} ${oque}.`;
   }

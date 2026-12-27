@@ -189,7 +189,11 @@ function Cobertura({
 }) {
   const janela = useRef<HTMLDialogElement>(null);
   const abrir = () => {
-    if (janela.current && !janela.current.open) janela.current.showModal();
+    if (janela.current && !janela.current.open) {
+      const atual = document.activeElement;
+      if (atual instanceof HTMLElement && atual.closest("[data-sem-retorno-de-foco]")) atual.blur();
+      janela.current.showModal();
+    }
   };
   useEffect(() => {
     abrir();
@@ -326,8 +330,25 @@ const COFRE: TelaRegistrada = {
   titulo: "Cofre",
   endereco: "/cofre",
   icone: "permissao",
-  Tela: () => (location.pathname === "/cofre" ? <TelaDoCofre /> : null),
+  Tela: () => (location.pathname === "/cofre" ? <CofreNoMac /> : null),
 };
+
+/**
+ * Com o serviço neste Mac, o ambiente é o de uso, e o Cofre ainda não passou pela revisão: o mesmo
+ * aviso que o navegador mostra lá.
+ */
+function CofreNoMac() {
+  return (
+    <>
+      {servicoDesteMac() && (
+        <p className="aviso-do-cofre-de-teste" role="note">
+          Só para teste. Não guarde senha de verdade ainda.
+        </p>
+      )}
+      <TelaDoCofre />
+    </>
+  );
+}
 
 /** A fila é coisa só deste app: chega ao rodapé do menu sem passar pelo Painel. */
 const ContextoDoEnvio = createContext<EnvioNaTela | undefined>(undefined);
@@ -390,7 +411,7 @@ function Telas({
   if (location.pathname === "/cofre" && !cofre) {
     return (
       <main className="painel">
-        <TelaDoCofre />
+        <CofreNoMac />
       </main>
     );
   }
@@ -654,15 +675,15 @@ function Aplicacao({
   // Lida no instante da tecla e do Voltar, que podem chegar antes da próxima pintura.
   const coberta = useRef(false);
   // Onde o foco estava quando a tela foi coberta.
-  const focoAntes = useRef<Element | null>(null);
+  const focoAntes = useRef<WeakRef<HTMLElement> | null>(null);
   // A trava liga no aviso e só solta depois que a cobertura saiu da tela: aqui ela já saiu.
   useLayoutEffect(() => {
     if (motivos.sessao || motivos.aceite || motivos.bloqueio || !coberta.current) return;
     coberta.current = false;
     janelas.notificar();
-    const onde = focoAntes.current;
+    const onde = focoAntes.current?.deref();
     focoAntes.current = null;
-    if (onde instanceof HTMLElement && onde.isConnected) onde.focus();
+    if (onde?.isConnected) onde.focus();
     tarefasLocais?.retomar();
   }, [motivos, tarefasLocais, janelas]);
   // Recarregar, ir ao Painel, encerrar e sair largam o texto: com texto por salvar, a casca
@@ -746,7 +767,10 @@ function Aplicacao({
   useEffect(() => {
     let montado = true;
     const cobrir = (novos: Partial<typeof DESCOBERTA>) => {
-      if (!coberta.current) focoAntes.current = document.activeElement;
+      if (!coberta.current) {
+        const atual = document.activeElement;
+        focoAntes.current = atual instanceof HTMLElement ? new WeakRef(atual) : null;
+      }
       coberta.current = true;
       setMotivos((antes) => ({ ...antes, ...novos }));
     };
@@ -1051,7 +1075,13 @@ function Aplicacao({
             <>
               <AvisoDaCopia estado={estadoDaCopia} comFila={Boolean(escrita)} />
               {/* O aviso da cópia fala das tarefas: o resto continua esperando o serviço. */}
-              <p>{avisoSemServico(VOLTA_COM_A_CONEXAO, "O resto volta junto com o serviço.")}</p>
+              <p>
+                {avisoSemServico(
+                  VOLTA_COM_A_CONEXAO,
+                  undefined,
+                  "O resto volta junto com o serviço.",
+                )}
+              </p>
             </>
           ) : (
             aviso && <TelaEstado {...aviso} icone="aviso" />

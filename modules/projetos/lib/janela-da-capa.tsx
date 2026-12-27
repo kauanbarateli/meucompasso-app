@@ -1,4 +1,4 @@
-import { Botao, Campo, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
+import { avisoSemConcluir, Botao, Campo, Dialogo, DialogoCabecalho, DialogoCorpo } from "@app/ui";
 import { type CoordenadasDoRecorte, RecorteDeImagem } from "@app/ui/recorte-de-imagem";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { CapaNoMac } from "./capa-no-mac.tsx";
@@ -27,7 +27,7 @@ export function JanelaDaCapa({
   const [erro, definirErro] = useState("");
   const [ocupado, definirOcupado] = useState(false);
   const emCurso = useRef(false);
-  const { enviar } = useEnvio();
+  const { enviar, causa } = useEnvio();
   useEffect(() => {
     dialogo.current?.showModal();
     return () => {
@@ -96,7 +96,12 @@ export function JanelaDaCapa({
       emCurso.current = false;
       definirOcupado(false);
       if (!recibo) {
-        definirErro("Não foi possível cancelar o envio. Confira a conexão e tente de novo.");
+        definirErro(
+          avisoSemConcluir(
+            "Não foi possível cancelar o envio. Confira a conexão e tente de novo.",
+            causa.current,
+          ),
+        );
         return;
       }
       pendencia.current = null;

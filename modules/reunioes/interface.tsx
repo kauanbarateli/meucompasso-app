@@ -2,7 +2,7 @@
 
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { Bloco, Botao, Campo, Grupo, Radio, TelaEstado } from "@app/ui";
+import { avisoSemConcluir, Bloco, Botao, Campo, Grupo, Radio, TelaEstado } from "@app/ui";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BlocoDaLeitura,
@@ -465,8 +465,8 @@ export function DispositivosDeTranscricao() {
         informar("Conexão encerrada. As transcrições continuam no Drive.");
       }
       await consulta.revalidar();
-    } catch {
-      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } catch (causa) {
+      informar(avisoSemConcluir("Sem resposta. Confira a conexão e tente novamente.", causa));
     } finally {
       ocupar(false);
     }
@@ -575,8 +575,8 @@ export function AjustesDeTranscricao() {
           : (recibo.message ?? "Não foi possível atualizar a escolha."),
       );
       await consulta.revalidar();
-    } catch {
-      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } catch (causa) {
+      informar(avisoSemConcluir("Sem resposta. Confira a conexão e tente novamente.", causa));
     } finally {
       ocupar(false);
     }
@@ -721,8 +721,8 @@ function VinculoDeTranscricao({ id }: { id: string }) {
         selecionar("");
         informar("Evento vinculado à transcrição.");
       } else informar(recibo.message ?? "Não foi possível vincular o evento.");
-    } catch {
-      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } catch (causa) {
+      informar(avisoSemConcluir("Sem resposta. Confira a conexão e tente novamente.", causa));
     } finally {
       ocupar(false);
     }

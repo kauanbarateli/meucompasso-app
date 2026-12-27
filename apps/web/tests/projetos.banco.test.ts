@@ -312,9 +312,11 @@ it("guarda a descrição só na conta dona, com limite e padrão compatíveis", 
   });
   expect((await pagina(id))?.projeto.descricao).toBe("Texto sintético");
   expect((await lista(b)).projetos.some((item) => item.id === id)).toBe(false);
-  expect(
-    respostaDoProjeto.parse((await b.consulta("detalheDoProjeto", { id })).corpo.data),
-  ).toBeNull();
+  const alheio = await b.consulta("detalheDoProjeto", { id });
+  const inexistente = await b.consulta("detalheDoProjeto", { id: ambiente.novoId() });
+  expect(alheio.status).toBe(404);
+  expect(alheio.status).toBe(inexistente.status);
+  expect(alheio.corpo.data).toBeUndefined();
   await aplicar("editarProjeto", {
     entity_id: id,
     observed_version: 1,

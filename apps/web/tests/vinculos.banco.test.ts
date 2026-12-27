@@ -58,8 +58,10 @@ const novos = (campos: Record<string, unknown>) =>
 async function recibo(comando: string, dados: Record<string, unknown>) {
   return (await a.comando(comando, dados)).corpo.receipt;
 }
-async function aplicar(comando: string, dados: Record<string, unknown>) {
-  expect(await recibo(comando, dados), comando).toMatchObject({ result: "applied" });
+async function aplicar(comando: string, dados: Record<string, unknown>, quem = a) {
+  expect((await quem.comando(comando, dados)).corpo.receipt, comando).toMatchObject({
+    result: "applied",
+  });
 }
 async function criar(comando: string, campos: Record<string, unknown>) {
   const id = ambiente.novoId();
@@ -202,4 +204,43 @@ describe("vínculos do projeto", () => {
       }),
     ).toMatchObject({ result: "rejected", code: "projeto_indisponivel" });
   });
+});
+
+it("materiais recentes só incluem vínculos acessíveis da própria conta", async () => {
+  const outro = await ambiente.pessoa();
+  const projetoA = await projeto();
+  const projetoB = ambiente.novoId();
+  await aplicar(
+    "criarProjeto",
+    { entity_id: projetoB, changes: novos({ name: "Projeto de B" }) },
+    outro,
+  );
+  const notaA = await nota("Nota de A");
+  await ligar(projetoA, "nota", notaA);
+  const notaB = ambiente.novoId();
+  await aplicar(
+    "criarNota",
+    {
+      entity_id: notaB,
+      changes: novos({
+        title: "Nota de B",
+        content: '{"version":1,"blocks":[]}',
+        notebook_id: null,
+      }),
+    },
+    outro,
+  );
+  await aplicar(
+    "vincularRegistro",
+    {
+      entity_id: ambiente.novoId(),
+      changes: novos({ project: projetoB, kind: "nota", target: notaB }),
+    },
+    outro,
+  );
+  const resultado = await a.consulta("materiaisRecentes");
+  expect(resultado.corpo.data).toMatchObject({
+    materiais: [{ titulo: "Nota de A", projeto: "Aurora", destino: `/notas?nota=${notaA}` }],
+  });
+  expect(JSON.stringify(resultado.corpo.data)).not.toContain("Nota de B");
 });

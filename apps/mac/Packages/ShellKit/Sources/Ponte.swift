@@ -274,7 +274,7 @@ public enum Ponte {
     private static let foraDoLote: Set<String> = [
         "buscar", "navegarDriveGoogle", "procurarNoClickUp", "tarefaNoClickUp", "previaDoPlano",
         "previaDaRegra", "pesquisarGmail", "mensagemGmail", "metadadosDaCopiaDoGoogle",
-        "arquivosGoogle", "eventosDoGoogle", "fotoDoParticipante", "itensDoProjeto",
+        "arquivosGoogle", "eventosDoGoogle", "fotoDoParticipante", "itensDoProjeto", "materiaisRecentes",
         "registrosVinculaveis", "situacaoDoCofre", "configuracaoCriacaoClickUp",
         "pessoasComentarioClickUp", "historicoDeDelegacoesDoProjeto",
         "perguntaLivre", "leituraAgendaGoogle", "transcricaoDaOcorrencia",

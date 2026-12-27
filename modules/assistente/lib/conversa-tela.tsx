@@ -2,16 +2,15 @@
 
 import { criarOperacao, FalhaDeDados } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
-import { avisoSemServico, Botao, Esqueleto } from "@app/ui";
+import { avisoSemConcluir, avisoSemServico, Botao, Esqueleto } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { type ConversaNaTela, respostaDasConversas, voltaDaPerguntaLivre } from "../contrato.ts";
 import { AcoesPropostas, type JanelaDaOrigem } from "./propostas-tela.tsx";
 import { depoisDaPergunta, fontesDaResposta } from "./situacao-da-pergunta.ts";
 
 const HISTORICO = "conversasDoAssistente";
-const SEM_RESPOSTA = avisoSemServico(
-  "Sem resposta. Confira a conexão com a internet e tente de novo.",
-);
+const fraseDaFalha = (erro: unknown) =>
+  avisoSemConcluir("Sem resposta. Confira a conexão com a internet e tente de novo.", erro);
 
 type Ir = (endereco: string) => void;
 
@@ -70,7 +69,7 @@ function Resposta({
 
 type Envio =
   | { tipo: "enviando" }
-  | { tipo: "sem_resposta" }
+  | { tipo: "sem_resposta"; causa: unknown }
   | { tipo: "preparando" }
   | { tipo: "aviso"; texto: string; naoConsultadas: string[]; consultadasEmParte: string[] }
   | {
@@ -125,8 +124,8 @@ export function PerguntaLivre({
       const conversa = conversas.find((item) => item.id === id);
       if (!conversa) throw new Error("conversa_ausente");
       setEnvio({ tipo: "respondida", conversa, naoConsultadas, consultadasEmParte });
-    } catch {
-      setEnvio({ tipo: "sem_resposta" });
+    } catch (causa) {
+      setEnvio({ tipo: "sem_resposta", causa });
     } finally {
       emCurso.current = false;
     }
@@ -142,7 +141,7 @@ export function PerguntaLivre({
     <>
       <p className="assistente-balao">{pergunta}</p>
       {envio.tipo === "enviando" && <p role="status">Consultando suas fontes…</p>}
-      {envio.tipo === "sem_resposta" && <p role="alert">{SEM_RESPOSTA}</p>}
+      {envio.tipo === "sem_resposta" && <p role="alert">{fraseDaFalha(envio.causa)}</p>}
       {envio.tipo === "preparando" && <p role="status">A resposta ainda está sendo preparada.</p>}
       {envio.tipo === "aviso" && <p role="alert">{envio.texto}</p>}
       {envio.tipo === "respondida" && (
@@ -215,8 +214,8 @@ export function ConversasAnteriores({
         return avisar(recibo.message ?? "A conversa mudou. Confira e tente de novo.");
       abrir(null);
       confirmar(false);
-    } catch {
-      avisar(SEM_RESPOSTA);
+    } catch (causa) {
+      avisar(fraseDaFalha(causa));
     } finally {
       ocupar(false);
     }
@@ -261,7 +260,10 @@ export function ConversasAnteriores({
               <p>
                 {consulta.erro instanceof FalhaDeDados && consulta.erro.codigo !== "sem_resposta"
                   ? "Não foi possível carregar as conversas."
-                  : SEM_RESPOSTA}
+                  : avisoSemServico(
+                      "Sem resposta. Confira a conexão com a internet e tente de novo.",
+                      consulta.erro,
+                    )}
               </p>
               <Botao variante="contorno" onClick={consulta.tentarDeNovo}>
                 Tentar de novo

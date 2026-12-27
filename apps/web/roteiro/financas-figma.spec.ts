@@ -168,3 +168,92 @@ test("compara gastos da semana atual e anterior e mostra o mês", async ({ app, 
   await expect(gastos.locator(".gastos-barras .gastos-anterior").first()).toBeVisible();
   await expect(gastos).toContainText("Período anterior");
 });
+
+test("o cabeçalho de Contas usa ícones em linha e conserva a navegação por mês", async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await app.abrir();
+  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  const contas = page.locator(".financas-do-mes");
+  const titulo = contas.locator(".bloco-cabecalho h3");
+  const anterior = contas.getByRole("button", { name: "Mês anterior", exact: true });
+  const seguinte = contas.getByRole("button", { name: "Mês seguinte", exact: true });
+  const adicionar = contas.getByRole("button", { name: "Adicionar conta a pagar", exact: true });
+  await expect(titulo).toBeVisible();
+  const nome = await titulo.innerText();
+  const caixas = await Promise.all([
+    titulo.boundingBox(),
+    anterior.boundingBox(),
+    seguinte.boundingBox(),
+    adicionar.boundingBox(),
+  ]);
+  if (caixas.some((caixa) => !caixa)) throw new Error("Cabeçalho incompleto.");
+  const [tituloBox, anteriorBox, seguinteBox, adicionarBox] = caixas;
+  if (!tituloBox || !anteriorBox || !seguinteBox || !adicionarBox)
+    throw new Error("Cabeçalho incompleto.");
+  expect(tituloBox.height).toBeLessThanOrEqual(28);
+  expect(Math.abs(anteriorBox.y - seguinteBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(seguinteBox.y - adicionarBox.y)).toBeLessThanOrEqual(1);
+  expect(adicionarBox.x).toBeGreaterThan(seguinteBox.x);
+  await seguinte.click();
+  await expect(titulo).not.toHaveText(nome);
+  await anterior.click();
+  await expect(titulo).toHaveText(nome);
+});
+
+test("as colunas de Finanças não deixam vão e as ações de Lançamentos têm espaço", async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await app.abrir();
+  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  const gastos = page.locator(".gastos");
+  await expect(gastos.getByText("Nenhum gasto neste período.", { exact: false })).toBeVisible();
+  const lancamentos = page.locator(".financas-lancamentos");
+  const importar = lancamentos.getByRole("button", { name: "Importar extrato", exact: true });
+  const novo = lancamentos.getByRole("button", { name: "Novo lançamento", exact: true });
+  await expect(novo).toBeVisible();
+  const [gastoBox, lancamentoBox, importarBox, novoBox] = await Promise.all([
+    gastos.boundingBox(),
+    lancamentos.boundingBox(),
+    importar.boundingBox(),
+    novo.boundingBox(),
+  ]);
+  if (!gastoBox || !lancamentoBox || !importarBox || !novoBox)
+    throw new Error("Blocos incompletos.");
+  expect(lancamentoBox.y - (gastoBox.y + gastoBox.height)).toBeLessThanOrEqual(20);
+  expect(novoBox.x - (importarBox.x + importarBox.width)).toBeGreaterThanOrEqual(7);
+});
+
+test("os controles de Contas continuam acessíveis sem transbordar em 320", async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await app.abrir();
+  await page.getByRole("link", { name: "Finanças", exact: true }).click();
+  const contas = page.locator(".financas-do-mes");
+  const anterior = contas.getByRole("button", { name: "Mês anterior", exact: true });
+  const seguinte = contas.getByRole("button", { name: "Mês seguinte", exact: true });
+  const adicionar = contas.getByRole("button", { name: "Adicionar conta a pagar", exact: true });
+  await expect(anterior).toBeVisible();
+  await expect(seguinte).toBeVisible();
+  await expect(adicionar).toBeVisible();
+  await anterior.focus();
+  await expect(anterior).toBeFocused();
+  const caixas = await Promise.all([
+    anterior.boundingBox(),
+    seguinte.boundingBox(),
+    adicionar.boundingBox(),
+  ]);
+  if (caixas.some((caixa) => !caixa)) throw new Error("Controles ausentes.");
+  for (const caixa of caixas) {
+    if (!caixa) throw new Error("Controle ausente.");
+    expect(caixa.x).toBeGreaterThanOrEqual(0);
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(320);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

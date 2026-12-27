@@ -137,9 +137,11 @@ function Janela({
 export function JanelaDeNotaRapida({
   edicoes,
   aoFechar,
+  aoCriar,
 }: {
   edicoes: ReturnType<typeof useEdicoes>;
   aoFechar: () => void;
+  aoCriar?: (id: string) => void;
 }) {
   const { ids } = useCliente();
   const base = useId();
@@ -167,6 +169,7 @@ export function JanelaDeNotaRapida({
     setEnviando(false);
     const problema = salvamento.problema();
     setErro(problema?.mensagem ?? null);
+    if (!problema) aoCriar?.(id);
     return !problema;
   }
 

@@ -10,6 +10,7 @@ import {
 } from "@app/cliente/dados";
 import { useCliente, useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import {
+  avisoSemConcluir,
   Bloco,
   Botao,
   Dialogo,
@@ -260,6 +261,7 @@ function useEstadoDeTarefas(
     enviada: Situacao;
     querida: Situacao;
     motivo?: string;
+    causa?: unknown;
   } | null>(null);
   const adicionar = useRef<HTMLButtonElement>(null);
   const emAndamento = useRef(new Set<string>());
@@ -315,12 +317,13 @@ function useEstadoDeTarefas(
                 },
                 { ids, relogio },
               );
-        const falhou = (motivo?: string) =>
+        const falhou = (motivo?: string, causa?: unknown) =>
           setFalha({
             id,
             enviada: status,
             querida: vontades.current.get(id) ?? status,
             ...(motivo && { motivo }),
+            causa,
           });
         const gravarNoMac = escrita && (somenteLeitura || textoDoEnvio(escrita.estado(id)));
         try {
@@ -347,7 +350,7 @@ function useEstadoDeTarefas(
           }
           if (!gravarNoMac) semRecibo.current.set(id, operacao);
           const semSessao = erro instanceof FalhaDeDados && erro.codigo === "sem_sessao";
-          falhou(semSessao ? erro.message : undefined);
+          falhou(semSessao ? erro.message : undefined, erro);
           return;
         }
       }
@@ -711,7 +714,10 @@ export function TarefasDeHoje({
   const aviso =
     negada &&
     (falha?.motivo ??
-      `Não foi possível ${negada === "done" ? "concluir" : "reabrir"}. Confira a conexão e tente de novo.`);
+      avisoSemConcluir(
+        `Não foi possível ${negada === "done" ? "concluir" : "reabrir"}. Confira a conexão e tente de novo.`,
+        falha?.causa,
+      ));
   return (
     <>
       <Bloco

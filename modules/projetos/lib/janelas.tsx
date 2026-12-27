@@ -139,7 +139,7 @@ export function JanelaDoNome({
   permiteEstudos = false,
 }: {
   /** Nulo: projeto novo. */
-  projeto: { id: string; version: number; nome: string } | null;
+  projeto: { id: string; version: number; nome: string; descricao: string } | null;
   acionador: HTMLElement;
   aoFechar: () => void;
   aoSalvar: (id: string, nome: string, estudos: boolean) => void;
@@ -152,6 +152,7 @@ export function JanelaDoNome({
   // Um por janela aberta: salvar de novo depois de uma resposta perdida não cria outro.
   const [novoId] = useState(() => ids.novo());
   const [nome, setNome] = useState(atual?.nome ?? "");
+  const [descricao, setDescricao] = useState(atual?.descricao ?? "");
   const [estudos, setEstudos] = useState(false);
   const [conferido, setConferido] = useState(false);
   const { enviar, enviando, falha, noAr } = useEnvio();
@@ -164,20 +165,25 @@ export function JanelaDoNome({
     setConferido(true);
     if (falta) return;
     const novo = nome.trim();
-    if (atual && novo === atual.nome) return fechar();
+    if (atual && novo === atual.nome && descricao === atual.descricao) return fechar();
     const recibo = await enviar(
       atual
         ? {
             command: "editarProjeto",
             entity_id: atual.id,
             observed_version: atual.version,
-            changes: { name: { seen: atual.nome, next: novo } },
+            changes: {
+              ...(novo !== atual.nome && { name: { seen: atual.nome, next: novo } }),
+              ...(descricao !== atual.descricao && {
+                description: { seen: atual.descricao, next: descricao },
+              }),
+            },
           }
         : {
             command: "criarProjeto",
             entity_id: novoId,
             observed_version: null,
-            changes: { name: { next: novo } },
+            changes: { name: { next: novo }, description: { next: descricao } },
           },
     );
     if (!recibo) return;
@@ -191,6 +197,8 @@ export function JanelaDoNome({
       mudou={(dialogo) =>
         (dialogo?.querySelector<HTMLInputElement>('input[id$="-nome"]')?.value ?? nome) !==
           (atual?.nome ?? "") ||
+        (dialogo?.querySelector<HTMLInputElement>('input[id$="-descricao"]')?.value ??
+          descricao) !== (atual?.descricao ?? "") ||
         Boolean(
           dialogo?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked ?? estudos,
         )
@@ -212,6 +220,13 @@ export function JanelaDoNome({
         autoComplete="off"
         erro={conferido ? falta : undefined}
         onChange={(evento) => setNome(evento.currentTarget.value)}
+      />
+      <Campo
+        id={`${base}-descricao`}
+        rotulo="Descrição (opcional)"
+        value={descricao}
+        maxLength={LIMITES.descricao}
+        onChange={(evento) => setDescricao(evento.currentTarget.value)}
       />
       {permiteEstudos && !atual && (
         <Selecao

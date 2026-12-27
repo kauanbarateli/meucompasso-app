@@ -2,7 +2,7 @@
 
 import { criarOperacao, type Operacao } from "@app/cliente/dados";
 import { useCliente } from "@app/cliente/interface";
-import { Bloco, Botao } from "@app/ui";
+import { avisoSemConcluir, avisoSemServico, Bloco, Botao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { type ResumoDaReuniao, respostaResumoDaReuniao } from "../contrato.ts";
 
@@ -46,8 +46,11 @@ export function Resumo({
         avisar("");
         if (["gerando", "executando"].includes(resposta.status))
           prazo = setTimeout(() => void carregar(), 2000);
-      } catch {
-        if (!cancelado) avisar("Não foi possível carregar o resumo. Confira sua conexão.");
+      } catch (causa) {
+        if (!cancelado)
+          avisar(
+            avisoSemServico("Não foi possível carregar o resumo. Confira sua conexão.", causa),
+          );
       }
     }
     void carregar();
@@ -92,8 +95,8 @@ export function Resumo({
       if (recibo.result !== "applied")
         informar(recibo.message ?? "Não foi possível alterar o resumo.");
       reler((n) => n + 1);
-    } catch {
-      informar("Sem resposta. Confira a conexão e tente novamente.");
+    } catch (causa) {
+      informar(avisoSemConcluir("Sem resposta. Confira a conexão e tente novamente.", causa));
     } finally {
       emCurso.current = false;
       ocupar(false);

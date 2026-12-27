@@ -1,7 +1,7 @@
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useProtegerRascunho } from "@app/cliente/interface";
 import { criarOperacoesPrivadas } from "@app/cliente/privadas";
-import { Botao, Campo, PerguntaDeDescarte, Selecao } from "@app/ui";
+import { avisoSemConcluir, Botao, Campo, PerguntaDeDescarte, Selecao } from "@app/ui";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { SituacaoDoCofre } from "../contrato.ts";
@@ -89,7 +89,10 @@ export function TrocaDoCofre({
           setErro(
             falha instanceof FalhaDeDados && falha.codigo === "sem_permissao"
               ? "Não foi possível conferir. Verifique os dados ou aguarde para tentar de novo."
-              : "Não foi possível concluir. Confira a conexão e tente de novo.",
+              : avisoSemConcluir(
+                  "Não foi possível concluir. Confira a conexão e tente de novo.",
+                  falha,
+                ),
           );
         }
       })

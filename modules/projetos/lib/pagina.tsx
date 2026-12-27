@@ -1,6 +1,14 @@
 /** A página de um projeto: o que falta, as datas e as tarefas dele. */
-import { useJanelaAberta } from "@app/cliente/interface";
-import { AcaoDoCabecalho, Bloco, Botao, Esqueleto, Icone, TelaEstado } from "@app/ui";
+import { useConsulta, useJanelaAberta } from "@app/cliente/interface";
+import {
+  AcaoDoCabecalho,
+  avisoSemServico,
+  Bloco,
+  Botao,
+  Esqueleto,
+  Icone,
+  TelaEstado,
+} from "@app/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { fraseDasCanceladas } from "../dominio.ts";
 import {
@@ -100,6 +108,15 @@ function Aberto({
   proporCurso?: ((id: string, nome: string) => void) | undefined;
 }) {
   const { projeto, tarefas, semProjeto, hoje } = lido;
+  const perfil = useConsulta<{ name: string }>("perfilDaConta", {
+    validade: 60_000,
+    mudaComDia: false,
+  });
+  const conta = useConsulta<{ nome: string }>("minhaConta", {
+    validade: 60_000,
+    mudaComDia: false,
+  });
+  const responsavel = perfil.dados?.name ?? conta.dados?.nome;
   const janela = useJanelaAberta<{ de: Janela; acionador: HTMLElement }>();
   const abrir = (de: Janela) => (evento: { currentTarget: HTMLElement }) => {
     aoMudarJanela(true);
@@ -162,6 +179,7 @@ function Aberto({
           >
             <FrenteDaPasta projeto={projeto} arquivada={projeto.arquivado} />
           </div>
+          {projeto.descricao && <p className="projetos-descricao">{projeto.descricao}</p>}
           {canceladas && <p className="projetos-nota">{canceladas}</p>}
           {projeto.arquivado && <p role="status">Arquivado. As tarefas continuam onde estão.</p>}
           <dl className="projetos-datas">
@@ -169,6 +187,12 @@ function Aberto({
             <dd>{diaPorExtenso(projeto.inicio)}</dd>
             <dt>Próxima entrega</dt>
             <dd>{projeto.proxima ? diaPorExtenso(projeto.proxima) : "Sem prazo"}</dd>
+            {responsavel && (
+              <>
+                <dt>Responsável</dt>
+                <dd>{responsavel}</dd>
+              </>
+            )}
           </dl>
           <div className="projetos-acoes">
             {!projeto.arquivado && (
@@ -210,41 +234,42 @@ function Aberto({
             </p>
           )}
         </section>
-        <Bloco titulo="Tarefas do projeto" icone="tarefas" className="projetos-tarefas">
-          {tarefas.length === 0 ? (
-            <p className="projetos-vazio">Nenhuma tarefa neste projeto.</p>
-          ) : (
-            <ul className="projetos-linhas">
-              {tarefas.map((tarefa) => (
-                <LinhaDeTarefa
-                  key={tarefa.id}
-                  tarefa={tarefa}
-                  hoje={hoje}
-                  ocupada={enviando}
-                  concluir={(alvo) => void concluir(alvo)}
-                  desligar={(alvo) => void desligar(alvo, projeto.id)}
-                />
-              ))}
-            </ul>
-          )}
-          {falha && (
-            <p role="alert" className="erro">
-              {falha}
-            </p>
-          )}
-          {!projeto.arquivado && (
-            <Botao variante="texto" className="projetos-adicionar" onClick={abrir("ligar")}>
-              <Icone nome="mais" tamanho={16} />
-              Adicionar tarefa
-            </Botao>
-          )}
-        </Bloco>
+        <div className="projetos-conteudo">
+          <Bloco titulo="Tarefas do projeto" icone="tarefas" className="projetos-tarefas">
+            {tarefas.length === 0 ? (
+              <p className="projetos-vazio">Nenhuma tarefa neste projeto.</p>
+            ) : (
+              <ul className="projetos-linhas">
+                {tarefas.map((tarefa) => (
+                  <LinhaDeTarefa
+                    key={tarefa.id}
+                    tarefa={tarefa}
+                    hoje={hoje}
+                    ocupada={enviando}
+                    concluir={(alvo) => void concluir(alvo)}
+                    desligar={(alvo) => void desligar(alvo, projeto.id)}
+                  />
+                ))}
+              </ul>
+            )}
+            {falha && (
+              <p role="alert" className="erro">
+                {falha}
+              </p>
+            )}
+            {!projeto.arquivado && (
+              <Botao variante="texto" className="projetos-adicionar" onClick={abrir("ligar")}>
+                <Icone nome="mais" tamanho={16} />
+                Adicionar tarefa
+              </Botao>
+            )}
+          </Bloco>
+          <ItensLigados projeto={projeto.id} arquivado={projeto.arquivado} />
+        </div>
       </div>
 
       {lido.indisponiveis?.includes("clickup") && <p role="status">ClickUp indisponível</p>}
       <HistoricoDeDelegacoes key={projeto.id} projeto={projeto.id} Retorno={Retorno} />
-
-      <ItensLigados projeto={projeto.id} arquivado={projeto.arquivado} />
       {janela.montar((aberta, fechar) => {
         const encerrar = () => {
           fechar();
@@ -311,12 +336,15 @@ function HistoricoDeDelegacoes({
 }) {
   const [retorno, definirRetorno] = useState<RetornoDeDelegacao | null>(null);
   const [cursores, definirCursores] = useState<(string | null)[]>([null]);
-  const { lido, erro, reler } = useHistoricoDeDelegacoes(projeto, cursores.at(-1) ?? null);
+  const { lido, erro, causa, reler } = useHistoricoDeDelegacoes(projeto, cursores.at(-1) ?? null);
   return (
     <Bloco titulo="Delegações" icone="tarefas">
       {erro && (
         <AvisoDeFalha
-          texto="Não foi possível carregar as delegações. Confira a conexão."
+          texto={avisoSemServico(
+            "Não foi possível carregar as delegações. Confira a conexão.",
+            causa,
+          )}
           tentar={reler}
         />
       )}

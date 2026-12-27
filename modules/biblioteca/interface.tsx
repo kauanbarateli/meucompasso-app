@@ -5,6 +5,7 @@ import { useCliente } from "@app/cliente/interface";
 import {
   AcaoDoCabecalho,
   type Aviso,
+  avisoSemConcluir,
   Bloco,
   Botao,
   Esqueleto,
@@ -23,7 +24,12 @@ import {
   useRef,
   useState,
 } from "react";
-import type { NotasDasObras, ObraAssistida, ResumoBiblioteca } from "./contrato.ts";
+import {
+  type NotasDasObras,
+  type ObraAssistida,
+  type ResumoBiblioteca,
+  respostaNotasDasObras,
+} from "./contrato.ts";
 import {
   consultaDoBloco,
   erroDeLeitura,
@@ -350,7 +356,9 @@ export function Biblioteca({
   noLivro: NoLivro,
   noVideo: NoVideo,
   trechoDaNota: Trecho,
+  criarNota: CriarNota,
 }: {
+  criarNota?: ComponentType<{ aoFechar: (id: string | null) => void }> | undefined;
   /** Encaixe junto do livro aberto. Quem monta o aplicativo diz o que entra. */
   noLivro?: ComponentType<{ livro: { id: string } }> | undefined;
   /** O mesmo, em cada série e filme. */
@@ -366,8 +374,15 @@ export function Biblioteca({
     notas: NotasDasObras;
     acionador: HTMLButtonElement;
     abertura: number;
+    notaInicial?: string;
   }>();
-  const { ids } = useCliente();
+  const [novaNota, setNovaNota] = useState<{
+    obra: ObraComNotas;
+    acionador: HTMLButtonElement;
+    componente: ComponentType<{ aoFechar: (id: string | null) => void }>;
+  }>();
+  const CriarNotaAberta = novaNota?.componente;
+  const { ids, dados: porta } = useCliente();
   const [acaoDeVideo, setAcaoDeVideo] = useState<AcaoDeVideo & { abertura: number }>();
   const [desfazivel, setDesfazivel] = useState<Desfazivel>();
   const retorno = useRef<HTMLButtonElement>(null);
@@ -502,8 +517,11 @@ export function Biblioteca({
       }
       guardouVideo(recibo, comando);
       return true;
-    } catch {
-      avisar("Não foi possível salvar. Confira a conexão e tente de novo.", "erro");
+    } catch (causa) {
+      avisar(
+        avisoSemConcluir("Não foi possível salvar. Confira a conexão e tente de novo.", causa),
+        "erro",
+      );
       return false;
     }
   }
@@ -563,18 +581,29 @@ export function Biblioteca({
       void historico.reler();
       avisar("Registro restaurado.");
       retorno.current?.focus();
-    } catch {
-      avisar("Não foi possível desfazer. Confira a conexão e tente de novo.", "erro");
+    } catch (causa) {
+      avisar(
+        avisoSemConcluir("Não foi possível desfazer. Confira a conexão e tente de novo.", causa),
+        "erro",
+      );
     }
   }
 
   return (
     <div className="biblioteca-tela" ref={tela}>
       <header className="biblioteca-titulo">
-        <h1 ref={titulo} tabIndex={-1}>
-          Biblioteca
-        </h1>
+        <div>
+          <h1 ref={titulo} tabIndex={-1}>
+            Biblioteca
+          </h1>
+          <p>Livros, filmes e séries</p>
+        </div>
         <AcaoDoCabecalho />
+        {dados && (
+          <Botao onClick={abrir}>
+            <Icone nome="mais" tamanho={16} /> Adicionar livro
+          </Botao>
+        )}
         {dados && (
           <Botao
             variante="suave"
@@ -632,6 +661,20 @@ export function Biblioteca({
               <>
                 <LivroAtual
                   livro={livro}
+                  acaoExtra={
+                    CriarNota && (
+                      <Botao
+                        variante="suave"
+                        onClick={({ currentTarget }) => {
+                          const obra = comNotas(livro.id);
+                          if (obra)
+                            setNovaNota({ obra, acionador: currentTarget, componente: CriarNota });
+                        }}
+                      >
+                        Nova nota
+                      </Botao>
+                    )
+                  }
                   registrar={({ currentTarget }) =>
                     abrirJanela({ tipo: "leitura", livro, acionador: currentTarget })
                   }
@@ -648,6 +691,33 @@ export function Biblioteca({
             )}
           </Bloco>
           <RitmoDeLeitura semana={dados.semana} />
+          {!estante.dados && Boolean(estante.erro) && (
+            <Bloco titulo="Filmes e séries" className="biblioteca-largura-toda">
+              <FalhaNaBiblioteca erro={estante.erro} reler={estante.tentarDeNovo} />
+            </Bloco>
+          )}
+          {videos.length > 0 && (
+            <FilmesESeries
+              obras={videos}
+              noVideo={NoVideo}
+              ocupado={enviando}
+              abrirNotas={notas.dados ? abrirNotas : undefined}
+              abrir={abrirVideo}
+              marcar={(obra, acionador) => void marcar(obra, acionador)}
+              concluir={(obra) => void mandarVideo(mudarSituacao(obra, "concluido"))}
+              className={emFoco ? "" : "biblioteca-largura-toda"}
+            />
+          )}
+          {emFoco && (
+            <div className={videos.length ? "" : "biblioteca-largura-toda"}>
+              <BlocoDaNota
+                ligacao={emFoco}
+                total={ligacoes.filter(({ obra }) => obra.id === emFoco.obra.id).length}
+                trecho={Trecho}
+                abrirTodas={(acionador) => abrirNotas(emFoco.obra.id, acionador)}
+              />
+            </div>
+          )}
           {livro && (
             <Bloco
               titulo="Histórico de leitura"
@@ -741,33 +811,6 @@ export function Biblioteca({
               )}
             </Bloco>
           )}
-          {!estante.dados && Boolean(estante.erro) && (
-            <Bloco titulo="Filmes e séries" className="biblioteca-largura-toda">
-              <FalhaNaBiblioteca erro={estante.erro} reler={estante.tentarDeNovo} />
-            </Bloco>
-          )}
-          {videos.length > 0 && (
-            <FilmesESeries
-              obras={videos}
-              noVideo={NoVideo}
-              ocupado={enviando}
-              abrirNotas={notas.dados ? abrirNotas : undefined}
-              abrir={abrirVideo}
-              marcar={(obra, acionador) => void marcar(obra, acionador)}
-              concluir={(obra) => void mandarVideo(mudarSituacao(obra, "concluido"))}
-              className={emFoco ? "" : "biblioteca-largura-toda"}
-            />
-          )}
-          {emFoco && (
-            <div className={videos.length ? "" : "biblioteca-largura-toda"}>
-              <BlocoDaNota
-                ligacao={emFoco}
-                total={ligacoes.filter(({ obra }) => obra.id === emFoco.obra.id).length}
-                trecho={Trecho}
-                abrirTodas={(acionador) => abrirNotas(emFoco.obra.id, acionador)}
-              />
-            </div>
-          )}
           {desfazivel && (
             <div className="biblioteca-desfazer biblioteca-largura-toda">
               <span role="status">{DESFAZER[desfazivel.tipo].pergunta}</span>
@@ -804,12 +847,37 @@ export function Biblioteca({
         </div>
       )}
       <Avisos origem={retorno} aviso={aviso} dispensar={() => setAviso(null)} />
+      {novaNota && CriarNotaAberta && (
+        <CriarNotaAberta
+          aoFechar={(id) => {
+            const anterior = novaNota;
+            setNovaNota(undefined);
+            if (!id) return;
+            void porta
+              .consultar("notasDasObras")
+              .then((valor) => {
+                const lidas = respostaNotasDasObras.parse(valor);
+                setJanelaDeNotas({
+                  obra: anterior.obra,
+                  acionador: anterior.acionador,
+                  notas: lidas,
+                  notaInicial: id,
+                  abertura: ++aberturas.current,
+                });
+              })
+              .catch(() =>
+                avisar("Nota salva. Abra Notas para encontrá-la e ligue-a à obra depois.", "erro"),
+              );
+          }}
+        />
+      )}
       {janelaDeNotas && (
         <JanelaDeNotas
           key={janelaDeNotas.abertura}
           alvo={janelaDeNotas}
           obra={janelaDeNotas.obra}
           notas={janelaDeNotas.notas}
+          notaInicial={janelaDeNotas.notaInicial}
           retorno={retorno}
           fechou={() => setJanelaDeNotas((atual) => (atual === janelaDeNotas ? undefined : atual))}
           salvou={guardouVideo}

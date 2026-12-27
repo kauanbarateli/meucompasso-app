@@ -8,6 +8,7 @@ import { type Centavos, formatarReais } from "@app/base/dinheiro";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta } from "@app/cliente/interface";
 import {
+  avisoSemConcluir,
   avisoSemServico,
   Bloco,
   Botao,
@@ -33,9 +34,8 @@ export type JanelaDaOrigem = (pedido: {
 }) => ReactNode;
 
 const CONSULTA = "propostasDoAssistente";
-const SEM_RESPOSTA = avisoSemServico(
-  "Sem resposta. Confira a conexão com a internet e tente de novo.",
-);
+const fraseDaFalha = (erro: unknown) =>
+  avisoSemConcluir("Sem resposta. Confira a conexão com a internet e tente de novo.", erro);
 const QUEM: Record<string, string> = {
   "agente-claude-code": "Proposta pelo Claude Code",
   "agente-codex": "Proposta pelo Codex",
@@ -205,8 +205,8 @@ export function AcoesPropostas({
         return avisar(recibo.message ?? "A proposta mudou. Confira e tente de novo.");
       abrirJanela(null);
       confirmar(feito);
-    } catch {
-      avisar(SEM_RESPOSTA);
+    } catch (causa) {
+      avisar(fraseDaFalha(causa));
     } finally {
       emCurso.current = false;
       ocupar(null);
@@ -220,8 +220,10 @@ export function AcoesPropostas({
         await cliente.dados.consultar(CONSULTA, { revelar: proposta.id }, { somenteServico: true }),
       );
       revelar(dados.proposals.find((item) => item.id === proposta.id) ?? null);
-    } catch {
-      avisar(SEM_RESPOSTA);
+    } catch (causa) {
+      avisar(
+        avisoSemServico("Sem resposta. Confira a conexão com a internet e tente de novo.", causa),
+      );
     }
   }
 

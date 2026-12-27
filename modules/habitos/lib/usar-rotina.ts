@@ -3,6 +3,7 @@
 import type { DiaCivil } from "@app/base/tempo";
 import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
 import { useCliente, useConsulta, useDiaDeHoje, useMemoriaDaConta } from "@app/cliente/interface";
+import { avisoSemConcluir } from "@app/ui";
 import { useEffect, useRef } from "react";
 import { campoDoDia, respostaRotina } from "../contrato.ts";
 import {
@@ -119,7 +120,10 @@ export function useRotina({ soHoje = false } = {}) {
     const frase =
       causa instanceof FalhaDeDados && causa.codigo === "sem_sessao"
         ? causa.message
-        : `Não foi possível ${querido.marcado ? "marcar" : "desmarcar"}. Confira a conexão e tente de novo.`;
+        : avisoSemConcluir(
+            `Não foi possível ${querido.marcado ? "marcar" : "desmarcar"}. Confira a conexão e tente de novo.`,
+            causa,
+          );
     queridos.set(chave, { ...querido, parado, aviso: frase });
   }
 

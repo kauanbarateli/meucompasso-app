@@ -21,6 +21,7 @@ import {
   ehDeProjeto,
   itensDoProjeto,
   leituraDosProjetosDoMotor,
+  materiaisRecentesNoAparelho,
   projetoDaTarefa,
   projetos,
   projetosDasTarefas,
@@ -68,6 +69,7 @@ const INTEIRAS: Record<string, Local> = {
 };
 /** Trazem registros de outros módulos, que a cópia só tem em parte: com rede, vale o serviço. */
 const DOS_REGISTROS: Record<string, Local> = {
+  materiaisRecentes: (leitura) => materiaisRecentesNoAparelho(leitura, REGISTRO),
   itensDoProjeto: (leitura, { id = "", tipo }) => itensDoProjeto(leitura, { id, tipo }, REGISTRO),
   registrosVinculaveis: (leitura, { id = "", tipo }) =>
     registrosVinculaveis(leitura, { id, tipo }, REGISTRO),
@@ -162,7 +164,7 @@ export function ligarProjetosAoMotor<Porta extends PortaDeDados & { retomar?(): 
     motor,
     aceitaDadosLocais,
     comandos: catalogoLocalDeProjetos,
-    temTexto: (changes) => Object.hasOwn(changes, "name"),
+    temTexto: (changes) => Object.hasOwn(changes, "name") || Object.hasOwn(changes, "description"),
     textoParado: "Há uma mudança deste projeto esperando você em Envio deste Mac.",
     espera: (p, visao) =>
       (p.command === "vincularTarefa" && criacaoPresa(visao, p.entityId)) ||

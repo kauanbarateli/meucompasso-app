@@ -202,3 +202,19 @@ export const respostaDoRegistro = z
     ),
   })
   .nullable();
+
+/** O serviço só devolve materiais cujo original ainda está acessível. */
+export const respostaDosMateriaisRecentes = z.object({
+  materiais: z
+    .array(
+      z.object({
+        id,
+        projeto: z.string(),
+        origem: z.string(),
+        icone: z.string(),
+        titulo: z.string(),
+        destino: z.string(),
+      }),
+    )
+    .max(3),
+});

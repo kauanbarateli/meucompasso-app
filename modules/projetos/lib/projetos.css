@@ -526,3 +526,32 @@ button.projetos-cartao {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.projetos-entregas-materiais {
+  display: grid;
+  grid-template-columns: minmax(0, 695fr) minmax(0, 443fr);
+  gap: var(--mc-space-18);
+}
+@media (max-width: 720px) {
+  .projetos-entregas-materiais {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.projetos-conteudo {
+  display: grid;
+  gap: var(--mc-space-18);
+  min-width: 0;
+}
+.projetos-descricao {
+  justify-self: start;
+  overflow-wrap: anywhere;
+  font: var(--mc-type-chamada);
+}
+
+.projetos-cartao-descricao {
+  color: var(--mc-texto-apoio);
+  font: var(--mc-type-legenda);
+  text-align: center;
+  overflow-wrap: anywhere;
+}

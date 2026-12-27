@@ -334,7 +334,10 @@ function JanelaDeProjeto({
       {!consulta.dados && !consulta.erro && <p role="status">Carregando projetos…</p>}
       {consulta.erro && (
         <p role="alert">
-          {avisoSemServico("Não foi possível carregar projetos. Conecte-se e tente novamente.")}
+          {avisoSemServico(
+            "Não foi possível carregar projetos. Conecte-se e tente novamente.",
+            consulta.erro,
+          )}
         </p>
       )}
       {consulta.dados?.items.length === 0 && <p>Não há projetos disponíveis.</p>}

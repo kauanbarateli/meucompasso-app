@@ -299,7 +299,8 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
         const perdeu = edicao.current();
         const incerta = trocaIncerta.current;
         const trocando = passoAtual.current === "trocar";
-        interromper();
+        // Inatividade pertence a esta aba; uma edição ativa em outra não é interrompida.
+        interromper(false, false);
         if (perdeu) setAviso("O Cofre foi bloqueado e a edição não salva foi perdida.");
         else if (incerta)
           setAviso(
@@ -409,7 +410,7 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
     });
   }
 
-  function interromper(notificar = true) {
+  function interromper(notificar = true, consultarServico = true) {
     foco.limpar();
     setPergunta(null);
     if (notificar && abertoAtual.current) canalDeBloqueio.current?.postMessage("bloquear");
@@ -420,7 +421,7 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
     const anterior = abertoAtual.current;
     abertoAtual.current = null;
     anterior?.controle.abort();
-    if (anterior)
+    if (anterior && consultarServico)
       void criarOperacoesPrivadas(anterior.conta)
         .executar("bloquearCofre", {
           vault_id: anterior.cofre,
@@ -439,7 +440,7 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
     setSalva(false);
     setOcupado(false);
     setPasso("bloqueado");
-    void situacao.revalidar();
+    if (consultarServico) void situacao.revalidar();
   }
 
   async function executar(acao: (sinal: AbortSignal) => Promise<void>) {
@@ -682,6 +683,7 @@ export function TelaDoCofre({ observarFoco }: { observarFoco?: (temCampo: boolea
     <div
       className="cofre-tela"
       data-assistente="fechado"
+      data-sem-retorno-de-foco
       ref={foco.regiao}
       onFocusCapture={foco.aoFocar}
     >

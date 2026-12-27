@@ -96,6 +96,7 @@ export function RecorteNativo({
       definirAviso(
         avisoSemServico(
           "Sem internet. A imagem escolhida espera a conexão voltar.",
+          undefined,
           "A imagem escolhida espera o serviço voltar.",
         ),
       );

@@ -60,7 +60,7 @@ import {
 } from "@app/estudos/interface";
 import { blocoDeContasAPagar, blocoDeOrcamento, TelaFinancas } from "@app/financas/interface";
 import { blocoDeHabitos, TelaHabitos } from "@app/habitos/interface";
-import { TelaNotas, TrechoDaNota } from "@app/notas/interface";
+import { CriarNotaRapida, TelaNotas, TrechoDaNota } from "@app/notas/interface";
 import {
   AjustesDeAreas,
   type BlocoDoPainel,
@@ -174,12 +174,15 @@ const obrasDaNota = {
   Acao: ({ nota }: { nota: { id: string } }) =>
     createElement(SeAtiva, { modulo: "biblioteca" }, createElement(ObrasDaNota, { nota })),
 };
-const TelaDaBiblioteca = () =>
-  createElement(Biblioteca, {
+const TelaDaBiblioteca = () => {
+  const { desativadas } = useAreas();
+  return createElement(Biblioteca, {
     noLivro: ProjetosNoLivro,
     noVideo: ProjetosNoVideo,
     trechoDaNota: TrechoNaBiblioteca,
+    criarNota: desativadas.has("notas") ? undefined : CriarNotaRapida,
   });
+};
 export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
   campoDoProjetoSeAtivo,
   {
@@ -207,16 +210,17 @@ export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [
 ];
 export const COLUNA_DAS_TAREFAS = colunaDoProjeto;
 /** Onde cada tipo de aviso abre o seu item. */
-const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> = {
-  tarefa: { tela: ENDERECOS.tarefas, parametro: "tarefa" },
-  contaapagar: { tela: ENDERECOS.financas, parametro: "conta", rotulo: "Abrir conta" },
-  compromisso: { tela: ENDERECOS.agenda, parametro: "semana", rotulo: "Abrir na Agenda" },
-  regrapessoal: {
-    tela: "/ajustes/inteligencia-artificial",
-    parametro: "regra",
-    rotulo: "Abrir nos Ajustes",
-  },
-};
+export const ITENS_COM_AVISO: Record<string, { tela: string; parametro: string; rotulo?: string }> =
+  {
+    tarefa: { tela: ENDERECOS.tarefas, parametro: "tarefa" },
+    contaapagar: { tela: ENDERECOS.financas, parametro: "conta", rotulo: "Abrir conta" },
+    compromisso: { tela: ENDERECOS.agenda, parametro: "semana", rotulo: "Abrir na Agenda" },
+    regrapessoal: {
+      tela: "/ajustes/inteligencia-artificial",
+      parametro: "regra",
+      rotulo: "Abrir nos Ajustes",
+    },
+  };
 export const enderecoDoItem = (tipo: string) => ITENS_COM_AVISO[tipo] ?? null;
 
 export const SinoDaCasca = () =>
@@ -332,7 +336,7 @@ export const CAPTURAS: TelaRegistrada = {
   Tela: TelaDasCapturas,
 };
 /** Os comandos que os módulos declaram. O Cofre não declara nenhum. */
-const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
+export const COMANDOS_DECLARADOS: readonly ComandoDeTeclado[] = [
   ...COMANDOS_DA_CAPTURA,
   ...COMANDOS_DAS_TAREFAS,
   ...COMANDOS_DAS_NOTAS,

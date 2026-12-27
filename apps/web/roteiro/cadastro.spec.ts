@@ -1051,15 +1051,25 @@ for (const caso of [
   for (const chegou of [true, false]) {
     test(`primeiro acesso cria ${caso.tipo} sem duplicar quando o envio ${chegou ? "chegou" : "não chegou"}`, async ({
       page,
+      app,
     }) => {
       const pessoa = await cadastrar(page);
       const enviados = envios(page);
+      let vencimento = "";
+      if (caso.tipo === "Conta") {
+        const resposta = await page.request.get("/api/v1/consultas/contasDoMes", {
+          headers: app.cabecalhos(),
+        });
+        expect(resposta.ok()).toBe(true);
+        const { hoje } = (await resposta.json()).data;
+        vencimento = `${hoje.slice(0, 7)}-01`;
+      }
       const preencherRegistro = async () => {
         await page.getByRole("button", { name: caso.tipo, exact: true }).click();
         await page.getByLabel(caso.campo, { exact: true }).fill(caso.texto);
         if (caso.tipo === "Conta") {
           await page.getByLabel("Valor", { exact: true }).fill("25,00");
-          await page.getByLabel("Vencimento", { exact: true }).fill("2027-03-20");
+          await page.getByLabel("Vencimento", { exact: true }).fill(vencimento);
         }
         await expect(previa(page)).toContainText(caso.texto);
       };
@@ -1149,4 +1159,165 @@ for (const tema of ["light", "dark"] as const) {
       );
     });
   }
+}
+
+test("sem rede, corrigir o primeiro registro salva só o texto novo", async ({ page }) => {
+  await cadastrar(page);
+  await page.getByRole("button", { name: "Nota", exact: true }).click();
+  const campo = page.getByLabel("Título da nota");
+  await campo.fill("Nota sintética antiga");
+  await page.route(COMANDOS, (rota) => rota.abort("internetdisconnected"), { times: 1 });
+  await salvar(page);
+  await expect(page.locator(".primeiro-registro").getByRole("alert")).toBeVisible();
+  await campo.fill("Nota sintética corrigida");
+  await salvar(page);
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  await page.goto("/notas");
+  await expect(page.getByText("Nota sintética corrigida", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Nota sintética antiga", { exact: true })).toHaveCount(0);
+});
+
+for (const outraAba of [false, true]) {
+  test(`envio anterior que chegou avisa sobre texto diferente ${outraAba ? "na aba copiada" : "após recarregar"}`, async ({
+    page,
+    context,
+  }) => {
+    await cadastrar(page);
+    await page.getByRole("button", { name: "Nota", exact: true }).click();
+    await page.getByLabel("Título da nota").fill("Nota sintética original");
+    await page.route(
+      COMANDOS,
+      async (rota) => {
+        const resposta = await rota.fetch();
+        await resposta.body();
+        await rota.abort("connectionfailed");
+      },
+      { times: 1 },
+    );
+    await salvar(page);
+    await expect(page.locator(".primeiro-registro").getByRole("alert")).toBeVisible();
+    let atual = page;
+    if (outraAba) {
+      const guardado = await page.evaluate(() =>
+        sessionStorage.getItem("primeiro-acesso.envio.nota"),
+      );
+      expect(guardado).toBeTruthy();
+      atual = await context.newPage();
+      await atual.goto("/primeiro-acesso");
+      await atual.evaluate(
+        (valor) => sessionStorage.setItem("primeiro-acesso.envio.nota", valor as string),
+        guardado,
+      );
+    } else {
+      await page.reload();
+    }
+    await atual.getByRole("button", { name: "Nota", exact: true }).click();
+    await atual.getByLabel("Título da nota").fill("Nota sintética diferente");
+    await salvar(atual);
+    await expect(atual.locator(".primeiro-registro").getByRole("alert")).toContainText(
+      "O envio anterior já tinha chegado, com outro texto.",
+    );
+    await salvar(atual);
+    await expect(atual).toHaveURL(ENDERECOS.painel);
+    await atual.goto("/notas");
+    await expect(atual.getByText("Nota sintética original", { exact: true })).toHaveCount(1);
+    await expect(atual.getByText("Nota sintética diferente", { exact: true })).toHaveCount(1);
+  });
+}
+
+for (const primeiro of ["Tarefa", "Nota"] as const) {
+  test(`salvar ${primeiro} preserva o texto do outro tipo`, async ({ page }) => {
+    await cadastrar(page);
+    await titulo(page).fill("Tarefa sintética preservada");
+    await page.getByRole("button", { name: "Nota", exact: true }).click();
+    await page.getByLabel("Título da nota").fill("Nota sintética preservada");
+    if (primeiro === "Tarefa")
+      await page.getByRole("button", { name: "Tarefa", exact: true }).click();
+    await salvar(page);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Salvo. Os outros textos continuam aqui" }),
+    ).toBeVisible();
+    await expect(
+      primeiro === "Tarefa" ? titulo(page) : page.getByLabel("Título da nota"),
+    ).toHaveValue("");
+    await page
+      .getByRole("button", { name: primeiro === "Tarefa" ? "Nota" : "Tarefa", exact: true })
+      .click();
+    await expect(
+      primeiro === "Tarefa" ? page.getByLabel("Título da nota") : titulo(page),
+    ).toHaveValue(
+      primeiro === "Tarefa" ? "Nota sintética preservada" : "Tarefa sintética preservada",
+    );
+    await salvar(page);
+    await expect(page).toHaveURL(ENDERECOS.painel);
+  });
+}
+
+test("primeiro registro salva mesmo com identificador ilegível", async ({ page }) => {
+  await cadastrar(page);
+  await page.evaluate(() => sessionStorage.setItem("primeiro-acesso.envio.nota", "{inválido"));
+  await page.getByRole("button", { name: "Nota", exact: true }).click();
+  await page.getByLabel("Título da nota").fill("Nota sintética com armazenamento inválido");
+  await salvar(page);
+  await expect(page).toHaveURL(ENDERECOS.painel);
+});
+
+test("fazer depois esquece os identificadores dos primeiros envios", async ({ page }) => {
+  await cadastrar(page);
+  await page.evaluate(() => sessionStorage.setItem("primeiro-acesso.envio.nota", "pendente"));
+  await page.getByRole("button", { name: "Fazer depois" }).click();
+  await expect(page).toHaveURL(ENDERECOS.painel);
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("primeiro-acesso.envio.nota")),
+  ).toBeNull();
+});
+
+test("primeiro registro salva com armazenamento de sessão bloqueado", async ({ page }) => {
+  await cadastrar(page);
+  await page.evaluate(() => {
+    const bloquear = () => {
+      throw new DOMException("Bloqueado", "SecurityError");
+    };
+    Object.defineProperty(window, "sessionStorage", { configurable: true, get: bloquear });
+  });
+  await page.getByRole("button", { name: "Nota", exact: true }).click();
+  await page.getByLabel("Título da nota").fill("Nota sintética sem armazenamento");
+  await salvar(page);
+  await expect(page).toHaveURL(ENDERECOS.painel);
+});
+
+for (const caso of [
+  { tipo: "Tarefa", campo: "Título da tarefa" },
+  { tipo: "Leitura", campo: "Título do livro" },
+  { tipo: "Conta", campo: "Nome da conta" },
+  { tipo: "Nota", campo: "Título da nota" },
+  { tipo: "Hábito", campo: "Nome do hábito" },
+] as const) {
+  test(`${caso.tipo} oferece o link quando há novo aceite`, async ({ page }) => {
+    await cadastrar(page);
+    await page.getByRole("button", { name: caso.tipo, exact: true }).click();
+    await page.getByLabel(caso.campo, { exact: true }).fill("Registro sintético para aceite");
+    if (caso.tipo === "Conta") {
+      await page.getByLabel("Valor", { exact: true }).fill("25,00");
+      await page.getByLabel("Vencimento", { exact: true }).fill("2027-03-20");
+    }
+    await page.route(
+      COMANDOS,
+      (rota) =>
+        rota.fulfill({
+          status: 403,
+          json: {
+            error: { code: "aceite_pendente", message: "Leia e aceite os textos para continuar." },
+          },
+        }),
+      { times: 1 },
+    );
+    await salvar(page);
+    const link = page.getByRole("link", { name: "Ler e aceitar os textos" });
+    await expect(link).toHaveAttribute("href", "/aceite");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(page.getByLabel(caso.campo, { exact: true })).toHaveValue(
+      "Registro sintético para aceite",
+    );
+  });
 }

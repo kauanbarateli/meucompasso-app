@@ -30,7 +30,7 @@ import "./perguntar.css";
 type Estado =
   | { tipo: "inicio" }
   | { tipo: "carregando" }
-  | { tipo: "falha" }
+  | { tipo: "falha"; causa?: unknown }
   | { tipo: "resposta"; dados: RespostaDoDia }
   | { tipo: "livre"; texto: string; original: string }
   | { tipo: "conversas" };
@@ -180,8 +180,8 @@ function Janela({
         ),
       );
       setEstado({ tipo: "resposta", dados });
-    } catch {
-      setEstado({ tipo: "falha" });
+    } catch (causa) {
+      setEstado({ tipo: "falha", causa });
     }
   }
   const ir = (endereco: string) => {
@@ -264,7 +264,7 @@ function Janela({
               <span>O que falta fazer hoje?</span>
               <Icone nome="seta" tamanho={20} />
             </button>
-            <AvisoDasFontes ajustes={ajustes.dados} />
+            {(ajustes.dados || !semInternet) && <AvisoDasFontes ajustes={ajustes.dados} />}
             <form
               className="assistente-livre"
               onSubmit={(evento) => {
@@ -324,6 +324,7 @@ function Janela({
                 <p>
                   {avisoSemServico(
                     "Não foi possível consultar. Confira a internet e tente de novo.",
+                    estado.causa,
                   )}
                 </p>
                 <Botao variante="contorno" onClick={() => void perguntar(pergunta)}>

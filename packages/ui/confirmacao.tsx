@@ -131,6 +131,7 @@ function recadoDe(
       tom: "neutro",
       texto: avisoSemServico(
         "Sem conexão. Nada é enviado agora nem fica na fila.",
+        undefined,
         "Nada é enviado agora nem fica na fila.",
       ),
     };

@@ -293,6 +293,7 @@ const SOBRE_O_ACESSO = new Set([
  * sozinhas. Uma prova confere esta lista com o registro dos módulos.
  */
 const CONSULTAS_SO_SOZINHAS: ReadonlySet<string> = new Set([
+  "materiaisRecentes",
   "arquivosGoogle",
   "eventosDoGoogle",
   "fotoDoParticipante",

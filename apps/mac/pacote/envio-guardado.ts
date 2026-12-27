@@ -161,6 +161,7 @@ export function criarEnvioGuardado({
         "sem_armazem",
         avisoSemServico(
           "Sem internet, e este Mac não conseguiu guardar. Copie o texto antes de fechar a janela.",
+          undefined,
           "Este Mac não conseguiu guardar. Copie o texto antes de fechar a janela.",
         ),
       );

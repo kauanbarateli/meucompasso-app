@@ -15,6 +15,7 @@ import {
   useProtegerRascunho,
 } from "@app/cliente/interface";
 import {
+  avisoSemServico,
   Botao,
   Campo,
   Dialogo,
@@ -945,7 +946,10 @@ export function SessaoDoPlano({
         <p role="alert">
           {registros.erro instanceof FalhaDeDados && registros.erro.codigo === "sem_permissao"
             ? "Você não tem permissão para ver a sessão."
-            : "Não foi possível carregar a sessão. Confira a conexão."}{" "}
+            : avisoSemServico(
+                "Não foi possível carregar a sessão. Confira a conexão.",
+                registros.erro,
+              )}{" "}
           <Botao variante="texto" onClick={registros.tentarDeNovo}>
             Tentar novamente
           </Botao>

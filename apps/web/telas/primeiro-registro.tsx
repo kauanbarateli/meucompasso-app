@@ -9,7 +9,8 @@ import { primeiraNota } from "@app/notas/interface";
 import { Botao, Campo, useHidratado } from "@app/ui";
 import { type FormEvent, useRef, useState } from "react";
 import {
-  chaveDoPrimeiroEnvio,
+  esquecerPrimeiroEnvio,
+  type Identificadores,
   identificadores,
   instanteDoPrimeiroEnvio,
 } from "./primeiro-envio.ts";
@@ -34,10 +35,10 @@ export function PrimeiroRegistro({
 }) {
   const cliente = useCliente();
   const hidratado = useHidratado();
-  const [falha, setFalha] = useState<{ tipo: Tipo; texto: string }>();
+  const [falha, setFalha] = useState<{ tipo: Tipo; texto: string; aceite?: boolean }>();
   const [enviando, setEnviando] = useState(false);
   const bloqueado = useRef(false);
-  const pendentes = useRef<Partial<Record<Tipo, Operacao>>>({});
+  const idsEmMemoria = useRef<Partial<Record<Tipo, Identificadores>>>({});
   useProtegerRascunho(Object.values(rascunhos).some((valor) => valor.length > 0));
   const rotulo = {
     leitura: "Título do livro",
@@ -68,47 +69,46 @@ export function PrimeiroRegistro({
         }
       };
       const provisoria = montar(cliente.ids.novo());
-      const ids = identificadores(tipo, () => {
-        const operacao = criarOperacao(provisoria, cliente);
-        return {
-          entidade: operacao.entity_id,
-          operacao: operacao.operation_id,
-        };
-      });
-      const comando = montar(ids.entidade);
-      const anterior = pendentes.current[tipo];
-      if (anterior && JSON.stringify(anterior.changes) !== JSON.stringify(comando.changes))
-        throw new Error(
-          "O envio anterior ainda não foi confirmado. Confira seus registros antes de alterar este texto.",
-        );
-      const operacao: Operacao = anterior ?? {
-        ...comando,
+      const ids =
+        idsEmMemoria.current[tipo] ??
+        identificadores(tipo, () => {
+          const operacao = criarOperacao(provisoria, cliente);
+          return {
+            entidade: operacao.entity_id,
+            operacao: operacao.operation_id,
+          };
+        });
+      idsEmMemoria.current[tipo] = ids;
+      const operacao: Operacao = {
+        ...montar(ids.entidade),
         contract: "sync/v1",
         operation_id: ids.operacao,
         after: null,
         created_at: instanteDoPrimeiroEnvio(ids.operacao),
       };
-      pendentes.current[tipo] = operacao;
       const recibo = await cliente.dados.enviar(operacao);
+      esquecerPrimeiroEnvio(tipo);
+      delete idsEmMemoria.current[tipo];
       if (recibo.result !== "applied") {
-        sessionStorage.removeItem(chaveDoPrimeiroEnvio(tipo));
-        delete pendentes.current[tipo];
         throw new Error(
           recibo.message ?? "Não foi possível salvar. Confira os dados e tente de novo.",
         );
       }
-      sessionStorage.removeItem(chaveDoPrimeiroEnvio(tipo));
-      delete pendentes.current[tipo];
       aoSalvar();
     } catch (erro) {
+      const outroTexto = erro instanceof FalhaDeDados && erro.codigo === "conflito_de_recibo";
+      if (outroTexto) {
+        esquecerPrimeiroEnvio(tipo);
+        delete idsEmMemoria.current[tipo];
+      }
       setFalha({
         tipo,
-        texto:
-          erro instanceof FalhaDeDados && erro.codigo === "conflito_de_recibo"
-            ? "O envio anterior pode ter sido salvo com outros dados. Confira seus registros antes de tentar novamente."
-            : erro instanceof Error
-              ? erro.message
-              : "Não foi possível salvar. Tente novamente.",
+        aceite: erro instanceof FalhaDeDados && erro.codigo === "aceite_pendente",
+        texto: outroTexto
+          ? "O envio anterior já tinha chegado, com outro texto. Confira se ele está lá. Para guardar também este, salve de novo."
+          : erro instanceof Error
+            ? erro.message
+            : "Não foi possível salvar. Tente novamente.",
       });
     } finally {
       bloqueado.current = false;
@@ -149,6 +149,14 @@ export function PrimeiroRegistro({
       {falha?.tipo === tipo && (
         <p role="alert" className="erro">
           {falha.texto}
+          {falha.aceite && (
+            <>
+              {" "}
+              <a href="/aceite" target="_blank" rel="noopener noreferrer">
+                Ler e aceitar os textos
+              </a>
+            </>
+          )}
         </p>
       )}
       <div className="primeira-tarefa-acoes">

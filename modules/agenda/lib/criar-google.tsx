@@ -146,8 +146,8 @@ export function CriarGoogle({
           await cliente.dados.consultar("agendasGoogleParaCriar", {}, { somenteServico: true }),
         ),
       );
-    } catch {
-      setErro("Não foi possível ler suas agendas. Confira a conexão.");
+    } catch (causa) {
+      setErro(avisoSemServico("Não foi possível ler suas agendas. Confira a conexão.", causa));
     }
   }, [cliente.dados]);
   const ler = useCallback(
