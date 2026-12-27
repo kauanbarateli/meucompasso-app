@@ -1,0 +1,7 @@
+provas/foco-estudo-habito-a (dc43e5448df90c0b29fc1344133c370a4d2c6845): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 39 s, 15 passaram, 0 falharam, 0 pulados
+  1x (não abriu) estudo-no-habito.banco.test.ts ⇒ habitos is not defined
+  1x (não abriu) isolamento.banco.test.ts ⇒ habitos is not defined
+  1x (não abriu) sessoes.banco.test.ts ⇒ habitos is not defined
