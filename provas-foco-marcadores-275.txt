@@ -1,0 +1,6 @@
+provas/foco-marcadores-275 (f1c52dc80d091b5af6bd096d272031d8d9c34ab7): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 147 s, 2 passaram, 14 falharam, 0 pulados
+  6x [next] diagnostico.spec.ts › os marcadores das telas registradas ficam fora do diagnóstico armazenado ⇒ linha 45: SyntaxError: Unexpected end of JSON input 43 | await page.route("**/api/operacao/diagnostico", async (rota) => { 44 | const resposta = await rota.fetch(); > 45 | const { request_id } = (await resposta.json()) as { request_id: string }; | ^ 46 | const dados = rota.request().postDataJSON() a
+  8x [next-safari] diagnostico.spec.ts › os marcadores das telas registradas ficam fora do diagnóstico armazenado ⇒ linha 45: SyntaxError: Unexpected end of JSON input 43 | await page.route("**/api/operacao/diagnostico", async (rota) => { 44 | const resposta = await rota.fetch(); > 45 | const { request_id } = (await resposta.json()) as { request_id: string }; | ^ 46 | const dados = rota.request().postDataJSON() a
