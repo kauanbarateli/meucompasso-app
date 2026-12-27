@@ -1,4 +1,4 @@
-import DadosLocais
+@testable import DadosLocais
 import Foundation
 import XCTest
 
@@ -45,7 +45,7 @@ final class CicloDaCopiaTests: XCTestCase {
         XCTAssertEqual(apagou, .interrompida(codigo: "conta_excluida"))
         XCTAssertNil(try a.abrir())
         XCTAssertEqual(a.pendenciasGuardadas(), 0)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: pasta.appendingPathComponent("conta-a").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: pasta.appendingPathComponent(CopiaPorTitular.nomeDaPasta("conta-a")).path))
         XCTAssertFalse(itens.keys.contains { $0.hasPrefix("conta-a.") })
         XCTAssertNotNil(try b.abrir())
         XCTAssertEqual(b.pendenciasGuardadas(), 1)

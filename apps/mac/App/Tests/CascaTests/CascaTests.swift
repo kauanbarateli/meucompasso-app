@@ -495,8 +495,17 @@ actor EntradaFalsa: PortaDeEntrada {
         pedidos.append("cancelar")
         return situacao()
     }
+    private var saidaNegada = false
+    private var servicoResponde = true
+    func perderOServico() { servicoResponde = false }
+    func encerrarNoServico() -> Bool {
+        pedidos.append("encerrar")
+        return servicoResponde
+    }
+    func negarSaida() { saidaNegada = true }
     func contaGuardada() -> String? { conectada }
-    func sair() {
+    func sair() throws {
+        if saidaNegada { throw CocoaError(.fileWriteNoPermission) }
         pedidos.append("sair")
         conectada = nil
     }
