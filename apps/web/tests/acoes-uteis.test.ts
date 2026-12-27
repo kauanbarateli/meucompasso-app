@@ -15,7 +15,15 @@ it("declara ações gravadas nas áreas que contam para pessoas ativas", () => {
   );
   expect(acoes.tarefas).not.toContain("excluirTarefa");
   expect(acoes.tarefas).not.toContain("restaurarTarefa");
-  expect(acoes.habitos).toEqual(expect.arrayContaining(["criarHabito", "marcarDia"]));
+  expect(acoes.habitos).toEqual(
+    expect.arrayContaining([
+      "criarHabito",
+      "editarHabito",
+      "pausarHabito",
+      "retomarHabito",
+      "marcarDia",
+    ]),
+  );
   expect(acoes.biblioteca).toEqual(expect.arrayContaining(["criarLivro", "registrarLeitura"]));
   expect(acoes.agenda).toEqual(
     expect.arrayContaining(["criarEvento", "editarEvento", "criarReserva"]),

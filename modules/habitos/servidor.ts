@@ -45,9 +45,9 @@ const criarHabito: Comando = {
   regra: recusaDoHabito,
 };
 
-const editarHabito: Comando = { ...editar(edicaoDeHabito), regra: recusaDoHabito };
-const pausarHabito = editar(pausaDeHabito);
-const retomarHabito = editar(retomadaDeHabito);
+const editarHabito: Comando = { ...editar(edicaoDeHabito), acaoUtil: true, regra: recusaDoHabito };
+const pausarHabito: Comando = { ...editar(pausaDeHabito), acaoUtil: true };
+const retomarHabito: Comando = { ...editar(retomadaDeHabito), acaoUtil: true };
 const arquivarHabito = editar(arquivamentoDeHabito);
 const desarquivarHabito = editar(desarquivamentoDeHabito);
 const marcarDia: ComandoComImpedimento = {

@@ -560,6 +560,13 @@ it("cada tabela de dados do catálogo leva uma linha pelo trecho", async () => {
 
   // As tabelas que a API desse ensaio não aciona ainda precisam de um exemplar.
   for (const sql of [
+    `INSERT INTO activity_private.action_series (series, commands)
+       VALUES (repeat('a', 64), ARRAY['criarTarefa'])`,
+    `INSERT INTO activity_private.useful_activity (owner_id, day, series)
+       VALUES ($1, (now() AT TIME ZONE 'UTC')::date, repeat('a', 64))`,
+    `INSERT INTO activity_private.active_people_daily (series, day, active_people)
+       VALUES (repeat('a', 64), (now() AT TIME ZONE 'UTC')::date, 1)`,
+    `INSERT INTO activity_private.test_accounts (owner_id) VALUES ($1)`,
     `INSERT INTO identity.jwks ("publicKey", "privateKey", "createdAt")
        VALUES ('chave pública sintética', 'chave privada sintética', now())`,
     `INSERT INTO identity."oauthResource" (identifier, name)
@@ -1203,6 +1210,42 @@ it("restaura um ponto anterior à tabela de links de senha", async () => {
 });
 
 describe("exclusões e revogações posteriores à cópia", () => {
+  it("preserva os recibos até projetar a atividade na exclusão reaplicada", async () => {
+    const origem = await cenario.origem();
+    const { armazem } = destino();
+    const [titular] = await titulares(origem.servidor);
+    if (!titular) throw new Error("Conta sintética ausente.");
+    await cenario.sql(
+      origem.base,
+      "UPDATE operation_receipts SET activity_day = (now() AT TIME ZONE 'UTC')::date, activity_series = repeat('a', 64), recorded_at = now() WHERE owner_id = $1 AND result = 'applied'",
+      [titular],
+    );
+    await copiar({
+      origem: origem.servidor,
+      armazem,
+      armazenamento: cenario.arquivos,
+      agora: () => AGORA,
+    });
+    await registrarExclusao(armazem, { kind: "account", owner_id: titular }, DEPOIS(5));
+    const base = await restaurarEmBaseNova(armazem, 20);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT 1 FROM activity_private.useful_activity WHERE owner_id = $1",
+        [titular],
+      ),
+    ).toEqual([]);
+    expect(
+      await cenario.sql(base, "SELECT 1 FROM operation_receipts WHERE owner_id = $1", [titular]),
+    ).toEqual([]);
+    expect(
+      await cenario.sql(
+        base,
+        "SELECT deleted_active FROM activity_private.active_people_daily WHERE series = repeat('a', 64) AND deleted_active > 0",
+      ),
+    ).toEqual([{ deleted_active: 1 }]);
+  });
+
   it("não reaparecem, mesmo com o banco perdido", async () => {
     const origem = await cenario.origem();
     const { armazem } = destino();

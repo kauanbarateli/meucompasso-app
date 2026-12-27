@@ -317,7 +317,21 @@ async function tabelasDoTitular(conexao: pg.Client): Promise<string[]> {
       JOIN pg_class f ON f.oid = c.conrelid JOIN pg_class p ON p.oid = c.confrelid
      WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace
        AND c.conrelid <> c.confrelid`);
-  let restam = tabelas.map((t) => t.nome as string).filter((t) => !DE_ARQUIVOS.includes(t));
+  const {
+    rows: [atividade],
+  } = await conexao.query<{ conserva: boolean }>(`
+    SELECT EXISTS (
+      SELECT FROM pg_trigger
+      WHERE tgrelid = to_regclass('public.accounts')
+        AND tgname = 'archive_activity_before_deletion' AND tgenabled IN ('O', 'A')
+    ) AS conserva
+  `);
+  // Com a projeção instalada, o gatilho da conta lê e apaga os recibos depois das outras tabelas.
+  let restam = tabelas
+    .map((t) => t.nome as string)
+    .filter(
+      (t) => !DE_ARQUIVOS.includes(t) && !(atividade?.conserva && t === "operation_receipts"),
+    );
   const ordem: string[] = [];
   while (restam.length) {
     const livres = restam.filter(

@@ -75,7 +75,7 @@ Com 100 mil tarefas, a conferência levou 3,79 s na completa e 2,49 s e 1,99 s n
 
 - A captura (`captura.sql`) é aplicada pelo ensaio e pelos testes. **No serviço ela precisa virar migração**, e tabela nova passa a chamar `recovery.install()`.
 - Ao recriar o papel da cópia, mantenha-o sem superusuário e conceda `BYPASSRLS`, leitura de todas as contas e acesso de leitura e confirmação à trilha. O registro restrito vale nas sessões administrativas que tratam o conteúdo decifrado da oficina e do destino.
-- Se o papel da cópia recebe acesso por esquema, aplique as concessões abaixo depois da migração 1070 e antes da primeira cópia com esse esquema. Defina a variável `papel_da_copia` do `psql` com o nome do papel de cópia já provisionado. `BYPASSRLS` continua necessário para a leitura de todas as contas.
+- Se o papel da cópia recebe acesso por esquema, aplique as concessões abaixo depois da migração 202612271050 e antes da primeira cópia com esses esquemas. Defina a variável `papel_da_copia` do `psql` com o nome do papel de cópia já provisionado. `BYPASSRLS` continua necessário para a leitura de todas as contas.
 
   ```sql
   GRANT USAGE ON SCHEMA sync_meta, activity_private TO :"papel_da_copia";
