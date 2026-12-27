@@ -1,4 +1,36 @@
-provas/foco-tipos-op11 (d0ba439cb2988813012e4035e303b86e5442038d): VERDE
+provas/foco-tipos-op11 (0bc060525ec27dc8ed74ede4d23fa63c5ab28086): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: success, 26 s
+tipos: failure, 19 s
+  $ tsc -b
+  infra/recuperacao/tests/politica.test.ts(1,46): error TS2307: Cannot find module '@app/base/politica-da-copia' or its corresponding type declarations.
+  infra/recuperacao/vigia.ts(1,70): error TS2307: Cannot find module '@app/base/politica-da-copia' or its corresponding type declarations.
+  packages/servidor/banco.ts(108,42): error TS2345: Argument of type '(...args: never[]) => unknown' is not assignable to parameter of type '(this: unknown, ...args: any[]) => any'.
+    Types of parameters 'args' and 'args' are incompatible.
+      Type 'any' is not assignable to type 'never'.
+  packages/servidor/banco.ts(108,42): error TS2345: Argument of type '(...args: never[]) => unknown' is not assignable to parameter of type '(this: unknown, ...args: any[]) => any'.
+    Types of parameters 'args' and 'args' are incompatible.
+      Type 'any' is not assignable to type 'never'.
+  packages/servidor/banco.ts(108,42): error TS2345: Argument of type '(...args: never[]) => unknown' is not assignable to parameter of type '(this: unknown, ...args: any[]) => any'.
+    Types of parameters 'args' and 'args' are incompatible.
+      Type 'any' is not assignable to type 'never'.
+  packages/servidor/tests/protecao-da-copia.banco.test.ts(33,16): error TS2571: Object is of type 'unknown'.
+  packages/servidor/tests/protecao-da-copia.banco.test.ts(57,12): error TS2571: Object is of type 'unknown'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 1465 files in 948ms. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  ✖ import-nao-resolvido: infra/recuperacao/tests/politica.test.ts → @app/base/politica-da-copia
+    Import que não aponta para nada escapa das outras regras.
+  ✖ import-nao-resolvido: infra/recuperacao/vigia.ts → @app/base/politica-da-copia
+    Import que não aponta para nada escapa das outras regras.
+  2 violação(ões) de fronteira.
+  [ELIFECYCLE] Command failed with exit code 1.
