@@ -22,6 +22,7 @@
     "@app/conta": "workspace:*",
     "@app/habitos": "workspace:*",
     "@app/painel": "workspace:*",
+    "@app/sync": "workspace:*",
     "@app/tarefas": "workspace:*",
     "@app/ui": "workspace:*",
     "react": "19.3.1",

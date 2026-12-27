@@ -17,6 +17,8 @@ enum RespostaDoContrato {
         "sem_sessao": "Entre de novo para continuar.",
         "sem_permissao": "Este acesso não permite essa ação.",
         "aceite_pendente": "Há um texto novo para aceitar.",
+        "conta_suspensa": "A conta está suspensa.",
+        "conta_excluida": "A conta foi excluída.",
         "nao_encontrado": "Registro não encontrado.",
         "conflito_de_recibo": "Esta operação já foi enviada com outro conteúdo.",
         "operacao_anterior_desconhecida": "Envie antes a alteração anterior e tente de novo.",
@@ -133,7 +135,7 @@ enum RespostaDoContrato {
 
     private static let camposDaTarefa: [String: Formato] = [
         "id": identificador, "version": .positivo, "title": .texto, "description": .texto,
-        "due_on": .nulavel(dia), "status": .um(["open", "in_progress", "paused", "done", "cancelled"]),
+        "due_on": .nulavel(dia), "status": .um(TarefaEmCopia.situacoesConhecidas),
     ]
     /// A conclusão falta no detalhe de quem não concluiu.
     private static let tarefa = Formato.objeto(

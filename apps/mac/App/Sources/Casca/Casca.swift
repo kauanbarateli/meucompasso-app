@@ -16,6 +16,7 @@ public final class Casca: NSObject {
     /// A conta da última página que a perguntou.
     private var conta: String?
     private let servico: any Servico
+    private let copia: (any CopiaNaCasca)?
     private let entrada: any PortaDeEntrada
     /// A tela de aceite do serviço. Nulo sem serviço.
     private let aceite: URL?
@@ -28,13 +29,14 @@ public final class Casca: NSObject {
 
     public init(
         pacote: Pacote, servico: any Servico, entrada: any PortaDeEntrada, aceite: URL? = nil,
-        dados: WKWebsiteDataStore = .default(),
+        dados: WKWebsiteDataStore = .default(), copia: (any CopiaNaCasca)? = nil,
         abrirExterno: @escaping @MainActor (URL) -> Void
     ) {
         (self.pacote, self.dados) = (pacote, dados)
         webView = Self.janelaWeb(pacote, dados)
         self.servico = servico
         self.entrada = entrada
+        self.copia = copia
         self.aceite = aceite
         self.abrirExterno = abrirExterno
         super.init()
@@ -115,6 +117,9 @@ extension Casca: WKScriptMessageHandlerWithReply {
             let resposta = await servico.conta(tela: tela)
             if case .conta(let atual) = resposta.resultado { seguir(atual, de: quemPediu) }
             return (responder(resposta), nil)
+        case .success(.copia(let pedido)):
+            guard quemPediu === webView, let copia else { return recusar(.tipoDesconhecido) }
+            return (responder(await copia.responder(pedido, tela: tela)), nil)
         case .success(.drive(let pedido)):
             guard quemPediu === webView else { return recusar(.origemRecusada) }
             guard let drive else {
@@ -151,6 +156,7 @@ extension Casca: WKScriptMessageHandlerWithReply {
         guard quemPediu === webView else { return }
         let anterior = conta
         conta = atual
+        if anterior != atual { copia?.contaMudou(de: anterior, para: atual) }
         if let anterior, anterior != atual { descartarAPagina() }
     }
 

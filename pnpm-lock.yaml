@@ -258,6 +258,9 @@ importers:
       '@app/painel':
         specifier: workspace:*
         version: link:../../modules/painel
+      '@app/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@app/tarefas':
         specifier: workspace:*
         version: link:../../modules/tarefas

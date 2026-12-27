@@ -32,9 +32,10 @@ export function useSalvamento(
   aoRecuperar: (tarefa: Tarefa) => void,
   /** O que está no campo agora. */
   escrito: () => string,
+  retomar = true,
 ) {
   const { dados: porta, ids, relogio } = useCliente();
-  const [retomada] = useState(() => retomarEnvio(porta));
+  const [retomada] = useState(() => (retomar ? retomarEnvio(porta) : Promise.resolve(null)));
   const [aviso, setAviso] = useState<string | null>(null);
   const salvamento = useRef<ReturnType<typeof criarSalvamento> | null>(null);
   const avisado = useRef(false);

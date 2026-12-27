@@ -1,7 +1,13 @@
 "use client";
 
 /** O bloco "Tarefas de hoje" do Painel e o formulário da primeira tarefa. */
-import { criarOperacao, FalhaDeDados, type Operacao } from "@app/cliente/dados";
+import type { Fuso } from "@app/base/tempo";
+import {
+  criarOperacao,
+  FalhaDeDados,
+  FalhaGuardadaNaFila,
+  type Operacao,
+} from "@app/cliente/dados";
 import { useCliente, useConsulta, useDiaDeHoje } from "@app/cliente/interface";
 import { Bloco, Botao, Esqueleto, Icone, ItemLista, Lista, TelaEstado } from "@app/ui";
 import {
@@ -10,6 +16,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -25,6 +32,7 @@ import type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
 import { ListaDeTarefas as ListaDeTarefasInterna } from "./lib/lista.tsx";
 import { NovaTarefa } from "./lib/nova-tarefa.tsx";
 import { retomarEnvio } from "./lib/retomada.ts";
+import type { PedidoDaTarefa } from "./lib/salvamento.ts";
 import "./lib/tarefas.css";
 
 export type { AcaoRegistradaDaTarefa } from "./lib/acoes-registradas.tsx";
@@ -46,7 +54,104 @@ function emAberto(abertas: number) {
   return abertas === 1 ? "1 tarefa em aberto" : `${abertas} tarefas em aberto`;
 }
 
-function useEstadoDeTarefas(retomar: boolean) {
+export interface EstadoDaTarefaNoMac {
+  situacao: string;
+  acao: { tipo: "corrigir" | "conferir"; operacao: string } | null;
+  motivo: string | null;
+}
+
+export interface EscritaDeTarefasNoPainel {
+  salvar(
+    pedido: PedidoDaTarefa,
+    fuso: Fuso,
+    corrigida?: Tarefa,
+    manterPrazo?: boolean,
+  ): Promise<Tarefa>;
+  concluir(tarefa: TarefaDoDia, concluida: boolean): Promise<void>;
+  confirmarReenvio(id: string, operacao: string): Promise<void>;
+  estado(id: string): EstadoDaTarefaNoMac | undefined;
+  observar(ouvir: () => void): () => void;
+}
+
+function textoDoEnvio(estado: EstadoDaTarefaNoMac | undefined): string | undefined {
+  if (estado?.acao?.tipo === "corrigir") return "Precisa de correção";
+  if (estado?.acao?.tipo === "conferir") return "Confira a tarefa antes de enviar.";
+  switch (estado?.situacao) {
+    case "salvo_neste_aparelho":
+      return "Salvo neste Mac";
+    case "aguardando_envio":
+    case "envio_parado":
+      return "Aguardando envio";
+    case "recebido":
+      return "Recebido";
+    case "em_conflito":
+      return "Envio em conflito";
+    case "precisa_correcao":
+    case "precisa_de_atencao":
+    case "defeito":
+      return "Envio interrompido";
+  }
+}
+
+function AvisoDoEnvio({
+  tarefa,
+  escrita,
+  corrigir,
+}: {
+  tarefa: Tarefa;
+  escrita: EscritaDeTarefasNoPainel;
+  corrigir: (acionador: HTMLButtonElement, tarefa: Tarefa) => void;
+}) {
+  const descricao = useId();
+  const [confirmando, setConfirmando] = useState(false);
+  const [falha, setFalha] = useState(false);
+  const estado = escrita.estado(tarefa.id);
+  const texto = textoDoEnvio(estado);
+  const acao = estado?.acao;
+  if (!texto) return null;
+  if (acao?.tipo === "corrigir") {
+    return (
+      <Botao variante="texto" onClick={(evento) => corrigir(evento.currentTarget, tarefa)}>
+        {texto}
+      </Botao>
+    );
+  }
+  if (acao?.tipo !== "conferir") return <span>{texto}</span>;
+
+  async function confirmar(operacao: string) {
+    setFalha(false);
+    setConfirmando(true);
+    try {
+      await escrita.confirmarReenvio(tarefa.id, operacao);
+    } catch {
+      setFalha(true);
+    } finally {
+      setConfirmando(false);
+    }
+  }
+
+  return (
+    <span>
+      <span id={descricao} role={falha ? "alert" : undefined}>
+        {falha ? "Não foi possível confirmar. Confira a tarefa antes de enviar." : texto}
+      </span>{" "}
+      <Botao
+        variante="texto"
+        aria-describedby={descricao}
+        disabled={confirmando}
+        onClick={() => void confirmar(acao.operacao)}
+      >
+        Enviar de novo
+      </Botao>
+    </span>
+  );
+}
+
+function useEstadoDeTarefas(
+  retomar: boolean,
+  somenteLeitura: boolean,
+  escrita?: EscritaDeTarefasNoPainel,
+) {
   const { dados: porta, ids, relogio, navegacao } = useCliente();
   const observarRetomada = navegacao.observarRetomada;
   const enderecoAnterior = useRef(navegacao.endereco);
@@ -57,16 +162,23 @@ function useEstadoDeTarefas(retomar: boolean) {
   const [janela, setJanela] = useState<{
     abertura: number;
     acionador: HTMLButtonElement | null;
+    corrigida?: Tarefa;
   } | null>(null);
   const aberturas = useRef(0);
   const [recuperada, setRecuperada] = useState<Tarefa | null>(null);
-  const criar = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
+  function abrir(acionador: HTMLButtonElement, corrigida?: Tarefa) {
     setRecuperada(null);
-    setJanela({ abertura: ++aberturas.current, acionador: currentTarget });
+    setJanela({ abertura: ++aberturas.current, acionador, ...(corrigida && { corrigida }) });
+  }
+  const criar = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
+    if (!somenteLeitura) abrir(currentTarget);
+  };
+  const criarNoPainel = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
+    if (!somenteLeitura || escrita) abrir(currentTarget);
   };
   // Recarregado com um envio sem recibo: se ele chegou, a confirmação aparece agora.
   useEffect(() => {
-    if (!retomar) return;
+    if (!retomar || somenteLeitura) return;
     let montado = true;
     void retomarEnvio(porta).then((antiga) => {
       if (!montado || !antiga?.tarefa || aberturas.current > 0) return;
@@ -76,12 +188,20 @@ function useEstadoDeTarefas(retomar: boolean) {
     return () => {
       montado = false;
     };
-  }, [porta, retomar]);
+  }, [porta, retomar, somenteLeitura]);
   const { dados, erro, tentarDeNovo, ler, alterar, revalidar, demorado, atualizadoEm } =
     useConsulta<Hoje>(blocoDeTarefasDeHoje.acompanhamento.consulta, {
       relerAoMontar: false,
+      segurarEntrada: janela !== null,
       validar: validarTarefasDeHoje,
     });
+  useEffect(() => {
+    if (!escrita) return;
+    const parar = escrita.observar(() => void revalidar());
+    // A fila pode terminar a primeira leitura antes de o Painel começar a observá-la.
+    void revalidar();
+    return parar;
+  }, [escrita, revalidar]);
   useEffect(() => {
     if (!observarRetomada) {
       void revalidar();
@@ -165,7 +285,14 @@ function useEstadoDeTarefas(retomar: boolean) {
             querida: vontades.current.get(id) ?? status,
             ...(motivo && { motivo }),
           });
+        const gravarNoMac = escrita && (somenteLeitura || textoDoEnvio(escrita.estado(id)));
         try {
+          if (gravarNoMac) {
+            await escrita.concluir(gravada, status === "done");
+            gravada = comSituacao(gravada, status);
+            mostrar(gravada);
+            continue;
+          }
           const recibo = await porta.enviar(operacao);
           semRecibo.current.delete(id);
           if (recibo.result !== "applied" || recibo.version === null) {
@@ -175,7 +302,13 @@ function useEstadoDeTarefas(retomar: boolean) {
           gravada = { ...comSituacao(gravada, status), version: recibo.version };
           mostrar(gravada);
         } catch (erro) {
-          semRecibo.current.set(id, operacao);
+          if (erro instanceof FalhaGuardadaNaFila && erro.entityId === id) {
+            semRecibo.current.delete(id);
+            gravada = comSituacao(gravada, status);
+            mostrar(gravada);
+            continue;
+          }
+          if (!gravarNoMac) semRecibo.current.set(id, operacao);
           const semSessao = erro instanceof FalhaDeDados && erro.codigo === "sem_sessao";
           falhou(semSessao ? erro.message : undefined);
           return;
@@ -189,6 +322,7 @@ function useEstadoDeTarefas(retomar: boolean) {
   }
 
   function concluir(id: string, concluida: boolean) {
+    if (somenteLeitura && !escrita) return;
     const gravada = ler()?.tarefas.find((tarefa) => tarefa.id === id);
     if (!gravada) return;
     setFalha(null);
@@ -221,10 +355,14 @@ function useEstadoDeTarefas(retomar: boolean) {
     setJanela,
     recuperada,
     criar,
+    criarNoPainel,
+    escrita,
+    corrigir: abrir,
     falha,
     adicionar,
     mostrar,
     concluir,
+    somenteLeitura,
   };
 }
 
@@ -233,17 +371,28 @@ interface AcoesExtras {
 }
 
 const ContextoDeTarefas = createContext<
-  (ReturnType<typeof useEstadoDeTarefas> & AcoesExtras) | null
+  | (ReturnType<typeof useEstadoDeTarefas> &
+      AcoesExtras & { motivoIndisponivel?: string | undefined })
+  | null
 >(null);
 
 export function ProvedorDeTarefas({
   children,
   retomar = true,
+  somenteLeitura = false,
+  motivoIndisponivel,
   acoesExtras,
-}: { children: ReactNode; retomar?: boolean } & AcoesExtras) {
-  const estado = useEstadoDeTarefas(retomar);
+  escrita,
+}: {
+  children: ReactNode;
+  escrita?: EscritaDeTarefasNoPainel | undefined;
+  retomar?: boolean;
+  somenteLeitura?: boolean;
+  motivoIndisponivel?: string | undefined;
+} & AcoesExtras) {
+  const estado = useEstadoDeTarefas(retomar, somenteLeitura, escrita);
   return (
-    <ContextoDeTarefas.Provider value={{ ...estado, acoesExtras }}>
+    <ContextoDeTarefas.Provider value={{ ...estado, acoesExtras, motivoIndisponivel }}>
       {children}
     </ContextoDeTarefas.Provider>
   );
@@ -267,7 +416,7 @@ export function ContadorDeTarefas() {
 }
 
 export function TarefasDeHoje() {
-  const { navegacao } = useCliente();
+  const { abrirEntradaAoPerderSessao, navegacao } = useCliente();
   const {
     dados,
     hoje,
@@ -277,13 +426,18 @@ export function TarefasDeHoje() {
     janela,
     setJanela,
     recuperada,
-    criar,
+    criarNoPainel,
+    escrita,
+    corrigir,
     falha,
     adicionar,
     mostrar,
     concluir,
+    somenteLeitura,
+    motivoIndisponivel,
     acoesExtras,
   } = useTarefasDeHoje();
+  const bloqueada = somenteLeitura && !escrita;
   function abrirNoPainel(id: Tarefa["id"]) {
     navegacao.irPara("/tarefas");
     const endereco = new URL(location.href);
@@ -296,7 +450,9 @@ export function TarefasDeHoje() {
       variante="suave"
       className="botao-icone"
       aria-label="Adicionar tarefa"
-      onClick={criar}
+      aria-describedby={bloqueada ? motivoIndisponivel : undefined}
+      disabled={bloqueada}
+      onClick={criarNoPainel}
     >
       <Icone nome="mais" />
     </Botao>
@@ -362,30 +518,46 @@ export function TarefasDeHoje() {
         {tarefas.length === 0 ? (
           <div className="tarefas-vazio">
             <p>Nenhuma tarefa para hoje.</p>
-            <Botao variante="suave" onClick={criar}>
+            <Botao
+              variante="suave"
+              disabled={bloqueada}
+              aria-describedby={bloqueada ? motivoIndisponivel : undefined}
+              onClick={criarNoPainel}
+            >
               Adicionar tarefa
             </Botao>
           </div>
         ) : (
           <Lista compacta aria-label={TITULO}>
-            {tarefas.map((tarefa) => (
-              <ItemLista
-                key={tarefa.id}
-                compacta
-                titulo={tarefa.title}
-                origem=""
-                detalhe={
-                  tarefa.status === "done"
-                    ? "Feita"
-                    : tarefa.atrasada
-                      ? "Atrasada"
-                      : (tarefa.due_time ?? "Hoje")
-                }
-                concluida={tarefa.status === "done"}
-                onConcluir={(concluida) => concluir(tarefa.id, concluida)}
-                {...(acoesExtras?.length && { onSelecionar: () => abrirNoPainel(tarefa.id) })}
-              />
-            ))}
+            {tarefas.map((tarefa) => {
+              return (
+                <ItemLista
+                  key={tarefa.id}
+                  compacta
+                  titulo={tarefa.title}
+                  origem=""
+                  detalhe={
+                    tarefa.status === "done"
+                      ? "Feita"
+                      : tarefa.atrasada
+                        ? "Atrasada"
+                        : (tarefa.due_time ?? "Hoje")
+                  }
+                  concluida={tarefa.status === "done"}
+                  motivoIndisponivel={bloqueada ? motivoIndisponivel : undefined}
+                  vinculo={
+                    escrita &&
+                    textoDoEnvio(escrita.estado(tarefa.id)) && (
+                      <AvisoDoEnvio tarefa={tarefa} escrita={escrita} corrigir={corrigir} />
+                    )
+                  }
+                  {...(!bloqueada && {
+                    onConcluir: (concluida: boolean) => concluir(tarefa.id, concluida),
+                  })}
+                  {...(acoesExtras?.length && { onSelecionar: () => abrirNoPainel(tarefa.id) })}
+                />
+              );
+            })}
           </Lista>
         )}
       </Bloco>
@@ -395,8 +567,25 @@ export function TarefasDeHoje() {
           acionador={janela.acionador}
           fuso={fuso}
           recuperada={recuperada}
+          indisponivel={bloqueada}
+          motivoIndisponivel={motivoIndisponivel}
+          tarefaInicial={janela.corrigida}
+          motivoDaCorrecao={janela.corrigida && escrita?.estado(janela.corrigida.id)?.motivo}
+          salvarNesteMac={
+            escrita && (somenteLeitura || janela.corrigida)
+              ? (pedido, zona, manterPrazo) =>
+                  escrita.salvar(pedido, zona, janela.corrigida, manterPrazo)
+              : undefined
+          }
+          avisoDaSessao={
+            abrirEntradaAoPerderSessao &&
+            erro instanceof FalhaDeDados &&
+            erro.codigo === "sem_sessao"
+              ? erro.message
+              : undefined
+          }
           retorno={adicionar}
-          aoSalvar={(salva) => mostrar({ ...salva, completed_at: null })}
+          aoSalvar={(salva) => mostrar({ ...salva, completed_at: salva.completed_at ?? null })}
           aoMudar={() => void revalidar()}
           aoFechar={() => setJanela((atual) => (atual === janela ? null : atual))}
         />
@@ -432,6 +621,8 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
     erro,
     tentarDeNovo,
     acoesExtras: acoesDoProvedor,
+    escrita,
+    corrigir,
     mostrar,
     criar,
     adicionar,
@@ -439,12 +630,24 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
     setJanela,
     recuperada,
     revalidar,
+    somenteLeitura,
+    motivoIndisponivel,
   } = useTarefasDeHoje();
   const [criada, setCriada] = useState<Tarefa | null>(null);
   return (
     <>
       <ListaDeTarefasInterna
         acoesExtras={acoesExtras ?? acoesDoProvedor}
+        avisoDoEnvio={
+          escrita
+            ? (tarefa) =>
+                textoDoEnvio(escrita.estado(tarefa.id)) && (
+                  <span className="tarefas-envio">
+                    <AvisoDoEnvio tarefa={tarefa} escrita={escrita} corrigir={corrigir} />
+                  </span>
+                )
+            : undefined
+        }
         hoje={hoje ?? null}
         erroDoDia={erro}
         relerDia={tentarDeNovo}
@@ -453,6 +656,8 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
         criar={criar}
         criada={criada}
         retorno={adicionar}
+        somenteLeitura={somenteLeitura}
+        motivoIndisponivel={motivoIndisponivel}
       />
       {janela !== null && dados && (
         <NovaTarefa
@@ -460,10 +665,20 @@ export function ListaDeTarefas({ acoesExtras }: AcoesExtras = {}) {
           acionador={janela.acionador}
           fuso={dados.fuso}
           recuperada={recuperada}
+          indisponivel={somenteLeitura && !janela.corrigida}
+          motivoIndisponivel={motivoIndisponivel}
+          tarefaInicial={janela.corrigida}
+          motivoDaCorrecao={janela.corrigida && escrita?.estado(janela.corrigida.id)?.motivo}
+          salvarNesteMac={
+            escrita && janela.corrigida
+              ? (pedido, zona, manterPrazo) =>
+                  escrita.salvar(pedido, zona, janela.corrigida, manterPrazo)
+              : undefined
+          }
           retorno={adicionar}
           aoSalvar={(salva) => {
             setCriada(salva);
-            mostrar({ ...salva, completed_at: null });
+            mostrar({ ...salva, completed_at: salva.completed_at ?? null });
           }}
           aoMudar={() => void revalidar()}
           aoFechar={() => setJanela((atual) => (atual === janela ? null : atual))}
