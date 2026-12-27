@@ -1,0 +1,1 @@
+{"testes": ["modules/estudos/tests/sessao.test.ts", "modules/estudos/tests/plano.test.ts", "modules/estudos/tests/sessoes.banco.test.ts", "apps/web/tests/plano-estudos.banco.test.ts"]}
