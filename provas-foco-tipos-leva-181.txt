@@ -1,0 +1,45 @@
+provas/foco-tipos-leva-181 (b7bc3be440c72e84ffeb9a04b0c6d9fbce5274b2): VERMELHO
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: failure, 38 s
+  $ tsc -b
+  apps/web/servidor/rotas-de-conexao.ts(153,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/rotas-de-conexao.ts(181,47): error TS2554: Expected 1 arguments, but got 2.
+  modules/conexoes/interface.tsx(595,48): error TS2339: Property 'servico' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'servico' does not exist on type '"desligar_drive"'.
+  modules/conexoes/interface.tsx(611,72): error TS2339: Property 'nome' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'nome' does not exist on type '"desligar_drive"'.
+  modules/projetos/lib/montagem.ts(197,24): error TS2339: Property 'orientacao' does not exist on type '{ indisponivel: "excluido" | "sem_acesso" | "sem_internet"; }'.
+  apps/web/servidor/rotas-de-conexao.ts(153,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/servidor/rotas-de-conexao.ts(181,47): error TS2554: Expected 1 arguments, but got 2.
+  apps/web/tests/sonda-mc03-04.banco.test.ts(69,38): error TS2741: Property 'aceite' is missing in type '{ api: Api; receberDiagnostico: ReturnType<typeof criarRecebimentoDeDiagnostico> | null; apiDeExportacao: ReturnType<typeof criarApiDeExportacao>; fontes: FontesDaApi & { armazenamento?: Armazename
+  modules/conexoes/interface.tsx(595,48): error TS2339: Property 'servico' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'servico' does not exist on type '"desligar_drive"'.
+  modules/conexoes/interface.tsx(611,72): error TS2339: Property 'nome' does not exist on type '"desligar_drive" | { servico: string; nome: string; descricao: string; icone?: "calendar-days" | "mail" | "plug" | undefined; }'.
+    Property 'nome' does not exist on type '"desligar_drive"'.
+  modules/projetos/lib/montagem.ts(197,24): error TS2339: Property 'orientacao' does not exist on type '{ indisponivel: "excluido" | "sem_acesso" | "sem_internet"; }'.
+  [ELIFECYCLE] Command failed with exit code 2.
+  $ biome check --error-on-warnings .
+  Checked 2039 files in 2s. No fixes applied.
+  $ node config/fronteiras/verificar.ts
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "date-time" ignored in schema at path "#/properties/startedAt"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/uuid"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/marca/properties/geracao"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  unknown format "uuid" ignored in schema at path "#/$defs/tarefa/properties/id"
+  Fronteiras: nenhuma violação.
