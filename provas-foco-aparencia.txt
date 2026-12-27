@@ -1,5 +1,8 @@
-provas/foco-aparencia (cad5d42bcb60883af67472b468e60820106a2273): VERMELHO
+provas/foco-aparencia (f3e426fe239e2ac1be43efd3f9e9650a3e170943): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 25 s, 0 passaram, 1 falharam, 0 pulados
-  1x grava com recibo e isola a aparência entre duas contas ⇒ TypeError: Cannot read properties of undefined (reading 'result') at /home/runner/work/meucompasso-app/meucompasso-app/modules/conta/tests/aparencia.banco.test.ts:18:50 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/me
+foco: failure, 36 s, 43 passaram, 3 falharam, 0 pulados
+  1x toda entidade com comando tem uma linha nesta suíte ⇒ AssertionError: expected [ 'aparencia', …(10) ] to deeply equal [ 'calendarioDoGoogle', …(9) ] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:200:35 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@2
+  1x toda tabela com dado de pessoa não mostra a B nem deixa B mexer em linha de A ⇒ AssertionError: appearance sem linha de A: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/isolamento.banco.test.ts:564:56 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-
+  1x a exportação inclui apenas a aparência da conta e a exclusão a remove ⇒ error: update or delete on table "accounts" violates foreign key constraint "change_counters_owner_id_fkey" on table "change_counters" at /home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17 at process.processTicksAndRejections (node:int
+  diferença: +   "aparencia",
