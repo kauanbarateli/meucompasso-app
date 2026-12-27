@@ -1,0 +1,53 @@
+provas/carga-completa-3 (55cd5ba269a5d1ee7fbd48c65be4ead634008e2d): VERDE
+minutos: 29
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+carga: success, 1712 s
+  carga completa MC30-02: PASSOU
+  motivo: nenhum
+  ambiente: {"modo":"completa","commit":"55cd5ba269a5","node":"v26.13.0","nucleos":4,"memoria_gb":17}
+  volume: {"pessoas":25,"contas_extensas":13,"extensa":{"tarefas":10000,"lancamentos":20000},"pequena":{"tarefas":20,"lancamentos":30},"compromissos":40,"gravacoes_confirmadas":3493,"pedidos":20456,"resposta_mb":2092,"pico_de_conexoes":55}
+  preparo: {"cadastro_s":2.1,"conexoes_s":1.6,"volume_s":39.5,"indice_da_busca_s":4,"copia_inicial_pequena":"21 mudanças em 13 ms","copia_inicial_extensa":"10001 mudanças em 393 ms"}
+  chamadas sem resposta: {"google":150,"clickup":69}
+  fora · agenda: criar compromisso · n=88 p50=12 p95=118 max=251 falhas=0
+  fora · agenda: no Painel · n=177 p50=17 p95=56 max=437 falhas=0
+  fora · agenda: semana · n=177 p50=18 p95=65 max=344 falhas=0
+  fora · agendador: uma passagem · n=12 p50=997 p95=50598 max=50598 falhas=0
+  fora · busca: ClickUp por título, sem espaços · n=69 p50=8 p95=39 max=123 falhas=0
+  fora · busca: no produto · n=69 p50=25 p95=102 max=199 falhas=0
+  fora · externo: ClickUp por identificador · n=69 p50=8011 p95=8047 max=8110 falhas=0
+  fora · finanças: criar conta a pagar · n=90 p50=12 p95=70 max=132 falhas=0
+  fora · finanças: lançar · n=88 p50=12 p95=74 max=236 falhas=0
+  fora · finanças: pagar conta · n=90 p50=12 p95=79 max=196 falhas=0
+  fora · finanças: ver o mês · n=178 p50=28 p95=129 max=221 falhas=0
+  fora · hábitos: criar · n=88 p50=12 p95=67 max=111 falhas=0
+  fora · hábitos: rotina · n=177 p50=11 p95=53 max=232 falhas=0
+  fora · mac: enviar · n=118 p50=12 p95=59 max=112 falhas=0
+  fora · mac: receber o que mudou · n=118 p50=10 p95=99 max=232 falhas=0
+  fora · mac: reenviar · n=118 p50=7 p95=37 max=173 falhas=0
+  fora · notas: criar · n=89 p50=13 p95=59 max=140 falhas=0
+  fora · notas: lista · n=177 p50=9 p95=60 max=177 falhas=0
+  fora · painel: primeiro bloco · n=416 p50=29 p95=97 max=539 falhas=0
+  fora · reabrir: 25 painéis juntos · n=25 p50=514 p95=651 max=651 falhas=0
+  fora · tarefas: criar · n=234 p50=14 p95=72 max=393 falhas=0
+  fora · tarefas: lista · n=234 p50=97 p95=172 max=281 falhas=0
+  no_ar · agenda: criar compromisso · n=302 p50=10 p95=57 max=349 falhas=0
+  no_ar · agenda: no Painel · n=602 p50=13 p95=53 max=337 falhas=0
+  no_ar · agenda: semana · n=602 p50=14 p95=76 max=385 falhas=0
+  no_ar · agendador: uma passagem · n=79 p50=1412 p95=2943 max=3599 falhas=0
+  no_ar · busca: ClickUp por título, sem espaços · n=574 p50=10 p95=53 max=206 falhas=0
+  no_ar · busca: no produto · n=574 p50=47 p95=190 max=336 falhas=0
+  no_ar · externo: ClickUp por identificador · n=574 p50=12 p95=60 max=383 falhas=0
+  no_ar · finanças: criar conta a pagar · n=276 p50=12 p95=90 max=239 falhas=0
+  no_ar · finanças: lançar · n=278 p50=12 p95=104 max=262 falhas=0
+  no_ar · finanças: pagar conta · n=276 p50=13 p95=83 max=183 falhas=0
+  no_ar · finanças: ver o mês · n=554 p50=28 p95=131 max=250 falhas=0
+  no_ar · hábitos: criar · n=312 p50=11 p95=75 max=227 falhas=0
+  no_ar · hábitos: rotina · n=625 p50=8 p95=42 max=372 falhas=0
+  no_ar · mac: enviar · n=360 p50=10 p95=77 max=370 falhas=0
+  no_ar · mac: receber o que mudou · n=360 p50=8 p95=60 max=301 falhas=0
+  no_ar · mac: reenviar · n=360 p50=7 p95=43 max=161 falhas=0
+  no_ar · notas: criar · n=313 p50=11 p95=77 max=292 falhas=0
+  no_ar · notas: lista · n=625 p50=9 p95=65 max=305 falhas=0
+  no_ar · painel: primeiro bloco · n=1615 p50=31 p95=109 max=548 falhas=0
+  no_ar · tarefas: criar · n=857 p50=14 p95=66 max=389 falhas=0
+  no_ar · tarefas: lista · n=857 p50=99 p95=188 max=334 falhas=0
