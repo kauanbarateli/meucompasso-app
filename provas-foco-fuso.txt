@@ -1,13 +1,7 @@
-provas/foco-fuso (dd59141d13c3a47cb6ff6fe99a5951bd70156ddf): VERMELHO
-minutos: 3
+provas/foco-fuso (f13120dbd604a83f9bcff9392f85e73c07011fd4): VERMELHO
+minutos: 2
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 124 s, 60 passaram, 5 falharam, 0 pulados
-  1x [memoria] fuso-da-conta.spec.ts › aparelho no fuso da conta › trocar pela linha, buscando sem acento e escolhendo pelo teclado ⇒ linha 40: Error: expect(locator).toHaveCount(expected) failed Locator: getByRole('dialog', { name: 'Trocar o fuso horário' }) Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect "toHaveCount" getByRole('dialog', { name: 'Trocar o fuso horário' }) with timeout 5000ms - waiting for getByRole('d
-  1x [memoria] fuso-da-conta.spec.ts › aparelho em outro fuso › Trocar abre com o fuso do aparelho escolhido ⇒ linha 79: Error: expect(locator).toBeChecked() failed Locator: getByRole('dialog', { name: 'Trocar o fuso horário' }).getByRole('radio', { name: /^Lisboa/ }) Expected: checked Timeout: 5000ms Error: element(s) not found Call log: - Expect "toBeChecked" getByRole('dialog', { name: 'Trocar o fuso horá
-  1x [memoria] habitos.spec.ts › a marca pendente continua depois de trocar de tela, e o aviso ao sair também ⇒ linha 575: Error: expect(locator).toHaveCount(expected) failed Locator: getByRole('alert') Expected: 0 Received: 1 Timeout: 5000ms Call log: - Expect "toHaveCount" getByRole('alert') with timeout 5000ms - waiting for getByRole('alert') 14 × locator resolved to 1 element - unexpected value "1"
-  1x escreve a cidade em português e a diferença do dia pedido ⇒ AssertionError: expected 'Lisboa (UTC+0)' to be 'Lisboa (UTC)' // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/modules/conta/tests/cidades.test.ts:12:56 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4
-  1x uma tela com o fuso antigo não marca um dia que ainda não chegou para a conta ⇒ AssertionError: expected { code: null, …(10) } to match object { result: 'rejected', …(1) } (11 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_j
-  diferença: -   "code": "dia_sem_marca",
-  diferença: -   "result": "rejected",
-  diferença: +   "code": null,
-  diferença: +   "result": "conflict",
+foco: failure, 113 s, 123 passaram, 1 falharam, 0 pulados
+  1x entrega a cópia com aceite pendente e mantém as demais consultas bloqueadas ⇒ AssertionError: public.accounts: expected [ 'created_at', …(2) ] to deeply equal [ 'changed_at', …(4) ] at conferirColunas (/home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exportacao-aceite.banco.test.ts:199:52) at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/exp
+  diferença: -   "changed_at",
+  diferença: -   "changed_channel",
