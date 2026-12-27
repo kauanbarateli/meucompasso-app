@@ -1,0 +1,459 @@
+/**
+ * Alterar uma tarefa no ClickUp (ADR 0109): a fila relê a tarefa e as situações da lista, a pessoa
+ * escolhe a mudança sobre o que acabou de ser lido, e a proposta entra na operação externa
+ * confirmada. Daí em diante quem confirma, envia e confere é o serviço (ADR 0020).
+ */
+import type { GeradorDeIds } from "@app/base/gerador-de-ids";
+import type { Id } from "@app/base/identificadores";
+import { diaCivilDe, instante, instanteDaParede, paredeDe } from "@app/base/tempo";
+import {
+  lerTarefaClickUp,
+  listarSituacoesClickUp,
+  type SituacaoDaLista,
+  type TarefaAgora,
+} from "@app/conectores/clickup/escrita";
+import type { TransporteClickUp } from "@app/conectores/clickup/tarefas";
+import {
+  agendar,
+  type Campos,
+  type ComandoComImpedimento,
+  type Consulta,
+  type Contexto,
+  type Trabalho,
+} from "@app/servidor/modulo";
+import type { Operacoes } from "@app/servidor/operacoes";
+import { sql } from "kysely";
+import { z } from "zod";
+import { pedidoDaAlteracao, type TarefaRecebida, tarefaRecebida } from "../contrato.ts";
+import { agruparSituacao } from "../dominio.ts";
+import { CONSULTAR_TAREFAS } from "./persistencia.ts";
+import type { PortasDaCarga } from "./trabalho.ts";
+
+export const CONFERIR = "conferirTarefaClickUp";
+/** A permissão que a pessoa dá à conexão para o app propor mudanças. */
+export const ALTERAR_TAREFAS = "alterar_tarefas";
+export const TIPO_DA_ALTERACAO = "tarefa.alterar";
+/** Quanto uma leitura vale para propor sobre ela: o mesmo prazo da confirmação. */
+const LEITURA_VALE_MS = 10 * 60_000;
+
+export interface PortasDaAlteracao extends PortasDaCarga {
+  /** As conexões ativas que consultam tarefas. */
+  autorizadas(contexto: Contexto): Promise<readonly string[]>;
+  /** Como a pessoa reconhece a conta. Nulo: a conexão não permite alterar. */
+  contaQueAltera(contexto: Contexto, conexao: Id): Promise<string | null>;
+  operacoes: Pick<Operacoes, "propor" | "emAberto">;
+}
+
+/** A tarefa por uma das conexões dela, de preferência uma que permita alterar. */
+async function localizar(contexto: Contexto, portas: PortasDaAlteracao, tarefa: string) {
+  const conexoes = await portas.autorizadas(contexto);
+  if (!conexoes.length) return null;
+  const linhas = await contexto.banco
+    .selectFrom("clickup_task_links as l")
+    .innerJoin("clickup_task_access as a", (j) =>
+      j.onRef("a.owner_id", "=", "l.owner_id").onRef("a.task_id", "=", "l.id"),
+    )
+    .select([
+      "l.id",
+      "l.version",
+      "l.external_id",
+      "l.workspace_id",
+      "a.connection_id",
+      "a.content",
+    ])
+    .where("l.owner_id", "=", contexto.titular)
+    .where("l.id", "=", tarefa)
+    .where("a.connection_id", "in", [...conexoes])
+    .orderBy("a.connection_id")
+    .execute();
+  if (!linhas.length) return null;
+  let linha = linhas[0] as (typeof linhas)[number];
+  let conta: string | null = null;
+  for (const candidata of linhas) {
+    conta = await portas.contaQueAltera(contexto, candidata.connection_id as Id);
+    if (conta !== null) {
+      linha = candidata;
+      break;
+    }
+  }
+  return {
+    id: linha.id as Id,
+    versao: linha.version as number,
+    externo: linha.external_id as string,
+    espacoDeTrabalho: linha.workspace_id as string,
+    conexao: linha.connection_id as Id,
+    conta,
+    tarefa: tarefaRecebida.parse(linha.content),
+  };
+}
+type Local = NonNullable<Awaited<ReturnType<typeof localizar>>>;
+
+async function destinoDe(contexto: Contexto, local: Local) {
+  const nomes = await contexto.banco
+    .selectFrom("clickup_catalog")
+    .select(["kind", "external_id", "name"])
+    .where("owner_id", "=", contexto.titular)
+    .where("connection_id", "=", local.conexao)
+    .where("workspace_id", "=", local.espacoDeTrabalho)
+    .execute();
+  const nome = (tipo: string, id: string) =>
+    nomes.find((item) => item.kind === tipo && item.external_id === id)?.name as string | undefined;
+  return [nome("space", local.tarefa.espaco), nome("list", local.tarefa.lista)]
+    .filter(Boolean)
+    .join(" / ");
+}
+
+const lidaHaPouco = (contexto: Contexto, { conferidaEm, falha }: TarefaRecebida) =>
+  !falha &&
+  !!conferidaEm &&
+  Date.parse(contexto.agora) - Date.parse(conferidaEm) <= LEITURA_VALE_MS;
+
+const diaDoPrazo = (contexto: Contexto, prazo: string | null) =>
+  prazo === null
+    ? null
+    : diaCivilDe(instante(new Date(Number(prazo)).toISOString()), contexto.fuso);
+
+/** O novo dia leva a hora que o prazo tinha; sem prazo antes, o meio do dia. */
+function prazoNoDia(contexto: Contexto, dia: string, anterior: string | null) {
+  const hora =
+    anterior === null
+      ? "12:00"
+      : paredeDe(instante(new Date(Number(anterior)).toISOString()), contexto.fuso).slice(11);
+  const momento = instanteDaParede(`${dia}T${hora}`, contexto.fuso);
+  return momento === null ? null : String(Date.parse(momento));
+}
+
+const alteracao = z.strictObject({
+  task_id: z.uuid(),
+  status: z.string().min(1).max(200).optional(),
+  due_on: z.iso.date().nullable().optional(),
+  description: z.string().max(50_000).optional(),
+});
+
+async function montarProposta(contexto: Contexto, portas: PortasDaAlteracao, campos: Campos) {
+  const pedido = alteracao.parse(campos);
+  const recusa = (impedimento: { code: string; message: string }) => ({ impedimento });
+  const local = await localizar(contexto, portas, pedido.task_id);
+  if (!local || local.conta === null) {
+    return recusa({
+      code: "sem_permissao",
+      message:
+        "A sua conexão com o ClickUp não permite alterar esta tarefa. Reconecte e autorize a alteração.",
+    });
+  }
+  const { tarefa } = local;
+  if (!lidaHaPouco(contexto, tarefa)) {
+    return recusa({
+      code: "conferir_antes",
+      message: "Confira a tarefa no ClickUp antes de propor a mudança.",
+    });
+  }
+  const abertas = await portas.operacoes.emAberto(contexto, TIPO_DA_ALTERACAO);
+  // A que só foi proposta não segura: a pessoa pode ter fechado a janela e querer outra coisa.
+  if (abertas.some((item) => item.alvo === local.externo && item.situacao !== "proposed")) {
+    return recusa({
+      code: "ja_ha_mudanca",
+      message: "Já há uma mudança desta tarefa a caminho do ClickUp. Espere o resultado.",
+    });
+  }
+  const mudancas: { field: string; before: string | null; after: string | null }[] = [];
+  let concluindo = false;
+  if (pedido.status !== undefined && pedido.status !== tarefa.situacao) {
+    const escolhida = tarefa.situacoes?.find((item) => item.nome === pedido.status);
+    if (!escolhida)
+      return recusa({ code: "situacao_invalida", message: "Esta lista não tem essa situação." });
+    concluindo = agruparSituacao(escolhida.tipo) === "done";
+    mudancas.push({ field: "situacao", before: tarefa.situacao, after: escolhida.nome });
+  }
+  // O mesmo dia não mexe na hora que o prazo tinha.
+  if (pedido.due_on !== undefined && pedido.due_on !== diaDoPrazo(contexto, tarefa.prazo)) {
+    const depois =
+      pedido.due_on === null ? null : prazoNoDia(contexto, pedido.due_on, tarefa.prazo);
+    if (pedido.due_on !== null && depois === null)
+      return recusa({ code: "invalido", message: "Prazo inválido." });
+    mudancas.push({ field: "prazo", before: tarefa.prazo, after: depois });
+  }
+  const formatada = tarefa.markdown ?? tarefa.descricao;
+  if (pedido.description !== undefined && pedido.description !== formatada) {
+    mudancas.push({ field: "descricao", before: formatada, after: pedido.description });
+  }
+  if (!mudancas.length) return recusa({ code: "nada_mudou", message: "Nada foi mudado." });
+  return {
+    conexao: local.conexao,
+    conteudo: {
+      service: "ClickUp",
+      title: tarefa.titulo,
+      action: concluindo ? "Concluir nos dois" : "Salvar no ClickUp",
+      account: local.conta,
+      target: local.externo,
+      destination: (await destinoDe(contexto, local)) || "ClickUp",
+      changes: mudancas,
+      consequence: "A mudança é feita no ClickUp e aparece aqui.",
+      undoable: true,
+      observed_version: tarefa.atualizadaEm ?? null,
+    },
+  };
+}
+
+export function comandosDeAlteracao(
+  portas: PortasDaAlteracao,
+  ids: GeradorDeIds,
+): Record<"conferirTarefaClickUp" | "proporAlteracaoClickUp", ComandoComImpedimento> {
+  const conferir: ComandoComImpedimento = {
+    operacao: "editar",
+    soNoAplicativo: true,
+    campos: z.strictObject({ check: z.strictObject({ requested: z.literal(true) }) }),
+    entidade: {
+      tipo: "conferenciaClickUp",
+      async ler(contexto, id) {
+        const local = await localizar(contexto, portas, id);
+        return local
+          ? {
+              versao: local.versao,
+              campos: { check: null },
+              alteradoEm: contexto.agora,
+              canal: "trabalho",
+            }
+          : null;
+      },
+      async atualizar(contexto, id, { versao }) {
+        const local = await localizar(contexto, portas, id);
+        if (!local) throw new Error("Tarefa externa indisponível.");
+        await contexto.banco
+          .updateTable("clickup_task_links")
+          .set({ version: versao })
+          .where("owner_id", "=", contexto.titular)
+          .where("id", "=", id)
+          .execute();
+        await agendar(contexto, {
+          id: ids.novo(),
+          modulo: "clickup",
+          tipo: CONFERIR,
+          entidade: id,
+          conta: local.conexao,
+        });
+      },
+      async inserir() {
+        throw new Error("A carga cria a tarefa externa.");
+      },
+      async remover() {
+        throw new Error("A origem determina as tarefas disponíveis.");
+      },
+    },
+  };
+
+  const propor: ComandoComImpedimento = {
+    operacao: "criar",
+    soNoAplicativo: true,
+    campos: alteracao,
+    sigilosos: ["description"],
+    async impedimento(contexto, _id, campos) {
+      const montada = await montarProposta(contexto, portas, campos);
+      return "impedimento" in montada ? montada.impedimento : null;
+    },
+    entidade: {
+      tipo: "alteracaoClickUp",
+      // A proposta é da porta das operações: aqui ela só nasce.
+      async ler() {
+        return null;
+      },
+      async inserir(contexto, id, { campos }) {
+        const montada = await montarProposta(contexto, portas, campos);
+        if ("impedimento" in montada) throw new Error("A proposta deixou de valer.");
+        await portas.operacoes.propor(contexto, {
+          id,
+          tipo: TIPO_DA_ALTERACAO,
+          provedor: "clickup",
+          conta: montada.conexao,
+          conteudo: montada.conteudo,
+        });
+      },
+      async atualizar() {
+        throw new Error("A proposta não é editada.");
+      },
+      async remover() {
+        throw new Error("A proposta não é excluída.");
+      },
+    },
+  };
+
+  return { conferirTarefaClickUp: conferir, proporAlteracaoClickUp: propor };
+}
+
+export function consultaDaAlteracao(
+  portas: PortasDaAlteracao,
+): Consulta<{ tarefa: string }, object | null> {
+  return {
+    soNoAplicativo: true,
+    entrada: pedidoDaAlteracao,
+    async carregar(contexto, { tarefa: id }) {
+      const local = await localizar(contexto, portas, id);
+      if (!local) return null;
+      const { tarefa } = local;
+      const agrupadas = await contexto.banco
+        .selectFrom("clickup_status_groups")
+        .select(["original_status", "local_group"])
+        .where("owner_id", "=", contexto.titular)
+        .where("connection_id", "=", local.conexao)
+        .where("workspace_id", "=", local.espacoDeTrabalho)
+        .execute();
+      const abertas = await portas.operacoes.emAberto(contexto, TIPO_DA_ALTERACAO);
+      const aberta = abertas.find((item) => item.alvo === local.externo);
+      return {
+        id: local.id,
+        version: local.versao,
+        titulo: tarefa.titulo,
+        situacao: tarefa.situacao,
+        // A coluna do Quadro de cada uma, como a pessoa agrupou.
+        situacoes: (tarefa.situacoes ?? []).map((situacao) => ({
+          ...situacao,
+          grupo:
+            (agrupadas.find((item) => item.original_status === situacao.nome)?.local_group as
+              | "open"
+              | "in_progress"
+              | "done"
+              | undefined) ?? agruparSituacao(situacao.tipo),
+        })),
+        prazo: diaDoPrazo(contexto, tarefa.prazo),
+        descricao: tarefa.markdown ?? tarefa.descricao,
+        conferidaEm: tarefa.conferidaEm ?? null,
+        lida: lidaHaPouco(contexto, tarefa),
+        falha: tarefa.falha ?? null,
+        podeAlterar: local.conta !== null,
+        fuso: contexto.fuso,
+        operacao: aberta ? { id: aberta.id, situacao: aberta.situacao } : null,
+      };
+    },
+    montar: (dados) => dados,
+  };
+}
+
+type Preparo =
+  | { situacao: "ignorar" }
+  | { situacao: "falhou"; conexao: Id; falha: "sem_acesso" | "limite" }
+  | {
+      situacao: "lida";
+      conexao: Id;
+      geracao: number;
+      tarefa: TarefaAgora;
+      situacoes: SituacaoDaLista[];
+    };
+
+export function trabalhoDaConferencia(
+  portas: PortasDaAlteracao,
+  transportar: TransporteClickUp,
+): Trabalho<Preparo> {
+  return {
+    async preparar({ id }, ler) {
+      const local = await ler((contexto) => localizar(contexto, portas, id));
+      if (!local) return { situacao: "ignorar" };
+      const { conexao, externo } = local;
+      const resposta: { valor: Preparo } = {
+        valor: { situacao: "falhou", conexao, falha: "sem_acesso" },
+      };
+      await portas.comAcessoDoConector(
+        ler,
+        { conexao, permissao: CONSULTAR_TAREFAS },
+        async (acesso, geracao) => {
+          const chamada = { acesso, transportar, sinal: AbortSignal.timeout(10_000) };
+          const tarefa = await lerTarefaClickUp({ ...chamada, tarefa: externo });
+          if (tarefa.situacao !== "ok") {
+            if (tarefa.situacao === "limite") {
+              resposta.valor = { situacao: "falhou", conexao, falha: "limite" };
+            }
+            return;
+          }
+          const situacoes = await listarSituacoesClickUp({ ...chamada, lista: tarefa.dados.lista });
+          if (situacoes.situacao !== "ok") {
+            if (situacoes.situacao === "limite") {
+              resposta.valor = { situacao: "falhou", conexao, falha: "limite" };
+            }
+            return;
+          }
+          resposta.valor = {
+            situacao: "lida",
+            conexao,
+            geracao,
+            tarefa: tarefa.dados,
+            situacoes: situacoes.dados,
+          };
+        },
+      );
+      return resposta.valor;
+    },
+    async gravar(contexto, alvo, _acoes, preparado) {
+      if (preparado.situacao === "ignorar") return;
+      const local = await localizar(contexto, portas, alvo.id);
+      if (!local) return;
+      const gravar = async (mudado: Partial<TarefaRecebida>) => {
+        const conteudo = { ...local.tarefa, falha: undefined, ...mudado };
+        await contexto.banco
+          .updateTable("clickup_task_access")
+          .set({ content: sql`${JSON.stringify(conteudo)}::jsonb` })
+          .where("owner_id", "=", contexto.titular)
+          .where("task_id", "=", alvo.id)
+          .where("connection_id", "=", preparado.conexao)
+          .execute();
+      };
+      if (preparado.situacao === "falhou") {
+        await gravar({ falha: preparado.falha, conferidaEm: contexto.agora });
+        return;
+      }
+      const { tarefa, situacoes, conexao, geracao } = preparado;
+      // O que passa dos limites da cópia não entra: a tarefa se altera na origem.
+      const cabe = tarefaRecebida.safeParse({
+        ...local.tarefa,
+        titulo: tarefa.titulo,
+        descricao: tarefa.descricao,
+        // Se o que veio agora cabe inteiro, a marca da carga deixa de valer.
+        cortada: undefined,
+        markdown: tarefa.markdown,
+        lista: tarefa.lista,
+        situacao: tarefa.situacao,
+        tipo: tarefa.tipo,
+        prazo: tarefa.prazo,
+        fechadaEm: tarefa.fechadaEm,
+        atualizadaEm: tarefa.atualizadaEm,
+        situacoes,
+        conferidaEm: contexto.agora,
+        falha: undefined,
+      });
+      if (!cabe.success) {
+        await gravar({ falha: "grande", conferidaEm: contexto.agora });
+        return;
+      }
+      await portas.publicarConteudo(
+        contexto,
+        { conexao, permissao: CONSULTAR_TAREFAS, geracao },
+        () => gravar(cabe.data),
+      );
+    },
+  };
+}
+
+/** Depois de a origem confirmar, a cópia é relida para mostrar o que ficou lá. */
+export async function reconferirTarefa(
+  contexto: Contexto,
+  ids: GeradorDeIds,
+  conexao: Id,
+  externo: string,
+) {
+  const linha = await contexto.banco
+    .selectFrom("clickup_task_links as l")
+    .innerJoin("clickup_task_access as a", (j) =>
+      j.onRef("a.owner_id", "=", "l.owner_id").onRef("a.task_id", "=", "l.id"),
+    )
+    .select("l.id")
+    .where("l.owner_id", "=", contexto.titular)
+    .where("l.external_id", "=", externo)
+    .where("a.connection_id", "=", conexao)
+    .executeTakeFirst();
+  if (!linha) return;
+  await agendar(contexto, {
+    id: ids.novo(),
+    modulo: "clickup",
+    tipo: CONFERIR,
+    entidade: linha.id as Id,
+    conta: conexao,
+  });
+}
