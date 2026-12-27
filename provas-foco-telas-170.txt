@@ -1,0 +1,13 @@
+provas/foco-telas-170 (47ad1900d8717f19a4acb6325f1b9c129615a062): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 61 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  tests/conexoes/ordem-das-travas.banco.test.ts(187,91): error TS2554: Expected 1 arguments, but got 2.
+  tests/plano-estudos.banco.test.ts(81,8): error TS2339: Property 'map' does not exist on type 'Map<Id, { data: DiaCivil; inicio: number; minutos: number; }>'.
+  tests/plano-estudos.banco.test.ts(81,15): error TS7031: Binding element 'id' implicitly has an 'any' type.
+  ../../modules/estudos/lib/plano-tela.tsx(415,11): error TS2322: Type 'Previa' is not assignable to type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: nu
+  Type '{ status: "prova_distante" | "prova_passada"; }' is missing the following properties from type '{ status: "calculada"; sessions: (SessaoNaTela & { title: string; })[]; missing: number; leftovers: { title: string; minutes: number; }[]; minutes_that_fit: number | null; changes: ...; added: numbe
+  ../../modules/estudos/lib/plano-tela.tsx(417,21): error TS2339: Property 'sessions' does not exist on type 'Previa'.
+  Property 'sessions' does not exist on type '{ status: "prova_distante" | "prova_passada"; }'.
+  ../../modules/estudos/lib/plano-tela.tsx(462,12): error TS2339: Property 'sessions' does not exist on type 'Previa'.
