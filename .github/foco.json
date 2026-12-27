@@ -1,1 +1,1 @@
-{"roteiros": ["tarefas-edicao.spec.ts", "tarefas-coberta.spec.ts"], "projetos": ["next", "next-safari"], "casos": "edita prazo e descrição, e restaura|reabre coberta", "vezes": 40}
+{"roteiros": ["biblioteca.spec.ts", "biblioteca-revisao.spec.ts", "drive.spec.ts", "dialogos-medidas.spec.ts", "cobertura.spec.ts", "sessao-rascunho.spec.ts", "tarefas-criacao-envio.spec.ts", "tarefas-edicao.spec.ts", "tarefas-historico.spec.ts", "historico-de-janela.spec.ts"], "projetos": ["next", "next-safari", "memoria", "safari", "drive-webkit"], "vezes": 1}
