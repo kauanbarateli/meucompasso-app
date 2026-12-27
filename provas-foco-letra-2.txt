@@ -1,0 +1,4 @@
+provas/foco-letra-2 (2d9332254d447c99c59983cbcf3e902e932aec84): VERDE
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 134 s, 20 passaram, 0 falharam, 0 pulados
