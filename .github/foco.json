@@ -1,0 +1,1 @@
+{"roteiros": ["financas-repeticao.spec.ts", "financas-resposta-perdida.spec.ts", "financas-releitura.spec.ts", "notas.spec.ts", "captura.spec.ts"], "projetos": ["next", "memoria"], "vezes": 1, "testes": ["apps/web/tests/repeticoes.banco.test.ts", "modules/financas/tests"]}
