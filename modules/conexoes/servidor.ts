@@ -1,0 +1,102 @@
+/** Contas conectadas: autorização, renovação, desconexão e o que entra em cada registro. */
+import type { Id } from "@app/base/identificadores";
+import {
+  type Contexto,
+  definirServidor,
+  type Ler,
+  type ModuloNoServidor,
+} from "@app/servidor/modulo";
+import {
+  concluir,
+  type Fim,
+  iniciar,
+  limparPedidos,
+  type Pedido,
+  type Retorno,
+} from "./lib/autorizacao.ts";
+import { informarOcorrencia, type OcorrenciaDoConector, trabalhoDasConexoes } from "./lib/ciclo.ts";
+import { consultaDeContas } from "./lib/consulta.ts";
+import {
+  type AlvoDoConteudo,
+  comAcessoDoConector,
+  geracaoDoConteudo,
+  publicarConteudo,
+} from "./lib/conteudo.ts";
+import { comandoDeDesconexao, dadosDasConexoes, prepararExclusao } from "./lib/desconexao.ts";
+import type { CadastroDoModulo, Fontes, FontesDasConexoes, FontesDoModulo } from "./lib/fontes.ts";
+import { inventario } from "./lib/inventario.ts";
+import { travarContas } from "./lib/linhas.ts";
+
+export type { Fim, Pedido, Retorno } from "./lib/autorizacao.ts";
+export type { OcorrenciaDoConector } from "./lib/ciclo.ts";
+export type { AlvoDoConteudo } from "./lib/conteudo.ts";
+export type { FontesDasConexoes } from "./lib/fontes.ts";
+export type { Provedor, Registrar, Registro } from "./lib/provedor.ts";
+
+export interface Conexoes {
+  modulo: ModuloNoServidor;
+  /** Abre uma autorização. O endereço é o que o navegador deve abrir. */
+  iniciar(pedido: Pedido): ReturnType<typeof iniciar>;
+  /** O navegador voltou do provedor. */
+  concluir(retorno: Retorno): Promise<Fim>;
+  /** Na etapa final de excluir a conta, agenda a revogação. Verdadeiro quando já não há conexão. */
+  prepararExclusao(contexto: Contexto): Promise<boolean>;
+  geracaoDoConteudo: typeof geracaoDoConteudo;
+  comAcessoDoConector(
+    ler: Ler,
+    alvo: AlvoDoConteudo,
+    usar: (acesso: string, geracao: number) => Promise<void>,
+  ): Promise<boolean>;
+  informarOcorrencia(
+    contexto: Contexto,
+    conexao: Id,
+    geracao: number,
+    ocorrencia: OcorrenciaDoConector,
+  ): Promise<boolean>;
+  publicarConteudo: typeof publicarConteudo;
+}
+
+function fontesDoModulo(dados: CadastroDoModulo): FontesDoModulo {
+  return {
+    ...dados,
+    provedores: new Map(dados.provedores.map((provedor) => [provedor.servico, provedor])),
+    prazoMs: dados.prazoDaChamadaMs ?? 10_000,
+  };
+}
+
+function definirModulo(fontes: FontesDoModulo) {
+  return definirServidor({
+    id: "conexoes",
+    inventario,
+    comandos: { desconectarServico: comandoDeDesconexao(fontes) },
+    consultas: { contasConectadas: consultaDeContas(fontes.provedores) },
+    trabalho: trabalhoDasConexoes(fontes),
+    excluidos: {
+      prazoEmDias: 0,
+      async apagarAnteriores(contexto) {
+        await travarContas(contexto);
+        await limparPedidos(fontes, contexto);
+      },
+    },
+    dadosDaConta: dadosDasConexoes(fontes),
+  });
+}
+
+export function moduloDeConexoes(dados: CadastroDoModulo): ModuloNoServidor {
+  return definirModulo(fontesDoModulo(dados));
+}
+
+export function criarConexoes(dados: FontesDasConexoes): Conexoes {
+  const fontes: Fontes = { ...dados, ...fontesDoModulo(dados) };
+  return {
+    modulo: definirModulo(fontes),
+    iniciar: (pedido) => iniciar(fontes, pedido),
+    concluir: (retorno) => concluir(fontes, retorno),
+    prepararExclusao: (contexto) => prepararExclusao(fontes, contexto),
+    geracaoDoConteudo,
+    comAcessoDoConector: (ler, alvo, usar) => comAcessoDoConector(fontes.segredos, ler, alvo, usar),
+    informarOcorrencia: (contexto, id, geracao, ocorrencia) =>
+      informarOcorrencia(fontes, contexto, id, geracao, ocorrencia),
+    publicarConteudo,
+  };
+}
