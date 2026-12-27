@@ -1,0 +1,4 @@
+provas/foco-sonda-lg02-controle2 (f803e99d2ce4d8c6b8fa7776f12747c9984bbed7): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 33 s, 1 passaram, 0 falharam, 0 pulados
