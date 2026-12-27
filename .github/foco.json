@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/montagem.banco.test.ts", "apps/web/tests/papeis-da-exclusao.banco.test.ts", "apps/mac/tests/paridade-projetos.banco.test.ts", "apps/web/tests/avisos.banco.test.ts", "apps/web/tests/rota-sem-sharp.test.ts", "apps/web/tests/senha.banco.test.ts", "apps/mac/tests/contrato-dos-modulos.test.ts", "infra/recuperacao/tests/banco.banco.test.ts"]}
