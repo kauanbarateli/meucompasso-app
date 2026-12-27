@@ -1,0 +1,4 @@
+provas/foco-rodar-305 (bdc546ed215cae3b825b404f6aac828da4dcac87): VERDE
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 74 s, 5 passaram, 0 falharam, 0 pulados
