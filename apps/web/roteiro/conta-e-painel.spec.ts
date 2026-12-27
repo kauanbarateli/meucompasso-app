@@ -36,7 +36,7 @@ test("cadastro leva ao primeiro acesso com menu e depois ao perfil real", async 
   await expect(page.getByRole("heading", { name: /Pessoa/ })).toBeVisible();
   await page.getByRole("link", { name: /Minha conta/ }).click();
   await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByText("São Paulo (GMT−3)")).toBeVisible();
+  await expect(page.getByText("São Paulo (UTC−3)")).toBeVisible();
 });
 
 test("sem resposta da conta, mostra saudação e acesso genéricos", async ({ page, casca }) => {

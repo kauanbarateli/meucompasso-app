@@ -71,7 +71,7 @@ export default {
             "Os itens apagados ficam na lixeira. A limpeza é programada quando completam trinta dias nela ou quando você a esvazia.",
         },
         {
-          nome: "Seu fuso horário e o dia em que a conta foi criada",
+          nome: "Seu fuso horário, os fusos que você recusou usar e o dia em que a conta foi criada",
           paraQue: "Saber que dia é hoje para você.",
           prazo: "Enquanto a conta existir.",
         },
@@ -216,8 +216,13 @@ export default {
           prazo: "Até terminar de preparar os arquivos ou até a limpeza de um pedido que falhou.",
         },
         {
-          nome: "O fuso horário que você escolheu e o dia em que a conta foi criada.",
+          nome: "O fuso horário que você escolheu, os fusos que você recusou usar e o dia em que a conta foi criada.",
           paraQue: "Saber que dia é hoje para você.",
+          prazo: "Enquanto a conta existir.",
+        },
+        {
+          nome: "As escolhas de tema, transparência e movimento.",
+          paraQue: "Aplicar a aparência escolhida nos aparelhos.",
           prazo: "Enquanto a conta existir.",
         },
         {
