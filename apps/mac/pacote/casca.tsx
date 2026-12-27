@@ -31,7 +31,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { SECOES, TELAS } from "./painel.tsx";
+import { ACOES_DAS_TAREFAS, SECOES, TELAS } from "./painel.tsx";
 import { relogioDoServico } from "./relogio.ts";
 import "./casca.css";
 
@@ -238,7 +238,10 @@ function Telas({ telas = TELAS, secoes = SECOES }: TelasDaCasca) {
   );
   return (
     <FronteiraDoProvedor reserva={estrutura}>
-      <ProvedorDeTarefas retomar={navegacao.endereco !== "/primeiro-acesso"}>
+      <ProvedorDeTarefas
+        retomar={navegacao.endereco !== "/primeiro-acesso"}
+        acoesExtras={ACOES_DAS_TAREFAS}
+      >
         {estrutura}
       </ProvedorDeTarefas>
     </FronteiraDoProvedor>
@@ -447,7 +450,8 @@ function Aplicacao({ pelaEntrada, ...registro }: TelasDaCasca & { pelaEntrada: b
         else if (nova.codigo === "sem_sessao") {
           cobrir({ sessao: true });
           // Entrando pelo navegador e sem nada a perder, a saída é a entrada.
-          if (pelaEntrada && !janelas.temTexto()) location.assign("/");
+          if (pelaEntrada && !janelas.temTexto())
+            navegarSemAvisoDeRascunho(() => location.assign("/"));
         }
         // O serviço só cobra o aceite de quem tem sessão: a cobertura dela sai, e a dele entra.
         else if (nova.codigo === "aceite_pendente") cobrir({ sessao: false, aceite: true });

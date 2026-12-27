@@ -5,7 +5,7 @@ import { Botao, Esqueleto } from "@app/ui";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { respostaReservasDaTarefa } from "../contrato.ts";
-import { diaPorExtenso } from "./semana.ts";
+import { diaPorExtenso, faltaRespostaDaAgenda } from "./semana.ts";
 
 type ReservasLidas = z.infer<typeof respostaReservasDaTarefa>;
 
@@ -16,7 +16,7 @@ export function useReservasDaTarefa(tarefa?: string) {
     tarefa: string;
     porta: PortaDeDados;
     dados?: ReservasLidas;
-    falhou?: true;
+    falha?: string;
   }>();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a tentativa pede uma nova leitura.
@@ -29,8 +29,16 @@ export function useReservasDaTarefa(tarefa?: string) {
         const dados = respostaReservasDaTarefa.parse(valor);
         if (vigente) setResultado({ tarefa, porta, dados });
       })
-      .catch(() => {
-        if (vigente) setResultado({ tarefa, porta, falhou: true });
+      .catch((erro: unknown) => {
+        if (vigente) {
+          setResultado({
+            tarefa,
+            porta,
+            falha: faltaRespostaDaAgenda(erro)
+              ? "A Agenda precisa de internet para conferir os horários já reservados."
+              : "Não foi possível conferir os horários já reservados.",
+          });
+        }
       });
     return () => {
       vigente = false;
@@ -40,7 +48,7 @@ export function useReservasDaTarefa(tarefa?: string) {
   const atual = resultado?.tarefa === tarefa && resultado?.porta === porta ? resultado : undefined;
   return {
     dados: atual?.dados,
-    falhou: Boolean(atual?.falhou),
+    falha: atual?.falha,
     tentarDeNovo: () => {
       setResultado(undefined);
       setTentativa((n) => n + 1);
@@ -55,10 +63,10 @@ export function HorariosJaReservados({
   leitura: ReturnType<typeof useReservasDaTarefa>;
   aoContinuar: () => void;
 }) {
-  if (leitura.falhou) {
+  if (leitura.falha) {
     return (
       <div>
-        <p role="alert">Não foi possível conferir os horários já reservados.</p>
+        <p role="alert">{leitura.falha}</p>
         <Botao variante="texto" onClick={leitura.tentarDeNovo}>
           Tentar novamente
         </Botao>

@@ -28,9 +28,10 @@ Não há outra mensagem, e o app não manda nada sem pedido. Link externo não �
 
 | Consulta | Parâmetro | Formato |
 |---|---|---|
-| `detalheDaTarefa` | `id` | identificador em minúsculas, 36 caracteres |
+| `detalheDaTarefa`, `detalheDoEvento`, `detalheDaReserva`, `reservasDaTarefa` | `id` | identificador em minúsculas, 36 caracteres |
 | `historicoDeLeitura` | `id`, `registro`, `offset` | `id` do livro obrigatório quando há parâmetros, `registro` opcional no mesmo formato de identificador e `offset` opcional com número decimal de até 16 dígitos, sem sinal ou zero à esquerda |
 | `listaDeTarefas` | `status` | `open`, `in_progress`, `paused`, `done`, `cancelled` ou `deleted` |
+| `semanaDaAgenda` | `date` | dia civil em `AAAA-MM-DD`, opcional; sem ele, o serviço usa o dia da conta |
 
 Consulta fora da tabela não leva `params`. Parâmetro desconhecido, `params` vazio ou valor fora do formato são `campo_invalido`, decidido no app. A tabela está em `Ponte.swift` e em `packages/cliente/mac.ts`; consulta nova com parâmetro muda os dois.
 

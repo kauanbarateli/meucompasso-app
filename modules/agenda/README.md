@@ -25,7 +25,7 @@ A reserva tem duração e horário próprios. Sua definição guarda o identific
 
 Teste de banco com `pnpm vitest run apps/web/tests/agenda.banco.test.ts apps/web/tests/reserva.banco.test.ts apps/web/tests/isolamento.banco.test.ts`.
 
-Na montagem do Mac, importe de `@app/agenda/interface` o registro `telaDaAgenda` para o menu, `blocoDaAgenda` para o Painel e `acaoDeReservarTempo` para as ações da tarefa, como na web. A Agenda usa a porta de dados da casca e precisa de rede.
+O Mac monta os mesmos registros de `@app/agenda/interface` no menu, no Painel e nas ações da tarefa. A Agenda usa a ponte e precisa de rede para ler e gravar. Se a conexão cai, a janela aberta conserva o rascunho em memória.
 
 Uma criação de evento sem recibo fica em memória enquanto o cliente da conta está montado. Fechar a janela relê a semana, e reabrir recupera o rascunho e o pedido original para confirmar o envio.
 

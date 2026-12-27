@@ -60,6 +60,13 @@ export const categoriaDoHorario = (ocorrencia: HorarioDaSemana) =>
       ? "Reserva de tempo"
       : nomesDasCategorias[ocorrencia.category];
 
+export function faltaRespostaDaAgenda(erro: unknown) {
+  return (
+    erro instanceof FalhaDeDados &&
+    (erro.codigo === "sem_resposta" || erro.codigo === "sem_internet")
+  );
+}
+
 const diaEmUtc = (dia: DiaCivil) => new Date(`${dia}T00:00:00Z`);
 const dataLonga = new Intl.DateTimeFormat("pt-BR", {
   weekday: "long",

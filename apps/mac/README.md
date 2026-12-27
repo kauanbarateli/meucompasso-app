@@ -9,7 +9,7 @@ O aplicativo de Mac: uma janela WebKit com as mesmas telas do navegador, instala
 | `Packages/Acesso` | a entrada pelo navegador, o retorno em 127.0.0.1, o Chaveiro e a renovação ([`autorizacao/v1`](../../contracts/autorizacao/v1/README.md)) |
 | `Packages/DadosLocais` | o cliente da API pela rede nativa. A cópia local (MC02-03) entra aqui |
 | `App/Sources/Casca` | janela, menus, WebKit e o ensaio |
-| `pacote/` | o que é instalado com o app: a casca do Mac em TypeScript, o registro das telas e a vitrine. Tela nova entra em `painel.ts`, aqui e na casca web |
+| `pacote/` | o que é instalado com o app: a casca do Mac em TypeScript, o registro das telas e a vitrine. Tela nova entra em `painel.tsx` e no registro da casca web |
 | `roteiro/` | o mesmo pacote com a ponte simulada, para o roteiro de navegador |
 | `scripts/` | montar, ensaiar, instalar, abrir, ver a situação e remover |
 
@@ -126,6 +126,10 @@ São neutros, sem o nome do produto, e **não mudam depois da primeira instalaç
 ## Sem internet
 
 O app abre igual, porque as telas estão no pacote. A casca mostra o aviso "Sem internet" quando um pedido não alcança o serviço, e tira quando um pedido dá certo. O que já estava na tela continua.
+
+Ao entrar pelo navegador, o app pede acesso para ver, criar e alterar compromissos. Um aparelho autorizado antes da chegada da Agenda precisa aceitar essas permissões ao entrar de novo.
+
+A Agenda precisa de rede para ler e gravar. Se a conexão cai, o bloco do Painel e a semana avisam. A janela aberta conserva o rascunho em memória e permite repetir um envio sem recibo quando a rede voltar.
 
 ## Assinatura
 

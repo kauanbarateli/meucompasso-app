@@ -25,6 +25,7 @@ import {
   prepararReserva,
   reservaPendente,
 } from "./lib/reservas-pendentes.ts";
+import { faltaRespostaDaAgenda } from "./lib/semana.ts";
 import { telaDaAgenda } from "./lib/tela-agenda.tsx";
 
 export { telaDaAgenda };
@@ -80,11 +81,16 @@ function AgendaDoPainel() {
     );
   }
   const semPermissao = erro instanceof FalhaDeDados && erro.codigo === "sem_permissao";
+  const semConexao = faltaRespostaDaAgenda(erro);
   if (!dados) {
     return (
       <Bloco titulo="Agenda" icone="calendario">
         <p role="status">
-          {semPermissao ? "Você não tem acesso à Agenda." : "Não foi possível ler a Agenda."}
+          {semPermissao
+            ? "Você não tem acesso à Agenda."
+            : semConexao
+              ? "A Agenda precisa de internet para carregar os compromissos."
+              : "Não foi possível ler a Agenda."}
         </p>
         {!semPermissao && (
           <Botao variante="texto" onClick={tentarDeNovo}>
@@ -117,7 +123,13 @@ function AgendaDoPainel() {
   );
   return (
     <Bloco titulo="Agenda" icone="calendario" className="agenda-do-painel" acao={verAgenda}>
-      {erro && <p role="status">Não foi possível atualizar a Agenda.</p>}
+      {erro && (
+        <p role="status">
+          {semConexao
+            ? "A Agenda precisa de internet para atualizar."
+            : "Não foi possível atualizar a Agenda."}
+        </p>
+      )}
       <ol className="agenda-dias" aria-label="Dias da semana">
         {semana.map((dia) => {
           const data = new Date(`${dia}T00:00:00Z`);

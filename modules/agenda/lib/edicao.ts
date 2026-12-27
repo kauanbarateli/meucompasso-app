@@ -55,6 +55,15 @@ export interface Rascunho {
 
 export const comparar = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+function mesmoHorario(a: Horario, b: Horario) {
+  return (
+    a.date === b.date &&
+    a.time === b.time &&
+    a.time_zone === b.time_zone &&
+    a.duration_minutes === b.duration_minutes
+  );
+}
+
 export function dadosDaOcorrencia(ocorrencia: HorarioDaSemana, evento: EventoLido): Compromisso {
   const { definition } = evento;
   const excecao = definition.exceptions.find(
@@ -221,7 +230,7 @@ export function editarComandoDeEvento(
   if (base.recurrence && quando.recurrence) {
     const dias =
       (Date.parse(quando.schedule.date) - Date.parse(original.schedule.date)) / 86_400_000;
-    const schedule = comparar(quando.schedule, original.schedule)
+    const schedule = mesmoHorario(quando.schedule, original.schedule)
       ? base.schedule
       : { ...quando.schedule, date: somarDias(base.schedule.date, dias) };
     proximos = quandoDoEvento({
@@ -235,7 +244,11 @@ export function editarComandoDeEvento(
       changes[campo] = { seen: base[campo] ?? "", next: texto[campo] };
     }
   }
-  if (!comparar(vistos, proximos)) changes.quando = { seen: vistos, next: proximos };
+  if (
+    !mesmoHorario(vistos.schedule, proximos.schedule) ||
+    !comparar(vistos.recurrence, proximos.recurrence)
+  )
+    changes.quando = { seen: vistos, next: proximos };
   if (changes.quando || base.recurrence) {
     changes.exceptions_version = { seen: evento.exceptions_version, next: null };
   }
@@ -288,9 +301,10 @@ export function excluirComando(
 export function destinoNoFuso(
   posicao: PosicaoNaSemana,
   fusoDaConta: Fuso,
-  { time_zone: fusoDoEvento, time }: Pick<Horario, "time_zone" | "time">,
+  fusoDoEvento: Fuso,
+  diaInteiro = false,
 ) {
-  if (time === null || fusoDaConta === fusoDoEvento)
+  if (diaInteiro || fusoDaConta === fusoDoEvento)
     return { date: posicao.dia, time: escreverHora(posicao.minuto) };
   const instante = instanteDaParede(`${posicao.dia}T${escreverHora(posicao.minuto)}`, fusoDaConta);
   const destino = instante && paredeDe(instante, fusoDoEvento);

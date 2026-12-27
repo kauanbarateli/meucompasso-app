@@ -1,4 +1,6 @@
 /** O registro das telas do app de Mac: módulo novo entra com uma linha. */
+import { acaoDeReservarTempo, blocoDaAgenda, telaDaAgenda } from "@app/agenda/interface";
+import { Biblioteca, blocoDeLeituraAtual } from "@app/biblioteca/interface";
 import { useCliente } from "@app/cliente/interface";
 import { MeuPerfil, useMinhaConta } from "@app/conta/interface";
 import {
@@ -8,11 +10,21 @@ import {
   type SecaoDeAjustes,
   type TelaRegistrada,
 } from "@app/painel/interface";
-import { blocoDeTarefasDeHoje, ContadorDeTarefas, ListaDeTarefas } from "@app/tarefas/interface";
+import {
+  type AcaoRegistradaDaTarefa,
+  blocoDeTarefasDeHoje,
+  ContadorDeTarefas,
+  ListaDeTarefas,
+} from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
 import { createElement } from "react";
 
-export const BLOCOS: readonly BlocoDoPainel[] = [blocoDeTarefasDeHoje];
+export const BLOCOS: readonly BlocoDoPainel[] = [
+  blocoDeTarefasDeHoje,
+  blocoDeLeituraAtual,
+  blocoDaAgenda,
+];
+export const ACOES_DAS_TAREFAS: readonly AcaoRegistradaDaTarefa[] = [acaoDeReservarTempo];
 
 const TelaPainel = () => {
   const { dados, erro } = useMinhaConta();
@@ -72,5 +84,13 @@ export const TELAS: readonly TelaRegistrada[] = [
     icone: "tarefas",
     Tela: TelaTarefas,
     Contador: ContadorDeTarefas,
+  },
+  telaDaAgenda,
+  {
+    id: "biblioteca",
+    titulo: "Biblioteca",
+    endereco: "/biblioteca",
+    icone: "biblioteca",
+    Tela: Biblioteca,
   },
 ];

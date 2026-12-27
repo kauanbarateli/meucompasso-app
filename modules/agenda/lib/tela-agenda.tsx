@@ -9,7 +9,13 @@ import type { JanelaAberta } from "./edicao.ts";
 import { eventoPendente } from "./eventos-pendentes.ts";
 import { GradeDaSemana, LegendaDaAgenda } from "./grade.tsx";
 import { JanelaDaAgenda } from "./janela-evento.tsx";
-import { diaCurto, diaPorExtenso, mesDaSemana, useSemanaDaAgenda } from "./semana.ts";
+import {
+  diaCurto,
+  diaPorExtenso,
+  faltaRespostaDaAgenda,
+  mesDaSemana,
+  useSemanaDaAgenda,
+} from "./semana.ts";
 
 const ENDERECO = "/agenda";
 
@@ -63,6 +69,12 @@ function TelaAgenda() {
   }
 
   const codigo = erro instanceof FalhaDeDados ? erro.codigo : null;
+  const semConexao = faltaRespostaDaAgenda(erro);
+  const avisoDaSemana = erro
+    ? semConexao
+      ? "Não foi possível atualizar a semana. A Agenda precisa de internet para atualizar."
+      : "Não foi possível atualizar a semana."
+    : null;
   const hoje = dados ? diaCivilDe(agora, dados.time_zone) : undefined;
   const dentroDaSemana = (dia?: DiaCivil | null): dia is DiaCivil =>
     Boolean(dados && dia && dia >= dados.starts_on && dia < dados.ends_before);
@@ -145,9 +157,9 @@ function TelaAgenda() {
             </div>
             <LegendaDaAgenda />
           </div>
-          {erro && !janela && (
+          {avisoDaSemana && !janela && (
             <div className="agenda-aviso">
-              <p role="status">Não foi possível atualizar a semana.</p>
+              <p role="status">{avisoDaSemana}</p>
               <Botao variante="texto" onClick={reler}>
                 Tentar novamente
               </Botao>
@@ -176,7 +188,7 @@ function TelaAgenda() {
               janela={janela.dados}
               fuso={dados.time_zone}
               focoAlternativo={acaoNova}
-              erroDaSemana={Boolean(erro)}
+              avisoDaSemana={avisoDaSemana}
               aoReler={reler}
               aoFechar={() => {
                 encerrar(janela);
@@ -195,14 +207,16 @@ function TelaAgenda() {
           titulo={
             codigo === "sem_permissao"
               ? "Sem acesso à Agenda"
-              : codigo === "sem_internet"
+              : semConexao
                 ? "Agenda sem internet"
                 : "Não foi possível carregar a Agenda"
           }
           descricao={
             codigo === "sem_permissao"
               ? "Seu acesso atual não permite ler a Agenda."
-              : "Confira a conexão e tente carregar a semana novamente."
+              : semConexao
+                ? "A Agenda precisa de internet para carregar a semana."
+                : "Tente carregar a semana novamente."
           }
           icone={codigo === "sem_permissao" ? "permissao" : "offline"}
         >

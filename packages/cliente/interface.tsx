@@ -301,15 +301,19 @@ let saidaDoApp: symbol | null = null;
 export function navegarSemAvisoDeRascunho(navegar: () => void) {
   const saida = Symbol();
   saidaDoApp = saida;
+  const eventos = new AbortController();
   const liberar = () => {
+    eventos.abort();
     if (saidaDoApp === saida) saidaDoApp = null;
   };
-  // Se o histórico trouxer este documento de volta, o rascunho volta a ser protegido.
-  window.addEventListener("pageshow", liberar, { once: true });
+  const opcoes = { once: true, signal: eventos.signal };
+  window.addEventListener("pageshow", liberar, opcoes);
+  // Uma saída interrompida deixa a tela editável. Texto novo volta a ser protegido.
+  window.addEventListener("input", liberar, { ...opcoes, capture: true });
+  window.addEventListener("beforeunload", () => setTimeout(liberar), opcoes);
   try {
     navegar();
   } catch (erro) {
-    window.removeEventListener("pageshow", liberar);
     liberar();
     throw erro;
   }

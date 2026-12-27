@@ -47,7 +47,7 @@ import {
 import { avisoDoEventoIncerto, eventoPendente, prepararEvento } from "./eventos-pendentes.ts";
 import { HorariosJaReservados, useReservasDaTarefa } from "./reservas-da-tarefa.tsx";
 import { avisoDaReservaIncerta, prepararReserva, reservaPendente } from "./reservas-pendentes.ts";
-import { nomesDasCategorias } from "./semana.ts";
+import { faltaRespostaDaAgenda, nomesDasCategorias } from "./semana.ts";
 
 type Detalhe = { evento?: EventoLido; reserva?: ReservaLida };
 type Salvar = (texto: string, desfazer: Comando | undefined, focarNovoEvento: boolean) => void;
@@ -328,7 +328,7 @@ function FormularioDoCompromisso({
   bloqueio,
   aoSalvar,
   aoReler,
-  erroDaSemana,
+  avisoDaSemana,
 }: {
   id: string;
   janela: JanelaAberta;
@@ -339,7 +339,7 @@ function FormularioDoCompromisso({
   bloqueio: { atual: () => boolean; pedirDescarte: () => void };
   aoSalvar: Salvar;
   aoReler: () => void;
-  erroDaSemana: boolean;
+  avisoDaSemana: string | null;
 }) {
   const cliente = useCliente();
   const { evento, reserva } = detalhe;
@@ -353,10 +353,7 @@ function FormularioDoCompromisso({
     return janela.modo === "mover"
       ? {
           ...inicial,
-          ...destinoNoFuso(janela.posicao, fuso, {
-            time_zone: zona,
-            time: inicial.diaInteiro ? null : inicial.time,
-          }),
+          ...destinoNoFuso(janela.posicao, fuso, zona, inicial.diaInteiro),
         }
       : inicial;
   });
@@ -588,7 +585,7 @@ function FormularioDoCompromisso({
   return (
     <form onSubmit={salvar}>
       <DialogoCorpo>
-        {erroDaSemana && <p role="status">Não foi possível atualizar a semana.</p>}
+        {avisoDaSemana && <p role="status">{avisoDaSemana}</p>}
         {pedidoPendenteDaReserva && !ocupada && <p role="status">{avisoDaReservaIncerta}</p>}
         <fieldset
           className="agenda-campos"
@@ -725,7 +722,7 @@ function FormularioDoCompromisso({
 export function JanelaDaAgenda({
   janela,
   fuso,
-  erroDaSemana,
+  avisoDaSemana,
   focoAlternativo,
   aoFechar,
   aoSalvar,
@@ -733,7 +730,7 @@ export function JanelaDaAgenda({
 }: {
   janela: JanelaAberta;
   fuso: Fuso;
-  erroDaSemana: boolean;
+  avisoDaSemana: string | null;
   focoAlternativo: RefObject<HTMLButtonElement | null>;
   aoFechar: () => void;
   aoSalvar: Salvar;
@@ -787,7 +784,13 @@ export function JanelaDaAgenda({
         );
       })
       .catch((erro: unknown) => {
-        if (vigente) setErro(textoDaFalha(erro, "Não foi possível abrir o compromisso."));
+        if (vigente) {
+          setErro(
+            faltaRespostaDaAgenda(erro)
+              ? "A Agenda precisa de internet para abrir o compromisso."
+              : textoDaFalha(erro, "Não foi possível abrir o compromisso."),
+          );
+        }
       });
     return () => {
       vigente = false;
@@ -844,7 +847,7 @@ export function JanelaDaAgenda({
             aoSalvar(texto, desfazer, focarNovoEvento);
           }}
           aoReler={aoReler}
-          erroDaSemana={erroDaSemana}
+          avisoDaSemana={avisoDaSemana}
         />
       ) : (
         <DialogoCorpo>

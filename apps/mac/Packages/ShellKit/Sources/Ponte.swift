@@ -40,11 +40,15 @@ public enum Ponte {
     /// Os parâmetros que cada consulta leva, com o formato de cada um, que também fixa o
     /// tamanho. Consulta fora daqui não leva nenhum.
     private static let parametrosDasConsultas = [
+        "detalheDaReserva": ["id": formatoDeIdentificador],
         "detalheDaTarefa": ["id": formatoDeIdentificador],
+        "detalheDoEvento": ["id": formatoDeIdentificador],
         "historicoDeLeitura": [
             "id": formatoDeIdentificador, "registro": formatoDeIdentificador, "offset": "0|[1-9][0-9]{0,15}",
         ],
-        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"]
+        "listaDeTarefas": ["status": "open|in_progress|paused|done|cancelled|deleted"],
+        "reservasDaTarefa": ["id": formatoDeIdentificador],
+        "semanaDaAgenda": ["date": "[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"],
     ]
 
     public static func ler(_ corpo: Any) -> Result<PedidoDaPonte, RecusaDaPonte> {

@@ -1495,5 +1495,90 @@
       "type": "cancelarEntrada",
       "name": "tarefasDeHoje"
     }
+  },
+  {
+    "caso": "Agenda com data de outro formato",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "28/12/2026"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com data seguida de quebra de linha",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "2026-12-28\n"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com semana e parâmetro a mais",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "semanaDaAgenda",
+      "params": {
+        "date": "2026-12-28",
+        "id": "0198f5c2-7a10-7c3e-9b1a-2f4c6d8e0a12"
+      }
+    }
+  },
+  {
+    "caso": "Agenda no Painel com parâmetro",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "agendaDoPainel",
+      "params": {
+        "date": "2026-12-28"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de evento",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDoEvento",
+      "params": {
+        "id": "evento"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de reserva",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "detalheDaReserva",
+      "params": {
+        "id": "reserva"
+      }
+    }
+  },
+  {
+    "caso": "Agenda com identificador inválido de tarefa",
+    "recusa": "campo_invalido",
+    "pedido": {
+      "contract": "ponte-mac/v1",
+      "type": "consultar",
+      "name": "reservasDaTarefa",
+      "params": {
+        "id": "tarefa"
+      }
+    }
   }
 ]

@@ -49,9 +49,13 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
  * Consulta fora daqui não leva nenhum. A mesma lista está no app, que é quem recusa.
  */
 const PARAMETROS: Record<string, Record<string, RegExp>> = {
+  detalheDaReserva: { id: ID },
   detalheDaTarefa: { id: ID },
+  detalheDoEvento: { id: ID },
   historicoDeLeitura: { id: ID, registro: ID, offset: /^(?:0|[1-9][0-9]{0,15})$/ },
   listaDeTarefas: { status: /^(?:open|in_progress|paused|done|cancelled|deleted)$/ },
+  reservasDaTarefa: { id: ID },
+  semanaDaAgenda: { date: /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/ },
 };
 /** O identificador opaco da conta: um e-mail ou um nome não passa. */
 const CONTA = /^[A-Za-z0-9_-]{1,64}$/;

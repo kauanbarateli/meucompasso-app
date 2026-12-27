@@ -111,17 +111,63 @@ describe("adaptador de dados do Mac", () => {
     expect(enviadas).toEqual([ler("pedido.detalhe.exemplo.json")]);
   });
 
-  it.each(["lista-filtrada", "historico-leitura"])(
-    "leva os parâmetros de %s ao Mac",
+  it.each([
+    "lista-filtrada",
+    "historico-leitura",
+    "semana-agenda",
+    "detalhe-evento",
+    "detalhe-reserva",
+    "reservas-tarefa",
+  ])("leva os parâmetros de %s ao Mac", async (nome) => {
+    const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+
+    await dados.consultar(pedido.name, pedido.params);
+
+    expect(enviadas).toEqual([pedido]);
+  });
+
+  it.each(["leitura-atual", "resumo-biblioteca", "agenda-painel"])(
+    "leva a consulta de %s ao Mac",
     async (nome) => {
       const { dados, enviadas } = await porta(ler("resposta.dados.exemplo.json"));
       const pedido = ler(`pedido.${nome}.exemplo.json`);
 
-      await dados.consultar(pedido.name, pedido.params);
+      await dados.consultar(pedido.name);
 
       expect(enviadas).toEqual([pedido]);
     },
   );
+
+  it.each([
+    "criar-livro",
+    "registrar-leitura",
+    "corrigir-leitura",
+    "excluir-leitura",
+    "desfazer-exclusao-leitura",
+    "criar-evento",
+    "editar-evento",
+    "editar-ocorrencia",
+    "excluir-evento",
+    "restaurar-evento",
+    "criar-reserva",
+    "mover-reserva",
+    "excluir-reserva",
+    "restaurar-reserva",
+  ])("leva o comando de %s ao Mac e recebe seu recibo", async (nome) => {
+    const pedido = ler(`pedido.${nome}.exemplo.json`);
+    const exemplo = ler("resposta.recibo.exemplo.json");
+    const recibo = {
+      ...exemplo.receipt,
+      operation_id: pedido.operation.operation_id,
+      entity_id: pedido.operation.entity_id,
+    };
+    const { dados, enviadas } = await porta({ ...exemplo, receipt: recibo });
+
+    await expect(dados.enviar(pedido.operation)).resolves.toEqual(recibo);
+
+    expect(enviadas).toEqual([pedido]);
+  });
 
   const recusadas = ler("respostas-recusadas.json") as {
     caso: string;

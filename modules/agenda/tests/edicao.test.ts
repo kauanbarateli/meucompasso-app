@@ -137,13 +137,7 @@ it("ao deixar de repetir, grava o dia da ocorrência que a pessoa abriu", () => 
 
 it("ao mover um dia inteiro no teclado, conserva o dia civil entre São Paulo e Tóquio", () => {
   const dia = diaCivil("2027-03-18");
-  const horario = {
-    date: diaCivil("2027-03-17"),
-    time: null,
-    duration_minutes: null,
-    time_zone: zona,
-  };
-  expect(destinoNoFuso({ dia, minuto: 0 }, fuso("Asia/Tokyo"), horario)).toMatchObject({
+  expect(destinoNoFuso({ dia, minuto: 0 }, fuso("Asia/Tokyo"), zona, true)).toMatchObject({
     date: dia,
   });
 });

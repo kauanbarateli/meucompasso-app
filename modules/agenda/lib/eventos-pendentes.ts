@@ -16,7 +16,8 @@ interface PedidoDeEvento {
 // Uma criação sem recibo pertence ao cliente montado, mesmo quando a janela é fechada.
 const porConta = new WeakMap<PortaDeDados, PedidoDeEvento>();
 
-export const avisoDoEventoIncerto = "Ainda não chegou a confirmação. Tente enviar novamente.";
+export const avisoDoEventoIncerto =
+  "Ainda não chegou a confirmação. A Agenda precisa de internet para enviar novamente.";
 
 export function eventoPendente(dados: PortaDeDados) {
   return porConta.get(dados);

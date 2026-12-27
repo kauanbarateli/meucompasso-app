@@ -231,9 +231,15 @@ importers:
 
   apps/mac:
     dependencies:
+      '@app/agenda':
+        specifier: workspace:*
+        version: link:../../modules/agenda
       '@app/base':
         specifier: workspace:*
         version: link:../../packages/base
+      '@app/biblioteca':
+        specifier: workspace:*
+        version: link:../../modules/biblioteca
       '@app/cliente':
         specifier: workspace:*
         version: link:../../packages/cliente
