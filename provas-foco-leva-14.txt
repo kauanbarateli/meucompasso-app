@@ -1,0 +1,13 @@
+provas/foco-leva-14 (8933e8290bba0288b7e5fd9a5c48958a48f40044): VERMELHO
+minutos: 2
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 66 s, 0 passaram, 0 falharam, 0 pulados
+  (nenhum caso rodou: a compilação caiu ou o filtro não achou nada)
+  tests/acoes-uteis.test.ts(9,42): error TS2339: Property 'acaoUtil' does not exist on type '{ readonly soNoAplicativo: true; readonly capacidadeDoAplicativo: "financas.escrever"; readonly operacao: "excluir"; readonly entidade: Entidade; } | { readonly soNoAplicativo: true; readonly capacidadeDoAplic
+  Property 'acaoUtil' does not exist on type '{ readonly soNoAplicativo: true; readonly capacidadeDoAplicativo: "financas.escrever"; readonly operacao: "excluir"; readonly entidade: Entidade; }'.
+  ../../modules/financas/lib/janela.tsx(189,84): error TS2322: Type 'string | null' is not assignable to type 'string'.
+  Type 'null' is not assignable to type 'string'.
+  Failed to type check.
+  [ELIFECYCLE] Command failed with exit code 1.
+  Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+  × "pnpm recursive run" failed in /home/runner/work/meucompasso-app/meucompasso-app/apps/web
