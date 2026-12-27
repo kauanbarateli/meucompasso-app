@@ -160,8 +160,12 @@ it.skipIf(!process.env.COFRE_NEXT_ANTES || !process.env.COFRE_NEXT_DEPOIS)(
                 expect(resposta).toEqual(controle);
                 expect(cofre.status).toBe(404);
                 expect(resposta.cabecalhos["x-middleware-rewrite"]).toBeUndefined();
-                expect(resposta.cabecalhos["content-security-policy"]).toContain("'strict-dynamic'");
-                expect(resposta.cabecalhos["content-security-policy"]).not.toContain("'wasm-unsafe-eval'");
+                expect(resposta.cabecalhos["content-security-policy"]).toContain(
+                  "'strict-dynamic'",
+                );
+                expect(resposta.cabecalhos["content-security-policy"]).not.toContain(
+                  "'wasm-unsafe-eval'",
+                );
                 expect(textoAusente + textoOutro).not.toMatch(/cofre/i);
               }
             }
