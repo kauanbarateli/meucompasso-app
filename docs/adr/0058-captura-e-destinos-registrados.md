@@ -10,7 +10,7 @@ Para isso o caminho comum ganhou duas declarações de um comando de edição. `
 
 **Um destino.** As duas colunas ficam na linha da captura, preenchidas juntas ou vazias juntas, e um índice único impede que um registro venha de duas capturas. Não há chave estrangeira para o destino: excluir a tarefa ou o livro não leva a captura, e a leitura mostra o vínculo sem título. Toda leitura é do titular da sessão, e o identificador de outra conta não aponta para o registro dela.
 
-**Desfazer** só vale com o destino como nasceu. Tarefa: o comando de exclusão parte da versão 1. Livro: nenhum registro de leitura além do que nasce com ele, e o cadastro sai de vez, pelo comando `desfazerCadastroDeLivro`, da Biblioteca. A conferência e a exclusão acontecem na transação que trava o contador do titular, e por isso uma edição ao mesmo tempo chega antes e é vista, ou chega depois e não acha o registro.
+**Desfazer** só vale com o destino como nasceu. Tarefa: o comando de exclusão parte da versão 1, e tempo reservado na Agenda recusa o desfazer. Livro: nenhum registro de leitura além do que nasce com ele, e o cadastro sai de vez, pelo comando `desfazerCadastroDeLivro`, da Biblioteca. A conferência e a exclusão acontecem na transação que trava o contador do titular, e por isso uma edição ao mesmo tempo chega antes e é vista, ou chega depois e não acha o registro.
 
 **Texto longo.** O teto é o da descrição de uma tarefa, 10 mil caracteres. Vira título a primeira linha; o que não couber nele vai inteiro para a descrição. No destino Livro o texto continua só na captura, e a pessoa escreve o título.
 

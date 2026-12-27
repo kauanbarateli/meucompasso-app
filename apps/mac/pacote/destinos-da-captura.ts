@@ -2,6 +2,7 @@
  * Os destinos como o app os apresenta. A casca não importa a da Web; um teste cobra que as duas
  * listas sejam iguais.
  */
+import { recusaDoNovoLivro } from "@app/biblioteca/contrato";
 import type { DestinoNaTela } from "@app/captura/interface";
 
 const TITULO_DO_LIVRO = 200;
@@ -41,6 +42,7 @@ export const DESTINOS_DA_CAPTURA: readonly DestinoNaTela[] = [
       { nome: "page_count", rotulo: "Total de páginas (opcional)", tipo: "numero" },
       { nome: "initial_page", rotulo: "Página em que você está (opcional)", tipo: "numero" },
     ],
+    recusa: recusaDoNovoLivro,
     consultas: ["resumoDaBiblioteca", "leituraAtual"],
   },
 ];

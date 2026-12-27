@@ -1,4 +1,5 @@
 /** Como a tela apresenta cada destino de uma captura. O serviço registra os mesmos nomes. */
+import { recusaDoNovoLivro } from "@app/biblioteca/contrato";
 import type { DestinoNaTela } from "@app/captura/interface";
 
 const TITULO_DO_LIVRO = 200;
@@ -38,6 +39,7 @@ export const DESTINOS_NA_TELA: readonly DestinoNaTela[] = [
       { nome: "page_count", rotulo: "Total de páginas (opcional)", tipo: "numero" },
       { nome: "initial_page", rotulo: "Página em que você está (opcional)", tipo: "numero" },
     ],
+    recusa: recusaDoNovoLivro,
     consultas: ["resumoDaBiblioteca", "leituraAtual"],
   },
 ];

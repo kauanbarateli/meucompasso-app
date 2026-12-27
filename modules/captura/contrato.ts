@@ -39,6 +39,11 @@ export const desfazimento = z.strictObject({
 });
 
 export const semEntrada = z.strictObject({});
+/**
+ * Sem nada, as listas. Com `id`, só aquela captura, onde ela estiver; com `antes`, a página de
+ * pendentes mais antigas que a dita.
+ */
+export const listaPedida = z.strictObject({ id: id.optional(), antes: id.optional() });
 export const origemPedida = z.strictObject({ id });
 
 const capturaLida = z.object({

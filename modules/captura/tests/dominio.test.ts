@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { novaCaptura } from "../contrato.ts";
 import { situacaoDaCaptura, tituloDoTexto } from "../dominio.ts";
+import { destinoQueJaHavia } from "../lib/destinos.ts";
 
 describe("título que sai do texto", () => {
   it("é o texto inteiro quando ele cabe numa linha", () => {
@@ -37,5 +38,25 @@ describe("texto", () => {
       expect(novaCaptura.safeParse({ text }).success).toBe(false);
     }
     expect(novaCaptura.safeParse({ text: "🙂".repeat(10_000) }).success).toBe(true);
+  });
+});
+
+describe("o aviso da conversão", () => {
+  const destino = { type: "tarefa", id: "destino-do-outro", title: "Ideia" };
+  const captura = { id: "captura", version: 2, text: "Ideia", created_at: "" };
+  const lidas = {
+    pendentes: [],
+    arquivadas: [],
+    convertidas: [{ ...captura, destination: destino }],
+    mais: false,
+  };
+
+  it("diz o que outro aparelho já tinha feito, e não o escolhido agora", () => {
+    expect(destinoQueJaHavia(lidas, "captura", "destino-de-agora")).toEqual(destino);
+  });
+
+  it("não troca nada quando o destino é o pedido, ou a captura não veio", () => {
+    expect(destinoQueJaHavia(lidas, "captura", "destino-do-outro")).toBeNull();
+    expect(destinoQueJaHavia(lidas, "outra", "destino-de-agora")).toBeNull();
   });
 });

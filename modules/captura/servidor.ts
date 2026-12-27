@@ -22,6 +22,7 @@ import {
   desfazimento,
   edicaoDeCaptura,
   LIMITES,
+  listaPedida,
   novaCaptura,
   origemPedida,
   restauracaoDeCaptura,
@@ -35,17 +36,34 @@ const LER = "captura.ler";
 const ESCREVER = "captura.escrever";
 const ARQUIVADAS = 50;
 const CONVERTIDAS = 20;
+/** Bytes que cada lista pode ocupar: somadas, cabem com folga no 1 MiB da ponte do Mac. */
+const TETO = { pendentes: 500_000, arquivadas: 180_000, convertidas: 120_000 } as const;
+
+/** Os primeiros que cabem, e ao menos um. A ponte do Mac escreve cada barra com duas. */
+function ateOTeto<T>(itens: T[], teto: number): T[] {
+  const codificador = new TextEncoder();
+  let usado = 0;
+  const passa = itens.findIndex((item) => {
+    usado += codificador.encode(JSON.stringify(item).replaceAll("/", "\\/")).length;
+    return usado > teto;
+  });
+  return passa < 0 ? itens : itens.slice(0, Math.max(1, passa));
+}
 
 /** O que quem monta entrega para uma captura poder virar um registro de outro módulo. */
 export interface DestinoDaCaptura {
   rotulo: string;
   /** A capacidade para criar e desfazer lá; o caminho comum a confere. */
   capacidade: string;
+  /** A capacidade para ler lá: sem ela, a captura diz o que virou e não o título. */
+  capacidadeDeLer: string;
   /** O que a pessoa informa além do texto. */
   campos: ZodType<Campos>;
   criar(id: Id, campos: Campos, texto: string): ComandoJunto;
   /** Só pode ser aplicado enquanto o registro está como foi criado. */
   desfazer(id: Id): ComandoJunto;
+  /** O que outro módulo já ligou ao registro, e que desfazer levaria junto. */
+  impedeDesfazer?(contexto: Contexto, id: Id): Promise<string | null>;
   /** Título dos que ainda existem para este titular. */
   titulos(contexto: Contexto, ids: readonly Id[]): Promise<ReadonlyMap<Id, string>>;
 }
@@ -141,11 +159,14 @@ function comandosDeConversao(destinos: DestinosDaCaptura) {
     jaCumprido: (atual) => !convertida(atual),
     async impedimento(contexto, id) {
       const linha = await capturasDoTitular(contexto)
-        .select("destination_type")
+        .select(["destination_type", "destination_id"])
         .where("id", "=", id)
         .executeTakeFirst();
       // Sem quem saiba desfazer lá, desligar deixaria o registro solto e a captura pendente.
-      return destinoDe(linha?.destination_type) ? null : destinoIndisponivel;
+      const destino = destinoDe(linha?.destination_type);
+      if (!destino) return destinoIndisponivel;
+      const motivo = await destino.impedeDesfazer?.(contexto, linha?.destination_id as Id);
+      return motivo ? { code: CODIGOS.destinoMudou, message: motivo } : null;
     },
     async junto(_contexto, _id, _campos, atual) {
       const destino = destinoDe(atual.campos.destination_type);
@@ -185,48 +206,64 @@ const lida = ({ id, version, text, created_at }: Linha) => ({
 });
 
 function consultas(destinos: DestinosDaCaptura) {
-  const capturas: Consulta<Record<string, never>, unknown> = {
+  const capturas: Consulta<{ id?: string | undefined; antes?: string | undefined }, unknown> = {
     capacidade: LER,
-    entrada: semEntrada,
-    async carregar(contexto) {
-      const soltas = linhasLidas(contexto)
+    entrada: listaPedida,
+    async carregar(contexto, { id, antes }) {
+      const pedidas = () =>
+        id ? linhasLidas(contexto).where("id", "=", id) : linhasLidas(contexto);
+      const soltas = pedidas()
         .where("destination_id", "is", null)
         .orderBy("created_at", "desc")
         .orderBy("id", "desc");
-      const pendentes = await soltas
-        .where("archived", "=", false)
-        .limit(LIMITES.lista + 1)
-        .execute();
-      const arquivadas = await soltas.where("archived", "=", true).limit(ARQUIVADAS).execute();
-      const convertidas = await linhasLidas(contexto)
-        .where("destination_id", "is not", null)
-        .orderBy("converted_at", "desc")
-        .orderBy("id", "desc")
-        .limit(CONVERTIDAS)
-        .execute();
+      let daVez = soltas.where("archived", "=", false);
+      if (antes) {
+        daVez = daVez.where(
+          sql<boolean>`(created_at, id) < (SELECT c.created_at, c.id FROM captures c
+                        WHERE c.owner_id = ${contexto.titular} AND c.id = ${antes})`,
+        );
+      }
+      const pendentes = await daVez.limit(LIMITES.lista + 1).execute();
+      // As outras listas vêm só na primeira página.
+      const arquivadas = antes
+        ? []
+        : await soltas.where("archived", "=", true).limit(ARQUIVADAS).execute();
+      const convertidas = antes
+        ? []
+        : await pedidas()
+            .where("destination_id", "is not", null)
+            .orderBy("converted_at", "desc")
+            .orderBy("id", "desc")
+            .limit(CONVERTIDAS)
+            .execute();
       const titulos = new Map<string, string>();
       for (const [tipo, destino] of Object.entries(destinos)) {
         // Quem não pode ler o destino vê que ele existe, sem o título.
+        const podeLer = contexto.temCapacidade?.(destino.capacidadeDeLer) === true;
         const ids = convertidas
           .filter((linha) => linha.destination_type === tipo)
           .map((linha) => linha.destination_id as Id);
         if (!ids.length) continue;
         for (const [id, titulo] of await destino.titulos(contexto, ids)) {
-          titulos.set(`${tipo}:${id}`, titulo);
+          titulos.set(`${tipo}:${id}`, podeLer ? titulo : "");
         }
       }
+      const mostradas = ateOTeto(pendentes.slice(0, LIMITES.lista).map(lida), TETO.pendentes);
       return {
-        pendentes: pendentes.slice(0, LIMITES.lista).map(lida),
-        arquivadas: arquivadas.map(lida),
-        convertidas: convertidas.map((linha) => ({
-          ...lida(linha),
-          destination: {
-            type: linha.destination_type as string,
-            id: linha.destination_id as string,
-            title: titulos.get(`${linha.destination_type}:${linha.destination_id}`) ?? null,
-          },
-        })),
-        mais: pendentes.length > LIMITES.lista,
+        pendentes: mostradas,
+        arquivadas: ateOTeto(arquivadas.map(lida), TETO.arquivadas),
+        convertidas: ateOTeto(
+          convertidas.map((linha) => ({
+            ...lida(linha),
+            destination: {
+              type: linha.destination_type as string,
+              id: linha.destination_id as string,
+              title: titulos.get(`${linha.destination_type}:${linha.destination_id}`) ?? null,
+            },
+          })),
+          TETO.convertidas,
+        ),
+        mais: pendentes.length > mostradas.length,
       };
     },
     montar: (linhas) => linhas,

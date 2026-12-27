@@ -15,6 +15,7 @@ import {
   CONTRATO,
   type Comando,
   type EntradaDoCatalogo,
+  impressaoDoComando,
   LIMITES,
   type PedidoDeEnvio,
   type PedidoDeRecebimento,
@@ -447,7 +448,7 @@ export function criarMotor({ armazem, transporte, relogio, ids, catalogo }: Port
       const existente = tx.fila().find((p) => p.comando.operation_id === comando.operation_id);
       if (existente) {
         exigir(
-          JSON.stringify(existente.comando) === JSON.stringify(comando),
+          impressaoDoComando(existente.comando) === impressaoDoComando(comando),
           "Operação já existe com outro conteúdo.",
         );
         return;

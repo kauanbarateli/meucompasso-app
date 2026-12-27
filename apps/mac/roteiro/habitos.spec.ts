@@ -40,9 +40,11 @@ test("sem internet, Hábitos diz isso e carrega quando ela volta", async ({ page
   });
   await abrirHabitos(page);
   await expect(page.getByText("Não foi possível carregar os hábitos.")).toBeVisible();
-  await expect(
-    page.getByText("O que depende do serviço volta quando a conexão voltar."),
-  ).toBeVisible();
+  const volta = page.getByText("O que depende do serviço volta quando a conexão voltar.");
+  await expect(volta).toBeVisible();
+  // Quando a casca passa a falar da cópia das tarefas, a frase continua lá.
+  await expect(page.getByText("Disponível sem internet")).toBeVisible();
+  await expect(volta).toBeVisible();
 
   await page.evaluate(() => {
     window.ponteSimulada.semInternet = false;

@@ -12,6 +12,12 @@ O aplicativo de Mac: uma janela WebKit com as mesmas telas do navegador, instala
 | `roteiro/` | o mesmo pacote com a ponte simulada, para o roteiro de navegador |
 | `scripts/` | montar, ensaiar, instalar, abrir, ver a situação e remover |
 
+## Envio e conflitos
+
+Com alguma coisa a dizer, o menu mostra acima da conta um indicador: sem internet, esperando, enviando ou precisa de você. Em dia, não mostra nada. A janela que ele abre traz a última atualização, quantas mudanças esperam, a próxima tentativa e "Tentar agora".
+
+Campo mudado nos dois lados mostra os dois valores, e a escolha vira um comando novo. Tarefa excluída em outro lugar não volta sozinha: o que foi escrito neste Mac fica como rascunho, para criar de novo ou descartar. `pacote/envio.ts` é a lógica, testada com o motor em memória; `pacote/indicador-do-envio.tsx` é a tela. Editar e excluir sem internet ainda não existem na tela.
+
 ## Comandos
 
 Todos são pesados e passam pela fila de comandos pesados desta máquina. Precisam do Xcode; os scripts usam `DEVELOPER_DIR` sem mudar o ajuste do sistema.

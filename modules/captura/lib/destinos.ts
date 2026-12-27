@@ -1,4 +1,5 @@
 import type { NomeIcone } from "@app/ui";
+import type { ResumoDasCapturas } from "../contrato.ts";
 
 export interface CampoDoDestino {
   nome: string;
@@ -19,11 +20,24 @@ export interface DestinoNaTela {
   endereco: string;
   excluido: string;
   campos: readonly CampoDoDestino[];
+  /** As regras do módulo de destino, que o serviço também aplica. */
+  recusa?(
+    campos: Readonly<Record<string, string | number | null>>,
+  ): { nome: string; mensagem: string } | null;
   /** Consultas que mudam quando algo é criado ou desfeito lá. */
   consultas: readonly string[];
 }
 
 export type ValoresDoDestino = Readonly<Record<string, string>>;
+
+/**
+ * O que a captura virou de fato, quando não é o que acabou de ser pedido: outro aparelho chegou
+ * antes, e o serviço deu a conversão por feita.
+ */
+export function destinoQueJaHavia(lidas: ResumoDasCapturas, captura: string, pedido: string) {
+  const destino = lidas.convertidas.find(({ id }) => id === captura)?.destination;
+  return destino && destino.id !== pedido ? destino : null;
+}
 
 export const valoresIniciais = (destino: DestinoNaTela, texto: string): ValoresDoDestino =>
   Object.fromEntries(destino.campos.map((campo) => [campo.nome, campo.inicial?.(texto) ?? ""]));
@@ -47,5 +61,6 @@ export function camposDoDestino(
       campos[nome] = numero;
     } else campos[nome] = valor;
   }
-  return { campos };
+  const recusa = destino.recusa?.(campos);
+  return recusa ? { erro: recusa.mensagem, nome: recusa.nome } : { campos };
 }
