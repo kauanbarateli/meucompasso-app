@@ -117,5 +117,6 @@
   "ponte-mac/v1/pedido.previa-extrato.exemplo.json": "ffd93ca69b57c8bc8b12c854af7e471175d182bb920d899902df87ad88d30ee8",
   "ponte-mac/v1/pedido.guardar-capa-nativa.exemplo.json": "90b59d5d974b9d700589f9ead90248f14300c4e4e058d0a10ce9d3bbe0f1d224",
   "ponte-mac/v1/pedido.ler-imagem.exemplo.json": "ba539d2c44d123d609ce7f5e220b725d0f5592b6b4948e52b224e2720ec8ad11",
-  "ponte-mac/v1/resposta-drive.ler-imagem.exemplo.json": "76f86b2cd5da3fa2d74c4aad8df9d8e1f782373c4926733c9f5aaf92aebc9fed"
+  "ponte-mac/v1/resposta-drive.ler-imagem.exemplo.json": "76f86b2cd5da3fa2d74c4aad8df9d8e1f782373c4926733c9f5aaf92aebc9fed",
+  "ponte-mac/v1/pedido.ajustes-captura.exemplo.json": "f9908c227ff6284c9142b5ba593aee0b939b567c405c21060b4493372b0c313d"
 }

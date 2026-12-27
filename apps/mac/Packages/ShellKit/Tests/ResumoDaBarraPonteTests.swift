@@ -13,6 +13,20 @@ final class ResumoDaBarraPonteTests: XCTestCase {
             proximo: .init(inicio: "15:00", titulo: nil))))
     }
 
+    func testAjustesDaCapturaNaoRecebeDados() throws {
+        XCTAssertEqual(try Ponte.ler(["contract": Ponte.contrato, "type": "ajustesDaCaptura"]).get(), .ajustesDaCaptura)
+        guard case .failure(.campoInvalido) = Ponte.ler([
+            "contract": Ponte.contrato, "type": "ajustesDaCaptura", "texto": "sintético"
+        ]) else { return XCTFail("Os ajustes não recebem texto.") }
+    }
+
+    func testSemInternetNaoSeConfundeComAgendaVazia() throws {
+        let pedido: [String: Any] = ["contract": Ponte.contrato, "type": "resumoDaBarra", "account": "conta-a",
+                                     "open": 1, "completed": 0, "next": "sem_internet"]
+        XCTAssertEqual(try Ponte.ler(pedido).get(), .resumoDaBarra(.init(
+            titular: "conta-a", abertas: 1, concluidas: 0, proximo: nil, semInternet: true)))
+    }
+
     func testRecusaBooleanoContagemNegativaEDadosExtras() {
         let base: [String: Any] = [
             "contract": Ponte.contrato, "type": "resumoDaBarra", "account": "conta-a",

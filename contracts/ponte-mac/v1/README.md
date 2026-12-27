@@ -23,7 +23,8 @@ As mensagens entre a tela do pacote e o app de Mac. É interno do app: o serviç
 | `cancelarEntrada` | nenhum | `access` |
 | `saida` | `action`: `situacao`, ou `sair` com `pendencias` (o número que a pessoa viu; `null` quando não dava para contar). A conta é a que o app conhece | `data` com `pendencias` e `saiu`, ou `error` |
 | `atualizacao` | `action`: `situacao`, `atualizar` ou `adiar`. A página não diz versão nem endereço | `data` com `versao` (a nova, ou `null`) e `adiada`, ou `error` |
-| `resumoDaBarra` | `account`, `open`, `completed` e `next` (horário pronto e título opcional) | `data`: confirma a entrega à barra nativa |
+| `ajustesDaCaptura` | nenhum; abre os ajustes nativos do atalho global | `data`: confirma que os ajustes foram apresentados |
+| `resumoDaBarra` | `account`, `open`, `completed` e `next` (horário pronto e título opcional, `null`, ou `sem_internet` quando a Agenda não pode ser consultada) | `data`: confirma a entrega à barra nativa |
 | `alertas` | `action`: `situacao`, `pedir`, `ligar`, `desligar`, `mostrarTitulo` ou `esconderTitulo`. A página não diz o que avisar nem quando | `data` com `permissao` (`indefinida`, `concedida` ou `negada`), `ligados` e `titulo`, ou `error` |
 | `abrirAceite` | nenhum: o endereço é o do app | `access` |
 

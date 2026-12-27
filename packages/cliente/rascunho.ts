@@ -51,6 +51,8 @@ type Entrada = {
   registro: string | null;
   revisao: string;
   rascunho: unknown;
+  /** Fora do rascunho: a versão anterior recusa campo que não conhece nele, e ignora aqui. */
+  envio?: unknown;
   vence: number;
 };
 export interface TravaDeRascunhos {
@@ -63,24 +65,27 @@ const PRAZO = 30 * 24 * 60 * 60 * 1000;
 const CAMPOS = ["tela", "registro", "versao", "titulo", "descricao", "prazo", "hora"];
 const TELAS_CONHECIDAS = new Set<string>([...SEM_REGISTRO, ...COM_REGISTRO]);
 
-function valido(valor: unknown): valor is RascunhoProtegido {
+function envioValido(valor: unknown): valor is NonNullable<RascunhoProtegido["envio"]> {
+  if (!valor || typeof valor !== "object") return false;
+  const envio = valor as Record<string, unknown>;
+  return (
+    Object.keys(envio).sort().join(",") === "captura,destino" &&
+    Object.values(envio).every((id) => typeof id === "string" && id.length > 0 && id.length <= 128)
+  );
+}
+
+const conhecida = (chave: string) =>
+  CAMPOS.includes(chave) || chave === "base" || chave === "envio";
+
+/** Só ao ler um campo a mais é tolerado, para uma versão mais nova não travar esta. */
+function valido(valor: unknown, lendo = false): valor is RascunhoProtegido {
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) return false;
   const dado = valor as Record<string, unknown>;
   const chaves = Object.keys(dado);
-  if (
-    CAMPOS.some((chave) => !chaves.includes(chave)) ||
-    chaves.some((chave) => !CAMPOS.includes(chave) && chave !== "base" && chave !== "envio")
-  )
+  if (CAMPOS.some((chave) => !chaves.includes(chave)) || (!lendo && !chaves.every(conhecida)))
     return false;
-  if (dado.envio !== undefined) {
-    if (dado.tela !== "nova-captura" || !dado.envio || typeof dado.envio !== "object") return false;
-    const envio = dado.envio as Record<string, unknown>;
-    if (
-      Object.keys(envio).sort().join(",") !== "captura,destino" ||
-      Object.values(envio).some((id) => typeof id !== "string" || !id || id.length > 128)
-    )
-      return false;
-  }
+  if (dado.envio !== undefined && (dado.tela !== "nova-captura" || !envioValido(dado.envio)))
+    return false;
   if (dado.base !== undefined) {
     if (
       dado.tela !== "detalhe-tarefa" ||
@@ -366,7 +371,7 @@ export function criarDepositoDeRascunhos({
         )
           throw new Error("Registro cifrado não reconhecido.");
         if (envelope.versao === 1) {
-          if (!valido(item.rascunho)) throw new Error("Rascunho legado não reconhecido.");
+          if (!valido(item.rascunho, true)) throw new Error("Rascunho legado não reconhecido.");
           entradas.push({
             tela: item.rascunho.tela,
             registro: item.rascunho.registro,
@@ -400,7 +405,7 @@ export function criarDepositoDeRascunhos({
         if (!localValido) throw new Error("Registro de rascunho não reconhecido.");
         if (
           item.rascunho !== null &&
-          (!valido(item.rascunho) ||
+          (!valido(item.rascunho, true) ||
             item.rascunho.tela !== tela ||
             item.rascunho.registro !== registro)
         )
@@ -485,7 +490,6 @@ export function criarDepositoDeRascunhos({
           prazo: rascunho.prazo,
           hora: rascunho.hora,
           ...(rascunho.base ? { base: { ...rascunho.base } } : {}),
-          ...(rascunho.envio ? { envio: { ...rascunho.envio } } : {}),
         };
         const entradas = await lerTudo();
         if (!entradas) return false;
@@ -519,6 +523,7 @@ export function criarDepositoDeRascunhos({
             registro: copia.registro,
             revisao,
             rascunho: copia,
+            ...(rascunho.envio ? { envio: { ...rascunho.envio } } : {}),
             vence: agora() + PRAZO,
           },
         ]);
@@ -535,7 +540,15 @@ export function criarDepositoDeRascunhos({
           (entrada) => entrada.tela === tela && entrada.registro === registro,
         );
         observadas.set(local(tela, registro), encontrada?.revisao ?? null);
-        return valido(encontrada?.rascunho) ? encontrada.rascunho : null;
+        const guardado = encontrada?.rascunho;
+        if (!valido(guardado, true)) return null;
+        // Só o que esta versão conhece; o resto fica onde está.
+        const lido = Object.fromEntries(
+          Object.entries(guardado).filter(([chave]) => conhecida(chave)),
+        ) as unknown as RascunhoProtegido;
+        return tela === "nova-captura" && envioValido(encontrada?.envio)
+          ? { ...lido, envio: encontrada.envio }
+          : lido;
       });
     },
     remover(tela: TelaDeRascunho, registro: string | null): Promise<boolean> {

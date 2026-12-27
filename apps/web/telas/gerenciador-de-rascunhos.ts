@@ -248,17 +248,28 @@ export function criarGerenciadorDeRascunhos(
       try {
         if (!navegadorAutorizado(localStorage)) return true;
         if (inicio) await inicio;
-        if (estado !== "ligado" || deposito === null) {
+        // Renovada a geração por outra aba, o depósito daqui já não regrava nada.
+        const emDia = async () => (await capturarGeracaoDeRascunhos(fontes())) === geracao;
+        if (estado !== "ligado" || deposito === null || !(await emDia())) {
           inicio = atualizar(false, false);
           await inicio;
         }
-        return estado === "ligado" && deposito !== null;
+        return estado === "ligado" && deposito !== null && (await emDia());
       } catch {
         return false;
       }
     },
-    atualizarDepoisDaSenha: () =>
-      deposito ? atualizar(false, true) : Promise.resolve(estado === "desligado"),
+    async atualizarDepoisDaSenha() {
+      if (!deposito) return estado === "desligado";
+      const vez = ultimaAcao + 1;
+      const ok = await atualizar(false, true);
+      // Sem a chave nova, o gravado com a antiga pode não abrir depois: deixa de prometer.
+      if (!ok && vez === ultimaAcao && estado === "ligado") {
+        estado = "indisponivel";
+        mudou();
+      }
+      return ok;
+    },
   };
   return porta;
 }

@@ -27,6 +27,8 @@ enum MenuPrincipal {
             menu.items.last?.state = canalDeTeste ? .on : .off
         }
         menu.addItem(.separator())
+        item(menu, "Capturar…", #selector(Aplicativo.capturar(_:)))
+        item(menu, "Ajustes da captura…", #selector(Aplicativo.ajustesDaCaptura(_:)))
         item(menu, "Sair da conta…", #selector(Aplicativo.sairDaConta(_:)))
         menu.addItem(.separator())
         item(menu, "Ocultar \(nome)", #selector(NSApplication.hide(_:)), "h")

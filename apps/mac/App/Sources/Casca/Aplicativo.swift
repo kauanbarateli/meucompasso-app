@@ -16,6 +16,8 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     private var encerrando = false
     private var notificacoes: NotificacoesDoSistema?
     private var statusDaBarra: StatusDaBarra?
+    private var janelaDeCaptura: JanelaDeCaptura?
+    private var atalhoDeCaptura: AtalhoDeCaptura?
     #if ENSAIO
         private var ensaio: Ensaio?
     #endif
@@ -102,6 +104,13 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         let status = StatusDaBarra { [weak self] in self?.voltarParaAFrente() }
         casca.aoMudarResumoDaBarra = { [weak status] resumo in status?.atualizar(resumo) }
         self.statusDaBarra = status
+        let captura = JanelaDeCaptura(casca: casca)
+        self.janelaDeCaptura = captura
+        casca.aoBloquearCaptura = { [weak captura] in captura?.bloquear() }
+        casca.abrirEntradaDaCaptura = { [weak self] in self?.voltarParaAFrente() }
+        let atalho = AtalhoDeCaptura { [weak captura] in captura?.abrir() }
+        self.atalhoDeCaptura = atalho
+        casca.abrirAjustesDaCaptura = { [weak atalho] in atalho?.ajustes() }
         let janela = JanelaPrincipal.montar(nome: nome, conteudo: casca.webView, autosave: "principal")
         let transparencia = janela.instalarAparencia(para: casca.webView)
         NSApp.mainMenu = MenuPrincipal.montar(
@@ -118,6 +127,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
             casca.abrir()
             Task { await casca.conferirVersao() }
         }
+        if atalho.ocupado { atalho.ajustes() }
         #if ENSAIO
             janela.orderFront(nil)
             ensaio.comecar(casca: casca, janela: janela, pastaDeDados: pastaDeDados())
@@ -133,6 +143,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
     }
 
     public func applicationWillTerminate(_ notificacao: Notification) {
+        atalhoDeCaptura?.encerrar()
         casca?.drive?.encerrar()
     }
 
@@ -140,6 +151,7 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
 
     /// ⌘Q, o menu do Dock e o desligamento do Mac: com texto por salvar, a janela pergunta antes.
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if janelaDeCaptura?.permitirEncerramento() == false { return .terminateCancel }
         guard let casca, casca.webView.url != nil else { return .terminateNow }
         if !encerrando {
             encerrando = true
@@ -171,6 +183,10 @@ public final class Aplicativo: NSObject, NSApplicationDelegate {
         mostrar()
         casca?.recarregar()
     }
+
+    @objc func ajustesDaCaptura(_ sender: Any?) { atalhoDeCaptura?.ajustes() }
+
+    @objc func capturar(_ sender: Any?) { janelaDeCaptura?.abrir() }
 
     @objc func sairDaConta(_ sender: Any?) {
         mostrar()

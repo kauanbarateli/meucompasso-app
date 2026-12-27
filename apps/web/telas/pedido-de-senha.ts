@@ -1,4 +1,6 @@
-type Resultado = { ok: true } | { ok: false; codigo?: string; mensagem: string };
+type Resultado =
+  /** `semResposta`: não se sabe se o pedido entrou. */
+  { ok: true } | { ok: false; codigo?: string; mensagem: string; semResposta?: boolean };
 
 export async function pedirSobreSenha(
   caminho: string,
@@ -27,6 +29,7 @@ export async function pedirSobreSenha(
   } catch {
     return {
       ok: false,
+      semResposta: true,
       mensagem:
         caminho === "/api/trocar-senha"
           ? "A senha pode já ter sido trocada. Se precisar entrar, use a nova."

@@ -21,9 +21,19 @@
     { "$ref": "#/$defs/alertas" },
     { "$ref": "#/$defs/diagnostico" },
     { "$ref": "#/$defs/resumoDaBarra" },
-    { "$ref": "#/$defs/preverExtrato" }
+    { "$ref": "#/$defs/preverExtrato" },
+    { "$ref": "#/$defs/ajustesDaCaptura" }
   ],
   "$defs": {
+    "ajustesDaCaptura": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "type"],
+      "properties": {
+        "contract": { "const": "ponte-mac/v1" },
+        "type": { "const": "ajustesDaCaptura" }
+      }
+    },
     "resumoDaBarra": {
       "type": "object",
       "additionalProperties": false,
@@ -51,9 +61,8 @@
         },
         "next": {
           "oneOf": [
-            {
-              "type": "null"
-            },
+            { "type": "null" },
+            { "const": "sem_internet" },
             {
               "type": "object",
               "additionalProperties": false,

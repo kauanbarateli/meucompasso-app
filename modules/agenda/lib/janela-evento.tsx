@@ -67,6 +67,23 @@ const tarefasLidas = z.object({
   tarefas: z.array(z.object({ id: z.string(), title: z.string() })),
 });
 const diasDaSemana = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const nomeDaRepeticao = { daily: "Todo dia", weekly: "Toda semana", monthly: "Todo mês" };
+const emData = (iso: string) => iso.split("-").reverse().join("/");
+const listaDeDias = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+
+/** A repetição como a pessoa a diria, com a semana a começar na segunda. */
+function repeticaoPorExtenso(dados: Rascunho) {
+  if (!dados.repeticao) return "Não se repete";
+  const dias = [...diasDoRascunho(dados)]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+    .map((dia) => diasDaSemana[dia]?.toLowerCase() ?? "");
+  const ate = terminoDoRascunho(dados);
+  return [
+    nomeDaRepeticao[dados.repeticao],
+    ...(dados.repeticao === "weekly" ? [listaDeDias.format(dias)] : []),
+    ate ? `até ${emData(ate)}` : "sem data para acabar",
+  ].join(", ");
+}
 
 // Só os campos da janela de compromisso entram; nunca formulários de credenciais ou confirmação.
 const regraDoRascunho = z.discriminatedUnion("frequency", [
@@ -98,12 +115,9 @@ const formatoDoRascunho = z.strictObject({
 
 function valoresDaComparacao(dados: Rascunho): readonly [string, string][] {
   const vazio = (texto: string) => texto || "Vazio";
-  const repetir = dados.repeticao
-    ? `${dados.repeticao}; dias ${diasDoRascunho(dados).join(", ")}; até ${terminoDoRascunho(dados) || "sem data"}`
-    : "Não se repete";
   return [
     ["Título", vazio(dados.title)],
-    ["Data", vazio(dados.date)],
+    ["Data", vazio(emData(dados.date))],
     ["Horário", dados.diaInteiro ? "Sem horário" : vazio(dados.time)],
     ["Dia inteiro", dados.diaInteiro ? "Sim" : "Não"],
     [
@@ -115,7 +129,7 @@ function valoresDaComparacao(dados: Rascunho): readonly [string, string][] {
     ["Categoria", nomesDasCategorias[dados.category]],
     ["Local", vazio(dados.location)],
     ["Descrição", vazio(dados.description)],
-    ["Repetição", repetir],
+    ["Repetição", repeticaoPorExtenso(dados)],
   ];
 }
 
@@ -420,6 +434,8 @@ function FormularioDoCompromisso({
   const [eventoExibido, setEventoExibido] = useState(() =>
     janela.modo === "nova" ? eventoPendente(cliente.dados) : undefined,
   );
+  // Reaberta sobre um envio sem recibo, a janela só oferece o rascunho dele.
+  const [reaberta] = useState(eventoExibido !== undefined);
   const [dados, setDados] = useState(() => {
     if (eventoExibido) return eventoExibido.rascunho;
     const abertura =
@@ -468,14 +484,17 @@ function FormularioDoCompromisso({
   const rascunhoAlterado = () =>
     janela.modo !== "nova" && !comparar(original.current, rascunho.current);
   bloqueio.atual = () => emEnvio.current || rascunhoAlterado();
-  useProtegerRascunho(janela.modo !== "nova" && !comparar(original.current, dados));
+  useProtegerRascunho(!comparar(original.current, dados));
 
   const [versaoMudou, setVersaoMudou] = useState(false);
   const [quedaDeRede, setQuedaDeRede] = useState(false);
+  // Só a repetição tem um rascunho por dia: o evento simples muda de dia e continua o mesmo.
   const registroDoRascunho =
     janela.modo === "nova"
       ? null
-      : `${janela.ocorrencia.event_id}:${janela.ocorrencia.original_date}`;
+      : evento?.definition.recurrence
+        ? `${janela.ocorrencia.event_id}:${janela.ocorrencia.original_date}`
+        : janela.ocorrencia.event_id;
   const versaoDoRascunho =
     janela.modo === "nova" ? null : (evento?.version ?? reserva?.version ?? null);
   const dadosPermitidos = formatoDoRascunho.safeParse(dados);
@@ -646,7 +665,12 @@ function FormularioDoCompromisso({
         return;
       }
       if (pedidoDaReserva) reservaConcluida.current = true;
-      void protegido.finalizar();
+      const gravado = reaberta ? formatoDoRascunho.safeParse(pedidoDoEvento?.rascunho) : undefined;
+      void protegido.finalizar(
+        gravado?.success
+          ? { reconhecer: (salvo) => salvo.descricao === JSON.stringify(gravado.data) }
+          : undefined,
+      );
       const focarNovoEvento =
         acao === "excluir" ||
         janela.modo === "mover" ||

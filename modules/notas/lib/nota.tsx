@@ -102,6 +102,8 @@ export function NotaAberta({
     return { numero: 0, documento };
   });
   const { dados } = useCliente();
+  /** Enquanto a escolha do rascunho espera o serviço, nada se digita: seria substituído. */
+  const [conferindo, setConferindo] = useState(false);
   /** O editor é remontado com o texto retomado. */
   function mostrar(texto: Rascunho) {
     const lido = lerDocumento(texto.content);
@@ -120,10 +122,12 @@ export function NotaAberta({
         return;
       }
       // Já guardado à parte, com o recibo perdido: não se guarda de novo.
+      setConferindo(true);
       const guardadas = await dados
         .consultar("versoesDaNota", { id: salvamento.id })
         .then((valor) => respostaVersoes.parse(valor).items)
         .catch(() => null);
+      setConferindo(false);
       if (guardadas?.some((v) => v.title === texto.title && v.content === texto.content)) {
         void protegido.estado.porta?.remover("detalhe-nota", salvamento.id);
         comparar.current();
@@ -214,6 +218,7 @@ export function NotaAberta({
         placeholder="Nota sem título"
         autoComplete="off"
         maxLength={LIMITES.titulo}
+        readOnly={conferindo}
         value={rascunho.title}
         onChange={(evento) =>
           salvamento.digitar({
@@ -267,6 +272,11 @@ export function NotaAberta({
         (protegido.estado.oferta || salvamento.pendente()) && (
           <AvisoDeRascunho estado={protegido.estado} Botao={Botao} />
         )}
+      {conferindo && (
+        <p className="nota-problema" role="status">
+          Conferindo o rascunho guardado…
+        </p>
+      )}
       {!problema && pertoDoLimite(rascunho.content) && (
         <p className="nota-problema" role="status">
           Esta nota está perto do limite de tamanho. Continue em outra para não perder o salvamento.
@@ -276,6 +286,7 @@ export function NotaAberta({
         key={partida.numero}
         documento={partida.documento}
         rotulo="Texto da nota"
+        parado={conferindo}
         aoMudar={(content) => salvamento.digitar({ ...salvamento.rascunho(), content })}
       />
     </div>

@@ -57,6 +57,7 @@ import { AvisoDaCopia, MOTIVO_EDICAO_SEM_INTERNET, MotivoDaRestricao } from "./a
 import { criarProcuraNaCopia, type ProcuraNaCopia } from "./busca-local.ts";
 import { CapaDoMac } from "./capa.tsx";
 import { ligarCapturaAoMotor } from "./captura-do-motor.ts";
+import { capturaNativa } from "./captura-nativa.ts";
 import { canalComCopia, lerAreasDaCopia, useSituacaoDaCopia } from "./dados-do-painel.ts";
 import { DESTINOS_DA_CAPTURA } from "./destinos-da-captura.ts";
 import { EnviosDoMac } from "./drive.tsx";
@@ -902,6 +903,15 @@ function Aplicacao({
     );
     // A edição de nota que a fila levou e voltou recusada vira a outra versão ao fim do envio.
     ligacao.observar(() => void dadosBase.retomar().catch(() => {}));
+    const capturaDaJanela = capturaNativa({
+      conta: titular,
+      motor: ligacao.motor,
+      permitido: () => !coberta.current && !versaoRecusada.current && !saidaEmCurso.current,
+    });
+    const janelaComCaptura = window as typeof window & {
+      capturaNativa?: (conta: string, id: string, texto: string) => Promise<boolean>;
+    };
+    janelaComCaptura.capturaNativa = capturaDaJanela.guardar;
     const barra = resumoDaBarra({
       conta: titular,
       motor: ligacao.motor,
@@ -960,6 +970,9 @@ function Aplicacao({
     return () => {
       setDadosDoPainel(undefined);
       painel.encerrarPainel();
+      capturaDaJanela.encerrar();
+      if (janelaComCaptura.capturaNativa === capturaDaJanela.guardar)
+        delete janelaComCaptura.capturaNativa;
       pararBarra();
       window.removeEventListener("casca:barra", atualizarBarra);
       window.removeEventListener("focus", atualizarBarra);

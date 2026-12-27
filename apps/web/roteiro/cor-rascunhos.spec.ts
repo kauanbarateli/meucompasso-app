@@ -270,7 +270,8 @@ test("S6 comparação do compromisso mostra todos os campos mudados", async ({
   await expect(comparacao).toContainText("Duração");
   await expect(comparacao).toContainText("90");
   await expect(comparacao).toContainText("Repetição");
-  await expect(comparacao).toContainText("daily");
+  await expect(comparacao).toContainText("Todo dia");
+  await expect(comparacao).not.toContainText("daily");
 });
 
 test("S7 falha temporária da chave não impede troca de senha", async ({ page }) => {

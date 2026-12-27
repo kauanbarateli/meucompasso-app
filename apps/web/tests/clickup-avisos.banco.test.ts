@@ -164,7 +164,7 @@ it("três avisos iguais e um antigo criam uma única pista e um trabalho", async
   const dados = await contagens(p);
   expect(dados.eventos).toHaveLength(1);
   expect(dados.pendentes).toHaveLength(1);
-  expect(Number(dados.pendentes[0].sequence)).toBe(2);
+  expect(Number(dados.pendentes[0]?.sequence)).toBe(2);
   expect(dados.trabalhos).toHaveLength(1);
 });
 it("com módulo desativado responde e ignora o aviso", async () => {

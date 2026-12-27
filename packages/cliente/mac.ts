@@ -230,6 +230,9 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
   if (mensagem.type === "conta" || SOBRE_O_ACESSO.has(mensagem.type as string)) {
     return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
   }
+  if (mensagem.type === "ajustesDaCaptura") {
+    return campos(mensagem, ["contract", "type"]) ? { mensagem } : { recusa: "campo_invalido" };
+  }
   if (mensagem.type === "resumoDaBarra") {
     const proximo = mensagem.next;
     const inteiro = (valor: unknown) =>
@@ -240,6 +243,7 @@ function preparar(pedido: unknown): { recusa: RecusaDaPonte } | { mensagem: Obje
       inteiro(mensagem.open) &&
       inteiro(mensagem.completed) &&
       (proximo === null ||
+        proximo === "sem_internet" ||
         (objeto(proximo) &&
           campos(proximo, ["start", "title"]) &&
           texto(proximo.start, /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/) &&

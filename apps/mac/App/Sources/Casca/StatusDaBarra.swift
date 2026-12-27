@@ -22,7 +22,9 @@ final class StatusDaBarra: NSObject {
             let tarefas = NSMenuItem(title: "Hoje: \(resumo.abertas) abertas, \(resumo.concluidas) concluídas", action: nil, keyEquivalent: "")
             tarefas.isEnabled = false
             menu.addItem(tarefas)
-            if let proximo = resumo.proximo {
+            if resumo.semInternet {
+                menu.addItem(NSMenuItem(title: "Sem internet", action: nil, keyEquivalent: ""))
+            } else if let proximo = resumo.proximo {
                 let texto = proximo.titulo.map { "\($0) · \(proximo.inicio)" } ?? "Próximo compromisso · \(proximo.inicio)"
                 let compromisso = NSMenuItem(title: texto, action: nil, keyEquivalent: "")
                 compromisso.isEnabled = false

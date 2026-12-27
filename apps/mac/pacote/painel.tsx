@@ -61,6 +61,7 @@ import {
 } from "@app/tarefas/interface";
 import { Bloco, Botao } from "@app/ui";
 import { type ComponentProps, createContext, createElement, Fragment, useContext } from "react";
+import { AjustesDaCapturaNoMac } from "./ajustes-captura.tsx";
 import { AlertasDesteMac } from "./alertas.tsx";
 import { BaixarDadosNoMac } from "./baixar-dados.tsx";
 import { blocoDoDriveNoMac, DriveMac } from "./drive.tsx";
@@ -274,6 +275,16 @@ export const SECOES: readonly SecaoDeAjustes[] = [
     // É a escolha deste Mac, e vale sem rede.
     precisaDeInternet: false,
     Secao: AlertasDesteMac,
+  },
+  {
+    id: "captura-mac",
+    modulo: "captura",
+    titulo: "Captura neste Mac",
+    icone: "lista",
+    endereco: "/ajustes/captura-mac",
+    lugar: { coluna: "estreita", ordem: 7 },
+    precisaDeInternet: false,
+    Secao: AjustesDaCapturaNoMac,
   },
   {
     id: "inteligencia-artificial",

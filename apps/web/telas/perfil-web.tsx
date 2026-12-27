@@ -28,7 +28,8 @@ export function MeuPerfilWeb() {
   const [alterandoRascunhos, setAlterandoRascunhos] = useState(false);
   const [erroRascunhos, setErroRascunhos] = useState<string | null>(null);
   const [escolhaPendente, setEscolhaPendente] = useState<boolean | null>(null);
-  const [chavePendente, setChavePendente] = useState(false);
+  /** A proteção não foi atualizada: depois da senha trocada, ou sem saber se trocou. */
+  const [chavePendente, setChavePendente] = useState<false | "trocada" | "incerta">(false);
   const [avisouRisco, setAvisouRisco] = useState(false);
 
   async function trocarEndereco(evento: FormEvent<HTMLFormElement>) {
@@ -85,11 +86,17 @@ export function MeuPerfilWeb() {
       formulario.reset();
       const protegido = await rascunhos?.atualizarDepoisDaSenha();
       if (protegido === false) {
-        setChavePendente(true);
+        setChavePendente("trocada");
         falhar(
           "Senha trocada. Não foi possível atualizar a proteção; seus rascunhos antigos podem ter se perdido. Mantenha esta aba aberta e tente proteger novamente.",
         );
       } else concluir(true);
+    } else if (resposta.semResposta && (await rascunhos?.atualizarDepoisDaSenha()) === false) {
+      // A senha pode ter trocado, e sem a chave nova o guardado não abre.
+      setChavePendente("incerta");
+      falhar(
+        `${resposta.mensagem} Os rascunhos guardados podem ter se perdido. Copie o que está aberto antes de sair.`,
+      );
     } else falhar(resposta.mensagem);
     enviar(false);
   }
@@ -160,8 +167,12 @@ export function MeuPerfilWeb() {
                 void rascunhos.atualizarDepoisDaSenha().then((ok) => {
                   if (ok) {
                     setChavePendente(false);
-                    falhar(undefined);
-                    concluir(true);
+                    if (chavePendente === "incerta") {
+                      falhar("A senha pode já ter sido trocada. Se precisar entrar, use a nova.");
+                    } else {
+                      falhar(undefined);
+                      concluir(true);
+                    }
                   }
                 });
               }}

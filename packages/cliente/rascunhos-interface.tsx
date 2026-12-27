@@ -41,18 +41,40 @@ export function ProvedorDeRascunhos({
 export const usePortaDeRascunhos = () => useContext(Contexto);
 const naoObservar = () => () => {};
 const zero = () => 0;
-const EVENTO_DE_LIMPEZA = "app-rascunho-limpeza-falhou";
+const LIMPEZA_FALHOU = "app-rascunho-limpeza-falhou";
+const LIMPEZA_FEITA = "app-rascunho-limpeza-feita";
+const contarLimpeza = (evento: string, local: string) =>
+  window.dispatchEvent(new CustomEvent(evento, { detail: local }));
 const finalizacoes = new WeakMap<PortaDeRascunhos, Map<string, Promise<void>>>();
 
 /** Aviso fora da janela para que uma falha local nunca impeça fechá-la. */
 export function AvisoDeLimpezaDeRascunhos() {
-  const [mostrar, setMostrar] = useState(false);
+  const porta = usePortaDeRascunhos();
+  const [pendentes, setPendentes] = useState<readonly string[]>([]);
   useEffect(() => {
-    const avisar = () => setMostrar(true);
-    window.addEventListener(EVENTO_DE_LIMPEZA, avisar);
-    return () => window.removeEventListener(EVENTO_DE_LIMPEZA, avisar);
+    const local = (evento: Event) => (evento as CustomEvent<string>).detail;
+    const sem = (lista: readonly string[], fora: string) => lista.filter((um) => um !== fora);
+    const falhou = (evento: Event) =>
+      setPendentes((antes) => [...sem(antes, local(evento)), local(evento)]);
+    const feita = (evento: Event) => setPendentes((antes) => sem(antes, local(evento)));
+    window.addEventListener(LIMPEZA_FALHOU, falhou);
+    window.addEventListener(LIMPEZA_FEITA, feita);
+    return () => {
+      window.removeEventListener(LIMPEZA_FALHOU, falhou);
+      window.removeEventListener(LIMPEZA_FEITA, feita);
+    };
   }, []);
-  return mostrar ? <p role="status">Não foi possível apagar um rascunho deste navegador.</p> : null;
+  // Desligada a escolha, tudo foi apagado.
+  useEffect(
+    () =>
+      porta?.observar(() => {
+        if (porta.estado() === "desligado") setPendentes([]);
+      }),
+    [porta],
+  );
+  return pendentes.length ? (
+    <p role="status">Não foi possível apagar um rascunho deste navegador.</p>
+  ) : null;
 }
 
 /** A tela fornece só seus campos permitidos e decide como aplicar a retomada. */
@@ -179,7 +201,11 @@ export function useRascunhoProtegido({
       pendentes.current.add(pedido);
       void pedido.then((ok) => {
         pendentes.current.delete(pedido);
-        if (ok) persistiu.current = true;
+        if (ok) {
+          persistiu.current = true;
+          // O texto antigo que não saiu foi escrito por cima.
+          contarLimpeza(LIMPEZA_FEITA, JSON.stringify([tela, registro]));
+        }
         if (ativa) {
           setGuardado(ok);
           setFalha(!ok);
@@ -190,7 +216,7 @@ export function useRascunhoProtegido({
       ativa = false;
       window.clearTimeout(temporizador);
     };
-  }, [porta, pronto, oferta, texto, versao, versaoDaLimpeza, ativo]);
+  }, [porta, pronto, oferta, texto, versao, versaoDaLimpeza, ativo, tela, registro]);
   const aplicar = () => {
     if (!oferta) return;
     if (callback.current(oferta) === false) return;
@@ -209,6 +235,7 @@ export function useRascunhoProtegido({
     try {
       const ok = await porta.remover(tela, registro);
       if (ok) {
+        contarLimpeza(LIMPEZA_FEITA, JSON.stringify([tela, registro]));
         if (contar) porta.registrar("descartado");
         persistiu.current = false;
         ofertaAtual.current = null;
@@ -272,7 +299,7 @@ export function useRascunhoProtegido({
           });
         }
         if (porta.estado() !== "ligado") {
-          window.dispatchEvent(new Event(EVENTO_DE_LIMPEZA));
+          contarLimpeza(LIMPEZA_FALHOU, identidade);
           return false;
         }
         const salvo = await porta.ler(tela, registro);
@@ -281,12 +308,12 @@ export function useRascunhoProtegido({
         ofertaAtual.current = null;
       } else if (ofertaAtual.current || !persistiu.current) return true;
       if (porta.estado() !== "ligado" || !(await remover(false))) {
-        window.dispatchEvent(new Event(EVENTO_DE_LIMPEZA));
+        contarLimpeza(LIMPEZA_FALHOU, identidade);
         return false;
       }
       return true;
     } catch {
-      window.dispatchEvent(new Event(EVENTO_DE_LIMPEZA));
+      contarLimpeza(LIMPEZA_FALHOU, identidade);
       return false;
     } finally {
       fechando.current--;
@@ -311,6 +338,7 @@ export function useRascunhoProtegido({
     guardado,
     falha,
     semRede: semRede || queda,
+    comTexto: texto !== "",
   };
 }
 
@@ -331,6 +359,7 @@ export function AvisoDeRascunho({
     guardado,
     falha,
     semRede,
+    comTexto,
   } = estado;
   const [tentando, setTentando] = useState(false);
   const [motivo, setMotivo] = useState<string | null>(null);
@@ -358,6 +387,7 @@ export function AvisoDeRascunho({
             </Botao>
           </>
         )}
+        {comTexto && <p>O que você escreve agora depende desta aba até você escolher.</p>}
         {falha && <p>Não foi possível descartar. Tente de novo.</p>}
       </div>
     );

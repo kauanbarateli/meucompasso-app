@@ -221,6 +221,67 @@ describe("depósito de rascunhos", () => {
     ).rejects.toThrow();
   });
 
+  it("tolera campo que não conhece, sem apagar, e deixa o envio fora do rascunho", async () => {
+    const memoria = armazenamento();
+    const chave = await gerarChave();
+    const cifra = webcrypto as unknown as Crypto;
+    const abrir = async () => {
+      const { iv, dados } = JSON.parse(memoria.valores.get("rascunhos") as string);
+      const bytes = (texto: string) => Uint8Array.from(Buffer.from(texto, "base64"));
+      const plano = await cifra.subtle.decrypt(
+        { name: "AES-GCM", iv: bytes(iv) },
+        chave,
+        bytes(dados),
+      );
+      return JSON.parse(new TextDecoder().decode(plano));
+    };
+    // Gravado por uma versão mais nova, com um campo que esta não conhece.
+    const iv = cifra.getRandomValues(new Uint8Array(12));
+    const selado = await cifra.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      chave,
+      new TextEncoder().encode(
+        JSON.stringify([
+          {
+            tela: "nova-tarefa",
+            registro: null,
+            revisao: "de-outra-versao",
+            rascunho: { ...rascunho, novidade: "campo futuro" },
+            vence: agora() + 1_000,
+          },
+        ]),
+      ),
+    );
+    memoria.setItem(
+      "rascunhos",
+      JSON.stringify({
+        versao: 2,
+        iv: Buffer.from(iv).toString("base64"),
+        dados: Buffer.from(selado).toString("base64"),
+      }),
+    );
+    const deposito = criarDepositoDeRascunhos({
+      armazenamento: memoria,
+      chave,
+      autorizado: true,
+      cifra,
+      trava: criarTrava(),
+      agora,
+    });
+    expect(await deposito.ler("nova-tarefa", null)).toEqual(rascunho);
+
+    const envio = { captura: "captura-sintetica", destino: "destino-sintetico" };
+    const captura = { ...rascunho, tela: "nova-captura" as const, titulo: "", envio };
+    expect(await deposito.ler("nova-captura", null)).toBeNull();
+    expect(await deposito.gravar(captura)).toBe(true);
+    const entradas = await abrir();
+    expect(entradas[0].rascunho.novidade).toBe("campo futuro");
+    // A versão anterior recusa o rascunho com campo a mais, mas ignora o que está na entrada.
+    expect(entradas[1].rascunho).not.toHaveProperty("envio");
+    expect(entradas[1].envio).toEqual(envio);
+    expect(await deposito.ler("nova-captura", null)).toEqual(captura);
+  });
+
   it("entrada atrasada não avança a geração assumida por outra sessão", async () => {
     const memoria = armazenamento();
     const coordenacao = criarTrava();

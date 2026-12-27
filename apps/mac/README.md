@@ -254,3 +254,7 @@ Falta, com a conta da Apple:
 4. Abra o PDF pelo Finder e anote se o macOS mostra um aviso.
 
 A miniatura da imagem do Painel fica na cópia cifrada da conta. A ponte confere a conta ativa, o estado da sessão e a capa atual antes de gravar; a leitura sem rede usa somente essa cópia. O seletor e o envio nativos aguardam a peça compartilhada.
+
+## Captura pela barra
+
+O atalho global deste Mac abre a captura nativa sem pedir Acessibilidade. Em **Ajustes → Captura neste Mac** ou em **Ajustes da captura** no menu do aplicativo, é possível escolher outra combinação ou desligá-la; um atalho ocupado é informado. A janela entrega o texto à única página e ao mesmo motor da captura existente: a confirmação chega depois de guardar na fila cifrada. Ao fechar com texto, a pessoa pode mantê-lo somente em memória enquanto o aplicativo estiver aberto. Sair, trocar de conta ou bloquear a cópia descarta esse rascunho. Sem confirmação em poucos segundos, o texto permanece na janela para nova tentativa. A Agenda ainda depende de internet: a barra informa quando a conexão falta.

@@ -49,11 +49,14 @@ export function Editor({
   documento,
   rotulo,
   descritoPor,
+  parado = false,
   aoMudar,
 }: {
   documento: Documento;
   rotulo: string;
   descritoPor?: string | undefined;
+  /** O texto está à vista e não se edita. */
+  parado?: boolean;
   aoMudar: (conteudo: string) => void;
 }) {
   const base = useId();
@@ -122,6 +125,10 @@ export function Editor({
     };
   }, []);
 
+  useEffect(() => {
+    vista.current?.setProps({ editable: () => !parado });
+  }, [parado]);
+
   const pedindoLink = link !== null;
   useEffect(() => {
     if (pedindoLink) campoDoLink.current?.querySelector("input")?.focus();
@@ -131,7 +138,7 @@ export function Editor({
 
   function executar(formato: Formato) {
     const editor = vista.current;
-    if (!editor) return;
+    if (!editor || parado) return;
     COMANDOS[formato](editor.state, editor.dispatch, editor);
     editor.focus();
   }

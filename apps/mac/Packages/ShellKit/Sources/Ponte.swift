@@ -82,8 +82,9 @@ public struct ResumoDaBarra: Sendable, Equatable {
     public let abertas: Int
     public let concluidas: Int
     public let proximo: Proximo?
-    public init(titular: String, abertas: Int, concluidas: Int, proximo: Proximo?) {
-        (self.titular, self.abertas, self.concluidas, self.proximo) = (titular, abertas, concluidas, proximo)
+    public let semInternet: Bool
+    public init(titular: String, abertas: Int, concluidas: Int, proximo: Proximo?, semInternet: Bool = false) {
+        (self.titular, self.abertas, self.concluidas, self.proximo, self.semInternet) = (titular, abertas, concluidas, proximo, semInternet)
     }
 }
 
@@ -107,6 +108,7 @@ public enum PedidoDaPonte: Sendable, Equatable {
     case atualizacao(PedidoDeAtualizacao)
     case alertas(PedidoDeAlertas)
     case resumoDaBarra(ResumoDaBarra)
+    case ajustesDaCaptura
 }
 
 public enum Ponte {
@@ -270,13 +272,17 @@ public enum Ponte {
                 let acao = (pedido["action"] as? String).flatMap(PedidoDeAlertas.init(rawValue:))
             else { throw RecusaDaPonte.campoInvalido }
             return .alertas(acao)
+        case "ajustesDaCaptura":
+            guard campos(pedido, ["contract", "type"]) else { throw RecusaDaPonte.campoInvalido }
+            return .ajustesDaCaptura
         case "resumoDaBarra":
             guard campos(pedido, ["contract", "type", "account", "open", "completed", "next"]),
                   let titular = pedido["account"] as? String, casa(titular, "[A-Za-z0-9_-]{1,64}"),
                   let abertas = contagem(pedido["open"]), let concluidas = contagem(pedido["completed"])
             else { throw RecusaDaPonte.campoInvalido }
             var proximo: ResumoDaBarra.Proximo?
-            if !(pedido["next"] is NSNull) {
+            let semInternet = pedido["next"] as? String == "sem_internet"
+            if !(pedido["next"] is NSNull) && !semInternet {
                 guard let valor = pedido["next"] as? [String: Any], campos(valor, ["start", "title"]),
                       let inicio = valor["start"] as? String,
                       casa(inicio, #"([01][0-9]|2[0-3]):[0-5][0-9]"#),
@@ -284,7 +290,7 @@ public enum Ponte {
                 else { throw RecusaDaPonte.campoInvalido }
                 proximo = .init(inicio: inicio, titulo: valor["title"] as? String)
             }
-            return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas, proximo: proximo))
+            return .resumoDaBarra(.init(titular: titular, abertas: abertas, concluidas: concluidas, proximo: proximo, semInternet: semInternet))
         case "enviar":
             guard campos(pedido, ["contract", "type", "operation"]),
                 let operacao = pedido["operation"] as? [String: Any], envelope(operacao)

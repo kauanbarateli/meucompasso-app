@@ -17,7 +17,7 @@ import {
 } from "@app/ui";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { CapturaPresaNaFila } from "./captura-presa.tsx";
-import type { EnvioNaTela, ResumoDoEnvio, SituacaoDoEnvio } from "./envio.ts";
+import type { EnvioNaTela, ResumoDoEnvio, SituacaoDoEnvio, TipoDaFila } from "./envio.ts";
 
 const rotulos: Record<SituacaoDoEnvio, string> = {
   em_dia: "Tudo enviado",
@@ -103,7 +103,7 @@ export function IndicadorDoEnvio({ envio }: { envio: EnvioNaTela }) {
 type Vista =
   | { tipo: "resumo" }
   | { tipo: "conflito" | "rascunho"; id: string; operacao?: string }
-  | { tipo: "captura"; id: string; tipoDaFila: "captura" | "nota" | "caderno" };
+  | { tipo: "captura"; id: string; tipoDaFila: Exclude<TipoDaFila, "tarefa"> };
 
 function JanelaDoEnvio({
   envio,

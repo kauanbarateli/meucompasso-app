@@ -100,3 +100,26 @@ it("não envia um resumo depois de a conta ter sido bloqueada", async () => {
   expect(postMessage).not.toHaveBeenCalled();
   barra.encerrar();
 });
+
+it("mostra falta de internet no lugar do próximo compromisso", async () => {
+  vi.useFakeTimers();
+  const { FalhaDeDados } = await import("@app/cliente/dados");
+  const postMessage = vi.fn(async () => ({
+    contract: "ponte-mac/v1",
+    ok: true,
+    data: { titulo: false },
+  }));
+  const barra = resumoDaBarra({
+    conta: "conta-a",
+    motor: { visao: async () => visao, fuso: () => regiao, temLeituraConferida: async () => true },
+    relogio: { agora: () => agora },
+    canal: { postMessage },
+    permitido: () => true,
+    consultarAgenda: async () => {
+      throw new FalhaDeDados("sem_internet", "Sem internet");
+    },
+  });
+  await barra.atualizar();
+  expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ next: "sem_internet" }));
+  barra.encerrar();
+});

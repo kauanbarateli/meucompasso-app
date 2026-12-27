@@ -204,8 +204,8 @@ function ComConta({
             </ProvedorDeCapaDeProjeto>
           </ProvedorDeCapaDoPainel>
         </ProvedorDeFotoDoPerfil>
+        <AvisoDeLimpezaDeRascunhos />
       </ProvedorDeRascunhos>
-      <AvisoDeLimpezaDeRascunhos />
       <VigiaDaSessao conta={conta} dados={cliente.dados} />
     </ProvedorDoCliente>
   );

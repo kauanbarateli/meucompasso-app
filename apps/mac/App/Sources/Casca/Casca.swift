@@ -23,7 +23,11 @@ public final class Casca: NSObject {
     var resumoBloqueado = true
     var geracaoDoResumo = 0
     var aoMudarResumoDaBarra: (@MainActor (ResumoDaBarra?) -> Void)?
+    var aoBloquearCaptura: (@MainActor () -> Void)?
+    var abrirEntradaDaCaptura: (@MainActor () -> Void)?
+    var abrirAjustesDaCaptura: (@MainActor () -> Void)?
     func bloquearResumoDaBarra() {
+        aoBloquearCaptura?()
         geracaoDoResumo += 1
         resumoBloqueado = true
         resumoDaBarra = nil
@@ -36,7 +40,7 @@ public final class Casca: NSObject {
             ResumoDaBarra.Proximo(inicio: $0.inicio, titulo: alertas?.mostrarTitulo == true ? $0.titulo : nil)
         }
         let autorizado = ResumoDaBarra(titular: resumo.titular, abertas: resumo.abertas,
-                                      concluidas: resumo.concluidas, proximo: proximo)
+                                      concluidas: resumo.concluidas, proximo: proximo, semInternet: resumo.semInternet)
         resumoDaBarra = autorizado
         aoMudarResumoDaBarra?(autorizado)
         return true
@@ -331,6 +335,10 @@ extension Casca: WKScriptMessageHandlerWithReply {
             return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.alertas(let pedido)):
             return (responder(await atenderOsAlertas(pedido)), nil)
+        case .success(.ajustesDaCaptura):
+            guard quemPediu === webView, let abrirAjustesDaCaptura else { return recusar(.origemRecusada) }
+            abrirAjustesDaCaptura()
+            return (Ponte.resposta(.dados(Data("null".utf8))), nil)
         case .success(.resumoDaBarra(let resumo)):
             guard quemPediu === webView, receberResumoDaBarra(resumo)
             else { return recusar(.campoInvalido) }
