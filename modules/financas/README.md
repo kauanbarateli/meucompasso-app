@@ -1,0 +1,24 @@
+# Finanças
+
+Conta a pagar com baixa, contas bancárias, lançamentos, saldo e valores ocultos. A repetição vem no MC18-03. O registro é manual: nenhum dinheiro é movido. O módulo não usa outro.
+
+## Portas
+
+- `dominio`: valor digitado, vencidas, totais do mês, ordem do Painel, saldo, resultado e previsto.
+- `contrato`: formatos dos comandos e das respostas.
+- `interface`: `TelaFinancas` e `blocoDeContasAPagar`.
+- `servidor`: `criarFinancasNoServidor({ ids })` e `contasParaAvisos`, com que o aplicativo liga a conta a pagar à Central.
+
+## Regras
+
+- **Só no aplicativo.** Nenhum cliente de fora alcança o dinheiro até o ticket dos agentes (MC26-01).
+- **Valor é centavo inteiro**, de R$ 0,01 a R$ 9.999.999,99.
+- **A baixa é uma só.** Pagar é uma edição da conta, e o pagamento vai para linha própria, com o valor e o dia. Desfazer encerra a linha, sem apagar.
+- **O tipo do registro é `contaapagar`**: "conta", sozinho, é a conta do Meu Compasso.
+- **Saldo se calcula** do saldo inicial e dos lançamentos; previsto não entra. Sem conta bancária é "sem saldo".
+- **Baixa e lançamento** nascem e se desfazem na mesma transação; o identificador é o mesmo.
+- **Valores ocultos:** a preferência é da conta, e a resposta não traz número.
+- **Nome e valor** não vão para recibo, diário, erro nem diagnóstico.
+- **Excluir** pode ser desfeito por 30 dias. Conta a pagar já paga que se exclui mantém o lançamento.
+
+As decisões estão no ADR 0080.
