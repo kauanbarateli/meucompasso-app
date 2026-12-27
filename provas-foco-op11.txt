@@ -1,6 +1,34 @@
-provas/foco-op11 (bd57787a2bbb2859c6a2caa0715f3c344c5a7d97): VERMELHO
-minutos: 5
+provas/foco-op11 (1498d22924c724ca922ad6777bd05ee2789aeaa1): VERMELHO
+minutos: 6
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-foco: failure, 241 s, 124 passaram, 1 falharam, 0 pulados
-  1x cada tabela de dados do catálogo leva uma linha pelo trecho ⇒ AssertionError: public.appearance: expected 0 to be greater than 0 at /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/banco.banco.test.ts:667:46 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/
-  medida: {"primeira":{"bytes":2508688,"dados":2501664},"diaria":{"bytes":4845,"dados":0},"semanal":{"bytes":2511496,"dados":2501664}}
+foco: failure, 305 s, 877 passaram, 8 falharam, 1 pulados
+  1x (não abriu) executor.test.ts ⇒ No test suite found in file /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/executor.test.ts
+  1x (não abriu) politica.test.ts ⇒ Cannot find package '@app/base/politica-da-copia' imported from /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/tests/politica.test.ts
+  1x (não abriu) vigia.test.ts ⇒ Cannot find package '@app/base/politica-da-copia' imported from /home/runner/work/meucompasso-app/meucompasso-app/infra/recuperacao/vigia.ts
+  1x o aceite dos textos apagar uma linha não leva outras junto onde a pessoa pode apagar ⇒ AssertionError: expected [ …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/cadastro.banco.test.ts:523:22 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/meucompasso-app/node
+  1x agendamento da hospedagem chama a rota a cada 30 minutos, por POST ⇒ AssertionError: expected { trabalhos: { …(3) } } to deeply equal { trabalhos: { …(3) } } at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/trabalhos.banco.test.ts:79:37 at file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_v
+  1x agendamento da hospedagem parado e com a fila vazia por uma hora, só a reserva consulta, três vezes ⇒ AssertionError: expected [ [AsyncFunction], …(2) ] to deeply equal [] at /home/runner/work/meucompasso-app/meucompasso-app/apps/web/tests/trabalhos.banco.test.ts:125:20 at async file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@t
+  1x na gravação parada mais de 3 s sem consulta, perde a conexão sem derrubar o serviço ⇒ AssertionError: expected { …(17) } to match object { Object (status, attempts, ...) } (14 matching properties omitted from actual) at Proxy.<anonymous> (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+node@26.6.12_jiti@2.
+  1x na gravação a demora no banco, depois de um comando, é interrompida antes de a pessoa desistir ⇒ AssertionError: expected 503 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/fila-trava.banco.test.ts:261:22 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/m
+  1x na gravação a demora fora do banco, depois de um comando, é interrompida antes de a pessoa desistir ⇒ AssertionError: expected 503 to be 200 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/fila-trava.banco.test.ts:261:22 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompasso-app/m
+  1x responde com o código do pedido antes de um destino demorado e depois permite localizá-lo ⇒ AssertionError: expected 200 to be 503 // Object.is equality at /home/runner/work/meucompasso-app/meucompasso-app/packages/servidor/tests/guarda-diagnostica.banco.test.ts:157:27 at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async file:///home/runner/work/meucompas
+  1x limpeza com leitura velha não desfaz a execução que a pessoa começou depois ⇒ TestTimeoutError: Test timed out in 20000ms. If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout". at task (file:///home/runner/work/meucompasso-app/meucompasso-app/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_vite@8.4.6_@types+
+  diferença: - []
+  diferença: + [
+  diferença: +   {
+  diferença: +     "filha": "google_events",
+  diferença: +     "pai": "google_calendars",
+  diferença: +   },
+  diferença: +     "filha": "google_event_loads",
+  diferença: + ]
+  diferença: -     "schedule": "*/30 * * * *",
+  diferença: +     "schedule": "* * * * *",
+  diferença: +   [Function anonymous],
+  diferença: -   "error_code": "25P04",
+  diferença: -   "status": "pending",
+  diferença: +   "error_code": null,
+  diferença: +   "status": "done",
+  diferença: - 200
+  diferença: + 503
+  diferença: - 503
+  diferença: + 200
