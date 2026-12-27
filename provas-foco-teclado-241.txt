@@ -1,0 +1,5 @@
+provas/foco-teclado-241 (eb8e05cf16553c71731e87fd73672c474fd8740a): VERMELHO
+minutos: 3
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: failure, 166 s, 37 passaram, 1 falharam, 24 pulados
+  1x [next] ux-02.spec.ts › arquiva e devolve projetos selecionados ⇒ linha ?: Test timeout of 30000ms exceeded.
