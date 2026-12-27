@@ -1,0 +1,1 @@
+{"testes": ["infra/recuperacao/tests/banco.banco.test.ts", "modules/conta"], "roteiros": ["capa-do-painel.spec.ts", "capa-contraste.spec.ts"], "projetos": ["next", "next-safari"]}

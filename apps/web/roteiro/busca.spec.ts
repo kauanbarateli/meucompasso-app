@@ -1,0 +1,148 @@
+/** Buscar pelo menu e pelo teclado, abrir o original e voltar, como a pessoa faz (MC23-01). */
+import { documentoDoTexto } from "@app/notas/dominio";
+import type { Page } from "@playwright/test";
+import { ENDERECOS } from "../telas/enderecos.ts";
+import { type Casca, expect, test } from "./casca.ts";
+
+test.beforeEach(({ casca }) => {
+  test.skip(casca !== "next", "A busca lê no serviço.");
+});
+
+const janela = (page: Page) => page.getByRole("dialog", { name: /^Buscar no / });
+const campo = (page: Page) =>
+  page.getByRole("combobox", { name: "Buscar tarefas, notas e projetos" });
+const botao = (page: Page) => page.getByRole("button", { name: "Buscar", exact: true });
+const opcao = (page: Page, nome: RegExp) => janela(page).getByRole("option", { name: nome });
+/** O índice se monta num trabalho depois do comando: a primeira resposta pode vir sem ele. */
+const DEPOIS_DA_FILA = { timeout: 15_000 };
+
+const atalho = async (page: Page) =>
+  (await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.userAgent))) ? "Meta+k" : "Control+k";
+
+/** Cria por fora da tela, como outro aparelho da mesma conta. */
+async function criar(
+  page: Page,
+  app: Casca,
+  command: string,
+  campos: Record<string, unknown>,
+): Promise<string> {
+  const id = crypto.randomUUID();
+  const resposta = await page.request.post("/api/v1/comandos", {
+    headers: { ...app.cabecalhos(), origin: new URL(page.url()).origin },
+    data: {
+      contract: "sync/v1",
+      command,
+      operation_id: crypto.randomUUID(),
+      entity_id: id,
+      observed_version: null,
+      after: null,
+      changes: Object.fromEntries(Object.entries(campos).map(([nome, next]) => [nome, { next }])),
+      created_at: new Date().toISOString(),
+    },
+  });
+  expect((await resposta.json()).receipt.result).toBe("applied");
+  return id;
+}
+
+async function comRegistros(page: Page, app: Casca) {
+  await app.abrir();
+  await expect(page.locator("html[data-vigia]")).toBeAttached();
+  await criar(page, app, "criarTarefa", {
+    title: "Revisar tipografia",
+    description: "",
+    due_on: null,
+  });
+  await criar(page, app, "criarNota", {
+    title: "Tipografia da capa",
+    content: documentoDoTexto("Ensaio de hierarquia."),
+    notebook_id: null,
+  });
+}
+
+test("abre pelo menu com o foco no campo, e Esc devolve o foco", async ({ page, app }) => {
+  await app.abrir();
+  await botao(page).click();
+
+  await expect(campo(page)).toBeFocused();
+  await expect(janela(page).getByText("O que você abrir pela busca aparece aqui.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(janela(page)).toBeHidden();
+  await expect(botao(page)).toBeFocused();
+});
+
+test("pelo teclado: acha sem acento, anda com as setas e abre a nota com Enter", async ({
+  page,
+  app,
+}) => {
+  await comRegistros(page, app);
+  await page.keyboard.press(await atalho(page));
+  await expect(campo(page)).toBeFocused();
+  await page.keyboard.type("TIPOGRAF");
+
+  const tarefa = opcao(page, /Revisar tipografia/);
+  const nota = opcao(page, /Tipografia da capa/);
+  await expect(tarefa).toHaveAttribute("aria-selected", "true", DEPOIS_DA_FILA);
+  await expect(janela(page).getByRole("group", { name: "Notas" })).toBeVisible();
+  await expect(janela(page).getByRole("status")).toHaveText("2 resultados", DEPOIS_DA_FILA);
+  await page.keyboard.press("ArrowDown");
+  await expect(nota).toHaveAttribute("aria-selected", "true");
+  await expect(campo(page)).toBeFocused();
+  // O que se digita não vai para o endereço.
+  expect(page.url()).not.toContain("TIPOGRAF");
+  await page.keyboard.press("Enter");
+
+  await expect(janela(page)).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Título" })).toHaveValue("Tipografia da capa");
+
+  // Com a nota aberta, o atalho é do texto dela: a busca não abre por cima.
+  await page.getByRole("textbox", { name: "Texto da nota" }).click();
+  await page.keyboard.press(await atalho(page));
+  await expect(janela(page)).toHaveCount(0);
+});
+
+test("o que foi aberto aparece nos recentes, e abre dali", async ({ page, app }) => {
+  await comRegistros(page, app);
+  await botao(page).click();
+  await campo(page).fill("revisar");
+  await opcao(page, /Revisar tipografia/).click(DEPOIS_DA_FILA);
+  await expect(page).toHaveURL(new RegExp(ENDERECOS.tarefas));
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.keyboard.press(await atalho(page));
+  await expect(opcao(page, /Revisar tipografia/)).toBeVisible();
+});
+
+test("com Notas desativado, diz isso sem mostrar o conteúdo", async ({ page, app }) => {
+  await comRegistros(page, app);
+  await criar(page, app, "criarEscolhaDeModulo", {
+    module: "notas",
+    hidden: false,
+    disabled: true,
+  });
+  await botao(page).click();
+  await campo(page).fill("tipografia");
+
+  await expect(janela(page).getByText("Notas está desativado em Ajustes.")).toBeVisible();
+  await expect(opcao(page, /Revisar tipografia/)).toBeVisible(DEPOIS_DA_FILA);
+  await expect(janela(page).getByText("Tipografia da capa")).toHaveCount(0);
+});
+
+test("acha o filme da Biblioteca e leva o foco até ele", async ({ page, app }) => {
+  await app.abrir();
+  await expect(page.locator("html[data-vigia]")).toBeAttached();
+  const filme = await criar(page, app, "criarFilme", {
+    title: "Luz de julho",
+    release_year: null,
+    duration_minutes: 108,
+    initial_minute: null,
+  });
+  await botao(page).click();
+  await campo(page).fill("julho");
+  await expect(opcao(page, /Luz de julho/)).toBeVisible(DEPOIS_DA_FILA);
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(new RegExp(`${ENDERECOS.biblioteca}$`));
+  await expect(page.locator(`[data-obra="${filme}"]`)).toBeFocused();
+});
