@@ -37,7 +37,7 @@ ALTER TABLE account_exports
   ADD CONSTRAINT account_exports_file_snapshot
     CHECK ((file_total IS NULL AND file_snapshot_at IS NULL AND file_timezone IS NULL)
        OR (file_total IS NOT NULL AND file_snapshot_at IS NOT NULL AND file_timezone IS NOT NULL
-           AND file_total >= file_cursor));
+           AND file_total >= file_cursor)) NOT VALID;
 
 CREATE TABLE account_export_file_plan (
   owner_id uuid NOT NULL,

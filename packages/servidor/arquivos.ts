@@ -9,9 +9,10 @@ import { contaComAceite } from "./lib/aceite.ts";
 import { finalizarArquivo } from "./lib/arquivos-finalizar.ts";
 import { pedirArquivo } from "./lib/arquivos-pedir.ts";
 import { type Diagnostico, descreverFalha } from "./lib/diagnostico.ts";
+import { finalidadesDosModulos } from "./lib/finalidades-de-arquivo.ts";
 import { LIMITES } from "./lib/limites.ts";
 import { Recusa } from "./lib/recusa.ts";
-import type { FinalidadeDeArquivo, ModuloNoServidor, Transacao } from "./modulo.ts";
+import type { Transacao } from "./modulo.ts";
 
 async function lerCorpo(pedido: Request): Promise<Record<string, unknown> | null> {
   const pedacos: Uint8Array[] = [];
@@ -38,17 +39,6 @@ export const CAMINHOS_DE_ARQUIVOS = [
   "/api/v1/arquivos/[id]",
 ] as const;
 const [PEDIR, FINALIZAR] = CAMINHOS_DE_ARQUIVOS;
-
-export function finalidadesDosModulos(modulos: readonly ModuloNoServidor[]) {
-  const finalidades: Record<string, FinalidadeDeArquivo> = Object.create(null);
-  for (const modulo of modulos) {
-    for (const [nome, finalidade] of Object.entries(modulo.finalidadesDeArquivo ?? {})) {
-      if (Object.hasOwn(finalidades, nome)) throw new Error("Finalidade duplicada.");
-      finalidades[nome] = finalidade;
-    }
-  }
-  return finalidades;
-}
 
 export function criarApiDeArquivos(
   fontes: FontesDaApi & { armazenamento?: ArmazenamentoDeArquivos },

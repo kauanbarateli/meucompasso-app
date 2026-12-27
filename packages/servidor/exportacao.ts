@@ -5,7 +5,6 @@ import { type Fuso, type Instante, instante } from "@app/base/tempo";
 import { type ArmazenamentoDeArquivos, LIMITES_DE_ARQUIVOS } from "@app/conectores/armazenamento";
 import { sql } from "kysely";
 import type { FontesDaApi } from "./api.ts";
-import { finalidadesDosModulos } from "./arquivos.ts";
 import { fontesDaExportacao, rotulosDosModulos } from "./exportacao-dados.ts";
 import type { TrabalhoComDesistencia } from "./lib/desistencia.ts";
 import {
@@ -19,6 +18,7 @@ import { fontesDaIdentidade } from "./lib/exportacao-identidade.ts";
 import { indiceDaCopia, leituras } from "./lib/exportacao-leitura.ts";
 import { escreverEntrada, FIM_DO_TAR, tamanhoDaEntrada } from "./lib/exportacao-tar.ts";
 import { comPastaDaExportacao } from "./lib/exportacao-temporarios.ts";
+import { finalidadesDosModulos } from "./lib/finalidades-de-arquivo.ts";
 import { LIMITES } from "./lib/limites.ts";
 import type { PosseDoTrabalho } from "./lib/posse.ts";
 import {
