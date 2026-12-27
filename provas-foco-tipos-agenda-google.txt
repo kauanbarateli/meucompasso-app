@@ -1,13 +1,13 @@
-provas/foco-tipos-agenda-google (381b6019d16300662cc537a50a978a1fdb4b0c7c): VERMELHO
+provas/foco-tipos-agenda-google (aba4dfb9f48532633934e686db34e1e8ec6fa580): VERMELHO
 minutos: 1
 Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
-tipos: failure, 19 s
+tipos: failure, 23 s
   $ tsc -b
-  apps/web/tests/conexoes/eventos-google.banco.test.ts(486,10): error TS2571: Object is of type 'unknown'.
-  apps/web/tests/conexoes/eventos-google.banco.test.ts(518,10): error TS2571: Object is of type 'unknown'.
+  apps/web/tests/conexoes/eventos-google.banco.test.ts(503,10): error TS2571: Object is of type 'unknown'.
+  apps/web/tests/conexoes/eventos-google.banco.test.ts(535,10): error TS2571: Object is of type 'unknown'.
   [ELIFECYCLE] Command failed with exit code 2.
   $ biome check --error-on-warnings .
-  Checked 1128 files in 702ms. No fixes applied.
+  Checked 1128 files in 814ms. No fixes applied.
   $ node config/fronteiras/verificar.ts
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
   unknown format "uuid" ignored in schema at path "#/$defs/uuid"
