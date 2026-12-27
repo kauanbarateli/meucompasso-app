@@ -1,0 +1,5 @@
+provas/foco-percurso-438 (4533618a143c3bf18e67737632435f79c3f38b17): VERDE
+minutos: 7
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+foco: success, 364 s, 1 passaram, 0 falharam, 0 pulados
+  percurso: Nenhuma falha registrada.
