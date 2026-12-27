@@ -1,0 +1,4 @@
+provas/foco-tipos-publicacao (ea67da68ed80121bfae5fd31a3ea4446ec5f7e50): VERDE
+minutos: 1
+Mac: não rodou (só nos ramos provas/mac-*), nem os testes de apps/mac
+tipos: success, 20 s
