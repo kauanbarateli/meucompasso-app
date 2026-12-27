@@ -26,9 +26,13 @@ final class MolduraDaJanela {
         faixa.translatesAutoresizingMaskIntoConstraints = false
         raiz.addSubview(faixa)
         let minimo = JanelaPrincipal.tamanhoMinimo
+        let alturaDaBarra = janela.frame.height - janela.contentLayoutRect.height
+        // Com a moldura, o conteúdo do AppKit inclui o título, e o da página começa abaixo dele.
+        let minimoComBarra = NSSize(width: minimo.width, height: minimo.height + alturaDaBarra)
+        janela.contentMinSize = minimoComBarra
         NSLayoutConstraint.activate([
-            raiz.widthAnchor.constraint(greaterThanOrEqualToConstant: minimo.width),
-            guia.heightAnchor.constraint(greaterThanOrEqualToConstant: minimo.height),
+            raiz.widthAnchor.constraint(greaterThanOrEqualToConstant: minimoComBarra.width),
+            raiz.heightAnchor.constraint(greaterThanOrEqualToConstant: minimoComBarra.height),
             faixa.leadingAnchor.constraint(equalTo: raiz.leadingAnchor),
             faixa.trailingAnchor.constraint(equalTo: raiz.trailingAnchor),
             faixa.topAnchor.constraint(equalTo: raiz.topAnchor),

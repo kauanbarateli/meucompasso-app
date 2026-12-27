@@ -23,7 +23,55 @@ final class AparenciaDaJanelaTests: XCTestCase {
         XCTAssertTrue(ensaio.aparencia.item.title.contains("macOS"))
     }
 
+    func testFonteDoSistemaRecebeAvisoDaCentralDoWorkspace() async throws {
+        var recebeu = false
+        let observacao = FonteDeAcessibilidadeDaJanela.sistema.observar { recebeu = true }
+        defer { observacao.cancel() }
+
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: NSWorkspace.shared)
+        for _ in 0..<30 where !recebeu { try await Task.sleep(for: .milliseconds(20)) }
+
+        XCTAssertTrue(recebeu)
+    }
+
     #if compiler(>=6.2)
+        func testMaterialMudaVisibilidadeECoresConformeTemaERestricoes() throws {
+            guard #available(macOS 26, *) else { throw XCTSkip("O material exige macOS 26.") }
+            let ensaio = try montar()
+            let vidro = try XCTUnwrap(ensaio.faixa.subviews.first as? NSGlassEffectView)
+            for (tema, esperado) in [(TemaDaJanela.claro, [245, 246, 246]), (.grafite, [21, 22, 24])] {
+                ensaio.aparencia.seguir(tema)
+                XCTAssertFalse(vidro.isHidden)
+                XCTAssertEqual(ensaio.janela.backgroundColor.alphaComponent, 0)
+                let aparencia = try XCTUnwrap(ensaio.janela.appearance)
+                let tinta = try XCTUnwrap(sRGB(vidro.tintColor, em: aparencia))
+                confereCor(tinta, rgb: esperado, alfa: 0.85)
+
+                ensaio.observador.enviar(AcessibilidadeDaJanela(reduzirTransparencia: true))
+                XCTAssertTrue(vidro.isHidden)
+                let fundo = try XCTUnwrap(sRGB(ensaio.janela.backgroundColor, em: aparencia))
+                confereCor(fundo, rgb: esperado, alfa: 1)
+
+                ensaio.observador.enviar(AcessibilidadeDaJanela())
+                XCTAssertFalse(vidro.isHidden)
+                XCTAssertEqual(ensaio.janela.backgroundColor.alphaComponent, 0)
+            }
+        }
+
+        private func sRGB(_ cor: NSColor?, em aparencia: NSAppearance) -> NSColor? {
+            var resolvida: NSColor?
+            aparencia.performAsCurrentDrawingAppearance { resolvida = cor?.usingColorSpace(.sRGB) }
+            return resolvida
+        }
+
+        private func confereCor(_ cor: NSColor, rgb: [Int], alfa: CGFloat) {
+            XCTAssertEqual(cor.redComponent, CGFloat(rgb[0]) / 255, accuracy: 0.005)
+            XCTAssertEqual(cor.greenComponent, CGFloat(rgb[1]) / 255, accuracy: 0.005)
+            XCTAssertEqual(cor.blueComponent, CGFloat(rgb[2]) / 255, accuracy: 0.005)
+            XCTAssertEqual(cor.alphaComponent, alfa, accuracy: 0.005)
+        }
+
         func testCadaPreferenciaMudaNaMesmaJanelaESoltarRestricaoDevolveEscolha() throws {
             guard #available(macOS 26, *) else { throw XCTSkip("O material exige macOS 26.") }
             let ensaio = try montar(vidroDisponivel: true)
@@ -75,13 +123,14 @@ final class AparenciaDaJanelaTests: XCTestCase {
             janela: janela, faixa: faixa, preferencias: preferencias, fonte: observador.fonte,
             vidroDisponivel: vidroDisponivel)
         return EnsaioDeAparencia(
-            janela: janela, aparencia: aparencia, observador: observador, preferencias: preferencias)
+            janela: janela, faixa: faixa, aparencia: aparencia, observador: observador, preferencias: preferencias)
     }
 }
 
 @MainActor
 private struct EnsaioDeAparencia {
     let janela: NSWindow
+    let faixa: NSView
     let aparencia: AparenciaDaJanela
     let observador: ObservadorFalso
     let preferencias: UserDefaults

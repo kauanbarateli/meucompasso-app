@@ -46,7 +46,7 @@
             let marca = pasta.appendingPathComponent("marca-de-ensaio.txt")
             switch ordem["acao"] {
             case "janelaDeEnsaio":
-                return provaDaJanela.cumprir(ordem["comando"], valor: ordem["valor"], janela: janela)
+                return await provaDaJanela.cumprir(ordem["comando"], valor: ordem["valor"], janela: janela)
             case "estado":
                 let menus = NSApp.mainMenu?.items.map { item in
                     [item.submenu?.title ?? ""] + (item.submenu?.items.map(\.title).filter { !$0.isEmpty } ?? [])

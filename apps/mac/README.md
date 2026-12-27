@@ -54,6 +54,8 @@ A janela tem mínimo de 900 × 600 pontos, lembra o tamanho e a posição e volt
 
 A prova de janela roda com `MC02_07_ENSAIO` na pasta de um app de ensaio isolado, `MC02_07_CAPTURAS` na pasta de saída e `MC02_07_MEDIDOR` no executável compilado a partir de `tests/medir-contraste.swift`. Rode `pnpm exec vitest run --project unidade --maxWorkers 1 apps/mac/tests/contraste-da-janela.test.ts` na fila de tela. O ensaio usa uma janela de fundo sintética, captura só pelo número da janela do app e registra as duas notificações do AppKit na ida e na volta da tela cheia. No macOS 15, o teste `testSistemaAnteriorCaiNoSolidoPelaDisponibilidadeRealDaAPI` cobre a variante sólida pela disponibilidade real do sistema.
 
+A contraprova de vidro usa `MC02_07_COMPOSTAS` como pasta de saída e roda `apps/mac/tests/contraste-com-fundo.test.ts` com o mesmo app e medidor. O ScreenCaptureKit recebe somente os dois números de janela do processo de ensaio. O roteiro confere a cor exposta do fundo e registra os RGB da barra longe do título e as seis razões de contraste.
+
 ## Entrada
 
 | A compilação leva | O app |

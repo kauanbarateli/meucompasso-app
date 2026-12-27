@@ -60,7 +60,7 @@ func falhar(_ texto: String) -> Never {
 }
 
 let args = CommandLine.arguments
-guard args.count == 7,
+guard args.count == 7 || args.count == 10,
     let comTexto = Imagem(caminho: args[1]),
     let semTexto = Imagem(caminho: args[2]),
     comTexto.largura == semTexto.largura, comTexto.altura == semTexto.altura,
@@ -70,15 +70,21 @@ guard args.count == 7,
 else { falhar("Capturas ou dimensões inválidas.") }
 
 let fundo = RGB(cor)
-let escala = Double(comTexto.largura) / larguraEmPontos
-let alturaDaFaixa = min(Int((faixa * escala).rounded()), comTexto.altura)
+let esquerda = args.count == 10 ? Int(args[7]) ?? -1 : 0
+let topo = args.count == 10 ? Int(args[8]) ?? -1 : 0
+let largura = args.count == 10 ? Int(args[9]) ?? 0 : comTexto.largura
+guard esquerda >= 0, topo >= 0, largura > 0,
+    esquerda + largura <= comTexto.largura, topo < comTexto.altura
+else { falhar("A janela não cabe na captura composta.") }
+let escala = Double(largura) / larguraEmPontos
+let fimDaFaixa = min(topo + Int((faixa * escala).rounded()), comTexto.altura)
 let grafite = args[6] == "grafite"
 var contrastes: [Double] = []
 
 // Ocultar só o título na segunda captura isola seus glifos da barra e dos controles nativos,
 // inclusive quando o AppKit alinha o texto à esquerda.
-for y in 0..<alturaDaFaixa {
-    for x in 0..<comTexto.largura {
+for y in topo..<fimDaFaixa {
+    for x in esquerda..<(esquerda + largura) {
         let base = semTexto.luminancia(x: x, y: y, sobre: fundo)
         let texto = comTexto.luminancia(x: x, y: y, sobre: fundo)
         if grafite ? texto - base > 0.025 : base - texto > 0.025 {

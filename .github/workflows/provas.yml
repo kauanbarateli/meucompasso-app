@@ -22,6 +22,8 @@ env:
 #   provas/mac-<rótulo>-<commit>          Linux e Mac
 #   provas/so-mac-<rótulo>-<commit>       só o Mac, para um commit que o Linux já aprovou
 #   provas/so-mac-swift-<rótulo>-<commit> só um trabalho do Mac: swift, testes ou roteiro
+#   provas/so-mac-ensaio-<rótulo>         o app assinado, com tela, serviço e banco de verdade
+#   provas/so-mac-casca-<rótulo>          só a casca, numa máquina da Apple
 #   provas/so-mac-swift-m15-<rótulo>      só os testes do Swift, no macOS 15
 #   provas/capturas-<id>                  só as capturas de tela, no ramo capturas/<id>
 #   provas/so-mac-navegador-<rótulo>      só o roteiro do app, com os dois navegadores em Linux
@@ -101,7 +103,7 @@ jobs:
           path: parte.json
           retention-days: 1
 
-  # Os testes de apps/mac rodam no trabalho `testes-mac`.
+  # Os testes de apps/mac rodam no trabalho `testes-mac`, menos os que usam banco, que rodam aqui.
   testes:
     if: ${{ !startsWith(github.ref_name, 'provas/so-mac-') && !startsWith(github.ref_name, 'provas/capturas-') }}
     needs: plano
@@ -172,7 +174,8 @@ jobs:
 
           const lista = join(RUNNER_TEMP, "lista.json");
           // workflows.test.ts lê os fluxos do projeto, que esta cópia pública não leva: roda antes, fora daqui.
-          const fora = ["--exclude", "apps/mac/**", "--exclude", "infra/publicacao/tests/workflows.test.ts"];
+          // De apps/mac, só os testes com banco rodam aqui: a máquina da Apple não tem Docker.
+          const fora = ["--exclude", "apps/mac/**/!(*.banco).test.*", "--exclude", "infra/publicacao/tests/workflows.test.ts"];
           execFileSync("pnpm", ["vitest", "list", "--filesOnly", `--json=${lista}`, ...fora], { stdio: "ignore" });
           const todos = [
             ...new Set(JSON.parse(readFileSync(lista, "utf8")).map(({ file }) => relative(process.cwd(), file))),
@@ -283,6 +286,9 @@ jobs:
       # `shell: bash` liga o pipefail: a compilação que falha continua reprovando o trabalho.
       - name: compilar
         shell: bash
+        env:
+          # Aqui só se prova que compila: a trava dos textos pendentes continua valendo para publicar.
+          COMPILACAO_DE_PROVA: "1"
         run: pnpm --filter @app/web build 2>&1 | tee "$RUNNER_TEMP/saida.log"
       - name: relatar
         if: ${{ !cancelled() }}
@@ -489,7 +495,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-') && !startsWith(github.ref_name, 'provas/so-mac-casca-') && !startsWith(github.ref_name, 'provas/so-mac-ensaio-')) }}
     runs-on: ${{ startsWith(github.ref_name, 'provas/so-mac-swift-m15-') && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 20
     steps:
@@ -556,7 +562,7 @@ jobs:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-roteiro-') && !startsWith(github.ref_name, 'provas/so-mac-navegador-') && !startsWith(github.ref_name, 'provas/so-mac-casca-') && !startsWith(github.ref_name, 'provas/so-mac-ensaio-')) }}
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -572,8 +578,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: suíte do app
         run: |
-          pnpm vitest run apps/mac/tests --reporter=json \
-            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2>&1
+          pnpm vitest run apps/mac/tests --project unidade --reporter=json \
+            --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
       - name: relatar
         if: ${{ !cancelled() }}
         env:
@@ -617,6 +623,12 @@ jobs:
               }
               parte.falharam += caidos;
             }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(linhas.find((linha) => /Error|error:/.test(linha)))}`);
+            }
             console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
             for (const nome of parte.nomes) console.log(`  ${nome}`);
             anotar(parte.nomes);
@@ -633,11 +645,122 @@ jobs:
           path: parte.json
           retention-days: 1
 
+  # O app assinado de verdade, com tela, serviço e banco: só com provas/so-mac-ensaio-.
+  ensaio-mac:
+    if: ${{ startsWith(github.ref_name, 'provas/so-mac-ensaio-') }}
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # O Mac do GitHub não tem Docker: o Postgres 18 sobe direto, e um `docker` de mentira
+      # responde ao que o repositório pergunta sobre o contêiner. O produto não muda.
+      - name: banco
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet postgresql@18 > /dev/null
+          BIN="$(brew --prefix postgresql@18)/bin"
+          "$BIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust --encoding=UTF8 --locale=en_US.UTF-8 > /dev/null
+          "$BIN/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w -o "-p 5432 -h 127.0.0.1 -k ''" start > /dev/null
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/docker" <<'DOCKER'
+          #!/bin/sh
+          case " $* " in
+            *" port banco 5432 "*) echo 127.0.0.1:5432 ;;
+            *" compose "*" ps "*) echo banco ;;
+          esac
+          DOCKER
+          chmod +x "$RUNNER_TEMP/bin/docker"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: montar o app de ensaio
+        run: bash apps/mac/scripts/ensaiar.sh compilar > "$RUNNER_TEMP/montar.log" 2>&1
+      # O mesmo que `ensaiar.sh rodar`, com o relatório em arquivo.
+      - name: ensaiar
+        run: |
+          ENSAIO_DO_APP="$PWD/dist/mac/ensaio" APP_ORIGEM="http://127.0.0.1:3257" \
+            node infra/banco/com-base.ts pnpm exec vitest run --project unidade apps/mac/tests/ensaio \
+            --reporter=json --outputFile="$RUNNER_TEMP/vitest.json" > /dev/null 2> "$RUNNER_TEMP/vitest.erro"
+      - name: relatar
+        if: ${{ !cancelled() }}
+        env:
+          SITUACAO: ${{ job.status }}
+          PARTE: ${{ matrix.parte }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          node --input-type=module <<'FIM'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join, relative } from "node:path";
+          const anotar = (nomes) => {
+            for (const nome of nomes.slice(0, 10)) {
+              console.log(`::error::${nome.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+            }
+          };
+          const { SITUACAO, INICIO, PARTE, TOTAL, RUNNER_TEMP } = process.env;
+          const umaLinha = (texto) => texto.replace(/\s+/g, " ").trim().slice(0, 300);
+          // Dados sintéticos e nenhum segredo neste trabalho: o começo do motivo pode sair.
+          const porque = (motivo) => (motivo ? ` ⇒ ${umaLinha(motivo.replace(/\u001b\[[0-9;]*m/g, ""))}` : "");
+          const parte = {
+            nome: "ensaio-mac",
+            situacao: SITUACAO,
+            segundos: Math.round(Date.now() / 1000 - Number(INICIO)),
+          };
+          const arquivo = join(RUNNER_TEMP, "vitest.json");
+          if (existsSync(arquivo)) {
+            Object.assign(parte, { passaram: 0, falharam: 0, pulados: 0, nomes: [] });
+            for (const um of JSON.parse(readFileSync(arquivo, "utf8")).testResults) {
+              const onde = relative(process.cwd(), um.name);
+              let caidos = 0;
+              for (const teste of um.assertionResults) {
+                if (teste.status === "passed") parte.passaram += 1;
+                else if (teste.status === "failed") {
+                  caidos += 1;
+                  parte.nomes.push(`${onde} › ${umaLinha(teste.fullName)}${porque(teste.failureMessages?.[0])}`);
+                } else parte.pulados += 1;
+              }
+              if (um.status === "failed" && caidos === 0) {
+                caidos = 1;
+                parte.nomes.push(`${onde} › (o arquivo não rodou)`);
+              }
+              parte.falharam += caidos;
+            }
+            // Suíte vermelha sem teste vermelho: caiu antes de começar ou num erro fora dos testes.
+            if (SITUACAO !== "success" && parte.nomes.length === 0) {
+              const saida = join(RUNNER_TEMP, "vitest.erro");
+              const linhas = existsSync(saida) ? readFileSync(saida, "utf8").split("\n") : [];
+              parte.nomes.push(`(nenhum teste vermelho; a suíte caiu fora dos testes)${porque(linhas.find((linha) => /Error|error:/.test(linha)))}`);
+            }
+            console.log(`${parte.passaram} passaram, ${parte.falharam} falharam, ${parte.pulados} pulados`);
+            for (const nome of parte.nomes) console.log(`  ${nome}`);
+            anotar(parte.nomes);
+          } else {
+            parte.situacao = "failure";
+            const montar = join(RUNNER_TEMP, "montar.log");
+            const linhas = existsSync(montar) ? readFileSync(montar, "utf8").split("\n").filter(Boolean) : [];
+            const motivo = linhas.find((linha) => /error:|Error:|ERR_/.test(linha)) ?? linhas.at(-1);
+            parte.nomes = [`(o ensaio não chegou a começar)${porque(motivo)}`];
+            anotar(parte.nomes);
+          }
+          writeFileSync("parte.json", JSON.stringify(parte));
+          FIM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-ensaio-mac
+          path: parte.json
+          retention-days: 1
+
   roteiro-mac:
     if: >-
       ${{ startsWith(github.ref_name, 'provas/mac-') ||
       (startsWith(github.ref_name, 'provas/so-mac-') &&
-      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-testes-')) }}
+      !startsWith(github.ref_name, 'provas/so-mac-swift-') && !startsWith(github.ref_name, 'provas/so-mac-testes-') && !startsWith(github.ref_name, 'provas/so-mac-ensaio-')) }}
     # Os dois navegadores abrem o pacote do app como página comum e rodam em Linux, onde não há espera.
     # A casca precisa do Mac. Com provas/so-mac-roteiro-, os três vão para o Mac: é a prova final.
     runs-on: ${{ (matrix.projeto == 'mac-casca' || startsWith(github.ref_name, 'provas/so-mac-roteiro-')) && 'macos-26' || 'ubuntu-latest' }}
@@ -645,7 +768,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        projeto: [mac-chromium, mac-webkit, mac-casca]
+        projeto: ${{ fromJSON(startsWith(github.ref_name, 'provas/so-mac-casca-') && '["mac-casca"]' || '["mac-chromium","mac-webkit","mac-casca"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -912,7 +1035,7 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           ESPERADAS: tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4
-          DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca
+          DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca ensaio-mac
           # `sim` só depois que os trabalhos do Mac acabam.
           COM_O_MAC: nao
           GERAL: ${{ contains(needs.*.result, 'failure') && 'failure' || 'success' }}
@@ -934,8 +1057,8 @@ jobs:
           for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
           const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
           const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
-          const escolha = /^provas\/so-mac-(swift|testes|roteiro)-/.exec(GITHUB_REF_NAME)?.[1];
-          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || nome.startsWith(escolha));
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro|casca|ensaio)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha ? nome !== "ensaio-mac" : escolha === "casca" ? nome === "roteiro-mac-casca" : nome.startsWith(escolha));
           const comMac = pedeMac && COM_O_MAC === "sim";
           const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
           const verde =
@@ -956,7 +1079,7 @@ jobs:
             linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
             linhas.push(...(uma.nomes ?? []).slice(0, 100).map((nome) => `  ${nome}`));
           }
-          linhas.push(...faltam.map((nome) => `sem relatório: ${nome}`));
+          linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
           for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
           linhas.push(...[...deve].map((nome) => `não rodou: ${nome}`));
           const quatro = GITHUB_REF_NAME.startsWith("provas/w4-");
@@ -1006,7 +1129,7 @@ jobs:
           FIM
 
   resultado-mac:
-    needs: [plano, tipos, testes, compilacao, roteiro, swift, testes-mac, roteiro-mac]
+    needs: [plano, tipos, testes, compilacao, roteiro, swift, testes-mac, roteiro-mac, ensaio-mac]
     if: ${{ !cancelled() && (startsWith(github.ref_name, 'provas/mac-') || startsWith(github.ref_name, 'provas/so-mac-')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1022,7 +1145,7 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           ESPERADAS: tipos compilacao testes-1de2 testes-2de2 roteiro-1de4 roteiro-2de4 roteiro-3de4 roteiro-4de4
-          DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca
+          DO_MAC: swift testes-mac roteiro-mac-chromium roteiro-mac-webkit roteiro-mac-casca ensaio-mac
           # `sim` só depois que os trabalhos do Mac acabam.
           COM_O_MAC: sim
           GERAL: ${{ contains(needs.*.result, 'failure') && 'failure' || 'success' }}
@@ -1044,8 +1167,8 @@ jobs:
           for (const uma of partes) for (const nome of uma.rodaram ?? []) deve.delete(`${uma.nome.split("-")[0]} ${nome}`);
           const soMac = GITHUB_REF_NAME.startsWith("provas/so-mac-");
           const pedeMac = soMac || GITHUB_REF_NAME.startsWith("provas/mac-");
-          const escolha = /^provas\/so-mac-(swift|testes|roteiro)-/.exec(GITHUB_REF_NAME)?.[1];
-          const doMac = DO_MAC.split(" ").filter((nome) => !escolha || nome.startsWith(escolha));
+          const escolha = /^provas\/so-mac-(swift|testes|roteiro|casca|ensaio)-/.exec(GITHUB_REF_NAME)?.[1];
+          const doMac = DO_MAC.split(" ").filter((nome) => !escolha ? nome !== "ensaio-mac" : escolha === "casca" ? nome === "roteiro-mac-casca" : nome.startsWith(escolha));
           const comMac = pedeMac && COM_O_MAC === "sim";
           const faltam = [...(soMac ? [] : ESPERADAS.split(" ")), ...(comMac ? doMac : [])].filter((nome) => !partes.some((uma) => uma.nome === nome));
           const verde =
@@ -1066,7 +1189,7 @@ jobs:
             linhas.push(`${uma.nome}: ${uma.situacao}, ${uma.segundos} s${uma.preparo === undefined ? "" : ` (preparo ${uma.preparo} s)`}${contagem}`);
             linhas.push(...(uma.nomes ?? []).slice(0, 100).map((nome) => `  ${nome}`));
           }
-          linhas.push(...faltam.map((nome) => `sem relatório: ${nome}`));
+          linhas.push(...faltam.map((nome) => `sem relatório: ${nome} (não rodou: em geral, faltou máquina da Apple; mande de novo)`));
           for (const nome of [...deve].slice(0, 10)) console.log(`::error::não rodou: ${nome}`);
           linhas.push(...[...deve].map((nome) => `não rodou: ${nome}`));
           const quatro = GITHUB_REF_NAME.startsWith("provas/w4-");

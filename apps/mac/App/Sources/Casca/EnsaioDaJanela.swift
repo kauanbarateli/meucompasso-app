@@ -10,7 +10,7 @@
         func windowDidEnterFullScreen(_ notificacao: Notification) { entradasEmTelaCheia += 1 }
         func windowDidExitFullScreen(_ notificacao: Notification) { saidasDaTelaCheia += 1 }
 
-        func cumprir(_ comando: String?, valor: String?, janela: NSWindow) -> [String: Any] {
+        func cumprir(_ comando: String?, valor: String?, janela: NSWindow) async -> [String: Any] {
             switch comando {
             case "ativar":
                 janela.makeKeyAndOrderFront(nil)
@@ -37,6 +37,17 @@
                     return ["feito": false]
                 }
                 colocarFundo(rgb, atrasDe: janela)
+            case "capturarJuntas":
+                guard #available(macOS 14.4, *), let fundo else {
+                    return ["erro": "O ensaio precisa de uma janela de fundo e do ScreenCaptureKit."]
+                }
+                do {
+                    return try await CapturaDaJanelaDeEnsaio.capturar(
+                        janela: janela.windowNumber, fundo: fundo.windowNumber,
+                        faixa: janela.frame.height - janela.contentLayoutRect.height)
+                } catch {
+                    return ["erro": "Captura das duas janelas recusada: \(error)"]
+                }
             case "titulo":
                 janela.titleVisibility = valor == "oculto" ? .hidden : .visible
             case "alternarTelaCheia":
