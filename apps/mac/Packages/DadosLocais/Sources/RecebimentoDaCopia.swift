@@ -103,7 +103,7 @@ public struct MudancaDaCopia: Codable, Sendable {
     public let fields: TarefaEmCopia?
 
     // Só se anuncia um tipo quando o formato dele está instalado aqui.
-    private static let formatos: [String: (TarefaEmCopia) -> Bool] = [
+    private static let formatos: [String: @Sendable (TarefaEmCopia) -> Bool] = [
         "tarefa": validarTarefa,
     ]
     static var tiposConhecidos: [String] { formatos.keys.sorted() }

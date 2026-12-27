@@ -250,22 +250,25 @@ export async function paginaDeRecebimento(
     snapshot: boolean,
     changes: Mudanca[],
     has_more: boolean,
-  ) => ({
-    ...resposta,
-    status: "ok" as const,
-    epoch: leitura.epoch,
-    snapshot,
-    changes,
-    cursor: escreverCursor(chave, titular, {
-      ...posicao,
+  ) => {
+    const depoisTipo = changes.at(-1)?.type;
+    return {
+      ...resposta,
+      status: "ok" as const,
       epoch: leitura.epoch,
-      tipos: conjunto,
-      ...(posicao.fase === "varredura" && { depoisTipo: changes.at(-1)?.type }),
-      // Os registros da página podem trazer alterações posteriores à posição da varredura ou do diário.
-      cabecaVista: { numero: leitura.cabeca, impressao: leitura.impressao },
-    }),
-    has_more,
-  });
+      snapshot,
+      changes,
+      cursor: escreverCursor(chave, titular, {
+        ...posicao,
+        epoch: leitura.epoch,
+        tipos: conjunto,
+        ...(posicao.fase === "varredura" && depoisTipo !== undefined ? { depoisTipo } : {}),
+        // Os registros da página podem trazer alterações posteriores à posição da varredura ou do diário.
+        cabecaVista: { numero: leitura.cabeca, impressao: leitura.impressao },
+      }),
+      has_more,
+    };
+  };
 
   if (!cursor || cursor.fase === "varredura") {
     const leitura = await lerRegistros(

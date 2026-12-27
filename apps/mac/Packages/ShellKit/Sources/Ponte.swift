@@ -183,7 +183,8 @@ public enum Ponte {
     }
 
     private static func idDoArmazem(_ id: String) -> Bool {
-        id == "marcos" || casa(id, "(copia|carga|fila)[.]" + formatoDeIdentificador)
+        id == "marcos" || casa(id, "fila[.]" + formatoDeIdentificador) ||
+            casa(id, "(copia|carga)[.]([A-Za-z0-9_%!~*'()-]{1,240}~)?" + formatoDeIdentificador)
     }
 
     private static func mudancaDoMotor(_ mudanca: [String: Any]) -> Bool {
