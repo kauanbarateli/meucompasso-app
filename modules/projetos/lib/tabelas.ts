@@ -1,0 +1,27 @@
+import type { Canal, Contexto } from "@app/servidor/modulo";
+import type { Kysely } from "kysely";
+
+interface Tabelas {
+  projects: {
+    owner_id: string;
+    id: string;
+    version: number;
+    name: string;
+    archived: boolean;
+    deleted_at: Date | string | null;
+    created_at: Date | string;
+    changed_at: Date | string;
+    changed_channel: Canal;
+  };
+  project_tasks: {
+    owner_id: string;
+    task_id: string;
+    project_id: string | null;
+    version: number;
+    changed_at: Date | string;
+    changed_channel: Canal;
+  };
+}
+
+/** A transação do serviço, com os tipos das tabelas deste módulo. */
+export const tabelas = (contexto: Contexto) => contexto.banco as unknown as Kysely<Tabelas>;
