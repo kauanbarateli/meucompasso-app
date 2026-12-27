@@ -1,0 +1,1 @@
+{"testes": ["apps/web/tests/trabalhos.banco.test.ts", "packages/servidor/tests/fila-de-email.banco.test.ts", "apps/web/tests/senha.banco.test.ts", "apps/web/tests/recuperacao-tempo.banco.test.ts", "apps/web/tests/email-desligado.banco.test.ts", "infra/recuperacao/tests/banco.banco.test.ts"]}
