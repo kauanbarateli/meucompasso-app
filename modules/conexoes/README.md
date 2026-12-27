@@ -6,7 +6,7 @@ Autoriza contas de serviços externos, mantém as permissões concedidas e revog
 |---|---|
 | `dominio.ts` | Situações, passagens, uso do conteúdo e alcance concedido. |
 | `contrato.ts` | Consultas `contasConectadas` e `calendariosDoGoogle`, comandos `desconectarServico` e `escolherCalendarioDoGoogle`, limites e resultados de autorização. |
-| `interface.tsx` | Seção de Ajustes com concessões, situação e horário, reconexão e confirmação de desconexão. |
+| `interface.tsx` | Seção de Ajustes com concessões, situação, reconexão, desconexão e escolha imediata dos calendários do Google. |
 | `servidor.ts` | `criarConexoes`, autorização, trabalhos, exportação, exclusão e conferência da geração da cópia. |
 
 - A autorização usa PKCE e um pedido de dez minutos vinculado ao titular, serviço e sessão. Cada pedido vale para um retorno. A mesma identidade tem uma conexão por titular e serviço.
@@ -22,8 +22,10 @@ A configuração de servidor `CONEXOES_CHAVES` é uma lista `número:base64` de 
 
 Para habilitar Google, configure também `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. A identidade é validada na resposta da troca de código. A revogação do Google vale para a autorização da identidade no projeto OAuth, como descreve o [ADR 0043](../../docs/adr/0043-conexao-e-calendarios-do-google.md).
 
-Testes de regra em `modules/conexoes/tests`. A autorização, a renovação, a desconexão e o isolamento passam pela API em `apps/web/tests/conexoes`, com Postgres local e dois provedores simulados.
+Testes de regra em `modules/conexoes/tests`. A autorização, a renovação, a desconexão e o isolamento passam pela API em `apps/web/tests/conexoes`, com Postgres local e provedores simulados, incluindo o Google.
 
 No pacote do Mac, a seção de Ajustes orienta a abrir o navegador para conectar um serviço. A abertura do provedor e o retorno da autorização usam a sessão web.
 
 No navegador, rode `pnpm --filter @app/web conexoes:testar` pela fila. `FN07_MATRIZ=1` roda Chromium e WebKit no claro e no Grafite. As capturas vão para `test-results/capturas-fn-07`. O consentimento de teste depende da configuração sintética `CONEXOES_CHAVES` e não faz chamadas externas.
+
+O roteiro da Agenda Google fica em `apps/web/roteiro-conexoes/google.spec.ts`. Ele grava as capturas em `test-results/capturas-mc09-01`.
